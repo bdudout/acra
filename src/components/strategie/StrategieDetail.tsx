@@ -5,6 +5,7 @@
 // via /api/actions), modification inline selon le statut : BROUILLON libre ; VALIDEE → cadre figé (contrôles
 // désactivés, nouvelle version) ou justifié (boîte de justification) ; rattachements toujours justifiés après
 // validation ; ARCHIVEE en lecture. Valider, archiver, nouvelle version selon les droits. Les routes font foi.
+// Onglet « Feuille de route » (lot S4) : grille axe × trimestre, avancement par axe, exports PPTX et PDF.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -17,6 +18,7 @@ import ConfirmDialog from '@/components/ConfirmDialog'
 import JustificationDialog from './JustificationDialog'
 import IdentifiantsEditor, { IdentifiantsCompacts, identifiantsPourApi, type IdentifiantsSaisie } from './IdentifiantsEditor'
 import StrategieHistorique from './StrategieHistorique'
+import StrategieFeuilleRoute from './StrategieFeuilleRoute'
 import { STATUT_STYLE, periodeLisible } from './StrategiesListe'
 
 interface Rattachement { id: string; axeId: string; sourceType: string; sourceId: string; provenance: string }
@@ -28,14 +30,14 @@ interface Strategie {
   periodeDebut: string | null; periodeFin: string | null; referenceInterne: string | null; identifiantsExternes: unknown
   valideeLe: string | null; valideeParNom: string | null; axes: Axe[]
 }
-interface Element { source: string; sourceId: string; titre: string; lien: string | null }
+interface Element { source: string; sourceId: string; titre: string; lien: string | null; statut?: string; echeance?: string | null; porteur?: string | null }
 
 type Edition =
   | { kind: 'axe'; id?: string; titre: string; description: string }
   | { kind: 'objectif'; axeId: string; id?: string; titre: string; indicateur: string; cible: string; echeance: string; kriId: string }
   | { kind: 'strategie'; seulementIds: boolean; titre: string; type: StrategieType; periodeDebut: string; periodeFin: string; description: string; ids: IdentifiantsSaisie }
 
-const ONGLETS = ['cadre', 'historique'] as const
+const ONGLETS = ['cadre', 'historique', 'feuilleRoute'] as const
 const jour = (d: string | null) => (d ? d.slice(0, 10) : '')
 const cle = (sourceType: string, sourceId: string) => `${sourceType}:${sourceId}`
 
@@ -49,7 +51,7 @@ export default function StrategieDetail({ id, role }: { id: string; role: UserRo
   const [introuvable, setIntrouvable] = useState(false)
   const [elements, setElements] = useState<Element[]>([])
   const [kris, setKris] = useState<{ id: string; intitule: string }[]>([])
-  const [onglet, setOnglet] = useState<'cadre' | 'historique'>('cadre')
+  const [onglet, setOnglet] = useState<(typeof ONGLETS)[number]>('cadre')
   const [erreur, setErreur] = useState<{ msg: string; versionId?: string } | null>(null)
   const [info, setInfo] = useState<string | null>(null)
   const [dialog, setDialog] = useState<null | { run: (j: string) => void }>(null)
@@ -69,6 +71,7 @@ export default function StrategieDetail({ id, role }: { id: string; role: UserRo
 
   const parCle = useMemo(() => new Map(elements.map(e => [cle(e.source, e.sourceId), e])), [elements])
   const titresElements = useMemo(() => new Map(elements.map(e => [cle(e.source, e.sourceId), e.titre])), [elements])
+  const actionsFeuille = useMemo(() => elements.map(e => ({ source: e.source, sourceId: e.sourceId, titre: e.titre, statut: e.statut ?? 'A_FAIRE', echeance: e.echeance ?? null, porteur: e.porteur ?? null })), [elements])
 
   if (introuvable) return <p role="alert" className="text-sm text-red-600">{s.erreurs.not_found}</p>
   if (!data) return <p className="text-sm text-gray-400">{u.chargement}</p>
@@ -321,6 +324,12 @@ export default function StrategieDetail({ id, role }: { id: string; role: UserRo
         <div role="tabpanel" id="panneau-historique" aria-labelledby="onglet-historique">
           <StrategieHistorique id={id} axes={nomsAxes} elements={titresElements} />
         </div>
+      )}
+
+      {onglet === 'feuilleRoute' && (
+        <section role="tabpanel" id="panneau-feuilleRoute" aria-labelledby="onglet-feuilleRoute">
+          <StrategieFeuilleRoute id={id} periodeDebut={st.periodeDebut} periodeFin={st.periodeFin} axes={st.axes} actions={actionsFeuille} />
+        </section>
       )}
 
       {onglet === 'cadre' && (
