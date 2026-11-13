@@ -6,6 +6,26 @@ vérifié l'est avec la commande et son résultat.
 
 ---
 
+## 2026-11-14 (118) — Claude (local) : lot S4 stratégie repris et commité ; fusions préparées, reportées (pas de charge lourde ce week-end)
+
+- **Repris** le travail non commité du 05/11 (feuille de route + exports PPTX/PDF, lot S4 de
+  `docs/specs/strategie-cyber-it-resilience.md`) → commit `1cc0f2b3` (17 fichiers). Relu : route
+  `GET /api/strategies/[id]/export` (peutVoirStrategie, org active → 404, LIMIT_EXPORT, auditLog EXPORT,
+  code d'erreur stable).
+- **Vérifié** : `tsc` 0 ; `vitest` ciblé (4 fichiers stratégie, 28 tests) vert ; `npm run i18n:check` OK.
+- **Non vérifié (consigne utilisateur : rien de lourd ce week-end)** : `npm test` complet, `npm run build`
+  (contrat route + bundling `@react-pdf` du gabarit `strategie-pdf`), rendu réel des exports dans le navigateur.
+- **Reste S4** : section « Stratégie » du dossier comité et du pilotage. Lots S3 et S6 non commencés.
+- **PR 291** (`claude/dazzling-edison-qzmwlg`) : fusionnable ; CI verte sauf « Analyze (javascript-typescript) »,
+  échec d'infrastructure CodeQL (« Could not start Node.js (timed out…) »), non relançable — le prochain push le relance.
+  Branche locale en avance de `1cc0f2b3` (non poussée).
+- **Prochain pas (quand l'utilisateur relance les tests)** : `npm test` + `npm run build` → push → CI verte →
+  `gh pr merge 291 --squash` (sans `--delete-branch`) → `git merge origin/main` → regrouper les 6 PR Dependabot
+  (#289 fast-uri, #290 undici, #292 docker/login-action, #293 jsdom 30→31 **majeure**, #294 @tailwindcss/postcss,
+  #295 vite) en une seule PR, tests complets, fusion, puis fermer les PR Dependabot remplacées.
+- Tâches planifiées ACRA **en pause** depuis le 09/11 (demande utilisateur).
+- Non touchés (pas à moi) : `.claude/agents/acra-eclaireur.md`, `.claude/agents/acra-verificateur.md`, `AGENTS.md` (régénéré par `next dev`).
+
 ## 2026-11-03 (117) — Claude (local) : Docker Desktop redimensionné, place disque libérée (aucun code modifié)
 
 Contexte : Mac M1 **8 Go de RAM** ; avec Docker lancé, les sessions Claude se figeaient (swap 5,2/6 Go, disque à 97 %).
