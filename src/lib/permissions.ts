@@ -454,6 +454,14 @@ export function peutEvaluerDora(role: UserRole): boolean {
   return isAdminRole(role) || role === 'RISK_MANAGER' || role === 'RSSI'
 }
 
+/**
+ * Peut trancher la validation qualité (quatre yeux) ou le signalement des risques : analyses validées au global (D11)
+ * et registre des risques (D12) — choix de la direction des risques : RISK_MANAGER ou RSSI uniquement (ni ADMIN, ni autre).
+ */
+export function peutValiderQualiteRisques(role: UserRole): boolean {
+  return role === 'RISK_MANAGER' || role === 'RSSI'
+}
+
 /** Peut gérer le registre TIC (DORA art. 28) : admin, RSSI, RISK_MANAGER, CONFORMITE ou DPO. */
 export function peutGererRegistreTic(role: UserRole): boolean {
   return isAdminRole(role) || role === 'RSSI' || role === 'RISK_MANAGER' || role === 'CONFORMITE' || role === 'DPO'

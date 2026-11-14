@@ -5,11 +5,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 // org ne doit PAS pouvoir approuver une analyse de cette org.
 
 // Petite structure non activée (option de structure lue par les règles de droits).
-vi.mock('@/lib/org-config.server', async (orig) => ({ ...(await orig<typeof import('@/lib/org-config.server')>()), optionsStructure: vi.fn(async () => ({ petiteStructure: false })) }))
+vi.mock('@/lib/org-config.server', async (orig) => ({ ...(await orig<typeof import('@/lib/org-config.server')>()), optionsStructure: vi.fn(async () => ({ petiteStructure: false })), getOrgConfig: vi.fn() }))
+vi.mock('@/lib/double-validation.server', () => ({ creerDemande: vi.fn(async () => ({ demande: { id: 'd1', libelle: 'A' }, existante: false })), journaliserDemande: vi.fn(async () => {}) }))
+vi.mock('@/lib/configuration-server', () => ({ getEffectiveScaleConfig: vi.fn(async () => null) }))
 vi.mock('next-auth', () => ({ getServerSession: vi.fn() }))
 vi.mock('@/lib/auth', () => ({ authOptions: {} }))
 vi.mock('@/lib/prisma', () => {
-  const prisma: Record<string, unknown> = { analyse: { findFirst: vi.fn(), update: vi.fn(), findUniqueOrThrow: vi.fn() }, $queryRaw: vi.fn(async () => []) }
+  const prisma: Record<string, unknown> = { analyse: { findFirst: vi.fn(), update: vi.fn(), findUniqueOrThrow: vi.fn() }, risque: { findMany: vi.fn(async () => []) }, $queryRaw: vi.fn(async () => []) }
   prisma.$transaction = vi.fn(async (fn: (tx: unknown) => unknown) => fn(prisma))
   return { prisma }
 })
@@ -111,5 +113,54 @@ describe('APPROUVER — analyse projet 360 : RSSI ET Risk Manager', () => {
     await POST(req({ action: 'REJETER', commentaire: 'budget non couvert' }), params)
     const data = vi.mocked(prisma.analyse.update).mock.calls[0][0].data as Record<string, unknown>
     expect(data).toMatchObject({ statut: 'REJETE', approbations: [] })
+  })
+})
+
+// ─── Lot G2c-2 (D11) : à la soumission, validation globale des risques par le RM / RSSI ───
+import { getOrgConfig, optionsStructure } from '@/lib/org-config.server'
+import { creerDemande, journaliserDemande } from '@/lib/double-validation.server'
+describe('POST approbation SOUMETTRE — demande de validation globale (D11)', () => {
+  const findManyRisques = () => vi.mocked((prisma as unknown as { risque: { findMany: (a: unknown) => Promise<unknown[]> } }).risque.findMany)
+  const soumettre = () => {
+    vi.mocked(getServerSession).mockResolvedValue({ user: { id: 'auteur', role: 'ANALYSTE' } } as never)
+    vi.mocked(getEffectiveRoleForOrg).mockResolvedValue('ANALYSTE')
+    vi.mocked(prisma.analyse.findFirst).mockResolvedValue({ id: 'a1', nom: 'A', statut: 'EN_COURS', userId: 'auteur', organizationId: 'orgX', deletedAt: null, accesUtilisateurs: [] } as never)
+    return POST(req({ action: 'SOUMETTRE' }), params)
+  }
+  const cfg = (o: Record<string, unknown>) => vi.mocked(getOrgConfig).mockResolvedValue({ quatreYeuxNiveau: 'DESACTIVE', quatreYeuxActions: [], validationAnalyseSystematique: false, ...o } as never)
+  const risque = (gravite: number, vraisemblance: number) => ({ gravite, vraisemblance, reporteRegulateur: false })
+  it('option systématique : demande ouverte dans la transaction de la soumission, journalisée après', async () => {
+    cfg({ validationAnalyseSystematique: true })
+    findManyRisques().mockResolvedValueOnce([risque(1, 1)])
+    const res = await soumettre()
+    expect(res.status).toBe(200)
+    expect(prisma.$transaction).toHaveBeenCalledOnce()
+    expect(creerDemande).toHaveBeenCalledWith(expect.objectContaining({ type: 'VALIDATION_4_YEUX', cibleId: 'a1', libelle: 'A', payload: { cibleType: 'ANALYSE', etape: 1 }, demandeurId: 'auteur', organizationId: 'orgX' }), prisma)
+    expect(journaliserDemande).toHaveBeenCalledOnce()
+  })
+  it('aucune demande sans risque, ni en petite structure', async () => {
+    cfg({ validationAnalyseSystematique: true })
+    expect((await soumettre()).status).toBe(200)
+    findManyRisques().mockResolvedValueOnce([risque(4, 4)])
+    vi.mocked(optionsStructure).mockResolvedValueOnce({ petiteStructure: true } as never)
+    expect((await soumettre()).status).toBe(200)
+    expect(creerDemande).not.toHaveBeenCalled()
+    expect(prisma.analyse.update).toHaveBeenCalledTimes(2)
+  })
+  it('quatre yeux actif : demande seulement si un risque est majeur', async () => {
+    cfg({ quatreYeuxNiveau: 'ACTIF' })
+    findManyRisques().mockResolvedValueOnce([risque(1, 1)])
+    expect((await soumettre()).status).toBe(200)
+    expect(creerDemande).not.toHaveBeenCalled()
+    findManyRisques().mockResolvedValueOnce([risque(1, 1), risque(4, 4)])
+    expect((await soumettre()).status).toBe(200)
+    expect(creerDemande).toHaveBeenCalledOnce()
+  })
+  it('rien d’actif : aucune demande, soumission inchangée', async () => {
+    cfg({})
+    findManyRisques().mockResolvedValueOnce([risque(4, 4)])
+    expect((await soumettre()).status).toBe(200)
+    expect(creerDemande).not.toHaveBeenCalled()
+    expect(journaliserDemande).not.toHaveBeenCalled()
   })
 })

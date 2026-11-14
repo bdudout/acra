@@ -8,6 +8,11 @@ import { withAccess } from '@/lib/with-access.server'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { applyApprobation, sanitizeApprobations } from '@/lib/projet360'
 import type { Prisma } from '@prisma/client'
+import { analyseExigeValidationGlobale, objetQualitePour } from '@/lib/double-validation'
+import { creerDemande, journaliserDemande } from '@/lib/double-validation.server'
+import { quatreYeuxCouvre } from '@/lib/quatre-yeux-config'
+import { exigeQuatreYeux } from '@/lib/qualite-donnee'
+import { getEffectiveScaleConfig } from '@/lib/configuration-server'
 
 // POST /api/analyses/[id]/approbation
 // body: { action: 'SOUMETTRE' | 'APPROUVER' | 'REJETER' | 'VALIDER', commentaire?: string }
@@ -59,11 +64,29 @@ export const POST = withAccess({ org: { analyse: 'id' }, rateLimit: { bucket: 'a
       return NextResponse.json({ error: `Impossible de soumettre depuis le statut "${analyse.statut}"` }, { status: 400 })
     }
 
-    const updated = await prisma.analyse.update({
-      where: { id },
-      data: { statut: 'SOUMIS', soumisLe: new Date(), commentaireApprobation: null, approbateurId: null, approuveLe: null, approbations: [] },
+    // Donnée golden (D11) : besoin d'une validation globale des risques par le RM / RSSI, calculé AVANT l'écriture ; en
+    // plus du circuit d'approbation (qu'elle ne bloque pas). Option systématique = contre la sous-déclaration.
+    const cfg = await getOrgConfig(analyse.organizationId)
+    const couvreAnalyse = quatreYeuxCouvre(cfg, 'ANALYSE')
+    const risques = await prisma.risque.findMany({ where: { analyseId: id }, select: { gravite: true, vraisemblance: true, reporteRegulateur: true } })
+    const scale = risques.length && couvreAnalyse ? await getEffectiveScaleConfig(analyse.organizationId) : null
+    const risquesRequis = couvreAnalyse ? risques.map(r => exigeQuatreYeux(objetQualitePour('RISQUE', r), { doubleValidationActive: true, scale })) : []
+    const demanderValidation = analyseExigeValidationGlobale({
+      systematique: cfg.validationAnalyseSystematique, couvreAnalyse, risquesRequis, nbRisques: risques.length, petiteStructure: structure.petiteStructure,
+    })
+    const entree = { organizationId: analyse.organizationId, type: 'VALIDATION_4_YEUX' as const, cibleId: id, libelle: nom ?? id, payload: { cibleType: 'ANALYSE', etape: 1 }, demandeurId: userId, demandeurRole: effRole, ip: getClientIp(req) }
+
+    // Soumission et demande écrites ensemble ; journal après la transaction.
+    const { updated, demande } = await prisma.$transaction(async tx => {
+      const updated = await tx.analyse.update({
+        where: { id },
+        data: { statut: 'SOUMIS', soumisLe: new Date(), commentaireApprobation: null, approbateurId: null, approuveLe: null, approbations: [] },
+      })
+      const demande = demanderValidation ? await creerDemande(entree, tx) : null
+      return { updated, demande }
     })
     await auditLog('ANALYSE_SUBMITTED', { userId, userRole, targetId: id, targetType: 'analyse', ip: getClientIp(req), details: { nom } })
+    if (demande && !demande.existante) await journaliserDemande(entree, demande.demande)
     return NextResponse.json(updated)
   }
 

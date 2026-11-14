@@ -67,7 +67,7 @@ describe('nouveaux types de demande', () => {
   it('VALIDATION_4_YEUX et REVUE_DONNEE généralisent DemandeValidation', () => {
     expect(TYPES_DEMANDE).toContain('VALIDATION_4_YEUX')
     expect(TYPES_DEMANDE).toContain('REVUE_DONNEE')
-    expect(CIBLES_QUALITE).toEqual(['INCIDENT', 'CONTRAT_TIC', 'PROCESSUS', 'RISQUE', 'RISK_ITEM'])
+    expect(CIBLES_QUALITE).toEqual(['INCIDENT', 'CONTRAT_TIC', 'PROCESSUS', 'RISQUE', 'RISK_ITEM', 'ANALYSE'])
     expect(MOTIFS_REVUE).toEqual(['INEXACTE', 'OBSOLETE', 'DOUBLON', 'AUTRE'])
   })
 })
@@ -150,8 +150,12 @@ describe('objetQualitePour (périmètre du quatre yeux par type de cible)', () =
     expect(objetQualitePour('PROCESSUS', { criticiteDora: 'CRITIQUE' })).toEqual({ type: 'PROCESSUS', criticiteDora: 'CRITIQUE' })
     expect(objetQualitePour('RISQUE', { gravite: 4, vraisemblance: 3, reporteRegulateur: true }))
       .toEqual({ type: 'RISQUE', gravite: 4, vraisemblance: 3, reporteRegulateur: true })
-    expect(objetQualitePour('RISK_ITEM', { graviteInherente: 2, vraisemblanceInherente: null, reporteRegulateur: false }))
+    expect(objetQualitePour('RISK_ITEM', { graviteResiduelle: 2, vraisemblanceResiduelle: null, reporteRegulateur: false }))
       .toEqual({ type: 'RISQUE', gravite: 2, vraisemblance: null, reporteRegulateur: false })
+  })
+  it('D12 : risque du registre coté sur sa cotation RÉSIDUELLE (l’inhérente est ignorée)', () => {
+    expect(objetQualitePour('RISK_ITEM', { graviteInherente: 4, vraisemblanceInherente: 4, graviteResiduelle: 1, vraisemblanceResiduelle: 2 }))
+      .toEqual({ type: 'RISQUE', gravite: 1, vraisemblance: 2, reporteRegulateur: false })
   })
 })
 
@@ -186,5 +190,105 @@ describe('G2b corrections', () => {
     for (const c of ['cible_introuvable', 'conflit_concurrent', 'valideur_deja_compte', 'auteur_exclu', 'deja_valide', 'cible_type_invalide', 'ANALYSE_GELEE', 'RISQUES_NON_COTES', 'ANALYSE_NON_SOUMISE']) expect(codeErreurPublic(c)).toBe(c)
     expect(codeErreurPublic('P2025')).toBe('erreur_interne')
     expect(codeErreurPublic(undefined)).toBe('erreur_interne')
+  })
+})
+
+// ─── Lot G2c-2 : risques d'analyse validés au global (D11) ───
+import { controlerCibleValidation, effetValidationAnalyse, analyseExigeValidationGlobale, CODES_ERREUR_EXECUTION, estCibleQualite } from '@/lib/double-validation'
+
+describe('cible ANALYSE (D11)', () => {
+  it('ANALYSE est une cible qualité, lue dans le payload d’une VALIDATION_4_YEUX', () => {
+    expect(estCibleQualite('ANALYSE')).toBe(true)
+    expect(lirePayload4Yeux({ cibleType: 'ANALYSE', etape: 2 })).toEqual({ cibleType: 'ANALYSE', etape: 2 })
+  })
+  it('une VALIDATION_4_YEUX ne cible plus un risque d’analyse isolé', () => {
+    expect(controlerCibleValidation('RISQUE')).toBe('risque_analyse_valide_au_global')
+    expect(controlerCibleValidation('ANALYSE')).toBeNull()
+    expect(controlerCibleValidation('RISK_ITEM')).toBeNull()
+    expect(controlerCibleValidation('INCIDENT')).toBeNull()
+    expect(CODES_ERREUR_EXECUTION).toContain('risque_analyse_valide_au_global')
+  })
+  it('le signalement d’un risque isolé reste permis', () => {
+    expect(validerPayloadRevue({ cibleType: 'RISQUE', motif: 'INEXACTE' })).toMatchObject({ ok: true })
+    expect(validerPayloadRevue({ cibleType: 'ANALYSE', motif: 'AUTRE' })).toMatchObject({ ok: true })
+  })
+})
+
+describe('effetValidationAnalyse', () => {
+  const le = new Date('2026-11-14T10:00:00Z')
+  const r = (id: string, statut: string, quatreYeuxRequis: boolean, valideurs: string[] = []) => ({ id, statut, valideurs, quatreYeuxRequis })
+  const base = { auteurId: 'alice', valideurId: 'bob', maintenant: le }
+  it('analyse sans risque : aucun patch, pas d’étape 2', () => {
+    expect(effetValidationAnalyse({ ...base, risques: [] })).toEqual({ patches: [], ouvrirEtape2: false })
+  })
+  it('étape 1 : chaque risque passe VALIDE ; étape 2 ouverte si un risque requis reste VALIDE', () => {
+    expect(effetValidationAnalyse({ ...base, risques: [r('r1', 'BROUILLON', true), r('r2', 'BROUILLON', false)] })).toEqual({
+      patches: [
+        { id: 'r1', statutAttendu: 'BROUILLON', patch: { statutQualite: 'VALIDE', qualiteValideurIds: ['bob'], qualiteValideLe: le } },
+        { id: 'r2', statutAttendu: 'BROUILLON', patch: { statutQualite: 'VALIDE', qualiteValideurIds: ['bob'], qualiteValideLe: le } },
+      ],
+      ouvrirEtape2: true,
+    })
+    expect(effetValidationAnalyse({ ...base, risques: [r('r2', 'BROUILLON', false)] })).toMatchObject({ ouvrirEtape2: false })
+  })
+  it('déjà VALIDE_4_YEUX ou déjà validé (non requis) : ignorés', () => {
+    expect(effetValidationAnalyse({ ...base, risques: [r('r1', 'VALIDE_4_YEUX', true, ['x', 'y']), r('r2', 'VALIDE', false, ['x'])] }))
+      .toEqual({ patches: [], ouvrirEtape2: false })
+  })
+  it('étape 2 : les risques requis passent VALIDE_4_YEUX par un second valideur', () => {
+    expect(effetValidationAnalyse({ ...base, valideurId: 'carol', risques: [r('r1', 'VALIDE', true, ['bob']), r('r2', 'VALIDE', false, ['bob'])] })).toEqual({
+      patches: [{ id: 'r1', statutAttendu: 'VALIDE', patch: { statutQualite: 'VALIDE_4_YEUX', qualiteValideurIds: ['bob', 'carol'], qualiteValideLe: le } }],
+      ouvrirEtape2: false,
+    })
+  })
+  it('auteur ou valideur déjà compté : erreur globale', () => {
+    expect(effetValidationAnalyse({ ...base, valideurId: 'alice', risques: [r('r1', 'BROUILLON', true)] })).toEqual({ erreur: 'auteur_exclu' })
+    expect(effetValidationAnalyse({ ...base, risques: [r('r0', 'BROUILLON', false), r('r1', 'VALIDE', true, ['bob'])] })).toEqual({ erreur: 'valideur_deja_compte' })
+  })
+})
+
+describe('analyseExigeValidationGlobale', () => {
+  const b = { systematique: false, couvreAnalyse: true, nbRisques: 2, petiteStructure: false }
+  it('quatre yeux couvrant les analyses : au moins un risque requis', () => {
+    expect(analyseExigeValidationGlobale({ ...b, risquesRequis: [false, true] })).toBe(true)
+    expect(analyseExigeValidationGlobale({ ...b, risquesRequis: [false, false] })).toBe(false)
+    expect(analyseExigeValidationGlobale({ ...b, couvreAnalyse: false, risquesRequis: [true, false] })).toBe(false)
+  })
+  it('option systématique (anti-sous-déclaration) : imposée même sans risque majeur ni quatre yeux', () => {
+    expect(analyseExigeValidationGlobale({ ...b, systematique: true, couvreAnalyse: false, risquesRequis: [false, false] })).toBe(true)
+  })
+  it('jamais sans risque, ni en petite structure (aucun valideur éligible hors propriétaire)', () => {
+    expect(analyseExigeValidationGlobale({ ...b, systematique: true, nbRisques: 0, risquesRequis: [] })).toBe(false)
+    expect(analyseExigeValidationGlobale({ ...b, systematique: true, petiteStructure: true, risquesRequis: [true, true] })).toBe(false)
+  })
+})
+
+import { analyseValidableQualite, effetValidationEtape, repartitionContesteeAnalyse } from '@/lib/double-validation'
+describe('analyseValidableQualite', () => {
+  it('analyse soumise, approuvée ou terminée (gelée comprise, D13) ; sinon non', () => {
+    for (const s of ['SOUMIS', 'APPROUVE', 'TERMINE']) expect(analyseValidableQualite(s)).toBe(true)
+    for (const s of ['EN_COURS', 'REJETE', 'ARCHIVE', '???']) expect(analyseValidableQualite(s)).toBe(false)
+  })
+})
+
+describe('effetValidationEtape', () => {
+  const le = new Date('2026-11-14T10:00:00Z')
+  const base = { statut: 'VALIDE', auteurId: null, valideurId: 'carol', valideursPrecedents: ['bob'], quatreYeuxRequis: false, maintenant: le }
+  it('étape 2 devenue non requise (deja_valide) : rien à écrire, sans erreur', () => {
+    expect(effetValidationEtape({ ...base, etape: 2 })).toEqual({ rien: true })
+  })
+  it('étape 1 : deja_valide reste une erreur ; les autres cas délèguent à effetValidation4Yeux', () => {
+    expect(effetValidationEtape({ ...base, etape: 1 })).toEqual({ erreur: 'deja_valide' })
+    expect(effetValidationEtape({ ...base, etape: 2, valideurId: 'bob', quatreYeuxRequis: true })).toEqual({ erreur: 'valideur_deja_compte' })
+    expect(effetValidationEtape({ ...base, etape: 2, quatreYeuxRequis: true })).toMatchObject({ patch: { statutQualite: 'VALIDE_4_YEUX' } })
+  })
+})
+
+describe('repartitionContesteeAnalyse (drapeau des risques à la décision d’une revue d’analyse)', () => {
+  it('sans autre revue de l’analyse : drapeau maintenu seulement sur les risques ayant leur propre revue en attente', () => {
+    expect(repartitionContesteeAnalyse(['r1', 'r2', 'r3'], ['r2'], false)).toEqual({ maintenus: ['r2'], leves: ['r1', 'r3'] })
+  })
+  it('autre revue de l’analyse en attente : drapeau maintenu partout', () => {
+    expect(repartitionContesteeAnalyse(['r1', 'r2'], [], true)).toEqual({ maintenus: ['r1', 'r2'], leves: [] })
   })
 })

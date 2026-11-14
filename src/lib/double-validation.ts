@@ -64,8 +64,11 @@ export function statutCreationRegistre<T extends { statut: string; graviteResidu
 }
 
 // ─── Donnée golden : VALIDATION_4_YEUX et REVUE_DONNEE (lot G2b) ───
-/** Objets portant un statut qualité persistant (colonnes statutQualite, qualiteValideurIds, qualiteValideLe, contestee). */
-export const CIBLES_QUALITE = ['INCIDENT', 'CONTRAT_TIC', 'PROCESSUS', 'RISQUE', 'RISK_ITEM'] as const
+/**
+ * Objets portant un statut qualité persistant (colonnes statutQualite, qualiteValideurIds, qualiteValideLe, contestee).
+ * ANALYSE (lot G2c-2, D11) : pas de colonne propre — la validation porte au global sur tous les risques de l'analyse.
+ */
+export const CIBLES_QUALITE = ['INCIDENT', 'CONTRAT_TIC', 'PROCESSUS', 'RISQUE', 'RISK_ITEM', 'ANALYSE'] as const
 export type CibleQualite = typeof CIBLES_QUALITE[number]
 export const MOTIFS_REVUE = ['INEXACTE', 'OBSOLETE', 'DOUBLON', 'AUTRE'] as const
 export type MotifRevue = typeof MOTIFS_REVUE[number]
@@ -126,19 +129,89 @@ export function effetValidation4Yeux(p: {
 
 /**
  * Objet qualité (lib/qualite-donnee) d'une cible, pour exigeQuatreYeux : incident majeur = classé majeur DORA ; risque du
- * registre coté sur sa cotation inhérente.
+ * registre coté sur sa cotation RÉSIDUELLE (D12). ANALYSE n'a pas d'objet propre (chacun de ses risques est évalué).
  */
-export function objetQualitePour(cibleType: CibleQualite, row: {
+export function objetQualitePour(cibleType: Exclude<CibleQualite, 'ANALYSE'>, row: {
   doraClasseMajeurLe?: Date | null; criticiteDora?: string | null; gravite?: number | null; vraisemblance?: number | null
-  graviteInherente?: number | null; vraisemblanceInherente?: number | null; reporteRegulateur?: boolean | null
+  graviteInherente?: number | null; vraisemblanceInherente?: number | null
+  graviteResiduelle?: number | null; vraisemblanceResiduelle?: number | null; reporteRegulateur?: boolean | null
 }): ObjetQualite {
   switch (cibleType) {
     case 'INCIDENT': return { type: 'INCIDENT', classeMajeur: row.doraClasseMajeurLe != null }
     case 'CONTRAT_TIC': return { type: 'CONTRAT_TIC' }
     case 'PROCESSUS': return { type: 'PROCESSUS', criticiteDora: row.criticiteDora ?? null }
     case 'RISQUE': return { type: 'RISQUE', gravite: row.gravite ?? null, vraisemblance: row.vraisemblance ?? null, reporteRegulateur: row.reporteRegulateur === true }
-    case 'RISK_ITEM': return { type: 'RISQUE', gravite: row.graviteInherente ?? null, vraisemblance: row.vraisemblanceInherente ?? null, reporteRegulateur: row.reporteRegulateur === true }
+    case 'RISK_ITEM': return { type: 'RISQUE', gravite: row.graviteResiduelle ?? null, vraisemblance: row.vraisemblanceResiduelle ?? null, reporteRegulateur: row.reporteRegulateur === true }
   }
+}
+
+// ─── Risques d'analyse validés au global (lot G2c-2, D11) ───
+/**
+ * Cible admise pour une VALIDATION_4_YEUX : un risque d'analyse ne se valide plus isolément, mais avec toute son analyse
+ * (cible ANALYSE). Son signalement (REVUE_DONNEE) reste permis.
+ */
+export function controlerCibleValidation(cibleType: CibleQualite): 'risque_analyse_valide_au_global' | null {
+  return cibleType === 'RISQUE' ? 'risque_analyse_valide_au_global' : null
+}
+
+export type PatchRisqueAnalyse = { id: string; statutAttendu: string; patch: Required<Pick<PatchQualite, 'statutQualite' | 'qualiteValideurIds' | 'qualiteValideLe'>> }
+
+/**
+ * Effet de l'approbation d'une VALIDATION_4_YEUX sur une ANALYSE : effetValidation4Yeux appliqué à chaque risque. Un
+ * risque déjà VALIDE_4_YEUX ou déjà validé (`deja_valide`) est ignoré ; l'auteur de l'analyse ou un valideur déjà compté
+ * fait échouer toute la validation. Étape 2 ouverte si au moins un risque requis reste VALIDE. Sans risque : rien à faire.
+ */
+export function effetValidationAnalyse(p: {
+  risques: readonly { id: string; statut: string; valideurs: readonly string[]; quatreYeuxRequis: boolean }[]
+  auteurId: string | null; valideurId: string; maintenant: Date
+}): { patches: PatchRisqueAnalyse[]; ouvrirEtape2: boolean } | { erreur: ErreurValidation } {
+  const patches: PatchRisqueAnalyse[] = []
+  let ouvrirEtape2 = false
+  for (const r of p.risques) {
+    if (r.statut === 'VALIDE_4_YEUX') continue
+    const e = effetValidation4Yeux({ statut: r.statut, auteurId: p.auteurId, valideurId: p.valideurId, valideursPrecedents: r.valideurs, quatreYeuxRequis: r.quatreYeuxRequis, maintenant: p.maintenant })
+    if ('erreur' in e) {
+      if (e.erreur === 'deja_valide') continue
+      return { erreur: e.erreur }
+    }
+    patches.push({ id: r.id, statutAttendu: r.statut, patch: e.patch })
+    if (e.ouvrirEtape2) ouvrirEtape2 = true
+  }
+  return { patches, ouvrirEtape2 }
+}
+
+/**
+ * Une analyse soumise passe-t-elle par la validation globale RM / RSSI ? Jamais sans risque ni en petite structure (aucun
+ * valideur éligible hors propriétaire). Sinon oui si l'option systématique est active (anti-sous-déclaration : même sans
+ * risque majeur et même quatre yeux DESACTIVE), ou si le quatre yeux couvre les analyses et qu'un risque y est requis.
+ */
+export function analyseExigeValidationGlobale(p: { systematique: boolean; couvreAnalyse: boolean; risquesRequis: readonly boolean[]; nbRisques: number; petiteStructure: boolean }): boolean {
+  if (p.nbRisques === 0 || p.petiteStructure) return false
+  return p.systematique || (p.couvreAnalyse && p.risquesRequis.some(Boolean))
+}
+
+/** Statuts d'analyse admettant la validation qualité de ses risques (gel compris, D13) ; sinon ANALYSE_NON_SOUMISE. */
+export function analyseValidableQualite(statut: string): boolean {
+  return statut === 'SOUMIS' || statut === 'APPROUVE' || statut === 'TERMINE'
+}
+
+/**
+ * effetValidation4Yeux selon l'étape : une étape 2 devenue non requise entre-temps (deja_valide, ex. périmètre recalculé)
+ * se clôt sans rien écrire ; en étape 1, deja_valide reste une erreur.
+ */
+export function effetValidationEtape(p: Parameters<typeof effetValidation4Yeux>[0] & { etape: 1 | 2 }): ReturnType<typeof effetValidation4Yeux> | { rien: true } {
+  const { etape, ...q } = p
+  const e = effetValidation4Yeux(q)
+  return 'erreur' in e && e.erreur === 'deja_valide' && etape === 2 ? { rien: true } : e
+}
+
+/**
+ * À la décision d'une revue d'analyse : risques dont le drapeau « contestée » reste posé (une autre revue de l'analyse en
+ * attente, ou leur propre revue en attente) et ceux dont il est levé.
+ */
+export function repartitionContesteeAnalyse(risqueIds: readonly string[], risquesAvecRevue: readonly string[], autreRevueAnalyse: boolean): { maintenus: string[]; leves: string[] } {
+  if (autreRevueAnalyse) return { maintenus: [...risqueIds], leves: [] }
+  return { maintenus: risqueIds.filter(id => risquesAvecRevue.includes(id)), leves: risqueIds.filter(id => !risquesAvecRevue.includes(id)) }
 }
 
 /**
@@ -154,7 +227,7 @@ export function patchApresModification(statut: string, champsModifies: readonly 
 /** Codes d'échec d'exécution exposables au client (traduits dans doubleValidation.erreurs) ; tout autre → erreur_interne. */
 export const CODES_ERREUR_EXECUTION = [
   'demande_close', 'cible_introuvable', 'cible_type_invalide', 'conflit_concurrent', 'auteur_exclu', 'valideur_deja_compte', 'deja_valide',
-  'ANALYSE_NON_SOUMISE', 'RISQUES_NON_COTES', 'ANALYSE_GELEE', 'type_inconnu', 'execution_impossible',
+  'ANALYSE_NON_SOUMISE', 'RISQUES_NON_COTES', 'ANALYSE_GELEE', 'type_inconnu', 'execution_impossible', 'risque_analyse_valide_au_global',
 ] as const
 export function codeErreurPublic(code: string | undefined): string {
   return code && (CODES_ERREUR_EXECUTION as readonly string[]).includes(code) ? code : 'erreur_interne'

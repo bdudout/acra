@@ -41,6 +41,7 @@ describe('quatreYeuxCouvre', () => {
     expect(actionQuatreYeuxDeCible('RISQUE')).toBe('ANALYSE')
     expect(actionQuatreYeuxDeCible('RISK_ITEM')).toBe('RISK_ITEM')
     expect(actionQuatreYeuxDeCible('CONTRAT_TIC')).toBe('CONTRAT_TIC')
+    expect(actionQuatreYeuxDeCible('ANALYSE')).toBe('ANALYSE')
   })
 })
 

@@ -47,7 +47,7 @@ export function quatreYeuxCouvre(cfg: { quatreYeuxNiveau: string; quatreYeuxActi
 }
 
 /** Action correspondant à une cible de validation qualité : un risque d'analyse relève de ANALYSE (validé au global). */
-export function actionQuatreYeuxDeCible(cibleType: 'INCIDENT' | 'CONTRAT_TIC' | 'PROCESSUS' | 'RISQUE' | 'RISK_ITEM'): ActionQuatreYeux {
+export function actionQuatreYeuxDeCible(cibleType: 'INCIDENT' | 'CONTRAT_TIC' | 'PROCESSUS' | 'RISQUE' | 'RISK_ITEM' | 'ANALYSE'): ActionQuatreYeux {
   return cibleType === 'RISQUE' ? 'ANALYSE' : cibleType
 }
 

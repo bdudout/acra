@@ -4,37 +4,50 @@
 // Lot G2b (donnée golden) : VALIDATION_4_YEUX (étape 1 puis, si l'objet est dans le périmètre du quatre yeux, étape 2
 // ouverte dans la même transaction) et REVUE_DONNEE (signalement : drapeau « contestée » posé à la création, levé à la
 // décision). L'objet est toujours cherché par id ET organisation de la demande ; droit = écriture sur le type d'objet.
+// Lot G2c-2 (D11-D13) : cible ANALYSE = validation au global de tous les risques de l'analyse ; risques d'analyse et du
+// registre tranchés par le RM ou le RSSI seulement (peutValiderQualiteRisques), le propriétaire de l'analyse exclu.
+// Gel d'analyse (D13) : AUCUNE garde de gel sur ces chemins — la validation qualité et le signalement n'écrivent que des
+// champs neutres (statutQualite, qualiteValideurIds, qualiteValideLe, contestee), permis sur une analyse gelée.
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { getOrgConfig } from '@/lib/org-config.server'
 import { roleSurRessource } from '@/lib/org-context.server'
 import { auditLog } from '@/lib/logger'
-import { canAcceptResidualRisks, canEditAnalyse, isAdminRole, peutEcrireRegistreRisques, peutGererRegistreTic, peutGouvernerAppetit, type AnalysePermission, type UserRole } from '@/lib/permissions'
+import { canAcceptResidualRisks, isAdminRole, peutGererRegistreTic, peutGouvernerAppetit, peutValiderQualiteRisques, type UserRole } from '@/lib/permissions'
 import { peutQualifierIncident } from '@/lib/incident'
 import { getEffectiveScaleConfig } from '@/lib/configuration-server'
 import { exigeQuatreYeux, type ObjetQualite } from '@/lib/qualite-donnee'
 import { quatreYeuxCouvre, actionQuatreYeuxDeCible } from '@/lib/quatre-yeux-config'
 import { motifBlocageAcceptation, resumeRisquesResiduels } from '@/lib/acceptation-residuels'
 import {
-  codeErreurPublic, controlerDecision, effetRevue, effetValidation4Yeux, estCibleQualite, lirePayload4Yeux, MAX_MOTIF, objetQualitePour, validerPayloadRevue,
+  analyseValidableQualite, codeErreurPublic, controlerCibleValidation, controlerDecision, effetRevue, effetValidationAnalyse, effetValidationEtape, estCibleQualite, repartitionContesteeAnalyse, lirePayload4Yeux, MAX_MOTIF, objetQualitePour, validerPayloadRevue,
   type CibleQualite, type DecisionDemande, type PatchQualite, type TypeDemande,
 } from '@/lib/double-validation'
 
 type Demande = { id: string; organizationId: string; type: string; cibleId: string; libelle: string; payload: Prisma.JsonValue; statut: string; demandeurId: string }
 
+type EntreeDemande = { organizationId: string; type: TypeDemande; cibleId: string; libelle: string; payload?: Record<string, unknown>; demandeurId: string; demandeurRole: string; ip?: string }
+
 /**
  * Crée la demande, ou renvoie celle déjà EN_ATTENTE pour la même action sur la même cible (aucun doublon).
- * `existante` = true dans ce dernier cas.
+ * `existante` = true dans ce dernier cas. Avec un client de transaction `tx`, rien n'est journalisé : l'appelant
+ * appelle journaliserDemande APRÈS la transaction (pas de trace d'une création annulée).
  */
-export async function creerDemande(input: { organizationId: string; type: TypeDemande; cibleId: string; libelle: string; payload?: Record<string, unknown>; demandeurId: string; demandeurRole: string; ip?: string }) {
-  const existante = await prisma.demandeValidation.findFirst({ where: { organizationId: input.organizationId, type: input.type, cibleId: input.cibleId, statut: 'EN_ATTENTE' } })
+export async function creerDemande(input: EntreeDemande, tx?: Prisma.TransactionClient) {
+  const db = tx ?? prisma
+  const existante = await db.demandeValidation.findFirst({ where: { organizationId: input.organizationId, type: input.type, cibleId: input.cibleId, statut: 'EN_ATTENTE' } })
   if (existante) return { demande: existante, existante: true }
-  const demande = await prisma.demandeValidation.create({ data: {
+  const demande = await db.demandeValidation.create({ data: {
     organizationId: input.organizationId, type: input.type, cibleId: input.cibleId, libelle: input.libelle.slice(0, 300),
     payload: (input.payload ?? {}) as Prisma.InputJsonValue, demandeurId: input.demandeurId,
   } })
-  await auditLog('DOUBLE_VALIDATION_DEMANDEE', { userId: input.demandeurId, userRole: input.demandeurRole, organizationId: input.organizationId, ip: input.ip, targetId: input.cibleId, details: { demandeId: demande.id, type: input.type, libelle: demande.libelle } })
+  if (!tx) await journaliserDemande(input, demande)
   return { demande, existante: false }
+}
+
+/** Journal de la création d'une demande (DOUBLE_VALIDATION_DEMANDEE). */
+export async function journaliserDemande(input: EntreeDemande, demande: { id: string; libelle: string }) {
+  await auditLog('DOUBLE_VALIDATION_DEMANDEE', { userId: input.demandeurId, userRole: input.demandeurRole, organizationId: input.organizationId, ip: input.ip, targetId: input.cibleId, details: { demandeId: demande.id, type: input.type, libelle: demande.libelle } })
 }
 
 /** Droit de trancher une demande, évalué sur le rôle effectif DANS l'organisation de la demande. */
@@ -60,25 +73,31 @@ export async function peutTrancher(demande: Pick<Demande, 'type' | 'organization
 
 // ─── Donnée golden (G2b) : cible qualité ───
 type Db = Prisma.TransactionClient
-type CibleChargee = { id: string; libelle: string; statutQualite: string; qualiteValideurIds: string[]; auteurId: string | null; objet: ObjetQualite }
+type RisqueQualite = { id: string; statutQualite: string; qualiteValideurIds: string[]; gravite: number; vraisemblance: number; reporteRegulateur: boolean }
+/** Objet qualité unique, ou analyse (D11) portée par l'ensemble de ses risques. */
+type CibleChargee =
+  | { kind: 'objet'; id: string; libelle: string; statutQualite: string; qualiteValideurIds: string[]; auteurId: string | null; objet: ObjetQualite; analyseId?: string }
+  | { kind: 'analyse'; id: string; libelle: string; auteurId: string; statut: string; risques: RisqueQualite[] }
 
-/** Droit d'écriture sur le type d'objet, dans l'organisation de la demande (helpers de lib/permissions et lib/incident). */
+/**
+ * Droit de trancher sur le type d'objet, dans l'organisation de la demande (helpers de lib/permissions et lib/incident).
+ * Risques d'analyse (ANALYSE, RISQUE) : RM ou RSSI ET pas le propriétaire de l'analyse (D11) ; registre : RM ou RSSI (D12).
+ */
 async function peutEcrireCible(cibleType: CibleQualite, organizationId: string, cibleId: string, role: UserRole, userId: string): Promise<boolean> {
   switch (cibleType) {
     case 'INCIDENT': return peutQualifierIncident(role, (await getOrgConfig(organizationId)).secondeLigneActive)
     case 'CONTRAT_TIC': return peutGererRegistreTic(role)
     case 'PROCESSUS': return isAdminRole(role)
-    case 'RISK_ITEM': return peutEcrireRegistreRisques(role)
+    case 'RISK_ITEM': return peutValiderQualiteRisques(role)
     case 'RISQUE': {
-      const r = await prisma.risque.findFirst({
-        where: { id: cibleId, analyse: { organizationId } },
-        select: { analyse: { select: { userId: true, accesUtilisateurs: { select: { userId: true, permission: true } } } } },
-      })
-      if (!r) return false
-      return canEditAnalyse({ id: userId, role }, {
-        userId: r.analyse.userId,
-        accesUtilisateurs: r.analyse.accesUtilisateurs.map(a => ({ userId: a.userId, permission: a.permission as AnalysePermission })),
-      })
+      if (!peutValiderQualiteRisques(role)) return false
+      const r = await prisma.risque.findFirst({ where: { id: cibleId, analyse: { organizationId } }, select: { analyse: { select: { userId: true } } } })
+      return r != null && r.analyse.userId !== userId
+    }
+    case 'ANALYSE': {
+      if (!peutValiderQualiteRisques(role)) return false
+      const a = await prisma.analyse.findFirst({ where: { id: cibleId, organizationId }, select: { userId: true } })
+      return a != null && a.userId !== userId
     }
   }
 }
@@ -90,23 +109,31 @@ async function chargerCible(db: Db, cibleType: CibleQualite, id: string, organiz
   switch (cibleType) {
     case 'INCIDENT': {
       const x = await db.incident.findFirst({ where: { id, organizationId }, select: { ...SELECT_QUALITE, intitule: true, declarantId: true, doraClasseMajeurLe: true } })
-      return x && { ...x, libelle: x.intitule, auteurId: x.declarantId, objet: objetQualitePour(cibleType, x) }
+      return x && { kind: 'objet', ...x, libelle: x.intitule, auteurId: x.declarantId, objet: objetQualitePour(cibleType, x) }
     }
     case 'CONTRAT_TIC': {
       const x = await db.arrangementTic.findFirst({ where: { id, organizationId }, select: { ...SELECT_QUALITE, reference: true } })
-      return x && { ...x, libelle: x.reference, auteurId: null, objet: objetQualitePour(cibleType, {}) }
+      return x && { kind: 'objet', ...x, libelle: x.reference, auteurId: null, objet: objetQualitePour(cibleType, {}) }
     }
     case 'PROCESSUS': {
       const x = await db.processus.findFirst({ where: { id, organizationId }, select: { ...SELECT_QUALITE, nom: true, criticiteDora: true } })
-      return x && { ...x, libelle: x.nom, auteurId: null, objet: objetQualitePour(cibleType, x) }
+      return x && { kind: 'objet', ...x, libelle: x.nom, auteurId: null, objet: objetQualitePour(cibleType, x) }
     }
     case 'RISQUE': {
-      const x = await db.risque.findFirst({ where: { id, analyse: { organizationId } }, select: { ...SELECT_QUALITE, nom: true, gravite: true, vraisemblance: true, reporteRegulateur: true, analyse: { select: { userId: true } } } })
-      return x && { ...x, libelle: x.nom, auteurId: x.analyse.userId, objet: objetQualitePour(cibleType, x) }
+      const x = await db.risque.findFirst({ where: { id, analyse: { organizationId } }, select: { ...SELECT_QUALITE, nom: true, gravite: true, vraisemblance: true, reporteRegulateur: true, analyseId: true, analyse: { select: { userId: true } } } })
+      return x && { kind: 'objet', ...x, libelle: x.nom, auteurId: x.analyse.userId, objet: objetQualitePour(cibleType, x) }
     }
     case 'RISK_ITEM': {
-      const x = await db.riskItem.findFirst({ where: { id, organizationId }, select: { ...SELECT_QUALITE, intitule: true, graviteInherente: true, vraisemblanceInherente: true, reporteRegulateur: true } })
-      return x && { ...x, libelle: x.intitule, auteurId: null, objet: objetQualitePour(cibleType, x) }
+      // D12 : périmètre du quatre yeux calculé sur la cotation résiduelle.
+      const x = await db.riskItem.findFirst({ where: { id, organizationId }, select: { ...SELECT_QUALITE, intitule: true, graviteResiduelle: true, vraisemblanceResiduelle: true, reporteRegulateur: true } })
+      return x && { kind: 'objet', ...x, libelle: x.intitule, auteurId: null, objet: objetQualitePour(cibleType, x) }
+    }
+    case 'ANALYSE': {
+      const x = await db.analyse.findFirst({
+        where: { id, organizationId },
+        select: { id: true, nom: true, userId: true, statut: true, risques: { select: { ...SELECT_QUALITE, gravite: true, vraisemblance: true, reporteRegulateur: true }, orderBy: { id: 'asc' } } },
+      })
+      return x && { kind: 'analyse', id: x.id, libelle: x.nom, auteurId: x.userId, statut: x.statut, risques: x.risques }
     }
   }
 }
@@ -126,6 +153,8 @@ async function majCible(db: Db, cibleType: CibleQualite, id: string, organizatio
     case 'PROCESSUS': n = await db.processus.updateMany({ where: { ...where, organizationId }, data }); break
     case 'RISQUE': n = await db.risque.updateMany({ where: { ...where, analyse: { organizationId } }, data }); break
     case 'RISK_ITEM': n = await db.riskItem.updateMany({ where: { ...where, organizationId }, data }); break
+    // Analyse : patch appliqué à tous ses risques (drapeau « contestée » d'un signalement). `id` = analyseId.
+    case 'ANALYSE': n = await db.risque.updateMany({ where: { analyseId: id, ...(statutAttendu === undefined ? {} : { statutQualite: statutAttendu }), analyse: { organizationId } }, data }); break
   }
   return n.count > 0
 }
@@ -157,13 +186,27 @@ export async function signalerDonnee(input: { organizationId: string; cibleId: s
   return { ok: true, demande: r.demande, existante: r.existante }
 }
 
-/** Décision sur une REVUE_DONNEE : effetRevue, drapeau maintenu si une autre revue de la même cible reste en attente. */
+/**
+ * Décision sur une REVUE_DONNEE : effetRevue, drapeau maintenu si une autre revue reste en attente sur la même cible ou
+ * une cible liée (risque ↔ son analyse) ; pour une analyse, risque par risque (repartitionContesteeAnalyse).
+ */
 async function appliquerRevue(tx: Db, d: Demande, decision: DecisionDemande): Promise<Execution> {
   const cibleType = ((d.payload ?? {}) as Record<string, unknown>).cibleType
   if (!estCibleQualite(cibleType)) return { ok: false, error: 'cible_type_invalide' }
   const c = await chargerCible(tx, cibleType, d.cibleId, d.organizationId)
   if (!c) return { ok: false, error: 'cible_introuvable' }
-  const autres = await tx.demandeValidation.count({ where: { organizationId: d.organizationId, type: 'REVUE_DONNEE', cibleId: d.cibleId, statut: 'EN_ATTENTE', id: { not: d.id } } })
+  const enAttente = { organizationId: d.organizationId, type: 'REVUE_DONNEE', statut: 'EN_ATTENTE', id: { not: d.id } }
+  if (c.kind === 'analyse') {
+    const autreRevueAnalyse = (await tx.demandeValidation.count({ where: { ...enAttente, cibleId: c.id } })) > 0
+    const ids = c.risques.map(r => r.id)
+    const propres = ids.length ? await tx.demandeValidation.findMany({ where: { ...enAttente, cibleId: { in: ids } }, select: { cibleId: true } }) : []
+    const { maintenus, leves } = repartitionContesteeAnalyse(ids, propres.map(p => p.cibleId), autreRevueAnalyse)
+    if (maintenus.length) await tx.risque.updateMany({ where: { id: { in: maintenus }, analyseId: c.id, analyse: { organizationId: d.organizationId } }, data: effetRevue(decision, true) })
+    if (leves.length) await tx.risque.updateMany({ where: { id: { in: leves }, analyseId: c.id, analyse: { organizationId: d.organizationId } }, data: effetRevue(decision, false) })
+    return { ok: true }
+  }
+  const lies = c.analyseId ? [d.cibleId, c.analyseId] : [d.cibleId]
+  const autres = await tx.demandeValidation.count({ where: { ...enAttente, cibleId: { in: lies } } })
   await majCible(tx, cibleType, c.id, d.organizationId, effetRevue(decision, autres > 0))
   return { ok: true }
 }
@@ -176,15 +219,45 @@ async function executer(tx: Prisma.TransactionClient, d: Demande, valideurId: st
   if (d.type === 'VALIDATION_4_YEUX') {
     const p4 = lirePayload4Yeux(d.payload)
     if (!p4) return { ok: false, error: 'cible_type_invalide' }
+    // Une ancienne demande d'étape 1 sur un risque d'analyse isolé n'est plus exécutable (D11 : validation au global).
+    const refus = p4.etape === 1 ? controlerCibleValidation(p4.cibleType) : null
+    if (refus) return { ok: false, error: refus }
     const c = await chargerCible(tx, p4.cibleType, d.cibleId, d.organizationId)
     if (!c) return { ok: false, error: 'cible_introuvable' }
+    // Analyse soumise, approuvée ou terminée ; une analyse gelée reste validable (D13, champs neutres).
+    if (c.kind === 'analyse' && !analyseValidableQualite(c.statut)) return { ok: false, error: 'ANALYSE_NON_SOUMISE' }
     const cfg = await getOrgConfig(d.organizationId)
-    const scale = p4.cibleType === 'RISQUE' || p4.cibleType === 'RISK_ITEM' ? await getEffectiveScaleConfig(d.organizationId) : null
-    const quatreYeuxRequis = exigeQuatreYeux(c.objet, { doubleValidationActive: quatreYeuxCouvre(cfg, actionQuatreYeuxDeCible(p4.cibleType)), scale })
-    const effet = effetValidation4Yeux({ statut: c.statutQualite, auteurId: c.auteurId, valideurId, valideursPrecedents: c.qualiteValideurIds, quatreYeuxRequis, maintenant: new Date() })
-    if ('erreur' in effet) return { ok: false, error: effet.erreur }
-    if (!await majCible(tx, p4.cibleType, c.id, d.organizationId, effet.patch, c.statutQualite)) return { ok: false, error: 'conflit_concurrent' }
-    if (!effet.ouvrirEtape2) return { ok: true }
+    const scale = p4.cibleType === 'RISQUE' || p4.cibleType === 'RISK_ITEM' || p4.cibleType === 'ANALYSE' ? await getEffectiveScaleConfig(d.organizationId) : null
+    const doubleValidationActive = quatreYeuxCouvre(cfg, actionQuatreYeuxDeCible(p4.cibleType))
+    let ouvrirEtape2: boolean
+    if (c.kind === 'analyse') {
+      // D11 : tous les risques de l'analyse validés ensemble ; chaque mise à jour conditionnée au statut et à la cotation
+      // lus (verrou optimiste : une cotation modifiée entre-temps change le périmètre du quatre yeux).
+      const lus = new Map(c.risques.map(r => [r.id, r]))
+      const effet = effetValidationAnalyse({
+        risques: c.risques.map(r => ({ id: r.id, statut: r.statutQualite, valideurs: r.qualiteValideurIds, quatreYeuxRequis: exigeQuatreYeux(objetQualitePour('RISQUE', r), { doubleValidationActive, scale }) })),
+        auteurId: c.auteurId, valideurId, maintenant: new Date(),
+      })
+      if ('erreur' in effet) return { ok: false, error: effet.erreur }
+      for (const pr of effet.patches) {
+        const lu = lus.get(pr.id)
+        if (!lu) return { ok: false, error: 'conflit_concurrent' }
+        const n = await tx.risque.updateMany({
+          where: { id: pr.id, analyseId: c.id, statutQualite: pr.statutAttendu, gravite: lu.gravite, vraisemblance: lu.vraisemblance, analyse: { organizationId: d.organizationId } },
+          data: pr.patch,
+        })
+        if (n.count === 0) return { ok: false, error: 'conflit_concurrent' }
+      }
+      ouvrirEtape2 = effet.ouvrirEtape2
+    } else {
+      const quatreYeuxRequis = exigeQuatreYeux(c.objet, { doubleValidationActive, scale })
+      const effet = effetValidationEtape({ statut: c.statutQualite, auteurId: c.auteurId, valideurId, valideursPrecedents: c.qualiteValideurIds, quatreYeuxRequis, maintenant: new Date(), etape: p4.etape })
+      if ('rien' in effet) return { ok: true } // étape 2 devenue non requise : close sans écriture
+      if ('erreur' in effet) return { ok: false, error: effet.erreur }
+      if (!await majCible(tx, p4.cibleType, c.id, d.organizationId, effet.patch, c.statutQualite)) return { ok: false, error: 'conflit_concurrent' }
+      ouvrirEtape2 = effet.ouvrirEtape2
+    }
+    if (!ouvrirEtape2) return { ok: true }
     // Étape 2 créée dans la transaction (l'étape 1 y est déjà close : pas de faux doublon), journalisée après validation.
     const etape2 = await tx.demandeValidation.create({ data: {
       organizationId: d.organizationId, type: 'VALIDATION_4_YEUX', cibleId: c.id, libelle: c.libelle.slice(0, 300),

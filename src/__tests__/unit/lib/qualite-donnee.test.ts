@@ -175,6 +175,9 @@ describe('remontée N3 (D2 / D9)', () => {
     expect(classerRemontee({ type: 'CONSTAT_AUDIT', criticite: 3 }, { criticiteAuditMin: 3 })).toBe('N3')
     expect(classerRemontee({ type: 'CONSTAT_AUDIT', criticite: 4 }, { criticiteAuditMin: 9 })).toBe('N3') // ramené à 4
     expect(classerRemontee({ type: 'CONSTAT_AUDIT', criticite: 1 }, { criticiteAuditMin: 0 })).toBe('N3')  // ramené à 1
+    // D13 : criticité de 1 à 4 ; on ne peut que l'abaisser (un seuil relevé au-delà de 4 reste à 4)
+    expect(classerRemontee({ type: 'CONSTAT_AUDIT', criticite: 3 }, { criticiteAuditMin: 9 })).toBe('AUTONOME')
+    expect(classerRemontee({ type: 'CONSTAT_AUDIT', criticite: 2 }, { criticiteAuditMin: 2 })).toBe('N3')
   })
 })
 
