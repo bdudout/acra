@@ -2305,9 +2305,14 @@ model OrganizationConfig {
   // Four-eyes : interdit à l'auteur d'approuver sa propre analyse / d'accepter ses
   // propres risques résiduels (séparation des tâches). Activé par défaut.
   interdireAutoApprobation    Boolean       @default(true)
-  // Double validation (quatre yeux) : acceptation d'un risque résiduel hors appétit et suppression d'un contrat TIC
-  // critique ou important soumises à une seconde personne habilitée (lib/double-validation). Désactivée par défaut.
+  // OBSOLÈTE, remplacé par quatreYeuxNiveau (migration 20261114180000), plus lu. Conservé pour rétrocompatibilité.
   doubleValidationActive      Boolean       @default(false)
+  // Contrôle quatre yeux (D10, lib/quatre-yeux-config) : ACTIF | LIMITE | DESACTIVE (défaut), hérité dans l'arbre.
+  quatreYeuxNiveau            String        @default("DESACTIVE")
+  // Actions couvertes en mode LIMITE (ACTIONS_QUATRE_YEUX) ; null/[] = hérité.
+  quatreYeuxActions           Json?
+  // D11 : validation RM/RSSI systématique de chaque analyse (contre la sous-déclaration des risques).
+  validationAnalyseSystematique Boolean     @default(false)
   // Petite structure : un RSSI ou gestionnaire des risques cumule les rôles RSSI, gestionnaire des
   // risques et analyste (création, approbation de ses propres analyses, avis sur dérogation), tracé.
   petiteStructure             Boolean       @default(false)

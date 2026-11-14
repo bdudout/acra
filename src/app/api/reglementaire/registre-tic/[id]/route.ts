@@ -7,6 +7,7 @@ import { peutGererRegistreTic } from '@/lib/permissions'
 import { withAccess } from '@/lib/with-access.server'
 import { contratTicCritique } from '@/lib/double-validation'
 import { creerDemande } from '@/lib/double-validation.server'
+import { quatreYeuxCouvre } from '@/lib/quatre-yeux-config'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { resolveTierIdInput } from '@/lib/tier-registry.server'
 
@@ -65,7 +66,7 @@ export const DELETE = withAccess(access, async (req, { user, role, orgId, params
   // Double validation (option d'organisation) : supprimer un contrat critique ou important (fonction critique ou
   // importante, DORA) devient une demande qu'un second gestionnaire du registre TIC approuve (lib/double-validation).
   const contrat = await prisma.arrangementTic.findUnique({ where: { id }, select: { criticite: true, reference: true, prestataireNom: true } })
-  if (contrat && contratTicCritique(contrat.criticite) && (await getOrgConfig(orgId)).doubleValidationActive) {
+  if (contrat && contratTicCritique(contrat.criticite) && quatreYeuxCouvre(await getOrgConfig(orgId), 'SUPPRESSION_CONTRAT_TIC')) {
     const { demande, existante } = await creerDemande({ organizationId: orgId, type: 'SUPPRESSION_CONTRAT_TIC', cibleId: id, libelle: `${contrat.reference} — ${contrat.prestataireNom}`, payload: { criticite: contrat.criticite }, demandeurId: user.id, demandeurRole: role, ip: getClientIp(req) })
     return NextResponse.json({ doubleValidation: true, demandeId: demande.id, existante }, { status: 202 })
   }

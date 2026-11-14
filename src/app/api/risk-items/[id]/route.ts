@@ -10,6 +10,7 @@ import { getOrgConfig } from '@/lib/org-config.server'
 import { cleanAppetitConfig } from '@/lib/appetit'
 import { risqueRegistreHorsAppetit } from '@/lib/double-validation'
 import { creerDemande } from '@/lib/double-validation.server'
+import { quatreYeuxCouvre } from '@/lib/quatre-yeux-config'
 
 // `org: 'none'` : le risque est cherché dans tout le périmètre visible (SUPER_ADMIN non focalisé inclus).
 const access = { org: 'none', rateLimit: { bucket: 'risk-items' } } as const
@@ -55,7 +56,7 @@ export const PATCH = withAccess(access, async (req, { user, params: { id } }) =>
   if (rest.statut === 'ACCEPTE') {
     const actuel = await prisma.riskItem.findUnique({ where: { id }, select: { statut: true, intitule: true } })
     const cfg = await getOrgConfig(ctx.orgId)
-    if (actuel && actuel.statut !== 'ACCEPTE' && cfg.doubleValidationActive && risqueRegistreHorsAppetit({ graviteResiduelle: rest.graviteResiduelle ?? null, vraisemblanceResiduelle: rest.vraisemblanceResiduelle ?? null, taxonomieCode: rest.taxonomieCode ?? null }, cleanAppetitConfig(cfg.appetitRisque))) {
+    if (actuel && actuel.statut !== 'ACCEPTE' && quatreYeuxCouvre(cfg, 'ACCEPTATION_RISQUE_REGISTRE') && risqueRegistreHorsAppetit({ graviteResiduelle: rest.graviteResiduelle ?? null, vraisemblanceResiduelle: rest.vraisemblanceResiduelle ?? null, taxonomieCode: rest.taxonomieCode ?? null }, cleanAppetitConfig(cfg.appetitRisque))) {
       const { demande, existante } = await creerDemande({ organizationId: ctx.orgId, type: 'ACCEPTATION_RISQUE_REGISTRE', cibleId: id, libelle: rest.intitule || actuel.intitule, demandeurId: ctx.userId, demandeurRole: ctx.userRole, ip: getClientIp(req) })
       demandeValidation = { id: demande.id, existante }
       rest.statut = actuel.statut as typeof rest.statut

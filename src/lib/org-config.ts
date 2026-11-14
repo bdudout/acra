@@ -25,6 +25,7 @@ import { APPETIT_DEFAULT, type AppetitConfig } from '@/lib/appetit'
 import { DEFAULT_ACTION_DELAIS_MOIS, cleanActionDelais, type ActionDelaisMois } from '@/lib/risk-action'
 import { sanitizeQualificationConfig, EMPTY_QUALIFICATION_CONFIG, type QualificationConfig } from '@/lib/qualification'
 import { normalizePatterns, PATTERNS_MAX_MAX } from '@/lib/patterns-archi'
+import { resoudreQuatreYeux, estNiveauQuatreYeux, type NiveauQuatreYeux, type ActionQuatreYeux } from '@/lib/quatre-yeux-config'
 
 /** Entités responsables de mesures par défaut. */
 export const DEFAULT_ENTITES = ['DSI', 'Métier', 'Risques', 'RH', 'Juridique']
@@ -49,7 +50,11 @@ export interface RawOrgConfig {
   acceptationRisquesActive: boolean
   gelApresAcceptationActive: boolean
   interdireAutoApprobation: boolean
+  /** Obsolète (remplacé par quatreYeuxNiveau), plus lu. */
   doubleValidationActive?: boolean
+  quatreYeuxNiveau?: string
+  quatreYeuxActions?: unknown
+  validationAnalyseSystematique?: boolean
   petiteStructure?: boolean
   derogationsActive: boolean
   derogationDureeDefautJours: number
@@ -122,8 +127,14 @@ export interface OrgConfigResolved {
   acceptationRisquesActive: boolean
   gelApresAcceptationActive: boolean
   interdireAutoApprobation: boolean
-  /** Double validation (quatre yeux) : acceptation hors appétit, suppression d'un contrat TIC critique (lib/double-validation). */
+  /** DÉRIVÉ (compat menus) : quatre yeux effectif ≠ DESACTIVE. Pour piloter une action : quatreYeuxCouvre (lib/quatre-yeux-config). */
   doubleValidationActive: boolean
+  /** Contrôle quatre yeux (D10) : ACTIF (tout le périmètre), LIMITE (actions cochées), DESACTIVE (défaut). */
+  quatreYeuxNiveau: NiveauQuatreYeux
+  /** Actions couvertes en mode LIMITE (lib/quatre-yeux-config.ACTIONS_QUATRE_YEUX). */
+  quatreYeuxActions: ActionQuatreYeux[]
+  /** D11 : chaque analyse passe par le RM ou le RSSI, quel que soit le niveau de ses risques (anti-sous-déclaration). */
+  validationAnalyseSystematique: boolean
   /** Petite structure : cumul RSSI + gestionnaire des risques + analyste (cf. permissions.exerceRole). */
   petiteStructure: boolean
   derogationsActive: boolean
@@ -217,6 +228,9 @@ export const DEFAULT_ORG_CONFIG: OrgConfigResolved = {
   gelApresAcceptationActive: true,
   interdireAutoApprobation: true,
   doubleValidationActive: false,
+  quatreYeuxNiveau: 'DESACTIVE',
+  quatreYeuxActions: [],
+  validationAnalyseSystematique: false,
   petiteStructure: false,
   derogationsActive: false,
   derogationDureeDefautJours: 180,
@@ -274,9 +288,9 @@ function isEmptyJson(v: unknown): boolean {
 }
 
 type JsonKey = 'secteursMasques' | 'entitesMesures' | 'typesImpacts' | 'referentielsActifs' | 'referentielsDesactives' | 'qualificationQuestionnaire' | 'strategiesTraitement' | 'exemplesAteliers' | 'echellesEcosysteme' | 'taxonomieRisques' | 'appetitRisque' | 'actionDelaisMois' | 'echelleMaturite' | 'processusCartographie' | 'incidentsConfig' | 'vocabulaire' | 'champsPersonnalises' | 'auditConfig' | 'rapportsConfig' | 'planificationConfig' | 'relancesConfig' | 'patternsArchiMasques' | 'risquesProjetDefaut'
-export const BOOL_KEYS = ['mcpActive', 'qualificationActive', 'qualificationObligatoire', 'conformiteActive', 'conseilsAteliersActive', 'acceptationRisquesActive', 'gelApresAcceptationActive', 'interdireAutoApprobation', 'doubleValidationActive', 'petiteStructure', 'derogationsActive', 'derogationDoubleRegard', 'derogationSortCatalogue', 'registreRisquesActive', 'incidentsActive', 'controlePermanentActive', 'auditInterneActive', 'kriActive', 'reglementaireActive', 'secondeLigneActive', 'auditeurHorsDefinition', 'profilsOperationnelsActive', 'projets360Active', 'homologationsActive', 'recertificationActive', 'registreIaActive', 'campagnesRcsaActive', 'appetenceActive', 'rapportsGrcActive', 'ropaSousTraitantActive', 'strategieActive', 'strategieCadreFige', 'projetSuppressionValidation'] as const
+export const BOOL_KEYS = ['mcpActive', 'qualificationActive', 'qualificationObligatoire', 'conformiteActive', 'conseilsAteliersActive', 'acceptationRisquesActive', 'gelApresAcceptationActive', 'interdireAutoApprobation', 'validationAnalyseSystematique', 'petiteStructure', 'derogationsActive', 'derogationDoubleRegard', 'derogationSortCatalogue', 'registreRisquesActive', 'incidentsActive', 'controlePermanentActive', 'auditInterneActive', 'kriActive', 'reglementaireActive', 'secondeLigneActive', 'auditeurHorsDefinition', 'profilsOperationnelsActive', 'projets360Active', 'homologationsActive', 'recertificationActive', 'registreIaActive', 'campagnesRcsaActive', 'appetenceActive', 'rapportsGrcActive', 'ropaSousTraitantActive', 'strategieActive', 'strategieCadreFige', 'projetSuppressionValidation'] as const
 type BoolKey = (typeof BOOL_KEYS)[number]
-export const STR_KEYS = ['conformiteNiveau', 'conformiteSnapshotMode', 'conformiteSnapshotPeriode', 'derogationWorkflow'] as const
+export const STR_KEYS = ['conformiteNiveau', 'conformiteSnapshotMode', 'conformiteSnapshotPeriode', 'derogationWorkflow', 'quatreYeuxNiveau'] as const
 type StrKey = (typeof STR_KEYS)[number]
 export const INT_KEYS = ['derogationDureeDefautJours', 'derogationAlerteJours', 'derogationDureeMaxJours', 'archivageMissionsAnnees', 'patternsArchiMax'] as const
 type IntKey = (typeof INT_KEYS)[number]
@@ -312,6 +326,12 @@ export function resolveOrgConfig(chainSelfFirst: (RawOrgConfig | null)[], defaul
     }
     return def
   }
+  // Quatre yeux : la 1ʳᵉ ligne portant un niveau VALIDE fixe le niveau ET ses actions, telles quelles ([] = aucune) ;
+  // les actions ne s'héritent pas seules et un niveau hors liste est ignoré (on remonte au parent).
+  const ligneQuatreYeux = chainSelfFirst.find(r => r && estNiveauQuatreYeux(r.quatreYeuxNiveau))
+  const quatreYeux = ligneQuatreYeux
+    ? resoudreQuatreYeux(ligneQuatreYeux.quatreYeuxNiveau, ligneQuatreYeux.quatreYeuxActions)
+    : resoudreQuatreYeux(defaults.quatreYeuxNiveau, defaults.quatreYeuxActions)
   return {
     entitesMesures: pickJson('entitesMesures', defaults.entitesMesures),
     typesImpacts: pickJson('typesImpacts', defaults.typesImpacts),
@@ -331,7 +351,11 @@ export function resolveOrgConfig(chainSelfFirst: (RawOrgConfig | null)[], defaul
     acceptationRisquesActive: pickBool('acceptationRisquesActive', defaults.acceptationRisquesActive),
     gelApresAcceptationActive: pickBool('gelApresAcceptationActive', defaults.gelApresAcceptationActive),
     interdireAutoApprobation: pickBool('interdireAutoApprobation', defaults.interdireAutoApprobation),
-    doubleValidationActive: pickBool('doubleValidationActive', defaults.doubleValidationActive),
+    // L'ancienne colonne doubleValidationActive n'est plus lue : le booléen est dérivé du niveau (compat menus).
+    doubleValidationActive: quatreYeux.niveau !== 'DESACTIVE',
+    quatreYeuxNiveau: quatreYeux.niveau,
+    quatreYeuxActions: quatreYeux.actions,
+    validationAnalyseSystematique: pickBool('validationAnalyseSystematique', defaults.validationAnalyseSystematique),
     petiteStructure: pickBool('petiteStructure', defaults.petiteStructure),
     derogationsActive: pickBool('derogationsActive', defaults.derogationsActive),
     derogationDureeDefautJours: pickInt('derogationDureeDefautJours', defaults.derogationDureeDefautJours),
@@ -399,7 +423,10 @@ export function appetenceDisponible(m: { actif: boolean; registre: boolean; kri:
 export const COLONNES_COPIEES_A_LA_CREATION = [...BOOL_KEYS, ...STR_KEYS, ...INT_KEYS.filter(k => k !== 'patternsArchiMax')] as const
 
 /** Valeurs héritées à recopier à la création (cf. COLONNES_COPIEES_A_LA_CREATION). */
-export function valeursACopierALaCreation(herite: OrgConfigResolved): Record<string, boolean | string | number> {
-  return Object.fromEntries(COLONNES_COPIEES_A_LA_CREATION.map(k => [k, (herite as unknown as Record<string, boolean | string | number>)[k]]))
+export function valeursACopierALaCreation(herite: OrgConfigResolved): Record<string, boolean | string | number | string[]> {
+  const v: Record<string, boolean | string | number | string[]> = Object.fromEntries(COLONNES_COPIEES_A_LA_CREATION.map(k => [k, (herite as unknown as Record<string, boolean | string | number>)[k]]))
+  // Le niveau du quatre yeux est recopié : ses actions aussi, car elles ne s'héritent qu'avec la ligne qui porte le niveau.
+  v.quatreYeuxActions = [...herite.quatreYeuxActions]
+  return v
 }
 

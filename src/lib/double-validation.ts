@@ -1,5 +1,5 @@
 // ─── Double validation (quatre yeux), activable par organisation ─────────────────────────────────────────────────────
-// Quand `doubleValidationActive` est activé, certaines actions ne s'exécutent pas directement : elles deviennent une
+// Quand le contrôle quatre yeux couvre l'action (lib/quatre-yeux-config.quatreYeuxCouvre), certaines actions ne s'exécutent pas directement : elles deviennent une
 // demande qu'une SECONDE personne habilitée approuve (l'action est alors exécutée) ou rejette (motif obligatoire).
 //  • ACCEPTATION_RISQUES_ANALYSE : accepter les risques résiduels d'une analyse dont au moins un est hors appétit ;
 //  • ACCEPTATION_RISQUE_REGISTRE : passer un risque du registre au statut ACCEPTE alors qu'il est hors appétit ;

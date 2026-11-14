@@ -36,8 +36,8 @@ beforeAll(async () => {
   org = await makeOrg('Banque 4 yeux')
   await prisma.organizationConfig.upsert({
     where: { id: org.id },
-    create: { id: org.id, doubleValidationActive: true, acceptationRisquesActive: true, reglementaireActive: true, registreRisquesActive: true, appetitRisque: { seuilGlobal: 6, parCategorie: {} } },
-    update: { doubleValidationActive: true, acceptationRisquesActive: true, reglementaireActive: true, registreRisquesActive: true, appetitRisque: { seuilGlobal: 6, parCategorie: {} } },
+    create: { id: org.id, quatreYeuxNiveau: 'ACTIF', acceptationRisquesActive: true, reglementaireActive: true, registreRisquesActive: true, appetitRisque: { seuilGlobal: 6, parCategorie: {} } },
+    update: { quatreYeuxNiveau: 'ACTIF', acceptationRisquesActive: true, reglementaireActive: true, registreRisquesActive: true, appetitRisque: { seuilGlobal: 6, parCategorie: {} } },
   })
   const mk = async (r: string) => { const u = await makeUser('ANALYSTE', [{ id: org.id, role: r as never }]); return { id: u.id, role: 'ANALYSTE' } }
   auteur = await mk('ANALYSTE'); dirA = await mk('DIRECTION_METIER'); dirB = await mk('DIRECTION_METIER'); rssi = await mk('RSSI'); rm = await mk('RISK_MANAGER')
@@ -117,7 +117,7 @@ describe('double validation (base réelle)', () => {
   })
 
   it('option désactivée : action directe', async () => {
-    await prisma.organizationConfig.update({ where: { id: org.id }, data: { doubleValidationActive: false } })
+    await prisma.organizationConfig.update({ where: { id: org.id }, data: { quatreYeuxNiveau: 'DESACTIVE' } })
     const c = await prisma.arrangementTic.create({ data: { organizationId: org.id, reference: 'C-CRIT2', prestataireNom: 'Cloud', criticite: 'CRITIQUE' } })
     en(rssi)
     expect((await supprimerContrat(req('DELETE'), ctx({ id: c.id }))).status).toBe(200)

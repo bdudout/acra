@@ -13,6 +13,7 @@ import { canAcceptResidualRisks, canEditAnalyse, isAdminRole, peutEcrireRegistre
 import { peutQualifierIncident } from '@/lib/incident'
 import { getEffectiveScaleConfig } from '@/lib/configuration-server'
 import { exigeQuatreYeux, type ObjetQualite } from '@/lib/qualite-donnee'
+import { quatreYeuxCouvre, actionQuatreYeuxDeCible } from '@/lib/quatre-yeux-config'
 import { motifBlocageAcceptation, resumeRisquesResiduels } from '@/lib/acceptation-residuels'
 import {
   codeErreurPublic, controlerDecision, effetRevue, effetValidation4Yeux, estCibleQualite, lirePayload4Yeux, MAX_MOTIF, objetQualitePour, validerPayloadRevue,
@@ -179,7 +180,7 @@ async function executer(tx: Prisma.TransactionClient, d: Demande, valideurId: st
     if (!c) return { ok: false, error: 'cible_introuvable' }
     const cfg = await getOrgConfig(d.organizationId)
     const scale = p4.cibleType === 'RISQUE' || p4.cibleType === 'RISK_ITEM' ? await getEffectiveScaleConfig(d.organizationId) : null
-    const quatreYeuxRequis = exigeQuatreYeux(c.objet, { doubleValidationActive: cfg.doubleValidationActive, scale })
+    const quatreYeuxRequis = exigeQuatreYeux(c.objet, { doubleValidationActive: quatreYeuxCouvre(cfg, actionQuatreYeuxDeCible(p4.cibleType)), scale })
     const effet = effetValidation4Yeux({ statut: c.statutQualite, auteurId: c.auteurId, valideurId, valideursPrecedents: c.qualiteValideurIds, quatreYeuxRequis, maintenant: new Date() })
     if ('erreur' in effet) return { ok: false, error: effet.erreur }
     if (!await majCible(tx, p4.cibleType, c.id, d.organizationId, effet.patch, c.statutQualite)) return { ok: false, error: 'conflit_concurrent' }

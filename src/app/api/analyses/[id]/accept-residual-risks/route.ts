@@ -8,6 +8,7 @@ import { motifBlocageAcceptation, resumeRisquesResiduels } from '@/lib/acceptati
 import { cleanAppetitConfig } from '@/lib/appetit'
 import { risquesHorsAppetit } from '@/lib/double-validation'
 import { creerDemande } from '@/lib/double-validation.server'
+import { quatreYeuxCouvre } from '@/lib/quatre-yeux-config'
 
 /**
  * POST /api/analyses/[id]/accept-residual-risks
@@ -66,7 +67,7 @@ export const POST = withAccess(
 
     // Double validation (option d'organisation) : accepter des risques HORS APPÉTIT devient une demande qu'une seconde
     // personne habilitée approuve (l'acceptation n'est enregistrée qu'à ce moment) — lib/double-validation.
-    if (action === 'ACCEPTER' && orgConfig.doubleValidationActive) {
+    if (action === 'ACCEPTER' && quatreYeuxCouvre(orgConfig, 'ACCEPTATION_RISQUES_ANALYSE')) {
       const risques = await prisma.risque.findMany({ where: { analyseId: id }, select: { niveauResiduel: true, taxonomieCode: true } })
       const hors = risquesHorsAppetit(risques, cleanAppetitConfig(orgConfig.appetitRisque))
       if (hors > 0) {

@@ -138,6 +138,7 @@ export default function AdminInstancePage() {
     { key: 'rapportsGrc', label: t.features.rapportsGrcTitle },
     { key: 'ropaSousTraitant', label: t.features.ropaSousTraitantTitle },
     { key: 'strategie', label: t.features.strategieTitle },
+    { key: 'quatreYeux', label: t.features.quatreYeuxTitle },
   ]
 
   if (status === 'loading' || !isAdmin) {

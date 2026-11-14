@@ -9,6 +9,7 @@ import { auditLog, getClientIp } from '@/lib/logger'
 import { cleanAppetitConfig } from '@/lib/appetit'
 import { statutCreationRegistre } from '@/lib/double-validation'
 import { creerDemande } from '@/lib/double-validation.server'
+import { quatreYeuxCouvre } from '@/lib/quatre-yeux-config'
 import { emitWebhookEvents } from '@/lib/webhook.server'
 
 export const dynamic = 'force-dynamic'
@@ -37,7 +38,7 @@ export async function POST(req: NextRequest) {
       if (p.valid.length) {
         // Double validation : un risque hors appétit importé ACCEPTE est enregistré EVALUE et l'acceptation devient une demande.
         const appetit = cleanAppetitConfig(cfg.appetitRisque)
-        const items = p.valid.map(v => statutCreationRegistre(v, cfg.doubleValidationActive, appetit))
+        const items = p.valid.map(v => statutCreationRegistre(v, quatreYeuxCouvre(cfg, 'ACCEPTATION_RISQUE_REGISTRE'), appetit))
         const crees = await prisma.riskItem.createManyAndReturn({ data: items.map(x => ({ ...x.item, organizationId: auth.organizationId, provenance: 'API' })), select: { id: true, intitule: true } })
         for (const [i, x] of items.entries()) {
           if (x.demander) await creerDemande({ organizationId: auth.organizationId, type: 'ACCEPTATION_RISQUE_REGISTRE', cibleId: crees[i].id, libelle: crees[i].intitule, demandeurId: auth.actorUserId ?? `apikey:${auth.keyId}`, demandeurRole: 'API', ip: getClientIp(req) })

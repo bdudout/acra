@@ -33,6 +33,7 @@ import { QUALIFICATION_QUESTIONS, type QualificationConfig } from '@/lib/qualifi
 import Link from 'next/link'
 import { ARCHI_PATTERNS, normalizePatterns, PATTERNS_MAX_MAX, patternLabel } from '@/lib/patterns-archi'
 import { grouperParMenu, menuDuChamp, type MenuFonctionnalite } from '@/lib/fonctionnalites-menus'
+import { NIVEAUX_QUATRE_YEUX, ACTIONS_QUATRE_YEUX, estNiveauQuatreYeux, nettoyerActionsQuatreYeux, type NiveauQuatreYeux, type ActionQuatreYeux } from '@/lib/quatre-yeux-config'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -172,7 +173,10 @@ export default function ConfigurationPage() {
   const [acceptationRisquesActive, setAcceptationRisquesActive] = useState(false)
   const [gelApresAcceptationActive, setGelApresAcceptationActive] = useState(false)
   const [interdireAutoApprobation, setInterdireAutoApprobation] = useState(true)
-  const [doubleValidationActive, setDoubleValidationActive] = useState(false)
+  // Contrôle quatre yeux (D10/D11) : niveau, actions couvertes en mode LIMITE, validation RM/RSSI systématique.
+  const [quatreYeuxNiveau, setQuatreYeuxNiveau] = useState<NiveauQuatreYeux>('DESACTIVE')
+  const [quatreYeuxActions, setQuatreYeuxActions] = useState<ActionQuatreYeux[]>([])
+  const [validationAnalyseSystematique, setValidationAnalyseSystematique] = useState(false)
   const [petiteStructure, setPetiteStructure] = useState(false)
   const [derogationsActive, setDerogationsActive] = useState(false)
   const [derogationDuree, setDerogationDuree] = useState(180)
@@ -253,7 +257,9 @@ export default function ConfigurationPage() {
         setAcceptationRisquesActive(Boolean(data.acceptationRisquesActive))
         setGelApresAcceptationActive(Boolean(data.gelApresAcceptationActive))
         setInterdireAutoApprobation(data.interdireAutoApprobation !== false)
-        setDoubleValidationActive(data.doubleValidationActive === true)
+        setQuatreYeuxNiveau(estNiveauQuatreYeux(data.quatreYeuxNiveau) ? data.quatreYeuxNiveau : 'DESACTIVE')
+        setQuatreYeuxActions(nettoyerActionsQuatreYeux(data.quatreYeuxActions))
+        setValidationAnalyseSystematique(data.validationAnalyseSystematique === true)
         setPetiteStructure(Boolean(data.petiteStructure))
         setDerogationsActive(Boolean(data.derogationsActive))
         if (data.actionDelaisMois && typeof data.actionDelaisMois === 'object') setActionDelais({ CRITIQUE: 6, MAJEUR: 12, MODERE: 24, ...data.actionDelaisMois })
@@ -325,7 +331,7 @@ export default function ConfigurationPage() {
     acceptationRisquesActive: setAcceptationRisquesActive,
     gelApresAcceptationActive: setGelApresAcceptationActive,
     interdireAutoApprobation: setInterdireAutoApprobation,
-    doubleValidationActive: setDoubleValidationActive,
+    validationAnalyseSystematique: setValidationAnalyseSystematique,
     petiteStructure: setPetiteStructure,
     derogationsActive: setDerogationsActive,
     derogationDoubleRegard: setDerogationDoubleRegard,
@@ -356,7 +362,7 @@ export default function ConfigurationPage() {
     pilotage: t.nav.grpPilotage, analyses: t.nav.grpAnalyses, registre: t.nav.grpRegistre, controleAudit: t.nav.grpControleAudit,
     conformite: t.nav.grpConformite, reglementaire: t.nav.grpReglementaire, general: t.features.groupeGeneral,
   })[menu]
-  async function saveFeature(field: 'mcpActive' | 'qualificationActive' | 'qualificationObligatoire' | 'conformiteActive' | 'conseilsAteliersActive' | 'acceptationRisquesActive' | 'gelApresAcceptationActive' | 'interdireAutoApprobation' | 'doubleValidationActive' | 'petiteStructure' | 'derogationsActive' | 'derogationDoubleRegard' | 'derogationSortCatalogue' | 'registreRisquesActive' | 'incidentsActive' | 'controlePermanentActive' | 'auditInterneActive' | 'kriActive' | 'reglementaireActive' | 'secondeLigneActive' | 'auditeurHorsDefinition' | 'profilsOperationnelsActive' | 'projets360Active' | 'homologationsActive' | 'recertificationActive' | 'registreIaActive' | 'campagnesRcsaActive' | 'appetenceActive' | 'rapportsGrcActive' | 'ropaSousTraitantActive' | 'strategieActive' | 'strategieCadreFige', value: boolean) {
+  async function saveFeature(field: 'mcpActive' | 'qualificationActive' | 'qualificationObligatoire' | 'conformiteActive' | 'conseilsAteliersActive' | 'acceptationRisquesActive' | 'gelApresAcceptationActive' | 'interdireAutoApprobation' | 'validationAnalyseSystematique' | 'petiteStructure' | 'derogationsActive' | 'derogationDoubleRegard' | 'derogationSortCatalogue' | 'registreRisquesActive' | 'incidentsActive' | 'controlePermanentActive' | 'auditInterneActive' | 'kriActive' | 'reglementaireActive' | 'secondeLigneActive' | 'auditeurHorsDefinition' | 'profilsOperationnelsActive' | 'projets360Active' | 'homologationsActive' | 'recertificationActive' | 'registreIaActive' | 'campagnesRcsaActive' | 'appetenceActive' | 'rapportsGrcActive' | 'ropaSousTraitantActive' | 'strategieActive' | 'strategieCadreFige', value: boolean) {
     FEATURE_SETTERS[field]?.(value) // mise à jour optimiste
     setSavingFeatures(true)
     const res = await fetch('/api/admin/organization-config', {
@@ -365,6 +371,20 @@ export default function ConfigurationPage() {
     })
     setSavingFeatures(false)
     if (!res.ok) FEATURE_SETTERS[field]?.(!value) // rollback
+  }
+
+  // Contrôle quatre yeux : niveau ou actions couvertes (mise à jour optimiste, rollback en cas d'échec).
+  async function saveQuatreYeux(patch: { quatreYeuxNiveau?: NiveauQuatreYeux; quatreYeuxActions?: ActionQuatreYeux[] }) {
+    const prev = { niveau: quatreYeuxNiveau, actions: quatreYeuxActions }
+    if (patch.quatreYeuxNiveau) setQuatreYeuxNiveau(patch.quatreYeuxNiveau)
+    if (patch.quatreYeuxActions) setQuatreYeuxActions(patch.quatreYeuxActions)
+    setSavingFeatures(true)
+    const res = await fetch('/api/admin/organization-config', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    })
+    setSavingFeatures(false)
+    if (!res.ok) { setQuatreYeuxNiveau(prev.niveau); setQuatreYeuxActions(prev.actions) }
   }
 
   // Options conformité (Palier 2) — champs chaîne (niveau / mode de snapshot).
@@ -1400,7 +1420,6 @@ export default function ConfigurationPage() {
                 { field: 'acceptationRisquesActive' as const, value: acceptationRisquesActive, title: t.features.acceptationRisquesTitle, desc: t.features.acceptationRisquesDesc, href: 'https://club-ebios.org/site/', disabled: false, indent: false },
                 { field: 'gelApresAcceptationActive' as const, value: gelApresAcceptationActive, title: t.features.gelApresAcceptationTitle, desc: t.features.gelApresAcceptationDesc, href: 'https://club-ebios.org/site/', disabled: !acceptationRisquesActive, indent: true },
                 { field: 'interdireAutoApprobation' as const, value: interdireAutoApprobation, title: t.features.interdireAutoApprobationTitle, desc: t.features.interdireAutoApprobationDesc, href: 'https://club-ebios.org/site/', disabled: false, indent: false },
-                { field: 'doubleValidationActive' as const, value: doubleValidationActive, title: t.features.doubleValidationTitle, desc: t.features.doubleValidationDesc, href: '/validations', disabled: false, indent: false },
                 { field: 'petiteStructure' as const, value: petiteStructure, title: t.features.petiteStructureTitle, desc: t.features.petiteStructureDesc, href: '/configuration/entites', disabled: false, indent: false },
                 { field: 'registreRisquesActive' as const, value: registreRisquesActive, title: t.features.registreRisquesTitle, desc: t.features.registreRisquesDesc, href: 'https://www.acpr.banque-france.fr/', disabled: modulesPolicy.registreRisques === 'FORCE_ON' || modulesPolicy.registreRisques === 'FORCE_OFF', indent: false, forced: modulesPolicy.registreRisques },
                 { field: 'campagnesRcsaActive' as const, value: campagnesRcsaActive, title: t.features.campagnesRcsaTitle, desc: t.features.campagnesRcsaDesc, href: '/campagnes', disabled: modulesPolicy.campagnesRcsa === 'FORCE_ON' || modulesPolicy.campagnesRcsa === 'FORCE_OFF' || !registreRisquesActive, indent: true, forced: modulesPolicy.campagnesRcsa },
@@ -1460,6 +1479,54 @@ export default function ConfigurationPage() {
             </div>
           </section>
         )}
+
+        {/* ── Contrôle quatre yeux (ADMIN uniquement, D10/D11) ── */}
+        {isAdmin && (() => {
+          const forced = modulesPolicy.quatreYeux
+          const isForced = forced === 'FORCE_ON' || forced === 'FORCE_OFF'
+          const niveauEffectif: NiveauQuatreYeux = forced === 'FORCE_ON' ? 'ACTIF' : forced === 'FORCE_OFF' ? 'DESACTIVE' : quatreYeuxNiveau
+          const verrou = savingFeatures || isForced
+          return (
+          <section className="mt-8 card p-6">
+            <h2 className="text-base font-semibold text-gray-800 mb-1">{t.features.quatreYeuxTitle}</h2>
+            <p className="text-sm text-gray-500 mb-4">{t.features.quatreYeuxDesc}</p>
+            {isForced && <p className="text-xs text-ebios-700 mb-3"><Lock size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {forced === 'FORCE_ON' ? t.features.moduleForcedOn : t.features.moduleForcedOff}</p>}
+            <div className="space-y-4 p-4 rounded-lg border border-gray-200 bg-gray-50">
+              <div role="radiogroup" aria-label={t.features.quatreYeuxTitle} className="flex flex-col gap-1.5">
+                {NIVEAUX_QUATRE_YEUX.map(n => (
+                  <label key={n} className="text-sm text-gray-700 flex items-center gap-2">
+                    <input type="radio" name="quatreYeuxNiveau" checked={niveauEffectif === n} disabled={verrou}
+                      onChange={() => saveQuatreYeux({ quatreYeuxNiveau: n })} />
+                    {t.features.quatreYeuxNiveaux[n]}
+                  </label>
+                ))}
+              </div>
+              {niveauEffectif === 'LIMITE' && (
+                <fieldset className="ml-6">
+                  <legend className="block text-xs font-medium text-gray-600 mb-1">{t.features.quatreYeuxActionsLabel}</legend>
+                  <div className="flex flex-col gap-1.5">
+                    {ACTIONS_QUATRE_YEUX.map(a => (
+                      <label key={a} className="text-sm text-gray-700 flex items-center gap-2">
+                        <input type="checkbox" checked={quatreYeuxActions.includes(a)} disabled={verrou}
+                          onChange={e => saveQuatreYeux({ quatreYeuxActions: e.target.checked ? [...quatreYeuxActions, a] : quatreYeuxActions.filter(x => x !== a) })} />
+                        {t.features.quatreYeuxActions[a]}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
+              <label className="text-sm text-gray-700 flex items-start gap-2">
+                <input type="checkbox" className="mt-1" checked={validationAnalyseSystematique} disabled={savingFeatures}
+                  onChange={e => saveFeature('validationAnalyseSystematique', e.target.checked)} />
+                <span>
+                  {t.features.validationAnalyseSystematiqueTitle}
+                  <span className="block text-xs text-gray-500">{t.features.validationAnalyseSystematiqueDesc}</span>
+                </span>
+              </label>
+            </div>
+          </section>
+          )
+        })()}
 
         {/* ── Planification de l'audit et du contrôle (ADMIN, avec l'un des deux modules) ── */}
         {isAdmin && (auditInterneActive || controlePermanentActive) && (

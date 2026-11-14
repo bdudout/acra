@@ -19,6 +19,7 @@ import { TRIS_RISQUES, COLONNES_RISQUES, baseRisques, filtrerRisques, lireNiveau
 import { cleanAppetitConfig } from '@/lib/appetit'
 import { statutCreationRegistre } from '@/lib/double-validation'
 import { creerDemande } from '@/lib/double-validation.server'
+import { quatreYeuxCouvre } from '@/lib/quatre-yeux-config'
 
 export const dynamic = 'force-dynamic'
 
@@ -160,7 +161,7 @@ export const POST = withAccess({ org: 'active', rateLimit: { bucket: 'risk-items
     if (!p) return NextResponse.json({ error: 'processus_invalide' }, { status: 400 })
   }
   // Double validation : un risque hors appétit déclaré ACCEPTE est enregistré EVALUE et l'acceptation devient une demande.
-  const dv = statutCreationRegistre(data, orgConfig.doubleValidationActive, cleanAppetitConfig(orgConfig.appetitRisque))
+  const dv = statutCreationRegistre(data, quatreYeuxCouvre(orgConfig, 'ACCEPTATION_RISQUE_REGISTRE'), cleanAppetitConfig(orgConfig.appetitRisque))
   // Lien au référentiel des entités si le texte saisi y est identique (consolidation des entités).
   const risk = await prisma.riskItem.create({ data: { ...dv.item, organizationId: orgId, provenance: 'MANUEL', entiteId: await entiteIdPourTexte(orgId, data.entite) } })
   const demande = dv.demander ? (await creerDemande({ organizationId: orgId, type: 'ACCEPTATION_RISQUE_REGISTRE', cibleId: risk.id, libelle: risk.intitule, demandeurId: userId, demandeurRole: userRole, ip: getClientIp(req) })).demande : null

@@ -23,6 +23,7 @@ import { getAnalyseScope } from '@/lib/org-context.server'
 import { getOrgConfig, upsertOrgConfig } from '@/lib/org-config.server'
 import { normalizePatterns, PATTERNS_MAX_MAX } from '@/lib/patterns-archi'
 import { sanitizePlanificationConfig } from '@/lib/planification'
+import { champsQuatreYeuxDepuisCorps, avantApresQuatreYeux, CHAMPS_QUATRE_YEUX } from '@/lib/quatre-yeux-config'
 
 const DEFAULT_ENTITES = ['DSI', 'Métier', 'Risques', 'RH', 'Juridique']
 
@@ -65,6 +66,10 @@ export const GET = withAccess({ org: 'none', rateLimit: { bucket: 'org-config', 
     gelApresAcceptationActive: cfg.gelApresAcceptationActive,
     interdireAutoApprobation: cfg.interdireAutoApprobation,
     doubleValidationActive: cfg.doubleValidationActive,
+    // Contrôle quatre yeux (D10/D11) : valeurs effectives (politique d'instance `quatreYeux` appliquée, cf. modulesPolicy).
+    quatreYeuxNiveau: cfg.quatreYeuxNiveau,
+    quatreYeuxActions: cfg.quatreYeuxActions,
+    validationAnalyseSystematique: cfg.validationAnalyseSystematique,
     petiteStructure: cfg.petiteStructure,
     derogationsActive: cfg.derogationsActive,
     derogationDureeDefautJours: cfg.derogationDureeDefautJours,
@@ -209,7 +214,8 @@ export const PUT = withAccess({ org: 'none', rateLimit: { bucket: 'org-config-wr
   if (typeof body.acceptationRisquesActive === 'boolean') data.acceptationRisquesActive = body.acceptationRisquesActive
   if (typeof body.gelApresAcceptationActive === 'boolean') data.gelApresAcceptationActive = body.gelApresAcceptationActive
   if (typeof body.interdireAutoApprobation === 'boolean') data.interdireAutoApprobation = body.interdireAutoApprobation
-  if (typeof body.doubleValidationActive === 'boolean') data.doubleValidationActive = body.doubleValidationActive
+  // Contrôle quatre yeux : niveau, actions (mode LIMITE), validation systématique ; doubleValidationActive mappé (compat).
+  Object.assign(data, champsQuatreYeuxDepuisCorps(body))
   if (typeof body.petiteStructure === 'boolean') data.petiteStructure = body.petiteStructure
   if (typeof body.derogationsActive === 'boolean') data.derogationsActive = body.derogationsActive
   // Durée par défaut (1 jour à 10 ans) et fenêtre d'alerte (1 à 365 jours), bornées.
@@ -277,11 +283,17 @@ export const PUT = withAccess({ org: 'none', rateLimit: { bucket: 'org-config-wr
     return NextResponse.json({ error: 'Aucune donnée à mettre à jour' }, { status: 400 })
   }
 
+  // Quatre yeux : valeur AVANT l'écriture (ligne propre de l'organisation) pour tracer l'avant / après.
+  const ecritQuatreYeux = CHAMPS_QUATRE_YEUX.some(k => k in data)
+  const avantQuatreYeux = ecritQuatreYeux
+    ? await prisma.organizationConfig.findUnique({ where: { id: orgId }, select: { quatreYeuxNiveau: true, quatreYeuxActions: true, validationAnalyseSystematique: true } })
+    : null
   const config = await upsertOrgConfig(orgId, data)
 
+  const quatreYeux = ecritQuatreYeux ? avantApresQuatreYeux(avantQuatreYeux, data) : null
   await auditLog('ORGANIZATION_CONFIG_UPDATED', {
     userId, userRole,
-    details: { fields: Object.keys(data) },
+    details: { fields: Object.keys(data), ...(quatreYeux ? { quatreYeux } : {}) },
   })
 
   return NextResponse.json({

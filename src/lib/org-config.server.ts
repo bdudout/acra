@@ -10,6 +10,7 @@
 import { prisma } from '@/lib/prisma'
 import { resolveOrgConfig, valeursACopierALaCreation, type RawOrgConfig, type OrgConfigResolved } from '@/lib/org-config'
 import { resolveModuleActivation, sanitizeModulesPolicy } from '@/lib/module-policy'
+import { resoudreQuatreYeux } from '@/lib/quatre-yeux-config'
 
 export const CONFIG_SELECT = {
   entitesMesures: true,
@@ -30,7 +31,9 @@ export const CONFIG_SELECT = {
   acceptationRisquesActive: true,
   gelApresAcceptationActive: true,
   interdireAutoApprobation: true,
-  doubleValidationActive: true,
+  quatreYeuxNiveau: true,
+  quatreYeuxActions: true,
+  validationAnalyseSystematique: true,
   petiteStructure: true,
   derogationsActive: true,
   derogationDureeDefautJours: true,
@@ -136,6 +139,7 @@ async function applyInstancePolicy(cfg: OrgConfigResolved): Promise<OrgConfigRes
       where: { id: 'global' }, select: { modulesPolicy: true },
     })
     const policy = sanitizeModulesPolicy(inst?.modulesPolicy)
+    const quatreYeux = resoudreQuatreYeux(cfg.quatreYeuxNiveau, cfg.quatreYeuxActions, policy.quatreYeux)
     return {
       ...cfg,
       registreRisquesActive: resolveModuleActivation(policy.registreRisques, cfg.registreRisquesActive),
@@ -155,6 +159,9 @@ async function applyInstancePolicy(cfg: OrgConfigResolved): Promise<OrgConfigRes
       rapportsGrcActive: resolveModuleActivation(policy.rapportsGrc, cfg.rapportsGrcActive),
       ropaSousTraitantActive: resolveModuleActivation(policy.ropaSousTraitant, cfg.ropaSousTraitantActive),
       strategieActive: resolveModuleActivation(policy.strategie, cfg.strategieActive),
+      quatreYeuxNiveau: quatreYeux.niveau,
+      quatreYeuxActions: quatreYeux.actions,
+      doubleValidationActive: quatreYeux.niveau !== 'DESACTIVE',
     }
   } catch {
     return cfg
