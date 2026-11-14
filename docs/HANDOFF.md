@@ -6,6 +6,35 @@ vérifié l'est avec la commande et son résultat.
 
 ---
 
+## 2026-11-14 (122) — Claude (🛠️ acra-dev, local) : G3d, G4a–G4c, G3e — 5 commits
+
+- **G3d** `0136f68b` : terminologie DORA officielle (Règlement (UE) 2022/2554, texte EUR-Lex récupéré via
+  `publications.europa.eu/resource/celex/32022R2554` + Accept-Language) dans les libellés G3 ×5 : registre d'informations,
+  accords contractuels, prestataires tiers de services TIC, fonctions critiques ou importantes, incidents (majeurs) liés aux
+  TIC, réexamen du cadre (art. 6 § 5), résilience opérationnelle numérique ; it « consolidato » → « edizione chiusa ». Test de
+  garde `i18n-dora-terminologie.test.ts`. Hors périmètre, non revus : ROPA (RGPD art. 30, it « Registro » vs « Registri »
+  officiel), autres « TIC » dans comite-pack-pdf-template, sector-packs-deepen-d, mcp/tools.server (TITRES).
+- **G4a** `02e9a639` : tampon MCP unique (McpProposal : nature, idempotencyKey unique par org, expiresAt 30 j, acceptation
+  TOTALE/PARTIELLE, lignesAcceptees) ; cron des relances → EXPIREE (audit avec ids) ; acceptation/rejet gardés EN_ATTENTE
+  (409 conflit_concurrent) ; rejeu de clé : identique → existante, différent → `idempotence_conflit`, consommée →
+  `idempotence_cle_consommee`. Migration `20261114210000_tampon_mcp_unique` (grâce de 30 j pour l'existant) **jamais exécutée**.
+- **G4b** `9e6fb0e9` : /mcp-propositions = « File d'entrée » (filtres nature/type/ancre/émetteur/statut, échéance, lignes
+  cochables d'un LOT). **G4c** `140e8a29` : grammaire `list_/get_/import_preview/import_submit/propose_/export_report/
+  recommend_` (anciens noms = alias dépréciés, réponse inchangée), enveloppe pure (total|null, tronque, qualite), registre
+  `src/lib/mcp/domaines.ts`, `export_report` (dernière édition arrêtée, json, ≤ 1 Mo, audit EXPORT).
+- **G3e** `9899c9e1` : options D14a–D14f dans `rapportsConfig.optionsGolden` (sans migration), `src/lib/options-golden.ts`,
+  `OptionsGoldenEditor` (ADMIN). D14a change le défaut : statut/qualification/clôture d'incident ne font plus redescendre.
+- Délégués : G4a, G4c, G3e artisans opus + relecteurs opus (5 + 4 + 6 constats appliqués, dont D14f contournable) ;
+  G4b artisan sonnet (route relue par le pilote).
+- **Vérifié** : tsc 0 après chaque lot ; vitest ciblé G3d 3 fichiers/23, G4a 8/120, G4b 2/13, G4c 23/234 (mcp-*),
+  G3e 20/226 ; `npm run i18n:check` OK. **Non vérifié** (consigne week-end) : `npm test` complet, `npm run build` (routes
+  modifiées : mcp-proposals, rapports, approbation, organization-config, modules), migration réelle (`updateManyAndReturn`,
+  index unique), client MCP réel, rendu navigateur, PDF du comité.
+- **Reste G4** : enveloppe sur l'API v1 (opt-in `?enveloppe=1`), OpenAPI générée depuis `domaines.ts` (ajouter un schéma par
+  domaine), convergence des 14 routes d'import vers le moteur de profils (aperçu → tampon). **Ouvert** : `taxonomieCode`
+  compté dans « qualification » (neutre) ? ; création d'OrganizationConfig sans contrôle de concurrence ; auditLog du
+  marqueur D14e sans index sur targetId ; /mcp-activite compte séparément ancien et nouveau nom.
+
 ## 2026-11-14 (121) — Claude (🛠️ acra-dev, local) : G2d puis G3 (catalogue + éditions arrêtées) — 4 commits
 
 - **G2d** `771f9058` : redescente en BROUILLON à l'édition (`champsModifies`, `patchQualiteSurEdition`, `clesFournies`,
