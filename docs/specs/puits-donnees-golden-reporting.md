@@ -40,6 +40,14 @@ moins autant qu'il ajoute (routes, outils, écrans).
 | D11 | Risques d'analyse | Validés **au global** (l'analyse entière) par le **RM ou le RSSI**, pas risque par risque ; le propriétaire de l'analyse reste exclu. Option configurable « validation RM/RSSI systématique » contre la **sous-déclaration** des risques : chaque analyse passe par le RM ou le RSSI, quel que soit le niveau de ses risques. |
 | D12 | Registre des risques | Quatre yeux calculé sur la cotation **résiduelle** ; la validation qualité d'un risque du registre revient **toujours** au RM ou au RSSI (choix de la direction des risques) ; écriture ouverte à tous sauf LECTEUR (à affiner). |
 | D13 | Divers | Analyse gelée : la validation qualité reste possible ; criticité d'un constat d'audit de 1 à 4 (4 = la plus haute). |
+| D14 | Options par typologie (2026-11-14) | **Chaque règle ci-dessous est une option** (modèle à 3 niveaux : défaut probable, réglage ADMIN de l'org, politique d'instance si pertinent), pour servir TPE, PME, ETI régulée, secteur public, groupe multi-org : |
+| D14a | Champs neutres de l'incident | Défaut : qualification, changement de statut et clôture **neutres** ; gravité et classement « majeur » **non neutres**. Liste des champs neutres réglable par l'ADMIN. |
+| D14b | Arrêté réglementaire | Défaut : bloqué par une donnée en BROUILLON (au moins une validation), même quatre yeux désactivé ; option pour n'afficher qu'un avertissement (petites structures non régulées). |
+| D14c | Dossier de comité | Ajouter conformité et incidents ; sections cochables par l'ADMIN. |
+| D14d | Disponibilité des arrêtés | Arrêtés réglementaires disponibles dès que le module réglementaire concerné (ex. DORA) est actif, sans exiger le module Rapports GRC. |
+| D14e | Journal des arrêtés bloqués | Une seule entrée au moment du blocage (pas une par jour). |
+| D14f | Approbation d'une analyse | Option « bloquer l'approbation tant que la validation globale RM/RSSI n'est pas faite », **désactivée par défaut**. |
+| D14g | Signalement inter-organisations | Laissé en l'état (le signaleur d'une autre org ne voit pas la demande) ; à revoir avec le multi-org. |
 
 ## 3. Existant utile (à réutiliser, pas à doubler)
 
