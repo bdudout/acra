@@ -224,6 +224,63 @@ export function patchApresModification(statut: string, champsModifies: readonly 
     ? { statutQualite: 'BROUILLON', qualiteValideurIds: [], qualiteValideLe: null } : {}
 }
 
+const estDecimal = (v: unknown): v is { toNumber(): number } =>
+  typeof v === 'object' && v !== null && typeof (v as { toNumber?: unknown }).toNumber === 'function' && typeof (v as { toFixed?: unknown }).toFixed === 'function'
+
+/** JSON à clés triées (JSONB réordonne les clés : l'ordre ne doit pas compter). */
+function jsonStable(v: unknown): string {
+  return JSON.stringify(v, (_k, x: unknown) => x && typeof x === 'object' && !Array.isArray(x) && !(x instanceof Date)
+    ? Object.fromEntries(Object.keys(x as Record<string, unknown>).sort().map(k => [k, (x as Record<string, unknown>)[k]])) : x)
+}
+
+/** Valeur comparable : null/undefined confondus, date → instant, décimal → nombre, tableau/objet → JSON stable. */
+function normaliser(v: unknown, dateAttendue: boolean): unknown {
+  if (v == null) return null
+  if (v instanceof Date) return v.getTime()
+  if (dateAttendue && typeof v === 'string') { const t = new Date(v).getTime(); return Number.isNaN(t) ? v : t }
+  if (estDecimal(v)) return v.toNumber()
+  if (typeof v === 'object') return jsonStable(v)
+  return v
+}
+
+/**
+ * Clés du patch dont la valeur change réellement par rapport à l'état lu `avant`. Les clés à undefined (ignorées par
+ * Prisma) ne comptent pas ; une clé inconnue de `avant` compte comme modifiée (prudence : la donnée redescend).
+ */
+export function champsModifies(avant: Record<string, unknown>, patch: Record<string, unknown>): string[] {
+  return Object.keys(patch).filter(k => {
+    const apres = patch[k]
+    if (apres === undefined) return false
+    if (!(k in avant)) return true
+    const estDate = avant[k] instanceof Date || apres instanceof Date
+    return normaliser(avant[k], estDate) !== normaliser(apres, estDate)
+  })
+}
+
+/** Patch qualité à fusionner dans les données d'une édition (redescente en BROUILLON si un champ non neutre change). */
+export function patchQualiteSurEdition(statutActuel: string | null | undefined, avant: Record<string, unknown>, data: Record<string, unknown>): PatchQualite {
+  return patchApresModification(statutActuel ?? '', champsModifies(avant, data))
+}
+
+/**
+ * PATCH partiel : sous-ensemble des données nettoyées dont la clé figure dans le corps reçu. Un nettoyeur qui remplit
+ * des défauts (description null, provenance MANUEL…) n'écrase plus l'existant ni ne fait redescendre la donnée.
+ */
+export function clesFournies<T extends Record<string, unknown>>(data: T, body: unknown): Partial<T> {
+  if (!body || typeof body !== 'object') return {}
+  return Object.fromEntries(Object.entries(data).filter(([k]) => k in body)) as Partial<T>
+}
+
+/** Erreur `conflit_concurrent` (écriture conditionnée au statut qualité lu, ou demande tranchée entre-temps). */
+export function estConflitConcurrent(e: unknown): boolean {
+  return typeof e === 'object' && e !== null && (e as { code?: unknown }).code === 'conflit_concurrent'
+}
+
+/** Erreur levée quand une écriture conditionnée au statut qualité lu ne touche aucune ligne. */
+export function erreurConflitConcurrent(): Error & { code: 'conflit_concurrent' } {
+  return Object.assign(new Error('conflit_concurrent'), { code: 'conflit_concurrent' as const })
+}
+
 /** Codes d'échec d'exécution exposables au client (traduits dans doubleValidation.erreurs) ; tout autre → erreur_interne. */
 export const CODES_ERREUR_EXECUTION = [
   'demande_close', 'cible_introuvable', 'cible_type_invalide', 'conflit_concurrent', 'auteur_exclu', 'valideur_deja_compte', 'deja_valide',

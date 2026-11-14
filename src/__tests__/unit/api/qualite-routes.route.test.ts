@@ -47,7 +47,7 @@ const h = vi.hoisted(() => {
     },
     demandeValidation: {
       findFirst: vi.fn(async () => null),
-      create: vi.fn(async () => ({ id: 'd1', libelle: 'Panne messagerie' })),
+      createManyAndReturn: vi.fn(async () => [{ id: 'd1', libelle: 'Panne messagerie' }]),
     },
   }
   prisma.$transaction = vi.fn(async (fn: (tx: unknown) => unknown) => fn(prisma))
@@ -95,37 +95,37 @@ describe('POST /api/qualite/validations', () => {
     const res = await post(demanderValidation, { cibleType: 'INCIDENT', cibleId: 'i1', organizationId: 'orgB' })
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ demandeId: 'd1', existante: false })
-    expect(db.demandeValidation.create).toHaveBeenCalledWith({ data: expect.objectContaining({
+    expect(db.demandeValidation.createManyAndReturn).toHaveBeenCalledWith(expect.objectContaining({ skipDuplicates: true, data: [expect.objectContaining({
       organizationId: 'orgA', type: 'VALIDATION_4_YEUX', cibleId: 'i1', demandeurId: 'u1', payload: { cibleType: 'INCIDENT', etape: 1 },
-    }) })
+    })] }))
     expect(rateLimit).toHaveBeenCalledWith('double-validation:u1', expect.any(Number), expect.any(Number))
   })
   it('demande déjà en attente → existante', async () => {
     db.demandeValidation.findFirst.mockResolvedValueOnce({ id: 'd0' })
     expect(await (await post(demanderValidation, { cibleType: 'INCIDENT', cibleId: 'i1' })).json()).toEqual({ demandeId: 'd0', existante: true })
-    expect(db.demandeValidation.create).not.toHaveBeenCalled()
+    expect(db.demandeValidation.createManyAndReturn).not.toHaveBeenCalled()
   })
   it('IDOR : incident d’une autre organisation → 404, aucune demande', async () => {
     const res = await post(demanderValidation, { cibleType: 'INCIDENT', cibleId: 'iX' })
     expect(res.status).toBe(404)
     expect(await res.json()).toEqual({ error: 'not_found' })
-    expect(db.demandeValidation.create).not.toHaveBeenCalled()
+    expect(db.demandeValidation.createManyAndReturn).not.toHaveBeenCalled()
   })
   it('IDOR : analyse hors périmètre → 404', async () => {
     const res = await post(demanderValidation, { cibleType: 'ANALYSE', cibleId: 'aX' })
     expect(res.status).toBe(404)
-    expect(db.demandeValidation.create).not.toHaveBeenCalled()
+    expect(db.demandeValidation.createManyAndReturn).not.toHaveBeenCalled()
   })
   it('analyse du périmètre : demande créée sur l’analyse', async () => {
     const res = await post(demanderValidation, { cibleType: 'ANALYSE', cibleId: 'a1' })
     expect(res.status).toBe(200)
-    expect(db.demandeValidation.create).toHaveBeenCalledWith({ data: expect.objectContaining({ organizationId: 'orgA', cibleId: 'a1', payload: { cibleType: 'ANALYSE', etape: 1 } }) })
+    expect(db.demandeValidation.createManyAndReturn).toHaveBeenCalledWith(expect.objectContaining({ data: [expect.objectContaining({ organizationId: 'orgA', cibleId: 'a1', payload: { cibleType: 'ANALYSE', etape: 1 } })] }))
   })
   it('IDOR : analyse de la même org, d’un autre propriétaire, non partagée et non publiée → 404', async () => {
     const res = await post(demanderValidation, { cibleType: 'ANALYSE', cibleId: 'a2' })
     expect(res.status).toBe(404)
     expect(await (await post(signaler, { cibleType: 'ANALYSE', cibleId: 'a2', motif: 'AUTRE' })).json()).toEqual({ error: 'not_found' })
-    expect(db.demandeValidation.create).not.toHaveBeenCalled()
+    expect(db.demandeValidation.createManyAndReturn).not.toHaveBeenCalled()
   })
   it('analyse non soumise → 400 ANALYSE_NON_SOUMISE ; sans risque → 400 analyse_sans_risque', async () => {
     const r3 = await post(demanderValidation, { cibleType: 'ANALYSE', cibleId: 'a3' })
@@ -134,19 +134,19 @@ describe('POST /api/qualite/validations', () => {
     const r4 = await post(demanderValidation, { cibleType: 'ANALYSE', cibleId: 'a4' })
     expect(r4.status).toBe(400)
     expect(await r4.json()).toEqual({ error: 'analyse_sans_risque' })
-    expect(db.demandeValidation.create).not.toHaveBeenCalled()
+    expect(db.demandeValidation.createManyAndReturn).not.toHaveBeenCalled()
   })
   it('module de la cible inactif dans son organisation → 404', async () => {
     h.cfg.incidentsActive = false
     expect((await post(demanderValidation, { cibleType: 'INCIDENT', cibleId: 'i1' })).status).toBe(404)
     expect((await post(signaler, { cibleType: 'INCIDENT', cibleId: 'i1', motif: 'AUTRE' })).status).toBe(404)
-    expect(db.demandeValidation.create).not.toHaveBeenCalled()
+    expect(db.demandeValidation.createManyAndReturn).not.toHaveBeenCalled()
   })
   it('LECTEUR → 403', async () => {
     h.roles.orgA = 'LECTEUR'
     const res = await post(demanderValidation, { cibleType: 'INCIDENT', cibleId: 'i1' })
     expect(res.status).toBe(403)
-    expect(db.demandeValidation.create).not.toHaveBeenCalled()
+    expect(db.demandeValidation.createManyAndReturn).not.toHaveBeenCalled()
   })
   it('RISQUE isolé → 400 risque_analyse_valide_au_global', async () => {
     const res = await post(demanderValidation, { cibleType: 'RISQUE', cibleId: 'r1' })
@@ -166,9 +166,9 @@ describe('POST /api/qualite/signalements', () => {
     const res = await post(signaler, { cibleType: 'INCIDENT', cibleId: 'i1', motif: 'OBSOLETE', commentaire: 'Clos depuis mars', organizationId: 'orgB' })
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ demandeId: 'd1', existante: false })
-    expect(db.demandeValidation.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({
+    expect(db.demandeValidation.createManyAndReturn).toHaveBeenCalledWith(expect.objectContaining({ skipDuplicates: true, data: [expect.objectContaining({
       organizationId: 'orgA', type: 'REVUE_DONNEE', cibleId: 'i1', payload: { cibleType: 'INCIDENT', motif: 'OBSOLETE', commentaire: 'Clos depuis mars' },
-    }) }))
+    })] }))
     expect(db.incident.updateMany).toHaveBeenCalledWith({ where: { id: 'i1', organizationId: 'orgA' }, data: { contestee: true } })
   })
   it('signalement d’un risque d’analyse du périmètre permis', async () => {
@@ -178,7 +178,7 @@ describe('POST /api/qualite/signalements', () => {
   it('IDOR : incident d’une autre organisation → 404', async () => {
     const res = await post(signaler, { cibleType: 'INCIDENT', cibleId: 'iX', motif: 'DOUBLON' })
     expect(res.status).toBe(404)
-    expect(db.demandeValidation.create).not.toHaveBeenCalled()
+    expect(db.demandeValidation.createManyAndReturn).not.toHaveBeenCalled()
     expect(db.incident.updateMany).not.toHaveBeenCalled()
   })
   it('IDOR : risque dont l’analyse est hors périmètre → 404', async () => {
@@ -190,6 +190,6 @@ describe('POST /api/qualite/signalements', () => {
     const res = await post(signaler, { cibleType: 'INCIDENT', cibleId: 'i1', motif: 'PAS_CONTENT' })
     expect(res.status).toBe(400)
     expect(await res.json()).toEqual({ error: 'motif_signalement_invalide' })
-    expect(db.demandeValidation.create).not.toHaveBeenCalled()
+    expect(db.demandeValidation.createManyAndReturn).not.toHaveBeenCalled()
   })
 })

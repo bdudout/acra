@@ -11,6 +11,7 @@ import {
 } from '@/lib/campagne'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { campagnesRcsaActives } from '@/lib/org-config'
+import { patchQualiteSurEdition } from '@/lib/double-validation'
 
 export const dynamic = 'force-dynamic'
 
@@ -139,16 +140,20 @@ export const PATCH = withAccess(ACCESS_ECRITURE, async (req, { user, params: { i
     if (!avancement.complete) return NextResponse.json({ error: 'evaluations_incompletes' }, { status: 400 })
 
     const campagne = await prisma.$transaction(async tx => {
+      // Donnée golden (G2d) : un risque validé dont la cotation ou le statut change redescend en BROUILLON.
+      const avants = new Map((await tx.riskItem.findMany({ where: { id: { in: evaluations.map(e => e.riskItemId) }, organizationId: orgId } })).map(r => [r.id, r]))
       for (const e of evaluations) {
+        const data = {
+          graviteInherente: e.graviteInherente,
+          vraisemblanceInherente: e.vraisemblanceInherente,
+          graviteResiduelle: e.graviteResiduelle,
+          vraisemblanceResiduelle: e.vraisemblanceResiduelle,
+          statut: 'EVALUE',
+        }
+        const avant = avants.get(e.riskItemId)
         await tx.riskItem.update({
           where: { id: e.riskItemId },
-          data: {
-            graviteInherente: e.graviteInherente,
-            vraisemblanceInherente: e.vraisemblanceInherente,
-            graviteResiduelle: e.graviteResiduelle,
-            vraisemblanceResiduelle: e.vraisemblanceResiduelle,
-            statut: 'EVALUE',
-          },
+          data: { ...data, ...(avant ? patchQualiteSurEdition(avant.statutQualite, avant, data) : {}) },
         })
       }
       return tx.campagne.update({ where: { id }, data: { statut: 'CLOTUREE', clotureePar: c.userId, clotureeLe: now } })

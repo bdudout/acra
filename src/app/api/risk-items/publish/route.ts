@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { patchQualiteSurEdition } from '@/lib/double-validation'
 import { prisma } from '@/lib/prisma'
 import { getAnalyseScope } from '@/lib/org-context.server'
 import { getOrgConfig } from '@/lib/org-config.server'
@@ -83,7 +84,6 @@ export const POST = withAccess({ org: 'active', rateLimit: { bucket: 'risk-items
     const existants = sourceIds.length
       ? await tx.riskItem.findMany({
           where: { organizationId: orgId, provenance: 'ACRA', sourceType: 'analyse', sourceId: { in: sourceIds } },
-          select: { id: true, sourceId: true },
         })
       : []
     const { idParSource, duplicateSourceIds } = indexPublishedRisks(existants)
@@ -95,10 +95,14 @@ export const POST = withAccess({ org: 'active', rateLimit: { bucket: 'risk-items
       await tx.riskItem.createMany({ data: aCreer.map(item => ({ ...item, organizationId: orgId })) })
     }
     // Rafraîchir libellés et cotations, en préservant le statut et la famille TIC décidés dans le registre.
-    await Promise.all(aMettreAJour.map(item => tx.riskItem.update({
-      where: { id: idParSource.get(item.sourceId)! },
-      data: donneesRepublication(item),
-    })))
+    // Donnée golden (G2d) : un risque validé dont les libellés ou cotations republiés changent redescend en BROUILLON.
+    const parId = new Map(existants.map(e => [e.id, e]))
+    await Promise.all(aMettreAJour.map(item => {
+      const rid = idParSource.get(item.sourceId)!
+      const data = donneesRepublication(item)
+      const avant = parId.get(rid)
+      return tx.riskItem.update({ where: { id: rid }, data: { ...data, ...(avant ? patchQualiteSurEdition(avant.statutQualite, avant, data) : {}) } })
+    }))
     return { conflict: false as const, crees: aCreer.length, maj: aMettreAJour.length }
   }, { timeout: 30_000 })
   if (result.conflict) return NextResponse.json({ error: 'publication_source_dupliquee' }, { status: 409 })

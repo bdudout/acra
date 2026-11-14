@@ -71,3 +71,17 @@ describe('POST /api/risk-items/publish — publication idempotente', () => {
     }))
   })
 })
+
+describe('POST /api/risk-items/publish — donnée golden (G2d)', () => {
+  const publie = { id: 'r1', sourceId: 'source1', intitule: 'Risque', description: null, entite: 'Entité', graviteInherente: 3, vraisemblanceInherente: 2, graviteResiduelle: null, vraisemblanceResiduelle: null, statutQualite: 'VALIDE', qualiteValideurIds: ['v1'], qualiteValideLe: null }
+  it('republication qui change la cotation d’un risque validé → BROUILLON', async () => {
+    db.riskItem.findMany.mockResolvedValue([{ ...publie, graviteInherente: 2 }])
+    expect((await POST(req())).status).toBe(200)
+    expect(db.riskItem.update.mock.calls[0][0].data).toMatchObject({ graviteInherente: 3, statutQualite: 'BROUILLON', qualiteValideurIds: [] })
+  })
+  it('republication à l’identique → statut qualité inchangé', async () => {
+    db.riskItem.findMany.mockResolvedValue([publie])
+    expect((await POST(req())).status).toBe(200)
+    expect(db.riskItem.update.mock.calls[0][0].data).not.toHaveProperty('statutQualite')
+  })
+})

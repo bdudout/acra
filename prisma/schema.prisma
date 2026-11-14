@@ -3181,6 +3181,9 @@ model DemandeValidation {
 
   @@index([organizationId, statut])
   @@index([type, cibleId, statut])
+  // Index unique PARTIEL (migration 20261114200000_demande_validation_unique_en_attente, non décrit par Prisma) :
+  // "DemandeValidation_en_attente_unique" sur (organizationId, type, cibleId) WHERE statut = 'EN_ATTENTE'.
+  // Création sans doublon : lib/double-validation.server (createManyAndReturn + skipDuplicates, puis relecture).
 }
 
 // Purge de rétention du journal d'audit : entrées scellées seq ≤ jusquaSeq archivées (JSON Lines gzip dans le stockage

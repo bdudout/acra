@@ -11,6 +11,7 @@ import type { DoraCriteres } from '@/lib/dora'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { type SessionUser } from '@/lib/route-guard.server'
 import { withAccess } from '@/lib/with-access.server'
+import { patchQualiteSurEdition } from '@/lib/double-validation'
 
 export const dynamic = 'force-dynamic'
 
@@ -95,7 +96,14 @@ export const PUT = withAccess({ org: 'none', rateLimit: { bucket: 'incident-decl
   const { c, id } = g
   const body = await req.json().catch(() => ({}))
   const declaration = cleanDeclaration(body.declaration)
-  await prisma.incident.update({ where: { id }, data: { declaration: declaration as unknown as Prisma.InputJsonValue } })
+  // Donnée golden (G2d) : des compléments déclaratifs modifiés font redescendre un incident validé en BROUILLON.
+  // Écriture conditionnée au statut qualité lu (une validation concurrente → 409).
+  const orgId = c.incident.organizationId
+  const avant = await prisma.incident.findFirst({ where: { id, organizationId: orgId }, select: { statutQualite: true, declaration: true } })
+  if (!avant) return NextResponse.json({ error: 'Introuvable' }, { status: 404 })
+  const qualite = patchQualiteSurEdition(avant.statutQualite, avant, { declaration })
+  const n = await prisma.incident.updateMany({ where: { id, organizationId: orgId, statutQualite: avant.statutQualite }, data: { declaration: declaration as unknown as Prisma.InputJsonValue, ...qualite } })
+  if (n.count === 0) return NextResponse.json({ error: 'conflit_concurrent' }, { status: 409 })
   await auditLog('ORGANIZATION_CONFIG_UPDATED', {
     userId: c.userId, userRole: c.userRole as string, organizationId: c.incident.organizationId, ip: getClientIp(req),
     details: { scope: 'incident', action: 'declaration-update', id, champs: Object.keys(declaration).length },

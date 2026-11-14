@@ -8,7 +8,7 @@ import { auditLog, getClientIp } from '@/lib/logger'
 import { entiteIdPourTexte } from '@/lib/entites.server'
 import { getOrgConfig } from '@/lib/org-config.server'
 import { cleanAppetitConfig } from '@/lib/appetit'
-import { risqueRegistreHorsAppetit } from '@/lib/double-validation'
+import { clesFournies, estConflitConcurrent, patchQualiteSurEdition, risqueRegistreHorsAppetit } from '@/lib/double-validation'
 import { creerDemande } from '@/lib/double-validation.server'
 import { quatreYeuxCouvre } from '@/lib/quatre-yeux-config'
 
@@ -57,13 +57,26 @@ export const PATCH = withAccess(access, async (req, { user, params: { id } }) =>
     const actuel = await prisma.riskItem.findUnique({ where: { id }, select: { statut: true, intitule: true } })
     const cfg = await getOrgConfig(ctx.orgId)
     if (actuel && actuel.statut !== 'ACCEPTE' && quatreYeuxCouvre(cfg, 'ACCEPTATION_RISQUE_REGISTRE') && risqueRegistreHorsAppetit({ graviteResiduelle: rest.graviteResiduelle ?? null, vraisemblanceResiduelle: rest.vraisemblanceResiduelle ?? null, taxonomieCode: rest.taxonomieCode ?? null }, cleanAppetitConfig(cfg.appetitRisque))) {
-      const { demande, existante } = await creerDemande({ organizationId: ctx.orgId, type: 'ACCEPTATION_RISQUE_REGISTRE', cibleId: id, libelle: rest.intitule || actuel.intitule, demandeurId: ctx.userId, demandeurRole: ctx.userRole, ip: getClientIp(req) })
-      demandeValidation = { id: demande.id, existante }
+      const r = await creerDemande({ organizationId: ctx.orgId, type: 'ACCEPTATION_RISQUE_REGISTRE', cibleId: id, libelle: rest.intitule || actuel.intitule, demandeurId: ctx.userId, demandeurRole: ctx.userRole, ip: getClientIp(req) })
+        .catch((e: unknown) => { if (estConflitConcurrent(e)) return null; throw e })
+      if (!r) return NextResponse.json({ error: 'conflit_concurrent' }, { status: 409 })
+      demandeValidation = { id: r.demande.id, existante: r.existante }
       rest.statut = actuel.statut as typeof rest.statut
     }
   }
   // Lien au référentiel recalculé à partir du texte « entité » (identique) ou retiré (consolidation des entités).
-  const updated = await prisma.riskItem.update({ where: { id }, data: { ...rest, ...famille, entiteId: await entiteIdPourTexte(ctx.orgId, rest.entite) } })
+  // PATCH partiel : seuls les champs fournis par le corps sont comparés et écrits (cleanRiskItem remplit description null
+  // et provenance MANUEL quand le formulaire ne les envoie pas : ils écrasaient l'existant).
+  const fournis = clesFournies(rest, body)
+  const donnees = { ...fournis, ...famille, ...('entite' in fournis ? { entiteId: await entiteIdPourTexte(ctx.orgId, rest.entite) } : {}) }
+  // Donnée golden (G2d) : un champ non neutre réellement modifié fait redescendre un risque validé en BROUILLON. Écriture
+  // conditionnée au statut qualité lu (une validation concurrente → 409).
+  const avant = await prisma.riskItem.findFirst({ where: { id, organizationId: ctx.orgId } })
+  if (!avant) return NextResponse.json({ error: 'Introuvable' }, { status: 404 })
+  const qualite = patchQualiteSurEdition(avant.statutQualite, avant, donnees)
+  const n = await prisma.riskItem.updateMany({ where: { id, organizationId: ctx.orgId, statutQualite: avant.statutQualite }, data: { ...donnees, ...qualite } })
+  if (n.count === 0) return NextResponse.json({ error: 'conflit_concurrent' }, { status: 409 })
+  const updated = await prisma.riskItem.findUnique({ where: { id } })
   await auditLog('ORGANIZATION_CONFIG_UPDATED', { userId: ctx.userId, userRole: ctx.userRole, ip: getClientIp(req), details: { scope: 'risk-item', action: 'update', id } })
   return demandeValidation
     ? NextResponse.json({ ...updated, doubleValidation: true, demandeId: demandeValidation.id, existante: demandeValidation.existante }, { status: 202 })

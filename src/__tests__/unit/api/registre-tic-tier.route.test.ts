@@ -10,7 +10,7 @@ vi.mock('@/lib/org-config.server', () => ({ getOrgConfig: m.cfg }))
 vi.mock('@/lib/logger', () => ({ auditLog: m.audit, getClientIp: () => '127.0.0.1' }))
 vi.mock('@/lib/tiers.server', () => ({ consolidatedTiersForOrg: vi.fn(async () => []) }))
 vi.mock('@/lib/prisma', () => ({ prisma: {
-  arrangementTic: { create: m.create, update: m.update, findFirst: m.findFirst, findMany: m.findMany },
+  arrangementTic: { create: m.create, update: m.update, findFirst: m.findFirst, findMany: m.findMany, updateMany: vi.fn(async (a: { data: object }) => { m.update({ where: {}, data: a.data }); return { count: 1 } }), findUnique: vi.fn(async () => ({ id: 'a1' })) },
   tierOrganization: { findUnique: m.tierOrgFindUnique, findMany: m.tierOrgFindMany },
 } }))
 import { GET, POST } from '@/app/api/reglementaire/registre-tic/route'

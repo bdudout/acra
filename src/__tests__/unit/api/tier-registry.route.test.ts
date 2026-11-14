@@ -126,7 +126,7 @@ describe('POST /api/tier-registry/link — rattacher ou détacher un arrangement
     const res = await LINK(req('/api/tier-registry/link', { arrangementId: 'a3', tierId: 't1' }))
     expect(res.status).toBe(200)
     expect(m.arrFindFirst.mock.calls[0][0].where).toEqual({ id: 'a3', organizationId: 'fil1' })
-    expect(m.arrUpdate.mock.calls[0][0]).toMatchObject({ where: { id: 'a3' }, data: { tierId: 't1' } })
+    expect(m.arrUpdateMany.mock.calls[0][0]).toMatchObject({ where: { id: 'a3', organizationId: 'fil1' }, data: { tierId: 't1' } })
     expect(m.audit).toHaveBeenCalled()
   })
   it('tiers non autorisé pour l’organisation : 404 ; arrangement d’une autre organisation : 404 ; détacher (tierId nul) : permis', async () => {
@@ -136,7 +136,17 @@ describe('POST /api/tier-registry/link — rattacher ou détacher un arrangement
     expect((await LINK(req('/api/tier-registry/link', { arrangementId: 'aAutreOrg', tierId: 't1' }))).status).toBe(404)
     m.arrFindFirst.mockResolvedValue({ id: 'a3', tierId: 't1' })
     expect((await LINK(req('/api/tier-registry/link', { arrangementId: 'a3', tierId: null }))).status).toBe(200)
-    expect(m.arrUpdate.mock.calls.at(-1)![0].data).toEqual({ tierId: null })
+    expect(m.arrUpdateMany.mock.calls.at(-1)![0].data).toEqual({ tierId: null })
+  })
+  it('donnée golden (G2d) : changer le tiers d’un contrat validé → BROUILLON ; même tiers → inchangé ; écriture concurrente → 409', async () => {
+    m.arrFindFirst.mockResolvedValue({ id: 'a3', tierId: 't0', statutQualite: 'VALIDE_4_YEUX' })
+    expect((await LINK(req('/api/tier-registry/link', { arrangementId: 'a3', tierId: 't1' }))).status).toBe(200)
+    expect(m.arrUpdateMany.mock.calls.at(-1)![0]).toMatchObject({ where: { id: 'a3', organizationId: 'fil1', statutQualite: 'VALIDE_4_YEUX' }, data: { tierId: 't1', statutQualite: 'BROUILLON', qualiteValideurIds: [] } })
+    m.arrFindFirst.mockResolvedValue({ id: 'a3', tierId: 't1', statutQualite: 'VALIDE_4_YEUX' })
+    expect((await LINK(req('/api/tier-registry/link', { arrangementId: 'a3', tierId: 't1' }))).status).toBe(200)
+    expect(m.arrUpdateMany.mock.calls.at(-1)![0].data).toEqual({ tierId: 't1' })
+    m.arrUpdateMany.mockResolvedValueOnce({ count: 0 })
+    expect((await LINK(req('/api/tier-registry/link', { arrangementId: 'a3', tierId: 't2' }))).status).toBe(409)
   })
   it('droits : un simple analyste ne peut pas rattacher', async () => {
     m.scope.mockResolvedValue(scope('ANALYSTE'))

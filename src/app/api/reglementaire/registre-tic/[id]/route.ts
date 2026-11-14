@@ -5,7 +5,7 @@ import { getOrgConfig } from '@/lib/org-config.server'
 import { cleanArrangementInput, validateArrangementInput } from '@/lib/registre-tic'
 import { peutGererRegistreTic } from '@/lib/permissions'
 import { withAccess } from '@/lib/with-access.server'
-import { contratTicCritique } from '@/lib/double-validation'
+import { contratTicCritique, estConflitConcurrent, patchQualiteSurEdition } from '@/lib/double-validation'
 import { creerDemande } from '@/lib/double-validation.server'
 import { quatreYeuxCouvre } from '@/lib/quatre-yeux-config'
 import { auditLog, getClientIp } from '@/lib/logger'
@@ -41,16 +41,21 @@ export const PATCH = withAccess(access, async (req, { user, role, orgId, params:
   // n'envoie pas le questionnaire ; l'enregistrement du questionnaire n'envoyait pas la stratégie de sortie).
   const { questionnaire, strategieSortie, prestataireAlternatif, strategieSortieTesteeLe, ...champs } = data
   const fourni = (k: string) => typeof body === 'object' && body !== null && k in body
-  const updated = await prisma.arrangementTic.update({
-    where: { id },
-    data: {
-      ...champs, ...(tierInput.provided ? { tierId: tierInput.tierId } : {}),
-      ...(fourni('questionnaire') ? { questionnaire: (questionnaire ?? []) as unknown as Prisma.InputJsonValue } : {}),
-      ...(fourni('strategieSortie') ? { strategieSortie } : {}),
-      ...(fourni('prestataireAlternatif') ? { prestataireAlternatif } : {}),
-      ...(fourni('strategieSortieTesteeLe') ? { strategieSortieTesteeLe: strategieSortieTesteeLe ? new Date(strategieSortieTesteeLe) : null } : {}),
-    },
-  })
+  const donnees: Prisma.ArrangementTicUncheckedUpdateInput = {
+    ...champs, ...(tierInput.provided ? { tierId: tierInput.tierId } : {}),
+    ...(fourni('questionnaire') ? { questionnaire: (questionnaire ?? []) as unknown as Prisma.InputJsonValue } : {}),
+    ...(fourni('strategieSortie') ? { strategieSortie } : {}),
+    ...(fourni('prestataireAlternatif') ? { prestataireAlternatif } : {}),
+    ...(fourni('strategieSortieTesteeLe') ? { strategieSortieTesteeLe: strategieSortieTesteeLe ? new Date(strategieSortieTesteeLe) : null } : {}),
+  }
+  // Donnée golden (G2d) : un champ non neutre réellement modifié fait redescendre un contrat validé en BROUILLON.
+  // Écriture conditionnée au statut qualité lu : une validation concurrente → 409 conflit_concurrent.
+  const avant = await prisma.arrangementTic.findFirst({ where: { id, organizationId: orgId } })
+  if (!avant) return NextResponse.json({ error: 'introuvable' }, { status: 404 })
+  const qualite = patchQualiteSurEdition(avant.statutQualite, avant, donnees as Record<string, unknown>)
+  const n = await prisma.arrangementTic.updateMany({ where: { id, organizationId: orgId, statutQualite: avant.statutQualite }, data: { ...(donnees as Prisma.ArrangementTicUncheckedUpdateManyInput), ...qualite } })
+  if (n.count === 0) return NextResponse.json({ error: 'conflit_concurrent' }, { status: 409 })
+  const updated = await prisma.arrangementTic.findUnique({ where: { id } })
   await auditLog('ORGANIZATION_CONFIG_UPDATED', {
     userId: user.id, userRole: role, organizationId: orgId, ip: getClientIp(req),
     details: { scope: 'registre-tic', action: 'update', id },
@@ -67,8 +72,10 @@ export const DELETE = withAccess(access, async (req, { user, role, orgId, params
   // importante, DORA) devient une demande qu'un second gestionnaire du registre TIC approuve (lib/double-validation).
   const contrat = await prisma.arrangementTic.findUnique({ where: { id }, select: { criticite: true, reference: true, prestataireNom: true } })
   if (contrat && contratTicCritique(contrat.criticite) && quatreYeuxCouvre(await getOrgConfig(orgId), 'SUPPRESSION_CONTRAT_TIC')) {
-    const { demande, existante } = await creerDemande({ organizationId: orgId, type: 'SUPPRESSION_CONTRAT_TIC', cibleId: id, libelle: `${contrat.reference} — ${contrat.prestataireNom}`, payload: { criticite: contrat.criticite }, demandeurId: user.id, demandeurRole: role, ip: getClientIp(req) })
-    return NextResponse.json({ doubleValidation: true, demandeId: demande.id, existante }, { status: 202 })
+    const r = await creerDemande({ organizationId: orgId, type: 'SUPPRESSION_CONTRAT_TIC', cibleId: id, libelle: `${contrat.reference} — ${contrat.prestataireNom}`, payload: { criticite: contrat.criticite }, demandeurId: user.id, demandeurRole: role, ip: getClientIp(req) })
+      .catch((e: unknown) => { if (estConflitConcurrent(e)) return null; throw e })
+    if (!r) return NextResponse.json({ error: 'conflit_concurrent' }, { status: 409 })
+    return NextResponse.json({ doubleValidation: true, demandeId: r.demande.id, existante: r.existante }, { status: 202 })
   }
 
   await prisma.arrangementTic.delete({ where: { id } })

@@ -16,6 +16,7 @@ import { normalizeCategorieMesure } from '@/lib/mesure-categorie'
 import { touchOrgActivity } from '@/lib/demo-server'
 import { atelierApresAvancement } from '@/lib/analyse-avancement'
 import { sanitizeTierLinks } from '@/lib/tier-registry.server'
+import { patchQualiteSurEdition } from '@/lib/double-validation'
 
 /**
  * PUT /api/analyses/[id]/workshop/[num]
@@ -203,9 +204,18 @@ export const PUT = withAccess(access, async (req, ctx) => {
           owned:   new Set(connusRows.filter(r => r.analyseId === analyseId).map(r => r.id)),
           foreign: new Set(connusRows.filter(r => r.analyseId !== analyseId).map(r => r.id)),
         }, randomUUID)
+        // Donnée golden (G2d) : un risque validé dont un champ non neutre change réellement redescend en BROUILLON.
+        const avantA5 = plan.toUpdate.length
+          ? new Map((await prisma.risque.findMany({ where: { analyseId, id: { in: plan.toUpdate.map(u => u.id) } } })).map(r => [r.id, r]))
+          : new Map<string, never>()
+        const qualiteA5 = (u: { id: string; data: Record<string, unknown> }) => {
+          const a = avantA5.get(u.id)
+          return a ? patchQualiteSurEdition(a.statutQualite, a, u.data) : {}
+        }
         await prisma.$transaction([
           prisma.risque.deleteMany({ where: { analyseId, id: { notIn: plan.keptIds } } }),
-          ...plan.toUpdate.map(u => prisma.risque.update({ where: { id: u.id, analyseId }, data: u.data as any })),
+          // Mise à jour conditionnée au statut qualité lu : changé entre-temps → P2025, transaction annulée (→ 409).
+          ...plan.toUpdate.map(u => prisma.risque.update({ where: { id: u.id, analyseId, ...(avantA5.has(u.id) ? { statutQualite: avantA5.get(u.id)!.statutQualite } : {}) }, data: { ...u.data, ...qualiteA5(u) } as any })),
           ...(plan.toCreate.length
             ? [prisma.risque.createMany({ data: plan.toCreate.map(r => ({ ...r, analyseId }) as any) })]
             : []),
@@ -251,6 +261,8 @@ export const PUT = withAccess(access, async (req, ctx) => {
 
     return NextResponse.json({ ok: true })
   } catch (err) {
+    // Atelier 5 : un risque modifié ou validé entre la lecture et l'écriture (mise à jour conditionnée, G2d).
+    if ((err as { code?: unknown } | null)?.code === 'P2025') return NextResponse.json({ error: 'conflit_concurrent' }, { status: 409 })
     console.error(err)
     return NextResponse.json({ error: 'Erreur lors de la sauvegarde' }, { status: 500 })
   }

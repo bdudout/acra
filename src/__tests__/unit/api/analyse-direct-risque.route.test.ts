@@ -27,6 +27,8 @@ vi.mock('@/lib/prisma', () => ({
       findFirst: (...a: unknown[]) => risqueFindFirst(...a),
       findMany: () => risqueFindMany(),
       update: (...a: unknown[]) => risqueUpdate(...a),
+      // Écriture conditionnée au statut qualité (G2d) relayée vers risqueUpdate pour garder les assertions sur `data`.
+      updateMany: async (...a: unknown[]) => { await risqueUpdate(...a); return { count: 1 } },
       delete: (...a: unknown[]) => risqueDelete(...a),
     },
     mesure: { findMany: () => mesureFindMany() },

@@ -12,6 +12,7 @@ import { withAccess } from '@/lib/with-access.server'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { guardDirectRisk, guardValidationSuppression } from '@/lib/analyse-direct-risk.server'
 import { getEffectiveScaleConfig } from '@/lib/configuration-server'
+import { patchQualiteSurEdition } from '@/lib/double-validation'
 import { sanitizeDirectRisquePatch, recomputeDirectNiveaux, DIRECT_RISK_SELECT } from '@/lib/risque-direct'
 
 export const dynamic = 'force-dynamic'
@@ -60,12 +61,14 @@ export const PATCH = withAccess({ org: 'none', rateLimit: { bucket: 'analyse-ris
   }
   // Recalcule les niveaux (brut/actuel/résiduel) touchés, valeurs FUSIONNÉES (existant ⊕ patch).
   const data: Record<string, unknown> = { ...patch, ...recomputeDirectNiveaux(patch, existing) }
-
-  const risque = await prisma.risque.update({
-    where: { id: riskId },
-    data,
-    select: DIRECT_RISK_SELECT,
-  })
+  // Donnée golden (G2d) : un champ non neutre réellement modifié fait redescendre un risque validé en BROUILLON.
+  // Écriture conditionnée au statut qualité lu (une validation concurrente → 409).
+  const avant = await prisma.risque.findFirst({ where: { id: riskId, analyseId: g.analyse.id } })
+  if (!avant) return NextResponse.json({ error: 'Risque introuvable' }, { status: 404 })
+  const qualite = patchQualiteSurEdition(avant.statutQualite, avant, data)
+  const n = await prisma.risque.updateMany({ where: { id: riskId, analyseId: g.analyse.id, statutQualite: avant.statutQualite }, data: { ...data, ...qualite } })
+  if (n.count === 0) return NextResponse.json({ error: 'conflit_concurrent' }, { status: 409 })
+  const risque = await prisma.risque.findFirst({ where: { id: riskId, analyseId: g.analyse.id }, select: DIRECT_RISK_SELECT })
   await auditLog('WORKSHOP_SAVED', {
     userId: user.id, userRole: user.role, organizationId: g.analyse.organizationId,
     targetId: g.analyse.id, targetType: 'analyse', ip: getClientIp(req),

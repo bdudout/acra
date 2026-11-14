@@ -61,3 +61,13 @@ describe('remapRisqueIdMesure', () => {
     expect(remapRisqueIdMesure(null, plan)).toBeUndefined()
   })
 })
+
+describe('planRisquesA5 — champs qualité (donnée golden, G2d)', () => {
+  it('le client ne peut ni poser ni recopier le statut qualité, les valideurs ou le drapeau « contestée »', () => {
+    const r = { id: 'r1', nom: 'A', statutQualite: 'VALIDE_4_YEUX', qualiteValideurIds: ['u1', 'u2'], qualiteValideLe: '2026-11-14', contestee: false }
+    const maj = planRisquesA5([r], { owned: new Set(['r1']), foreign: new Set() }, newId)
+    expect(maj.toUpdate).toEqual([{ id: 'r1', data: { nom: 'A' } }])
+    const cree = planRisquesA5([{ ...r, id: 'neuf' }], { owned: new Set(), foreign: new Set() }, newId)
+    expect(cree.toCreate).toEqual([{ id: 'neuf', nom: 'A' }])
+  })
+})

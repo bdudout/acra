@@ -29,20 +29,36 @@ type Demande = { id: string; organizationId: string; type: string; cibleId: stri
 type EntreeDemande = { organizationId: string; type: TypeDemande; cibleId: string; libelle: string; payload?: Record<string, unknown>; demandeurId: string; demandeurRole: string; ip?: string }
 
 /**
- * Crée la demande, ou renvoie celle déjà EN_ATTENTE pour la même action sur la même cible (aucun doublon).
- * `existante` = true dans ce dernier cas. Avec un client de transaction `tx`, rien n'est journalisé : l'appelant
- * appelle journaliserDemande APRÈS la transaction (pas de trace d'une création annulée).
+ * Insère une demande EN_ATTENTE sans doublon (G2d) : l'index unique partiel (organisation, type, cible) WHERE EN_ATTENTE
+ * ferme la course entre deux créations simultanées. Insertion en ON CONFLICT DO NOTHING (skipDuplicates) : aucune P2002,
+ * donc une transaction appelante n'est jamais avortée ; course perdue → relecture de la demande gagnante (`existante`).
+ * null seulement si la gagnante a été tranchée entre-temps (rare) : l'appelant traite comme un conflit.
+ */
+async function insererDemandeEnAttente<S extends Prisma.DemandeValidationSelect | undefined = undefined>(
+  db: Db | typeof prisma, data: Prisma.DemandeValidationCreateManyInput, select?: S,
+) {
+  const [cree] = await db.demandeValidation.createManyAndReturn({ data: [data], skipDuplicates: true, ...(select ? { select } : {}) })
+  if (cree) return { demande: cree, existante: false }
+  const gagnante = await db.demandeValidation.findFirst({ where: { organizationId: data.organizationId, type: data.type, cibleId: data.cibleId, statut: 'EN_ATTENTE' }, ...(select ? { select } : {}) })
+  return gagnante ? { demande: gagnante, existante: true } : null
+}
+
+/**
+ * Crée la demande, ou renvoie celle déjà EN_ATTENTE pour la même action sur la même cible (aucun doublon, course
+ * comprise : insererDemandeEnAttente). `existante` = true dans ce dernier cas. Avec un client de transaction `tx`, rien
+ * n'est journalisé : l'appelant appelle journaliserDemande APRÈS la transaction (pas de trace d'une création annulée).
  */
 export async function creerDemande(input: EntreeDemande, tx?: Prisma.TransactionClient) {
   const db = tx ?? prisma
   const existante = await db.demandeValidation.findFirst({ where: { organizationId: input.organizationId, type: input.type, cibleId: input.cibleId, statut: 'EN_ATTENTE' } })
   if (existante) return { demande: existante, existante: true }
-  const demande = await db.demandeValidation.create({ data: {
+  const r = await insererDemandeEnAttente(db, {
     organizationId: input.organizationId, type: input.type, cibleId: input.cibleId, libelle: input.libelle.slice(0, 300),
     payload: (input.payload ?? {}) as Prisma.InputJsonValue, demandeurId: input.demandeurId,
-  } })
-  if (!tx) await journaliserDemande(input, demande)
-  return { demande, existante: false }
+  })
+  if (!r) throw Object.assign(new Error('conflit_concurrent'), { code: 'conflit_concurrent' })
+  if (!tx && !r.existante) await journaliserDemande(input, r.demande)
+  return r
 }
 
 /** Journal de la création d'une demande (DOUBLE_VALIDATION_DEMANDEE). */
@@ -184,12 +200,14 @@ export async function signalerDonnee(input: { organizationId: string; cibleId: s
     if (!c) return null
     const existante = await tx.demandeValidation.findFirst({ where: { organizationId: input.organizationId, type: 'REVUE_DONNEE', cibleId: c.id, statut: 'EN_ATTENTE' }, select: { id: true } })
     if (existante) return { demande: existante, existante: true, libelle: c.libelle }
-    const demande = await tx.demandeValidation.create({ data: {
+    const ins = await insererDemandeEnAttente(tx, {
       organizationId: input.organizationId, type: 'REVUE_DONNEE', cibleId: c.id, libelle: c.libelle.slice(0, 300),
       payload: v.payload as unknown as Prisma.InputJsonValue, demandeurId: input.demandeurId,
-    }, select: { id: true } })
-    await majCible(tx, cibleType, c.id, input.organizationId, { contestee: true })
-    return { demande, existante: false, libelle: c.libelle }
+    }, { id: true })
+    if (!ins) throw Object.assign(new Error('conflit_concurrent'), { code: 'conflit_concurrent' })
+    // Course perdue : la demande gagnante a déjà posé le drapeau (même transaction qu'elle).
+    if (!ins.existante) await majCible(tx, cibleType, c.id, input.organizationId, { contestee: true })
+    return { demande: { id: ins.demande.id }, existante: ins.existante, libelle: c.libelle }
   })
   if (!r) return { ok: false, status: 404, error: 'cible_introuvable' }
   if (!r.existante) await auditLog('DOUBLE_VALIDATION_DEMANDEE', { userId: input.demandeurId, userRole: input.demandeurRole, organizationId: input.organizationId, ip: input.ip, targetId: input.cibleId, details: { demandeId: r.demande.id, type: 'REVUE_DONNEE', libelle: r.libelle.slice(0, 300), motif: v.payload.motif } })
@@ -269,11 +287,13 @@ async function executer(tx: Prisma.TransactionClient, d: Demande, valideurId: st
     }
     if (!ouvrirEtape2) return { ok: true }
     // Étape 2 créée dans la transaction (l'étape 1 y est déjà close : pas de faux doublon), journalisée après validation.
-    const etape2 = await tx.demandeValidation.create({ data: {
+    // Une autre demande EN_ATTENTE de même cible apparue entre-temps (index unique partiel) → conflit, décision annulée.
+    const ins = await insererDemandeEnAttente(tx, {
       organizationId: d.organizationId, type: 'VALIDATION_4_YEUX', cibleId: c.id, libelle: c.libelle.slice(0, 300),
       payload: { cibleType: p4.cibleType, etape: 2 } as Prisma.InputJsonValue, demandeurId: d.demandeurId,
-    }, select: { id: true, libelle: true } })
-    return { ok: true, etape2 }
+    }, { id: true, libelle: true })
+    if (!ins || ins.existante) return { ok: false, error: 'conflit_concurrent' }
+    return { ok: true, etape2: { id: ins.demande.id, libelle: ins.demande.libelle } }
   }
   if (d.type === 'SUPPRESSION_CONTRAT_TIC') {
     const a = await tx.arrangementTic.findFirst({ where: { id: d.cibleId, organizationId: d.organizationId }, select: { id: true } })
