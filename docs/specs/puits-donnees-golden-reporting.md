@@ -291,7 +291,7 @@ l'import universel (une porte par format, pas par objet).
 |---|---|---|
 | G1 | Ce cadrage | — |
 | G2 | Statut qualité + quatre yeux D1 (généralisation de `DemandeValidation`), règle N3, signalement de donnée | aucune nouvelle file : réutilise les demandes de validation |
-| G3 | Éditions arrêtées + catalogue de rapports par axe, fréquences par défaut | rattache les 26 exports au catalogue |
+| G3 | Éditions arrêtées + catalogue de rapports par axe, fréquences par défaut — **livré en partie (2026-11-14)** : catalogue `rapport-catalogue.ts`, arrêtés R-RAD / R-TIC / R-COM, section Catalogue de /rapports ; reste les arrêtés des autres rapports | rattache les 26 exports au catalogue |
 | G4 | Grammaire MCP + tampon unique + convergence des imports | 33 outils → ~12 verbes ; 14 routes d'import → moteur de profils |
 | G5 | « Mes actions » + récapitulatif périodique | remplace les listes d'actions dispersées |
 | G6 | Revue périodique des données à fiabilité variable (§4.4) | tâches regroupées par personne dans « Mes actions » |

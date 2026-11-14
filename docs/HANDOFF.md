@@ -6,6 +6,35 @@ vérifié l'est avec la commande et son résultat.
 
 ---
 
+## 2026-11-14 (121) — Claude (🛠️ acra-dev, local) : G2d puis G3 (catalogue + éditions arrêtées) — 4 commits
+
+- **G2d** `771f9058` : redescente en BROUILLON à l'édition (`champsModifies`, `patchQualiteSurEdition`, `clesFournies`,
+  purs) branchée sur incident (PATCH, déclaration, critères DORA, risques liés), contrat TIC (registre, lien tiers),
+  processus, risque d'analyse (direct, atelier 5), registre (PATCH, republication, clôture de campagne) ; écriture
+  conditionnée au statut lu → 409 `conflit_concurrent`. PATCH partiel registre/processus (les défauts du nettoyeur
+  écrasaient description/provenance/ordre/actif). Atelier 5 : le client ne peut plus écrire `statutQualite`. Index unique
+  partiel `DemandeValidation_en_attente_unique` (migration `20261114200000…`, doublons passés annulés, **jamais exécutée**)
+  + insertion ON CONFLICT DO NOTHING puis relecture.
+- **G3a** `4a029ba8` : `src/lib/rapport-catalogue.ts` (38 entrées, axe, destinataires, formats, route rattachée, version
+  citée) ; fréquences §6.3 ; `rapportsConfig.frequences` (ADMIN, sans migration, pas de politique d'instance).
+- **G3b** `f771e7ec` : éditions arrêtées R-RAD, R-TIC, R-COM sur `RapportEdition` ; R-TIC bloquée (409
+  `edition_bloquee_qualite` + liste cliquable `/registre-tic#contrat-<id>`) tant qu'un contrat n'est pas validé ou est
+  contesté ; part non validée affichée ailleurs ; N vs N-1 (précédente + écarts de KPI) ; cron : ANNUEL, rattrapage quotidien
+  d'une édition réglementaire bloquée (auditLog chaque jour tant que bloquée).
+- **G3c** `ac1fd845` : section « Catalogue » de /rapports (par axe, dernière édition, échéance, « Arrêter maintenant »,
+  sélecteur de fréquence ADMIN, lien vers la page d'export existante — table `PAGE_EXPORT` corrigée à la main d'après les
+  composants qui appellent chaque export).
+- Lots délégués : G2d artisan opus + relecteur opus (8 constats appliqués) ; G3a artisan sonnet ; G3b artisan opus +
+  relecteur opus (7 constats appliqués) ; G3c artisan sonnet (tests composant écrits après le code).
+- **Vérifié** : tsc 0 (après chaque lot) ; vitest ciblé G2d 15 fichiers / 187 tests, G3a 3 / 31, G3b 18 / 157, G3c 4 / 36 ;
+  `npm run i18n:check` OK. **Non vérifié** (consigne week-end) : `npm test` complet, `npm run build` (routes modifiées),
+  migrations sur une vraie base (`skipDuplicates` face à l'index partiel), rendu navigateur.
+- **Décisions ouvertes** : statut/qualification/clôture d'incident non neutres (font redescendre) ; un contrat TIC en
+  BROUILLON bloque R-TIC même quatre yeux désactivé ; R-COM = dossier de type RISQUES seul ; arrêtés réservés au module
+  Rapports GRC (une org DORA sans ce module ne peut pas arrêter R-TIC) ; axes/fréquences des R-* choisis par l'artisan ;
+  libellés DORA de/es/it à contrôler sur EUR-Lex ; validation globale toujours non bloquante pour l'approbation (question
+  posée à Brice). **Reste G3** : arrêtés pour les autres rapports du catalogue (contrôle interne annuel, SoA, déclaration).
+
 ## 2026-11-14 (120) — Claude (🛠️ acra-dev, local) : lot G2c donnée golden — 3 sous-lots commités
 
 - **G2c-1** `7f972ad0` : contrôle quatre yeux `ACTIF | LIMITE | DESACTIVE` (défaut DESACTIVE) + actions cochables +
