@@ -6,6 +6,34 @@ vérifié l'est avec la commande et son résultat.
 
 ---
 
+## 2026-11-14 (123) — Claude (🛠️ acra-dev, local) : G4d, G5a–G5b, D14a taxonomie, G4e — 7 commits
+
+- **G4d-1** `910e68b3` : terminologie DORA officielle (CELEX 32022R2554 fr/en/de/es/it, curl publications.europa.eu +
+  Accept-Language ; textes dans le scratchpad) : pack comité, rapport de contrôle interne PDF/PPTX, packs sectoriels, titres
+  MCP (« Registre d’informations (DORA) »), italien « ICT » → « TIC » partout (it.ts), « rischi informatici ». ROPA italien
+  vérifié sur RGPD art. 30 (« un registro delle attività di trattamento », titre « Registri ») : inchangé ; GDPR/RGPD : aucun
+  sigle dans le texte officiel, non harmonisé. Garde `dora-terminologie-reliquats.test.ts`.
+- **G4d-2** `703c7d80` : `upsertOrgConfigSiInchange` sans ligne lue = création seule (P2002 → 409, plus d'écrasement) ;
+  index AuditLog (organizationId, action, targetType, targetId), migration `20261114220000_auditlog_index_cible` **non exécutée**.
+- **G5a** `fd94d9b9` : /actions?mine=1 (porteur texte = nom ou e-mail, option D14 `mesActions.correspondance`), validations à
+  trancher (`validations-a-faire.server.ts`, règle de /validations extraite), bascule dans PlansActionsView. Périmètre = org
+  courante. Spec §7.3 : plan de convergence des **9** routes d'import (le « 14 » comptait MCP/pssi/historic).
+- **G5b** `4d9441a0` : cron `recap-mes-actions` (07:00, envoi si dû), option D14 `recapActions` (actif, 14 j, 20 éléments),
+  User.recapActionsActif / recapActionsEnvoyeLe (migration `20261114230000_recap_mes_actions` **non exécutée**), bascule profil.
+- **D14a** `4e6a636f` : décision Brice — `taxonomieCode` non neutre (groupe `CATEGORIE`, hors « qualification »).
+- **G4e** `cf3ffdb2` : `?enveloppe=1` sur /api/v1/{risks,controls,incidents}, OpenAPI généré depuis `domaines.ts` (3.0.3/1.0.0
+  conservés, `x-acra-enveloppe`).
+- Délégués : G5a, G5b, G4e artisans opus + relecteurs opus (4 + 7 + 6 constats, corrections appliquées) ; G4d fait par le pilote.
+- **Vérifié** : tsc 0 après chaque lot ; vitest ciblé G4d-1 19 fichiers/228, G4d-2 5/19 + 1, G5a 10/139, G5b 9/96, D14a 3/33 +
+  incidents 5/32, G4e 28/277 ; `npm run i18n:check` OK ; `prisma validate`/`generate` OK. **Non vérifié** (week-end) :
+  `npm test` complet, `npm run build` (routes modifiées : actions, validations, user/profile, cron/recap-mes-actions, v1/*),
+  migrations sur une base, envoi SMTP réel, rendu navigateur (/actions?mine=1, /profile, /configuration), validateur OpenAPI.
+- **Ouvert** : « preuve attendue » absente des modèles d'action (migration à décider) ; « Mes actions » limité à l'org
+  courante (spec « une seule vue par personne ») ; une date de dernier récapitulatif par personne (fréquence la plus rapprochée
+  parmi ses orgs dues) ; convergence des imports (P0 : champ `objet` du profil + exécuteur par objet) à lancer ; boîte
+  acra-dev : DEMANDE du 2026-11-06 toujours [NOUVEAU] (pistes non validées produit). `src/__tests__/unit/node_modules/.vite`
+  non ignoré par git (non indexé).
+
 ## 2026-11-14 (122) — Claude (🛠️ acra-dev, local) : G3d, G4a–G4c, G3e — 5 commits
 
 - **G3d** `0136f68b` : terminologie DORA officielle (Règlement (UE) 2022/2554, texte EUR-Lex récupéré via
