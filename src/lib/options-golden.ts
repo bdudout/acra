@@ -12,12 +12,14 @@ import { CORRESPONDANCES_MES_ACTIONS, type CorrespondanceMesActions } from './me
 export { SECTIONS_COMITE, type SectionComite }
 
 // ─── D14a : champs neutres de l'incident ───
-export const GROUPES_CHAMPS_INCIDENT = ['QUALIFICATION', 'STATUT', 'CLOTURE', 'GRAVITE', 'CLASSEMENT_MAJEUR'] as const
+export const GROUPES_CHAMPS_INCIDENT = ['QUALIFICATION', 'STATUT', 'CLOTURE', 'CATEGORIE', 'GRAVITE', 'CLASSEMENT_MAJEUR'] as const
 export type GroupeChampIncident = typeof GROUPES_CHAMPS_INCIDENT[number]
 
 /** Colonnes de l'incident couvertes par chaque groupe réglable. */
 export const CHAMPS_GROUPE_INCIDENT: Record<GroupeChampIncident, readonly string[]> = {
-  QUALIFICATION: ['taxonomieCode', 'qualifiePar', 'qualifieLe'],
+  QUALIFICATION: ['qualifiePar', 'qualifieLe'],
+  // Décision du 2026-11-14 : la catégorie change ce qui est déclaré → groupe à part, non neutre par défaut.
+  CATEGORIE: ['taxonomieCode'],
   STATUT: ['statut'],
   CLOTURE: ['clotureLe', 'clotureCommentaire'],
   GRAVITE: ['impactEstime'],

@@ -44,7 +44,9 @@ describe('resoudreOptionsGolden', () => {
 describe('champsNeutresIncident (D14a)', () => {
   it('défaut : neutres de base + qualification, statut, clôture ; gravité et classement majeur non neutres', () => {
     const n = champsNeutresIncident(OPTIONS_GOLDEN_DEFAUT)
-    expect(n).toEqual(expect.arrayContaining([...CHAMPS_NEUTRES, 'statut', 'taxonomieCode', 'qualifiePar', 'qualifieLe', 'clotureLe', 'clotureCommentaire']))
+    expect(n).toEqual(expect.arrayContaining([...CHAMPS_NEUTRES, 'statut', 'qualifiePar', 'qualifieLe', 'clotureLe', 'clotureCommentaire']))
+    // Décision du 2026-11-14 : la catégorie (taxonomieCode) change ce qui est déclaré → non neutre par défaut.
+    expect(n).not.toContain('taxonomieCode')
     expect(n).not.toContain('impactEstime')
     expect(n).not.toContain('doraCriteres')
     expect(n).not.toContain('doraClasseMajeurLe')
@@ -57,6 +59,8 @@ describe('champsNeutresIncident (D14a)', () => {
     const neutres = champsNeutresIncident(OPTIONS_GOLDEN_DEFAUT)
     expect(patchQualiteSurEdition('VALIDE', { statut: 'QUALIFIE', clotureLe: null }, { statut: 'CLOTURE', clotureLe: new Date() }, neutres)).toEqual({})
     expect(patchQualiteSurEdition('VALIDE', { impactEstime: 2 }, { impactEstime: 4 }, neutres)).toMatchObject({ statutQualite: 'BROUILLON' })
+    expect(patchQualiteSurEdition('VALIDE', { taxonomieCode: 'A' }, { taxonomieCode: 'B' }, neutres)).toMatchObject({ statutQualite: 'BROUILLON' })
+    expect(patchQualiteSurEdition('VALIDE', { qualifiePar: 'u1' }, { qualifiePar: 'u2' }, neutres)).toEqual({})
     // Sans liste fournie : comportement historique (statut non neutre).
     expect(patchQualiteSurEdition('VALIDE', { statut: 'QUALIFIE' }, { statut: 'CLOTURE' })).toMatchObject({ statutQualite: 'BROUILLON' })
   })
