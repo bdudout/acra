@@ -1,0 +1,237 @@
+# Puits de données GRC « golden » et reporting sur trois axes — cadrage
+
+> Statut : **cadrage validé dans ses grandes lignes** (décisions de Brice du
+> 2026-11-14, §2). Aucune implémentation. Complète, sans les remplacer :
+> `docs/specs/reporting-grc-besoins.md` (§6 : rapport, édition, cycle de validation),
+> `docs/mcp-cadrage.md` (§6 : écritures validées), `docs/specs/import-universel-*.md`
+> et `docs/specs/strategie-cyber-it-resilience.md`.
+
+## 1. Vision
+
+ACRA est une **interface de visualisation d'un puits de données cyber / IT /
+résilience / métier**. Trois exigences structurent tout le reste :
+
+1. **Entrée** — la donnée qui entre est *golden* : validée, et validée à quatre yeux
+   quand elle est reportée à un régulateur ou qu'elle porte un risque majeur.
+2. **Interfaces** — l'import et l'export passent par un **petit nombre de portes au
+   format unique** (MCP, API, fichiers), pas par une jungle d'outils et de routes.
+3. **Sortie** — la même donnée alimente **trois axes de reporting** :
+   - **stratégique** : direction générale, directions métier, risk manager, RSSI, DPO ;
+   - **opérationnel** : chaque personne chargée d'une action d'un plan d'action ;
+   - **réglementaire** : régulateurs, clients, contreparties.
+
+Contrainte transverse : **ne pas alourdir**. Chaque lot doit retirer ou unifier au
+moins autant qu'il ajoute (routes, outils, écrans).
+
+## 2. Décisions (2026-11-14)
+
+| # | Sujet | Décision |
+|---|---|---|
+| D1 | Quatre yeux | Obligatoire pour : incident majeur (déclaration), registre d'informations TIC, fonctions critiques ou importantes, risques reportés au régulateur, **risques majeurs / critiques** (notamment en fin de validation d'une analyse). |
+| D2 | Niveaux N1 / N2 / N3 | N1 et N2 sont traités **en autonomie** (pas de double validation) ; le **N3 remonte** en validation, en surveillance et dans le reporting de direction. « À terme par une IA » : voir §4.3. |
+| D3 | Arrêtés | **À la demande + fréquence par défaut propre à chaque rapport** (RAD mensuel, DORA annuel sauf certains tests, etc.). |
+| D4 | MCP | Un **tampon** accueille toute donnée arrivant par MCP et la garde **en attente de validation** (voir §5). |
+| D5 | Vocabulaire | « RIL » abandonné (terme historique) : on dit **DPO** (en français : DPD / délégué à la protection des données). |
+
+## 3. Existant utile (à réutiliser, pas à doubler)
+
+- **Double validation** : `src/lib/double-validation.ts` + modèle `DemandeValidation`
+  (types `ACCEPTATION_RISQUES_ANALYSE`, `ACCEPTATION_RISQUE_REGISTRE`,
+  `SUPPRESSION_CONTRAT_TIC`), activée par `OrganizationConfig.doubleValidationActive`.
+- **Propositions MCP ancrées** : modèle `McpProposal` (statut
+  `EN_ATTENTE | ACCEPTEE | REJETEE`, ancre `targetType/targetId`, `payload`,
+  `appliedId`), file `/mcp-propositions`.
+- **Imports** : `AnalysisImport` (idempotence, `source = API_V2 | EXCEL_WEB | MCP`),
+  aperçu `analysis-imports/preview`, profils d'import universel (lots I1–I7).
+- **Instantanés** : `ConformiteSnapshot`, historique RAS / RAD mensuel
+  (`src/lib/appetit-historique.ts`), éditions de rapport (concept posé dans
+  `reporting-grc-besoins.md` §6.1, pas encore généralisé).
+- **Plans d'action unifiés** : `PlanAction` + liens polymorphes, vue `/plans-actions`.
+
+Constat (revue du 2026-11-13) : 14 routes d'import, 26 points d'export, 33 outils MCP
+dont la grammaire n'est pas homogène, trois contrats publics (REST v1, REST v2, MCP)
+décrits séparément.
+
+## 4. Entrée : donnée « golden »
+
+### 4.1 Statut qualité unique
+
+Chaque objet reportable porte un **statut qualité** commun, lisible partout (liste,
+fiche, export, MCP) :
+
+| Statut | Sens | Qui le pose |
+|---|---|---|
+| `BROUILLON` | saisi ou importé, non relu | auteur, import, MCP accepté |
+| `VALIDE` | relu par une personne habilitée | 1 valideur |
+| `VALIDE_4_YEUX` | relu par deux personnes distinctes (D1) | 2 valideurs distincts, auteur exclu |
+
+Règles :
+- Un objet **modifié après validation** redescend en `BROUILLON` (sauf champs
+  déclarés neutres : commentaires, pièces jointes).
+- Les **éditions réglementaires** (§6.3) n'embarquent que des objets `VALIDE_4_YEUX`
+  pour les catégories de D1 ; sinon l'édition est bloquée avec la liste des objets
+  manquants (un clic vers chacun).
+- Les éditions stratégiques et opérationnelles affichent la part de données non
+  validées (« 12 % en brouillon ») sans bloquer.
+- Implémentation : **généraliser** `DemandeValidation` (nouveaux types, valideur
+  distinct de l'auteur, journal d'audit) plutôt qu'un nouveau mécanisme.
+
+### 4.2 Périmètre du quatre yeux (D1)
+
+| Objet | Déclencheur |
+|---|---|
+| Incident | qualifié **majeur** (DORA / NIS2) avant toute édition de déclaration |
+| Registre d'informations TIC | toute édition destinée à l'autorité |
+| Fonction critique ou importante | création, déqualification |
+| Risque | niveau **majeur / critique**, ou marqué « reporté au régulateur » ; à la fin de la validation d'une analyse, les risques majeurs / critiques passent tous en quatre yeux |
+| Acceptation de risque | existant (`ACCEPTATION_RISQUES_ANALYSE`, `ACCEPTATION_RISQUE_REGISTRE`) |
+
+Configurable selon le modèle à 3 niveaux : défaut = périmètre ci-dessus quand
+`doubleValidationActive` est vrai ; l'ADMIN d'org peut élargir (jamais restreindre en
+dessous du périmètre réglementaire quand un module réglementaire est actif) ; le
+SUPER_ADMIN peut forcer.
+
+### 4.3 N1 / N2 autonomes, N3 remonte (D2)
+
+- **N1** (opérationnel) et **N2** (contrôle permanent) : saisie, exécution et
+  constats **sans double validation** ; le statut passe à `VALIDE` par le simple
+  geste de clôture de leur propriétaire.
+- **N3** (risques majeurs, écarts significatifs, constats d'audit, dépassements
+  d'appétence) : **remontée** automatique dans trois circuits — validation (§4.1),
+  surveillance (tableau de bord « à arbitrer ») et reporting de direction (§6.1).
+- Règle de remontée = **règle déterministe configurable** (seuils : niveau de risque,
+  dépassement RAS, anomalie de contrôle clé, recommandation d'audit de priorité
+  haute), testée en fonction pure.
+- « À terme par une IA » : la règle est conçue pour pouvoir être **assistée** plus
+  tard (suggestion de classement N1/N2/N3), mais **aucune donnée n'est envoyée à
+  une API d'IA externe** (décision immuable). Une assistance future passerait par le
+  MCP côté client de l'utilisateur, avec le tampon de §5 et une validation humaine.
+
+## 5. MCP : « proposer » et « zone d'attente » → un seul tampon (D4)
+
+**Aujourd'hui, deux notions distinctes :**
+- `propose_*` dépose **un objet unitaire** ancré à un objet existant
+  (`McpProposal`), revu dans `/mcp-propositions` ;
+- l'import (`analyse_import_preview`, `propose_analysis_import`) traite **un lot**
+  (une analyse entière, un fichier) avec un aperçu, puis une création directe.
+
+**Cible : un seul tampon MCP**, qui généralise `McpProposal` :
+
+| Champ | Rôle |
+|---|---|
+| `nature` | `UNITAIRE` (un risque, une mesure, une action…) ou `LOT` (import d'analyse, d'incidents, de registre…) |
+| `ancre` | obligatoire pour `UNITAIRE` (inchangé) ; pour `LOT`, l'organisation ou l'objet parent (ex. analyse cible) |
+| `payload` | brouillon typé assaini ; pour un lot, le résultat de l'aperçu (lignes, rejets, correspondances) |
+| `statut` | `EN_ATTENTE → ACCEPTEE (totale ou partielle) / REJETEE / EXPIREE` |
+| `qualite` | statut posé à l'acceptation : `BROUILLON` par défaut ; jamais `VALIDE_4_YEUX` directement |
+| `idempotence` | clé fournie par le client (reprise de `AnalysisImport`) |
+
+Règles :
+- **Rien de ce qui arrive par MCP n'est écrit directement** dans le puits : tout
+  passe par le tampon, y compris les lots.
+- L'acceptation réutilise les chemins existants (RBAC de l'ancre, audit, gel
+  d'analyse) ; un lot peut être accepté ligne par ligne.
+- Les données acceptées entrent en `BROUILLON` ; elles suivent ensuite le circuit
+  normal (§4). Le MCP ne peut **jamais** produire de donnée « golden » seul.
+- Expiration configurable (défaut 30 jours) avec relance (cron existant).
+- L'écran `/mcp-propositions` devient « File d'entrée » : filtres nature / type /
+  ancre / émetteur ; aucun nouvel écran.
+
+## 6. Sortie : trois axes de reporting
+
+### 6.1 Catalogue de rapports par axe
+
+Le catalogue de `reporting-grc-besoins.md` §6.2 est **conservé** et rangé par axe ;
+les exports existants y sont rattachés (un export = un rapport du catalogue ou un
+extrait de données, jamais une route isolée).
+
+| Axe | Destinataires | Rapports (exemples, existants en gras) |
+|---|---|---|
+| Stratégique | DG, directions métier, RM, RSSI, DPO | **Dossier de comité**, **feuille de route stratégique (S4)**, **RAS / RAD**, rapport « une page » direction, posture de risque, maturité, ROPA (DPO) |
+| Opérationnel | chaque porteur d'action | « Mes actions » (§6.2), avancement d'un plan, anomalies de contrôle à traiter, recommandations d'audit à lever |
+| Réglementaire | régulateurs, clients, contreparties | **Registre d'informations TIC (DORA)**, **déclarations d'incident (DORA / NIS2 / RGPD)**, **rapport annuel de contrôle interne**, **SoA ISO/IEC 27001:2022**, suivi régulateur, questionnaires clients |
+
+### 6.2 Axe opérationnel : « Mes actions »
+
+Une seule vue par personne, toutes origines confondues (analyse, conformité, contrôle,
+audit, incident, stratégie) : échéance, retard, preuve attendue, lien vers l'objet
+d'origine. Réutilise `PlanAction` et `gatherActionItems` ; envoi d'un récapitulatif
+périodique (cron existant) avec lien authentifié, pas de pièce jointe.
+
+### 6.3 Arrêtés (D3)
+
+- Une **édition** (`reporting-grc-besoins.md` §6.1) est un instantané figé, jamais
+  recalculé après validation.
+- Chaque rapport du catalogue a une **fréquence par défaut**, modifiable par l'ADMIN :
+
+| Rapport | Fréquence par défaut |
+|---|---|
+| RAD / RAS (appétence) | mensuelle |
+| Dossier de comité | trimestrielle |
+| Registre d'informations TIC (DORA) | annuelle |
+| Rapport annuel de contrôle interne | annuelle |
+| Tests de résilience (DORA) | selon le programme de tests (certains tests hors cycle annuel) |
+| Déclaration d'incident | à l'événement |
+| « Mes actions » | hebdomadaire |
+
+- Un arrêté **à la demande** reste toujours possible ; une édition planifiée est
+  générée en brouillon et **jamais diffusée sans validation humaine** (inchangé).
+- Les intitulés et sections d'un rapport réglementaire sont repris des textes
+  officiels (EUR-Lex pour DORA — Règlement (UE) 2022/2554 et ses normes techniques ;
+  version citée), jamais traduits par nous.
+
+## 7. Interfaces : une grammaire unique
+
+### 7.1 Verbes MCP
+
+| Verbe | Effet | Exemples cibles |
+|---|---|---|
+| `list_<domaine>` | liste paginée, filtres communs | `list_risques`, `list_incidents` |
+| `get_<objet>` | un objet complet | `get_analyse`, `get_strategie` |
+| `import_preview` | aperçu d'un lot sans écriture | profils d'import universel |
+| `import_submit` | dépose le lot dans le **tampon** (§5) | idem |
+| `propose_<objet>` | dépose un objet unitaire dans le **tampon** | `propose_risque`, `propose_action` |
+| `export_report` | produit une édition d'un rapport du catalogue | code du rapport + période + format |
+| `recommend_<sujet>` | suggestion sans écriture | inchangé |
+
+Les 33 outils actuels sont **mappés** sur cette grammaire ; les anciens noms restent
+des **alias pendant une version**, signalés comme dépréciés, puis supprimés.
+
+### 7.2 Enveloppe commune (MCP, API v1/v2, exports JSON)
+
+```json
+{
+  "data": [ ... ],
+  "page": 1, "taille": 50, "total": 312,
+  "asOf": "2026-11-14T08:00:00Z",
+  "qualite": { "brouillon": 12, "valide": 280, "valide4yeux": 20 },
+  "source": { "organisation": "…", "edition": "…|null" }
+}
+```
+
+### 7.3 Un registre, trois contrats
+
+Un **registre unique des domaines** (nom, schéma, filtres, droits, statut qualité)
+génère les outils MCP, la description OpenAPI de l'API publique et les colonnes des
+exports tabulaires. Les routes d'import convergent vers le moteur de profils de
+l'import universel (une porte par format, pas par objet).
+
+## 8. Lots (ordre validé le 2026-11-14)
+
+| Lot | Contenu | Retire / unifie |
+|---|---|---|
+| G1 | Ce cadrage | — |
+| G2 | Statut qualité + quatre yeux D1 (généralisation de `DemandeValidation`), règle N3 | aucune nouvelle file : réutilise les demandes de validation |
+| G3 | Éditions arrêtées + catalogue de rapports par axe, fréquences par défaut | rattache les 26 exports au catalogue |
+| G4 | Grammaire MCP + tampon unique + convergence des imports | 33 outils → ~12 verbes ; 14 routes d'import → moteur de profils |
+| G5 | « Mes actions » + récapitulatif périodique | remplace les listes d'actions dispersées |
+
+Chaque lot : TDD, i18n ×5, RBAC, isolation multi-organisation, tests IDOR sur toute
+nouvelle route, modèle de configuration à 3 niveaux.
+
+## 9. Points ouverts
+
+- Liste exacte des champs « neutres » qui ne font pas redescendre en `BROUILLON`.
+- Rapports clients / contreparties : format des questionnaires (référentiels
+  publics type SIG / CAIQ ?) — à cadrer avec un cas réel.
+- Seuils par défaut de la règle de remontée N3 par secteur (banque vs collectivité).
