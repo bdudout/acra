@@ -7,6 +7,8 @@ import { useTranslation } from '@/lib/i18n/context'
 type Demande = {
   id: string; type: string; libelle: string; statut: string; createdAt: string; decideLe: string | null; motifDecision: string | null
   commentaire: string | null; demandeur: string | null; valideur: string | null; peutDecider: boolean; peutAnnuler: boolean
+  /** Donnée golden (VALIDATION_4_YEUX, REVUE_DONNEE) : type de cible, étape, motif du signalement. */
+  cibleType?: string | null; etape?: number | null; motifSignalement?: string | null
 }
 
 export default function DemandesValidation() {
@@ -51,6 +53,12 @@ export default function DemandesValidation() {
               {' · '}<span className="font-medium">{(v.statuts as Record<string, string>)[d.statut] ?? d.statut}</span>
               {d.valideur && d.decideLe && <> · {v.decidePar.replace('{nom}', d.valideur).replace('{date}', date(d.decideLe))}</>}
             </p>
+            {d.cibleType && (
+              <p className="text-xs text-gray-700 dark:text-gray-200">
+                {[(v.ciblesQualite as Record<string, string>)[d.cibleType] ?? d.cibleType, d.etape ? v.etape.replace('{n}', String(d.etape)) : null].filter(Boolean).join(' · ')}
+              </p>
+            )}
+            {d.motifSignalement && <p className="mt-1 text-xs text-gray-700 dark:text-gray-200">{v.motifSignalement} : {(v.motifsSignalement as Record<string, string>)[d.motifSignalement] ?? d.motifSignalement}</p>}
             {d.commentaire && <p className="mt-1 text-xs text-gray-700 dark:text-gray-200">{v.commentaire} : {d.commentaire}</p>}
             {d.motifDecision && <p className="mt-1 text-xs text-gray-700 dark:text-gray-200">{v.motif} : {d.motifDecision}</p>}
             {d.peutDecider && (

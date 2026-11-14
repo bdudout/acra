@@ -6,6 +6,7 @@
 // objectifs de continuité RTO/RPO (lib/processus-dora). Support des scénarios
 // (biens supports, DORA). CRUD via /api/.../processus.
 
+import QualiteDonnee from '@/components/QualiteDonnee'
 import { FolderTree } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from '@/lib/i18n/context'
@@ -24,6 +25,8 @@ interface Processus {
   ordre: number; actif: boolean
   // Revue périodique du BIA (lib/revues).
   derniereRevue?: string | null; createdAt?: string
+  /** Qualité de la donnée golden (lot G2c-3). */
+  statutQualite?: string; contestee?: boolean
 }
 type Form = {
   nom: string; parentId: string; proprietaire: string; criticite: string
@@ -45,7 +48,7 @@ const DORA_STYLE: Record<CriticiteDora, string> = {
   NON_CRITIQUE: 'bg-gray-100 text-gray-600 dark:bg-gray-700/40 dark:text-gray-300',
 }
 
-export default function ProcessusManager({ canEdit }: { canEdit: boolean }) {
+export default function ProcessusManager({ canEdit, peutDemanderQualite = false }: { canEdit: boolean; peutDemanderQualite?: boolean }) {
   const [showImport, setShowImport] = useState(false)
   const { t } = useTranslation()
   const p = t.processus
@@ -137,6 +140,7 @@ export default function ProcessusManager({ canEdit }: { canEdit: boolean }) {
             <button onClick={() => remove(n.id)} className="text-xs text-red-500 hover:underline">{p.delete}</button>
           </>}
         </div>
+        <div className="pb-2" style={{ paddingLeft: `${depth * 20 + 16}px` }}><QualiteDonnee cibleType="PROCESSUS" cibleId={n.id} statut={n.statutQualite} contestee={n.contestee} peutDemander={peutDemanderQualite} onChange={() => { void reload() }} /></div>
         {n.enfants.length > 0 && renderNodes(n.enfants, depth + 1)}
       </div>
     ))

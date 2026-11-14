@@ -9,6 +9,7 @@
 // Liste paginée côté serveur (lot V1) : filtres, tri, recherche et page dans l'URL (lib/use-liste-paginee),
 // exécutés par GET /api/risk-items?page= (lib/risk-items-liste).
 
+import QualiteDonnee from '@/components/QualiteDonnee'
 import RisquesViewTabs from '@/components/RisquesViewTabs'
 import { AlertTriangle, NotebookText, X } from 'lucide-react'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
@@ -50,6 +51,8 @@ interface Risk {
   actionsSummary: ActionsSummary
   calibration: { occurrences: number; perteNetteTotale: number; vraisemblanceSuggeree: number | null } | null
   controleEfficacite: { evaluees: number; tauxConformite: number | null; efficacite: string | null; vraisemblanceSuggeree: number | null } | null
+  /** Qualité de la donnée golden (lot G2c-3). */
+  statutQualite?: string; contestee?: boolean
 }
 type Proc = { id: string; nom: string }
 type Form = {
@@ -291,6 +294,7 @@ export default function RegistreRisques({ canEdit, canCreateProcesses = false, s
                     {x.intitule}
                     {x.provenance !== 'MANUEL' && <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded-sm bg-ebios-100 text-ebios-700">{x.provenance}</span>}
                     {x.entite && <span className="block text-xs text-gray-400">{x.entite}</span>}
+                    <div className="mt-1 font-normal"><QualiteDonnee cibleType="RISK_ITEM" cibleId={x.id} statut={x.statutQualite} contestee={x.contestee} peutDemander={canEdit} onChange={reload} /></div>
                   </td>
                   <td className="px-4 py-3 text-gray-500 dark:text-gray-400">{taxoLabel(x.taxonomieCode)}</td>
                   <td className="px-4 py-3 text-gray-500 dark:text-gray-400">{x.processusNom ?? '—'}</td>

@@ -559,6 +559,11 @@ export function peutEcrireRegistreRisques(role: UserRole): boolean {
   return role !== 'LECTEUR'
 }
 
+/** Peut demander la validation qualité d'une donnée qu'il lit (lot G2c-3) : tout rôle sauf LECTEUR. Signaler reste ouvert à tous (D7). */
+export function peutDemanderValidationQualite(role: UserRole): boolean {
+  return role !== 'LECTEUR'
+}
+
 /** Gouverne l'appétit au risque (décision de gouvernance) : administrateur d'org, gestionnaire des risques ou RSSI. */
 export function peutGouvernerAppetit(role: UserRole): boolean {
   return isAdminRole(role) || role === 'RISK_MANAGER' || role === 'RSSI'

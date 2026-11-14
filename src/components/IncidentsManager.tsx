@@ -9,6 +9,7 @@
 // Liste paginée côté serveur (lot V1) : filtres, tri, recherche et page dans l'URL (lib/use-liste-paginee),
 // exécutés par GET /api/incidents?page= (lib/incidents-liste) ; tuiles calculées sur tous les incidents.
 
+import QualiteDonnee from '@/components/QualiteDonnee'
 import { Siren, Info, X, Copy } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from '@/lib/i18n/context'
@@ -53,6 +54,8 @@ interface Incident {
   /** Risques du registre associés (plusieurs). */
   risques?: { id: string; intitule: string }[]
   statut: string; createdAt: string
+  /** Qualité de la donnée golden (lot G2c-3). */
+  statutQualite?: string; contestee?: boolean
   doraReporting?: DoraReporting
   doublons?: { id: string; intitule: string; statut: string; score: number }[]
   // Lot L1
@@ -101,8 +104,10 @@ const STATUT_BADGE: Record<string, string> = {
   REJETE: 'bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-300',
 }
 
-export default function IncidentsManager({ canQualify, canConfigure = false, reglementaireActive = false }: {
+export default function IncidentsManager({ canQualify, canConfigure = false, reglementaireActive = false, peutDemanderQualite = false }: {
   canQualify: boolean; canConfigure?: boolean
+  /** Droit de demander la validation qualité (rôle effectif ≠ LECTEUR, lot G2c-3). */
+  peutDemanderQualite?: boolean
   /** Module Réglementaire actif : la fenêtre Déclaration renvoie vers l'évaluation DORA du registre (n° 46). */
   reglementaireActive?: boolean
 }) {
@@ -594,6 +599,7 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
                     </span>
                     {/* Catégorie et processus sous l'intitulé tant que leurs colonnes sont masquées (écrans < 2xl). */}
                     {(i.taxonomieCode || i.processusNom) && <span className="block text-xs text-gray-400 2xl:hidden">{[i.taxonomieCode ? taxoLabel(i.taxonomieCode) : null, i.processusNom].filter(Boolean).join(' · ')}</span>}
+                    <div className="mt-1 font-normal"><QualiteDonnee cibleType="INCIDENT" cibleId={i.id} statut={i.statutQualite} contestee={i.contestee} peutDemander={peutDemanderQualite} onChange={reload} /></div>
                   </td>
                   <td className="hidden px-3 py-3 text-gray-500 dark:text-gray-400 2xl:table-cell">{taxoLabel(i.taxonomieCode)}</td>
                   <td className="hidden px-3 py-3 text-gray-500 dark:text-gray-400 2xl:table-cell">{i.processusNom ?? '—'}</td>

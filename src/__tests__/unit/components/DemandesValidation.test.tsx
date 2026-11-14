@@ -45,4 +45,16 @@ describe('DemandesValidation', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Annuler ma demande' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Cette demande a déjà été tranchée.')
   })
+  it('donnée golden : type, cible, étape et motif du signalement lisibles', async () => {
+    const golden = [
+      { ...base, id: 'g1', type: 'VALIDATION_4_YEUX', libelle: 'Analyse SI', cibleType: 'ANALYSE', etape: 2, motifSignalement: null, demandeur: 'Alice', peutDecider: true, peutAnnuler: false },
+      { ...base, id: 'g2', type: 'REVUE_DONNEE', libelle: 'Panne messagerie', cibleType: 'INCIDENT', etape: null, motifSignalement: 'OBSOLETE', commentaire: 'Clos', demandeur: 'Bob', peutDecider: true, peutAnnuler: false },
+    ]
+    fetchMock.mockImplementation(async () => ({ ok: true, json: async () => ({ demandes: golden, enAttente: 2 }) }))
+    render(<DemandesValidation />)
+    expect(await screen.findByText('Validation qualité d’une donnée (quatre yeux) — Analyse SI')).toBeInTheDocument()
+    expect(screen.getByText('Analyse de risques · Étape 2/2')).toBeInTheDocument()
+    expect(screen.getByText('Incident')).toBeInTheDocument()
+    expect(screen.getByText('Motif du signalement : Obsolète')).toBeInTheDocument()
+  })
 })

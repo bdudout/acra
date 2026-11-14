@@ -2,7 +2,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 import Navbar from '@/components/Navbar'
-import { isAdminRole, type UserRole } from '@/lib/permissions'
+import { isAdminRole, peutDemanderValidationQualite, type UserRole } from '@/lib/permissions'
 import { peutQualifierIncident } from '@/lib/incident'
 import { getAnalyseScope } from '@/lib/org-context.server'
 import { getOrgConfig } from '@/lib/org-config.server'
@@ -30,7 +30,7 @@ export default async function IncidentsPage() {
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       <Navbar />
       <main className="max-w-6xl mx-auto px-4 py-8">
-        <IncidentsManager canQualify={canQualify} canConfigure={isAdminRole(scope.role)} reglementaireActive={orgConfig.reglementaireActive} />
+        <IncidentsManager canQualify={canQualify} canConfigure={isAdminRole(scope.role)} reglementaireActive={orgConfig.reglementaireActive} peutDemanderQualite={scope.role ? peutDemanderValidationQualite(scope.role) : false} />
       </main>
     </div>
   )

@@ -7,6 +7,7 @@
 // questionnaire de qualification (lib/tic-questionnaire) et export réglementaire
 // (registre-tic). Lien avec les tiers (lib/tiers-tic-link).
 
+import QualiteDonnee from '@/components/QualiteDonnee'
 import { Plus, Download, Trash2, Pencil, AlertTriangle, ShieldAlert, ClipboardCheck, ChevronDown } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from '@/lib/i18n/context'
@@ -30,6 +31,8 @@ interface Arrangement {
   ecosysteme?: EcoResume | null
   qualification?: QualifVerdict
   questionnaire?: ReponseQuestion[]
+  /** Qualité de la donnée golden (lot G2c-3). */
+  statutQualite?: string; contestee?: boolean
 }
 
 const ZONE_BADGE: Record<string, string> = {
@@ -53,7 +56,7 @@ const emptyForm = {
   strategieSortie: '', prestataireAlternatif: '', strategieSortieTesteeLe: '',
 }
 
-export default function RegistreTicManager({ canManage }: { canManage: boolean }) {
+export default function RegistreTicManager({ canManage, peutDemanderQualite = false }: { canManage: boolean; peutDemanderQualite?: boolean }) {
   const { t } = useTranslation()
   const r = t.registreTic
   const [data, setData] = useState<{ arrangements: Arrangement[]; synthese: Synthese; completude: Completude; tiersOptions: { id: string; nom: string; lei: string | null; pays: string | null }[] } | null>(null)
@@ -282,7 +285,9 @@ export default function RegistreTicManager({ canManage }: { canManage: boolean }
             <tbody>
               {arrangements.flatMap(a => [
                 <tr key={a.id} className="border-t border-gray-100 dark:border-gray-700">
-                  <td className="px-3 py-2 font-medium text-gray-800 dark:text-gray-100">{a.reference}</td>
+                  <td className="px-3 py-2 font-medium text-gray-800 dark:text-gray-100">{a.reference}
+                    <div className="mt-1 font-normal"><QualiteDonnee cibleType="CONTRAT_TIC" cibleId={a.id} statut={a.statutQualite} contestee={a.contestee} peutDemander={peutDemanderQualite} onChange={() => { void reload() }} /></div>
+                  </td>
                   <td className="px-3 py-2 text-gray-700 dark:text-gray-200">
                     {a.prestataireNom}
                     {a.tierId && <span className="ml-1.5 text-xs text-green-700 dark:text-green-400" role="img" aria-label={r.tierLinked} title={r.tierLinked}>✓</span>}

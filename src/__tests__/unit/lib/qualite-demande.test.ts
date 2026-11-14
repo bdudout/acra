@@ -1,0 +1,55 @@
+// Lot G2c-3 : corps d'une demande de validation qualité et badge agrégé d'une analyse.
+import { describe, expect, it } from 'vitest'
+import { controlerAnalyseDemandable, statutQualiteAgrege, validerDemandeValidation } from '@/lib/qualite-demande'
+import { peutDemanderValidationQualite } from '@/lib/permissions'
+
+describe('validerDemandeValidation', () => {
+  it('cible connue et id → ok', () => {
+    expect(validerDemandeValidation({ cibleType: 'INCIDENT', cibleId: 'i1' })).toEqual({ ok: true, cibleType: 'INCIDENT', cibleId: 'i1' })
+    expect(validerDemandeValidation({ cibleType: 'ANALYSE', cibleId: 'a1', autre: 1 })).toEqual({ ok: true, cibleType: 'ANALYSE', cibleId: 'a1' })
+  })
+  it('type inconnu → cible_type_invalide ; id manquant → cible_id_invalide', () => {
+    expect(validerDemandeValidation({ cibleType: 'FOO', cibleId: 'x' })).toEqual({ ok: false, erreur: 'cible_type_invalide' })
+    expect(validerDemandeValidation({ cibleType: 'INCIDENT', cibleId: ' ' })).toEqual({ ok: false, erreur: 'cible_id_invalide' })
+    expect(validerDemandeValidation(null)).toEqual({ ok: false, erreur: 'cible_type_invalide' })
+  })
+  it('risque d’analyse isolé refusé (validation au global)', () => {
+    expect(validerDemandeValidation({ cibleType: 'RISQUE', cibleId: 'r1' })).toEqual({ ok: false, erreur: 'risque_analyse_valide_au_global' })
+  })
+})
+
+describe('statutQualiteAgrege', () => {
+  it('aucun risque → BROUILLON, non contestée', () => {
+    expect(statutQualiteAgrege([])).toEqual({ statut: 'BROUILLON', contestee: false })
+  })
+  it('un brouillon suffit à rendre l’analyse BROUILLON', () => {
+    expect(statutQualiteAgrege([{ statutQualite: 'VALIDE_4_YEUX', contestee: false }, { statutQualite: 'BROUILLON', contestee: false }]).statut).toBe('BROUILLON')
+  })
+  it('statut inconnu lu comme BROUILLON', () => {
+    expect(statutQualiteAgrege([{ statutQualite: 'XX', contestee: false }]).statut).toBe('BROUILLON')
+  })
+  it('au moins un VALIDE (sans brouillon) → VALIDE ; tous VALIDE_4_YEUX → VALIDE_4_YEUX', () => {
+    expect(statutQualiteAgrege([{ statutQualite: 'VALIDE', contestee: false }, { statutQualite: 'VALIDE_4_YEUX', contestee: false }]).statut).toBe('VALIDE')
+    expect(statutQualiteAgrege([{ statutQualite: 'VALIDE_4_YEUX', contestee: false }]).statut).toBe('VALIDE_4_YEUX')
+  })
+  it('contestée dès qu’un risque l’est', () => {
+    expect(statutQualiteAgrege([{ statutQualite: 'VALIDE', contestee: true }, { statutQualite: 'VALIDE', contestee: false }]).contestee).toBe(true)
+  })
+})
+
+describe('peutDemanderValidationQualite', () => {
+  it('LECTEUR refusé, autres rôles admis', () => {
+    expect(peutDemanderValidationQualite('LECTEUR')).toBe(false)
+    expect(peutDemanderValidationQualite('ANALYSTE')).toBe(true)
+    expect(peutDemanderValidationQualite('METIER')).toBe(true)
+  })
+})
+
+describe('controlerAnalyseDemandable', () => {
+  it('analyse non soumise → ANALYSE_NON_SOUMISE ; sans risque → analyse_sans_risque ; sinon null', () => {
+    expect(controlerAnalyseDemandable('EN_COURS', 3)).toBe('ANALYSE_NON_SOUMISE')
+    expect(controlerAnalyseDemandable('SOUMIS', 0)).toBe('analyse_sans_risque')
+    expect(controlerAnalyseDemandable('APPROUVE', 2)).toBeNull()
+    expect(controlerAnalyseDemandable('TERMINE', 1)).toBeNull()
+  })
+})

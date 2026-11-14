@@ -139,6 +139,16 @@ async function chargerCible(db: Db, cibleType: CibleQualite, id: string, organiz
 }
 
 /**
+ * Cible qualité cherchée par id ET organisation (routes /api/qualite, lot G2c-3) : id et libellé, plus statut et nombre
+ * de risques pour une analyse ; absente → null.
+ */
+export async function chargerCibleQualite(cibleType: CibleQualite, id: string, organizationId: string): Promise<{ id: string; libelle: string; analyse?: { statut: string; nbRisques: number } } | null> {
+  const c = await chargerCible(prisma as unknown as Db, cibleType, id, organizationId)
+  if (!c) return null
+  return c.kind === 'analyse' ? { id: c.id, libelle: c.libelle, analyse: { statut: c.statut, nbRisques: c.risques.length } } : { id: c.id, libelle: c.libelle }
+}
+
+/**
  * Applique le patch qualité à la cible (déjà contrôlée dans l'organisation par chargerCible). Avec `statutAttendu`, la
  * mise à jour est conditionnée au statut lu (verrou optimiste) : si une autre décision l'a changé entre-temps, rien
  * n'est écrit et l'appelant reçoit false (→ conflit_concurrent).

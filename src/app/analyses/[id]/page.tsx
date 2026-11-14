@@ -42,9 +42,11 @@ import { getServerT, getServerLocale } from '@/lib/i18n'
 import { normalizeMentionProtection, isProtectedMention } from '@/lib/mention-protection'
 import { formatVersion } from '@/lib/version-analyse'
 import RevisionPanel from '@/components/RevisionPanel'
+import QualiteDonnee from '@/components/QualiteDonnee'
+import { controlerAnalyseDemandable, statutQualiteAgrege } from '@/lib/qualite-demande'
 import { formatDate } from '@/lib/format'
 import {
-  canViewAnalyse, canEditAnalyse, canSubmitAnalyse,
+  canViewAnalyse, canEditAnalyse, canSubmitAnalyse, peutDemanderValidationQualite,
   canApproveAnalyse, canAutoValidateAnalyse, canManageAccess, canAcceptResidualRisks, STATUT_APPROBATION_LABELS, resolveAnalyseRole,
   type UserRole,
 } from '@/lib/permissions'
@@ -223,6 +225,11 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
                   <ShieldCheck size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.mentionProtection.levels[normalizeMentionProtection((analyse as any).mentionProtection)]}
                 </span>
               )}
+              {(() => {
+                // Badge agrégé (lot G2c-3) : la qualité d'une analyse est celle de l'ensemble de ses risques (D11).
+                const q = statutQualiteAgrege(analyse.risques)
+                return <QualiteDonnee cibleType="ANALYSE" cibleId={analyse.id} statut={q.statut} contestee={q.contestee} peutDemander={peutDemanderValidationQualite(roleWorkflow) && !controlerAnalyseDemandable(analyse.statut, analyse.risques.length)} titre={t.qualiteDonnee.aideAnalyse} />
+              })()}
               {!isOwner && (
                 <span className="text-xs px-2 py-1 rounded-full bg-gray-100 text-gray-600">
                   <User size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.analysis.sharedBy} {analyse.user?.name ?? analyse.user?.email}
