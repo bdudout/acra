@@ -32,6 +32,10 @@ moins autant qu'il ajoute (routes, outils, écrans).
 | D3 | Arrêtés | **À la demande + fréquence par défaut propre à chaque rapport** (RAD mensuel, DORA annuel sauf certains tests, etc.). |
 | D4 | MCP | Un **tampon** accueille toute donnée arrivant par MCP et la garde **en attente de validation** (voir §5). |
 | D5 | Vocabulaire | « RIL » abandonné (terme historique) : on dit **DPO** (en français : DPD / délégué à la protection des données). |
+| D6 | Champs neutres | Commentaires et pièces jointes ne font pas redescendre une donnée validée en `BROUILLON` (§4.1). |
+| D7 | Signalement et revue | Tout utilisateur peut **signaler** une donnée qu'il juge fausse ; un **contrôle régulier** demande de revérifier les données réputées de qualité variable (§4.4). Mécanisme à affiner. |
+| D8 | Questionnaires clients | Format au choix de l'équipe, le plus scalable et pratique (§6.4). |
+| D9 | Seuils N3 par défaut | Équivalent **majeur / critique** de chaque échelle, quel que soit le secteur (§4.3). |
 
 ## 3. Existant utile (à réutiliser, pas à doubler)
 
@@ -99,13 +103,49 @@ SUPER_ADMIN peut forcer.
 - **N3** (risques majeurs, écarts significatifs, constats d'audit, dépassements
   d'appétence) : **remontée** automatique dans trois circuits — validation (§4.1),
   surveillance (tableau de bord « à arbitrer ») et reporting de direction (§6.1).
-- Règle de remontée = **règle déterministe configurable** (seuils : niveau de risque,
-  dépassement RAS, anomalie de contrôle clé, recommandation d'audit de priorité
-  haute), testée en fonction pure.
+- Règle de remontée = **règle déterministe configurable**, testée en fonction pure.
+  Seuils par défaut (D9) : l'**équivalent majeur / critique** de chaque échelle —
+  risque de niveau majeur ou critique, incident majeur, dépassement du seuil RAS
+  (pas de la simple alerte), anomalie sur un contrôle clé, recommandation d'audit de
+  priorité la plus haute. Comme les échelles sont propres à l'organisation, le seuil
+  se lit sur l'échelle de l'org (les deux niveaux supérieurs), pas sur une valeur
+  absolue ; l'ADMIN peut l'abaisser.
 - « À terme par une IA » : la règle est conçue pour pouvoir être **assistée** plus
   tard (suggestion de classement N1/N2/N3), mais **aucune donnée n'est envoyée à
   une API d'IA externe** (décision immuable). Une assistance future passerait par le
   MCP côté client de l'utilisateur, avec le tampon de §5 et une validation humaine.
+
+### 4.4 Signalement et revue périodique (D7 — à affiner)
+
+**Signaler une donnée** : sur toute fiche, un bouton « Signaler une erreur » (motif
+court obligatoire : inexacte, obsolète, doublon, autre). Effets :
+- la donnée garde son statut mais porte un **drapeau « contestée »** visible dans les
+  listes, les éditions et l'enveloppe MCP/API (`qualite.contestees`) ;
+- le propriétaire de la donnée (à défaut, le valideur) reçoit une tâche dans
+  « Mes actions » : corriger (→ `BROUILLON` puis revalidation) ou **rejeter le
+  signalement** avec une justification ;
+- une donnée contestée **bloque** une édition réglementaire comme une donnée non
+  validée ; elle est seulement signalée dans les éditions stratégiques et
+  opérationnelles.
+- Pas de nouvelle table si possible : le signalement est un `Commentaire` typé ou une
+  `DemandeValidation` de type `REVUE_DONNEE` (à trancher au lot G2).
+
+**Revue périodique** : un job planifié (cron existant) crée des demandes de
+revérification pour les données dont la **fiabilité est réputée variable** :
+- par **source** : saisie libre, import fichier, MCP accepté, déclaratif métier
+  (questionnaire), plutôt que constat de contrôle ou d'audit ;
+- par **âge** : validée il y a plus de N mois (défaut par domaine : risques et tiers
+  12 mois, registre TIC avant chaque arrêté annuel, fonctions critiques 12 mois) ;
+- par **historique** : déjà signalée ou corrigée plusieurs fois.
+
+Chaque critère alimente un indice de fiabilité simple (pur, testé), sans IA. Le job
+regroupe les demandes par propriétaire (une tâche « Revoir 7 données » plutôt que 7
+notifications) et respecte un plafond hebdomadaire par personne, pour ne pas
+alourdir. Fréquences et critères suivent le modèle de configuration à 3 niveaux.
+
+Questions à trancher avant le lot : périmètre exact des domaines couverts au premier
+lot ; qui revoit quand le propriétaire a quitté l'organisation (défaut : le valideur,
+puis l'ADMIN).
 
 ## 5. MCP : « proposer » et « zone d'attente » → un seul tampon (D4)
 
@@ -180,6 +220,32 @@ périodique (cron existant) avec lien authentifié, pas de pièce jointe.
   officiels (EUR-Lex pour DORA — Règlement (UE) 2022/2554 et ses normes techniques ;
   version citée), jamais traduits par nous.
 
+### 6.4 Questionnaires clients et contreparties (D8)
+
+Choix retenu, le plus scalable : **ne pas coder un format par questionnaire**, mais
+une **bibliothèque de réponses** réutilisable alimentée par les données du puits.
+
+1. **Bibliothèque de réponses** : réponses types (texte + preuves) rattachées aux
+   exigences des référentiels déjà livrés (ISO/IEC 27001:2022, DORA, NIS2…), aux
+   contrôles et à la SoA ; chaque réponse a un statut qualité et une date de revue
+   (revue périodique §4.4). Elle réutilise `QuestionnaireModele` /
+   `QuestionnaireReponse` (spec `questionnaires-controle.md`) en sens inverse :
+   c'est l'organisation qui répond.
+2. **Entrée** : le questionnaire du client est importé **dans son propre fichier**
+   (xlsx/csv) via un **profil de l'import universel** (colonne question, colonne
+   réponse, colonne commentaire) ; un profil est enregistré par client et réutilisé
+   l'année suivante.
+3. **Pré-remplissage** : correspondance question → réponse de la bibliothèque, par
+   identifiant de référentiel quand le questionnaire en cite un, sinon par
+   **recherche plein texte locale** (sans IA externe) ; les questions sans
+   correspondance sont listées pour réponse manuelle, qui enrichit la bibliothèque.
+4. **Sortie** : le fichier du client est rendu **dans son format d'origine**, colonnes
+   réponse remplies ; une édition figée (§6.3) garde la trace de ce qui a été envoyé
+   et à qui. Les réponses envoyées à l'extérieur exigent le statut `VALIDE`.
+5. Des **gabarits publics** (par ex. CAIQ de la Cloud Security Alliance) peuvent être
+   livrés comme profils d'import pré-réglés, sous réserve de leur licence ; aucun
+   questionnaire sous licence payante n'est embarqué.
+
 ## 7. Interfaces : une grammaire unique
 
 ### 7.1 Verbes MCP
@@ -221,17 +287,19 @@ l'import universel (une porte par format, pas par objet).
 | Lot | Contenu | Retire / unifie |
 |---|---|---|
 | G1 | Ce cadrage | — |
-| G2 | Statut qualité + quatre yeux D1 (généralisation de `DemandeValidation`), règle N3 | aucune nouvelle file : réutilise les demandes de validation |
+| G2 | Statut qualité + quatre yeux D1 (généralisation de `DemandeValidation`), règle N3, signalement de donnée | aucune nouvelle file : réutilise les demandes de validation |
 | G3 | Éditions arrêtées + catalogue de rapports par axe, fréquences par défaut | rattache les 26 exports au catalogue |
 | G4 | Grammaire MCP + tampon unique + convergence des imports | 33 outils → ~12 verbes ; 14 routes d'import → moteur de profils |
 | G5 | « Mes actions » + récapitulatif périodique | remplace les listes d'actions dispersées |
+| G6 | Revue périodique des données à fiabilité variable (§4.4) | tâches regroupées par personne dans « Mes actions » |
+| G7 | Questionnaires clients : bibliothèque de réponses + profils d'import (§6.4) | réutilise questionnaires et import universel |
 
 Chaque lot : TDD, i18n ×5, RBAC, isolation multi-organisation, tests IDOR sur toute
 nouvelle route, modèle de configuration à 3 niveaux.
 
 ## 9. Points ouverts
 
-- Liste exacte des champs « neutres » qui ne font pas redescendre en `BROUILLON`.
-- Rapports clients / contreparties : format des questionnaires (référentiels
-  publics type SIG / CAIQ ?) — à cadrer avec un cas réel.
-- Seuils par défaut de la règle de remontée N3 par secteur (banque vs collectivité).
+- Signalement et revue périodique (§4.4) : support technique (commentaire typé ou
+  demande de validation), domaines du premier lot, relais quand le propriétaire est
+  parti — à réfléchir avant G6.
+- Questionnaires (§6.4) : vérifier la licence des gabarits publics avant de les livrer.
