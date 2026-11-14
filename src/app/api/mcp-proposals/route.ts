@@ -10,11 +10,13 @@ import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { getAnalyseScope } from '@/lib/org-context.server'
 import type { UserRole } from '@/lib/permissions'
+import { NATURES_PROPOSITION, STATUTS_PROPOSITION } from '@/lib/mcp/tampon'
 
 export const dynamic = 'force-dynamic'
 
-// GET /api/mcp-proposals — propositions EN_ATTENTE (non échues) de l'organisation active.
-export async function GET() {
+// GET /api/mcp-proposals — file d'entrée de l'organisation active. Par défaut : EN_ATTENTE non échues.
+// Filtres facultatifs (valeurs inconnues ignorées) : nature, type, ancre (targetType), emetteur (apiKeyId), statut.
+export async function GET(req?: Request) {
   const session = await getServerSession(authOptions)
   if (!session?.user) return NextResponse.json({ error: 'Non autorisé' }, { status: 401 })
   const userId = (session.user as { id: string }).id
@@ -24,12 +26,24 @@ export async function GET() {
   const orgId = scope.activeOrgId
   if (!orgId) return NextResponse.json({ proposals: [] })
 
+  const q = req ? new URL(req.url).searchParams : new URLSearchParams()
+  const motSur = (k: string) => { const v = q.get(k); return v && /^[A-Za-z0-9_.:-]{1,64}$/.test(v) ? v : null }
+  const nature = (NATURES_PROPOSITION as readonly string[]).includes(q.get('nature') ?? '') ? q.get('nature') : null
+  const statutDemande = (STATUTS_PROPOSITION as readonly string[]).includes(q.get('statut') ?? '') ? q.get('statut') : 'EN_ATTENTE'
+  const type = motSur('type'), ancre = motSur('ancre'), emetteur = motSur('emetteur')
+  const now = new Date()
+  // Échues (échéance passée, pas encore marquées EXPIREE par le cron) : plus décidables, donc hors de la file en attente.
+  const echeance = statutDemande === 'EN_ATTENTE'
+    ? { statut: 'EN_ATTENTE', OR: [{ expiresAt: null }, { expiresAt: { gte: now } }] }
+    : statutDemande === 'EXPIREE'
+      ? { OR: [{ statut: 'EXPIREE' }, { statut: 'EN_ATTENTE', expiresAt: { lt: now } }] }
+      : { statut: statutDemande as string }
+
   const rows = await prisma.mcpProposal.findMany({
-    // Échues (échéance passée, pas encore marquées EXPIREE par le cron) : plus décidables, donc hors de la file.
-    where: { organizationId: orgId, statut: 'EN_ATTENTE', OR: [{ expiresAt: null }, { expiresAt: { gte: new Date() } }] },
+    where: { organizationId: orgId, ...echeance, ...(nature ? { nature } : {}), ...(type ? { type } : {}), ...(ancre ? { targetType: ancre } : {}), ...(emetteur ? { apiKeyId: emetteur } : {}) },
     orderBy: { createdAt: 'desc' },
     take: 200,
-    select: { id: true, type: true, nature: true, targetType: true, targetId: true, payload: true, createdAt: true, expiresAt: true, apiKeyId: true },
+    select: { id: true, type: true, nature: true, statut: true, targetType: true, targetId: true, payload: true, createdAt: true, expiresAt: true, apiKeyId: true },
   })
 
   // Enrichit avec le libellé de l'ANCRE quand c'est une analyse (org-scopé, sans
@@ -46,7 +60,7 @@ export async function GET() {
   const orgNom = rows.some(r => r.targetType === 'ORGANISATION') ? (await prisma.organization.findUnique({ where: { id: orgId }, select: { nom: true } }))?.nom ?? null : null
 
   const proposals = rows.map(r => ({
-    id: r.id, type: r.type, nature: r.nature, targetType: r.targetType, targetId: r.targetId, expiresAt: r.expiresAt,
+    id: r.id, type: r.type, nature: r.nature, statut: r.statut, apiKeyId: r.apiKeyId, targetType: r.targetType, targetId: r.targetId, expiresAt: r.expiresAt,
     ancreNom: r.targetType === 'ANALYSE' ? (nomById.get(r.targetId) ?? null) : r.targetType === 'ORGANISATION' && r.targetId === orgId ? orgNom : null,
     payload: r.payload, createdAt: r.createdAt,
   }))

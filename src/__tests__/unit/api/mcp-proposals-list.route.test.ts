@@ -24,4 +24,44 @@ describe('GET /api/mcp-proposals', () => {
     const { proposals } = await res.json()
     expect(proposals[0]).toMatchObject({ id: 'p1', nature: 'LOT', expiresAt: exp.toISOString() })
   })
+
+  const get = (qs: string) => GET(new Request(`http://x/api/mcp-proposals${qs}`))
+  const lastWhere = () => m.findMany.mock.calls[0][0].where
+
+  it('filtres nature, type, ancre (targetType) et émetteur ajoutés au where scopé à l’organisation', async () => {
+    m.findMany.mockResolvedValue([])
+    await get('?nature=LOT&type=pssi&ancre=ANALYSE&emetteur=key1')
+    expect(lastWhere()).toMatchObject({ organizationId: 'orgA', statut: 'EN_ATTENTE', nature: 'LOT', type: 'pssi', targetType: 'ANALYSE', apiKeyId: 'key1' })
+  })
+
+  it('valeurs inconnues ignorées (nature, statut) ', async () => {
+    m.findMany.mockResolvedValue([])
+    await get('?nature=BIDON&statut=BIDON&type=%7B%22x%22%3A1%7D')
+    const w = lastWhere()
+    expect(w.nature).toBeUndefined()
+    expect(w.type).toBeUndefined()
+    expect(w.statut).toBe('EN_ATTENTE')
+    expect(w.organizationId).toBe('orgA')
+  })
+
+  it('statut ACCEPTEE / REJETEE : filtre direct, sans condition d’échéance', async () => {
+    m.findMany.mockResolvedValue([])
+    await get('?statut=ACCEPTEE')
+    expect(lastWhere().statut).toBe('ACCEPTEE')
+    expect(lastWhere().OR).toBeUndefined()
+  })
+
+  it('statut EXPIREE : marquées EXPIREE ou EN_ATTENTE échues', async () => {
+    m.findMany.mockResolvedValue([])
+    await get('?statut=EXPIREE')
+    const w = lastWhere()
+    expect(w.statut).toBeUndefined()
+    expect(w.OR).toEqual([{ statut: 'EXPIREE' }, { statut: 'EN_ATTENTE', expiresAt: { lt: expect.any(Date) } }])
+  })
+
+  it('expose statut et apiKeyId pour la file', async () => {
+    m.findMany.mockResolvedValue([{ id: 'p1', type: 'risk', nature: 'UNITAIRE', statut: 'EXPIREE', targetType: 'ANALYSE', targetId: 'a', payload: {}, createdAt: new Date(), expiresAt: null, apiKeyId: 'k1' }])
+    const { proposals } = await (await get('?statut=EXPIREE')).json()
+    expect(proposals[0]).toMatchObject({ statut: 'EXPIREE', apiKeyId: 'k1' })
+  })
 })
