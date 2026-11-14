@@ -36,6 +36,10 @@ moins autant qu'il ajoute (routes, outils, écrans).
 | D7 | Signalement et revue | Tout utilisateur peut **signaler** une donnée qu'il juge fausse ; un **contrôle régulier** demande de revérifier les données réputées de qualité variable (§4.4). Mécanisme à affiner. |
 | D8 | Questionnaires clients | Format au choix de l'équipe, le plus scalable et pratique (§6.4). |
 | D9 | Seuils N3 par défaut | Équivalent **majeur / critique** de chaque échelle, quel que soit le secteur (§4.3). |
+| D10 | Configuration du quatre yeux | Section « Contrôle quatre yeux » de la configuration, **3 niveaux** : `ACTIF` (tout le périmètre D1), `LIMITE` (l'ADMIN coche les actions couvertes), `DESACTIVE`. **Désactivé par défaut.** |
+| D11 | Risques d'analyse | Validés **au global** (l'analyse entière) par le **RM ou le RSSI**, pas risque par risque ; le propriétaire de l'analyse reste exclu. Option configurable « validation RM/RSSI systématique » contre la **sous-déclaration** des risques : chaque analyse passe par le RM ou le RSSI, quel que soit le niveau de ses risques. |
+| D12 | Registre des risques | Quatre yeux calculé sur la cotation **résiduelle** ; la validation qualité d'un risque du registre revient **toujours** au RM ou au RSSI (choix de la direction des risques) ; écriture ouverte à tous sauf LECTEUR (à affiner). |
+| D13 | Divers | Analyse gelée : la validation qualité reste possible ; criticité d'un constat d'audit de 1 à 4 (4 = la plus haute). |
 
 ## 3. Existant utile (à réutiliser, pas à doubler)
 
