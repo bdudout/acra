@@ -6,6 +6,27 @@ vérifié l'est avec la commande et son résultat.
 
 ---
 
+## 2026-11-14 (119) — Claude (🛠️ acra-dev, local) : lot G2 « donnée golden » — G2a commité, G2b en cours (non commité)
+
+- **G2a commité** `6d1ae3da` : `src/lib/qualite-donnee.ts` (pur) + test (26 tests) — statuts BROUILLON | VALIDE | VALIDE_4_YEUX,
+  champs neutres D6, validation par étapes (auteur exclu, valideurs distincts), périmètre D1, N3 = deux paliers supérieurs
+  de l'échelle de l'org (abaissable), garde d'édition réglementaire (`objetsBloquantsEdition`, `partNonValidee`).
+- **G2b NON COMMITÉ (dans l'arbre)** : colonnes `statutQualite`, `qualiteValideurIds`, `qualiteValideLe`, `contestee`
+  (+ `reporteRegulateur` sur Risque/RiskItem) sur Incident, ArrangementTic, Processus, Risque, RiskItem ; migration écrite
+  à la main `prisma/migrations/20261114120000_qualite_donnee` (défaut BROUILLON, existant repris en VALIDE) **jamais
+  exécutée sur une base** ; `npx prisma generate` fait ; `DemandeValidation` généralisée (types `VALIDATION_4_YEUX`,
+  `REVUE_DONNEE`) dans `double-validation.ts` / `.server.ts` ; `peutEcrireRegistreRisques` ajouté à `permissions.ts` ; i18n ×5.
+  Relecture opus faite ; corrections demandées à l'artisan (en cours au moment de la passation) : objet VALIDE sans valideur
+  (existant repris) ne doit pas passer VALIDE_4_YEUX en une étape (HAUTE), `signalerDonnee` en transaction, mise à jour
+  conditionnelle contre les approbations concurrentes, codes d'erreur internes masqués, userRole au journal de l'étape 2.
+  **Avant de commiter G2b** : vérifier que ces corrections sont dans le diff (sinon les faire), puis vitest ciblé + tsc + i18n:check.
+- **Vérifié** : vitest `qualite-donnee`, `double-validation`, `DemandesValidation` → 3 fichiers, 54 tests verts ; tsc 0 et
+  i18n:check OK selon l'artisan (avant corrections). **Non vérifié** : `npm test` complet, `npm run build`, migration réelle
+  (`prisma migrate deploy`), code serveur (aucun test db), G2c (API/UI) non commencé.
+- **Décisions ouvertes** : auteur exclu d'un risque d'analyse = propriétaire de l'analyse (pas d'auteur par risque) ; gel
+  d'analyse non appliqué aux colonnes qualité (champs neutres) ; RiskItem : quatre yeux sur cotation inhérente ou résiduelle ;
+  criticité de constat d'audit supposée 4 = la plus haute.
+
 ## 2026-11-14 (118) — Claude (local) : lot S4 stratégie repris et commité ; fusions préparées, reportées (pas de charge lourde ce week-end)
 
 - **Repris** le travail non commité du 05/11 (feuille de route + exports PPTX/PDF, lot S4 de
