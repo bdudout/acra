@@ -116,7 +116,8 @@ export const fr = {
     menu: 'Validations',
     historique: 'Afficher aussi les demandes tranchées',
     aucune: 'Aucune demande.',
-    types: { ACCEPTATION_RISQUES_ANALYSE: 'Acceptation de risques résiduels hors appétit (analyse)', ACCEPTATION_RISQUE_REGISTRE: 'Acceptation d’un risque hors appétit (registre)', SUPPRESSION_CONTRAT_TIC: 'Suppression d’un contrat TIC critique ou important' },
+    types: { ACCEPTATION_RISQUES_ANALYSE: 'Acceptation de risques résiduels hors appétit (analyse)', ACCEPTATION_RISQUE_REGISTRE: 'Acceptation d’un risque hors appétit (registre)', SUPPRESSION_CONTRAT_TIC: 'Suppression d’un contrat TIC critique ou important', VALIDATION_4_YEUX: 'Validation qualité d’une donnée (quatre yeux)', REVUE_DONNEE: 'Signalement d’une donnée (revue)' },
+    motifsSignalement: { INEXACTE: 'Inexacte', OBSOLETE: 'Obsolète', DOUBLON: 'Doublon', AUTRE: 'Autre' },
     statuts: { EN_ATTENTE: 'En attente', APPROUVEE: 'Approuvée', REJETEE: 'Rejetée', ANNULEE: 'Annulée' },
     demandePar: 'Demandée par {nom} le {date}',
     decidePar: 'tranchée par {nom} le {date}',
@@ -129,7 +130,7 @@ export const fr = {
     faits: { APPROUVER: 'Demande approuvée : l’action a été exécutée.', REJETER: 'Demande rejetée.', ANNULER: 'Demande annulée.' },
     transmise: 'Double validation requise : votre demande a été transmise. L’action sera exécutée dès qu’une seconde personne habilitée l’aura approuvée (page « Validations »).',
     dejaTransmise: 'Une demande identique est déjà en attente de validation.',
-    erreurs: { demande_close: 'Cette demande a déjà été tranchée.', auto_validation_interdite: 'Vous ne pouvez pas valider votre propre demande.', droits_insuffisants: 'Vous n’êtes pas habilité à trancher cette demande.', annulation_reservee_au_demandeur: 'Seul le demandeur peut annuler.', motif_requis: 'Un motif est obligatoire pour rejeter.', cible_introuvable: 'L’élément concerné n’existe plus : la demande ne peut pas être exécutée.', not_found: 'Demande introuvable.', echec: 'Opération impossible.' },
+    erreurs: { demande_close: 'Cette demande a déjà été tranchée.', auto_validation_interdite: 'Vous ne pouvez pas valider votre propre demande.', droits_insuffisants: 'Vous n’êtes pas habilité à trancher cette demande.', annulation_reservee_au_demandeur: 'Seul le demandeur peut annuler.', motif_requis: 'Un motif est obligatoire pour rejeter.', cible_introuvable: 'L’élément concerné n’existe plus : la demande ne peut pas être exécutée.', not_found: 'Demande introuvable.', echec: 'Opération impossible.', cible_type_invalide: 'Type d’élément non pris en charge.', motif_signalement_invalide: 'Choisissez un motif de signalement.', commentaire_trop_long: 'Le commentaire est trop long.', auteur_exclu: 'L’auteur de la donnée ne peut pas la valider.', valideur_deja_compte: 'Vous avez déjà validé cette donnée : une seconde personne doit la valider.', deja_valide: 'Cette donnée est déjà validée.', conflit_concurrent: 'La donnée a été modifiée entre-temps : rechargez la page.', erreur_interne: 'Opération impossible.' },
   },
   auditIntegrite: {
     titre: 'Intégrité du journal',

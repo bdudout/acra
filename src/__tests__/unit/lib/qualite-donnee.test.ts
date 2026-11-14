@@ -58,6 +58,10 @@ describe('validation par étapes', () => {
     expect(appliquerValidation({ ...base, statut: 'BROUILLON', valideurId: 'b' })).toEqual({ statut: 'VALIDE' })
     expect(appliquerValidation({ ...base, statut: 'VALIDE', valideurId: 'c', valideursPrecedents: ['b'] })).toEqual({ statut: 'VALIDE_4_YEUX' })
   })
+  it('VALIDE sans valideur enregistré (existant repris) : la validation compte comme 1re, puis un 2e distinct', () => {
+    expect(appliquerValidation({ ...base, statut: 'VALIDE', valideurId: 'b', valideursPrecedents: [] })).toEqual({ statut: 'VALIDE' })
+    expect(appliquerValidation({ ...base, statut: 'VALIDE', valideurId: 'c', valideursPrecedents: ['b'] })).toEqual({ statut: 'VALIDE_4_YEUX' })
+  })
   it('le second valideur ne peut pas être le premier', () => {
     expect(appliquerValidation({ ...base, statut: 'VALIDE', valideurId: 'b', valideursPrecedents: ['b'] })).toEqual({ erreur: 'valideur_deja_compte' })
   })

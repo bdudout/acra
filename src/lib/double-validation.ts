@@ -4,11 +4,17 @@
 //  • ACCEPTATION_RISQUES_ANALYSE : accepter les risques résiduels d'une analyse dont au moins un est hors appétit ;
 //  • ACCEPTATION_RISQUE_REGISTRE : passer un risque du registre au statut ACCEPTE alors qu'il est hors appétit ;
 //  • SUPPRESSION_CONTRAT_TIC : supprimer un contrat du registre TIC critique ou important (fonction critique ou
-//    importante au sens DORA).
+//    importante au sens DORA) ;
+//  • VALIDATION_4_YEUX (lot G2b) : validation qualité d'une donnée golden (statut BROUILLON → VALIDE → VALIDE_4_YEUX,
+//    cf. lib/qualite-donnee) ; payload { cibleType, etape: 1|2 } — l'étape 2 est ouverte à l'approbation de l'étape 1
+//    quand l'objet est dans le périmètre du quatre yeux ;
+//  • REVUE_DONNEE (lot G2b) : signalement d'une donnée (drapeau « contestée ») ; approuver = signalement fondé (retour
+//    en BROUILLON), rejeter = justification obligatoire (motif de décision).
 // Logique pure et testée (double-validation.test.ts) ; l'exécution est dans double-validation.server.ts.
 import { estHorsAppetit, type AppetitConfig } from './appetit'
+import { appliquerValidation, estStatutQualite, statutApresModification, type ErreurValidation, type ObjetQualite, type StatutQualite } from './qualite-donnee'
 
-export const TYPES_DEMANDE = ['ACCEPTATION_RISQUES_ANALYSE', 'ACCEPTATION_RISQUE_REGISTRE', 'SUPPRESSION_CONTRAT_TIC'] as const
+export const TYPES_DEMANDE = ['ACCEPTATION_RISQUES_ANALYSE', 'ACCEPTATION_RISQUE_REGISTRE', 'SUPPRESSION_CONTRAT_TIC', 'VALIDATION_4_YEUX', 'REVUE_DONNEE'] as const
 export type TypeDemande = typeof TYPES_DEMANDE[number]
 export const STATUTS_DEMANDE = ['EN_ATTENTE', 'APPROUVEE', 'REJETEE', 'ANNULEE'] as const
 export type DecisionDemande = 'APPROUVER' | 'REJETER' | 'ANNULER'
@@ -55,4 +61,101 @@ export function statutCreationRegistre<T extends { statut: string; graviteResidu
   if (!doubleValidationActive || item.statut !== 'ACCEPTE') return { item, demander: false }
   if (!risqueRegistreHorsAppetit({ graviteResiduelle: item.graviteResiduelle ?? null, vraisemblanceResiduelle: item.vraisemblanceResiduelle ?? null, taxonomieCode: item.taxonomieCode ?? null }, appetit)) return { item, demander: false }
   return { item: { ...item, statut: 'EVALUE' }, demander: true }
+}
+
+// ─── Donnée golden : VALIDATION_4_YEUX et REVUE_DONNEE (lot G2b) ───
+/** Objets portant un statut qualité persistant (colonnes statutQualite, qualiteValideurIds, qualiteValideLe, contestee). */
+export const CIBLES_QUALITE = ['INCIDENT', 'CONTRAT_TIC', 'PROCESSUS', 'RISQUE', 'RISK_ITEM'] as const
+export type CibleQualite = typeof CIBLES_QUALITE[number]
+export const MOTIFS_REVUE = ['INEXACTE', 'OBSOLETE', 'DOUBLON', 'AUTRE'] as const
+export type MotifRevue = typeof MOTIFS_REVUE[number]
+
+export function estCibleQualite(x: unknown): x is CibleQualite {
+  return typeof x === 'string' && (CIBLES_QUALITE as readonly string[]).includes(x)
+}
+
+export type PayloadRevue = { cibleType: CibleQualite; motif: MotifRevue; commentaire?: string }
+export type ErreurRevue = 'cible_type_invalide' | 'motif_signalement_invalide' | 'commentaire_trop_long'
+
+/** Contrôle du signalement : cible et motif connus, commentaire facultatif (≤ MAX_MOTIF) ; champs inconnus retirés. */
+export function validerPayloadRevue(input: unknown): { ok: true; payload: PayloadRevue } | { ok: false; erreur: ErreurRevue } {
+  const o = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>
+  if (!estCibleQualite(o.cibleType)) return { ok: false, erreur: 'cible_type_invalide' }
+  if (typeof o.motif !== 'string' || !(MOTIFS_REVUE as readonly string[]).includes(o.motif)) return { ok: false, erreur: 'motif_signalement_invalide' }
+  if (o.commentaire != null && (typeof o.commentaire !== 'string' || o.commentaire.trim().length > MAX_MOTIF)) return { ok: false, erreur: 'commentaire_trop_long' }
+  const commentaire = typeof o.commentaire === 'string' ? o.commentaire.trim() : ''
+  return { ok: true, payload: { cibleType: o.cibleType, motif: o.motif as MotifRevue, ...(commentaire ? { commentaire } : {}) } }
+}
+
+export type PayloadValidation4Yeux = { cibleType: CibleQualite; etape: 1 | 2 }
+/** Lecture du payload d'une demande VALIDATION_4_YEUX (étape 1 par défaut) ; cible inconnue → null. */
+export function lirePayload4Yeux(payload: unknown): PayloadValidation4Yeux | null {
+  const o = (payload && typeof payload === 'object' ? payload : {}) as Record<string, unknown>
+  if (!estCibleQualite(o.cibleType)) return null
+  return { cibleType: o.cibleType, etape: o.etape === 2 ? 2 : 1 }
+}
+
+export type PatchQualite = { statutQualite?: StatutQualite; qualiteValideurIds?: string[]; qualiteValideLe?: Date | null; contestee?: boolean }
+
+/**
+ * Effet d'une décision sur une REVUE_DONNEE : approuvée (signalement fondé) → retour en BROUILLON, valideurs vidés ;
+ * rejetée ou annulée → drapeau levé seulement. Le drapeau reste levé si une autre revue est en attente sur la cible.
+ */
+export function effetRevue(decision: DecisionDemande, autreRevueEnAttente = false): PatchQualite {
+  if (decision === 'APPROUVER') return { statutQualite: 'BROUILLON', contestee: autreRevueEnAttente, qualiteValideurIds: [], qualiteValideLe: null }
+  return { contestee: autreRevueEnAttente }
+}
+
+/**
+ * Effet de l'approbation d'une VALIDATION_4_YEUX (s'appuie sur appliquerValidation) : patch de l'objet et, quand l'objet
+ * passe VALIDE alors que le quatre yeux est requis, ouverture de l'étape 2. Depuis BROUILLON, les anciens valideurs sont
+ * oubliés (une redescente vide la liste). Statut inconnu en base → lu comme BROUILLON.
+ */
+export function effetValidation4Yeux(p: {
+  statut: string; auteurId: string | null; valideurId: string; valideursPrecedents: readonly string[]; quatreYeuxRequis: boolean; maintenant: Date
+}): { patch: Required<Pick<PatchQualite, 'statutQualite' | 'qualiteValideurIds' | 'qualiteValideLe'>>; ouvrirEtape2: boolean } | { erreur: ErreurValidation } {
+  const statut: StatutQualite = estStatutQualite(p.statut) ? p.statut : 'BROUILLON'
+  const precedents = statut === 'BROUILLON' ? [] : [...p.valideursPrecedents]
+  const r = appliquerValidation({ statut, auteurId: p.auteurId, valideurId: p.valideurId, valideursPrecedents: precedents, quatreYeuxRequis: p.quatreYeuxRequis })
+  if ('erreur' in r) return r
+  return {
+    patch: { statutQualite: r.statut, qualiteValideurIds: [...precedents, p.valideurId], qualiteValideLe: p.maintenant },
+    ouvrirEtape2: r.statut === 'VALIDE' && p.quatreYeuxRequis,
+  }
+}
+
+/**
+ * Objet qualité (lib/qualite-donnee) d'une cible, pour exigeQuatreYeux : incident majeur = classé majeur DORA ; risque du
+ * registre coté sur sa cotation inhérente.
+ */
+export function objetQualitePour(cibleType: CibleQualite, row: {
+  doraClasseMajeurLe?: Date | null; criticiteDora?: string | null; gravite?: number | null; vraisemblance?: number | null
+  graviteInherente?: number | null; vraisemblanceInherente?: number | null; reporteRegulateur?: boolean | null
+}): ObjetQualite {
+  switch (cibleType) {
+    case 'INCIDENT': return { type: 'INCIDENT', classeMajeur: row.doraClasseMajeurLe != null }
+    case 'CONTRAT_TIC': return { type: 'CONTRAT_TIC' }
+    case 'PROCESSUS': return { type: 'PROCESSUS', criticiteDora: row.criticiteDora ?? null }
+    case 'RISQUE': return { type: 'RISQUE', gravite: row.gravite ?? null, vraisemblance: row.vraisemblance ?? null, reporteRegulateur: row.reporteRegulateur === true }
+    case 'RISK_ITEM': return { type: 'RISQUE', gravite: row.graviteInherente ?? null, vraisemblance: row.vraisemblanceInherente ?? null, reporteRegulateur: row.reporteRegulateur === true }
+  }
+}
+
+/**
+ * Patch à appliquer après modification d'une donnée validée : un champ non neutre la fait redescendre en BROUILLON et
+ * vide ses valideurs et sa date de validation ; sinon (ou déjà BROUILLON, ou statut inconnu) aucun patch.
+ */
+export function patchApresModification(statut: string, champsModifies: readonly string[]): PatchQualite {
+  if (!estStatutQualite(statut) || statut === 'BROUILLON') return {}
+  return statutApresModification(statut, champsModifies) === 'BROUILLON'
+    ? { statutQualite: 'BROUILLON', qualiteValideurIds: [], qualiteValideLe: null } : {}
+}
+
+/** Codes d'échec d'exécution exposables au client (traduits dans doubleValidation.erreurs) ; tout autre → erreur_interne. */
+export const CODES_ERREUR_EXECUTION = [
+  'demande_close', 'cible_introuvable', 'cible_type_invalide', 'conflit_concurrent', 'auteur_exclu', 'valideur_deja_compte', 'deja_valide',
+  'ANALYSE_NON_SOUMISE', 'RISQUES_NON_COTES', 'ANALYSE_GELEE', 'type_inconnu', 'execution_impossible',
+] as const
+export function codeErreurPublic(code: string | undefined): string {
+  return code && (CODES_ERREUR_EXECUTION as readonly string[]).includes(code) ? code : 'erreur_interne'
 }

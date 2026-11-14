@@ -117,7 +117,8 @@ export const en: Translations = {
     menu: 'Approvals',
     historique: 'Also show decided requests',
     aucune: 'No request.',
-    types: { ACCEPTATION_RISQUES_ANALYSE: 'Acceptance of residual risks beyond appetite (analysis)', ACCEPTATION_RISQUE_REGISTRE: 'Acceptance of a risk beyond appetite (register)', SUPPRESSION_CONTRAT_TIC: 'Deletion of a critical or important ICT contract' },
+    types: { ACCEPTATION_RISQUES_ANALYSE: 'Acceptance of residual risks beyond appetite (analysis)', ACCEPTATION_RISQUE_REGISTRE: 'Acceptance of a risk beyond appetite (register)', SUPPRESSION_CONTRAT_TIC: 'Deletion of a critical or important ICT contract', VALIDATION_4_YEUX: 'Data quality validation (four eyes)', REVUE_DONNEE: 'Data report (review)' },
+    motifsSignalement: { INEXACTE: 'Inaccurate', OBSOLETE: 'Outdated', DOUBLON: 'Duplicate', AUTRE: 'Other' },
     statuts: { EN_ATTENTE: 'Pending', APPROUVEE: 'Approved', REJETEE: 'Rejected', ANNULEE: 'Cancelled' },
     demandePar: 'Requested by {nom} on {date}',
     decidePar: 'decided by {nom} on {date}',
@@ -130,7 +131,7 @@ export const en: Translations = {
     faits: { APPROUVER: 'Request approved: the action has been carried out.', REJETER: 'Request rejected.', ANNULER: 'Request cancelled.' },
     transmise: 'Four-eyes approval required: your request has been submitted. The action will be carried out once a second authorised person approves it (“Approvals” page).',
     dejaTransmise: 'An identical request is already pending approval.',
-    erreurs: { demande_close: 'This request has already been decided.', auto_validation_interdite: 'You cannot approve your own request.', droits_insuffisants: 'You are not authorised to decide this request.', annulation_reservee_au_demandeur: 'Only the requester can cancel.', motif_requis: 'A reason is required to reject.', cible_introuvable: 'The item no longer exists: the request cannot be carried out.', not_found: 'Request not found.', echec: 'Operation failed.' },
+    erreurs: { demande_close: 'This request has already been decided.', auto_validation_interdite: 'You cannot approve your own request.', droits_insuffisants: 'You are not authorised to decide this request.', annulation_reservee_au_demandeur: 'Only the requester can cancel.', motif_requis: 'A reason is required to reject.', cible_introuvable: 'The item no longer exists: the request cannot be carried out.', not_found: 'Request not found.', echec: 'Operation failed.', cible_type_invalide: 'Unsupported item type.', motif_signalement_invalide: 'Choose a reason for the report.', commentaire_trop_long: 'The comment is too long.', auteur_exclu: 'The author of the data cannot validate it.', valideur_deja_compte: 'You have already validated this data: a second person must validate it.', deja_valide: 'This data is already validated.', conflit_concurrent: 'The data was changed in the meantime: reload the page.', erreur_interne: 'Operation failed.' },
   },
   auditIntegrite: {
     titre: 'Log integrity',

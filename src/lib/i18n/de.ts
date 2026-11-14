@@ -117,7 +117,8 @@ export const de: Translations = {
     menu: 'Freigaben',
     historique: 'Auch entschiedene Anträge anzeigen',
     aucune: 'Kein Antrag.',
-    types: { ACCEPTATION_RISQUES_ANALYSE: 'Akzeptanz von Restrisiken außerhalb des Risikoappetits (Analyse)', ACCEPTATION_RISQUE_REGISTRE: 'Akzeptanz eines Risikos außerhalb des Risikoappetits (Register)', SUPPRESSION_CONTRAT_TIC: 'Löschung eines kritischen oder wichtigen IKT-Vertrags' },
+    types: { ACCEPTATION_RISQUES_ANALYSE: 'Akzeptanz von Restrisiken außerhalb des Risikoappetits (Analyse)', ACCEPTATION_RISQUE_REGISTRE: 'Akzeptanz eines Risikos außerhalb des Risikoappetits (Register)', SUPPRESSION_CONTRAT_TIC: 'Löschung eines kritischen oder wichtigen IKT-Vertrags', VALIDATION_4_YEUX: 'Qualitätsfreigabe von Daten (Vier-Augen-Prinzip)', REVUE_DONNEE: 'Meldung zu Daten (Überprüfung)' },
+    motifsSignalement: { INEXACTE: 'Ungenau', OBSOLETE: 'Veraltet', DOUBLON: 'Duplikat', AUTRE: 'Sonstiges' },
     statuts: { EN_ATTENTE: 'Ausstehend', APPROUVEE: 'Freigegeben', REJETEE: 'Abgelehnt', ANNULEE: 'Zurückgezogen' },
     demandePar: 'Beantragt von {nom} am {date}',
     decidePar: 'entschieden von {nom} am {date}',
@@ -130,7 +131,7 @@ export const de: Translations = {
     faits: { APPROUVER: 'Antrag freigegeben: Die Aktion wurde ausgeführt.', REJETER: 'Antrag abgelehnt.', ANNULER: 'Antrag zurückgezogen.' },
     transmise: 'Vier-Augen-Freigabe erforderlich: Ihr Antrag wurde übermittelt. Die Aktion wird ausgeführt, sobald eine zweite berechtigte Person sie freigibt (Seite „Freigaben“).',
     dejaTransmise: 'Ein identischer Antrag wartet bereits auf Freigabe.',
-    erreurs: { demande_close: 'Dieser Antrag wurde bereits entschieden.', auto_validation_interdite: 'Sie können Ihren eigenen Antrag nicht freigeben.', droits_insuffisants: 'Sie sind nicht berechtigt, über diesen Antrag zu entscheiden.', annulation_reservee_au_demandeur: 'Nur der Antragsteller kann zurückziehen.', motif_requis: 'Für eine Ablehnung ist eine Begründung erforderlich.', cible_introuvable: 'Das betroffene Element existiert nicht mehr: Der Antrag kann nicht ausgeführt werden.', not_found: 'Antrag nicht gefunden.', echec: 'Vorgang fehlgeschlagen.' },
+    erreurs: { demande_close: 'Dieser Antrag wurde bereits entschieden.', auto_validation_interdite: 'Sie können Ihren eigenen Antrag nicht freigeben.', droits_insuffisants: 'Sie sind nicht berechtigt, über diesen Antrag zu entscheiden.', annulation_reservee_au_demandeur: 'Nur der Antragsteller kann zurückziehen.', motif_requis: 'Für eine Ablehnung ist eine Begründung erforderlich.', cible_introuvable: 'Das betroffene Element existiert nicht mehr: Der Antrag kann nicht ausgeführt werden.', not_found: 'Antrag nicht gefunden.', echec: 'Vorgang fehlgeschlagen.', cible_type_invalide: 'Elementtyp wird nicht unterstützt.', motif_signalement_invalide: 'Wählen Sie einen Grund für die Meldung.', commentaire_trop_long: 'Der Kommentar ist zu lang.', auteur_exclu: 'Der Urheber der Daten kann sie nicht freigeben.', valideur_deja_compte: 'Sie haben diese Daten bereits freigegeben: Eine zweite Person muss sie freigeben.', deja_valide: 'Diese Daten sind bereits freigegeben.', conflit_concurrent: 'Die Daten wurden zwischenzeitlich geändert: Laden Sie die Seite neu.', erreur_interne: 'Vorgang nicht möglich.' },
   },
   auditIntegrite: {
     titre: 'Integrität des Protokolls',

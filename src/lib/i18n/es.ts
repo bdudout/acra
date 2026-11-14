@@ -117,7 +117,8 @@ export const es: Translations = {
     menu: 'Validaciones',
     historique: 'Mostrar también las solicitudes resueltas',
     aucune: 'Ninguna solicitud.',
-    types: { ACCEPTATION_RISQUES_ANALYSE: 'Aceptación de riesgos residuales fuera del apetito (análisis)', ACCEPTATION_RISQUE_REGISTRE: 'Aceptación de un riesgo fuera del apetito (registro)', SUPPRESSION_CONTRAT_TIC: 'Eliminación de un contrato TIC crítico o importante' },
+    types: { ACCEPTATION_RISQUES_ANALYSE: 'Aceptación de riesgos residuales fuera del apetito (análisis)', ACCEPTATION_RISQUE_REGISTRE: 'Aceptación de un riesgo fuera del apetito (registro)', SUPPRESSION_CONTRAT_TIC: 'Eliminación de un contrato TIC crítico o importante', VALIDATION_4_YEUX: 'Validación de calidad de un dato (cuatro ojos)', REVUE_DONNEE: 'Notificación sobre un dato (revisión)' },
+    motifsSignalement: { INEXACTE: 'Inexacto', OBSOLETE: 'Obsoleto', DOUBLON: 'Duplicado', AUTRE: 'Otro' },
     statuts: { EN_ATTENTE: 'Pendiente', APPROUVEE: 'Aprobada', REJETEE: 'Rechazada', ANNULEE: 'Anulada' },
     demandePar: 'Solicitada por {nom} el {date}',
     decidePar: 'resuelta por {nom} el {date}',
@@ -130,7 +131,7 @@ export const es: Translations = {
     faits: { APPROUVER: 'Solicitud aprobada: la acción se ha ejecutado.', REJETER: 'Solicitud rechazada.', ANNULER: 'Solicitud anulada.' },
     transmise: 'Se requiere doble validación: su solicitud ha sido enviada. La acción se ejecutará cuando una segunda persona habilitada la apruebe (página «Validaciones»).',
     dejaTransmise: 'Ya hay una solicitud idéntica pendiente de validación.',
-    erreurs: { demande_close: 'Esta solicitud ya ha sido resuelta.', auto_validation_interdite: 'No puede validar su propia solicitud.', droits_insuffisants: 'No está habilitado para resolver esta solicitud.', annulation_reservee_au_demandeur: 'Solo el solicitante puede anularla.', motif_requis: 'Se requiere un motivo para rechazar.', cible_introuvable: 'El elemento ya no existe: la solicitud no puede ejecutarse.', not_found: 'Solicitud no encontrada.', echec: 'Operación imposible.' },
+    erreurs: { demande_close: 'Esta solicitud ya ha sido resuelta.', auto_validation_interdite: 'No puede validar su propia solicitud.', droits_insuffisants: 'No está habilitado para resolver esta solicitud.', annulation_reservee_au_demandeur: 'Solo el solicitante puede anularla.', motif_requis: 'Se requiere un motivo para rechazar.', cible_introuvable: 'El elemento ya no existe: la solicitud no puede ejecutarse.', not_found: 'Solicitud no encontrada.', echec: 'Operación imposible.', cible_type_invalide: 'Tipo de elemento no admitido.', motif_signalement_invalide: 'Elija un motivo para la notificación.', commentaire_trop_long: 'El comentario es demasiado largo.', auteur_exclu: 'El autor del dato no puede validarlo.', valideur_deja_compte: 'Ya ha validado este dato: debe validarlo una segunda persona.', deja_valide: 'Este dato ya está validado.', conflit_concurrent: 'Los datos se han modificado entretanto: vuelva a cargar la página.', erreur_interne: 'Operación imposible.' },
   },
   auditIntegrite: {
     titre: 'Integridad del registro',

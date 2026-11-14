@@ -28,7 +28,7 @@ export function estStatutQualite(x: unknown): x is StatutQualite {
 /** Champs dont la modification ne fait pas redescendre une donnée validée en BROUILLON. */
 export const CHAMPS_NEUTRES: readonly string[] = [
   'commentaire', 'commentaires', 'piecesJointes', 'documents', 'preuves',
-  'updatedAt', 'statutQualite', 'valideurs', 'valideurIds', 'valideLe', 'contestee',
+  'updatedAt', 'statutQualite', 'qualiteValideurIds', 'qualiteValideLe', 'contestee', 'reporteRegulateur',
 ]
 
 /** Statut après modification : BROUILLON dès qu'un champ non neutre a changé, inchangé sinon (liste vide comprise). */
@@ -49,7 +49,9 @@ export function appliquerValidation(p: {
   quatreYeuxRequis: boolean
 }): { statut: StatutQualite } | { erreur: ErreurValidation } {
   if (p.auteurId != null && p.auteurId === p.valideurId) return { erreur: 'auteur_exclu' }
-  if (p.statut === 'BROUILLON') return { statut: 'VALIDE' }
+  // BROUILLON, ou VALIDE sans valideur enregistré (existant repris par la migration) soumis au quatre yeux : cette
+  // validation est la 1re (pas de VALIDE_4_YEUX en une seule étape).
+  if (p.statut === 'BROUILLON' || (p.statut === 'VALIDE' && p.quatreYeuxRequis && p.valideursPrecedents.length === 0)) return { statut: 'VALIDE' }
   if (p.statut === 'VALIDE_4_YEUX' || !p.quatreYeuxRequis) return { erreur: 'deja_valide' }
   if (p.valideursPrecedents.includes(p.valideurId)) return { erreur: 'valideur_deja_compte' }
   return { statut: 'VALIDE_4_YEUX' }

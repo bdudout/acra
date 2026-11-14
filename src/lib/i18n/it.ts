@@ -117,7 +117,8 @@ export const it: Translations = {
     menu: 'Convalide',
     historique: 'Mostra anche le richieste decise',
     aucune: 'Nessuna richiesta.',
-    types: { ACCEPTATION_RISQUES_ANALYSE: 'Accettazione di rischi residui oltre la propensione (analisi)', ACCEPTATION_RISQUE_REGISTRE: 'Accettazione di un rischio oltre la propensione (registro)', SUPPRESSION_CONTRAT_TIC: 'Eliminazione di un contratto TIC critico o importante' },
+    types: { ACCEPTATION_RISQUES_ANALYSE: 'Accettazione di rischi residui oltre la propensione (analisi)', ACCEPTATION_RISQUE_REGISTRE: 'Accettazione di un rischio oltre la propensione (registro)', SUPPRESSION_CONTRAT_TIC: 'Eliminazione di un contratto TIC critico o importante', VALIDATION_4_YEUX: 'Convalida della qualità di un dato (quattro occhi)', REVUE_DONNEE: 'Segnalazione di un dato (revisione)' },
+    motifsSignalement: { INEXACTE: 'Inesatto', OBSOLETE: 'Obsoleto', DOUBLON: 'Duplicato', AUTRE: 'Altro' },
     statuts: { EN_ATTENTE: 'In attesa', APPROUVEE: 'Approvata', REJETEE: 'Respinta', ANNULEE: 'Annullata' },
     demandePar: 'Richiesta da {nom} il {date}',
     decidePar: 'decisa da {nom} il {date}',
@@ -130,7 +131,7 @@ export const it: Translations = {
     faits: { APPROUVER: 'Richiesta approvata: l’azione è stata eseguita.', REJETER: 'Richiesta respinta.', ANNULER: 'Richiesta annullata.' },
     transmise: 'Doppia convalida richiesta: la sua richiesta è stata inoltrata. L’azione sarà eseguita non appena una seconda persona abilitata l’avrà approvata (pagina «Convalide»).',
     dejaTransmise: 'Una richiesta identica è già in attesa di convalida.',
-    erreurs: { demande_close: 'Questa richiesta è già stata decisa.', auto_validation_interdite: 'Non può convalidare la propria richiesta.', droits_insuffisants: 'Non è abilitato a decidere questa richiesta.', annulation_reservee_au_demandeur: 'Solo il richiedente può annullare.', motif_requis: 'Per respingere è obbligatoria una motivazione.', cible_introuvable: 'L’elemento non esiste più: la richiesta non può essere eseguita.', not_found: 'Richiesta non trovata.', echec: 'Operazione impossibile.' },
+    erreurs: { demande_close: 'Questa richiesta è già stata decisa.', auto_validation_interdite: 'Non può convalidare la propria richiesta.', droits_insuffisants: 'Non è abilitato a decidere questa richiesta.', annulation_reservee_au_demandeur: 'Solo il richiedente può annullare.', motif_requis: 'Per respingere è obbligatoria una motivazione.', cible_introuvable: 'L’elemento non esiste più: la richiesta non può essere eseguita.', not_found: 'Richiesta non trovata.', echec: 'Operazione impossibile.', cible_type_invalide: 'Tipo di elemento non supportato.', motif_signalement_invalide: 'Scegliere un motivo per la segnalazione.', commentaire_trop_long: 'Il commento è troppo lungo.', auteur_exclu: 'L’autore del dato non può convalidarlo.', valideur_deja_compte: 'Ha già convalidato questo dato: deve convalidarlo una seconda persona.', deja_valide: 'Questo dato è già convalidato.', conflit_concurrent: 'I dati sono stati modificati nel frattempo: ricaricare la pagina.', erreur_interne: 'Operazione impossibile.' },
   },
   auditIntegrite: {
     titre: 'Integrità del registro',

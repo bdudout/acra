@@ -498,6 +498,12 @@ model Processus {
   revueRappelLe DateTime?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
+  // Donnée golden (lot G2b) : statut qualité BROUILLON | VALIDE | VALIDE_4_YEUX (lib/qualite-donnee),
+  // valideurs successifs, date de validation, drapeau « contestée » (REVUE_DONNEE en attente).
+  statutQualite      String    @default("BROUILLON")
+  qualiteValideurIds String[]  @default([])
+  qualiteValideLe    DateTime?
+  contestee          Boolean   @default(false)
 
   riskItems     RiskItem[]
   incidents     Incident[]
@@ -562,6 +568,13 @@ model RiskItem {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  // Donnée golden (lot G2b) : statut qualité BROUILLON | VALIDE | VALIDE_4_YEUX (lib/qualite-donnee),
+  // valideurs successifs, date de validation, drapeau « contestée » (REVUE_DONNEE en attente).
+  statutQualite      String    @default("BROUILLON")
+  qualiteValideurIds String[]  @default([])
+  qualiteValideLe    DateTime?
+  contestee          Boolean   @default(false)
+  reporteRegulateur  Boolean   @default(false)
 
   @@unique([organizationId, catalogueKey])
   @@index([organizationId])
@@ -873,6 +886,12 @@ model Incident {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  // Donnée golden (lot G2b) : statut qualité BROUILLON | VALIDE | VALIDE_4_YEUX (lib/qualite-donnee),
+  // valideurs successifs, date de validation, drapeau « contestée » (REVUE_DONNEE en attente).
+  statutQualite      String    @default("BROUILLON")
+  qualiteValideurIds String[]  @default([])
+  qualiteValideLe    DateTime?
+  contestee          Boolean   @default(false)
 
   @@index([organizationId])
   @@index([statut])
@@ -1038,6 +1057,12 @@ model ArrangementTic {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  // Donnée golden (lot G2b) : statut qualité BROUILLON | VALIDE | VALIDE_4_YEUX (lib/qualite-donnee),
+  // valideurs successifs, date de validation, drapeau « contestée » (REVUE_DONNEE en attente).
+  statutQualite      String    @default("BROUILLON")
+  qualiteValideurIds String[]  @default([])
+  qualiteValideLe    DateTime?
+  contestee          Boolean   @default(false)
 
   @@index([organizationId])
   @@index([tierId])
@@ -2099,6 +2124,13 @@ model Risque {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  // Donnée golden (lot G2b) : statut qualité BROUILLON | VALIDE | VALIDE_4_YEUX (lib/qualite-donnee),
+  // valideurs successifs, date de validation, drapeau « contestée » (REVUE_DONNEE en attente).
+  statutQualite      String    @default("BROUILLON")
+  qualiteValideurIds String[]  @default([])
+  qualiteValideLe    DateTime?
+  contestee          Boolean   @default(false)
+  reporteRegulateur  Boolean   @default(false)
 
   // Propriétaire du risque : personne ou entité responsable (ISO/IEC 27005 §7.2.2).
   proprietaire String?

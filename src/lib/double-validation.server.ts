@@ -1,14 +1,23 @@
 // ─── Double validation : création, décision et exécution des demandes (cf. lib/double-validation) ───────────────────
 // L'action demandée n'est exécutée qu'à l'APPROBATION, dans la même transaction que la décision, après un nouveau contrôle
 // des conditions (la cible a pu changer ou disparaître entre-temps). Chaque étape est journalisée.
+// Lot G2b (donnée golden) : VALIDATION_4_YEUX (étape 1 puis, si l'objet est dans le périmètre du quatre yeux, étape 2
+// ouverte dans la même transaction) et REVUE_DONNEE (signalement : drapeau « contestée » posé à la création, levé à la
+// décision). L'objet est toujours cherché par id ET organisation de la demande ; droit = écriture sur le type d'objet.
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { getOrgConfig } from '@/lib/org-config.server'
 import { roleSurRessource } from '@/lib/org-context.server'
 import { auditLog } from '@/lib/logger'
-import { canAcceptResidualRisks, peutGererRegistreTic, peutGouvernerAppetit, type UserRole } from '@/lib/permissions'
+import { canAcceptResidualRisks, canEditAnalyse, isAdminRole, peutEcrireRegistreRisques, peutGererRegistreTic, peutGouvernerAppetit, type AnalysePermission, type UserRole } from '@/lib/permissions'
+import { peutQualifierIncident } from '@/lib/incident'
+import { getEffectiveScaleConfig } from '@/lib/configuration-server'
+import { exigeQuatreYeux, type ObjetQualite } from '@/lib/qualite-donnee'
 import { motifBlocageAcceptation, resumeRisquesResiduels } from '@/lib/acceptation-residuels'
-import { controlerDecision, MAX_MOTIF, type DecisionDemande, type TypeDemande } from '@/lib/double-validation'
+import {
+  codeErreurPublic, controlerDecision, effetRevue, effetValidation4Yeux, estCibleQualite, lirePayload4Yeux, MAX_MOTIF, objetQualitePour, validerPayloadRevue,
+  type CibleQualite, type DecisionDemande, type PatchQualite, type TypeDemande,
+} from '@/lib/double-validation'
 
 type Demande = { id: string; organizationId: string; type: string; cibleId: string; libelle: string; payload: Prisma.JsonValue; statut: string; demandeurId: string }
 
@@ -17,7 +26,7 @@ type Demande = { id: string; organizationId: string; type: string; cibleId: stri
  * `existante` = true dans ce dernier cas.
  */
 export async function creerDemande(input: { organizationId: string; type: TypeDemande; cibleId: string; libelle: string; payload?: Record<string, unknown>; demandeurId: string; demandeurRole: string; ip?: string }) {
-  const existante = await prisma.demandeValidation.findFirst({ where: { type: input.type, cibleId: input.cibleId, statut: 'EN_ATTENTE' } })
+  const existante = await prisma.demandeValidation.findFirst({ where: { organizationId: input.organizationId, type: input.type, cibleId: input.cibleId, statut: 'EN_ATTENTE' } })
   if (existante) return { demande: existante, existante: true }
   const demande = await prisma.demandeValidation.create({ data: {
     organizationId: input.organizationId, type: input.type, cibleId: input.cibleId, libelle: input.libelle.slice(0, 300),
@@ -28,7 +37,11 @@ export async function creerDemande(input: { organizationId: string; type: TypeDe
 }
 
 /** Droit de trancher une demande, évalué sur le rôle effectif DANS l'organisation de la demande. */
-export async function peutTrancher(demande: Pick<Demande, 'type' | 'organizationId' | 'cibleId'>, role: UserRole, userId: string): Promise<boolean> {
+export async function peutTrancher(demande: Pick<Demande, 'type' | 'organizationId' | 'cibleId'> & { payload?: Prisma.JsonValue }, role: UserRole, userId: string): Promise<boolean> {
+  if (demande.type === 'VALIDATION_4_YEUX' || demande.type === 'REVUE_DONNEE') {
+    const cibleType = ((demande.payload ?? {}) as Record<string, unknown>).cibleType
+    return estCibleQualite(cibleType) && peutEcrireCible(cibleType, demande.organizationId, demande.cibleId, role, userId)
+  }
   if (demande.type === 'SUPPRESSION_CONTRAT_TIC') return peutGererRegistreTic(role)
   if (demande.type === 'ACCEPTATION_RISQUE_REGISTRE') return peutGouvernerAppetit(role)
   if (demande.type === 'ACCEPTATION_RISQUES_ANALYSE') {
@@ -43,10 +56,141 @@ export async function peutTrancher(demande: Pick<Demande, 'type' | 'organization
   return false
 }
 
-type Execution = { ok: true } | { ok: false; error: string }
+
+// ─── Donnée golden (G2b) : cible qualité ───
+type Db = Prisma.TransactionClient
+type CibleChargee = { id: string; libelle: string; statutQualite: string; qualiteValideurIds: string[]; auteurId: string | null; objet: ObjetQualite }
+
+/** Droit d'écriture sur le type d'objet, dans l'organisation de la demande (helpers de lib/permissions et lib/incident). */
+async function peutEcrireCible(cibleType: CibleQualite, organizationId: string, cibleId: string, role: UserRole, userId: string): Promise<boolean> {
+  switch (cibleType) {
+    case 'INCIDENT': return peutQualifierIncident(role, (await getOrgConfig(organizationId)).secondeLigneActive)
+    case 'CONTRAT_TIC': return peutGererRegistreTic(role)
+    case 'PROCESSUS': return isAdminRole(role)
+    case 'RISK_ITEM': return peutEcrireRegistreRisques(role)
+    case 'RISQUE': {
+      const r = await prisma.risque.findFirst({
+        where: { id: cibleId, analyse: { organizationId } },
+        select: { analyse: { select: { userId: true, accesUtilisateurs: { select: { userId: true, permission: true } } } } },
+      })
+      if (!r) return false
+      return canEditAnalyse({ id: userId, role }, {
+        userId: r.analyse.userId,
+        accesUtilisateurs: r.analyse.accesUtilisateurs.map(a => ({ userId: a.userId, permission: a.permission as AnalysePermission })),
+      })
+    }
+  }
+}
+
+const SELECT_QUALITE = { id: true, statutQualite: true, qualiteValideurIds: true } as const
+
+/** Objet cible cherché par id ET organisation (risque d'analyse : via l'organisation de l'analyse) ; absent → null. */
+async function chargerCible(db: Db, cibleType: CibleQualite, id: string, organizationId: string): Promise<CibleChargee | null> {
+  switch (cibleType) {
+    case 'INCIDENT': {
+      const x = await db.incident.findFirst({ where: { id, organizationId }, select: { ...SELECT_QUALITE, intitule: true, declarantId: true, doraClasseMajeurLe: true } })
+      return x && { ...x, libelle: x.intitule, auteurId: x.declarantId, objet: objetQualitePour(cibleType, x) }
+    }
+    case 'CONTRAT_TIC': {
+      const x = await db.arrangementTic.findFirst({ where: { id, organizationId }, select: { ...SELECT_QUALITE, reference: true } })
+      return x && { ...x, libelle: x.reference, auteurId: null, objet: objetQualitePour(cibleType, {}) }
+    }
+    case 'PROCESSUS': {
+      const x = await db.processus.findFirst({ where: { id, organizationId }, select: { ...SELECT_QUALITE, nom: true, criticiteDora: true } })
+      return x && { ...x, libelle: x.nom, auteurId: null, objet: objetQualitePour(cibleType, x) }
+    }
+    case 'RISQUE': {
+      const x = await db.risque.findFirst({ where: { id, analyse: { organizationId } }, select: { ...SELECT_QUALITE, nom: true, gravite: true, vraisemblance: true, reporteRegulateur: true, analyse: { select: { userId: true } } } })
+      return x && { ...x, libelle: x.nom, auteurId: x.analyse.userId, objet: objetQualitePour(cibleType, x) }
+    }
+    case 'RISK_ITEM': {
+      const x = await db.riskItem.findFirst({ where: { id, organizationId }, select: { ...SELECT_QUALITE, intitule: true, graviteInherente: true, vraisemblanceInherente: true, reporteRegulateur: true } })
+      return x && { ...x, libelle: x.intitule, auteurId: null, objet: objetQualitePour(cibleType, x) }
+    }
+  }
+}
+
+/**
+ * Applique le patch qualité à la cible (déjà contrôlée dans l'organisation par chargerCible). Avec `statutAttendu`, la
+ * mise à jour est conditionnée au statut lu (verrou optimiste) : si une autre décision l'a changé entre-temps, rien
+ * n'est écrit et l'appelant reçoit false (→ conflit_concurrent).
+ */
+async function majCible(db: Db, cibleType: CibleQualite, id: string, organizationId: string, data: PatchQualite, statutAttendu?: string): Promise<boolean> {
+  // Toujours conditionnée à l'organisation (défense en profondeur, en plus de chargerCible).
+  const where = statutAttendu === undefined ? { id } : { id, statutQualite: statutAttendu }
+  let n: { count: number }
+  switch (cibleType) {
+    case 'INCIDENT': n = await db.incident.updateMany({ where: { ...where, organizationId }, data }); break
+    case 'CONTRAT_TIC': n = await db.arrangementTic.updateMany({ where: { ...where, organizationId }, data }); break
+    case 'PROCESSUS': n = await db.processus.updateMany({ where: { ...where, organizationId }, data }); break
+    case 'RISQUE': n = await db.risque.updateMany({ where: { ...where, analyse: { organizationId } }, data }); break
+    case 'RISK_ITEM': n = await db.riskItem.updateMany({ where: { ...where, organizationId }, data }); break
+  }
+  return n.count > 0
+}
+
+/**
+ * Signale une donnée (REVUE_DONNEE) : contrôle du motif, cible cherchée dans l'organisation, demande créée (ou celle déjà
+ * en attente renvoyée) et drapeau « contestée » posé. Le droit de lecture de la donnée est vérifié par l'appelant.
+ */
+export async function signalerDonnee(input: { organizationId: string; cibleId: string; payload: unknown; demandeurId: string; demandeurRole: string; ip?: string }):
+  Promise<{ ok: true; demande: { id: string }; existante: boolean } | { ok: false; status: number; error: string }> {
+  const v = validerPayloadRevue(input.payload)
+  if (!v.ok) return { ok: false, status: 400, error: v.erreur }
+  const cibleType = v.payload.cibleType
+  // Demande et drapeau « contestée » écrits ensemble : pas de demande sans drapeau ni de drapeau sans demande.
+  const r = await prisma.$transaction(async tx => {
+    const c = await chargerCible(tx, cibleType, input.cibleId, input.organizationId)
+    if (!c) return null
+    const existante = await tx.demandeValidation.findFirst({ where: { organizationId: input.organizationId, type: 'REVUE_DONNEE', cibleId: c.id, statut: 'EN_ATTENTE' }, select: { id: true } })
+    if (existante) return { demande: existante, existante: true, libelle: c.libelle }
+    const demande = await tx.demandeValidation.create({ data: {
+      organizationId: input.organizationId, type: 'REVUE_DONNEE', cibleId: c.id, libelle: c.libelle.slice(0, 300),
+      payload: v.payload as unknown as Prisma.InputJsonValue, demandeurId: input.demandeurId,
+    }, select: { id: true } })
+    await majCible(tx, cibleType, c.id, input.organizationId, { contestee: true })
+    return { demande, existante: false, libelle: c.libelle }
+  })
+  if (!r) return { ok: false, status: 404, error: 'cible_introuvable' }
+  if (!r.existante) await auditLog('DOUBLE_VALIDATION_DEMANDEE', { userId: input.demandeurId, userRole: input.demandeurRole, organizationId: input.organizationId, ip: input.ip, targetId: input.cibleId, details: { demandeId: r.demande.id, type: 'REVUE_DONNEE', libelle: r.libelle.slice(0, 300), motif: v.payload.motif } })
+  return { ok: true, demande: r.demande, existante: r.existante }
+}
+
+/** Décision sur une REVUE_DONNEE : effetRevue, drapeau maintenu si une autre revue de la même cible reste en attente. */
+async function appliquerRevue(tx: Db, d: Demande, decision: DecisionDemande): Promise<Execution> {
+  const cibleType = ((d.payload ?? {}) as Record<string, unknown>).cibleType
+  if (!estCibleQualite(cibleType)) return { ok: false, error: 'cible_type_invalide' }
+  const c = await chargerCible(tx, cibleType, d.cibleId, d.organizationId)
+  if (!c) return { ok: false, error: 'cible_introuvable' }
+  const autres = await tx.demandeValidation.count({ where: { organizationId: d.organizationId, type: 'REVUE_DONNEE', cibleId: d.cibleId, statut: 'EN_ATTENTE', id: { not: d.id } } })
+  await majCible(tx, cibleType, c.id, d.organizationId, effetRevue(decision, autres > 0))
+  return { ok: true }
+}
+
+type Execution = { ok: true; etape2?: { id: string; libelle: string } } | { ok: false; error: string }
 /** Exécute l'action approuvée (dans la transaction de la décision) après avoir revérifié ses conditions. */
-async function executer(tx: Prisma.TransactionClient, d: Demande): Promise<Execution> {
+async function executer(tx: Prisma.TransactionClient, d: Demande, valideurId: string): Promise<Execution> {
   const payload = (d.payload ?? {}) as Record<string, unknown>
+  if (d.type === 'REVUE_DONNEE') return appliquerRevue(tx, d, 'APPROUVER')
+  if (d.type === 'VALIDATION_4_YEUX') {
+    const p4 = lirePayload4Yeux(d.payload)
+    if (!p4) return { ok: false, error: 'cible_type_invalide' }
+    const c = await chargerCible(tx, p4.cibleType, d.cibleId, d.organizationId)
+    if (!c) return { ok: false, error: 'cible_introuvable' }
+    const cfg = await getOrgConfig(d.organizationId)
+    const scale = p4.cibleType === 'RISQUE' || p4.cibleType === 'RISK_ITEM' ? await getEffectiveScaleConfig(d.organizationId) : null
+    const quatreYeuxRequis = exigeQuatreYeux(c.objet, { doubleValidationActive: cfg.doubleValidationActive, scale })
+    const effet = effetValidation4Yeux({ statut: c.statutQualite, auteurId: c.auteurId, valideurId, valideursPrecedents: c.qualiteValideurIds, quatreYeuxRequis, maintenant: new Date() })
+    if ('erreur' in effet) return { ok: false, error: effet.erreur }
+    if (!await majCible(tx, p4.cibleType, c.id, d.organizationId, effet.patch, c.statutQualite)) return { ok: false, error: 'conflit_concurrent' }
+    if (!effet.ouvrirEtape2) return { ok: true }
+    // Étape 2 créée dans la transaction (l'étape 1 y est déjà close : pas de faux doublon), journalisée après validation.
+    const etape2 = await tx.demandeValidation.create({ data: {
+      organizationId: d.organizationId, type: 'VALIDATION_4_YEUX', cibleId: c.id, libelle: c.libelle.slice(0, 300),
+      payload: { cibleType: p4.cibleType, etape: 2 } as Prisma.InputJsonValue, demandeurId: d.demandeurId,
+    }, select: { id: true, libelle: true } })
+    return { ok: true, etape2 }
+  }
   if (d.type === 'SUPPRESSION_CONTRAT_TIC') {
     const a = await tx.arrangementTic.findFirst({ where: { id: d.cibleId, organizationId: d.organizationId }, select: { id: true } })
     if (!a) return { ok: false, error: 'cible_introuvable' }
@@ -89,12 +233,21 @@ export async function trancherDemande(input: { demandeId: string; userId: string
   const res = await prisma.$transaction(async tx => {
     const close = await tx.demandeValidation.updateMany({ where: { id: d.id, statut: 'EN_ATTENTE' }, data: { statut, valideurId: input.userId, motifDecision: motif, decideLe: new Date() } })
     if (close.count === 0) return { ok: false as const, status: 409, error: 'demande_close' }
+    let etape2: { id: string; libelle: string } | undefined
     if (input.decision === 'APPROUVER') {
-      const ex = await executer(tx, d)
+      const ex = await executer(tx, d, input.userId)
       if (!ex.ok) throw Object.assign(new Error(ex.error), { code: ex.error })
+      etape2 = ex.etape2
+    } else if (d.type === 'REVUE_DONNEE') {
+      await appliquerRevue(tx, d, input.decision) // cible disparue : rien à lever, la décision reste valable
     }
-    return { ok: true as const, statut }
-  }).catch((e: { code?: string }) => ({ ok: false as const, status: 409, error: e.code ?? 'execution_impossible' }))
+    return { ok: true as const, statut, etape2 }
+  }).catch((e: { code?: string }) => {
+    const error = codeErreurPublic(e.code) // jamais de code Prisma brut (P20xx) renvoyé au client
+    if (error === 'erreur_interne') console.error('[double-validation] trancherDemande', e)
+    return { ok: false as const, status: error === 'erreur_interne' ? 500 : 409, error }
+  })
   if (res.ok) await auditLog('DOUBLE_VALIDATION_DECIDEE', { userId: input.userId, userRole: role, organizationId: d.organizationId, ip: input.ip, targetId: d.cibleId, details: { demandeId: d.id, type: d.type, libelle: d.libelle, statut, demandeurId: d.demandeurId, motif: motif ?? undefined } })
-  return res
+  if (res.ok && res.etape2) await auditLog('DOUBLE_VALIDATION_DEMANDEE', { userId: input.userId, userRole: role, organizationId: d.organizationId, ip: input.ip, targetId: d.cibleId, details: { demandeId: res.etape2.id, type: d.type, libelle: res.etape2.libelle, etape: 2, demandeurId: d.demandeurId } })
+  return res.ok ? { ok: true, statut: res.statut } : res
 }

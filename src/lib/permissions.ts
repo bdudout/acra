@@ -546,6 +546,11 @@ export function peutDefinir(role: UserRole, opts?: OptionsDefinition): boolean {
   return peutDefinir2eLigne(role, opts)
 }
 
+/** Peut écrire dans le registre des risques (création, mise à jour, validation qualité) : tout rôle sauf LECTEUR. */
+export function peutEcrireRegistreRisques(role: UserRole): boolean {
+  return role !== 'LECTEUR'
+}
+
 /** Gouverne l'appétit au risque (décision de gouvernance) : administrateur d'org, gestionnaire des risques ou RSSI. */
 export function peutGouvernerAppetit(role: UserRole): boolean {
   return isAdminRole(role) || role === 'RISK_MANAGER' || role === 'RSSI'
