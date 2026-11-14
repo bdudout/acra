@@ -33,6 +33,8 @@ import { applyAnalysisImportContent, executeAnalysisImport, parseAnalysisImportR
 import { isPssiProposalValid, sanitizePssiProposal } from '@/lib/mcp/pssi-proposal'
 import { importerPssi } from '@/lib/mcp/pssi-import.server'
 import { usesConformiteEntity } from '@/lib/conformite-config'
+import { erreurConflitConcurrent, estConflitConcurrent } from '@/lib/double-validation'
+import { ACCEPTATION_TOTALE, appliquerSelection, champsAcceptation, estExpiree, natureDuType, transitionAutorisee, type AcceptationLot } from '@/lib/mcp/tampon'
 
 export const dynamic = 'force-dynamic'
 
@@ -44,17 +46,21 @@ const canManagePlanAction = peutGererPlansAction
 const canManageOrgConformite = (role: UserRole): boolean => peutGererConformite(role)
 
 type ApplyResult = { ok: true; appliedId: string } | { ok: false; error: string; status?: number }
+/** Ce que le relecteur accepte : le payload (sélection appliquée pour un LOT) et la décision totale / partielle. */
+type Selection = { payload: unknown; acceptation: AcceptationLot }
 type Gate =
-  | { ok: true; validatorRole: UserRole; apply: (userId: string, note?: string) => Promise<ApplyResult> }
+  | { ok: true; validatorRole: UserRole; apply: (userId: string, note: string | undefined, sel: Selection) => Promise<ApplyResult> }
   | { ok: false; status: number; error: string }
 
-// PATCH /api/mcp-proposals/:id — { action: 'accept' | 'reject', note?: string }
+// PATCH /api/mcp-proposals/:id — { action: 'accept' | 'reject', note?: string, lignes?: number[] }
+// `lignes` (LOT seulement) : indices des lignes retenues (cf. lignesDuLot) ; absent = tout le lot.
+// Codes stables : 410 `proposition_expiree` (échéance passée), 400 `selection_invalide`.
 // Organisation et RBAC résolus par `resolveGate` selon l'ancre de la proposition (rôle d'instance en entrée).
 export const PATCH = withAccess({ org: 'none', rateLimit: { bucket: 'mcp-proposals' } }, async (req, { user, params: { id } }) => {
   const userId = user.id
   const instanceRole = user.role
 
-  const body = await req.json().catch(() => ({})) as { action?: string; note?: string }
+  const body = await req.json().catch(() => ({})) as { action?: string; note?: string; lignes?: unknown }
   const action = body.action
   if (action !== 'accept' && action !== 'reject') {
     return NextResponse.json({ error: 'action invalide' }, { status: 400 })
@@ -66,7 +72,9 @@ export const PATCH = withAccess({ org: 'none', rateLimit: { bucket: 'mcp-proposa
   // Contrôle d'accès AVANT tout autre signal : le statut d'une proposition hors périmètre ne doit pas fuiter (409).
   const gate = await resolveGate(proposal, userId, instanceRole)
   if (!gate.ok) return NextResponse.json({ error: gate.error }, { status: gate.status })
-  if (proposal.statut !== 'EN_ATTENTE') {
+  // Échéance passée (le cron ne l'a peut-être pas encore marquée) : ni acceptation ni rejet.
+  if (estExpiree(proposal, new Date())) return NextResponse.json({ error: 'proposition_expiree' }, { status: 410 })
+  if (!transitionAutorisee(proposal.statut, action === 'accept' ? 'ACCEPTEE' : 'REJETEE')) {
     return NextResponse.json({ error: 'Proposition déjà traitée' }, { status: 409 })
   }
 
@@ -74,10 +82,12 @@ export const PATCH = withAccess({ org: 'none', rateLimit: { bucket: 'mcp-proposa
   const auditDetails = { type: proposal.type, targetType: proposal.targetType, targetId: proposal.targetId }
 
   if (action === 'reject') {
-    await prisma.mcpProposal.update({
-      where: { id },
+    // Conditionné au statut lu : acceptée ou expirée entre-temps → 409.
+    const { count } = await prisma.mcpProposal.updateMany({
+      where: enAttente(proposal),
       data: { statut: 'REJETEE', reviewedById: userId, reviewedAt: new Date(), reviewNote: (body.note ?? '').slice(0, 2000) || null },
     })
+    if (count === 0) return NextResponse.json({ error: 'conflit_concurrent' }, { status: 409 })
     await auditLog('MCP_PROPOSAL_REVIEWED', {
       userId, userRole: gate.validatorRole, organizationId: proposal.organizationId,
       targetId: id, targetType: 'mcp-proposal', ip, details: { decision: 'reject', ...auditDetails },
@@ -85,13 +95,25 @@ export const PATCH = withAccess({ org: 'none', rateLimit: { bucket: 'mcp-proposa
     return NextResponse.json({ ok: true, statut: 'REJETEE' })
   }
 
-  // accept : crée l'objet réel (selon le type) + marque la proposition, atomiquement.
-  const applied = await gate.apply(userId, body.note)
+  // accept : sélection ligne par ligne (LOT seulement), puis création de l'objet réel par le chemin existant.
+  if (body.lignes !== undefined && body.lignes !== null && natureDuType(proposal.type) !== 'LOT') {
+    return NextResponse.json({ error: 'selection_invalide' }, { status: 400 })
+  }
+  const sel = appliquerSelection(proposal.type, proposal.payload, body.lignes)
+  if (!sel.ok) return NextResponse.json({ error: sel.erreur }, { status: 400 })
+  let applied: ApplyResult
+  try {
+    applied = await gate.apply(userId, body.note, { payload: sel.payload, acceptation: { acceptation: sel.acceptation, lignesAcceptees: sel.lignesAcceptees } })
+  } catch (e) {
+    // Décidée ou expirée entre la lecture et l'écriture : la transaction de création est annulée.
+    if (estConflitConcurrent(e)) return NextResponse.json({ error: 'conflit_concurrent' }, { status: 409 })
+    throw e
+  }
   if (!applied.ok) return NextResponse.json({ error: applied.error }, { status: applied.status ?? 422 })
 
   await auditLog('MCP_PROPOSAL_REVIEWED', {
     userId, userRole: gate.validatorRole, organizationId: proposal.organizationId,
-    targetId: id, targetType: 'mcp-proposal', ip, details: { decision: 'accept', ...auditDetails, appliedId: applied.appliedId },
+    targetId: id, targetType: 'mcp-proposal', ip, details: { decision: 'accept', ...auditDetails, appliedId: applied.appliedId, acceptation: sel.acceptation, ...(sel.lignesAcceptees ? { lignesAcceptees: sel.lignesAcceptees.length } : {}) },
   })
   return NextResponse.json({ ok: true, statut: 'ACCEPTEE', appliedId: applied.appliedId })
 })
@@ -124,7 +146,7 @@ async function resolveGate(proposal: ProposalRow, userId: string, instanceRole: 
     if (analyseGelee(analyse.risquesResiduelsStatut, orgConfig.gelApresAcceptationActive)) {
       return { ok: true, validatorRole: effRole, apply: async () => ({ ok: false, status: 403, error: 'ANALYSE_GELEE' }) }
     }
-    return { ok: true, validatorRole: effRole, apply: (uid, note) => proposal.type === 'analysis_import' ? applyAnalysisImportProposal(proposal, analyse.id, uid, note) : applyAnalyseChild(proposal, analyse.id, uid, note) }
+    return { ok: true, validatorRole: effRole, apply: (uid, note, sel) => proposal.type === 'analysis_import' ? applyAnalysisImportProposal(proposal, sel, analyse.id, uid, note) : applyAnalyseChild(proposal, analyse.id, uid, note) }
   }
 
   // ── Projet 360 : ancre = l'organisation ; RBAC = droit de créer une analyse (comme le formulaire) ──
@@ -151,7 +173,7 @@ async function resolveGate(proposal: ProposalRow, userId: string, instanceRole: 
     if (!role) return { ok: false, status: 403, error: 'Organisation hors périmètre' }
     if (!canCreateAnalyse({ id: userId, role }, await optionsStructure(proposal.organizationId))) return { ok: false, status: 403, error: 'Validation non autorisée' }
     if (await plafondDemoAtteint(proposal.organizationId)) return { ok: true, validatorRole: role, apply: async () => ({ ok: false, status: 403, error: 'DEMO_CAP' }) }
-    return { ok: true, validatorRole: role, apply: (uid, note) => applyNouvelleAnalyse(proposal, uid, note) }
+    return { ok: true, validatorRole: role, apply: (uid, note, sel) => applyNouvelleAnalyse(proposal, sel, uid, note) }
   }
 
   // ── PSSI : ancre = l'organisation ; RBAC = création d'un référentiel (administrateur), module conformité actif ──
@@ -164,7 +186,7 @@ async function resolveGate(proposal: ProposalRow, userId: string, instanceRole: 
     if (!peutGererReferentiels(role)) return { ok: false, status: 403, error: 'Validation non autorisée' }
     const cfg = await getOrgConfig(proposal.organizationId)
     if (!cfg.conformiteActive) return { ok: false, status: 403, error: 'Module conformité désactivé' }
-    return { ok: true, validatorRole: role, apply: (uid, note) => applyPssi(proposal, usesConformiteEntity(cfg.conformiteNiveau), uid, note) }
+    return { ok: true, validatorRole: role, apply: (uid, note, sel) => applyPssi(proposal, sel, usesConformiteEntity(cfg.conformiteNiveau), uid, note) }
   }
 
   // ── Plan d'action : ancre org-scopée, RBAC = gouvernance de l'organisation ──
@@ -197,47 +219,89 @@ async function resolveGate(proposal: ProposalRow, userId: string, instanceRole: 
 async function applyProjet360(proposal: ProposalRow, patternsMax: number, userId: string, note?: string): Promise<ApplyResult> {
   const payload = sanitizeProjet360Proposal(proposal.payload, { patternsMax })
   if (!isProjet360ProposalValid(payload)) return { ok: false, error: 'Proposition invalide' }
-  const { id } = await creerProjet360(payload, { userId, organizationId: proposal.organizationId })
-  await prisma.mcpProposal.update({ where: { id: proposal.id }, data: { statut: 'ACCEPTEE', reviewedById: userId, reviewedAt: new Date(), appliedId: id, reviewNote: (note ?? '').slice(0, 2000) || null } })
+  // Création non transactionnelle : la proposition est d'abord RÉSERVÉE (acceptation conditionnée au statut lu), puis
+  // le projet créé ; un échec de création rend la proposition EN_ATTENTE.
+  const { appliedId: _a, ...reservation } = donneesAcceptee('', userId, note)
+  void _a
+  const { count } = await prisma.mcpProposal.updateMany({ where: enAttente(proposal), data: reservation })
+  if (count === 0) throw erreurConflitConcurrent()
+  let id: string
+  try {
+    ({ id } = await creerProjet360(payload, { userId, organizationId: proposal.organizationId }))
+  } catch (e) {
+    const { count: rendue } = await prisma.mcpProposal.updateMany({
+      where: { id: proposal.id, organizationId: proposal.organizationId, statut: 'ACCEPTEE', appliedId: null },
+      data: { statut: 'EN_ATTENTE', reviewedById: null, reviewedAt: null, reviewNote: null, acceptation: null },
+    })
+    await auditLog('MCP_PROPOSAL_REVIEWED', {
+      userId, organizationId: proposal.organizationId, targetId: proposal.id, targetType: 'mcp-proposal',
+      details: { decision: 'accept_echec_retour_en_attente', type: proposal.type, retourEnAttente: rendue > 0 },
+    })
+    throw e
+  }
+  // Rattachement du projet créé, conditionné à la réservation (acceptée par ce relecteur, encore sans objet appliqué).
+  await prisma.mcpProposal.updateMany({ where: { id: proposal.id, organizationId: proposal.organizationId, statut: 'ACCEPTEE', appliedId: null }, data: { appliedId: id } })
   return { ok: true, appliedId: id }
 }
 
 /** Crée la nouvelle analyse par l'import historique (transaction et reçu d'idempotence), le relecteur en est le créateur. */
-async function applyNouvelleAnalyse(proposal: ProposalRow, userId: string, note?: string): Promise<ApplyResult> {
+async function applyNouvelleAnalyse(proposal: ProposalRow, sel: Selection, userId: string, note?: string): Promise<ApplyResult> {
   let payload
-  try { payload = parseAnalysisImportRequest(proposal.payload) } catch { return { ok: false, error: 'Proposition d’analyse invalide' } }
-  const res = await executeAnalysisImport(payload, { organizationId: proposal.organizationId, userId, source: 'MCP' })
+  try { payload = parseAnalysisImportRequest(sel.payload) } catch { return { ok: false, error: 'Proposition d’analyse invalide' } }
+  // Marquage dans la transaction de création : une course l'annule entièrement (aucune analyse créée).
+  const res = await executeAnalysisImport(payload, {
+    organizationId: proposal.organizationId, userId, source: 'MCP',
+    avantCommit: (tx, analyseId) => marquerAcceptee(tx, proposal, analyseId, userId, note, sel.acceptation),
+  })
   const appliedId = (res as { analyseId: string }).analyseId
-  await prisma.mcpProposal.update({ where: { id: proposal.id }, data: { statut: 'ACCEPTEE', reviewedById: userId, reviewedAt: new Date(), appliedId, reviewNote: (note ?? '').slice(0, 2000) || null } })
+  // Rejeu du reçu d'idempotence (aucune transaction n'a tourné) : marquage gardé hors transaction.
+  if ((res as { replayed?: boolean }).replayed) await marquerAcceptee(prisma, proposal, appliedId, userId, note, sel.acceptation)
   return { ok: true, appliedId }
 }
 
 /** Importe la PSSI : référentiel PSSI, document de la bibliothèque et suivi de conformité (cf. pssi-import.server). */
-async function applyPssi(proposal: ProposalRow, suiviPossible: boolean, userId: string, note?: string): Promise<ApplyResult> {
-  const payload = sanitizePssiProposal(proposal.payload)
+async function applyPssi(proposal: ProposalRow, sel: Selection, suiviPossible: boolean, userId: string, note?: string): Promise<ApplyResult> {
+  const payload = sanitizePssiProposal(sel.payload)
   if (!isPssiProposalValid(payload)) return { ok: false, error: 'Proposition invalide' }
-  const res = await importerPssi(payload, { organizationId: proposal.organizationId, userId, proposalId: proposal.id, note, suiviConformite: payload.suivreConformite && suiviPossible })
+  const res = await importerPssi(payload, { organizationId: proposal.organizationId, userId, proposalId: proposal.id, note, suiviConformite: payload.suivreConformite && suiviPossible, acceptation: sel.acceptation })
   return res.ok ? { ok: true, appliedId: res.referentielId } : { ok: false, error: res.error, status: res.status }
 }
 
 /** Applique atomiquement le paquet MCP après l'accord explicite du relecteur. */
-async function applyAnalysisImportProposal(proposal: ProposalRow, analyseId: string, userId: string, note?: string): Promise<ApplyResult> {
+async function applyAnalysisImportProposal(proposal: ProposalRow, sel: Selection, analyseId: string, userId: string, note?: string): Promise<ApplyResult> {
   try {
-    const payload = parseAnalysisImportRequest(proposal.payload)
-    await applyAnalysisImportContent(payload, { organizationId: proposal.organizationId, userId, analyseId })
-    await prisma.mcpProposal.update({ where: { id: proposal.id }, data: { statut: 'ACCEPTEE', reviewedById: userId, reviewedAt: new Date(), appliedId: analyseId, reviewNote: (note ?? '').slice(0, 2000) || null } })
+    const payload = parseAnalysisImportRequest(sel.payload)
+    await applyAnalysisImportContent(payload, {
+      organizationId: proposal.organizationId, userId, analyseId,
+      avantCommit: tx => marquerAcceptee(tx, proposal, analyseId, userId, note, sel.acceptation),
+    })
     return { ok: true, appliedId: analyseId }
-  } catch { return { ok: false, error: 'Proposition d’import invalide' } }
+  } catch (e) {
+    if (estConflitConcurrent(e)) throw e
+    return { ok: false, error: 'Proposition d’import invalide' }
+  }
 }
 
-/** Marque une proposition ACCEPTEE dans une transaction. */
-function markAccepted(
-  tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0], proposalId: string, appliedId: string, userId: string, note?: string,
-) {
-  return tx.mcpProposal.update({
-    where: { id: proposalId },
-    data: { statut: 'ACCEPTEE', reviewedById: userId, reviewedAt: new Date(), appliedId, reviewNote: (note ?? '').slice(0, 2000) || null },
-  })
+/** Champs d'une proposition acceptée (acceptation totale par défaut : proposition unitaire ou lot pris en entier). */
+function donneesAcceptee(appliedId: string, userId: string, note?: string, acceptation: AcceptationLot = ACCEPTATION_TOTALE) {
+  return { statut: 'ACCEPTEE', reviewedById: userId, reviewedAt: new Date(), appliedId, reviewNote: (note ?? '').slice(0, 2000) || null, ...champsAcceptation(acceptation) }
+}
+
+/** Garde de décision : la proposition lue, encore EN_ATTENTE, dans son organisation. */
+function enAttente(proposal: Pick<ProposalRow, 'id' | 'organizationId'>) {
+  return { id: proposal.id, organizationId: proposal.organizationId, statut: 'EN_ATTENTE' }
+}
+
+/**
+ * Marque la proposition ACCEPTEE, conditionné au statut lu (dans la transaction de l'application quand il y en a une).
+ * Décidée ou expirée entre-temps → `conflit_concurrent`, qui annule la transaction (aucun objet créé).
+ */
+async function marquerAcceptee(
+  db: Pick<Prisma.TransactionClient, 'mcpProposal'>, proposal: Pick<ProposalRow, 'id' | 'organizationId'>,
+  appliedId: string, userId: string, note?: string, acceptation: AcceptationLot = ACCEPTATION_TOTALE,
+): Promise<void> {
+  const { count } = await db.mcpProposal.updateMany({ where: enAttente(proposal), data: donneesAcceptee(appliedId, userId, note, acceptation) })
+  if (count === 0) throw erreurConflitConcurrent()
 }
 
 /** Applique un enfant d'analyse (risque ou mesure) à l'acceptation. */
@@ -261,7 +325,7 @@ async function applyAnalyseChild(proposal: ProposalRow, analyseId: string, userI
       }
       // L'atelier 5 change hors éditeur : sa révision avance, un éditeur ouvert ne l'écrasera pas (T9).
       await tx.analyse.update({ where: { id: analyseId }, data: { revisionAtelier5: { increment: 1 } } })
-      await markAccepted(tx, proposal.id, r.id, userId, note)
+      await marquerAcceptee(tx, proposal, r.id, userId, note)
       return r.id
     })
     return { ok: true, appliedId }
@@ -272,7 +336,7 @@ async function applyAnalyseChild(proposal: ProposalRow, analyseId: string, userI
     const m = await tx.mesure.create({ data: measureProposalToCreate(payload, analyseId), select: { id: true } })
     // L'atelier 5 change hors éditeur : sa révision avance, un éditeur ouvert ne l'écrasera pas (T9).
     await tx.analyse.update({ where: { id: analyseId }, data: { revisionAtelier5: { increment: 1 } } })
-    await markAccepted(tx, proposal.id, m.id, userId, note)
+    await marquerAcceptee(tx, proposal, m.id, userId, note)
     return m.id
   })
   return { ok: true, appliedId }
@@ -287,7 +351,7 @@ async function applyPlanAction(proposal: ProposalRow, userId: string, note?: str
       data: planActionProposalToCreate(payload, proposal.organizationId, proposal.targetType, proposal.targetId, userId),
       select: { id: true },
     })
-    await markAccepted(tx, proposal.id, p.id, userId, note)
+    await marquerAcceptee(tx, proposal, p.id, userId, note)
     return p.id
   })
   return { ok: true, appliedId }
@@ -308,7 +372,7 @@ async function applyConformite(proposal: ProposalRow, userId: string, note?: str
     const fresh = await tx.conformite.findUniqueOrThrow({ where: { id: record.id }, select: { entries: true } })
     const next = applyConformiteEntry(sanitizeConformite(fresh.entries), payload.ref, { statut: payload.statut, commentaire: payload.commentaire ?? null })
     await tx.conformite.update({ where: { id: record.id }, data: { entries: next as unknown as Prisma.InputJsonValue } })
-    await markAccepted(tx, proposal.id, record.id, userId, note)
+    await marquerAcceptee(tx, proposal, record.id, userId, note)
     return record.id
   })
   return { ok: true, appliedId }

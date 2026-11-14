@@ -15,7 +15,7 @@ vi.mock('@/lib/auth', () => ({ authOptions: {} }))
 const proposalFindUnique = vi.fn()
 const analyseUpdate = vi.fn(async (..._a: unknown[]) => ({}))
 const analyseFindFirst = vi.fn()
-const proposalUpdate = vi.fn(async (..._a: unknown[]) => ({}))
+const proposalUpdate = vi.fn(async (..._a: unknown[]) => ({ count: 1 }))
 const risqueCreate = vi.fn(async (..._a: unknown[]) => ({ id: 'risk-new' }))
 const mesureCreate = vi.fn(async (..._a: unknown[]) => ({ id: 'mesure-new' }))
 const planActionCreate = vi.fn(async (..._a: unknown[]) => ({ id: 'plan-new' }))
@@ -27,7 +27,7 @@ const creerProjet360 = vi.fn(async (..._a: unknown[]) => ({ id: 'projet-new', po
 const argOf = (fn: { mock: { calls: unknown[][] } }, i = 0) => fn.mock.calls[i][0] as { where?: unknown; data: Record<string, unknown> }
 vi.mock('@/lib/prisma', () => ({
   prisma: {
-    mcpProposal: { findUnique: (...a: unknown[]) => proposalFindUnique(...a), update: (...a: unknown[]) => proposalUpdate(...a) },
+    mcpProposal: { findUnique: (...a: unknown[]) => proposalFindUnique(...a), update: (...a: unknown[]) => proposalUpdate(...a), updateMany: (...a: unknown[]) => proposalUpdate(...a) },
     analyse: { findFirst: (...a: unknown[]) => analyseFindFirst(...a) },
     riskItem: { count: (...a: unknown[]) => riskItemCount(...a) },
     organization: { count: (...a: unknown[]) => orgCount(...a) },
@@ -35,7 +35,7 @@ vi.mock('@/lib/prisma', () => ({
     mesure: { create: (...a: unknown[]) => mesureCreate(...a) },
     planAction: { create: (...a: unknown[]) => planActionCreate(...a) },
     $transaction: vi.fn(async (cb: (tx: unknown) => unknown) =>
-      cb({ risque: { create: risqueCreate }, mesure: { create: mesureCreate, createMany: mesureCreateMany }, planAction: { create: planActionCreate }, mcpProposal: { update: proposalUpdate }, analyse: { update: analyseUpdate } })),
+      cb({ risque: { create: risqueCreate }, mesure: { create: mesureCreate, createMany: mesureCreateMany }, planAction: { create: planActionCreate }, mcpProposal: { update: proposalUpdate, updateMany: proposalUpdate }, analyse: { update: analyseUpdate } })),
   },
 }))
 const effRole = { value: 'ADMIN' as string | null }
@@ -53,8 +53,12 @@ vi.mock('@/lib/configuration-server', () => ({ getEffectiveScaleConfig: vi.fn(as
 vi.mock('@/lib/projet360-creation.server', () => ({ creerProjet360: (...a: unknown[]) => creerProjet360(...a) }))
 const plafondDemo = vi.hoisted(() => ({ value: false }))
 vi.mock('@/lib/analyse-create-guard.server', () => ({ plafondDemoAtteint: vi.fn(async () => plafondDemo.value) }))
-const executeAnalysisImport = vi.hoisted(() => vi.fn(async (..._a: unknown[]) => ({ replayed: false, analyseId: 'analyse-new' })))
-vi.mock('@/lib/analysis-import', async (orig) => ({ ...(await orig<object>()), executeAnalysisImport: (...a: unknown[]) => executeAnalysisImport(...a) }))
+// Comme l'import réel, les mocks exécutent le marquage `avantCommit` dans « la » transaction (tx simulée).
+type AvecHook = { avantCommit?: (tx: unknown, analyseId?: string) => Promise<void> }
+const txMarquage = () => ({ mcpProposal: { updateMany: proposalUpdate } })
+const executeAnalysisImport = vi.hoisted(() => vi.fn(async (_p: unknown, ctx?: unknown) => { await (ctx as AvecHook | undefined)?.avantCommit?.(txMarquage(), 'analyse-new'); return { replayed: false, analyseId: 'analyse-new' } }))
+const applyAnalysisImportContent = vi.hoisted(() => vi.fn(async (_p: unknown, ctx?: unknown) => { await (ctx as AvecHook | undefined)?.avantCommit?.(txMarquage()); return {} }))
+vi.mock('@/lib/analysis-import', async (orig) => ({ ...(await orig<object>()), executeAnalysisImport: (p: unknown, c?: unknown) => executeAnalysisImport(p, c), applyAnalysisImportContent: (p: unknown, c?: unknown) => applyAnalysisImportContent(p, c) }))
 const importerPssi = vi.hoisted(() => vi.fn(async (..._a: unknown[]) => ({ ok: true, referentielId: 'ref-new', documentId: 'doc-new' })))
 vi.mock('@/lib/mcp/pssi-import.server', () => ({ importerPssi: (...a: unknown[]) => importerPssi(...a) }))
 
@@ -207,7 +211,8 @@ describe('PATCH /api/mcp-proposals/[id]', () => {
     const ok = await PATCH(req({ action: 'accept' }), params)
     expect(ok.status).toBe(200)
     expect(creerProjet360.mock.calls[0][1]).toMatchObject({ userId: 'reviewer', organizationId: 'orgA' })
-    expect(argOf(proposalUpdate).data).toMatchObject({ statut: 'ACCEPTEE', appliedId: 'projet-new' })
+    expect(argOf(proposalUpdate).data).toMatchObject({ statut: 'ACCEPTEE' }) // réservation gardée avant création
+    expect(argOf(proposalUpdate, 1)).toEqual({ where: { id: 'p1', organizationId: 'orgA', statut: 'ACCEPTEE', appliedId: null }, data: { appliedId: 'projet-new' } })
     vi.clearAllMocks(); proposalFindUnique.mockResolvedValue({ ...PROJET }); effRole.value = 'LECTEUR'
     expect((await PATCH(req({ action: 'accept' }), params)).status).toBe(403)
     expect(creerProjet360).not.toHaveBeenCalled()
@@ -219,7 +224,7 @@ describe('PATCH /api/mcp-proposals/[id]', () => {
     const ok = await PATCH(req({ action: 'accept' }), params)
     expect(ok.status).toBe(200)
     expect(executeAnalysisImport.mock.calls[0][0]).toMatchObject({ analysis: { title: 'Portail patients' }, risks: [{ externalId: 'R1' }] })
-    expect(executeAnalysisImport.mock.calls[0][1]).toEqual({ organizationId: 'orgA', userId: 'reviewer', source: 'MCP' })
+    expect(executeAnalysisImport.mock.calls[0][1]).toMatchObject({ organizationId: 'orgA', userId: 'reviewer', source: 'MCP' })
     expect(argOf(proposalUpdate).data).toMatchObject({ statut: 'ACCEPTEE', appliedId: 'analyse-new' })
     vi.clearAllMocks(); proposalFindUnique.mockResolvedValue({ ...NOUVELLE }); effRole.value = 'LECTEUR'
     expect((await PATCH(req({ action: 'accept' }), params)).status).toBe(403)
@@ -263,5 +268,147 @@ describe('aucune divulgation hors périmètre', () => {
   it('dans le périmètre, une proposition déjà traitée reste signalée en 409', async () => {
     proposalFindUnique.mockResolvedValue({ ...PENDING, statut: 'ACCEPTEE' })
     expect((await PATCH(req({ action: 'accept' }), params)).status).toBe(409)
+  })
+})
+
+describe('tampon MCP : expiration, acceptation partielle d’un lot, statut qualité', () => {
+  const IMPORT = { idempotencyKey: 'mcp-imp-123456', analysis: { title: 'Portail' }, risks: [{ externalId: 'R1', title: 'Fuite' }, { externalId: 'R2', title: 'Rançon' }], actions: [{ externalId: 'A1', title: 'Durcir', riskExternalId: 'R2' }], links: [{ riskExternalId: 'R2', actionExternalId: 'A1' }] }
+
+  it('proposition échue (EN_ATTENTE, échéance passée) → 410 proposition_expiree, ni acceptation ni rejet', async () => {
+    proposalFindUnique.mockResolvedValue({ ...PENDING, expiresAt: new Date(Date.now() - 1000) })
+    for (const action of ['accept', 'reject']) {
+      const res = await PATCH(req({ action }), params)
+      expect(res.status).toBe(410)
+      expect(await res.json()).toEqual({ error: 'proposition_expiree' })
+    }
+    expect(risqueCreate).not.toHaveBeenCalled()
+    expect(proposalUpdate).not.toHaveBeenCalled()
+  })
+
+  it('proposition déjà marquée EXPIREE → 410 ; hors périmètre, aucun signal d’expiration', async () => {
+    proposalFindUnique.mockResolvedValue({ ...PENDING, statut: 'EXPIREE', expiresAt: null })
+    expect((await PATCH(req({ action: 'accept' }), params)).status).toBe(410)
+    analyseFindFirst.mockResolvedValue(null)
+    expect([403, 404]).toContain((await PATCH(req({ action: 'accept' }), params)).status)
+  })
+
+  it('échéance future → acceptation normale, enregistrée TOTALE', async () => {
+    proposalFindUnique.mockResolvedValue({ ...PENDING, expiresAt: new Date(Date.now() + 86_400_000) })
+    const res = await PATCH(req({ action: 'accept' }), params)
+    expect(res.status).toBe(200)
+    expect(argOf(proposalUpdate).data).toMatchObject({ statut: 'ACCEPTEE', acceptation: 'TOTALE' })
+  })
+
+  it('le risque accepté entre en BROUILLON, même si le payload prétend VALIDE_4_YEUX', async () => {
+    proposalFindUnique.mockResolvedValue({ ...PENDING, payload: { ...PENDING.payload, statutQualite: 'VALIDE_4_YEUX', qualiteValideurIds: ['x', 'y'] } })
+    await PATCH(req({ action: 'accept' }), params)
+    expect(argOf(risqueCreate).data.statutQualite).toBe('BROUILLON')
+    expect(argOf(risqueCreate).data.qualiteValideurIds).toBeUndefined()
+  })
+
+  it('lot (import d’analyse) accepté partiellement : seule la sélection est appliquée, acceptation PARTIELLE enregistrée', async () => {
+    proposalFindUnique.mockResolvedValue({ ...PENDING, type: 'analysis_import', nature: 'LOT', payload: IMPORT })
+    const res = await PATCH(req({ action: 'accept', lignes: [0] }), params)
+    expect(res.status).toBe(200)
+    const applique = applyAnalysisImportContent.mock.calls[0][0] as typeof IMPORT
+    expect(applique.risks.map(r => r.externalId)).toEqual(['R1'])
+    expect(applique.actions).toEqual([])
+    expect(applique.links).toEqual([])
+    expect(argOf(proposalUpdate).data).toMatchObject({ statut: 'ACCEPTEE', acceptation: 'PARTIELLE', lignesAcceptees: [0] })
+  })
+
+  it('lot accepté sans sélection → tout est appliqué, TOTALE', async () => {
+    proposalFindUnique.mockResolvedValue({ ...PENDING, type: 'analysis_import', nature: 'LOT', payload: IMPORT })
+    await PATCH(req({ action: 'accept' }), params)
+    expect((applyAnalysisImportContent.mock.calls[0][0] as typeof IMPORT).risks).toHaveLength(2)
+    expect(argOf(proposalUpdate).data).toMatchObject({ acceptation: 'TOTALE' })
+  })
+
+  it('nouvelle analyse acceptée partiellement : l’import ne reçoit que les risques retenus', async () => {
+    proposalFindUnique.mockResolvedValue({ ...PENDING, type: 'analysis_create', targetType: 'ORGANISATION', targetId: 'orgA', payload: { origine: 'EXPRESSION_BESOINS', ...IMPORT } })
+    expect((await PATCH(req({ action: 'accept', lignes: [1, 2] }), params)).status).toBe(200)
+    expect((executeAnalysisImport.mock.calls[0][0] as typeof IMPORT).risks.map(r => r.externalId)).toEqual(['R2'])
+    expect(argOf(proposalUpdate).data).toMatchObject({ acceptation: 'PARTIELLE', lignesAcceptees: [1, 2] })
+  })
+
+  it('PSSI acceptée partiellement : seules les exigences retenues, acceptation transmise à l’import', async () => {
+    const payload = sanitizePssiProposal({ titre: 'PSSI', version: '1', exigences: [{ ref: 'A-01', nom: 'a' }, { ref: 'B-01', nom: 'b' }] })
+    proposalFindUnique.mockResolvedValue({ ...PENDING, type: 'pssi', targetType: 'ORGANISATION', targetId: 'orgA', payload })
+    expect((await PATCH(req({ action: 'accept', lignes: [1] }), params)).status).toBe(200)
+    const [p, c] = importerPssi.mock.calls[0] as unknown as [{ referentiel: { exigences: { ref: string }[] } }, { acceptation: unknown }]
+    expect(p.referentiel.exigences.map(e => e.ref)).toEqual(['B-01'])
+    expect(c.acceptation).toEqual({ acceptation: 'PARTIELLE', lignesAcceptees: [1] })
+  })
+
+  it('sélection invalide, ou sélection sur une proposition unitaire → 400 selection_invalide, aucune écriture', async () => {
+    proposalFindUnique.mockResolvedValue({ ...PENDING, type: 'analysis_import', payload: IMPORT })
+    const r1 = await PATCH(req({ action: 'accept', lignes: [9] }), params)
+    expect(r1.status).toBe(400); expect(await r1.json()).toEqual({ error: 'selection_invalide' })
+    proposalFindUnique.mockResolvedValue({ ...PENDING })
+    const r2 = await PATCH(req({ action: 'accept', lignes: [0] }), params)
+    expect(r2.status).toBe(400); expect(await r2.json()).toEqual({ error: 'selection_invalide' })
+    expect(applyAnalysisImportContent).not.toHaveBeenCalled()
+    expect(risqueCreate).not.toHaveBeenCalled()
+    expect(proposalUpdate).not.toHaveBeenCalled()
+  })
+})
+
+describe('décision conditionnée au statut lu (course acceptation / rejet / expiration)', () => {
+  const GARDE = { id: 'p1', organizationId: 'orgA', statut: 'EN_ATTENTE' }
+  const conflit = async (res: Response) => { expect(res.status).toBe(409); expect(await res.json()).toEqual({ error: 'conflit_concurrent' }) }
+  const IMPORT = { idempotencyKey: 'mcp-imp-123456', analysis: { title: 'Portail' }, risks: [{ externalId: 'R1', title: 'Fuite' }] }
+
+  it('rejet : écriture gardée par le statut ; traitée entre-temps → 409 conflit_concurrent', async () => {
+    await PATCH(req({ action: 'reject' }), params)
+    expect(argOf(proposalUpdate).where).toEqual(GARDE)
+    proposalUpdate.mockResolvedValueOnce({ count: 0 })
+    await conflit(await PATCH(req({ action: 'reject' }), params))
+  })
+
+  it('risque : marquage gardé dans la transaction de création ; count 0 → 409 (transaction annulée)', async () => {
+    await PATCH(req({ action: 'accept' }), params)
+    expect(argOf(proposalUpdate).where).toEqual(GARDE)
+    proposalUpdate.mockResolvedValueOnce({ count: 0 })
+    await conflit(await PATCH(req({ action: 'accept' }), params))
+  })
+
+  it('plan d’action : même garde', async () => {
+    proposalFindUnique.mockResolvedValue({ id: 'p1', statut: 'EN_ATTENTE', type: 'plan_action', targetType: 'RISQUE', targetId: 'ri1', organizationId: 'orgA', payload: { titre: 'X' } })
+    riskItemCount.mockResolvedValue(1); effRole.value = 'RISK_MANAGER'
+    proposalUpdate.mockResolvedValueOnce({ count: 0 })
+    await conflit(await PATCH(req({ action: 'accept' }), params))
+  })
+
+  it('import dans une analyse : la garde s’exécute dans la transaction de l’import ; count 0 → 409', async () => {
+    proposalFindUnique.mockResolvedValue({ ...PENDING, type: 'analysis_import', payload: IMPORT })
+    applyAnalysisImportContent.mockImplementationOnce(async (_p: unknown, ctx: unknown) => { await (ctx as { avantCommit: (tx: unknown) => Promise<void> }).avantCommit({ mcpProposal: { updateMany: proposalUpdate } }); return {} })
+    proposalUpdate.mockResolvedValueOnce({ count: 0 })
+    await conflit(await PATCH(req({ action: 'accept' }), params))
+    expect(argOf(proposalUpdate).where).toEqual(GARDE)
+  })
+
+  it('nouvelle analyse : la garde s’exécute dans la transaction de création ; count 0 → 409', async () => {
+    proposalFindUnique.mockResolvedValue({ ...PENDING, type: 'analysis_create', targetType: 'ORGANISATION', targetId: 'orgA', payload: IMPORT })
+    executeAnalysisImport.mockImplementationOnce(async (_p: unknown, ctx: unknown) => { await (ctx as { avantCommit: (tx: unknown, id: string) => Promise<void> }).avantCommit({ mcpProposal: { updateMany: proposalUpdate } }, 'analyse-new'); return { replayed: false, analyseId: 'analyse-new' } })
+    proposalUpdate.mockResolvedValueOnce({ count: 0 })
+    await conflit(await PATCH(req({ action: 'accept' }), params))
+  })
+
+  it('projet 360 (création non transactionnelle) : réservation gardée AVANT création ; count 0 → 409, rien créé', async () => {
+    proposalFindUnique.mockResolvedValue({ ...PENDING, type: 'projet360', targetType: 'ORGANISATION', targetId: 'orgA', payload: { nom: 'P', secteur: 'Santé / Médico-social', patternsArchi: ['EXPOSITION_INTERNET'] } })
+    proposalUpdate.mockResolvedValueOnce({ count: 0 })
+    await conflit(await PATCH(req({ action: 'accept' }), params))
+    expect(creerProjet360).not.toHaveBeenCalled()
+  })
+
+  it('projet 360 : échec de création après réservation → la proposition revient EN_ATTENTE', async () => {
+    proposalFindUnique.mockResolvedValue({ ...PENDING, type: 'projet360', targetType: 'ORGANISATION', targetId: 'orgA', payload: { nom: 'P', secteur: 'Santé / Médico-social', patternsArchi: ['EXPOSITION_INTERNET'] } })
+    creerProjet360.mockRejectedValueOnce(new Error('db'))
+    await expect(PATCH(req({ action: 'accept' }), params)).rejects.toThrow('db')
+    const last = proposalUpdate.mock.calls.at(-1)![0] as { where: Record<string, unknown>; data: Record<string, unknown> }
+    expect(last.where).toMatchObject({ id: 'p1', statut: 'ACCEPTEE', appliedId: null })
+    expect(last.data).toMatchObject({ statut: 'EN_ATTENTE', reviewedById: null })
+    const { auditLog } = await import('@/lib/logger')
+    expect(vi.mocked(auditLog).mock.calls.at(-1)).toEqual(['MCP_PROPOSAL_REVIEWED', expect.objectContaining({ organizationId: 'orgA', targetId: 'p1', details: expect.objectContaining({ decision: 'accept_echec_retour_en_attente' }) })])
   })
 })

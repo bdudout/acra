@@ -336,7 +336,16 @@ model McpProposal {
   targetType     String    @default("ANALYSE")
   targetId       String // id de l'objet d'ancrage
   payload        Json // proposition typée assainie (brouillon)
-  statut         String    @default("EN_ATTENTE") // EN_ATTENTE | ACCEPTEE | REJETEE
+  statut         String    @default("EN_ATTENTE") // EN_ATTENTE | ACCEPTEE | REJETEE | EXPIREE (cf. lib/mcp/tampon.ts)
+  // Tampon MCP unique (spec puits-donnees-golden §5) : UNITAIRE (un objet) | LOT (import, nouvelle analyse, PSSI, projet 360).
+  nature         String    @default("UNITAIRE")
+  // Clé d'idempotence (fournie par le client ou générée) : unique par organisation, rejouer un dépôt renvoie l'existant.
+  idempotencyKey String?
+  // Échéance de décision (défaut : dépôt + 30 j) ; passée, le cron des relances marque la proposition EXPIREE.
+  expiresAt      DateTime?
+  // Acceptation d'un LOT : TOTALE | PARTIELLE, et indices des lignes retenues (null si totale).
+  acceptation    String?
+  lignesAcceptees Json?
   reviewedById   String? // utilisateur ayant statué
   reviewedAt     DateTime?
   reviewNote     String?   @db.Text
@@ -346,8 +355,10 @@ model McpProposal {
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
+  @@unique([organizationId, idempotencyKey])
   @@index([organizationId, statut])
   @@index([targetType, targetId])
+  @@index([statut, expiresAt])
 }
 
 // Registre des activités de traitement (RoPA — RGPD art. 30), par organisation.

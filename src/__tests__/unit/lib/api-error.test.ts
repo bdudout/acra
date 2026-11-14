@@ -16,6 +16,11 @@ describe('apiErrorMessage', () => {
     expect(apiErrorMessage(undefined, fr, 'Erreur')).toBe('Erreur')
     expect(apiErrorMessage({}, fr, 'Erreur')).toBe('Erreur')
   })
+  it('codes du tampon MCP (proposition échue, sélection de lot invalide) traduits', () => {
+    expect(apiErrorMessage('proposition_expiree', fr, 'Erreur')).toBe(fr.apiErrors.proposition_expiree)
+    expect(apiErrorMessage('selection_invalide', de, 'Fehler')).toBe(de.apiErrors.selection_invalide)
+    for (const c of ['conflit_concurrent', 'idempotence_conflit', 'idempotence_cle_consommee']) expect(apiErrorMessage(c, en, 'x')).not.toBe(c)
+  })
   it('chaque code a un libellé non vide dans les 5 langues', () => {
     for (const t of [fr, en, de, es, itLocale]) for (const c of API_ERROR_CODES) expect(t.apiErrors[c]).toMatch(/\S/)
   })

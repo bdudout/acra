@@ -53,7 +53,13 @@ describe('riskProposalToCreate', () => {
       graviteActuelle: 3, vraisemblanceActuelle: 2, niveauActuel: 6,
       graviteResiduelle: 3, vraisemblanceResiduelle: 2, niveauResiduel: 6,
       strategie: 'REDUIRE', description: 'd',
+      statutQualite: 'BROUILLON', // donnée MCP acceptée : jamais validée d'office (spec golden §5)
     })
+  })
+
+  it('statut qualité toujours BROUILLON, quoi que prétende le payload', () => {
+    const payload = { ...sanitizeRiskProposal({ nom: 'X' }), statutQualite: 'VALIDE_4_YEUX' } as ReturnType<typeof sanitizeRiskProposal>
+    expect(riskProposalToCreate(payload, 'an1').statutQualite).toBe('BROUILLON')
   })
 
   it('omet les champs optionnels absents', () => {

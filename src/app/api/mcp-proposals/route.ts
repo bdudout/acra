@@ -13,7 +13,7 @@ import type { UserRole } from '@/lib/permissions'
 
 export const dynamic = 'force-dynamic'
 
-// GET /api/mcp-proposals — propositions EN_ATTENTE de l'organisation active.
+// GET /api/mcp-proposals — propositions EN_ATTENTE (non échues) de l'organisation active.
 export async function GET() {
   const session = await getServerSession(authOptions)
   if (!session?.user) return NextResponse.json({ error: 'Non autorisé' }, { status: 401 })
@@ -25,10 +25,11 @@ export async function GET() {
   if (!orgId) return NextResponse.json({ proposals: [] })
 
   const rows = await prisma.mcpProposal.findMany({
-    where: { organizationId: orgId, statut: 'EN_ATTENTE' },
+    // Échues (échéance passée, pas encore marquées EXPIREE par le cron) : plus décidables, donc hors de la file.
+    where: { organizationId: orgId, statut: 'EN_ATTENTE', OR: [{ expiresAt: null }, { expiresAt: { gte: new Date() } }] },
     orderBy: { createdAt: 'desc' },
     take: 200,
-    select: { id: true, type: true, targetType: true, targetId: true, payload: true, createdAt: true, apiKeyId: true },
+    select: { id: true, type: true, nature: true, targetType: true, targetId: true, payload: true, createdAt: true, expiresAt: true, apiKeyId: true },
   })
 
   // Enrichit avec le libellé de l'ANCRE quand c'est une analyse (org-scopé, sans
@@ -45,7 +46,7 @@ export async function GET() {
   const orgNom = rows.some(r => r.targetType === 'ORGANISATION') ? (await prisma.organization.findUnique({ where: { id: orgId }, select: { nom: true } }))?.nom ?? null : null
 
   const proposals = rows.map(r => ({
-    id: r.id, type: r.type, targetType: r.targetType, targetId: r.targetId,
+    id: r.id, type: r.type, nature: r.nature, targetType: r.targetType, targetId: r.targetId, expiresAt: r.expiresAt,
     ancreNom: r.targetType === 'ANALYSE' ? (nomById.get(r.targetId) ?? null) : r.targetType === 'ORGANISATION' && r.targetId === orgId ? orgNom : null,
     payload: r.payload, createdAt: r.createdAt,
   }))

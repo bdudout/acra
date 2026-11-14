@@ -9,6 +9,8 @@ import { prisma } from '@/lib/prisma'
 import { storageKeyFor } from '@/lib/document'
 import { getDocumentStorage } from '@/lib/document-storage'
 import { pssiDocument, type PssiProposalPayload } from './pssi-proposal'
+import { champsAcceptation, type AcceptationLot } from './tampon'
+import { erreurConflitConcurrent, estConflitConcurrent } from '@/lib/double-validation'
 
 export type PssiImportResult =
   | { ok: true; referentielId: string; documentId: string; conformiteId: string | null }
@@ -16,7 +18,7 @@ export type PssiImportResult =
 
 export async function importerPssi(
   p: PssiProposalPayload,
-  ctx: { organizationId: string; userId: string; proposalId: string; note?: string; suiviConformite: boolean },
+  ctx: { organizationId: string; userId: string; proposalId: string; note?: string; suiviConformite: boolean; acceptation?: AcceptationLot },
 ): Promise<PssiImportResult> {
   const r = p.referentiel
   const pris = await prisma.referentiel.findFirst({ where: { organizationId: ctx.organizationId, code: r.code }, select: { id: true } })
@@ -56,14 +58,17 @@ export async function importerPssi(
           select: { id: true },
         })
         : null
-      await tx.mcpProposal.update({
-        where: { id: ctx.proposalId },
-        data: { statut: 'ACCEPTEE', reviewedById: ctx.userId, reviewedAt: new Date(), appliedId: ref.id, reviewNote: (ctx.note ?? '').slice(0, 2000) || null },
+      // Décision conditionnée au statut lu : acceptée, rejetée ou expirée entre-temps → transaction annulée.
+      const { count } = await tx.mcpProposal.updateMany({
+        where: { id: ctx.proposalId, organizationId: ctx.organizationId, statut: 'EN_ATTENTE' },
+        data: { statut: 'ACCEPTEE', reviewedById: ctx.userId, reviewedAt: new Date(), appliedId: ref.id, reviewNote: (ctx.note ?? '').slice(0, 2000) || null, ...champsAcceptation(ctx.acceptation) },
       })
+      if (count === 0) throw erreurConflitConcurrent()
       return { ok: true as const, referentielId: ref.id, documentId, conformiteId: conformite?.id ?? null }
     })
   } catch (e) {
     await storage.delete(storageKey).catch(() => {})
+    if (estConflitConcurrent(e)) return { ok: false, error: 'conflit_concurrent', status: 409 }
     // Création concurrente du même code entre la vérification et la transaction.
     if ((e as { code?: string }).code === 'P2002') return { ok: false, error: 'code_existant', status: 409 }
     throw e
