@@ -35,7 +35,7 @@ describe('RapportView — édition arrêtée', () => {
   it('sans édition précédente : aucun écart affiché', async () => {
     fetchMock.mockImplementation(() => rep(edition({ precedente: null, deltas: {} })))
     render(<RapportView id="e2" />)
-    expect(await screen.findByText('Accords')).toBeTruthy()
+    expect(await screen.findByText('Accords contractuels')).toBeTruthy()
     expect(screen.queryByText('+2')).toBeNull()
   })
   it('régénération bloquée par la qualité : message et lien vers chaque fiche', async () => {
