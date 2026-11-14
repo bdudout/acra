@@ -15,6 +15,7 @@ import { auditLog, getClientIp } from '@/lib/logger'
 import { entiteIdPourTexte } from '@/lib/entites.server'
 import { withAccess } from '@/lib/with-access.server'
 import { erreurConflitConcurrent, estConflitConcurrent, patchQualiteSurEdition } from '@/lib/double-validation'
+import { champsNeutresIncident } from '@/lib/options-golden'
 
 export const dynamic = 'force-dynamic'
 
@@ -107,7 +108,8 @@ export const PATCH = withAccess(ACCES, async (req, { user, params }) => {
     ...(typeof body.clotureCommentaire === 'string' ? { clotureCommentaire: body.clotureCommentaire.trim() || null } : {}),
   }
   // Donnée golden (G2d) : un champ non neutre réellement modifié fait redescendre un incident validé en BROUILLON. Le
-  // remplacement des risques liés (ensemble des riskItemId, secondaires compris) compte comme une modification.
+  // remplacement des risques liés (ensemble des riskItemId, secondaires compris) compte comme une modification. Champs
+  // neutres réglés par l'ADMIN (D14a ; défaut : qualification, statut, clôture neutres ; gravité, classement majeur non).
   const avant = await prisma.incident.findFirst({ where: { id, organizationId: orgId } })
   if (!avant) return NextResponse.json({ error: 'Introuvable' }, { status: 404 })
   const liesAvant = risques ? (await prisma.incidentRisque.findMany({ where: { incidentId: id }, select: { riskItemId: true } })).map(l => l.riskItemId).sort() : null
@@ -115,6 +117,7 @@ export const PATCH = withAccess(ACCES, async (req, { user, params }) => {
     avant.statutQualite,
     { ...avant, ...(liesAvant ? { risquesLies: liesAvant } : {}) },
     { ...(donnees as Record<string, unknown>), ...(risques ? { risquesLies: [...new Set(risques)].sort() } : {}) },
+    champsNeutresIncident(c.optionsGolden),
   )
   // Écriture conditionnée au statut qualité lu (une validation concurrente → 409), liaisons dans la même transaction.
   const updated = await prisma.$transaction(async tx => {

@@ -327,3 +327,14 @@ describe('buildNav — stratégie cyber / IT / résilience (lot S1b)', () => {
     expect(keys('METIER', { ...ALL_OFF, strategie: true })).not.toContain('strategie')
   })
 })
+
+describe('buildNav — D14d : entrée Rapports avec le seul arrêté réglementaire', () => {
+  const tout = (m: ReturnType<typeof buildNav>) => m.entries.flatMap(e => (e.kind === 'group' ? e.items : [e.key]))
+  const reg: NavModules = { ...ALL_OFF, registre: true, reglementaire: true, rapportsGrc: false }
+  it('rapports accessibles (arrêté réglementaire) sans le module Rapports GRC → entrée Rapports', () => {
+    expect(tout(buildNav('RSSI', { ...reg, rapportsAccessibles: true }))).toContain('rapports')
+  })
+  it('ni Rapports GRC ni arrêté accessible (FORCE_OFF d\'instance compris) → pas d\'entrée', () => {
+    expect(tout(buildNav('RSSI', { ...reg, rapportsAccessibles: false }))).not.toContain('rapports')
+  })
+})

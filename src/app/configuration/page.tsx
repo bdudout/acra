@@ -34,6 +34,8 @@ import Link from 'next/link'
 import { ARCHI_PATTERNS, normalizePatterns, PATTERNS_MAX_MAX, patternLabel } from '@/lib/patterns-archi'
 import { grouperParMenu, menuDuChamp, type MenuFonctionnalite } from '@/lib/fonctionnalites-menus'
 import { NIVEAUX_QUATRE_YEUX, ACTIONS_QUATRE_YEUX, estNiveauQuatreYeux, nettoyerActionsQuatreYeux, type NiveauQuatreYeux, type ActionQuatreYeux } from '@/lib/quatre-yeux-config'
+import OptionsGoldenEditor from '@/components/config/OptionsGoldenEditor'
+import { resoudreOptionsGolden, type OptionsGolden } from '@/lib/options-golden'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -177,6 +179,8 @@ export default function ConfigurationPage() {
   const [quatreYeuxNiveau, setQuatreYeuxNiveau] = useState<NiveauQuatreYeux>('DESACTIVE')
   const [quatreYeuxActions, setQuatreYeuxActions] = useState<ActionQuatreYeux[]>([])
   const [validationAnalyseSystematique, setValidationAnalyseSystematique] = useState(false)
+  // Options de la donnée golden (D14a–D14f) : null tant que la configuration n'est pas chargée.
+  const [optionsGolden, setOptionsGolden] = useState<OptionsGolden | null>(null)
   const [petiteStructure, setPetiteStructure] = useState(false)
   const [derogationsActive, setDerogationsActive] = useState(false)
   const [derogationDuree, setDerogationDuree] = useState(180)
@@ -260,6 +264,7 @@ export default function ConfigurationPage() {
         setQuatreYeuxNiveau(estNiveauQuatreYeux(data.quatreYeuxNiveau) ? data.quatreYeuxNiveau : 'DESACTIVE')
         setQuatreYeuxActions(nettoyerActionsQuatreYeux(data.quatreYeuxActions))
         setValidationAnalyseSystematique(data.validationAnalyseSystematique === true)
+        setOptionsGolden(resoudreOptionsGolden(data.optionsGolden))
         setPetiteStructure(Boolean(data.petiteStructure))
         setDerogationsActive(Boolean(data.derogationsActive))
         if (data.actionDelaisMois && typeof data.actionDelaisMois === 'object') setActionDelais({ CRITIQUE: 6, MAJEUR: 12, MODERE: 24, ...data.actionDelaisMois })
@@ -1527,6 +1532,9 @@ export default function ConfigurationPage() {
           </section>
           )
         })()}
+
+        {/* ── Options de la donnée golden (ADMIN uniquement, D14a–D14f) ── */}
+        {isAdmin && optionsGolden && <OptionsGoldenEditor initial={optionsGolden} />}
 
         {/* ── Planification de l'audit et du contrôle (ADMIN, avec l'un des deux modules) ── */}
         {isAdmin && (auditInterneActive || controlePermanentActive) && (

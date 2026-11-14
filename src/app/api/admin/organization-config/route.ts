@@ -20,10 +20,11 @@ import { sanitizeEchelles } from '@/lib/ecosystem-echelles'
 import { isAdminRole } from '@/lib/permissions'
 import { sanitizeMaturityScale } from '@/lib/maturity'
 import { getAnalyseScope } from '@/lib/org-context.server'
-import { getOrgConfig, upsertOrgConfig } from '@/lib/org-config.server'
+import { getOrgConfig, upsertOrgConfig, upsertOrgConfigSiInchange } from '@/lib/org-config.server'
 import { normalizePatterns, PATTERNS_MAX_MAX } from '@/lib/patterns-archi'
 import { sanitizePlanificationConfig } from '@/lib/planification'
 import { champsQuatreYeuxDepuisCorps, avantApresQuatreYeux, CHAMPS_QUATRE_YEUX } from '@/lib/quatre-yeux-config'
+import { optionsGoldenDepuisCorps, avantApresOptionsGolden, ecrireOptionsGolden, ligneOptionsGolden, OPTIONS_GOLDEN_DEFAUT, type OptionsGolden } from '@/lib/options-golden'
 
 const DEFAULT_ENTITES = ['DSI', 'Métier', 'Risques', 'RH', 'Juridique']
 
@@ -70,6 +71,8 @@ export const GET = withAccess({ org: 'none', rateLimit: { bucket: 'org-config', 
     quatreYeuxNiveau: cfg.quatreYeuxNiveau,
     quatreYeuxActions: cfg.quatreYeuxActions,
     validationAnalyseSystematique: cfg.validationAnalyseSystematique,
+    // Options de la donnée golden (D14a–D14f), valeurs effectives (héritage appliqué).
+    optionsGolden: cfg.optionsGolden,
     petiteStructure: cfg.petiteStructure,
     derogationsActive: cfg.derogationsActive,
     derogationDureeDefautJours: cfg.derogationDureeDefautJours,
@@ -216,6 +219,23 @@ export const PUT = withAccess({ org: 'none', rateLimit: { bucket: 'org-config-wr
   if (typeof body.interdireAutoApprobation === 'boolean') data.interdireAutoApprobation = body.interdireAutoApprobation
   // Contrôle quatre yeux : niveau, actions (mode LIMITE), validation systématique ; doubleValidationActive mappé (compat).
   Object.assign(data, champsQuatreYeuxDepuisCorps(body))
+
+  // Options golden (D14a–D14f) : fusion partielle sur les valeurs EFFECTIVES, écrites dans le rapportsConfig PROPRE de
+  // l'organisation active (sans migration ; gabarits et planifications conservés), avant / après au journal.
+  let optionsGolden: { avant: OptionsGolden; apres: OptionsGolden } | null = null
+  // Version lue de la ligne quand rapportsConfig est réécrit (lecture-modification-écriture → écriture conditionnée).
+  let versionLue: Date | null | undefined
+  if (body && typeof body === 'object' && 'optionsGolden' in body) {
+    // Seules les options PROPRES sont écrites (déjà propres + envoyées) : les autres continuent d'hériter du groupe.
+    const avant = (await getOrgConfig(orgId))?.optionsGolden ?? OPTIONS_GOLDEN_DEFAUT
+    const propre = await prisma.organizationConfig.findUnique({ where: { id: orgId }, select: { rapportsConfig: true, updatedAt: true } })
+    const propres = optionsGoldenDepuisCorps(body, ligneOptionsGolden(propre?.rapportsConfig))
+    if (propres) {
+      data.rapportsConfig = ecrireOptionsGolden(propre?.rapportsConfig, propres)
+      versionLue = propre?.updatedAt ?? null
+      optionsGolden = { avant, apres: { ...avant, ...propres } }
+    }
+  }
   if (typeof body.petiteStructure === 'boolean') data.petiteStructure = body.petiteStructure
   if (typeof body.derogationsActive === 'boolean') data.derogationsActive = body.derogationsActive
   // Durée par défaut (1 jour à 10 ans) et fenêtre d'alerte (1 à 365 jours), bornées.
@@ -288,12 +308,14 @@ export const PUT = withAccess({ org: 'none', rateLimit: { bucket: 'org-config-wr
   const avantQuatreYeux = ecritQuatreYeux
     ? await prisma.organizationConfig.findUnique({ where: { id: orgId }, select: { quatreYeuxNiveau: true, quatreYeuxActions: true, validationAnalyseSystematique: true } })
     : null
-  const config = await upsertOrgConfig(orgId, data)
+  const config = versionLue === undefined ? await upsertOrgConfig(orgId, data) : await upsertOrgConfigSiInchange(orgId, data, versionLue)
+  if (!config) return NextResponse.json({ error: 'conflit_concurrent' }, { status: 409 })
 
   const quatreYeux = ecritQuatreYeux ? avantApresQuatreYeux(avantQuatreYeux, data) : null
+  const optionsGoldenJournal = optionsGolden ? avantApresOptionsGolden(optionsGolden.avant, optionsGolden.apres) : null
   await auditLog('ORGANIZATION_CONFIG_UPDATED', {
-    userId, userRole,
-    details: { fields: Object.keys(data), ...(quatreYeux ? { quatreYeux } : {}) },
+    userId, userRole, ...(scope.activeOrgId ? { organizationId: scope.activeOrgId } : {}),
+    details: { fields: Object.keys(data), ...(quatreYeux ? { quatreYeux } : {}), ...(optionsGoldenJournal ? { optionsGolden: optionsGoldenJournal } : {}) },
   })
 
   return NextResponse.json({

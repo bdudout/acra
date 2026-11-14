@@ -44,6 +44,20 @@ describe('genererContenuArrete', () => {
     await expect(genererContenuArrete('R-TIC', 'o1', cfg({ quatreYeuxNiveau: 'LIMITE', quatreYeuxActions: ['CONTRAT_TIC'] }), periode, 'fr', now)).rejects.toBeInstanceOf(EditionBloqueeQualite)
     await expect(genererContenuArrete('R-TIC', 'o1', cfg({ quatreYeuxNiveau: 'LIMITE', quatreYeuxActions: ['INCIDENT'] }), periode, 'fr', now)).resolves.toMatchObject({ code: 'R-TIC' })
   })
+  it('D14b : option « avertissement seulement » → l\'édition se fait, la part non validée est embarquée', async () => {
+    m.arr.mockResolvedValue([contrat({ statutQualite: 'BROUILLON' }), contrat({ id: 'a2' })])
+    const c = await genererContenuArrete('R-TIC', 'o1', cfg({ optionsGolden: { qualiteReglementaire: 'AVERTISSEMENT' } }), periode, 'fr', now)
+    expect(c.code).toBe('R-TIC')
+    expect(c.qualite).toMatchObject({ total: 2, brouillon: 1, pourcentBrouillon: 50 })
+    await expect(genererContenuArrete('R-TIC', 'o1', cfg({ optionsGolden: { qualiteReglementaire: 'BLOQUANT' } }), periode, 'fr', now)).rejects.toBeInstanceOf(EditionBloqueeQualite)
+    // Une donnée contestée bloque toujours, même en avertissement seulement.
+    m.arr.mockResolvedValue([contrat({ contestee: true })])
+    await expect(genererContenuArrete('R-TIC', 'o1', cfg({ optionsGolden: { qualiteReglementaire: 'AVERTISSEMENT' } }), periode, 'fr', now)).rejects.toBeInstanceOf(EditionBloqueeQualite)
+  })
+  it('D14c : sections du dossier de comité réglées par l\'ADMIN transmises au chargeur', async () => {
+    await genererContenuArrete('R-COM', 'o1', cfg({ optionsGolden: { sectionsComite: ['incidents'] } }), periode, 'fr', now)
+    expect(m.pack.mock.calls[0][1].optionsGolden.sectionsComite).toEqual(['incidents'])
+  })
   it('R-COM : qualité lue sur les risques et incidents de l\'organisation seulement', async () => {
     const c = await genererContenuArrete('R-COM', 'o1', cfg(), periode, 'fr', now)
     expect(m.pack).toHaveBeenCalledWith('o1', expect.anything(), 'RISQUES', now)

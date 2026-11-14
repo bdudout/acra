@@ -129,6 +129,18 @@ export async function upsertOrgConfig(orgId: string, data: Record<string, unknow
 }
 
 /**
+ * Écriture conditionnée à la version LUE de la ligne (`updatedAt`) pour une lecture-modification-écriture (JSON
+ * rapportsConfig) : null si la ligne a changé entre-temps (la route répond 409 conflit_concurrent). Sans ligne lue
+ * (`luUpdatedAt` null), création habituelle par upsertOrgConfig.
+ */
+export async function upsertOrgConfigSiInchange(orgId: string, data: Record<string, unknown>, luUpdatedAt: Date | null) {
+  if (!luUpdatedAt) return upsertOrgConfig(orgId, data)
+  const n = await prisma.organizationConfig.updateMany({ where: { id: orgId, updatedAt: luUpdatedAt }, data })
+  if (n.count === 0) return null
+  return prisma.organizationConfig.findUnique({ where: { id: orgId } })
+}
+
+/**
  * Applique la POLITIQUE D'INSTANCE (Configuration.modulesPolicy) au-dessus de la
  * config d'organisation : point UNIQUE où l'activation effective d'un module est
  * résolue (FORCE_ON/FORCE_OFF surplombent le toggle de l'org). Best-effort.
@@ -157,6 +169,7 @@ async function applyInstancePolicy(cfg: OrgConfigResolved): Promise<OrgConfigRes
       campagnesRcsaActive: resolveModuleActivation(policy.campagnesRcsa, cfg.campagnesRcsaActive),
       appetenceActive: resolveModuleActivation(policy.appetence, cfg.appetenceActive),
       rapportsGrcActive: resolveModuleActivation(policy.rapportsGrc, cfg.rapportsGrcActive),
+      rapportsGrcInterdit: policy.rapportsGrc === 'FORCE_OFF',
       ropaSousTraitantActive: resolveModuleActivation(policy.ropaSousTraitant, cfg.ropaSousTraitantActive),
       strategieActive: resolveModuleActivation(policy.strategie, cfg.strategieActive),
       quatreYeuxNiveau: quatreYeux.niveau,

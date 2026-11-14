@@ -9,6 +9,7 @@ import { genererContenuRapport } from '@/lib/rapports.server'
 import { EditionBloqueeQualite, estEditionReglementaire } from '@/lib/rapport-arretes'
 import { auditLog } from '@/lib/logger'
 import { RAPPORT_CODES } from '@/lib/rapport-model'
+import { cleBlocageArrete } from '@/lib/options-golden'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,9 +20,13 @@ const REGLEMENTAIRES: ReadonlySet<string> = new Set(RAPPORT_CODES.filter(estEdit
  * par l'ADMIN (`rapportsConfig.planifies`) pour la période précédente. Le brouillon suit ensuite le
  * cycle habituel (relecture, validation quatre-yeux). Idempotent : une édition existante bloque.
  * Créateur = un ADMIN actif de l'organisation. 503 sans CRON_SECRET ; 401 si secret invalide.
- * Édition réglementaire (R-TIC) bloquée par la qualité des données : sautée, comptée (`bloques`) et journalisée, sans
- * erreur ; elle est rattrapée à chaque passage (tous les jours) tant que sa période reste sans édition.
+ * Édition réglementaire (R-TIC) bloquée par la qualité des données : sautée, comptée (`bloques`), sans erreur ; elle est
+ * rattrapée à chaque passage (tous les jours) tant que sa période reste sans édition. Journal (D14e) : UNE seule entrée,
+ * au moment où l'arrêté devient bloqué — marqueur stable (targetType `rapport-arrete-bloque`, targetId
+ * `code:debut:fin`) relu avant d'écrire, sans nouvelle table.
  */
+const CIBLE_BLOCAGE = 'rapport-arrete-bloque'
+
 // Authentification + une seule exécution simultanée (bail « rapports-planifies »).
 export const POST = cronRoute('rapports-planifies', async (req: NextRequest) => {
   const now = new Date()
@@ -47,10 +52,14 @@ export const POST = cronRoute('rapports-planifies', async (req: NextRequest) => 
       } catch (e) {
         if (!(e instanceof EditionBloqueeQualite)) throw e
         bloques++
-        await auditLog('ORGANIZATION_CONFIG_UPDATED', {
-          userId: admin.userId, userRole: 'ADMIN', organizationId: row.id,
-          details: { scope: 'rapport', action: 'planification_bloquee_qualite', code: x.code, periode: x.periode, bloquants: e.bloquants.length },
-        })
+        const cle = cleBlocageArrete(x.code, x.periode)
+        const deja = await prisma.auditLog.findFirst({ where: { organizationId: row.id, action: 'ORGANIZATION_CONFIG_UPDATED', targetType: CIBLE_BLOCAGE, targetId: cle }, select: { id: true } })
+        if (!deja) {
+          await auditLog('ORGANIZATION_CONFIG_UPDATED', {
+            userId: admin.userId, userRole: 'ADMIN', organizationId: row.id, targetType: CIBLE_BLOCAGE, targetId: cle,
+            details: { scope: 'rapport', action: 'planification_bloquee_qualite', code: x.code, periode: x.periode, bloquants: e.bloquants.length },
+          })
+        }
         continue
       }
       await prisma.rapportEdition.create({

@@ -4,7 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { getOrgConfig } from '@/lib/org-config.server'
 import { withAccess } from '@/lib/with-access.server'
 import { peutLireRapports, peutEcrireRapports } from '@/lib/rapport-acces'
-import { rapportsDisponibles, validerPeriode, RAPPORT_CODES, type RapportCode } from '@/lib/rapport-model'
+import { accesModuleRapports, rapportsDisponibles, validerPeriode, RAPPORT_CODES, type RapportCode } from '@/lib/rapport-model'
 import { genererContenuRapport } from '@/lib/rapports.server'
 import { EditionBloqueeQualite } from '@/lib/rapport-arretes'
 import { lignesCatalogue } from '@/lib/rapport-catalogue'
@@ -18,9 +18,12 @@ export const dynamic = 'force-dynamic'
 export const GET = withAccess({ org: 'active', allow: peutLireRapports }, async (_req, { role, orgId }) => {
   const c = { role, orgId }
   const cfg = await getOrgConfig(c.orgId)
-  if (!cfg.rapportsGrcActive) return NextResponse.json({ error: 'module_inactif' }, { status: 404 })
+  // D14d : sans le module Rapports GRC, l'écran reste ouvert aux arrêtés réglementaires de leur module (R-TIC : DORA).
+  if (!accesModuleRapports(cfg)) return NextResponse.json({ error: 'module_inactif' }, { status: 404 })
+  // Sans le module Rapports GRC : seules les éditions des rapports encore disponibles (arrêtés réglementaires, D14d).
+  const codes = cfg.rapportsGrcActive ? null : rapportsDisponibles(cfg).map(r => r.code)
   const editions = await prisma.rapportEdition.findMany({
-    where: { organizationId: c.orgId }, orderBy: { createdAt: 'desc' }, take: 200,
+    where: { organizationId: c.orgId, ...(codes ? { code: { in: codes } } : {}) }, orderBy: { createdAt: 'desc' }, take: 200,
     select: { id: true, code: true, statut: true, periodeDebut: true, periodeFin: true, langue: true, createdAt: true, createdById: true, valideLe: true, diffuseLe: true },
   })
   const catalogue = lignesCatalogue(cfg, sanitizeRapportsConfig(cfg.rapportsConfig).frequences, editions, new Date())

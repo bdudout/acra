@@ -4,13 +4,13 @@ import { NextRequest } from 'next/server'
 
 const m = vi.hoisted(() => ({
   session: vi.fn(), scope: vi.fn(), config: vi.fn(), findMany: vi.fn(), findFirst: vi.fn(), create: vi.fn(), updateMany: vi.fn(),
-  gen: vi.fn(), audit: vi.fn(), rl: vi.fn(), orgs: vi.fn(), admin: vi.fn(),
+  gen: vi.fn(), audit: vi.fn(), rl: vi.fn(), orgs: vi.fn(), admin: vi.fn(), auditFind: vi.fn(),
 }))
 vi.mock('next-auth', () => ({ getServerSession: m.session }))
 vi.mock('@/lib/auth', () => ({ authOptions: {} }))
 vi.mock('@/lib/prisma', () => ({ prisma: {
   rapportEdition: { findMany: m.findMany, findFirst: m.findFirst, create: m.create, updateMany: m.updateMany },
-  organizationConfig: { findMany: m.orgs }, orgMembership: { findFirst: m.admin },
+  organizationConfig: { findMany: m.orgs }, orgMembership: { findFirst: m.admin }, auditLog: { findFirst: m.auditFind },
 } }))
 vi.mock('@/lib/org-context.server', () => ({ getAnalyseScope: m.scope }))
 vi.mock('@/lib/org-config.server', () => ({ getOrgConfig: m.config }))
@@ -22,7 +22,7 @@ vi.mock('@/lib/taches.server', () => ({ executerTache: (_t: string, _d: string, 
 vi.mock('@/lib/cron-verrou.server', () => ({ avecVerrouCron: async (_t: string, fn: () => Promise<unknown>) => ({ execute: true, resultat: await fn() }) }))
 
 import { EditionBloqueeQualite } from '@/lib/rapport-arretes'
-import { POST as POST_LISTE } from '@/app/api/rapports/route'
+import { GET as GET_LISTE, POST as POST_LISTE } from '@/app/api/rapports/route'
 import { GET as GET_ID, PATCH as PATCH_ID } from '@/app/api/rapports/[id]/route'
 import { POST as CRON } from '@/app/api/cron/rapports-planifies/route'
 
@@ -65,6 +65,41 @@ describe('POST /api/rapports — R-TIC bloqué par la qualité', () => {
   it('module réglementaire inactif : rapport indisponible', async () => {
     m.config.mockResolvedValue({ rapportsGrcActive: true, reglementaireActive: false })
     expect((await post()).status).toBe(400)
+  })
+})
+
+describe('D14d — arrêté réglementaire sans le module Rapports GRC', () => {
+  const sansGrc = () => m.config.mockResolvedValue({ rapportsGrcActive: false, reglementaireActive: true })
+  it('liste : seules les éditions des rapports disponibles (R-TIC) sont renvoyées', async () => {
+    sansGrc()
+    const toutes = [{ id: 'e1', code: 'R-TIC' }, { id: 'e2', code: 'R-INC-1' }]
+    m.findMany.mockImplementation(async (a: { where: { code?: { in: string[] } } }) => toutes.filter(e => !a.where.code || a.where.code.in.includes(e.code)))
+    const j = await (await GET_LISTE(new NextRequest('http://x/api/rapports'), NO_PARAMS)).json()
+    expect(j.editions.map((e: { code: string }) => e.code)).toEqual(['R-TIC'])
+    m.config.mockResolvedValue({ rapportsGrcActive: true, reglementaireActive: true })
+    const k = await (await GET_LISTE(new NextRequest('http://x/api/rapports'), NO_PARAMS)).json()
+    expect(k.editions).toHaveLength(2)
+  })
+  it('liste accessible, seul R-TIC disponible ; génération possible', async () => {
+    sansGrc(); m.findMany.mockResolvedValue([])
+    const res = await GET_LISTE(new NextRequest('http://x/api/rapports'), NO_PARAMS)
+    expect(res.status).toBe(200)
+    expect((await res.json()).disponibles.map((r: { code: string }) => r.code)).toEqual(['R-TIC'])
+    expect((await POST_LISTE(json('http://x/api/rapports', 'POST', { code: 'R-TIC', periode: { debut: '2026-01-01', fin: '2026-12-31' } }), NO_PARAMS)).status).toBe(201)
+  })
+  it('édition R-TIC lisible ; édition d\'un autre rapport → 404 module_inactif', async () => {
+    sansGrc()
+    m.findFirst.mockResolvedValueOnce(edition()).mockResolvedValueOnce(null)
+    expect((await GET_ID(new NextRequest('http://x'), ID)).status).toBe(200)
+    m.findFirst.mockReset(); m.findFirst.mockResolvedValue(edition({ code: 'R-INC-1' }))
+    const res = await GET_ID(new NextRequest('http://x'), ID)
+    expect(res.status).toBe(404)
+    expect(await res.json()).toEqual({ error: 'module_inactif' })
+  })
+  it('ni Rapports GRC ni réglementaire : 404 module_inactif', async () => {
+    m.config.mockResolvedValue({ rapportsGrcActive: false, reglementaireActive: false })
+    expect((await GET_LISTE(new NextRequest('http://x/api/rapports'), NO_PARAMS)).status).toBe(404)
+    expect((await GET_ID(new NextRequest('http://x'), ID)).status).toBe(404)
   })
 })
 
@@ -127,6 +162,19 @@ describe('cron rapports-planifies — R-TIC annuel', () => {
     expect(m.audit).toHaveBeenCalledWith('ORGANIZATION_CONFIG_UPDATED', expect.objectContaining({
       organizationId: 'o1', details: expect.objectContaining({ scope: 'rapport', action: 'planification_bloquee_qualite', code: 'R-TIC', bloquants: 1 }),
     }))
+  })
+  it('D14e : une seule entrée de journal au moment du blocage (marqueur stable, pas une par jour)', async () => {
+    bloque()
+    vi.useFakeTimers(); vi.setSystemTime(new Date('2027-01-02T05:00:00Z'))
+    m.auditFind.mockResolvedValue(null)
+    await CRON(req())
+    expect(m.audit).toHaveBeenCalledWith('ORGANIZATION_CONFIG_UPDATED', expect.objectContaining({ targetType: 'rapport-arrete-bloque', targetId: 'R-TIC:2026-01-01:2026-12-31' }))
+    expect(m.auditFind.mock.calls[0][0].where).toEqual({ organizationId: 'o1', action: 'ORGANIZATION_CONFIG_UPDATED', targetType: 'rapport-arrete-bloque', targetId: 'R-TIC:2026-01-01:2026-12-31' })
+    m.audit.mockClear(); m.auditFind.mockResolvedValue({ id: 'log1' })
+    vi.setSystemTime(new Date('2027-01-03T05:00:00Z'))
+    expect(await (await CRON(req())).json()).toEqual({ ok: true, orgs: 1, created: 0, bloques: 1 })
+    vi.useRealTimers()
+    expect(m.audit).not.toHaveBeenCalled()
   })
   it('rattrapage : R-TIC toujours manquant en juin → généré dès que les données sont validées ; idempotent', async () => {
     vi.useFakeTimers(); vi.setSystemTime(new Date('2027-06-15T05:00:00Z'))

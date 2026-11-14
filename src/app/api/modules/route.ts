@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { getAnalyseScope } from '@/lib/org-context.server'
 import { getOrgConfig } from '@/lib/org-config.server'
+import { accesModuleRapports } from '@/lib/rapport-model'
 import { type UserRole } from '@/lib/permissions'
 
 // GET /api/modules — état EFFECTIF des modules GRC pour l'organisation active
@@ -29,6 +30,8 @@ export async function GET() {
     campagnesRcsaActive: cfg.campagnesRcsaActive,
     appetenceActive: cfg.appetenceActive,
     rapportsGrcActive: cfg.rapportsGrcActive,
+    // D14d : écran des rapports ouvert (Rapports GRC, ou arrêté réglementaire hors FORCE_OFF d'instance).
+    rapportsAccessibles: accesModuleRapports(cfg),
     ropaSousTraitantActive: cfg.ropaSousTraitantActive,
     strategieActive: cfg.strategieActive,
   })

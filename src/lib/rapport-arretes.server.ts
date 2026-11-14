@@ -2,7 +2,9 @@
 // Réutilise les chargeurs des exports existants (loadRasRad, chargerArrangementsTic, chargerPackComite) pour
 // l'organisation demandée UNIQUEMENT, puis les constructeurs purs de lib/rapport-arretes. La garde qualité de
 // l'édition réglementaire (R-TIC) est calculée sur les MÊMES lignes que le contenu (une seule lecture, sans plafond) :
-// au moindre contrat non validé ou contesté, la génération lève EditionBloqueeQualite (409 côté API, sauté par le cron).
+// au moindre contrat non validé ou contesté, la génération lève EditionBloqueeQualite (409 côté API, sauté par le cron),
+// sauf si l'ADMIN a choisi « avertissement seulement » (D14b, optionsGolden.qualiteReglementaire) : l'édition se fait et
+// embarque la part non validée (une donnée contestée bloque toujours).
 import { prisma } from '@/lib/prisma'
 import { getTOrg } from '@/lib/i18n-org'
 import type { Locale, Translations } from '@/lib/i18n'
@@ -34,7 +36,9 @@ export async function genererContenuArrete(code: 'R-RAD' | 'R-TIC' | 'R-COM', or
   const devise = resolveIncidentsConfig(cfg.incidentsConfig).deviseReference
   if (code === 'R-TIC') {
     const rows = await chargerArrangementsTic(orgId)
-    const bloquants = bloquantsRegistreTic(rows, quatreYeuxCouvre(cfg, 'CONTRAT_TIC'))
+    const tous = bloquantsRegistreTic(rows, quatreYeuxCouvre(cfg, 'CONTRAT_TIC'))
+    // Avertissement seulement : une donnée contestée bloque toujours (§4.1) ; le brouillon est seulement affiché.
+    const bloquants = cfg.optionsGolden?.qualiteReglementaire === 'AVERTISSEMENT' ? tous.filter(b => b.raison === 'contestee') : tous
     if (bloquants.length) throw new EditionBloqueeQualite(bloquants)
     return buildRapportRegistreTic(rows as unknown as ArrangementTicArrete[], periode, now, qualiteDe(rows), devise)
   }

@@ -9,7 +9,7 @@ import { prisma } from '@/lib/prisma'
 import { auditLog } from '@/lib/logger'
 import { CATALOGUE } from '@/lib/rapport-catalogue'
 import { peutLireRapports } from '@/lib/rapport-acces'
-import { rapportsDisponibles, type ModulesRapport } from '@/lib/rapport-model'
+import { accesModuleRapports, rapportsDisponibles, type ModulesRapport } from '@/lib/rapport-model'
 import { toolText, type McpToolResult } from './protocol'
 import { envelopper } from './enveloppe'
 import { outil } from './tools-domaines.server'
@@ -50,7 +50,8 @@ export const exportReportTool = outil({
     "(fr, en, de, es, it). Contenu figé (1 Mo au plus, sinon export_trop_volumineux), jamais " +
     "recalculé ; aucune édition n'est créée par cet outil. Code inconnu ou sans édition : résultat vide. Réponse : enveloppe " +
     "commune { data, page, taille, total, asOf, qualite, source } avec source.edition = identifiant de l'édition. Module " +
-    "Rapports GRC et rôle lecteur des rapports requis. Lecture seule, bornée à l'organisation de la clé.",
+    "Rapports GRC (ou, pour un arrêté réglementaire comme REGISTRE-TIC, le seul module réglementaire) et rôle lecteur des " +
+    "rapports requis. Lecture seule, bornée à l'organisation de la clé.",
   inputSchema: {
     type: 'object',
     properties: {
@@ -68,8 +69,10 @@ export const exportReportTool = outil({
     required: ['code'],
     additionalProperties: false,
   },
-  garde: { modules: ['rapportsGrcActive'], lecture: peutLireRapports },
+  // D14d : pas de garde sur le seul module Rapports GRC — un arrêté réglementaire est servi avec son module réglementaire.
+  garde: { lecture: peutLireRapports },
   async lire(args, ctx, { cfg, acteur }) {
+    if (!accesModuleRapports(cfg as unknown as ModulesRapport)) return erreur('module_inactif : rapportsGrcActive (à activer par l’administrateur de l’organisation)')
     const format = args.format === undefined ? 'json' : args.format
     if (!(FORMATS_EXPORT as readonly unknown[]).includes(format)) return erreur(`format_non_supporte : formats disponibles ${FORMATS_EXPORT.join(', ')}`)
     const langue = args.langue === undefined ? null : args.langue

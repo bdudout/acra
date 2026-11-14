@@ -8,6 +8,7 @@ import { peutEvaluerDora } from '@/lib/permissions'
 import { withAccess } from '@/lib/with-access.server'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { patchQualiteSurEdition } from '@/lib/double-validation'
+import { champsNeutresIncident } from '@/lib/options-golden'
 
 export const dynamic = 'force-dynamic'
 
@@ -33,8 +34,9 @@ export const PATCH = withAccess({ org: 'none', rateLimit: { bucket: 'reglementai
   const body = await req.json().catch(() => ({}))
   const doraCriteres = cleanDoraCriteres(body)
 
-  // Donnée golden (G2d) : des critères DORA modifiés font redescendre un incident validé en BROUILLON.
-  const qualite = patchQualiteSurEdition(incident.statutQualite, incident, { doraCriteres })
+  // Donnée golden (G2d) : des critères DORA modifiés font redescendre un incident validé en BROUILLON, sauf si l'ADMIN a
+  // déclaré le classement majeur neutre (D14a).
+  const qualite = patchQualiteSurEdition(incident.statutQualite, incident, { doraCriteres }, champsNeutresIncident(cfg.optionsGolden))
   // Écriture conditionnée au statut qualité lu (une validation concurrente → 409).
   const n = await prisma.incident.updateMany({
     where: { id, organizationId: incident.organizationId, statutQualite: incident.statutQualite },

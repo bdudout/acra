@@ -36,7 +36,9 @@ export interface RapportContenu {
 
 // ─── Catalogue ───────────────────────────────────────────────────────────────
 
-export interface ModulesRapport { incidentsActive?: boolean; registreRisquesActive?: boolean; controlePermanentActive?: boolean; auditInterneActive?: boolean; kriActive?: boolean; reglementaireActive?: boolean; profilsOperationnelsActive?: boolean; rapportsGrcActive?: boolean; appetenceActive?: boolean }
+export interface ModulesRapport { incidentsActive?: boolean; registreRisquesActive?: boolean; controlePermanentActive?: boolean; auditInterneActive?: boolean; kriActive?: boolean; reglementaireActive?: boolean; profilsOperationnelsActive?: boolean; rapportsGrcActive?: boolean; appetenceActive?: boolean
+  /** Rapports GRC interdits par la politique d'instance (FORCE_OFF) : aucun rapport, arrêtés réglementaires compris. */
+  rapportsGrcInterdit?: boolean }
 export interface RapportDef { code: RapportCode; module: 'incidents' | 'grc' | 'controle' | 'audit' | 'appetence' | 'comite' | 'reglementaire'; destinataires: string }
 
 export const RAPPORT_CATALOGUE: RapportDef[] = [
@@ -56,10 +58,14 @@ export const RAPPORT_CATALOGUE: RapportDef[] = [
   { code: 'R-COM', module: 'comite', destinataires: 'Comité, direction générale' },
 ]
 
+/** Éditions réglementaires (garde qualité §4.1 ; disponibles avec leur seul module réglementaire, D14d). */
+export const EDITIONS_REGLEMENTAIRES: readonly RapportCode[] = ['R-TIC']
+
 /** Rapports proposés selon les modules actifs (incidents pour R-INC/R-PER, un module GRC pour R-GRC). */
 export function rapportsDisponibles(m: ModulesRapport): RapportDef[] {
-  // Module « Rapports GRC » coupé : aucun rapport proposé, quels que soient les modules sources.
-  if (!m.rapportsGrcActive) return []
+  // Module « Rapports GRC » coupé : seuls les arrêtés réglementaires restent proposés, avec leur module (D14d).
+  // Interdit par l'instance (FORCE_OFF) : rien n'est ouvert.
+  if (!m.rapportsGrcActive) return m.rapportsGrcInterdit ? [] : RAPPORT_CATALOGUE.filter(r => EDITIONS_REGLEMENTAIRES.includes(r.code) && r.module === 'reglementaire' && !!m.reglementaireActive)
   const grc = !!(m.registreRisquesActive || m.controlePermanentActive || m.auditInterneActive || m.kriActive || m.reglementaireActive || m.profilsOperationnelsActive)
   // Appétence : interrupteur actif ET au moins une source (registre, KRI, maturité) — cf. org-config.appetenceDisponible.
   const appetence = !!m.appetenceActive && !!(m.registreRisquesActive || m.kriActive || m.profilsOperationnelsActive)
@@ -68,6 +74,17 @@ export function rapportsDisponibles(m: ModulesRapport): RapportDef[] {
     appetence, comite: !!m.registreRisquesActive, reglementaire: !!m.reglementaireActive,
   }
   return RAPPORT_CATALOGUE.filter(r => actif[r.module])
+}
+
+/** Écran et API des rapports accessibles : module Rapports GRC actif, ou au moins un arrêté réglementaire disponible (D14d). */
+export function accesModuleRapports(m: ModulesRapport): boolean {
+  return !!m.rapportsGrcActive || rapportsDisponibles(m).length > 0
+}
+
+/** Édition d'un code donné accessible : module Rapports GRC actif, ou arrêté réglementaire disponible (D14d). */
+export function accesEditionRapport(m: ModulesRapport, code: string): boolean {
+  if (m.rapportsGrcActive) return true
+  return rapportsDisponibles(m).some(r => r.code === code)
 }
 
 // ─── Périodes ────────────────────────────────────────────────────────────────

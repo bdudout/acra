@@ -83,6 +83,12 @@ describe('export_report', () => {
     }
     expect(h.findFirst).not.toHaveBeenCalled()
   })
+  it('D14d : module Rapports GRC inactif mais réglementaire actif → arrêté réglementaire servi ; les autres refusés', async () => {
+    h.cfg = { rapportsGrcActive: false, reglementaireActive: true, incidentsActive: true }
+    h.findFirst.mockResolvedValue(EDITION)
+    expect(parse(await exportReportTool.handler({ code: 'REGISTRE-TIC' }, ctx)).total).toBe(1)
+    expect((await exportReportTool.handler({ code: 'R-INC-1' }, ctx)).content[0].text).toMatch(/^module_inactif/)
+  })
   it('module Rapports GRC inactif, rôle non lecteur ou clé sans membre → refus avant toute lecture', async () => {
     h.cfg = { rapportsGrcActive: false }
     expect((await exportReportTool.handler({ code: 'REGISTRE-TIC' }, ctx)).content[0].text).toMatch(/^module_inactif/)

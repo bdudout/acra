@@ -105,6 +105,7 @@ export default function Navbar() {
           campagnesRcsa: Boolean(d.campagnesRcsaActive),
           appetence: Boolean(d.appetenceActive),
           rapportsGrc: Boolean(d.rapportsGrcActive),
+          rapportsAccessibles: Boolean(d.rapportsAccessibles),
           strategie: Boolean(d.strategieActive),
         }
         setModules(next)

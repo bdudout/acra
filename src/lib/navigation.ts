@@ -40,6 +40,8 @@ export interface NavModules {
   appetence?: boolean
   /** Rapports GRC (éditions figées). */
   rapportsGrc?: boolean
+  /** Écran des rapports accessible (lib/rapport-model.accesModuleRapports : Rapports GRC ou arrêté réglementaire, D14d). */
+  rapportsAccessibles?: boolean
   /** Stratégie cyber / IT / résilience. */
   strategie?: boolean
 }
@@ -125,7 +127,7 @@ export function buildNav(role: UserRole, modules: NavModules): NavModel {
     const secondary: NavKey[] = [...gouvernance, ...(registreIa ? ['registreIa' as const] : [])]
     if (modules.incidents) secondary.push('incidents')
     // Sans mode GRC, les rapports d'incidents/pertes restent accessibles (module incidents actif).
-    if (modules.incidents && canPilotage && modules.rapportsGrc) secondary.push('rapports')
+    if (modules.incidents && canPilotage && (modules.rapportsGrc || modules.rapportsAccessibles)) secondary.push('rapports')
     // Stratégie : même lecture que le cockpit de pilotage (peutVoirStrategie).
     if (modules.strategie && canPilotage) secondary.push('strategie')
     const entries: NavEntry[] = [link('dashboard'), ...core(modules).map(link)]
@@ -195,7 +197,7 @@ export function buildNav(role: UserRole, modules: NavModules): NavModel {
   // Tests de résilience (DORA art. 24-26) : rôles à lecture globale du dispositif.
   // Suivi régulateur (constats du superviseur et plans de remédiation) : avec le réglementaire.
   if (modules.reglementaire && !firstLineOnly) reglementaire.push('reglementaire', 'suiviRegulateur', ...(canPilotage ? ['testsResilience' as const] : []))
-  if (canPilotage && modules.rapportsGrc) reglementaire.push('rapports')
+  if (canPilotage && (modules.rapportsGrc || modules.rapportsAccessibles)) reglementaire.push('rapports')
   if (reglementaire.length) entries.push(groupOrLink('reglementaire', reglementaire))
 
   return { mode: 'grc', entries }

@@ -7,7 +7,7 @@
 //  • Libellés : clés i18n `rapports.{sections,kpis,cols}Arr.*` (suffixe « Arr » de rapport-render), libellés du
 //    registre (`registreTic.*`) et de l'appétence (`appetence.voyants.*`) réutilisés tels quels.
 //  • Registre d'informations : DORA — Règlement (UE) 2022/2554, art. 28, § 3 (intitulé repris du texte officiel).
-import type { Bloc, Cellule, Kpi, Periode, RapportCode, RapportContenu, RapportSection } from './rapport-model'
+import { EDITIONS_REGLEMENTAIRES, type Bloc, type Cellule, type Kpi, type Periode, type RapportCode, type RapportContenu, type RapportSection } from './rapport-model'
 import { estStatutQualite, exigeQuatreYeux, objetsBloquantsEdition, partNonValidee, type ObjetBloquant, type PartNonValidee } from './qualite-donnee'
 import { evaluerCompletude, synthetiserRegistre, validerArrangement, type ArrangementTic } from './registre-tic'
 import type { ComitePack } from './comite-pack'
@@ -15,7 +15,7 @@ import type { Voyant } from './ras-rad'
 
 export const CODES_ARRETES = ['R-RAD', 'R-TIC', 'R-COM'] as const satisfies readonly RapportCode[]
 /** Éditions réglementaires : garde qualité bloquante (§4.1). */
-const REGLEMENTAIRES: readonly string[] = ['R-TIC']
+const REGLEMENTAIRES: readonly string[] = EDITIONS_REGLEMENTAIRES
 
 export function estEditionReglementaire(code: string): boolean {
   return REGLEMENTAIRES.includes(code)

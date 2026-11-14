@@ -218,9 +218,9 @@ export function repartitionContesteeAnalyse(risqueIds: readonly string[], risque
  * Patch à appliquer après modification d'une donnée validée : un champ non neutre la fait redescendre en BROUILLON et
  * vide ses valideurs et sa date de validation ; sinon (ou déjà BROUILLON, ou statut inconnu) aucun patch.
  */
-export function patchApresModification(statut: string, champsModifies: readonly string[]): PatchQualite {
+export function patchApresModification(statut: string, champsModifies: readonly string[], neutres?: readonly string[]): PatchQualite {
   if (!estStatutQualite(statut) || statut === 'BROUILLON') return {}
-  return statutApresModification(statut, champsModifies) === 'BROUILLON'
+  return statutApresModification(statut, champsModifies, neutres) === 'BROUILLON'
     ? { statutQualite: 'BROUILLON', qualiteValideurIds: [], qualiteValideLe: null } : {}
 }
 
@@ -257,9 +257,12 @@ export function champsModifies(avant: Record<string, unknown>, patch: Record<str
   })
 }
 
-/** Patch qualité à fusionner dans les données d'une édition (redescente en BROUILLON si un champ non neutre change). */
-export function patchQualiteSurEdition(statutActuel: string | null | undefined, avant: Record<string, unknown>, data: Record<string, unknown>): PatchQualite {
-  return patchApresModification(statutActuel ?? '', champsModifies(avant, data))
+/**
+ * Patch qualité à fusionner dans les données d'une édition (redescente en BROUILLON si un champ non neutre change).
+ * `neutres` : liste propre à l'objet (incident : lib/options-golden.champsNeutresIncident, D14a) ; défaut CHAMPS_NEUTRES.
+ */
+export function patchQualiteSurEdition(statutActuel: string | null | undefined, avant: Record<string, unknown>, data: Record<string, unknown>, neutres?: readonly string[]): PatchQualite {
+  return patchApresModification(statutActuel ?? '', champsModifies(avant, data), neutres)
 }
 
 /**

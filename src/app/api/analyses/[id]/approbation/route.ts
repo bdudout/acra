@@ -13,6 +13,7 @@ import { creerDemande, journaliserDemande } from '@/lib/double-validation.server
 import { quatreYeuxCouvre } from '@/lib/quatre-yeux-config'
 import { exigeQuatreYeux } from '@/lib/qualite-donnee'
 import { getEffectiveScaleConfig } from '@/lib/configuration-server'
+import { approbationBloqueeParValidationGlobale } from '@/lib/options-golden'
 
 // POST /api/analyses/[id]/approbation
 // body: { action: 'SOUMETTRE' | 'APPROUVER' | 'REJETER' | 'VALIDER', commentaire?: string }
@@ -22,8 +23,9 @@ export const POST = withAccess({ org: { analyse: 'id' }, rateLimit: { bucket: 'a
   const id = analyse.id
   const userId = user.id
   const userRole = user.role
-  // Nom de l'analyse pour le journal (non porté par le contexte d'accès).
-  const nom = (await prisma.analyse.findFirst({ where: { id }, select: { nom: true } }))?.nom
+  // Nom de l'analyse pour le journal et date de soumission (D14f), non portés par le contexte d'accès.
+  const lue = await prisma.analyse.findFirst({ where: { id }, select: { nom: true, soumisLe: true } })
+  const nom = lue?.nom
 
   const { action, commentaire } = await req.json() as {
     action: 'SOUMETTRE' | 'APPROUVER' | 'REJETER' | 'VALIDER'
@@ -104,6 +106,25 @@ export const POST = withAccess({ org: { analyse: 'id' }, rateLimit: { bucket: 'a
     }
     if (analyse.statut !== 'SOUMIS') {
       return NextResponse.json({ error: 'L\'analyse doit être soumise pour être approuvée' }, { status: 400 })
+    }
+
+    // D14f (option de l'ADMIN, désactivée par défaut) : approbation bloquée tant que la validation globale RM / RSSI n'est
+    // pas faite. Une demande EN_ATTENTE bloque quelle que soit sa date (une resoumission reprend la demande existante) ;
+    // sinon, la dernière demande créée ou tranchée depuis la soumission doit être APPROUVEE (aucune = rien à attendre).
+    const optionsGolden = (await getOrgConfig(analyse.organizationId))?.optionsGolden
+    if (optionsGolden?.approbationApresValidationGlobale) {
+      const cible = { organizationId: analyse.organizationId, type: 'VALIDATION_4_YEUX', cibleId: id }
+      const enAttente = await prisma.demandeValidation.findFirst({ where: { ...cible, statut: 'EN_ATTENTE' }, select: { statut: true } })
+      const depuis = lue?.soumisLe ?? null
+      const derniere = enAttente ?? (depuis
+        ? await prisma.demandeValidation.findFirst({
+          where: { ...cible, OR: [{ createdAt: { gte: depuis } }, { decideLe: { gte: depuis } }] },
+          orderBy: { createdAt: 'desc' }, select: { statut: true },
+        })
+        : null)
+      if (approbationBloqueeParValidationGlobale(optionsGolden, derniere?.statut ?? null)) {
+        return NextResponse.json({ error: 'validation_globale_requise' }, { status: 409 })
+      }
     }
 
     // Analyse projet 360 : double approbation RSSI ET Risk Manager (personnes

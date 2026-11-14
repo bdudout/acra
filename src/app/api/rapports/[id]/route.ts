@@ -4,7 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { getOrgConfig } from '@/lib/org-config.server'
 import { withAccess } from '@/lib/with-access.server'
 import { peutLireRapports, peutEcrireRapports } from '@/lib/rapport-acces'
-import { transitionRapport, peutRegenerer, RAPPORT_STATUTS, type RapportCode, type RapportStatut } from '@/lib/rapport-model'
+import { accesEditionRapport, accesModuleRapports, transitionRapport, peutRegenerer, RAPPORT_STATUTS, type RapportCode, type RapportStatut } from '@/lib/rapport-model'
 import { genererContenuRapport } from '@/lib/rapports.server'
 import { comparerKpis, EditionBloqueeQualite } from '@/lib/rapport-arretes'
 import type { RapportContenu } from '@/lib/rapport-model'
@@ -18,11 +18,15 @@ const LECTURE = { org: 'active', allow: peutLireRapports } as const
 const ECRITURE = { ...LECTURE, rateLimit: { bucket: 'rapports-edition' } } as const
 
 async function charger(orgId: string, id: string) {
-  // Module « Rapports GRC » coupé (ou interdit par l'instance) : éditions inaccessibles.
-  if (!(await getOrgConfig(orgId)).rapportsGrcActive) return { error: NextResponse.json({ error: 'module_inactif' }, { status: 404 }), edition: null }
+  // Module « Rapports GRC » coupé (ou interdit par l'instance) : seuls les arrêtés réglementaires de leur module restent
+  // accessibles (D14d).
+  const cfg = await getOrgConfig(orgId)
+  const inactif = { error: NextResponse.json({ error: 'module_inactif' }, { status: 404 }), edition: null }
+  if (!accesModuleRapports(cfg)) return inactif
   // 404 hors organisation active : aucune divulgation d'une édition d'une autre organisation.
   const edition = await prisma.rapportEdition.findFirst({ where: { id, organizationId: orgId } })
   if (!edition) return { error: NextResponse.json({ error: 'Introuvable' }, { status: 404 }), edition: null }
+  if (!accesEditionRapport(cfg, edition.code)) return inactif
   return { error: null, edition }
 }
 

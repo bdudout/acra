@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildComitePack, verdictGlobal, verdictDispositif, verdictSignauxActifs, baseEvaluation, COMITE_TYPES, type ComiteConsolide, valeursPack, ajouterTendances, texteTendance } from '../../../lib/comite-pack'
+import { syntheseConformiteComite, buildComitePack, verdictGlobal, verdictDispositif, verdictSignauxActifs, baseEvaluation, COMITE_TYPES, type ComiteConsolide, valeursPack, ajouterTendances, texteTendance } from '../../../lib/comite-pack'
 
 const MODULES_ON = { risques: true, appetit: true, incidents: true, controles: true, audit: true, regulateur: true, kri: true, dora: true }
 
@@ -14,6 +14,40 @@ const base: ComiteConsolide = {
   kri: { enAlerte: 2, critique: 1 },
   dora: { majeurs: 1, evalues: 4 },
 }
+
+describe('buildComitePack — D14c (conformité, sections cochables)', () => {
+  const conf = { ...base, conformite: { referentiels: 2, tauxConformite: 64, nonConformes: 7 } }
+  it('section conformité quand le module Conformité est actif', () => {
+    const pack = buildComitePack('RISQUES', conf, { ...MODULES_ON, conformite: true })
+    const sec = pack.sections.find(s => s.id === 'conformite')!
+    expect(sec.metrics.map(x => x.key)).toEqual(['referentiels', 'tauxConformite', 'nonConformes'])
+    expect(sec.metrics[1]).toMatchObject({ value: '64%', alerte: true, cible: '80%', cibleMinimum: true })
+    expect(buildComitePack('RISQUES', conf, MODULES_ON).sections.some(s => s.id === 'conformite')).toBe(false)
+  })
+  it('comité de conformité : la conformité aux référentiels vient en tête', () => {
+    expect(buildComitePack('CONFORMITE', conf, { ...MODULES_ON, conformite: true }).sections[0].id).toBe('conformite')
+  })
+  it('sections décochées par l\'ADMIN : absentes avec leurs points d\'attention ; défaut (non fourni) : toutes', () => {
+    const pack = buildComitePack('RISQUES', conf, { ...MODULES_ON, conformite: true }, ['incidents', 'conformite'])
+    expect(pack.sections.map(s => s.id)).toEqual(['incidents', 'conformite'])
+    expect(pack.highlights.map(h => h.key).every(k => ['incidentsOuverts', 'incidentsAQualifier'].includes(k))).toBe(true)
+    expect(pack.heatmap).toBeUndefined()
+    // La base du verdict reste calculée sur les modules actifs.
+    expect(pack.base?.risquesTotal).toBe(20)
+    expect(buildComitePack('RISQUES', conf, { ...MODULES_ON, conformite: true }).sections).toHaveLength(9)
+  })
+})
+
+describe('syntheseConformiteComite', () => {
+  it('taux mis en commun sur les suivis (NA exclus), écarts = partiels + non conformes ; aucun suivi évalué → taux null', () => {
+    const r = syntheseConformiteComite([
+      [{ ref: 'A', statut: 'conforme' }, { ref: 'B', statut: 'non_conforme' }, { ref: 'C', statut: 'na' }],
+      [{ ref: 'A', statut: 'conforme' }, { ref: 'B', statut: 'partiel' }, { ref: 'X', statut: 'inconnu' }],
+    ])
+    expect(r).toEqual({ referentiels: 2, tauxConformite: 50, nonConformes: 2 })
+    expect(syntheseConformiteComite([])).toEqual({ referentiels: 0, tauxConformite: null, nonConformes: 0 })
+  })
+})
 
 describe('buildComitePack', () => {
   it('produit les sections d’un comité des risques avec les modules fournis', () => {

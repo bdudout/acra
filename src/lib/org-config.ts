@@ -26,6 +26,7 @@ import { DEFAULT_ACTION_DELAIS_MOIS, cleanActionDelais, type ActionDelaisMois } 
 import { sanitizeQualificationConfig, EMPTY_QUALIFICATION_CONFIG, type QualificationConfig } from '@/lib/qualification'
 import { normalizePatterns, PATTERNS_MAX_MAX } from '@/lib/patterns-archi'
 import { resoudreQuatreYeux, estNiveauQuatreYeux, type NiveauQuatreYeux, type ActionQuatreYeux } from '@/lib/quatre-yeux-config'
+import { OPTIONS_GOLDEN_DEFAUT, resoudreOptionsGoldenChaine, ligneOptionsGolden, sansOptionsGolden, type OptionsGolden } from '@/lib/options-golden'
 
 /** Entités responsables de mesures par défaut. */
 export const DEFAULT_ENTITES = ['DSI', 'Métier', 'Risques', 'RH', 'Juridique']
@@ -181,6 +182,8 @@ export interface OrgConfigResolved {
   appetenceActive: boolean
   /** Rapports GRC (éditions figées incidents, pertes, contrôle, audit, synthèse) ; désactivés par défaut. */
   rapportsGrcActive: boolean
+  /** Politique d'instance FORCE_OFF sur rapportsGrc (posé par getOrgConfig) : même les arrêtés réglementaires sont fermés. */
+  rapportsGrcInterdit: boolean
   /** Registre du sous-traitant (RGPD art. 30 §2), quand l'organisation traite pour le compte de clients ; désactivé par défaut. */
   ropaSousTraitantActive: boolean
   /** Stratégie cyber / IT / résilience (axes, objectifs, rattachements) ; activée par défaut. */
@@ -198,6 +201,8 @@ export interface OrgConfigResolved {
   champsPersonnalises: Record<string, unknown>
   auditConfig: Record<string, unknown>
   rapportsConfig: Record<string, unknown>
+  /** Options de la donnée golden (D14a–D14f), stockées dans `rapportsConfig.optionsGolden` (lib/options-golden). */
+  optionsGolden: OptionsGolden
   /** Programme d'audit et de contrôle : mode par défaut, préparateurs / validateurs, double regard (lib/planification). */
   planificationConfig: Record<string, unknown>
   /** Relances automatiques (questionnaires, préconisations, plans d'action) — cf. lib/relances. */
@@ -262,6 +267,7 @@ export const DEFAULT_ORG_CONFIG: OrgConfigResolved = {
   campagnesRcsaActive: false,
   appetenceActive: false,
   rapportsGrcActive: false,
+  rapportsGrcInterdit: false,
   ropaSousTraitantActive: false,
   strategieActive: true,
   strategieCadreFige: true,
@@ -273,6 +279,7 @@ export const DEFAULT_ORG_CONFIG: OrgConfigResolved = {
   champsPersonnalises: {},
   auditConfig: {},
   rapportsConfig: {},
+  optionsGolden: OPTIONS_GOLDEN_DEFAUT,
   planificationConfig: {},
   relancesConfig: {},
   appetitRisque: APPETIT_DEFAULT,
@@ -387,6 +394,8 @@ export function resolveOrgConfig(chainSelfFirst: (RawOrgConfig | null)[], defaul
     campagnesRcsaActive: pickBool('campagnesRcsaActive', defaults.campagnesRcsaActive),
     appetenceActive: pickBool('appetenceActive', defaults.appetenceActive),
     rapportsGrcActive: pickBool('rapportsGrcActive', defaults.rapportsGrcActive),
+    // Politique d'instance : connue seulement de getOrgConfig (applyInstancePolicy).
+    rapportsGrcInterdit: false,
     ropaSousTraitantActive: pickBool('ropaSousTraitantActive', defaults.ropaSousTraitantActive),
     strategieActive: pickBool('strategieActive', defaults.strategieActive),
     strategieCadreFige: pickBool('strategieCadreFige', defaults.strategieCadreFige),
@@ -397,7 +406,16 @@ export function resolveOrgConfig(chainSelfFirst: (RawOrgConfig | null)[], defaul
     vocabulaire: pickJson('vocabulaire', defaults.vocabulaire),
     champsPersonnalises: pickJson('champsPersonnalises', defaults.champsPersonnalises),
     auditConfig: pickJson('auditConfig', defaults.auditConfig),
-    rapportsConfig: pickJson('rapportsConfig', defaults.rapportsConfig),
+    // Gabarits / planifications / fréquences : la 1ʳᵉ ligne qui en porte gagne ; des options golden seules n'en sont pas.
+    rapportsConfig: (() => {
+      for (const row of chainSelfFirst) {
+        const reste = sansOptionsGolden(row?.rapportsConfig)
+        if (row && !isEmptyJson(reste)) return reste
+      }
+      return defaults.rapportsConfig
+    })(),
+    // Options golden : héritées option par option (la 1ʳᵉ ligne de la chaîne qui porte l'option gagne).
+    optionsGolden: resoudreOptionsGoldenChaine(chainSelfFirst.map(r => ligneOptionsGolden(r?.rapportsConfig)), defaults.optionsGolden),
     planificationConfig: pickJson('planificationConfig', defaults.planificationConfig),
     relancesConfig: pickJson('relancesConfig', defaults.relancesConfig),
     appetitRisque: pickJson('appetitRisque', defaults.appetitRisque),
