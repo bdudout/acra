@@ -95,9 +95,8 @@ Règles :
 | Acceptation de risque | existant (`ACCEPTATION_RISQUES_ANALYSE`, `ACCEPTATION_RISQUE_REGISTRE`) |
 
 Configurable selon le modèle à 3 niveaux : défaut = périmètre ci-dessus quand
-`doubleValidationActive` est vrai ; l'ADMIN d'org peut élargir (jamais restreindre en
-dessous du périmètre réglementaire quand un module réglementaire est actif) ; le
-SUPER_ADMIN peut forcer.
+`doubleValidationActive` est vrai ; remplacé par D10 : niveaux ACTIF / LIMITE / DESACTIVE,
+**désactivé par défaut** (décision du 2026-11-14) ; le SUPER_ADMIN peut forcer.
 
 ### 4.3 N1 / N2 autonomes, N3 remonte (D2)
 
