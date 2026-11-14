@@ -121,7 +121,7 @@ const TITRES: Record<string, string> = {
   propose_plan_action: 'Proposer un plan d’action', propose_conformite: 'Proposer une évaluation de conformité',
   read_plans_actions: 'Plans d’action', read_risk_register: 'Registre des risques', read_conformite: 'Conformité et écarts',
   read_controles: 'Contrôle permanent', read_audits: 'Missions et constats d’audit', read_incidents: 'Registre des incidents',
-  read_tic_register: 'Registre d’informations TIC (DORA)', read_resilience: 'Résilience opérationnelle',
+  read_tic_register: 'Registre d’informations (DORA)', read_resilience: 'Résilience opérationnelle',
   read_strategies: 'Stratégies cyber / IT / résilience', read_strategie: 'Cadre d’une stratégie',
   analyse_import_preview: 'Aperçu d’import d’analyse', propose_analysis_import: 'Proposer l’import d’une analyse',
   // Noms canoniques (grammaire G5)
@@ -131,7 +131,7 @@ const TITRES: Record<string, string> = {
   list_catalogue: 'Catalogue sectoriel', list_tests_resilience: 'Tests de résilience', propose_risque: 'Proposer un risque', propose_mesure: 'Proposer une mesure',
   list_plans_actions: 'Plans d’action', list_risques: 'Registre des risques', list_conformite: 'Conformité et écarts',
   list_controles: 'Contrôle permanent', list_audits: 'Missions et constats d’audit', list_incidents: 'Registre des incidents',
-  list_registre_tic: 'Registre d’informations TIC (DORA)', list_resilience: 'Résilience opérationnelle',
+  list_registre_tic: 'Registre d’informations (DORA)', list_resilience: 'Résilience opérationnelle',
   list_strategies: 'Stratégies cyber / IT / résilience', get_strategie: 'Cadre d’une stratégie',
   import_preview: 'Aperçu d’import (lot)', import_submit: 'Déposer un import dans la file d’entrée', export_report: 'Édition arrêtée d’un rapport',
 }
