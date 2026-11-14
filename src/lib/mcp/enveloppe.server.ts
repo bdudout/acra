@@ -10,7 +10,7 @@ import type { McpContext } from './tools.server'
 const versLignes = (gs: Array<{ statutQualite: string; contestee: boolean; _count: { _all: number } }>): LigneQualiteComptee[] =>
   gs.map(g => ({ statutQualite: g.statutQualite, contestee: g.contestee, n: g._count._all }))
 
-async function lignesQualiteOrg(modele: NonNullable<Domaine['qualite']>, organizationId: string): Promise<LigneQualiteComptee[]> {
+export async function lignesQualiteOrg(modele: NonNullable<Domaine['qualite']>, organizationId: string): Promise<LigneQualiteComptee[]> {
   const where = { organizationId }
   if (modele === 'riskItem') {
     const gs = await prisma.riskItem.groupBy({ by: ['statutQualite', 'contestee'], where, _count: { _all: true } })

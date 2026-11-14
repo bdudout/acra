@@ -2,7 +2,8 @@
 // Spec docs/specs/puits-donnees-golden-reporting.md §7.3 : un registre (nom, objet, filtres, droits, statut qualité)
 // génère les descriptions des outils de lecture `list_*` / `get_*`. Les handlers restent dans les fichiers
 // `tools-*.server.ts` ; `reponse` désigne où lire la liste, son total et sa troncature dans leur réponse d'origine ; le test mcp-domaines vérifie que chaque outil list_/get_ exposé a son entrée, et inversement.
-// À terme, le même registre décrira l'API publique (OpenAPI) et les colonnes des exports tabulaires.
+// `api` décrit la route de liste de l'API publique v1 qui expose le même domaine : le document OpenAPI en est généré
+// (lib/api-v1-openapi.ts) ; à terme, le même registre décrira aussi les colonnes des exports tabulaires.
 
 /** Modèle Prisma qui porte `statutQualite` / `contestee` pour le domaine (null : pas de statut qualité). */
 import type { ReponseListe } from './enveloppe'
@@ -25,10 +26,68 @@ export interface Domaine {
   qualite: ModeleQualite | null
   /** list_ seulement : clés de la réponse d'origine (liste, total, troncature, plafond). */
   reponse?: ReponseListe
+  /** Route de liste de l'API publique v1 qui expose ce domaine (absent : pas de route v1). */
+  api?: ApiV1
+}
+
+/** Schéma JSON simple (sous-ensemble OpenAPI 3.0.3 / JSON Schema). */
+export type SchemaJson = { [cle: string]: unknown }
+
+export interface ApiV1 {
+  /** Chemin relatif à /api/v1 (ex. `/risks`). */
+  chemin: string
+  operationId: string
+  resume: string
+  /** Paramètres de requête acceptés en plus de `enveloppe` (aucun aujourd'hui : liste complète de l'organisation). */
+  filtres: string[]
+  /** Nom du schéma de composant et schéma d'un élément de `data`. */
+  nomElement: string
+  element: SchemaJson
 }
 
 const d = (outil: string, domaine: string, objet: string, description: string, filtres: string[], lecture: string, qualite: ModeleQualite | null = null): Domaine =>
-  ({ outil, verbe: outil.startsWith('get_') ? 'get' : 'list', domaine, objet, description, filtres, lecture, qualite, ...(REPONSES[outil] ? { reponse: REPONSES[outil] } : {}) })
+  ({ outil, verbe: outil.startsWith('get_') ? 'get' : 'list', domaine, objet, description, filtres, lecture, qualite, ...(REPONSES[outil] ? { reponse: REPONSES[outil] } : {}), ...(APIS_V1[outil] ? { api: APIS_V1[outil] } : {}) })
+
+const str = { type: 'string' }
+// Schémas au format OpenAPI 3.0.3 (`nullable`), comme le contrat publié de l'API v1.
+const strN = { type: 'string', nullable: true }
+const intN = { type: 'integer', nullable: true }
+const numN = { type: 'number', nullable: true }
+const bool = { type: 'boolean' }
+const dateN = { type: 'string', nullable: true, format: 'date-time' }
+const obj = (properties: Record<string, unknown>): SchemaJson => ({ type: 'object', properties })
+
+/** Routes de liste de l'API publique v1 (src/app/api/v1/<chemin>/route.ts, GET), par outil MCP du même domaine. */
+const APIS_V1: Record<string, ApiV1> = {
+  list_risques: {
+    chemin: '/risks', operationId: 'listRisks', resume: 'Registre de risques', filtres: [], nomElement: 'Risk',
+    element: obj({
+      id: str, intitule: str, description: strN, categorie: strN, familleRisqueTic: strN, proprietaire: strN, statut: str,
+      niveauInherent: intN, niveauResiduel: intN,
+      cotation: obj({ graviteInherente: intN, vraisemblanceInherente: intN, graviteResiduelle: intN, vraisemblanceResiduelle: intN }),
+      createdAt: { type: 'string', format: 'date-time' },
+    }),
+  },
+  list_controles: {
+    chemin: '/controls', operationId: 'listControls', resume: 'Bibliothèque de contrôles', filtres: [], nomElement: 'Control',
+    element: obj({
+      id: str, intitule: str, niveau: str, periodicite: str, responsable: strN, actif: bool, referentielCode: strN,
+      derniereExecution: dateN, prochaineEcheance: { type: 'string', format: 'date-time' }, etatEcheance: strN,
+      tauxConformite: intN, efficacite: strN, nbExecutions: { type: 'integer' },
+      typeControle: { type: 'string', nullable: true, enum: ['PREVENTIF', 'DETECTIF', 'CORRECTIF'] },
+      modeControle: { type: 'string', enum: ['MANUEL', 'AUTOMATIQUE'] }, cle: bool,
+      appreciation: { type: 'string', enum: ['EFFICACE', 'A_SURVEILLER', 'DEFAILLANT', 'NON_EVALUE'] }, fluxInterrompu: bool,
+    }),
+  },
+  list_incidents: {
+    chemin: '/incidents', operationId: 'listIncidents', resume: 'Incidents & pertes (LDC)', filtres: [], nomElement: 'Incident',
+    element: obj({
+      id: str, intitule: str, description: strN, statut: str, categorie: strN, entite: strN,
+      dateSurvenance: dateN, dateDetection: dateN, montantBrut: numN, recuperations: numN, perteNette: numN,
+      createdAt: { type: 'string', format: 'date-time' },
+    }),
+  },
+}
 
 /** Clés des réponses d'origine des outils list_ (les listes paginées lisent d'abord `pagination`). */
 const REPONSES: Record<string, ReponseListe> = {

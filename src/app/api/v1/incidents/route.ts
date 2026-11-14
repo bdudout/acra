@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { authenticateApiRequest } from '@/lib/api-auth.server'
+import { repondreListeV1 } from '@/lib/api-v1-reponse.server'
 import { perteNette as calcPerteNette, validateIncidentInput, cleanIncidentInput, type CleanIncident, type IncidentInput } from '@/lib/incident'
 import { getOrgConfig } from '@/lib/org-config.server'
 import { resolveIncidentsConfig } from '@/lib/incidents-config'
@@ -11,6 +12,7 @@ import { auditLog, getClientIp } from '@/lib/logger'
 export const dynamic = 'force-dynamic'
 
 // GET /api/v1/incidents — incidents & pertes (LDC) de l'organisation — scope read.
+// `?enveloppe=1` : enveloppe commune (sinon { data, count }, inchangé).
 export async function GET(req: NextRequest) {
   const auth = await authenticateApiRequest(req, 'read')
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status })
@@ -35,7 +37,7 @@ export async function GET(req: NextRequest) {
       createdAt: r.createdAt,
     }
   })
-  return NextResponse.json({ data, count: data.length })
+  return repondreListeV1(req, '/incidents', data, auth.organizationId)
 }
 
 const MAX_ITEMS = 500
