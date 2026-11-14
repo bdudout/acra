@@ -6,12 +6,17 @@ vérifié l'est avec la commande et son résultat.
 
 ---
 
-## 2026-11-14 (119) — Claude (🛠️ acra-dev, local) : lot G2 « donnée golden » — G2a commité, G2b en cours (non commité)
+## 2026-11-14 (119) — Claude (🛠️ acra-dev, local) : lot G2 « donnée golden » — G2a et G2b commités, G2c à faire
 
 - **G2a commité** `6d1ae3da` : `src/lib/qualite-donnee.ts` (pur) + test (26 tests) — statuts BROUILLON | VALIDE | VALIDE_4_YEUX,
   champs neutres D6, validation par étapes (auteur exclu, valideurs distincts), périmètre D1, N3 = deux paliers supérieurs
   de l'échelle de l'org (abaissable), garde d'édition réglementaire (`objetsBloquantsEdition`, `partNonValidee`).
-- **G2b NON COMMITÉ (dans l'arbre)** : colonnes `statutQualite`, `qualiteValideurIds`, `qualiteValideLe`, `contestee`
+- **Mise à jour : G2b commité** `97027965` (Claude, session principale) avec les 5 corrections de relecture appliquées
+  (existant VALIDE sans valideur → 2 validations distinctes ; signalement en transaction ; mise à jour qualité conditionnée
+  au statut lu → `conflit_concurrent` ; `codeErreurPublic` dans le catch ; rôle du décideur au journal de l'étape 2) + clés
+  i18n ×5 `conflit_concurrent` / `erreur_interne`. Vérifié : tsc 0 ; vitest 3 fichiers / 58 tests ; i18n:check OK.
+  Non vérifié : npm test complet, build, migration sur une vraie base (dimanche soir). Reste G2c (API, UI, IDOR).
+- *(historique)* **G2b non commité (dans l'arbre)** : colonnes `statutQualite`, `qualiteValideurIds`, `qualiteValideLe`, `contestee`
   (+ `reporteRegulateur` sur Risque/RiskItem) sur Incident, ArrangementTic, Processus, Risque, RiskItem ; migration écrite
   à la main `prisma/migrations/20261114120000_qualite_donnee` (défaut BROUILLON, existant repris en VALIDE) **jamais
   exécutée sur une base** ; `npx prisma generate` fait ; `DemandeValidation` généralisée (types `VALIDATION_4_YEUX`,
