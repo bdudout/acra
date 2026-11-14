@@ -1,5 +1,5 @@
 // ─── Options de la donnée golden par organisation (D14a–D14f) ───────────────────────────────────────────────────────
-// Spec : docs/specs/puits-donnees-golden-reporting.md §2 (D14), §4.1, §6.2 (« Mes actions », G5a) et §6.3. Modèle de configuration à 3 niveaux :
+// Spec : docs/specs/puits-donnees-golden-reporting.md §2 (D14), §4.1, §6.2 (« Mes actions », G5a ; récapitulatif, G5b) et §6.3. Modèle de configuration à 3 niveaux :
 //  1. défaut probable (OPTIONS_GOLDEN_DEFAUT, repris dans DEFAULT_ORG_CONFIG) ;
 //  2. organisation : l'ADMIN règle les options dans /configuration, stockées SANS migration dans
 //     `OrganizationConfig.rapportsConfig.optionsGolden` (héritées : la 1ʳᵉ ligne de la chaîne qui en porte gagne) ;
@@ -39,6 +39,29 @@ export interface OptionsGolden {
   approbationApresValidationGlobale: boolean
   /** G5a : rapprochement du porteur (texte libre) avec l'utilisateur dans « Mes actions » (défaut : nom ou e-mail). */
   mesActions: { correspondance: CorrespondanceMesActions }
+  /** G5b : récapitulatif périodique « Mes actions » par e-mail (actif, horizon d'échéance en jours, plafond d'éléments listés). */
+  recapActions: RecapActionsOptions
+}
+
+// ─── G5b : récapitulatif « Mes actions » ───
+export interface RecapActionsOptions { actif: boolean; horizonJours: number; plafond: number }
+export const RECAP_ACTIONS_DEFAUT: RecapActionsOptions = { actif: true, horizonJours: 14, plafond: 20 }
+export const BORNES_RECAP = { horizonJours: [1, 90], plafond: [5, 100] } as const
+
+function borne(v: unknown, [min, max]: readonly [number, number], defaut: number): number {
+  return typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : defaut
+}
+
+/** Réglage valide d'une entrée brute (champ invalide → défaut, nombres bornés), null si ce n'est pas un objet. */
+export function lireRecapActions(v: unknown): RecapActionsOptions | null {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null
+  const o = v as Record<string, unknown>
+  const d = RECAP_ACTIONS_DEFAUT
+  return {
+    actif: typeof o.actif === 'boolean' ? o.actif : d.actif,
+    horizonJours: borne(o.horizonJours, BORNES_RECAP.horizonJours, d.horizonJours),
+    plafond: borne(o.plafond, BORNES_RECAP.plafond, d.plafond),
+  }
 }
 
 export const OPTIONS_GOLDEN_DEFAUT: OptionsGolden = {
@@ -47,6 +70,7 @@ export const OPTIONS_GOLDEN_DEFAUT: OptionsGolden = {
   sectionsComite: [...SECTIONS_COMITE],
   approbationApresValidationGlobale: false,
   mesActions: { correspondance: 'NOM_OU_EMAIL' },
+  recapActions: { ...RECAP_ACTIONS_DEFAUT },
 }
 
 /** Réglage « Mes actions » valide d'une entrée brute, sinon null. */
@@ -71,6 +95,7 @@ export function resoudreOptionsGolden(brut: unknown): OptionsGolden {
     sectionsComite: filtrer(o.sectionsComite, SECTIONS_COMITE) ?? [...d.sectionsComite],
     approbationApresValidationGlobale: typeof o.approbationApresValidationGlobale === 'boolean' ? o.approbationApresValidationGlobale : d.approbationApresValidationGlobale,
     mesActions: lireMesActions(o.mesActions) ?? { ...d.mesActions },
+    recapActions: lireRecapActions(o.recapActions) ?? { ...d.recapActions },
   }
 }
 
@@ -111,6 +136,8 @@ export function optionsPartielles(brut: unknown): Partial<OptionsGolden> {
   if (typeof o.approbationApresValidationGlobale === 'boolean') out.approbationApresValidationGlobale = o.approbationApresValidationGlobale
   const mesActions = lireMesActions(o.mesActions)
   if (mesActions) out.mesActions = mesActions
+  const recapActions = lireRecapActions(o.recapActions)
+  if (recapActions) out.recapActions = recapActions
   return out
 }
 
@@ -130,7 +157,7 @@ export function optionsGoldenDepuisCorps(body: unknown, propresExistantes: unkno
   return { ...optionsPartielles(propresExistantes), ...envoyees }
 }
 
-const CLES: readonly (keyof OptionsGolden)[] = ['champsNeutresIncident', 'qualiteReglementaire', 'sectionsComite', 'approbationApresValidationGlobale', 'mesActions']
+const CLES: readonly (keyof OptionsGolden)[] = ['champsNeutresIncident', 'qualiteReglementaire', 'sectionsComite', 'approbationApresValidationGlobale', 'mesActions', 'recapActions']
 
 /** Avant / après des options réellement modifiées (journal d'audit) ; null si rien ne change. */
 export function avantApresOptionsGolden(avant: OptionsGolden, apres: OptionsGolden): Record<string, { avant: unknown; apres: unknown }> | null {

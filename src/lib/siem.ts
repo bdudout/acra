@@ -56,6 +56,7 @@ const CATEGORY: Record<AuditAction, SiemCategory> = {
   MCP_PROPOSAL_EXPIRED: 'GOUVERNANCE', // propositions MCP restées sans décision au-delà de leur échéance (cron)
   PLAN_PROGRAMME_UPDATED: 'GOUVERNANCE', // plan d'audit ou de contrôle : création, lignes, soumission, validation, révision
   TACHE_PLANIFIEE_ECHEC: 'CONFIGURATION', TACHE_PLANIFIEE_RELANCEE: 'CONFIGURATION', // tâche planifiée en échec (à surveiller) / relancée par un administrateur
+  RECAP_MES_ACTIONS_ENVOYE: 'DONNEES', // passage du récapitulatif « Mes actions » par e-mail (compteurs seulement, G5b)
   PLAN_ACTION_UPDATED: 'GOUVERNANCE', // plan d'action unifié : création, modification, suppression (details.action)
   STRATEGIE_UPDATED: 'GOUVERNANCE', STRATEGIE_VALIDATED: 'GOUVERNANCE', STRATEGIE_ARCHIVED: 'GOUVERNANCE', // stratégie : création, cadre, rattachements, versions (details.action) / validation / archivage
   CONFORMITE_UPDATED: 'GOUVERNANCE', // suivi de conformité d'organisation : arrêt, reprise d'analyse, traitements d'écart

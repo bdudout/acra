@@ -62,6 +62,10 @@ model User {
   // INDÉPENDAMMENT du mode démo (posé par l'inscription publique). Les comptes
   // provisionnés par un admin ou un IdP restent à false (flux explicite).
   emailVerificationRequired Boolean   @default(false)
+  // G5b : récapitulatif périodique « Mes actions » par e-mail — préférence de la personne (désactivable depuis
+  // son profil) et date du dernier envoi (écriture conditionnée : jamais deux envois concurrents). lib/recap-mes-actions.
+  recapActionsActif         Boolean   @default(true)
+  recapActionsEnvoyeLe      DateTime?
   createdAt                 DateTime  @default(now())
   updatedAt                 DateTime  @updatedAt
 

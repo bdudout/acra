@@ -28,6 +28,7 @@ on:
     - cron: '0 2 * * *'   # quotidien 02:00 — snapshots de conformité (mode AUTO)
     - cron: '0 5 * * *'   # quotidien 05:00 — brouillons de rapports planifiés
     - cron: '0 6 * * *'   # quotidien 06:00 — relances : un e-mail de synthèse par personne
+    - cron: '0 7 * * *'   # quotidien 07:00 — récapitulatif « Mes actions » (envoyé seulement quand il est dû)
     - cron: '0 3 1 * *'   # le 1er du mois 03:00 — instantané mensuel d'appétence (RAS / RAD)
     - cron: '30 3 1 * *'  # le 1er du mois 03:30 — photo des indicateurs du dossier de comité (tendance ↑↓)
     - cron: '0 8 1 * *'   # le 1er du mois 08:00 — tableau de bord mensuel (RSSI, gestionnaires des risques)
@@ -43,6 +44,7 @@ on:
           - alertes-dora
           - rapports-planifies
           - tableau-bord-mensuel
+          - recap-mes-actions
           - appetence-snapshots
           - comite-snapshots
 
@@ -72,6 +74,7 @@ jobs:
             '0 2 * * *')  TASK=conformite-snapshots ;;
             '0 5 * * *')  TASK=rapports-planifies ;;
             '0 6 * * *')  TASK=relances ;;
+            '0 7 * * *')  TASK=recap-mes-actions ;;
             '0 3 1 * *')  TASK=appetence-snapshots ;;
             '30 3 1 * *') TASK=comite-snapshots ;;
             '0 8 1 * *')  TASK=tableau-bord-mensuel ;;

@@ -8,6 +8,7 @@ import { apiErrorMessage } from '@/lib/api-error'
 import { LOCALES, LOCALE_LABELS } from '@/lib/i18n'
 import { useTheme, type ThemeMode } from '@/lib/theme'
 import SelfServiceDeletionPanel from '@/components/SelfServiceDeletionPanel'
+import RecapActionsToggle from '@/components/RecapActionsToggle'
 
 // Validation locale de la politique de mots de passe (miroir de src/lib/password-policy.ts)
 interface PolicyShape {
@@ -54,6 +55,8 @@ export default function ProfilePage() {
   const [profileSuccess, setProfileSuccess] = useState(false)
   const [profileError,   setProfileError]   = useState('')
   const [selfServiceAccountDeletion, setSelfServiceAccountDeletion] = useState(false)
+  // G5b : préférence du récapitulatif « Mes actions » (null tant que le profil n'est pas chargé).
+  const [recapActionsActif, setRecapActionsActif] = useState<boolean | null>(null)
 
   // ── État mot de passe ────────────────────────────────────────────────
   const [currentPassword, setCurrentPassword] = useState('')
@@ -76,6 +79,7 @@ export default function ProfilePage() {
           setEmail(d.user.email || '')
           setPhone(d.user.phone || '')
           setSelfServiceAccountDeletion(d.selfServiceAccountDeletion === true)
+          setRecapActionsActif(d.user.recapActionsActif !== false)
         }
       })
       .catch(() => {})
@@ -225,6 +229,9 @@ export default function ProfilePage() {
             </button>
           </form>
         </div>
+
+        {/* ── Récapitulatif « Mes actions » par e-mail (G5b) ─────────── */}
+        {recapActionsActif !== null && <RecapActionsToggle initial={recapActionsActif} />}
 
         {/* ── Section langue ────────────────────────────────────────── */}
         <div className="card p-6">

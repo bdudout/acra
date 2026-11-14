@@ -36,7 +36,7 @@ describe('resoudreOptionsGolden', () => {
       champsNeutresIncident: ['GRAVITE', 'X', 'GRAVITE', 'STATUT'], qualiteReglementaire: 'AVERTISSEMENT',
       sectionsComite: ['conformite', 'inconnue', 'incidents'], approbationApresValidationGlobale: true,
     })
-    expect(r).toEqual({ champsNeutresIncident: ['STATUT', 'GRAVITE'], qualiteReglementaire: 'AVERTISSEMENT', sectionsComite: ['incidents', 'conformite'], approbationApresValidationGlobale: true, mesActions: { correspondance: 'NOM_OU_EMAIL' } })
+    expect(r).toEqual({ champsNeutresIncident: ['STATUT', 'GRAVITE'], qualiteReglementaire: 'AVERTISSEMENT', sectionsComite: ['incidents', 'conformite'], approbationApresValidationGlobale: true, mesActions: { correspondance: 'NOM_OU_EMAIL' }, recapActions: { actif: true, horizonJours: 14, plafond: 20 } })
     expect(resoudreOptionsGolden({ champsNeutresIncident: [] }).champsNeutresIncident).toEqual([])
   })
 })
@@ -146,5 +146,20 @@ describe('G5a : mesActions.correspondance', () => {
   it('journal : changement de correspondance tracé', () => {
     const apres = { ...OPTIONS_GOLDEN_DEFAUT, mesActions: { correspondance: 'EMAIL_SEUL' as const } }
     expect(avantApresOptionsGolden(OPTIONS_GOLDEN_DEFAUT, apres)).toEqual({ mesActions: { avant: { correspondance: 'NOM_OU_EMAIL' }, apres: { correspondance: 'EMAIL_SEUL' } } })
+  })
+})
+
+describe('G5b : recapActions (récapitulatif « Mes actions »)', () => {
+  it('défaut : actif, horizon 14 j, plafond 20 ; entrée invalide → défaut ; nombres bornés', () => {
+    expect(OPTIONS_GOLDEN_DEFAUT.recapActions).toEqual({ actif: true, horizonJours: 14, plafond: 20 })
+    expect(resoudreOptionsGolden({ recapActions: 'x' }).recapActions).toEqual(OPTIONS_GOLDEN_DEFAUT.recapActions)
+    expect(resoudreOptionsGolden({ recapActions: { actif: false, horizonJours: 365, plafond: 2 } }).recapActions).toEqual({ actif: false, horizonJours: 90, plafond: 5 })
+  })
+  it('réglage ADMIN par le corps du PUT, hérité par les filiales, tracé au journal', () => {
+    expect(optionsGoldenDepuisCorps({ optionsGolden: { recapActions: { actif: false } } }, undefined)).toEqual({ recapActions: { actif: false, horizonJours: 14, plafond: 20 } })
+    const row = (rapportsConfig: unknown) => ({ rapportsConfig } as unknown as RawOrgConfig)
+    expect(resolveOrgConfig([row(null), row({ optionsGolden: { recapActions: { actif: false, horizonJours: 7, plafond: 10 } } })]).optionsGolden.recapActions).toEqual({ actif: false, horizonJours: 7, plafond: 10 })
+    const apres = { ...OPTIONS_GOLDEN_DEFAUT, recapActions: { actif: false, horizonJours: 14, plafond: 20 } }
+    expect(Object.keys(avantApresOptionsGolden(OPTIONS_GOLDEN_DEFAUT, apres) ?? {})).toEqual(['recapActions'])
   })
 })

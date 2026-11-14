@@ -8,7 +8,7 @@
 import { useState } from 'react'
 import { useTranslation } from '@/lib/i18n/context'
 import {
-  GROUPES_CHAMPS_INCIDENT, MODES_QUALITE_REGLEMENTAIRE, SECTIONS_COMITE,
+  GROUPES_CHAMPS_INCIDENT, MODES_QUALITE_REGLEMENTAIRE, SECTIONS_COMITE, lireRecapActions,
   type GroupeChampIncident, type OptionsGolden, type SectionComite,
 } from '@/lib/options-golden'
 import { CORRESPONDANCES_MES_ACTIONS } from '@/lib/mes-actions'
@@ -24,6 +24,8 @@ export default function OptionsGoldenEditor({ initial, disabled = false }: { ini
   const [opts, setOpts] = useState<OptionsGolden>(initial)
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; texte: string } | null>(null)
+  // Saisie en cours des nombres du récapitulatif (G5b) : bornée et enregistrée à la sortie du champ.
+  const [recapSaisie, setRecapSaisie] = useState({ horizonJours: String(initial.recapActions.horizonJours), plafond: String(initial.recapActions.plafond) })
 
   async function enregistrer<K extends keyof OptionsGolden>(cle: K, valeur: OptionsGolden[K]) {
     const prev = opts
@@ -36,6 +38,13 @@ export default function OptionsGoldenEditor({ initial, disabled = false }: { ini
     setSaving(false)
     if (res?.ok) setMsg({ ok: true, texte: l.enregistre })
     else { setOpts(prev); setMsg({ ok: false, texte: l.erreur }) }
+  }
+
+  /** Enregistre le récapitulatif (objet complet, nombres bornés par lib/options-golden). */
+  function enregistrerRecap(modif: Partial<Record<'actif' | 'horizonJours' | 'plafond', unknown>>) {
+    const r = lireRecapActions({ ...opts.recapActions, ...modif }) ?? opts.recapActions
+    setRecapSaisie({ horizonJours: String(r.horizonJours), plafond: String(r.plafond) })
+    if (JSON.stringify(r) !== JSON.stringify(opts.recapActions)) void enregistrer('recapActions', r)
   }
 
   const verrou = disabled || saving
@@ -109,6 +118,27 @@ export default function OptionsGoldenEditor({ initial, disabled = false }: { ini
             ))}
           </div>
           <p className="text-xs text-gray-500 mt-1">{l.mesActionsAide}</p>
+        </fieldset>
+
+        <fieldset>
+          <legend className="block text-sm font-medium text-gray-700 mb-1">{l.recapLabel}</legend>
+          <label className="text-sm text-gray-700 flex items-start gap-2">
+            <input type="checkbox" className="mt-1" checked={opts.recapActions.actif} disabled={verrou}
+              onChange={e => enregistrerRecap({ actif: e.target.checked })} />
+            <span>{l.recapActif}</span>
+          </label>
+          <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {(['horizonJours', 'plafond'] as const).map(cle => (
+              <label key={cle} className="text-sm text-gray-700 flex flex-col gap-1">
+                {cle === 'horizonJours' ? l.recapHorizon : l.recapPlafond}
+                <input type="number" className="input w-28" min={cle === 'horizonJours' ? 1 : 5} max={cle === 'horizonJours' ? 90 : 100}
+                  value={recapSaisie[cle]} disabled={verrou || !opts.recapActions.actif}
+                  onChange={e => setRecapSaisie({ ...recapSaisie, [cle]: e.target.value })}
+                  onBlur={e => enregistrerRecap({ [cle]: e.target.value === '' ? undefined : Number(e.target.value) })} />
+              </label>
+            ))}
+          </div>
+          <p className="text-xs text-gray-500 mt-1">{l.recapAide}</p>
         </fieldset>
 
         {msg && (msg.ok

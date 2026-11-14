@@ -6,6 +6,8 @@ import { NextRequest } from 'next/server'
 const ROUTES = {
   'relances': () => import('@/app/api/cron/relances/route'),
   'tableau-bord-mensuel': () => import('@/app/api/cron/tableau-bord-mensuel/route'),
+  // Récapitulatif périodique « Mes actions » par e-mail (G5b), fréquence du catalogue (hebdomadaire par défaut).
+  'recap-mes-actions': () => import('@/app/api/cron/recap-mes-actions/route'),
   'alertes-dora': () => import('@/app/api/cron/alertes-dora/route'),
   'appetence-snapshots': () => import('@/app/api/cron/appetence-snapshots/route'),
   'comite-snapshots': () => import('@/app/api/cron/comite-snapshots/route'),
