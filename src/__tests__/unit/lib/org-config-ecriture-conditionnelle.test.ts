@@ -2,9 +2,9 @@
 // entre la lecture et l'écriture est détectée (null → 409 côté route) au lieu d'être écrasée.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const m = vi.hoisted(() => ({ updateMany: vi.fn(), findUnique: vi.fn(), upsert: vi.fn() }))
+const m = vi.hoisted(() => ({ updateMany: vi.fn(), findUnique: vi.fn(), upsert: vi.fn(), create: vi.fn() }))
 vi.mock('@/lib/prisma', () => ({ prisma: {
-  organizationConfig: { updateMany: m.updateMany, findUnique: m.findUnique, upsert: m.upsert, findMany: vi.fn(async () => []) },
+  organizationConfig: { updateMany: m.updateMany, findUnique: m.findUnique, upsert: m.upsert, create: m.create, findMany: vi.fn(async () => []) },
   organization: { findUnique: vi.fn(async () => ({ path: '/o1/' })) },
   configuration: { findUnique: vi.fn(async () => null) },
 } }))
@@ -25,10 +25,20 @@ describe('upsertOrgConfigSiInchange', () => {
     expect(await upsertOrgConfigSiInchange('o1', { rapportsConfig: {} }, LU)).toBeNull()
     expect(m.upsert).not.toHaveBeenCalled()
   })
-  it('aucune ligne lue (version null) : création habituelle', async () => {
-    m.findUnique.mockResolvedValue(null)
-    m.upsert.mockResolvedValue({ id: 'o1' })
+  it('aucune ligne lue (version null) : création SEULE (jamais de mise à jour d\'une ligne apparue entre-temps)', async () => {
+    m.create.mockResolvedValue({ id: 'o1' })
     expect(await upsertOrgConfigSiInchange('o1', { rapportsConfig: {} }, null)).toEqual({ id: 'o1' })
+    expect(m.create).toHaveBeenCalledWith({ data: expect.objectContaining({ id: 'o1', rapportsConfig: {} }) })
+    expect(m.upsert).not.toHaveBeenCalled()
     expect(m.updateMany).not.toHaveBeenCalled()
+  })
+  it('création concurrente (P2002 : ligne créée par une autre requête) → null (409), rien n\'est écrasé', async () => {
+    m.create.mockRejectedValue(Object.assign(new Error('unique'), { code: 'P2002' }))
+    expect(await upsertOrgConfigSiInchange('o1', { rapportsConfig: { a: 1 } }, null)).toBeNull()
+    expect(m.upsert).not.toHaveBeenCalled()
+  })
+  it('autre erreur de création → propagée', async () => {
+    m.create.mockRejectedValue(Object.assign(new Error('db'), { code: 'P1001' }))
+    await expect(upsertOrgConfigSiInchange('o1', { rapportsConfig: {} }, null)).rejects.toThrow('db')
   })
 })

@@ -2254,6 +2254,7 @@ model AuditLog {
   @@index([userId])
   @@index([organizationId])
   @@index([createdAt])
+  @@index([organizationId, action, targetType, targetId])
 }
 
 // ─── Configuration organisation (singleton global) ──────────────────────────

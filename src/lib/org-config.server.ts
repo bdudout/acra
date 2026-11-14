@@ -134,7 +134,17 @@ export async function upsertOrgConfig(orgId: string, data: Record<string, unknow
  * (`luUpdatedAt` null), création habituelle par upsertOrgConfig.
  */
 export async function upsertOrgConfigSiInchange(orgId: string, data: Record<string, unknown>, luUpdatedAt: Date | null) {
-  if (!luUpdatedAt) return upsertOrgConfig(orgId, data)
+  if (!luUpdatedAt) {
+    // Aucune ligne lue : création SEULE. Si une autre requête l'a créée entre la lecture et l'écriture (P2002), on ne
+    // l'écrase pas (un JSON recalculé depuis les défauts effacerait son réglage) → null, la route répond 409.
+    const herite = valeursACopierALaCreation(await getOrgConfigSansPolitique(orgId))
+    try {
+      return await prisma.organizationConfig.create({ data: { id: orgId, ...herite, ...data } as never })
+    } catch (e) {
+      if ((e as { code?: string } | null)?.code === 'P2002') return null
+      throw e
+    }
+  }
   const n = await prisma.organizationConfig.updateMany({ where: { id: orgId, updatedAt: luUpdatedAt }, data })
   if (n.count === 0) return null
   return prisma.organizationConfig.findUnique({ where: { id: orgId } })
