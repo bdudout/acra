@@ -1,0 +1,113 @@
+import { describe, expect, it } from 'vitest'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+import { CATALOGUE, AXES, FREQUENCES, catalogueParAxe, sanitizeFrequences, frequenceEffective, prochaineEcheance } from '@/lib/rapport-catalogue'
+import { RAPPORT_CODES } from '@/lib/rapport-model'
+import { sanitizeRapportsConfig } from '@/lib/rapport-masquage'
+import { fr } from '@/lib/i18n/fr'
+import { en } from '@/lib/i18n/en'
+import { de } from '@/lib/i18n/de'
+import { es } from '@/lib/i18n/es'
+import { it as itLang } from '@/lib/i18n/it'
+
+const tous = { rapportsGrcActive: true, incidentsActive: true, registreRisquesActive: true, controlePermanentActive: true, auditInterneActive: true, kriActive: true, reglementaireActive: true, profilsOperationnelsActive: true }
+
+describe('registre du catalogue de rapports', () => {
+  it('codes uniques, fréquences et axes valides', () => {
+    const codes = CATALOGUE.map(e => e.code)
+    expect(new Set(codes).size).toBe(codes.length)
+    for (const e of CATALOGUE) {
+      expect(AXES).toContain(e.axe)
+      expect(FREQUENCES).toContain(e.frequenceDefaut)
+      expect(e.formats.length).toBeGreaterThan(0)
+      expect(e.destinataires.length).toBeGreaterThan(0)
+    }
+  })
+  it('contient les R-* avec editionCode et « Mes actions » hebdomadaire', () => {
+    for (const c of RAPPORT_CODES) expect(CATALOGUE.find(e => e.editionCode === c)).toBeTruthy()
+    const m = CATALOGUE.find(e => e.code === 'MES-ACTIONS')!
+    expect(m).toMatchObject({ axe: 'OPERATIONNEL', frequenceDefaut: 'HEBDOMADAIRE', route: '/plans-actions', nature: 'RAPPORT' })
+  })
+  it('fréquences par défaut du §6.3', () => {
+    const f = (c: string) => CATALOGUE.find(e => e.code === c)!.frequenceDefaut
+    expect(f('APPETENCE-EXPORT')).toBe('MENSUEL')
+    expect(f('APPETIT-RAS')).toBe('MENSUEL')
+    expect(f('COMITE-PACK')).toBe('TRIMESTRIEL')
+    expect(f('REGISTRE-TIC')).toBe('ANNUEL')
+    expect(f('CONTROLE-INTERNE-ANNUEL')).toBe('ANNUEL')
+    expect(f('DECLARATION-INCIDENT')).toBe('EVENEMENT')
+    expect(f('TESTS-RESILIENCE-RAPPORT')).toBe('PROGRAMME')
+    expect(f('EXP-AUDIT-LOG')).toBe('A_LA_DEMANDE')
+    expect(f('EXP-ORG')).toBe('A_LA_DEMANDE')
+    expect(f('EXP-ANALYSE')).toBe('A_LA_DEMANDE')
+  })
+  it('chaque route pointe vers un route.ts existant (ou une page)', () => {
+    for (const e of CATALOGUE.filter(x => x.route.startsWith('/api/'))) {
+      const p = join(process.cwd(), 'src/app', e.route.replace(/\[[^\]]+\]/g, m => m), 'route.ts')
+      expect(existsSync(p), e.route).toBe(true)
+    }
+  })
+  it('le réglementaire cite une référence', () => {
+    for (const c of ['REGISTRE-TIC', 'DECLARATION-INCIDENT', 'SOA']) expect(CATALOGUE.find(e => e.code === c)!.reference).toBeTruthy()
+  })
+  it('libellés i18n dans les 5 langues pour codes, axes, fréquences, destinataires', () => {
+    for (const t of [fr, en, de, es, itLang]) {
+      const rc = t.rapportCatalogue as unknown as Record<string, Record<string, string>>
+      for (const e of CATALOGUE) {
+        expect(rc.libelles[e.code], e.code).toBeTruthy()
+        for (const d of e.destinataires) expect(rc.destinataires[d], d).toBeTruthy()
+      }
+      for (const a of AXES) expect(rc.axes[a]).toBeTruthy()
+      for (const f of FREQUENCES) expect(rc.frequences[f]).toBeTruthy()
+    }
+  })
+})
+
+describe('catalogueParAxe', () => {
+  it('groupe par axe, ordre stable, tous modules actifs', () => {
+    const g = catalogueParAxe(tous)
+    expect(Object.keys(g)).toEqual([...AXES])
+    expect(g.OPERATIONNEL.some(e => e.code === 'MES-ACTIONS')).toBe(true)
+    expect(Object.values(g).flat().length).toBe(CATALOGUE.length)
+  })
+  it('filtre par module actif', () => {
+    const g = catalogueParAxe({ rapportsGrcActive: true })
+    const codes = Object.values(g).flat().map(e => e.code)
+    expect(codes).not.toContain('EXP-INCIDENTS')
+    expect(codes).not.toContain('R-INC-1')
+    expect(codes).toContain('MES-ACTIONS')
+    expect(catalogueParAxe({}).STRATEGIQUE.some(e => e.editionCode)).toBe(false)
+  })
+})
+
+describe('fréquences', () => {
+  it('sanitizeFrequences ignore codes et valeurs inconnus', () => {
+    expect(sanitizeFrequences({ 'COMITE-PACK': 'MENSUEL', INCONNU: 'MENSUEL', 'REGISTRE-TIC': 'JAMAIS' })).toEqual({ 'COMITE-PACK': 'MENSUEL' })
+    expect(sanitizeFrequences(null)).toEqual({})
+    expect(sanitizeFrequences([1])).toEqual({})
+  })
+  it('frequenceEffective : org > défaut', () => {
+    expect(frequenceEffective('COMITE-PACK', {})).toBe('TRIMESTRIEL')
+    expect(frequenceEffective('COMITE-PACK', { 'COMITE-PACK': 'ANNUEL' })).toBe('ANNUEL')
+    expect(frequenceEffective('INCONNU', {})).toBeNull()
+  })
+  it('prochaineEcheance', () => {
+    const now = new Date('2026-11-14T10:00:00Z')
+    expect(prochaineEcheance('MENSUEL', null, now)).toEqual(now)
+    expect(prochaineEcheance('EVENEMENT', null, now)).toBeNull()
+    expect(prochaineEcheance('PROGRAMME', new Date('2026-01-01'), now)).toBeNull()
+    expect(prochaineEcheance('A_LA_DEMANDE', null, now)).toBeNull()
+    expect(prochaineEcheance('HEBDOMADAIRE', new Date('2026-11-10T00:00:00Z'), now)?.toISOString()).toBe('2026-11-17T00:00:00.000Z')
+    expect(prochaineEcheance('MENSUEL', new Date('2026-01-31T00:00:00Z'), now)?.toISOString()).toBe('2026-02-28T00:00:00.000Z')
+    expect(prochaineEcheance('TRIMESTRIEL', new Date('2026-08-15T00:00:00Z'), now)?.toISOString()).toBe('2026-11-15T00:00:00.000Z')
+    expect(prochaineEcheance('ANNUEL', new Date('2025-11-14T00:00:00Z'), now)?.toISOString()).toBe('2026-11-14T00:00:00.000Z')
+  })
+})
+
+describe('RapportsConfig.frequences', () => {
+  it('est assaini et conservé', () => {
+    const c = sanitizeRapportsConfig({ frequences: { 'COMITE-PACK': 'ANNUEL', X: 'MENSUEL' } })
+    expect(c.frequences).toEqual({ 'COMITE-PACK': 'ANNUEL' })
+    expect(sanitizeRapportsConfig({}).frequences).toEqual({})
+  })
+})

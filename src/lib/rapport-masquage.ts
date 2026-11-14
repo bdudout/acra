@@ -7,6 +7,7 @@
  */
 
 import { RAPPORT_CODES, periodePreset, type Bloc, type Periode, type RapportCode, type RapportContenu } from './rapport-model'
+import { sanitizeFrequences, type FrequenceRapport } from './rapport-catalogue'
 
 /** Colonnes (suffixe de `rapports.cols.*`) contenant des noms de personnes ou d'objets internes. */
 export const COLONNES_IDENTIFIANTES = ['incident', 'controle', 'responsable', 'mission', 'constat', 'univers', 'entite'] as const
@@ -65,7 +66,8 @@ export function appliquerGabarit(c: RapportContenu, g: GabaritRapport | undefine
 
 export const FREQUENCES_PLANIFICATION = ['MENSUEL', 'TRIMESTRIEL'] as const
 export interface Planification { code: RapportCode; frequence: (typeof FREQUENCES_PLANIFICATION)[number] }
-export interface RapportsConfig { gabarits: GabaritsRapports; planifies: Planification[] }
+// `frequences` : fréquence par défaut du catalogue (rapport-catalogue.ts) surchargée par l'ADMIN de l'organisation.
+export interface RapportsConfig { gabarits: GabaritsRapports; planifies: Planification[]; frequences: Record<string, FrequenceRapport> }
 
 export function sanitizeRapportsConfig(input: unknown): RapportsConfig {
   const o = input && typeof input === 'object' ? (input as Record<string, unknown>) : {}
@@ -79,7 +81,14 @@ export function sanitizeRapportsConfig(input: unknown): RapportsConfig {
       planifies.push({ code: code as RapportCode, frequence: frequence as Planification['frequence'] })
     }
   }
-  return { gabarits: sanitizeGabarits(o.gabarits), planifies }
+  return { gabarits: sanitizeGabarits(o.gabarits), planifies, frequences: sanitizeFrequences(o.frequences) }
+}
+
+/** Corps de PUT : si `frequences` est absent (ancien client), les fréquences déjà enregistrées sont conservées. */
+export function fusionnerRapportsConfig(body: unknown, existant: unknown): RapportsConfig {
+  const next = sanitizeRapportsConfig(body)
+  const aFrequences = !!body && typeof body === 'object' && 'frequences' in (body as Record<string, unknown>)
+  return aFrequences ? next : { ...next, frequences: sanitizeRapportsConfig(existant).frequences }
 }
 
 /**
