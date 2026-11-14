@@ -48,6 +48,15 @@ moins autant qu'il ajoute (routes, outils, écrans).
 | D14e | Journal des arrêtés bloqués | Une seule entrée au moment du blocage (pas une par jour). |
 | D14f | Approbation d'une analyse | Option « bloquer l'approbation tant que la validation globale RM/RSSI n'est pas faite », **désactivée par défaut**. |
 | D14g | Signalement inter-organisations | Laissé en l'état (le signaleur d'une autre org ne voit pas la demande) ; à revoir avec le multi-org. |
+| D15 | Arbitrages du 2026-11-14 (questionnaire) | Toutes les valeurs ci-dessous sont des **défauts réglables par l'ADMIN** (D14) : |
+| D15a | Revue périodique (G6) | **Désactivée par défaut**. Domaines du 1er lot : registre des risques (résiduelle), tiers et usages TIC, registre d'informations TIC, fonctions critiques ou importantes. Fréquences : risques et tiers 12 mois, registre TIC avant chaque arrêté annuel, fonctions critiques 12 mois. Sources à fiabilité variable : saisie libre, import de fichier, MCP accepté, déclaratif. Revue prioritaire dès **2 signalements en 12 mois** (seuil réglable). Plafond **10 données / personne / semaine** (réglable). Échéance dépassée : la donnée reste validée, marquée « revue en retard », relance. Relais si le propriétaire est parti : dernier valideur, puis ADMIN. |
+| D15b | Sources de confiance | L'ADMIN peut déclarer qu'une **typologie de donnée arrivant par un canal** (MCP, API, import) est réputée fiable : elle sort de la revue périodique. |
+| D15c | Objets sans propriétaire actif | Panneau ADMIN listant les données dont le propriétaire a quitté l'org, avec réattribution en masse. |
+| D15d | Incidents non clos | Pas une revue de fiabilité : **alerte d'ancienneté** (défaut 12 mois, réglable) vers le responsable (« Mes actions ») et le pilotage. |
+| D15e | Preuve attendue | Sur les actions des plans d'action (`PlanAction`) ; un type (document, capture, attestation, rapport, autre) + texte libre. Clôture sans preuve jointe : **avertissement** par défaut, option « bloquant » par org. |
+| D15f | Questionnaires (G7) | Priorité : clients financiers soumis à DORA (tiers TIC) et due diligence grands comptes. Correspondance : identifiant de référentiel, sinon plein texte local (aucune IA externe). Validation avant envoi : **option par org**, défaut statut « validé » simple. Bibliothèque au niveau de l'org avec héritage du groupe. Gabarits publics : seulement à licence claire, sans complexité. |
+| D15g | Suite | Ordre : G6 → G7 → convergence des imports → arrêtés restants (en premier : déclaration d'incident majeur DORA). Anciennes routes d'import gardées en alias une version. « Mes actions » multi-org après G6. |
+| D15h | Dimanche et publication | jsdom majeur dans la PR Dependabot groupée si les tests passent. **Pas de publication** après la fusion : tests plus complets, README et démo d'abord. Tests planifiés quotidiens **laissés en pause**. Demande « 5 pistes » du 06/11 : lecture + proposition de tri. |
 
 ## 3. Existant utile (à réutiliser, pas à doubler)
 
