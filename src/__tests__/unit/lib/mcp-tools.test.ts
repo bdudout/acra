@@ -69,8 +69,8 @@ describe('buildMcpTools — annotations pour les clients MCP', () => {
     for (const t of tools) {
       expect(t.title, t.name).toBeTruthy()
       expect(t.annotations?.openWorldHint, t.name).toBe(false)
-      if (/^(read_|recommend_)|_preview$/.test(t.name)) expect(t.annotations?.readOnlyHint, t.name).toBe(true)
-      if (t.name.startsWith('propose_')) expect(t.annotations, t.name).toMatchObject({ readOnlyHint: false, destructiveHint: false })
+      if (/^(read_|list_|get_|recommend_|export_)|_preview$/.test(t.name)) expect(t.annotations?.readOnlyHint, t.name).toBe(true)
+      if (t.name.startsWith('propose_') || t.name === 'import_submit') expect(t.annotations, t.name).toMatchObject({ readOnlyHint: false, destructiveHint: false })
     }
   })
 })

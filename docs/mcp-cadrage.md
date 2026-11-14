@@ -58,6 +58,33 @@ traçabilité.
 
 ## 5. Périmètre initial — outils MCP
 
+> **Grammaire unique (lot G5, 2026-11)** — spec `docs/specs/puits-donnees-golden-reporting.md` §7. Les outils sont
+> exposés sous sept verbes : `list_<domaine>` (liste, enveloppe commune), `get_<objet>`, `import_preview`,
+> `import_submit` (lot → tampon), `propose_<objet>` (→ tampon), `export_report` (édition arrêtée d'un rapport du
+> catalogue, lecture seule, `auditLog EXPORT`), `recommend_<sujet>`. Table ancien → canonique : `lib/mcp/grammaire.ts`
+> (`CORRESPONDANCE`) ; les anciens noms ci-dessous restent des **alias dépréciés** pendant une version (même handler,
+> réponse d'origine non enveloppée). Registre des domaines (descriptions list_/get_) : `lib/mcp/domaines.ts` ;
+> enveloppe `{ data, page, taille, total, asOf, qualite, source }` : `lib/mcp/enveloppe.ts`.
+>
+> | Ancien | Canonique | Ancien | Canonique |
+> |---|---|---|---|
+> | `read_referentiels` | `list_referentiels` | `read_incidents` | `list_incidents` |
+> | `read_taxonomie` | `get_taxonomie` | `read_tic_register` | `list_registre_tic` |
+> | `read_sector_examples` | `list_exemples_secteur` | `read_resilience` | `list_resilience` |
+> | `read_risk_posture` | `get_posture_risque` | `read_strategies` | `list_strategies` |
+> | `read_analyses` | `list_analyses` | `read_strategie` | `get_strategie` |
+> | `read_projet` | `get_projet` | `read_notification_regimes` | `list_regimes_notification` |
+> | `read_plans_actions` | `list_plans_actions` | `read_incident_types` | `list_incidents_types` |
+> | `read_risk_register` | `list_risques` | `read_dora_fields` | `list_champs_dora` |
+> | `read_conformite` | `list_conformite` | `read_catalogue` | `list_catalogue` |
+> | `read_controles` | `list_controles` | `read_resilience_tests` | `list_tests_resilience` |
+> | `read_audits` | `list_audits` | `analyse_import_preview` | `import_preview` |
+> | `propose_risk` | `propose_risque` | `propose_analysis_import` | `import_submit` |
+> | `propose_measure` | `propose_mesure` | — | `export_report` (nouveau) |
+>
+> Inchangés : `propose_plan_action`, `propose_conformite`, `propose_projet360`, `propose_nouvelle_analyse`,
+> `propose_pssi`, `recommend_risks_scenarios`, `recommend_control_plan`.
+
 > Convention : outils **`read_*`** (lecture, contexte) et **`propose_*`** (écriture
 > = proposition validée). Entrées typées (JSON Schema), sorties déterministes,
 > erreurs sans fuite de données.

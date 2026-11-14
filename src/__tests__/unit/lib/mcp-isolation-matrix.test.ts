@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { buildMcpTools } from '@/lib/mcp/tools.server'
+import { ancienNom, nomCanonique } from '@/lib/mcp/grammaire'
 
 type Kind = 'LECTURE_ORG' | 'LECTURE_METHODE' | 'PROPOSITION_ANCREE' | 'PROPOSITION_ORGANISATION'
 const MATRICE: Record<string, { kind: Kind; preuve: string }> = {
@@ -39,16 +40,21 @@ const MATRICE: Record<string, { kind: Kind; preuve: string }> = {
   propose_conformite: { kind: 'PROPOSITION_ANCREE', preuve: 'mcp-tools-propose.test.ts' },
   propose_analysis_import: { kind: 'PROPOSITION_ANCREE', preuve: 'mcp-tools-propose.test.ts' },
   analyse_import_preview: { kind: 'LECTURE_METHODE', preuve: 'mcp-tools-propose.test.ts' },
+  export_report: { kind: 'LECTURE_ORG', preuve: 'mcp-export-report.test.ts' },
 }
+// Grammaire G5 : chaque outil est exposé sous son nom canonique ET (s'il a changé) sous son ancien nom, alias déprécié
+// au même handler ; la matrice reste tenue par l'ancien nom.
+const entree = (nom: string) => MATRICE[nom] ?? MATRICE[ancienNom(nom) ?? '']
+const ATTENDUS = [...new Set(Object.keys(MATRICE).flatMap(n => [n, nomCanonique(n)]))].sort()
 
 describe('matrice d’isolation MCP', () => {
   it('chaque outil exposé est déclaré (et aucun outil déclaré n’a disparu), avec un fichier de preuve existant', () => {
-    expect(buildMcpTools().map(t => t.name).sort()).toEqual(Object.keys(MATRICE).sort())
+    expect(buildMcpTools().map(t => t.name).sort()).toEqual(ATTENDUS)
     for (const [name, m] of Object.entries(MATRICE)) expect(existsSync(join(process.cwd(), 'src/__tests__/unit/lib', m.preuve)), `${name} → ${m.preuve}`).toBe(true)
   })
   it('un outil de proposition exige une ancre ; une lecture d’organisation ne prend jamais d’organizationId en argument', () => {
     for (const t of buildMcpTools()) {
-      const kind = MATRICE[t.name].kind
+      const kind = entree(t.name).kind
       const props = Object.keys((t.inputSchema as { properties?: Record<string, unknown> }).properties ?? {})
       expect(props, `${t.name} ne doit pas accepter organizationId`).not.toContain('organizationId')
       if (kind === 'PROPOSITION_ANCREE') expect(props.some(p => /analyseId|targetId|targetType/.test(p)), t.name).toBe(true)

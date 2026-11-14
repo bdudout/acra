@@ -44,7 +44,7 @@ import { guardArgs } from './tools-knowledge.server'
 import type { McpContext } from './tools.server'
 
 type OrgCfg = Awaited<ReturnType<typeof getOrgConfig>>
-type Module = 'registreRisquesActive' | 'incidentsActive' | 'controlePermanentActive' | 'auditInterneActive' | 'conformiteActive' | 'reglementaireActive' | 'strategieActive'
+type Module = 'registreRisquesActive' | 'incidentsActive' | 'controlePermanentActive' | 'auditInterneActive' | 'conformiteActive' | 'reglementaireActive' | 'strategieActive' | 'rapportsGrcActive'
 
 const TAILLE_MAX = 100
 const erreur = (texte: string): McpToolResult => ({ content: [{ type: 'text', text: texte }], isError: true })

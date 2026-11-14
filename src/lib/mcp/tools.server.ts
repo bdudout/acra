@@ -1,9 +1,11 @@
 // ─── Outils MCP — implémentations serveur (org-scopées) ──────────────────────
 // Handlers des outils MCP. Chaque outil est STRICTEMENT borné à l'organisation de
 // la clé d'API (`ctx.organizationId`) — mêmes gardes que l'API v1 / les routes
-// org-scopées (cf. docs/ARCHITECTURE.md §5, tests IDOR). Convention : `read_*`
-// (lecture, contexte) ; les `propose_*` (écritures validées) viendront en phases
-// ultérieures (cf. docs/mcp-cadrage.md §10).
+// org-scopées (cf. docs/ARCHITECTURE.md §5, tests IDOR). Noms : grammaire unique
+// (lot G5, `grammaire.ts`) — list_*, get_*, import_preview, import_submit, propose_*,
+// export_report, recommend_* ; les anciens noms (read_*…) restent des alias dépréciés
+// pendant une version. Descriptions list_/get_ générées par le registre `domaines.ts` ;
+// réponses list_* dans l'enveloppe commune (`enveloppe.ts`).
 
 import { buildProjetTools } from './tools-projet.server'
 import { prisma } from '@/lib/prisma'
@@ -14,6 +16,10 @@ import { recommendRisksScenariosTool, recommendControlPlanTool } from './tools-r
 import { buildKnowledgeTools } from './tools-knowledge.server'
 import { buildDomaineTools } from './tools-domaines.server'
 import { buildStrategieTools } from './tools-strategie.server'
+import { exportReportTool } from './tools-export.server'
+import { aliasDeprecies, nomCanonique, remplacerAnciensNoms } from './grammaire'
+import { descriptionOutil, domaineDe } from './domaines'
+import { avecEnveloppe } from './enveloppe.server'
 
 /** Contexte serveur injecté aux outils : périmètre organisationnel + clé d'API émettrice. */
 export interface McpContext { organizationId: string; keyId: string }
@@ -79,12 +85,31 @@ export const readReferentielsTool: McpTool<McpContext> = {
 }
 
 /**
- * Registre des outils MCP exposés. Phase 1 : `read_referentiels`. Phase 2
- * (contexte) : `read_taxonomie`, `read_sector_examples`, `read_risk_posture`
- * (cf. `tools-context.server.ts`). Lot S5a : lectures des domaines GRC (`tools-domaines.server.ts`).
+ * Outils sous leur nom d'origine (avant la grammaire G5) : contexte, projets, domaines GRC (S5a), stratégie,
+ * recommandations, connaissance et propositions.
+ */
+function outilsDOrigine(): McpTool<McpContext>[] {
+  return [readReferentielsTool, ...buildContextTools(), ...buildProjetTools(), ...buildDomaineTools(), ...buildStrategieTools(), recommendRisksScenariosTool, recommendControlPlanTool, ...buildKnowledgeTools(), ...buildProposeTools()]
+}
+
+/** Nom canonique ; description list_/get_ issue du registre ; réponse list_* enveloppée. */
+function canoniser(t: McpTool<McpContext>): McpTool<McpContext> {
+  const name = nomCanonique(t.name)
+  const dom = domaineDe(name)
+  return {
+    ...t, name,
+    description: dom ? descriptionOutil(dom) : remplacerAnciensNoms(t.description),
+    handler: name.startsWith('list_') ? avecEnveloppe(t, dom ?? null) : t.handler,
+  }
+}
+
+/**
+ * Registre des outils MCP exposés : noms canoniques + `export_report`, puis les anciens noms en alias dépréciés (même
+ * handler, réponse d'origine non enveloppée, pour ne pas casser les clients existants).
  */
 export function buildMcpTools(): McpTool<McpContext>[] {
-  return [readReferentielsTool, ...buildContextTools(), ...buildProjetTools(), ...buildDomaineTools(), ...buildStrategieTools(), recommendRisksScenariosTool, recommendControlPlanTool, ...buildKnowledgeTools(), ...buildProposeTools()].map(annoter)
+  const origine = outilsDOrigine()
+  return [...origine.map(canoniser), exportReportTool, ...aliasDeprecies(origine)].map(annoter)
 }
 
 /** Titres lisibles affichés par les clients MCP (Claude, Codex, Mistral Vibe…). */
@@ -99,6 +124,16 @@ const TITRES: Record<string, string> = {
   read_tic_register: 'Registre d’informations TIC (DORA)', read_resilience: 'Résilience opérationnelle',
   read_strategies: 'Stratégies cyber / IT / résilience', read_strategie: 'Cadre d’une stratégie',
   analyse_import_preview: 'Aperçu d’import d’analyse', propose_analysis_import: 'Proposer l’import d’une analyse',
+  // Noms canoniques (grammaire G5)
+  list_referentiels: 'Référentiels et exigences', get_taxonomie: 'Taxonomie des risques', list_exemples_secteur: 'Exemples par secteur et architecture',
+  get_posture_risque: 'Posture de risque', list_analyses: 'Analyses et projets', get_projet: 'Contexte d’un projet 360',
+  list_regimes_notification: 'Régimes de déclaration', list_incidents_types: 'Incidents types', list_champs_dora: 'Champs de déclaration DORA',
+  list_catalogue: 'Catalogue sectoriel', list_tests_resilience: 'Tests de résilience', propose_risque: 'Proposer un risque', propose_mesure: 'Proposer une mesure',
+  list_plans_actions: 'Plans d’action', list_risques: 'Registre des risques', list_conformite: 'Conformité et écarts',
+  list_controles: 'Contrôle permanent', list_audits: 'Missions et constats d’audit', list_incidents: 'Registre des incidents',
+  list_registre_tic: 'Registre d’informations TIC (DORA)', list_resilience: 'Résilience opérationnelle',
+  list_strategies: 'Stratégies cyber / IT / résilience', get_strategie: 'Cadre d’une stratégie',
+  import_preview: 'Aperçu d’import (lot)', import_submit: 'Déposer un import dans la file d’entrée', export_report: 'Édition arrêtée d’un rapport',
 }
 
 /**
@@ -107,9 +142,10 @@ const TITRES: Record<string, string> = {
  * n'accède au monde extérieur.
  */
 function annoter(t: McpTool<McpContext>): McpTool<McpContext> {
-  const lecture = /^(read_|recommend_)|_preview$/.test(t.name)
+  const lecture = /^(read_|list_|get_|recommend_|export_)|_preview$/.test(t.name)
+  const titre = TITRES[t.name] ?? t.name
   return {
-    ...t, title: t.title ?? TITRES[t.name] ?? t.name,
+    ...t, title: t.title ?? (t.description.startsWith('[Déprécié') ? `${titre} (déprécié)` : titre),
     annotations: { ...(lecture ? { readOnlyHint: true } : { readOnlyHint: false, destructiveHint: false, idempotentHint: false }), openWorldHint: false, ...t.annotations },
   }
 }
