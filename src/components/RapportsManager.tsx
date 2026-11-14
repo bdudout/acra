@@ -14,6 +14,8 @@ import { apiErrorMessage } from '@/lib/api-error'
 import ModuleGuide from '@/components/ModuleGuide'
 import RapportsGabaritsEditor from '@/components/RapportsGabaritsEditor'
 import { PERIODE_PRESETS, periodePreset } from '@/lib/rapport-model'
+import type { ObjetBloquantLien } from '@/lib/rapport-arretes'
+import RapportBloquants from '@/components/RapportBloquants'
 
 interface EditionRow { id: string; code: string; statut: string; periodeDebut: string; periodeFin: string; createdAt: string }
 const inp = 'px-2 py-1.5 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
@@ -44,6 +46,7 @@ export default function RapportsManager() {
   const [langue, setLangue] = useState<string>(locale)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [bloquants, setBloquants] = useState<ObjetBloquantLien[]>([])
   const catalogue = { ...r.catalogue, ...r.catalogueCtl, ...r.catalogueAud } as Record<string, { titre: string; desc: string }>
   const presets = r.presets as Record<string, string>
 
@@ -56,11 +59,11 @@ export default function RapportsManager() {
 
   async function generer() {
     const periode = preset === 'PERSO' ? { debut, fin } : periodePreset(preset as (typeof PERIODE_PRESETS)[number], new Date())
-    setBusy(true); setError(null)
+    setBusy(true); setError(null); setBloquants([])
     const res = await fetch('/api/rapports', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, periode, langue }) }).catch(() => null)
     const d = await res?.json().catch(() => ({}))
     setBusy(false)
-    if (!res || !res.ok || !d?.id) { setError((r.errors as Record<string, string>)[d?.error] ?? apiErrorMessage(d?.error, t, String(res?.status ?? '—'))); return }
+    if (!res || !res.ok || !d?.id) { setError((r.errors as Record<string, string>)[d?.error] ?? apiErrorMessage(d?.error, t, String(res?.status ?? '—'))); setBloquants(Array.isArray(d?.bloquants) ? d.bloquants : []); return }
     router.push(`/rapports/${d.id}`)
   }
 
@@ -103,6 +106,7 @@ export default function RapportsManager() {
             <button type="button" onClick={() => setOpen(false)} className="text-sm text-gray-500 hover:underline">{r.cancel}</button>
             {error && <span role="alert" className="text-xs text-red-700">{error}</span>}
           </div>
+          <RapportBloquants bloquants={bloquants} />
         </section>
       )}
       {livrableDora && (

@@ -5,9 +5,15 @@ import { Prisma } from '@prisma/client'
 import { prisma } from './prisma'
 import { getOrgConfig } from './org-config.server'
 import { gatherGrcConsolide } from './grc-consolide.server'
-import { buildComitePack, COMITE_TYPES, valeursPack } from './comite-pack'
+import { buildComitePack, COMITE_TYPES, valeursPack, type ComitePack, type ComiteType } from './comite-pack'
 
 const periodeDe = (d: Date) => d.toISOString().slice(0, 7)
+
+/** Dossier de comité de l'organisation (sans tendance) : partagé par l'export PDF et l'édition arrêtée R-COM. */
+export async function chargerPackComite(orgId: string, cfg: Parameters<typeof gatherGrcConsolide>[1], type: ComiteType, now: Date = new Date()): Promise<ComitePack> {
+  const { consolide, modules } = await gatherGrcConsolide(orgId, cfg, now)
+  return buildComitePack(type, consolide, modules)
+}
 
 /** Prend la photo du mois si elle n'existe pas ; null si le module est inactif ou la photo déjà prise. */
 export async function capturerPhotoComite(orgId: string, now: Date = new Date()): Promise<{ cree: true } | null> {

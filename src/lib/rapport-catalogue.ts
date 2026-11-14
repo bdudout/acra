@@ -38,21 +38,25 @@ const e = (code: string, axe: AxeRapport, nature: EntreeCatalogue['nature'], des
   formats: string[], route: string, module: EntreeCatalogue['module'], extra: { editionCode?: RapportCode; reference?: string } = {}): EntreeCatalogue =>
   ({ code, axe, nature, destinataires, frequenceDefaut, formats, route, module, ...extra })
 
+// Éditions arrêtées (lot G3b) rattachées à l'entrée de l'export dont elles figent l'instantané (pas d'entrée propre).
+const CODES_RATTACHES = ['R-RAD', 'R-TIC', 'R-COM'] as const
+type CodeEditionPropre = Exclude<RapportCode, (typeof CODES_RATTACHES)[number]>
+
 // Éditions figées R-* : axe et fréquence propres à chaque rapport (planification mensuelle ou trimestrielle existante).
-const R_AXE: Record<RapportCode, [AxeRapport, FrequenceRapport]> = {
+const R_AXE: Record<CodeEditionPropre, [AxeRapport, FrequenceRapport]> = {
   'R-INC-1': ['STRATEGIQUE', 'MENSUEL'], 'R-INC-2': ['REGLEMENTAIRE', 'TRIMESTRIEL'], 'R-PER-2': ['STRATEGIQUE', 'TRIMESTRIEL'],
   'R-GRC-3': ['STRATEGIQUE', 'TRIMESTRIEL'], 'R-CTL-1': ['OPERATIONNEL', 'MENSUEL'], 'R-CTL-2': ['STRATEGIQUE', 'TRIMESTRIEL'],
   'R-CTL-3': ['OPERATIONNEL', 'MENSUEL'], 'R-AUD-1': ['STRATEGIQUE', 'TRIMESTRIEL'], 'R-AUD-2': ['OPERATIONNEL', 'TRIMESTRIEL'],
   'R-AUD-3': ['STRATEGIQUE', 'TRIMESTRIEL'],
 }
-const R_DEST: Record<RapportCode, string[]> = {
+const R_DEST: Record<CodeEditionPropre, string[]> = {
   'R-INC-1': ['DIRECTION', 'RSSI'], 'R-INC-2': ['AUDITEUR', 'DPO'], 'R-PER-2': ['COMITE_RISQUES'], 'R-GRC-3': ['DG', 'DIRECTION'],
   'R-CTL-1': ['N2'], 'R-CTL-2': ['CONTROLE_INTERNE'], 'R-CTL-3': ['N2', 'DIRECTION'], 'R-AUD-1': ['COMITE_AUDIT'],
   'R-AUD-2': ['AUDITE', 'DIRECTION'], 'R-AUD-3': ['COMITE_AUDIT'],
 }
 const R_MODULE: Record<string, keyof ModulesRapport> = { incidents: 'incidentsActive', grc: 'rapportsGrcActive', controle: 'controlePermanentActive', audit: 'auditInterneActive' }
 
-const EDITIONS: EntreeCatalogue[] = RAPPORT_CODES.map(c => {
+const EDITIONS: EntreeCatalogue[] = RAPPORT_CODES.filter((c): c is CodeEditionPropre => !(CODES_RATTACHES as readonly string[]).includes(c)).map(c => {
   const def = RAPPORT_CATALOGUE.find(r => r.code === c)!
   return e(c, R_AXE[c][0], 'RAPPORT', R_DEST[c], R_AXE[c][1], ['pdf', 'xlsx'], '/api/rapports/[id]/export', R_MODULE[def.module], { editionCode: c })
 })
@@ -60,9 +64,9 @@ const EDITIONS: EntreeCatalogue[] = RAPPORT_CODES.map(c => {
 export const CATALOGUE: EntreeCatalogue[] = [
   // Stratégique
   ...EDITIONS.filter(x => x.axe === 'STRATEGIQUE'),
-  e('COMITE-PACK', 'STRATEGIQUE', 'RAPPORT', ['COMITE', 'DG'], 'TRIMESTRIEL', ['pdf'], '/api/comites/pack', null),
+  e('COMITE-PACK', 'STRATEGIQUE', 'RAPPORT', ['COMITE', 'DG'], 'TRIMESTRIEL', ['pdf'], '/api/comites/pack', null, { editionCode: 'R-COM' }),
   e('FEUILLE-ROUTE-STRATEGIE', 'STRATEGIQUE', 'RAPPORT', ['DG', 'DIRECTION', 'RSSI'], 'ANNUEL', ['pptx', 'pdf'], '/api/strategies/[id]/export', null),
-  e('APPETENCE-EXPORT', 'STRATEGIQUE', 'RAPPORT', ['DG', 'RM', 'RSSI'], 'MENSUEL', ['pdf'], '/api/appetence/export', null),
+  e('APPETENCE-EXPORT', 'STRATEGIQUE', 'RAPPORT', ['DG', 'RM', 'RSSI'], 'MENSUEL', ['pdf'], '/api/appetence/export', null, { editionCode: 'R-RAD' }),
   e('APPETIT-RAS', 'STRATEGIQUE', 'RAPPORT', ['DG', 'RM', 'RSSI'], 'MENSUEL', ['pdf'], '/api/appetit/ras', null),
   e('APPETENCE-HISTORIQUE', 'STRATEGIQUE', 'EXTRAIT', ['RM', 'RSSI'], 'A_LA_DEMANDE', ['xlsx'], '/api/appetence/historique', null),
   e('PROJETS-PORTEFEUILLE', 'STRATEGIQUE', 'RAPPORT', ['DG', 'DIRECTION'], 'TRIMESTRIEL', ['xlsx'], '/api/projets/portefeuille', null),
@@ -83,7 +87,7 @@ export const CATALOGUE: EntreeCatalogue[] = [
   e('EXP-AUDIT-LOG', 'OPERATIONNEL', 'EXTRAIT', ['ADMIN', 'AUDITEUR'], 'A_LA_DEMANDE', ['csv'], '/api/admin/audit-log/export', null),
   // Réglementaire
   ...EDITIONS.filter(x => x.axe === 'REGLEMENTAIRE'),
-  e('REGISTRE-TIC', 'REGLEMENTAIRE', 'RAPPORT', ['REGULATEUR', 'RSSI'], 'ANNUEL', ['csv'], '/api/reglementaire/registre-tic', 'reglementaireActive', { reference: DORA }),
+  e('REGISTRE-TIC', 'REGLEMENTAIRE', 'RAPPORT', ['REGULATEUR', 'RSSI'], 'ANNUEL', ['csv'], '/api/reglementaire/registre-tic', 'reglementaireActive', { reference: DORA, editionCode: 'R-TIC' }),
   e('DORA-INCIDENTS', 'REGLEMENTAIRE', 'EXTRAIT', ['REGULATEUR', 'RSSI'], 'A_LA_DEMANDE', ['csv'], '/api/reglementaire/dora', 'reglementaireActive', { reference: DORA }),
   e('DORA-ITS', 'REGLEMENTAIRE', 'EXTRAIT', ['REGULATEUR', 'RSSI'], 'A_LA_DEMANDE', ['csv'], '/api/reglementaire/dora-its', 'reglementaireActive', { reference: DORA }),
   e('SUIVI-REGULATEUR', 'REGLEMENTAIRE', 'EXTRAIT', ['REGULATEUR', 'CONTROLE_INTERNE'], 'A_LA_DEMANDE', ['csv'], '/api/reglementaire/suivi-regulateur', 'reglementaireActive'),
@@ -98,7 +102,9 @@ export function catalogueParAxe(modules: ModulesRapport): Record<AxeRapport, Ent
   const editions = new Set<string>(rapportsDisponibles(modules).map(r => r.code))
   const out: Record<AxeRapport, EntreeCatalogue[]> = { STRATEGIQUE: [], OPERATIONNEL: [], REGLEMENTAIRE: [] }
   for (const x of CATALOGUE) {
-    if (x.editionCode ? !editions.has(x.editionCode) : x.module !== null && !modules[x.module]) continue
+    // Entrée propre à une édition R-* : proposée si l'édition l'est ; export existant (même relié à une édition arrêtée) :
+    // proposé selon son module.
+    if (x.editionCode && x.code === x.editionCode ? !editions.has(x.editionCode) : x.module !== null && !modules[x.module]) continue
     out[x.axe].push(x)
   }
   return out
@@ -120,6 +126,12 @@ export function frequenceEffective(code: string, frequencesOrg: Record<string, F
   if (!def) return null
   const f = frequencesOrg?.[code]
   return f && (FREQUENCES as readonly string[]).includes(f) ? f : def.frequenceDefaut
+}
+
+/** Fréquence effective d'une édition R-* : celle de l'entrée du catalogue qui la porte (editionCode) ; null si aucune. */
+export function frequenceEdition(code: RapportCode, frequencesOrg: Record<string, FrequenceRapport> | undefined): FrequenceRapport | null {
+  const entree = CATALOGUE.find(x => x.editionCode === code)
+  return entree ? frequenceEffective(entree.code, frequencesOrg) : null
 }
 
 const MOIS: Partial<Record<FrequenceRapport, number>> = { MENSUEL: 1, TRIMESTRIEL: 3, ANNUEL: 12 }

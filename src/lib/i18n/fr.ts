@@ -2248,6 +2248,13 @@ export const fr = {
     natures: { RAPPORT: 'Rapport', EXTRAIT: 'Extrait de données' },
   },
   rapports: {
+    // Éditions arrêtées (lot G3b) : R-RAD, R-TIC, R-COM.
+    sectionsArr: { global: "Niveau global", rad_synthese: "Synthèse des voyants", rad_appetit: "Appétit au risque", rad_maturite: "Maturité (profils cibles)", rad_kri: "Indicateurs clés de risque (KRI)", tic_synthese: "Synthèse du registre", tic_registre: "Registre d’informations", com_risques: "Cartographie des risques", com_appetit: "Appétit au risque", com_incidents: "Incidents et pertes", com_controles: "Contrôle permanent", com_audit: "Audit interne", com_regulateur: "Suivi régulateur", com_kri: "Indicateurs clés (KRI)", com_dora: "Résilience TIC (DORA)", com_points: "Points d’attention" },
+    kpisArr: { rad: { evalues: "Risques évalués", horsAppetit: "Hors appétit", tauxConformite: "Dans l’appétit", seuilGlobal: "Seuil global", referentiels: "Référentiels suivis", sousCible: "Exigences sous la cible", kriTotal: "KRI suivis", kriAlerte: "KRI en alerte", kriCritique: "KRI critiques" }, tic: { dateArrete: "Date d’arrêté", arrangements: "Accords", prestataires: "Prestataires", critiques: "Fonctions critiques/importantes", sousTraitance: "Avec sous-traitance", completude: "Complétude", incomplets: "Accords incomplets", expirent: "Expirent < 90 j", concentration: "Concentration (top)" }, com: { total: "Total", eleve: "Élevés", moyen: "Moyens", faible: "Faibles", nonCote: "Non cotés", actionsTotal: "Actions", avancement: "Avancement", actionsEnRetard: "Actions en retard", horsAppetit: "Hors appétit", dansAppetit: "Dans l’appétit", evalues: "Évalués", ouverts: "Ouverts", perteNette: "Perte nette", tauxConformite: "Taux de conformité", anomalies: "Anomalies", critiques: "Constats critiques", recosEnRetard: "Recos en retard", echues: "Échéances dépassées", sous30j: "Sous 30 jours", enAlerte: "En alerte", critique: "Critiques", majeurs: "Incidents majeurs" }, comPoints: { horsAppetit: "Risques hors appétit", actionsEnRetard: "Actions de traitement en retard", conformiteFaible: "Conformité du contrôle permanent sous le seuil (%)", constatsCritiques: "Constats d’audit critiques ouverts", regulateurEchu: "Recommandations du régulateur échues", kriCritique: "KRI en zone critique", doraMajeurs: "Incidents TIC majeurs (DORA)", incidentsOuverts: "Incidents opérationnels ouverts", incidentsAQualifier: "Incidents signalés à qualifier" } },
+    colsArr: { domaine: "Domaine", voyant: "Voyant", risque: "Risque", categorie: "Catégorie", niveauResiduel: "Niveau résiduel", seuil: "Seuil", ecart: "Écart", referentiel: "Référentiel", cible: "Cible", moyenneActuelle: "Moyenne actuelle", moyenneCible: "Moyenne visée", sousCible: "Sous la cible", evaluees: "Évaluées", kri: "KRI", statut: "Statut", valeur: "Valeur", complet: "Complétude", oui: "Oui", non: "Non", point: "Point d’attention" },
+    texteArr: { ticEtatAu: "État du registre d’informations à la date d’arrêté (registre tenu en continu) ; la période de l’édition sert de repère.", ticReference: "Registre d’informations — DORA, Règlement (UE) 2022/2554, article 28, paragraphe 3." },
+    qualiteArr: { raisons: { non_valide: "Non validé", non_valide_4_yeux: "Validation à quatre yeux manquante", contestee: "Contesté" }, bloquants: "Données à valider avant l’édition", titre: "Qualité des données", part: "{p} % des données en brouillon ({n} / {total})", contestees: "{n} contestée(s)" },
+    deltaArr: "vs édition précédente", precedenteArr: "Comparée à l’édition du {debut} au {fin}",
     notations: { '1': 'Satisfaisant', '2': 'À améliorer', '3': 'Insuffisant', '4': 'Critique', NON_NOTEE: 'Non notée' },
     couvertures: { A_JOUR: 'À jour', A_PLANIFIER: 'À planifier', PLANIFIE: 'Planifiée', EN_RETARD: 'En retard', JAMAIS_AUDITE: 'Jamais audité' },
     missionStatuts: { PLANIFIEE: 'Planifiée', EN_COURS: 'En cours', CLOTUREE: 'Clôturée' },
@@ -2303,7 +2310,7 @@ export const fr = {
       VALIDE: 'Validé',
       DIFFUSE: 'Diffusé',
     },
-    masquer: 'Masquer les données identifiantes', masquerHint: 'Diffusion externe : incidents, contrôles, responsables… deviennent #1, #2… (cohérent dans tout le rapport).', gabaritsTitre: 'Gabarits de rapports', gabaritTitre: 'Titre personnalisé', gabaritIntro: 'Introduction', gabaritSections: 'Sections à masquer (identifiants séparés par des virgules)', gabaritsSave: 'Enregistrer les gabarits', gabaritsSaved: 'Gabarits enregistrés.', diffuseEmailHint: 'Une adresse e-mail de membre de l’organisation reçoit un lien vers le rapport ; une adresse extérieure n’est pas contactée (utilisez l’export masqué).', destEnvoye: 'e-mail envoyé', destNonEnvoye: 'e-mail non envoyé', destExterne: 'hors organisation, non envoyé', planifTitre: 'Génération automatique du brouillon (période précédente)', planifAucune: 'Aucune', planifFreq: { MENSUEL: 'Chaque mois', TRIMESTRIEL: 'Chaque trimestre' }, quasiIncident: 'Quasi-incident', actions: { pdf: 'PDF',
+    masquer: 'Masquer les données identifiantes', masquerHint: 'Diffusion externe : incidents, contrôles, responsables… deviennent #1, #2… (cohérent dans tout le rapport).', gabaritsTitre: 'Gabarits de rapports', gabaritTitre: 'Titre personnalisé', gabaritIntro: 'Introduction', gabaritSections: 'Sections à masquer (identifiants séparés par des virgules)', gabaritsSave: 'Enregistrer les gabarits', gabaritsSaved: 'Gabarits enregistrés.', diffuseEmailHint: 'Une adresse e-mail de membre de l’organisation reçoit un lien vers le rapport ; une adresse extérieure n’est pas contactée (utilisez l’export masqué).', destEnvoye: 'e-mail envoyé', destNonEnvoye: 'e-mail non envoyé', destExterne: 'hors organisation, non envoyé', planifTitre: 'Génération automatique du brouillon (période précédente)', planifAucune: 'Aucune', planifFreq: { MENSUEL: 'Chaque mois', TRIMESTRIEL: 'Chaque trimestre', ANNUEL: "Chaque année" }, quasiIncident: 'Quasi-incident', actions: { pdf: 'PDF',
       relire: 'Marquer comme relu',
       renvoyer: 'Renvoyer en brouillon',
       valider: 'Valider (figer)',
@@ -2327,6 +2334,7 @@ export const fr = {
     lecteur: 'Vous pouvez consulter les éditions ; la génération et la validation sont réservées au risk manager, au RSSI et à l’administrateur.',
     quatreYeux: 'Le créateur d’une édition ne peut pas la relire ni la valider lui-même.',
     errors: {
+      edition_bloquee_qualite: "Édition bloquée : des données du périmètre ne sont pas validées (ou sont contestées). Validez-les puis réessayez.",
       periode_invalide: 'Période invalide.',
       periode_trop_longue: 'Période trop longue (5 ans maximum).',
       quatre_yeux: 'Le créateur d’une édition ne peut pas la relire ni la valider lui-même.',
@@ -2336,6 +2344,9 @@ export const fr = {
       non_supprimable: 'Seul un brouillon peut être supprimé.',
     },
     catalogue: {
+      'R-RAD': { titre: "Rapport d’appétence au risque arrêté (RAD / RAS)", desc: "Instantané figé des voyants, de l’appétit, de la maturité et des KRI, comparable à l’édition précédente." },
+      'R-TIC': { titre: "Registre d’informations arrêté (DORA, art. 28 § 3)", desc: "Registre d’informations figé : n’embarque que des contrats validés ; bloqué tant qu’un contrat reste à valider ou est contesté." },
+      'R-COM': { titre: "Dossier de comité arrêté", desc: "Indicateurs du dossier de comité figés pour la période, comparables à l’édition précédente." },
       'R-INC-1': {
         titre: 'Tableau de bord des incidents',
         desc: 'Volumes, délais de détection et de clôture, tendances, notifications en retard.',

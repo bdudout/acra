@@ -2223,6 +2223,13 @@ export const de: Translations = {
     natures: { RAPPORT: 'Bericht', EXTRAIT: 'Datenauszug' },
   },
   rapports: {
+    // Éditions arrêtées (lot G3b) : R-RAD, R-TIC, R-COM.
+    sectionsArr: { global: "Gesamtniveau", rad_synthese: "Ampelübersicht", rad_appetit: "Risikoappetit", rad_maturite: "Reife (Zielprofile)", rad_kri: "Schlüsselrisikoindikatoren (KRI)", tic_synthese: "Registerübersicht", tic_registre: "Informationsregister", com_risques: "Risikokarte", com_appetit: "Risikoappetit", com_incidents: "Vorfälle & Verluste", com_controles: "Permanente Kontrolle", com_audit: "Interne Revision", com_regulateur: "Aufsichtsverfolgung", com_kri: "Schlüsselindikatoren (KRI)", com_dora: "IKT-Resilienz (DORA)", com_points: "Aufmerksamkeitspunkte" },
+    kpisArr: { rad: { evalues: "Bewertete Risiken", horsAppetit: "Außerhalb des Appetits", tauxConformite: "Innerhalb des Appetits", seuilGlobal: "Gesamtschwelle", referentiels: "Verfolgte Rahmenwerke", sousCible: "Anforderungen unter dem Ziel", kriTotal: "Verfolgte KRI", kriAlerte: "KRI in Alarm", kriCritique: "Kritische KRI" }, tic: { dateArrete: "Stichtag", arrangements: "Vereinbarungen", prestataires: "Anbieter", critiques: "Kritische/wichtige Funktionen", sousTraitance: "Mit Unterauftragsvergabe", completude: "Vollständigkeit", incomplets: "Unvollständige Vereinbarungen", expirent: "Laufen ab < 90 T", concentration: "Konzentration (Top)" }, com: { total: "Gesamt", eleve: "Hoch", moyen: "Mittel", faible: "Niedrig", nonCote: "Unbewertet", actionsTotal: "Maßnahmen", avancement: "Fortschritt", actionsEnRetard: "Überfällige Maßnahmen", horsAppetit: "Außerhalb", dansAppetit: "Innerhalb", evalues: "Bewertet", ouverts: "Offen", perteNette: "Nettoverlust", tauxConformite: "Konformitätsgrad", anomalies: "Anomalien", critiques: "Kritische Feststellungen", recosEnRetard: "Überfällige Empf.", echues: "Überfällig", sous30j: "Binnen 30 Tagen", enAlerte: "In Alarm", critique: "Kritisch", majeurs: "Schwere Vorfälle" }, comPoints: { horsAppetit: "Risiken außerhalb des Appetits", actionsEnRetard: "Überfällige Behandlungsmaßnahmen", conformiteFaible: "Konformität der permanenten Kontrolle unter Schwelle (%)", constatsCritiques: "Offene kritische Revisionsfeststellungen", regulateurEchu: "Überfällige Aufsichtsempfehlungen", kriCritique: "KRI in kritischer Zone", doraMajeurs: "Schwere IKT-Vorfälle (DORA)", incidentsOuverts: "Offene operative Vorfälle", incidentsAQualifier: "Gemeldete Vorfälle zu klassifizieren" } },
+    colsArr: { domaine: "Bereich", voyant: "Ampel", risque: "Risiko", categorie: "Kategorie", niveauResiduel: "Restniveau", seuil: "Schwelle", ecart: "Abweichung", referentiel: "Rahmenwerk", cible: "Ziel", moyenneActuelle: "Aktueller Durchschnitt", moyenneCible: "Zieldurchschnitt", sousCible: "Unter dem Ziel", evaluees: "Bewertet", kri: "KRI", statut: "Status", valeur: "Wert", complet: "Vollständigkeit", oui: "Ja", non: "Nein", point: "Aufmerksamkeitspunkt" },
+    texteArr: { ticEtatAu: "Stand des Informationsregisters zum Stichtag (laufend geführtes Register); der Zeitraum der Ausgabe dient der Orientierung.", ticReference: "Informationsregister — DORA, Verordnung (EU) 2022/2554, Artikel 28 Absatz 3." },
+    qualiteArr: { raisons: { non_valide: "Nicht validiert", non_valide_4_yeux: "Vier-Augen-Validierung fehlt", contestee: "Bestritten" }, bloquants: "Vor der Ausgabe zu validierende Daten", titre: "Datenqualität", part: "{p} % der Daten im Entwurf ({n} / {total})", contestees: "{n} bestritten" },
+    deltaArr: "ggü. vorheriger Ausgabe", precedenteArr: "Verglichen mit der Ausgabe vom {debut} bis {fin}",
     notations: { '1': 'Zufriedenstellend', '2': 'Verbesserungsbedürftig', '3': 'Nicht zufriedenstellend', '4': 'Kritisch', NON_NOTEE: 'Nicht bewertet' },
     couvertures: { A_JOUR: 'Aktuell', A_PLANIFIER: 'Zu planen', PLANIFIE: 'Geplant', EN_RETARD: 'Überfällig', JAMAIS_AUDITE: 'Nie geprüft' },
     missionStatuts: { PLANIFIEE: 'Geplant', EN_COURS: 'Laufend', CLOTUREE: 'Abgeschlossen' },
@@ -2278,7 +2285,7 @@ export const de: Translations = {
       VALIDE: 'Freigegeben',
       DIFFUSE: 'Verteilt',
     },
-    masquer: 'Identifizierende Daten maskieren', masquerHint: 'Externe Weitergabe: Vorfälle, Kontrollen, Verantwortliche … werden zu #1, #2 … (im ganzen Bericht konsistent).', gabaritsTitre: 'Berichtsvorlagen', gabaritTitre: 'Eigener Titel', gabaritIntro: 'Einleitung', gabaritSections: 'Auszublendende Abschnitte (Kennungen, durch Kommas getrennt)', gabaritsSave: 'Vorlagen speichern', gabaritsSaved: 'Vorlagen gespeichert.', diffuseEmailHint: 'Eine E-Mail-Adresse eines Organisationsmitglieds erhält einen Link zum Bericht; externe Adressen werden nicht kontaktiert (maskierten Export verwenden).', destEnvoye: 'E-Mail gesendet', destNonEnvoye: 'E-Mail nicht gesendet', destExterne: 'außerhalb der Organisation, nicht gesendet', planifTitre: 'Automatische Entwurfserstellung (Vorperiode)', planifAucune: 'Keine', planifFreq: { MENSUEL: 'Jeden Monat', TRIMESTRIEL: 'Jedes Quartal' }, quasiIncident: 'Beinahe-Vorfall', actions: { pdf: 'PDF',
+    masquer: 'Identifizierende Daten maskieren', masquerHint: 'Externe Weitergabe: Vorfälle, Kontrollen, Verantwortliche … werden zu #1, #2 … (im ganzen Bericht konsistent).', gabaritsTitre: 'Berichtsvorlagen', gabaritTitre: 'Eigener Titel', gabaritIntro: 'Einleitung', gabaritSections: 'Auszublendende Abschnitte (Kennungen, durch Kommas getrennt)', gabaritsSave: 'Vorlagen speichern', gabaritsSaved: 'Vorlagen gespeichert.', diffuseEmailHint: 'Eine E-Mail-Adresse eines Organisationsmitglieds erhält einen Link zum Bericht; externe Adressen werden nicht kontaktiert (maskierten Export verwenden).', destEnvoye: 'E-Mail gesendet', destNonEnvoye: 'E-Mail nicht gesendet', destExterne: 'außerhalb der Organisation, nicht gesendet', planifTitre: 'Automatische Entwurfserstellung (Vorperiode)', planifAucune: 'Keine', planifFreq: { MENSUEL: 'Jeden Monat', TRIMESTRIEL: 'Jedes Quartal', ANNUEL: "Jedes Jahr" }, quasiIncident: 'Beinahe-Vorfall', actions: { pdf: 'PDF',
       relire: 'Als geprüft markieren',
       renvoyer: 'Zurück in den Entwurf',
       valider: 'Freigeben (einfrieren)',
@@ -2302,6 +2309,7 @@ export const de: Translations = {
     lecteur: 'Sie können Ausgaben einsehen; Erzeugung und Freigabe sind dem Risikomanager, dem CISO und dem Administrator vorbehalten.',
     quatreYeux: 'Die erstellende Person einer Ausgabe kann sie nicht selbst prüfen oder freigeben.',
     errors: {
+      edition_bloquee_qualite: "Ausgabe gesperrt: Daten im Umfang sind nicht validiert (oder bestritten). Validieren Sie sie und versuchen Sie es erneut.",
       periode_invalide: 'Ungültiger Zeitraum.',
       periode_trop_longue: 'Zeitraum zu lang (höchstens 5 Jahre).',
       quatre_yeux: 'Die erstellende Person einer Ausgabe kann sie nicht selbst prüfen oder freigeben.',
@@ -2311,6 +2319,9 @@ export const de: Translations = {
       non_supprimable: 'Nur ein Entwurf kann gelöscht werden.',
     },
     catalogue: {
+      'R-RAD': { titre: "Risikoappetit-Bericht – festgeschriebene Ausgabe (RAD / RAS)", desc: "Festgeschriebener Stand der Ampeln, des Appetits, der Reife und der KRI, vergleichbar mit der vorherigen Ausgabe." },
+      'R-TIC': { titre: "Informationsregister – festgeschriebene Ausgabe (DORA, Art. 28 Abs. 3)", desc: "Festgeschriebenes Informationsregister: nur validierte Verträge; gesperrt, solange ein Vertrag zu validieren ist oder bestritten wird." },
+      'R-COM': { titre: "Ausschussunterlage – festgeschriebene Ausgabe", desc: "Indikatoren der Ausschussunterlage für den Zeitraum festgeschrieben, vergleichbar mit der vorherigen Ausgabe." },
       'R-INC-1': {
         titre: 'Vorfalls-Dashboard',
         desc: 'Mengen, Erkennungs- und Abschlusszeiten, Trends, überfällige Meldungen.',

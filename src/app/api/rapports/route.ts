@@ -6,6 +6,7 @@ import { withAccess } from '@/lib/with-access.server'
 import { peutLireRapports, peutEcrireRapports } from '@/lib/rapport-acces'
 import { rapportsDisponibles, validerPeriode, RAPPORT_CODES, type RapportCode } from '@/lib/rapport-model'
 import { genererContenuRapport } from '@/lib/rapports.server'
+import { EditionBloqueeQualite } from '@/lib/rapport-arretes'
 import { auditLog, getClientIp } from '@/lib/logger'
 
 export const dynamic = 'force-dynamic'
@@ -36,7 +37,14 @@ export const POST = withAccess({ org: 'active', allow: peutEcrireRapports, rateL
   const periode = { debut: body.periode.debut as string, fin: body.periode.fin as string }
 
   const now = new Date()
-  const contenu = await genererContenuRapport(code, c.orgId, cfg, periode, langue, now)
+  let contenu
+  try {
+    contenu = await genererContenuRapport(code, c.orgId, cfg, periode, langue, now)
+  } catch (e) {
+    // Édition réglementaire (G3b) : données du périmètre non validées ou contestées → liste + lien vers chaque fiche.
+    if (e instanceof EditionBloqueeQualite) return NextResponse.json({ error: e.code, bloquants: e.bloquants }, { status: 409 })
+    throw e
+  }
   const edition = await prisma.rapportEdition.create({
     data: {
       organizationId: c.orgId, code, langue, statut: 'BROUILLON', createdById: c.userId,

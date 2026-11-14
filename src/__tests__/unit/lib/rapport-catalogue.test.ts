@@ -76,7 +76,9 @@ describe('catalogueParAxe', () => {
     expect(codes).not.toContain('EXP-INCIDENTS')
     expect(codes).not.toContain('R-INC-1')
     expect(codes).toContain('MES-ACTIONS')
-    expect(catalogueParAxe({}).STRATEGIQUE.some(e => e.editionCode)).toBe(false)
+    // Entrées propres aux éditions R-* masquées ; un export relié à une édition arrêtée (COMITE-PACK) reste proposé.
+    expect(catalogueParAxe({}).STRATEGIQUE.some(e => e.editionCode && e.code === e.editionCode)).toBe(false)
+    expect(catalogueParAxe({}).STRATEGIQUE.some(e => e.code === 'COMITE-PACK')).toBe(true)
   })
 })
 

@@ -15,6 +15,7 @@ import { consolidatedTiersForOrg } from '@/lib/tiers.server'
 import { toCsvCell } from '@/lib/spreadsheet-safe'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { resolveTierIdInput } from '@/lib/tier-registry.server'
+import { chargerArrangementsTic } from '@/lib/registre-tic.server'
 
 export const dynamic = 'force-dynamic'
 
@@ -33,7 +34,7 @@ export async function GET(req: NextRequest) {
   const cfg = await getOrgConfig(orgId)
   if (!cfg.reglementaireActive) return NextResponse.json({ active: false, arrangements: [] })
 
-  const rows = await prisma.arrangementTic.findMany({ where: { organizationId: orgId }, orderBy: [{ createdAt: 'desc' }] })
+  const rows = await chargerArrangementsTic(orgId)
   const asLib = rows as unknown as ArrangementTic[]
 
   if (new URL(req.url).searchParams.get('format') === 'csv') {

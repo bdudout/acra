@@ -2224,6 +2224,13 @@ export const en: Translations = {
     natures: { RAPPORT: 'Report', EXTRAIT: 'Data extract' },
   },
   rapports: {
+    // Éditions arrêtées (lot G3b) : R-RAD, R-TIC, R-COM.
+    sectionsArr: { global: "Overall level", rad_synthese: "Status lights", rad_appetit: "Risk appetite", rad_maturite: "Maturity (target profiles)", rad_kri: "Key risk indicators (KRI)", tic_synthese: "Register summary", tic_registre: "Register of information", com_risques: "Risk map", com_appetit: "Risk appetite", com_incidents: "Incidents & losses", com_controles: "Permanent control", com_audit: "Internal audit", com_regulateur: "Regulator tracking", com_kri: "Key risk indicators (KRI)", com_dora: "ICT resilience (DORA)", com_points: "Points of attention" },
+    kpisArr: { rad: { evalues: "Risks evaluated", horsAppetit: "Outside appetite", tauxConformite: "Within appetite", seuilGlobal: "Overall threshold", referentiels: "Frameworks tracked", sousCible: "Requirements below target", kriTotal: "KRIs tracked", kriAlerte: "KRIs in alert", kriCritique: "Critical KRIs" }, tic: { dateArrete: "Closing date", arrangements: "Arrangements", prestataires: "Providers", critiques: "Critical/important functions", sousTraitance: "With subcontracting", completude: "Completeness", incomplets: "Incomplete arrangements", expirent: "Expire < 90 d", concentration: "Concentration (top)" }, com: { total: "Total", eleve: "High", moyen: "Medium", faible: "Low", nonCote: "Unrated", actionsTotal: "Actions", avancement: "Progress", actionsEnRetard: "Overdue actions", horsAppetit: "Outside appetite", dansAppetit: "Within appetite", evalues: "Evaluated", ouverts: "Open", perteNette: "Net loss", tauxConformite: "Compliance rate", anomalies: "Anomalies", critiques: "Critical findings", recosEnRetard: "Overdue recs", echues: "Overdue", sous30j: "Within 30 days", enAlerte: "In alert", critique: "Critical", majeurs: "Major incidents" }, comPoints: { horsAppetit: "Risks outside appetite", actionsEnRetard: "Overdue treatment actions", conformiteFaible: "Permanent-control compliance below threshold (%)", constatsCritiques: "Open critical audit findings", regulateurEchu: "Overdue regulator recommendations", kriCritique: "KRIs in critical zone", doraMajeurs: "Major ICT incidents (DORA)", incidentsOuverts: "Open operational incidents", incidentsAQualifier: "Reported incidents to classify" } },
+    colsArr: { domaine: "Area", voyant: "Status", risque: "Risk", categorie: "Category", niveauResiduel: "Residual level", seuil: "Threshold", ecart: "Gap", referentiel: "Framework", cible: "Target", moyenneActuelle: "Current average", moyenneCible: "Target average", sousCible: "Below target", evaluees: "Assessed", kri: "KRI", statut: "Status", valeur: "Value", complet: "Completeness", oui: "Yes", non: "No", point: "Point of attention" },
+    texteArr: { ticEtatAu: "State of the register of information at the closing date (register kept continuously); the edition period is for reference.", ticReference: "Register of information — DORA, Regulation (EU) 2022/2554, Article 28(3)." },
+    qualiteArr: { raisons: { non_valide: "Not validated", non_valide_4_yeux: "Four-eyes validation missing", contestee: "Disputed" }, bloquants: "Data to validate before the edition", titre: "Data quality", part: "{p}% of data in draft ({n} / {total})", contestees: "{n} disputed" },
+    deltaArr: "vs previous edition", precedenteArr: "Compared with the edition from {debut} to {fin}",
     notations: { '1': 'Satisfactory', '2': 'Needs improvement', '3': 'Unsatisfactory', '4': 'Critical', NON_NOTEE: 'Not rated' },
     couvertures: { A_JOUR: 'Up to date', A_PLANIFIER: 'To plan', PLANIFIE: 'Planned', EN_RETARD: 'Overdue', JAMAIS_AUDITE: 'Never audited' },
     missionStatuts: { PLANIFIEE: 'Planned', EN_COURS: 'In progress', CLOTUREE: 'Closed' },
@@ -2279,7 +2286,7 @@ export const en: Translations = {
       VALIDE: 'Validated',
       DIFFUSE: 'Distributed',
     },
-    masquer: 'Mask identifying data', masquerHint: 'External distribution: incidents, controls, owners… become #1, #2… (consistent across the report).', gabaritsTitre: 'Report templates', gabaritTitre: 'Custom title', gabaritIntro: 'Introduction', gabaritSections: 'Sections to hide (comma-separated identifiers)', gabaritsSave: 'Save templates', gabaritsSaved: 'Templates saved.', diffuseEmailHint: 'An e-mail address of an organisation member receives a link to the report; an outside address is not contacted (use the masked export).', destEnvoye: 'e-mail sent', destNonEnvoye: 'e-mail not sent', destExterne: 'outside the organisation, not sent', planifTitre: 'Automatic draft generation (previous period)', planifAucune: 'None', planifFreq: { MENSUEL: 'Every month', TRIMESTRIEL: 'Every quarter' }, quasiIncident: 'Near miss', actions: { pdf: 'PDF',
+    masquer: 'Mask identifying data', masquerHint: 'External distribution: incidents, controls, owners… become #1, #2… (consistent across the report).', gabaritsTitre: 'Report templates', gabaritTitre: 'Custom title', gabaritIntro: 'Introduction', gabaritSections: 'Sections to hide (comma-separated identifiers)', gabaritsSave: 'Save templates', gabaritsSaved: 'Templates saved.', diffuseEmailHint: 'An e-mail address of an organisation member receives a link to the report; an outside address is not contacted (use the masked export).', destEnvoye: 'e-mail sent', destNonEnvoye: 'e-mail not sent', destExterne: 'outside the organisation, not sent', planifTitre: 'Automatic draft generation (previous period)', planifAucune: 'None', planifFreq: { MENSUEL: 'Every month', TRIMESTRIEL: 'Every quarter', ANNUEL: "Every year" }, quasiIncident: 'Near miss', actions: { pdf: 'PDF',
       relire: 'Mark as reviewed',
       renvoyer: 'Send back to draft',
       valider: 'Validate (freeze)',
@@ -2303,6 +2310,7 @@ export const en: Translations = {
     lecteur: 'You can view editions; generation and validation are reserved for the risk manager, the CISO and the administrator.',
     quatreYeux: 'The creator of an edition cannot review or validate it themselves.',
     errors: {
+      edition_bloquee_qualite: "Edition blocked: some data in scope are not validated (or are disputed). Validate them and try again.",
       periode_invalide: 'Invalid period.',
       periode_trop_longue: 'Period too long (5 years maximum).',
       quatre_yeux: 'The creator of an edition cannot review or validate it themselves.',
@@ -2312,6 +2320,9 @@ export const en: Translations = {
       non_supprimable: 'Only a draft can be deleted.',
     },
     catalogue: {
+      'R-RAD': { titre: "Risk appetite report – closed edition (RAD / RAS)", desc: "Frozen snapshot of status lights, appetite, maturity and KRIs, comparable with the previous edition." },
+      'R-TIC': { titre: "Register of information – closed edition (DORA, Art. 28(3))", desc: "Frozen register of information: validated contracts only; blocked while a contract remains to be validated or is disputed." },
+      'R-COM': { titre: "Committee pack – closed edition", desc: "Committee pack indicators frozen for the period, comparable with the previous edition." },
       'R-INC-1': {
         titre: 'Incident dashboard',
         desc: 'Volumes, detection and closure times, trends, overdue notifications.',

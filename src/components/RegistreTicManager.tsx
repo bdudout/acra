@@ -79,6 +79,12 @@ export default function RegistreTicManager({ canManage, peutDemanderQualite = fa
     setLoading(false)
   }
   useEffect(() => { reload() }, [])
+  // Lien « donnée à valider » d'une édition bloquée (/registre-tic#contrat-<id>) : défilement vers la ligne une fois chargée.
+  useEffect(() => {
+    const h = typeof window !== 'undefined' ? window.location.hash : ''
+    if (!data || !h.startsWith('#contrat-')) return
+    document.getElementById(decodeURIComponent(h.slice(1)))?.scrollIntoView({ block: 'center' })
+  }, [data])
 
   function openCreate() { setEditing(null); setForm({ ...emptyForm }); setErr(null); setShowForm(true) }
   function openEdit(a: Arrangement) {
@@ -284,7 +290,7 @@ export default function RegistreTicManager({ canManage, peutDemanderQualite = fa
             </thead>
             <tbody>
               {arrangements.flatMap(a => [
-                <tr key={a.id} className="border-t border-gray-100 dark:border-gray-700">
+                <tr key={a.id} id={`contrat-${a.id}`} className="border-t border-gray-100 dark:border-gray-700 scroll-mt-20 target:bg-amber-50 dark:target:bg-amber-900/20">
                   <td className="px-3 py-2 font-medium text-gray-800 dark:text-gray-100">{a.reference}
                     <div className="mt-1 font-normal"><QualiteDonnee cibleType="CONTRAT_TIC" cibleId={a.id} statut={a.statutQualite} contestee={a.contestee} peutDemander={peutDemanderQualite} onChange={() => { void reload() }} /></div>
                   </td>

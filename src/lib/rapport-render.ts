@@ -14,9 +14,9 @@ export function resoudreCellule(c: Cellule, tr: Traducteur): string | number {
   return c
 }
 
-// Les libellés du contrôle permanent (L3) et de l'audit (L4) vivent dans des sous-blocs dédiés
-// (`…Ctl`, `…Aud`) : repli après les libellés communs.
-const SUFFIXES = ['', 'Ctl', 'Aud'] as const
+// Les libellés du contrôle permanent (L3), de l'audit (L4) et des éditions arrêtées (G3b) vivent dans des
+// sous-blocs dédiés (`…Ctl`, `…Aud`, `…Arr`) : repli après les libellés communs.
+const SUFFIXES = ['', 'Ctl', 'Aud', 'Arr'] as const
 const premier = (tr: Traducteur, base: string, cle: string): string | undefined => {
   for (const suf of SUFFIXES) { const v = tr(`rapports.${base}${suf}.${cle}`); if (v !== undefined) return v }
   return undefined
