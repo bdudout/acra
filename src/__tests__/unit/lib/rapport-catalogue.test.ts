@@ -113,3 +113,52 @@ describe('RapportsConfig.frequences', () => {
     expect(sanitizeRapportsConfig({}).frequences).toEqual({})
   })
 })
+
+import { lignesCatalogue, presetPourFrequence, PAGE_EXPORT } from '@/lib/rapport-catalogue'
+
+describe('lignesCatalogue (G3c)', () => {
+  const modules = { rapportsGrcActive: true, incidentsActive: true, registreRisquesActive: true }
+  const now = new Date('2026-11-14T10:00:00Z')
+  const editions = [
+    { id: 'a', code: 'R-INC-1', statut: 'VALIDE', periodeFin: '2026-09-30T00:00:00Z', createdAt: '2026-10-01T09:00:00Z' },
+    { id: 'b', code: 'R-INC-1', statut: 'BROUILLON', periodeFin: '2026-10-31T00:00:00Z', createdAt: '2026-11-02T09:00:00Z' },
+    { id: 'c', code: 'R-COM', statut: 'DIFFUSE', periodeFin: '2026-09-30T00:00:00Z', createdAt: '2026-10-05T09:00:00Z' },
+  ]
+  const flat = (r: ReturnType<typeof lignesCatalogue>) => Object.values(r).flat()
+
+  it('groupe par axe et ne garde que les entrées proposées', () => {
+    const l = lignesCatalogue(modules, {}, editions, now)
+    expect(Object.keys(l)).toEqual([...AXES])
+    expect(flat(l).some(x => x.code === 'R-CTL-1')).toBe(false)
+    expect(l.STRATEGIQUE.some(x => x.code === 'R-INC-1')).toBe(true)
+  })
+  it('dernière édition = la plus récente du même editionCode (même via une entrée d’export rattachée)', () => {
+    const l = flat(lignesCatalogue(modules, {}, editions, now))
+    expect(l.find(x => x.code === 'R-INC-1')!.derniereEdition).toEqual({ id: 'b', statut: 'BROUILLON', createdAt: '2026-11-02T09:00:00Z' })
+    expect(l.find(x => x.code === 'COMITE-PACK')!.derniereEdition?.id).toBe('c')
+    expect(l.find(x => x.code === 'ROPA')!.derniereEdition).toBeNull()
+  })
+  it('fréquence effective (org > défaut), prochaine échéance et arrêtable', () => {
+    const l = flat(lignesCatalogue(modules, { 'R-INC-1': 'ANNUEL' }, editions, now))
+    const r = l.find(x => x.code === 'R-INC-1')!
+    expect(r.frequence).toBe('ANNUEL')
+    expect(r.prochaineEcheance?.toISOString().slice(0, 10)).toBe('2027-11-02')
+    expect(r.arretable).toBe(true)
+    expect(l.find(x => x.code === 'ROPA')!.arretable).toBe(false)
+    expect(l.find(x => x.code === 'ROPA')!.prochaineEcheance).toBeNull()
+  })
+  it('non arrêtable si l’édition n’est pas disponible (module coupé)', () => {
+    const l = flat(lignesCatalogue({ rapportsGrcActive: false, registreRisquesActive: true }, {}, [], now))
+    expect(l.find(x => x.code === 'COMITE-PACK')?.arretable ?? false).toBe(false)
+  })
+  it('chaque entrée non arrêtable a une page d’export existante', () => {
+    for (const x of flat(lignesCatalogue({ rapportsGrcActive: true, incidentsActive: true, registreRisquesActive: true, controlePermanentActive: true, auditInterneActive: true, reglementaireActive: true }, {}, [], now)))
+      if (!x.arretable) expect(PAGE_EXPORT[x.code], x.code).toMatch(/^\//)
+  })
+  it('préréglage de période cohérent avec la fréquence', () => {
+    expect(presetPourFrequence('MENSUEL')).toBe('MOIS_PRECEDENT')
+    expect(presetPourFrequence('TRIMESTRIEL')).toBe('TRIMESTRE_PRECEDENT')
+    expect(presetPourFrequence('ANNUEL')).toBe('ANNEE_PRECEDENTE')
+    expect(presetPourFrequence('HEBDOMADAIRE')).toBe('MOIS_PRECEDENT')
+  })
+})

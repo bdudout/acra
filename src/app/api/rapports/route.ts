@@ -7,6 +7,9 @@ import { peutLireRapports, peutEcrireRapports } from '@/lib/rapport-acces'
 import { rapportsDisponibles, validerPeriode, RAPPORT_CODES, type RapportCode } from '@/lib/rapport-model'
 import { genererContenuRapport } from '@/lib/rapports.server'
 import { EditionBloqueeQualite } from '@/lib/rapport-arretes'
+import { lignesCatalogue } from '@/lib/rapport-catalogue'
+import { sanitizeRapportsConfig } from '@/lib/rapport-masquage'
+import { isAdminRole } from '@/lib/permissions'
 import { auditLog, getClientIp } from '@/lib/logger'
 
 export const dynamic = 'force-dynamic'
@@ -20,7 +23,8 @@ export const GET = withAccess({ org: 'active', allow: peutLireRapports }, async 
     where: { organizationId: c.orgId }, orderBy: { createdAt: 'desc' }, take: 200,
     select: { id: true, code: true, statut: true, periodeDebut: true, periodeFin: true, langue: true, createdAt: true, createdById: true, valideLe: true, diffuseLe: true },
   })
-  return NextResponse.json({ editions, disponibles: rapportsDisponibles(cfg), canWrite: peutEcrireRapports(c.role), livrableDora: !!cfg.reglementaireActive })
+  const catalogue = lignesCatalogue(cfg, sanitizeRapportsConfig(cfg.rapportsConfig).frequences, editions, new Date())
+  return NextResponse.json({ editions, disponibles: rapportsDisponibles(cfg), canWrite: peutEcrireRapports(c.role), isAdmin: isAdminRole(c.role), catalogue, livrableDora: !!cfg.reglementaireActive })
 })
 
 // POST /api/rapports — génère une édition (BROUILLON) : contenu calculé et figé pour la période.

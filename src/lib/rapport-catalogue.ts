@@ -148,3 +148,58 @@ export function prochaineEcheance(frequence: FrequenceRapport, derniereEdition: 
   const dernierJour = new Date(Date.UTC(y, m + 1, 0)).getUTCDate()
   return new Date(Date.UTC(y, m, Math.min(d.getUTCDate(), dernierJour), d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds(), d.getUTCMilliseconds()))
 }
+
+// ─── Lignes du catalogue (lot G3c) ───────────────────────────────────────────────────────────────────────────────────
+export interface EditionResume { id: string; code: string; statut: string; periodeFin?: string | Date; createdAt: string | Date }
+export interface LigneCatalogue {
+  code: string
+  axe: AxeRapport
+  nature: EntreeCatalogue['nature']
+  destinataires: string[]
+  reference?: string
+  editionCode?: RapportCode
+  frequence: FrequenceRapport
+  derniereEdition: { id: string; statut: string; createdAt: string | Date } | null
+  prochaineEcheance: Date | null
+  /** Une édition figée peut être arrêtée maintenant (bouton « Arrêter maintenant »). */
+  arretable: boolean
+}
+
+/** Page où l'export existant se fait (aucune route d'export nouvelle) pour les entrées sans édition arrêtable. */
+export const PAGE_EXPORT: Record<string, string> = {
+  'COMITE-PACK': '/pilotage', 'FEUILLE-ROUTE-STRATEGIE': '/strategie', 'APPETENCE-EXPORT': '/appetence', 'APPETIT-RAS': '/appetence',
+  'APPETENCE-HISTORIQUE': '/appetence', 'PROJETS-PORTEFEUILLE': '/projets', MATURITE: '/maturite', 'TIERS-REGISTRE': '/tiers/entites', ROPA: '/configuration',
+  'EXP-REGISTRE-RISQUES': '/pilotage', 'MES-ACTIONS': '/plans-actions', 'PLAN-ACTION': '/plans-actions', 'PLANS-VUE': '/plans-actions',
+  'PROJET-EXPORT': '/projets', 'EXP-INCIDENTS': '/incidents', 'CONTROLES-RESEAU': '/controles/reseau', 'EXP-ANALYSE': '/analyses',
+  'EXP-ORG': '/api/export/org', 'EXP-AUDIT-LOG': '/admin/audit', 'REGISTRE-TIC': '/registre-tic', 'DORA-INCIDENTS': '/reglementaire',
+  'DORA-ITS': '/incidents', 'SUIVI-REGULATEUR': '/reglementaire/suivi-regulateur', 'CONTROLE-INTERNE-ANNUEL': '/pilotage',
+  'TESTS-RESILIENCE-RAPPORT': '/reglementaire/tests-resilience', 'DECLARATION-INCIDENT': '/incidents', SOA: '/conformite',
+}
+
+/** Préréglage de période de l'édition arrêtée, cohérent avec la fréquence (défaut : mois précédent). */
+export function presetPourFrequence(f: FrequenceRapport): 'MOIS_PRECEDENT' | 'TRIMESTRE_PRECEDENT' | 'ANNEE_PRECEDENTE' {
+  return f === 'TRIMESTRIEL' ? 'TRIMESTRE_PRECEDENT' : f === 'ANNUEL' ? 'ANNEE_PRECEDENTE' : 'MOIS_PRECEDENT'
+}
+
+const ts = (d: string | Date) => new Date(d).getTime()
+
+/** Catalogue par axe enrichi : fréquence effective, dernière édition du même editionCode, prochaine échéance, arrêtable. */
+export function lignesCatalogue(modules: ModulesRapport, frequencesOrg: Record<string, FrequenceRapport> | undefined, editions: EditionResume[], now: Date): Record<AxeRapport, LigneCatalogue[]> {
+  const dispo = new Set<string>(rapportsDisponibles(modules).map(r => r.code))
+  const parAxe = catalogueParAxe(modules)
+  const out: Record<AxeRapport, LigneCatalogue[]> = { STRATEGIQUE: [], OPERATIONNEL: [], REGLEMENTAIRE: [] }
+  for (const axe of AXES) {
+    for (const x of parAxe[axe]) {
+      const derniere = x.editionCode ? editions.filter(e => e.code === x.editionCode).sort((a, b) => ts(b.createdAt) - ts(a.createdAt))[0] ?? null : null
+      const frequence = frequenceEffective(x.code, frequencesOrg) ?? x.frequenceDefaut
+      out[axe].push({
+        code: x.code, axe, nature: x.nature, destinataires: x.destinataires, reference: x.reference, editionCode: x.editionCode, frequence,
+        derniereEdition: derniere ? { id: derniere.id, statut: derniere.statut, createdAt: derniere.createdAt } : null,
+        // Sans édition arrêtée rattachée, aucune dernière date connue : pas d'échéance calculée.
+        prochaineEcheance: x.editionCode ? prochaineEcheance(frequence, derniere ? new Date(derniere.createdAt) : null, now) : null,
+        arretable: !!x.editionCode && dispo.has(x.editionCode),
+      })
+    }
+  }
+  return out
+}
