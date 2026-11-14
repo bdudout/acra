@@ -6,6 +6,27 @@ vérifié l'est avec la commande et son résultat.
 
 ---
 
+## 2026-11-14 (120) — Claude (🛠️ acra-dev, local) : lot G2c donnée golden — 3 sous-lots commités
+
+- **G2c-1** `7f972ad0` : contrôle quatre yeux `ACTIF | LIMITE | DESACTIVE` (défaut DESACTIVE) + actions cochables +
+  option `validationAnalyseSystematique` (D10/D11). Lib pure `src/lib/quatre-yeux-config.ts` ; résolu dans getOrgConfig
+  (politique d'instance `quatreYeux`) ; `doubleValidationActive` conservé en base mais **plus lu** (dérivé dans la config
+  résolue). Migration `20261114180000_quatre_yeux_config` (ACTIF là où l'ancien booléen était vrai) **jamais exécutée sur
+  une base**. Section dans /configuration (ADMIN) ; journal avant/après.
+- **G2c-2** `35539b56` : cible `ANALYSE` (validation au global, RM/RSSI seulement, propriétaire exclu ; étape 2 si un
+  risque exige le quatre yeux) ; demande créée à la soumission (même transaction) si option systématique ou risque
+  majeur (pas en petite structure ni sans risque) ; registre en cotation résiduelle, RM/RSSI ; gel permis (D13).
+- **G2c-3** `fed8739d` : `POST /api/qualite/validations` et `/api/qualite/signalements`, composant `QualiteDonnee` dans
+  incidents, registre TIC, processus, registre des risques, en-tête d'analyse ; page Validations enrichie.
+- Lots délégués : 3 artisans opus + 3 relecteurs opus (constats appliqués avant chaque commit).
+- **Vérifié** (dernier passage) : tsc 0 ; vitest ciblé 8 fichiers / 174 tests (G2c-3), 6 / 196 (G2c-2), 6 / 82 (G2c-1) ;
+  `npm run i18n:check` OK. **Non vérifié** (consigne week-end) : `npm test` complet, `npm run build` (2 nouvelles routes),
+  migration réelle, test DB `src/__tests__/db/double-validation.db.test.ts`, rendu navigateur.
+- **Ouvert / à faire** : redescente en BROUILLON (`patchApresModification`) non branchée sur les routes d'édition des
+  5 objets ; index unique partiel anti-doublon des demandes EN_ATTENTE (course rare) ; validation globale non bloquante
+  pour l'approbation de l'analyse ; libellés de/es/it à relire ; §4.2 « ne jamais restreindre sous le réglementaire »
+  contredit par D10 (désactivé par défaut) — à confirmer.
+
 ## 2026-11-14 (119) — Claude (🛠️ acra-dev, local) : lot G2 « donnée golden » — G2a et G2b commités, G2c à faire
 
 - **G2a commité** `6d1ae3da` : `src/lib/qualite-donnee.ts` (pur) + test (26 tests) — statuts BROUILLON | VALIDE | VALIDE_4_YEUX,
