@@ -49,9 +49,11 @@ vi.mock('@/lib/i18n/context', () => ({
         statuts: { A_FAIRE: 'À faire', EN_COURS: 'En cours', FAIT: 'Fait', EN_RETARD: 'En retard' },
         filterCategorie: 'Catégorie', filterAxe: 'Axe stratégique', axeAucun: 'Non rattachée',
         categories: { RISQUE: 'Risque', CONFORMITE: 'Conformité', AUDIT: 'Audit', CONTROLE: 'Contrôle', INCIDENT: 'Incident', NON_CATEGORISEE: 'Non catégorisée' },
+        mesActions: { vue: 'Vue', toutes: 'Toutes', miennes: 'Mes actions', validations: 'Validations à faire ({n})', traiter: 'Traiter', retard: '{n} j de retard' },
         rattacher: { bouton: 'Rattacher à un axe', menu: 'Axes des stratégies actives', validee: 'validée', ok: 'Rattachée à « {axe} ».', erreur: 'Échec du rattachement.', deja: 'Déjà rattachée.' },
       },
       registre: { familleTic: { codes: { IT: 'Informatique', CYBER: 'Cybersécurité', CONTINUITE_METIER_TIC: 'Continuité métier TIC', CONTINUITE_IT: 'Continuité IT', TIERS_TIC: 'Tiers TIC' } } },
+      doubleValidation: { types: { SUPPRESSION_CONTRAT_TIC: 'Suppression d’un contrat TIC' } },
       strategie: { ui: { annuler: 'Annuler', justification: { titre: 'Justification', aide: 'Aide', champ: 'Motif', confirmer: 'Confirmer' } } },
     },
   }),
@@ -80,7 +82,13 @@ const serveur = (url: string) => {
   const pg = lirePagination(sp, { tris: TRIS_ACTIONS, triDefaut: 'defaut' })!
   const f = lireFiltresActions(sp)
   f.filtre.q = pg.q || undefined
-  return { ...listerActionsPage(hydrate(donnees), f, pg, entitesServeur, new Date()), ...(rattachementServeur ? { rattachement: rattachementServeur } : {}) }
+  // G5a : « Mes actions » simulé (porteur RSSI = l'utilisateur) + demandes de validation à traiter.
+  const mine = sp.get('mine') === '1'
+  const base = mine ? donnees.filter(i => i.porteur === 'RSSI') : donnees
+  return {
+    ...listerActionsPage(hydrate(base), f, pg, entitesServeur, new Date()), ...(rattachementServeur ? { rattachement: rattachementServeur } : {}),
+    ...(mine ? { validations: [{ id: 'v1', type: 'SUPPRESSION_CONTRAT_TIC', libelle: 'Contrat C-12', createdAt: '2026-11-01T00:00:00.000Z', lien: '/validations' }] } : {}),
+  }
 }
 const appelsActions = () => fetchMock.mock.calls.map(c => String(c[0])).filter(u => u.startsWith('/api/actions'))
 const rendre = (props: { orgId?: string } = {}, url = '', d: SerializedActionItem[] = items) => {
@@ -325,5 +333,34 @@ describe('PlansActionsView — catégorie et axe stratégique (lot S2)', () => {
     fireEvent.click(within(screen.getByTestId('actions-desktop-table')).getByRole('button', { name: 'Rattacher à un axe' }))
     expect(screen.queryByRole('menuitem', { name: /Protéger/ })).toBeNull()
     expect(screen.getByRole('menuitem', { name: /Rétablir/ })).toBeInTheDocument()
+  })
+})
+
+describe('PlansActionsView — Mes actions (G5a)', () => {
+  it('bascule « Mes actions » : ?mine=1 dans l’URL et la requête, liste filtrée par le serveur, validations à faire', async () => {
+    rendre()
+    await pret()
+    expect(screen.queryByText('Validations à faire (1)')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Mes actions' }))
+    expect(nav.replace).toHaveBeenLastCalledWith('/actions?mine=1', { scroll: false })
+    await waitFor(() => expect(screen.queryAllByText('Chiffrer les sauvegardes')).toHaveLength(0))
+    expect(appelsActions().at(-1)).toBe('/api/actions?mine=1&page=1')
+    expect(screen.getAllByText('Fuite de données')).toHaveLength(2)
+    expect(screen.getByText('Validations à faire (1)')).toBeInTheDocument()
+    expect(screen.getByText(/Suppression d’un contrat TIC — Contrat C-12/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Mes actions' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('retour à « Toutes » : mine retiré de l’URL', async () => {
+    rendre({}, 'mine=1')
+    await screen.findByText('Validations à faire (1)')
+    fireEvent.click(screen.getByRole('button', { name: 'Toutes' }))
+    expect(nav.replace).toHaveBeenLastCalledWith('/actions?', { scroll: false })
+  })
+
+  it('badge de retard sur une action échue', async () => {
+    rendre()
+    await pret()
+    expect(screen.getAllByText(/j de retard/).length).toBeGreaterThan(0)
   })
 })

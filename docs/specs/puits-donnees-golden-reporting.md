@@ -209,6 +209,14 @@ audit, incident, stratégie) : échéance, retard, preuve attendue, lien vers l'
 d'origine. Réutilise `PlanAction` et `gatherActionItems` ; envoi d'un récapitulatif
 périodique (cron existant) avec lien authentifié, pas de pièce jointe.
 
+Livré (G5, 2026-11-14) : bascule « Toutes / Mes actions » (`?mine=1`) sur la vue des
+actions existante, bloc « Validations à faire ». « À moi » = porteur (texte libre) égal
+au nom ou à l'e-mail de l'utilisateur (option D14 `mesActions.correspondance` :
+NOM_OU_EMAIL par défaut, EMAIL_SEUL) ; la partie locale de l'e-mail ne compte que si
+elle contient un séparateur (« rssi@ » ne capte pas « RSSI »). Périmètre :
+**l'organisation courante** (comme la vue des actions). « Preuve attendue » non affichée :
+aucun modèle d'action ne porte ce champ (migration à décider).
+
 ### 6.3 Arrêtés (D3)
 
 - Une **édition** (`reporting-grc-besoins.md` §6.1) est un instantané figé, jamais
@@ -292,6 +300,39 @@ Un **registre unique des domaines** (nom, schéma, filtres, droits, statut quali
 génère les outils MCP, la description OpenAPI de l'API publique et les colonnes des
 exports tabulaires. Les routes d'import convergent vers le moteur de profils de
 l'import universel (une porte par format, pas par objet).
+
+#### Plan de convergence des imports (rédigé 2026-11-14, non implémenté)
+
+Repérage du code : le chiffre « 14 » du cadrage comptait aussi les imports MCP,
+`pssi-import.server` et `historic-import` ; il reste **9 routes d'import dédiées**
+hors import universel (`analysis-imports/*`, `v2/analysis-imports/*`). Aucune n'a
+aujourd'hui de profil équivalent, et toutes écrivent directement (aucune ne passe par
+le tampon `McpProposal`).
+
+**Prérequis P0 (avant toute bascule)** — le moteur de profils (`import-profile.ts`,
+`import-v2-profil.ts`, `analysis-import.ts`) est limité aux analyses EBIOS : un profil
+déclare des feuilles dont le `role` est un `HistoricSheetType` fermé. Ajouter au profil
+un champ `objet` (ANALYSE | REGISTRE_RISQUES | INCIDENTS | ENTITES | PROCESSUS |
+CONTRATS_TIC | USAGES_TIC) et un **exécuteur par objet** qui réutilise la fonction
+métier existante de la route (pas de réécriture de la logique). Option de dépôt dans le
+tampon (`import_submit`, G4a) en plus de l'écriture directe après aperçu.
+
+| # | Route actuelle (`src/app/api/`) | Objet | Profil cible | Taille | Point d'attention |
+|---|---|---|---|---|---|
+| 1 | `import` | analyse EBIOS (JSON/CSV) | `builtin-dossier-securite-ebios` (existant) | M | retirer la route et ses appelants ; statut EN_COURS, `checkAnalyseCreation` |
+| 2 | `processus/import` | processus | `processus` (à créer) | S | dédoublonnage confirmé ligne à ligne ; module registre des risques |
+| 3 | `tier-registry/usages/import` | qualification des usages TIC | `usages-tic` (à créer) | S | mise à jour seule : ne crée ni tiers, ni offre, ni usage |
+| 4 | `incidents/import` | incidents (CSV) | `incidents` (à créer) | M | module incidents, rôle 2ᵉ ligne, rattachement d'entité ; réutiliser `preparerImportIncidents` |
+| 5 | `reglementaire/registre-tic/import` | contrats TIC | `contrats-tic` (à créer) | M | lien au tiers sur LEI identique seulement, sur demande ; module réglementaire |
+| 6 | `referentiel-entites/import` | entités (+ connecteur REST/LDAP) | `entites` (à créer) | M | l'annuaire fait foi (champs verrouillés) ; le connecteur reste à part, seul le fichier converge |
+| 7 | `v1/import` | registre des risques + contrôles (API publique) | `registre-risques` + `controles` (à créer) | L | contrat public à conserver (alias une version) ; org de la clé API ; idempotence ; demande d'acceptation |
+| 8 | `analyses/[id]/import-cyber` | reprise interne analyse cyber → Projet 360 | **hors convergence** (copie interne, pas un fichier) | — | garde `guardDirectRisk` |
+| 9 | `organizations/[orgId]/conformite/import` | reprise interne de conformité | **hors convergence** (copie interne) | — | conformité au niveau organisation, référentiel CUSTOM refusé |
+
+Ordre proposé : P0, puis 2 et 3 (petits, valident l'exécuteur par objet), 4, 5, 6,
+1, 7 en dernier (contrat public). Chaque bascule : la route existante devient un alias
+qui appelle le profil (réponse inchangée) pendant une version, tests de non-régression
+de la route + IDOR, puis retrait.
 
 ## 8. Lots (ordre validé le 2026-11-14)
 

@@ -1,5 +1,5 @@
 // ─── Options de la donnée golden par organisation (D14a–D14f) ───────────────────────────────────────────────────────
-// Spec : docs/specs/puits-donnees-golden-reporting.md §2 (D14), §4.1 et §6.3. Modèle de configuration à 3 niveaux :
+// Spec : docs/specs/puits-donnees-golden-reporting.md §2 (D14), §4.1, §6.2 (« Mes actions », G5a) et §6.3. Modèle de configuration à 3 niveaux :
 //  1. défaut probable (OPTIONS_GOLDEN_DEFAUT, repris dans DEFAULT_ORG_CONFIG) ;
 //  2. organisation : l'ADMIN règle les options dans /configuration, stockées SANS migration dans
 //     `OrganizationConfig.rapportsConfig.optionsGolden` (héritées : la 1ʳᵉ ligne de la chaîne qui en porte gagne) ;
@@ -7,6 +7,7 @@
 // La valeur effective se résout en un seul point (resolveOrgConfig → getOrgConfig.optionsGolden). Module PUR, sans libellé.
 import { CHAMPS_NEUTRES } from './qualite-donnee'
 import { SECTIONS_COMITE, type SectionComite } from './comite-pack'
+import { CORRESPONDANCES_MES_ACTIONS, type CorrespondanceMesActions } from './mes-actions'
 
 export { SECTIONS_COMITE, type SectionComite }
 
@@ -36,6 +37,8 @@ export interface OptionsGolden {
   sectionsComite: SectionComite[]
   /** D14f : l'approbation d'une analyse attend la validation globale RM / RSSI (défaut : non). */
   approbationApresValidationGlobale: boolean
+  /** G5a : rapprochement du porteur (texte libre) avec l'utilisateur dans « Mes actions » (défaut : nom ou e-mail). */
+  mesActions: { correspondance: CorrespondanceMesActions }
 }
 
 export const OPTIONS_GOLDEN_DEFAUT: OptionsGolden = {
@@ -43,6 +46,13 @@ export const OPTIONS_GOLDEN_DEFAUT: OptionsGolden = {
   qualiteReglementaire: 'BLOQUANT',
   sectionsComite: [...SECTIONS_COMITE],
   approbationApresValidationGlobale: false,
+  mesActions: { correspondance: 'NOM_OU_EMAIL' },
+}
+
+/** Réglage « Mes actions » valide d'une entrée brute, sinon null. */
+function lireMesActions(v: unknown): OptionsGolden['mesActions'] | null {
+  const c = v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>).correspondance : undefined
+  return (CORRESPONDANCES_MES_ACTIONS as readonly unknown[]).includes(c) ? { correspondance: c as CorrespondanceMesActions } : null
 }
 
 /** Éléments connus de `liste`, sans doublon, dans l'ordre canonique ; null si l'entrée n'est pas un tableau. */
@@ -60,6 +70,7 @@ export function resoudreOptionsGolden(brut: unknown): OptionsGolden {
     qualiteReglementaire: (MODES_QUALITE_REGLEMENTAIRE as readonly unknown[]).includes(o.qualiteReglementaire) ? (o.qualiteReglementaire as ModeQualiteReglementaire) : d.qualiteReglementaire,
     sectionsComite: filtrer(o.sectionsComite, SECTIONS_COMITE) ?? [...d.sectionsComite],
     approbationApresValidationGlobale: typeof o.approbationApresValidationGlobale === 'boolean' ? o.approbationApresValidationGlobale : d.approbationApresValidationGlobale,
+    mesActions: lireMesActions(o.mesActions) ?? { ...d.mesActions },
   }
 }
 
@@ -98,6 +109,8 @@ export function optionsPartielles(brut: unknown): Partial<OptionsGolden> {
   const sections = filtrer(o.sectionsComite, SECTIONS_COMITE)
   if (sections) out.sectionsComite = sections
   if (typeof o.approbationApresValidationGlobale === 'boolean') out.approbationApresValidationGlobale = o.approbationApresValidationGlobale
+  const mesActions = lireMesActions(o.mesActions)
+  if (mesActions) out.mesActions = mesActions
   return out
 }
 
@@ -117,7 +130,7 @@ export function optionsGoldenDepuisCorps(body: unknown, propresExistantes: unkno
   return { ...optionsPartielles(propresExistantes), ...envoyees }
 }
 
-const CLES: readonly (keyof OptionsGolden)[] = ['champsNeutresIncident', 'qualiteReglementaire', 'sectionsComite', 'approbationApresValidationGlobale']
+const CLES: readonly (keyof OptionsGolden)[] = ['champsNeutresIncident', 'qualiteReglementaire', 'sectionsComite', 'approbationApresValidationGlobale', 'mesActions']
 
 /** Avant / après des options réellement modifiées (journal d'audit) ; null si rien ne change. */
 export function avantApresOptionsGolden(avant: OptionsGolden, apres: OptionsGolden): Record<string, { avant: unknown; apres: unknown }> | null {

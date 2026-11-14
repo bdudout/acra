@@ -36,7 +36,7 @@ describe('resoudreOptionsGolden', () => {
       champsNeutresIncident: ['GRAVITE', 'X', 'GRAVITE', 'STATUT'], qualiteReglementaire: 'AVERTISSEMENT',
       sectionsComite: ['conformite', 'inconnue', 'incidents'], approbationApresValidationGlobale: true,
     })
-    expect(r).toEqual({ champsNeutresIncident: ['STATUT', 'GRAVITE'], qualiteReglementaire: 'AVERTISSEMENT', sectionsComite: ['incidents', 'conformite'], approbationApresValidationGlobale: true })
+    expect(r).toEqual({ champsNeutresIncident: ['STATUT', 'GRAVITE'], qualiteReglementaire: 'AVERTISSEMENT', sectionsComite: ['incidents', 'conformite'], approbationApresValidationGlobale: true, mesActions: { correspondance: 'NOM_OU_EMAIL' } })
     expect(resoudreOptionsGolden({ champsNeutresIncident: [] }).champsNeutresIncident).toEqual([])
   })
 })
@@ -128,5 +128,23 @@ describe('héritage (resolveOrgConfig)', () => {
     expect(ligneOptionsGolden({ optionsGolden: { a: 1 } })).toEqual({ a: 1 })
     expect(ligneOptionsGolden({})).toBeUndefined()
     expect(ligneOptionsGolden(null)).toBeUndefined()
+  })
+})
+
+describe('G5a : mesActions.correspondance', () => {
+  it('défaut NOM_OU_EMAIL ; valeur invalide → défaut', () => {
+    expect(OPTIONS_GOLDEN_DEFAUT.mesActions).toEqual({ correspondance: 'NOM_OU_EMAIL' })
+    expect(resoudreOptionsGolden({ mesActions: { correspondance: 'AUTRE' } }).mesActions.correspondance).toBe('NOM_OU_EMAIL')
+    expect(resoudreOptionsGolden({ mesActions: { correspondance: 'EMAIL_SEUL' } }).mesActions.correspondance).toBe('EMAIL_SEUL')
+  })
+  it('réglage ADMIN par le corps du PUT, hérité par les filiales', () => {
+    expect(optionsGoldenDepuisCorps({ optionsGolden: { mesActions: { correspondance: 'EMAIL_SEUL' } } }, undefined)).toEqual({ mesActions: { correspondance: 'EMAIL_SEUL' } })
+    expect(optionsGoldenDepuisCorps({ optionsGolden: { mesActions: { correspondance: 'X' } } }, undefined)).toBeNull()
+    const row = (rapportsConfig: unknown) => ({ rapportsConfig } as unknown as RawOrgConfig)
+    expect(resolveOrgConfig([row(null), row({ optionsGolden: { mesActions: { correspondance: 'EMAIL_SEUL' } } })]).optionsGolden.mesActions.correspondance).toBe('EMAIL_SEUL')
+  })
+  it('journal : changement de correspondance tracé', () => {
+    const apres = { ...OPTIONS_GOLDEN_DEFAUT, mesActions: { correspondance: 'EMAIL_SEUL' as const } }
+    expect(avantApresOptionsGolden(OPTIONS_GOLDEN_DEFAUT, apres)).toEqual({ mesActions: { avant: { correspondance: 'NOM_OU_EMAIL' }, apres: { correspondance: 'EMAIL_SEUL' } } })
   })
 })

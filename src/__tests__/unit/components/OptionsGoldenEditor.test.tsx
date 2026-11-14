@@ -54,3 +54,14 @@ describe('OptionsGoldenEditor', () => {
     expect(screen.getByLabelText('Bloquer l’édition')).toBeChecked()
   })
 })
+
+describe('OptionsGoldenEditor — Mes actions (G5a)', () => {
+  it('défaut « nom ou e-mail » ; choisir « e-mail seul » → PUT optionsGolden.mesActions', async () => {
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({}) })
+    render(<OptionsGoldenEditor initial={OPTIONS_GOLDEN_DEFAUT} />)
+    expect(screen.getByLabelText('Nom complet ou adresse e-mail')).toBeChecked()
+    fireEvent.click(screen.getByLabelText('Adresse e-mail seulement'))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    expect(corps()).toEqual({ optionsGolden: { mesActions: { correspondance: 'EMAIL_SEUL' } } })
+  })
+})

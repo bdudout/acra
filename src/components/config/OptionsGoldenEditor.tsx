@@ -11,6 +11,7 @@ import {
   GROUPES_CHAMPS_INCIDENT, MODES_QUALITE_REGLEMENTAIRE, SECTIONS_COMITE,
   type GroupeChampIncident, type OptionsGolden, type SectionComite,
 } from '@/lib/options-golden'
+import { CORRESPONDANCES_MES_ACTIONS } from '@/lib/mes-actions'
 
 /** Bascule un élément dans une liste en gardant l'ordre canonique. */
 function basculer<T extends string>(liste: readonly T[], canon: readonly T[], x: T, coche: boolean): T[] {
@@ -95,6 +96,20 @@ export default function OptionsGoldenEditor({ initial, disabled = false }: { ini
             <span className="block text-xs text-gray-500">{l.approbationDesc}</span>
           </span>
         </label>
+
+        <fieldset>
+          <legend className="block text-sm font-medium text-gray-700 mb-1">{l.mesActionsLabel}</legend>
+          <div role="radiogroup" aria-label={l.mesActionsLabel} className="flex flex-col gap-1.5">
+            {CORRESPONDANCES_MES_ACTIONS.map(c => (
+              <label key={c} className="text-sm text-gray-700 flex items-center gap-2">
+                <input type="radio" name="mesActionsCorrespondance" checked={opts.mesActions.correspondance === c} disabled={verrou}
+                  onChange={() => enregistrer('mesActions', { correspondance: c })} />
+                {l.correspondances[c]}
+              </label>
+            ))}
+          </div>
+          <p className="text-xs text-gray-500 mt-1">{l.mesActionsAide}</p>
+        </fieldset>
 
         {msg && (msg.ok
           ? <p role="status" className="text-xs text-green-700">{msg.texte}</p>

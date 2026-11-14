@@ -19,6 +19,9 @@
 //
 // Lot S2 : facettes « Catégorie » (famille de risque TIC du risque lié, sinon origine) et « Axe stratégique »
 // (dont « Non rattachée ») ; menu « Rattacher à un axe » quand le serveur l'autorise (`rattachement.possible`).
+//
+// Lot G5a : bascule « Toutes / Mes actions » (`?mine=1`, filtre serveur sur l'utilisateur de la session), bloc compact
+// des demandes de validation qui lui reviennent, badge « n j de retard » sur les actions échues.
 
 import { Fragment, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
@@ -37,6 +40,7 @@ import { useReferentielEntites } from '@/lib/use-referentiel-entites'
 import { useListePaginee } from '@/lib/use-liste-paginee'
 import type { MetaPagination } from '@/lib/pagination'
 import { lireColonnes, ecrireColonnes, prioriteDepuisUrl, echeanceDepuisUrl, type ColonneFiltrable, type SyntheseActions } from '@/lib/action-items-liste'
+import { joursDeRetard, type ValidationAFaire } from '@/lib/mes-actions'
 
 export interface SerializedActionItem extends Omit<ActionItem, 'echeance'> {
   echeance: string | null
@@ -49,6 +53,8 @@ interface ReponseActions {
   valeurs?: Record<ColonneFiltrable, string[]>
   axes?: AxeRattache[]
   rattachement?: { possible: boolean; axes: AxeDisponibleVue[] }
+  /** G5a : demandes de validation à traiter (seulement avec `mine=1`). */
+  validations?: ValidationAFaire[]
 }
 
 interface Props {
@@ -98,6 +104,8 @@ export default function PlansActionsView({ orgId }: Props) {
   const porteur = liste.param('porteur')
   const categorie = liste.param('categorie')
   const axe = liste.param('axe')
+  const mine = liste.param('mine') === '1'
+  const validations = mine ? liste.data?.validations ?? [] : []
   const filtreEntite = { id: liste.param('entite'), sous: liste.param('sousEntites') !== '0' }
   const colParam = liste.param('col')
   const colFilters = useMemo(() => lireColonnes(colParam || null), [colParam])
@@ -158,6 +166,12 @@ export default function PlansActionsView({ orgId }: Props) {
 
   const fmtDate = (d: Date | null) =>
     d ? new Intl.DateTimeFormat(locale, { day: '2-digit', month: '2-digit', year: 'numeric' }).format(d) : t.plansActions.sansEcheance
+  const m = t.plansActions.mesActions
+  const typesValidation = t.doubleValidation.types as Record<string, string>
+  const BadgeRetard = ({ it }: { it: ActionItem }) => {
+    const n = joursDeRetard(it, now)
+    return n > 0 ? <span className="ml-1 inline-block rounded-full bg-amber-100 px-1.5 py-0.5 text-[11px] text-amber-900">{m.retard.replace('{n}', String(n))}</span> : null
+  }
 
   return (
     <div>
@@ -166,6 +180,29 @@ export default function PlansActionsView({ orgId }: Props) {
         <h1 className="text-2xl font-bold text-gray-900">{t.plansActions.title}</h1>
         <p className="text-gray-500 text-sm mt-0.5 max-w-3xl">{t.plansActions.subtitle}</p>
       </div>
+
+      {/* G5a : Toutes / Mes actions (état dans l'URL). */}
+      <div role="group" aria-label={m.vue} className="mb-4 inline-flex rounded-md border border-gray-300 bg-white text-sm">
+        <button type="button" aria-pressed={!mine} onClick={() => liste.definir({ mine: null })}
+          className={`px-3 py-1.5 rounded-l-md ${!mine ? 'bg-blue-600 text-white' : 'text-gray-700 hover:bg-gray-50'}`}>{m.toutes}</button>
+        <button type="button" aria-pressed={mine} onClick={() => liste.definir({ mine: '1' })}
+          className={`px-3 py-1.5 rounded-r-md border-l border-gray-300 ${mine ? 'bg-blue-600 text-white' : 'text-gray-700 hover:bg-gray-50'}`}>{m.miennes}</button>
+      </div>
+
+      {validations.length > 0 && (
+        <section className="mb-4 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm">
+          <h2 className="font-medium text-blue-900">{m.validations.replace('{n}', String(validations.length))}</h2>
+          <ul className="mt-1 space-y-0.5">
+            {validations.map((v) => (
+              <li key={v.id} className="flex flex-wrap items-baseline gap-2">
+                <span className="text-gray-800">{typesValidation[v.type] ?? v.type} — {v.libelle}</span>
+                <span className="text-xs text-gray-500">{fmtDate(new Date(v.createdAt))}</span>
+                <Link href={v.lien} className="text-xs font-medium text-blue-600 hover:underline">{m.traiter}</Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {/* KPI */}
       <div className="grid grid-cols-3 gap-3 mb-6 max-w-lg">
@@ -296,6 +333,7 @@ export default function PlansActionsView({ orgId }: Props) {
               <span className={`rounded-full px-2 py-0.5 ${STATUT_STYLE[eff]}`}>{t.plansActions.statuts[eff]}</span>
               <span className="rounded-sm bg-gray-100 px-2 py-0.5 text-gray-600">{it.porteur ?? t.plansActions.sansPorteur}</span>
               <span className="rounded-sm bg-gray-100 px-2 py-0.5 text-gray-600">{fmtDate(it.echeance)}</span>
+              <BadgeRetard it={it} />
             </div>
             <div className="mt-3 flex flex-wrap items-start gap-3">
               {axesRattachables.length > 0 && <RattacherAxeMenu action={it} axes={axesRattachables} onRattache={liste.recharger} />}
@@ -359,7 +397,7 @@ export default function PlansActionsView({ orgId }: Props) {
                       {t.plansActions.statuts[eff]}
                     </span>
                   </td>
-                  <td className="px-3 py-2 text-gray-700 whitespace-nowrap">{fmtDate(it.echeance)}</td>
+                  <td className="px-3 py-2 text-gray-700 whitespace-nowrap">{fmtDate(it.echeance)}<BadgeRetard it={it} /></td>
                   <td className="px-3 py-2 whitespace-nowrap">
                     <div className="flex items-center gap-3">
                     {axesRattachables.length > 0 && <RattacherAxeMenu action={it} axes={axesRattachables} onRattache={liste.recharger} />}
