@@ -4,6 +4,10 @@
 // Décision du 16/10/2026 (intégrité) : une saisie qui n'a pas pu être enregistrée n'est JAMAIS perdue —
 // elle est gardée dans le navigateur avec la révision sur laquelle elle s'appuie, puis renvoyée
 // (automatiquement par useAutoSave tant que la page est ouverte, ou depuis le bandeau après rechargement).
+// Issue #298 : les envois d'un même atelier partent UN PAR UN (file d'attente par onglet) avec la dernière
+// révision produite par cet onglet — deux envois rapprochés ne se signalent plus en conflit l'un l'autre ;
+// après un vrai conflit, le bandeau peut REMPLACER la version enregistrée (confirmé) ; le fichier téléchargé
+// porte l'analyse et l'atelier et se réimporte depuis la liste des analyses.
 
 export interface BrouillonAtelier { data: unknown; revision: number; date: string }
 /** Erreur d'enregistrement : `reessayable` = une nouvelle tentative peut réussir (réseau, serveur). */
@@ -20,18 +24,34 @@ export function lireBrouillon(analyseId: string, num: number): BrouillonAtelier 
     return b && typeof b.revision === 'number' && typeof b.date === 'string' ? b : null
   } catch { return null }
 }
+/** Garde une saisie (telle quelle) comme brouillon de l'atelier — utilisé pour réimporter un fichier téléchargé. */
+export function garderBrouillon(analyseId: string, num: number, b: BrouillonAtelier): void {
+  try { localStorage.setItem(cle(analyseId, num), JSON.stringify({ data: b.data, revision: b.revision, date: b.date })) } catch { /* stockage plein ou interdit */ }
+}
 function ecrireBrouillon(analyseId: string, num: number, data: unknown, revision: number): void {
-  try { localStorage.setItem(cle(analyseId, num), JSON.stringify({ data, revision, date: new Date().toISOString() })) } catch { /* stockage plein ou interdit */ }
+  garderBrouillon(analyseId, num, { data, revision, date: new Date().toISOString() })
 }
 export function effacerBrouillon(analyseId: string, num: number): void {
   try { localStorage.removeItem(cle(analyseId, num)) } catch { /* stockage interdit */ }
 }
 
-async function envoyer(analyseId: string, num: number, data: unknown, revision: number): Promise<'ok' | 'conflit' | 'echec' | number> {
+// File d'attente par atelier (un envoi à la fois) et dernière révision produite par cet onglet.
+const fileAttente = new Map<string, Promise<unknown>>()
+const revisionsConnues = new Map<string, number>()
+/** Tests uniquement : oublie la file et les révisions retenues par l'onglet. */
+export function reinitialiserEnvois(): void { fileAttente.clear(); revisionsConnues.clear() }
+function enSerie<T>(k: string, tache: () => Promise<T>): Promise<T> {
+  const suite = (fileAttente.get(k) ?? Promise.resolve()).catch(() => undefined).then(tache)
+  fileAttente.set(k, suite)
+  return suite
+}
+
+/** `revision` null = remplacement (sans If-Match) : la version enregistrée est écrasée. */
+async function envoyer(analyseId: string, num: number, data: unknown, revision: number | null): Promise<'ok' | 'conflit' | 'echec' | number> {
   try {
     const res = await fetch(`/api/analyses/${analyseId}/workshop/${num}`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json', 'If-Match': String(revision) },
+      headers: { 'Content-Type': 'application/json', ...(revision !== null ? { 'If-Match': String(revision) } : {}) },
       body: JSON.stringify(data),
     })
     if (res.status === 409) return 'conflit'
@@ -49,20 +69,70 @@ export async function enregistrerAtelier(
   revision: { current: number },
   messages: { conflit: string; echec: string },
 ): Promise<void> {
-  const base = revision.current
-  const r = await envoyer(analyseId, num, data, base)
-  if (r === 'conflit') { ecrireBrouillon(analyseId, num, data, base); throw erreur(messages.conflit, false) }
-  if (r === 'echec') { ecrireBrouillon(analyseId, num, data, base); throw erreur(messages.echec, true) }
-  if (typeof r === 'number') revision.current = r
-  effacerBrouillon(analyseId, num)
+  const k = cle(analyseId, num)
+  return enSerie(k, async () => {
+    // Révision lue APRÈS l'envoi précédent ; un écran rechargé entre-temps repart de la révision produite ici.
+    let base = Math.max(revision.current, revisionsConnues.get(k) ?? -1)
+    let r = await envoyer(analyseId, num, data, base)
+    // Révision retenue par l'onglet devenue fausse (version remise à zéro côté serveur) : une seule reprise avec celle de l'écran.
+    if (r === 'conflit' && base !== revision.current) { revisionsConnues.delete(k); base = revision.current; r = await envoyer(analyseId, num, data, base) }
+    if (r === 'conflit') { ecrireBrouillon(analyseId, num, data, base); throw erreur(messages.conflit, false) }
+    if (r === 'echec') { ecrireBrouillon(analyseId, num, data, base); throw erreur(messages.echec, true) }
+    revision.current = typeof r === 'number' ? r : base
+    if (typeof r === 'number') revisionsConnues.set(k, r)
+    effacerBrouillon(analyseId, num)
+  })
 }
 
-/** Renvoie le brouillon gardé (après rechargement), avec SA révision d'origine : un conflit est signalé, jamais écrasé. */
-export async function renvoyerBrouillon(analyseId: string, num: number, _messages?: unknown): Promise<'ok' | 'conflit' | 'echec' | 'absent'> {
-  const b = lireBrouillon(analyseId, num)
-  if (!b) return 'absent'
-  const r = await envoyer(analyseId, num, b.data, b.revision)
-  if (r === 'conflit' || r === 'echec') return r
-  effacerBrouillon(analyseId, num)
-  return 'ok'
+/**
+ * Renvoie le brouillon gardé (après rechargement), avec SA révision d'origine : un conflit est signalé, jamais
+ * écrasé. `forcer` (choix explicite et confirmé de l'utilisateur après un conflit) : remplace la version enregistrée.
+ */
+export async function renvoyerBrouillon(analyseId: string, num: number, options: { forcer?: boolean } = {}): Promise<'ok' | 'conflit' | 'echec' | 'absent'> {
+  const k = cle(analyseId, num)
+  return enSerie(k, async () => {
+    const b = lireBrouillon(analyseId, num)
+    if (!b) return 'absent' as const
+    const r = await envoyer(analyseId, num, b.data, options.forcer ? null : b.revision)
+    if (r === 'conflit' || r === 'echec') return r
+    if (typeof r === 'number') revisionsConnues.set(k, r)
+    effacerBrouillon(analyseId, num)
+    return 'ok' as const
+  })
+}
+
+// ─── Fichier de saisie téléchargé depuis le bandeau, réimportable depuis la liste des analyses (#298) ──
+export const FORMAT_FICHIER_SAISIE = 'acra-saisie-atelier'
+/** Contenu du fichier téléchargé : le brouillon, avec l'analyse et l'atelier auxquels il appartient. */
+export function fichierBrouillon(analyseId: string, num: number, b: BrouillonAtelier) {
+  return { format: FORMAT_FICHIER_SAISIE, analyseId, atelier: num, data: b.data, revision: b.revision, date: b.date }
+}
+/** Atelier d'une saisie d'après ses clés (anciens fichiers sans en-tête) ; null si non reconnu. */
+export function deduireAtelier(data: unknown): number | null {
+  if (!data || typeof data !== 'object') return null
+  const d = data as Record<string, unknown>
+  if ('valeursMetier' in d || 'perimetre' in d || 'socleSecurite' in d || 'evenementsRedoutes' in d) return 1
+  if ('sourcesRisque' in d) return 2
+  if ('partiesPrenantes' in d || 'scenariosStrategiques' in d) return 3
+  if ('scenariosOperationnels' in d) return 4
+  if ('risques' in d || 'mesures' in d) return 5
+  return null
+}
+/**
+ * Reconnaît un fichier de saisie d'atelier (récent, ou ancien `{data, revision, date}`) ; null sinon.
+ * L'analyse n'est connue que pour les fichiers récents ; l'atelier vient de l'en-tête, du nom du fichier ou du contenu.
+ */
+export function lireFichierBrouillon(texte: string, nomFichier = ''): { analyseId: string | null; atelier: number | null; brouillon: BrouillonAtelier } | null {
+  let v: unknown
+  try { v = JSON.parse(texte.replace(/^\uFEFF/, '')) } catch { return null }
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null
+  const o = v as Record<string, unknown>
+  if (!o.data || typeof o.data !== 'object' || Array.isArray(o.data) || typeof o.revision !== 'number' || typeof o.date !== 'string') return null
+  if (o.format !== undefined && o.format !== FORMAT_FICHIER_SAISIE) return null
+  const brouillon: BrouillonAtelier = { data: o.data, revision: o.revision, date: o.date }
+  const enTete = typeof o.atelier === 'number' && o.atelier >= 1 && o.atelier <= 5 ? o.atelier : null
+  const duNom = /acra-atelier-([1-5])-/.exec(nomFichier)
+  const atelier = enTete ?? (duNom ? Number(duNom[1]) : deduireAtelier(o.data))
+  const analyseId = typeof o.analyseId === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(o.analyseId) ? o.analyseId : null
+  return { analyseId, atelier, brouillon }
 }

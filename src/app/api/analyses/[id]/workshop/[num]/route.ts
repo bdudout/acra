@@ -11,6 +11,7 @@ import {
   cleanPartiePrenante,
   cleanScenarioStrategique,
   cleanScenarioOperationnel,
+  cleanCadrage,
 } from '@/lib/workshop-sanitize'
 import { normalizeCategorieMesure } from '@/lib/mesure-categorie'
 import { touchOrgActivity } from '@/lib/demo-server'
@@ -108,7 +109,9 @@ export const PUT = withAccess(access, async (req, ctx) => {
     switch (atelierNum) {
       case 1: {
         // A1 : upsert simple — pas de delete, pas besoin de transaction
-        const { referentielMesures, ...cadrageData } = body
+        // Allowlist (CWE-915) : une saisie peut venir d'un fichier réimporté (#298) — jamais id / analyseId.
+        const { referentielMesures } = body
+        const cadrageData = cleanCadrage(body) as Record<string, any>
         if (missingExclusionJustifications(cadrageData.socleSecurite).length) {
           return NextResponse.json({ error: 'NA_JUSTIFICATION_REQUIRED' }, { status: 400 })
         }

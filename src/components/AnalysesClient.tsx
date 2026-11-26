@@ -21,6 +21,7 @@ import AnalyseImportMenu from '@/components/AnalyseImportMenu'
 import HistoricImportPreview, { type HistoricPreviewSheet, type HistoricRequiredValueGap } from '@/components/HistoricImportPreview'
 import HistoricImportSummaryDialog from '@/components/HistoricImportSummaryDialog'
 import { checkAcraUpload, checkTabularUpload, looksLikeAcraCsv, looksLikeAcraJson } from '@/lib/import-file-format'
+import { garderBrouillon, lireFichierBrouillon, type BrouillonAtelier } from '@/lib/atelier-save'
 import type { HistoricImportDecision, HistoricSheetType } from '@/lib/historic-import'
 
 type FilterValue = FiltreStatutAnalyse
@@ -83,6 +84,8 @@ export default function AnalysesClient({ demo = false, projets360 = false, canCr
   const [excelPreview, setExcelPreview] = useState<{ filename: string; data: string; sheets: HistoricPreviewSheet[] } | null>(null)
   const [excelMissingReview, setExcelMissingReview] = useState<{ signature: string; gaps: HistoricRequiredValueGap[]; decisions: HistoricImportDecision[] } | null>(null)
   const [excelImportError, setExcelImportError] = useState<{ code: string; details?: ImportErrorDetails } | null>(null)
+  // Issue #298 : fichier « saisie non enregistrée » d'un atelier → rouvert DANS l'atelier (bandeau de récupération).
+  const [saisie, setSaisie] = useState<{ atelier: number | null; brouillon: BrouillonAtelier; analyseId: string } | null>(null)
   const [excelImportSummary, setExcelImportSummary] = useState<{ selection: { mappings: Record<string, Record<string, string | undefined>>; sheetTypes: Record<string, HistoricSheetType>; transforms: Record<string, Record<string, { mode?: 'LINES' | 'SEMICOLON' | 'PIPE'; carryForward?: boolean } | undefined>>; statusMappings: Record<string, Record<string, string>>; scoreMappings: Record<string, Record<string, Record<string, string>>>; organizationId?: string }; result: { warnings?: string[]; ateliers?: Record<string, number>; imported: number; results: Array<{ nom?: string; created?: { risks?: number; vulnerabilities?: number; measures?: number; actions?: number } }>; decisions: HistoricImportDecision[] } } | null>(null)
 
   // Site de démo : charge un exemple complet dans l'organisation du testeur.
@@ -114,6 +117,12 @@ export default function AnalysesClient({ demo = false, projets360 = false, canCr
     try {
       const text = await file.text()
       const isCSV = file.name.endsWith('.csv')
+      const fichierSaisie = isCSV ? null : lireFichierBrouillon(text, file.name)
+      if (fichierSaisie) {
+        if (fichierSaisie.analyseId && fichierSaisie.atelier) ouvrirSaisie(fichierSaisie.analyseId, fichierSaisie.atelier, fichierSaisie.brouillon)
+        else setSaisie({ atelier: fichierSaisie.atelier, brouillon: fichierSaisie.brouillon, analyseId: '' })
+        return
+      }
       // Un CSV qui n'est pas un export ACRA (registre plat, export d'un autre outil) passe par l'assistant de mapping.
       // Idem pour un JSON de forme libre (registre d'un autre outil) : une feuille par tableau d'objets.
       if ((isCSV && !looksLikeAcraCsv(text)) || (!isCSV && !looksLikeAcraJson(text))) { setImporting(false); if (importRef.current) importRef.current.value = ''; await runPreview(file); return }
@@ -133,6 +142,13 @@ export default function AnalysesClient({ demo = false, projets360 = false, canCr
       setImporting(false)
       if (importRef.current) importRef.current.value = ''
     }
+  }
+
+  /** Garde la saisie réimportée comme brouillon de l'atelier, puis l'ouvre : le bandeau propose de la renvoyer. */
+  function ouvrirSaisie(analyseId: string, atelier: number, brouillon: BrouillonAtelier) {
+    garderBrouillon(analyseId, atelier, brouillon)
+    setSaisie(null)
+    router.push(`/analyses/${analyseId}/atelier/${atelier}`)
   }
 
   /** Aperçu de l'assistant (classeur .xlsx ou fichier .csv) : lecture du fichier, rôles détectés, mapping suggéré. */
@@ -470,6 +486,32 @@ export default function AnalysesClient({ demo = false, projets360 = false, canCr
         )}
         {liste.data && filtered.length > 0 && <Pagination pagination={liste.pagination} onPage={page => liste.definir({ page })} onTaille={taille => liste.definir({ taille })} />}
       </main>
+
+      {saisie && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div role="dialog" aria-modal="true" aria-labelledby="reimport-saisie-titre" className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl dark:bg-gray-900">
+            <h2 id="reimport-saisie-titre" className="text-base font-semibold text-gray-900 dark:text-gray-100">{t.brouillonAtelier.reimportTitre}</h2>
+            {saisie.atelier ? (
+              <>
+                <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">{t.brouillonAtelier.reimportTexte.replace('{n}', String(saisie.atelier))}</p>
+                <label htmlFor="reimport-saisie-analyse" className="label mt-3">{t.brouillonAtelier.reimportAnalyse}</label>
+                <select id="reimport-saisie-analyse" className="input text-sm" value={saisie.analyseId} onChange={e => setSaisie({ ...saisie, analyseId: e.target.value })}>
+                  <option value="">—</option>
+                  {analyses.map((a: { id: string; nom: string }) => <option key={a.id} value={a.id}>{a.nom}</option>)}
+                </select>
+              </>
+            ) : (
+              <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">{t.brouillonAtelier.reimportAtelierInconnu}</p>
+            )}
+            <div className="mt-4 flex justify-end gap-2">
+              <button type="button" className="btn-secondary text-sm" onClick={() => setSaisie(null)}>{t.brouillonAtelier.reimportAnnuler}</button>
+              {saisie.atelier && (
+                <button type="button" className="btn-primary text-sm" disabled={!saisie.analyseId} onClick={() => { if (saisie.atelier && saisie.analyseId) ouvrirSaisie(saisie.analyseId, saisie.atelier, saisie.brouillon) }}>{t.brouillonAtelier.reimportOuvrir}</button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {pendingDelete && (
         <ConfirmDialog

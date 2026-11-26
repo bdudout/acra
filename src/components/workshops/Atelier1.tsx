@@ -714,13 +714,15 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
                         ))}
                       </select>
                     </div>
-                    <div>
+                    {/* #297 : description sur toute la largeur et sur plusieurs lignes (textes longs lisibles). */}
+                    <div className="sm:col-span-3">
                       <label className="label" htmlFor={`vm-desc-${vm.id}`}>{t.workshop.descLabel}</label>
-                      <input
-                         id={`vm-desc-${vm.id}`}
+                      <textarea
+                        id={`vm-desc-${vm.id}`}
+                        rows={3}
                         value={vm.description}
                         onChange={e => updateVm(vm.id, 'description', e.target.value)}
-                        className="input text-sm"
+                        className="input text-sm resize-y"
                         placeholder={t.workshop.a1.vmDescPh}
                       />
                     </div>
@@ -917,9 +919,11 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
                           <option key={tbs.value} value={tbs.value}>{tbs.emoji} {tbs.label}</option>
                         ))}
                       </select>
-                      <input
+                      {/* #297 : même zone de texte multiligne, sur toute la largeur, que pour les valeurs métier. */}
+                      <textarea
+                        id={`bs-desc-${b.id}`} aria-label={t.workshop.descLabel} rows={2}
                         value={b.description} onChange={e => updateBien(b.id, 'description', e.target.value)}
-                        className="input text-sm" placeholder={t.workshop.a1.bsDescPh}
+                        className="input text-sm resize-y sm:col-span-3" placeholder={t.workshop.a1.bsDescPh}
                       />
                     </div>
                     {vms.length > 0 && (() => {

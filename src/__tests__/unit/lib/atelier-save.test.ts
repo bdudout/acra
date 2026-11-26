@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, describe, it, expect, vi } from 'vitest'
-import { enregistrerAtelier } from '@/lib/atelier-save'
+import { enregistrerAtelier, reinitialiserEnvois } from '@/lib/atelier-save'
 
 const msgs = { conflit: 'Modifié par un autre utilisateur', echec: 'Sauvegarde échouée' }
 const reponse = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => { vi.unstubAllGlobals(); reinitialiserEnvois() })
 
 describe('enregistrerAtelier', () => {
   it('envoie la révision connue en If-Match et retient celle renvoyée', async () => {
@@ -61,14 +61,14 @@ describe('brouillon local d\'atelier', () => {
     localStorage.setItem('acra:brouillon-atelier:an1:4', JSON.stringify({ data: { scenariosOperationnels: [] }, revision: 7, date: 'x' }))
     const f = vi.fn(async () => reponse(200, { ok: true, revision: 8 }))
     vi.stubGlobal('fetch', f)
-    expect(await renvoyerBrouillon('an1', 4, msgs)).toBe('ok')
+    expect(await renvoyerBrouillon('an1', 4)).toBe('ok')
     expect(((f.mock.calls[0] as unknown as [string, RequestInit])[1].headers as Record<string, string>)['If-Match']).toBe('7')
     expect(lireBrouillon('an1', 4)).toBeNull()
   })
   it('renvoi refusé par conflit : brouillon conservé (téléchargeable)', async () => {
     localStorage.setItem('acra:brouillon-atelier:an1:4', JSON.stringify({ data: {}, revision: 7, date: 'x' }))
     vi.stubGlobal('fetch', vi.fn(async () => reponse(409, { error: 'CONFLIT_EDITION' })))
-    expect(await renvoyerBrouillon('an1', 4, msgs)).toBe('conflit')
+    expect(await renvoyerBrouillon('an1', 4)).toBe('conflit')
     expect(lireBrouillon('an1', 4)).not.toBeNull()
     effacerBrouillon('an1', 4)
     expect(lireBrouillon('an1', 4)).toBeNull()
@@ -77,5 +77,100 @@ describe('brouillon local d\'atelier', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('denied') })
     expect(lireBrouillon('an1', 1)).toBeNull()
     vi.restoreAllMocks()
+  })
+})
+
+// ─── Issue #298 : sauvegardes en série, remplacement après conflit, fichier de saisie réimportable ──
+import { garderBrouillon, fichierBrouillon, lireFichierBrouillon, deduireAtelier, FORMAT_FICHIER_SAISIE } from '@/lib/atelier-save'
+
+describe('enregistrerAtelier — une seule sauvegarde à la fois (#298)', () => {
+  afterEach(() => { localStorage.clear(); vi.unstubAllGlobals() })
+
+  it('deux sauvegardes rapprochées : la seconde attend la première et part avec la NOUVELLE révision (plus de conflit avec soi-même)', async () => {
+    let rev = 3
+    let enCours = 0, maxEnCours = 0
+    const f = vi.fn(async (_u: string, init: RequestInit) => {
+      enCours++; maxEnCours = Math.max(maxEnCours, enCours)
+      await new Promise(r => setTimeout(r, 5))
+      enCours--
+      const attendue = Number((init.headers as Record<string, string>)['If-Match'])
+      if (attendue !== rev) return reponse(409, { error: 'CONFLIT_EDITION', revision: rev })
+      rev++
+      return reponse(200, { ok: true, revision: rev })
+    })
+    vi.stubGlobal('fetch', f)
+    const revision = { current: 3 }
+    await Promise.all([
+      enregistrerAtelier('an9', 1, { v: 1 }, revision, msgs),
+      enregistrerAtelier('an9', 1, { v: 2 }, revision, msgs),
+    ])
+    expect(maxEnCours).toBe(1)
+    expect(revision.current).toBe(5)
+    expect(lireBrouillon('an9', 1)).toBeNull()
+  })
+  it('un nouvel écran (révision chargée avant la fin du dernier envoi) repart de la révision produite par cet onglet', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => reponse(200, { ok: true, revision: 11 })))
+    await enregistrerAtelier('an8', 2, {}, { current: 10 }, msgs)
+    const f = vi.fn(async () => reponse(200, { ok: true, revision: 12 }))
+    vi.stubGlobal('fetch', f)
+    const revisionPage = { current: 10 }
+    await enregistrerAtelier('an8', 2, {}, revisionPage, msgs)
+    expect(((f.mock.calls[0] as unknown as [string, RequestInit])[1].headers as Record<string, string>)['If-Match']).toBe('11')
+    expect(revisionPage.current).toBe(12)
+  })
+  it('révision retenue devenue fausse : une seule reprise avec la révision de l\'écran', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => reponse(200, { ok: true, revision: 6 })))
+    await enregistrerAtelier('an6', 1, {}, { current: 5 }, msgs)
+    const f = vi.fn(async (_u: string, init: RequestInit) => (init.headers as Record<string, string>)['If-Match'] === '2' ? reponse(200, { ok: true, revision: 3 }) : reponse(409, {}))
+    vi.stubGlobal('fetch', f)
+    const r = { current: 2 }
+    await enregistrerAtelier('an6', 1, {}, r, msgs)
+    expect(f).toHaveBeenCalledTimes(2)
+    expect(r.current).toBe(3)
+  })
+  it('une sauvegarde qui échoue ne bloque pas les suivantes', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => reponse(500, {})))
+    await enregistrerAtelier('an7', 1, {}, { current: 0 }, msgs).catch(() => null)
+    vi.stubGlobal('fetch', vi.fn(async () => reponse(200, { ok: true, revision: 1 })))
+    await expect(enregistrerAtelier('an7', 1, {}, { current: 0 }, msgs)).resolves.toBeUndefined()
+  })
+})
+
+describe('renvoyerBrouillon — remplacer après conflit (#298)', () => {
+  afterEach(() => { localStorage.clear(); vi.unstubAllGlobals() })
+  it('forcer : envoyé SANS If-Match (remplace la version enregistrée), brouillon effacé', async () => {
+    garderBrouillon('an1', 1, { data: { valeursMetier: [] }, revision: 2, date: 'x' })
+    const f = vi.fn(async () => reponse(200, { ok: true, revision: 9 }))
+    vi.stubGlobal('fetch', f)
+    expect(await renvoyerBrouillon('an1', 1, { forcer: true })).toBe('ok')
+    expect(((f.mock.calls[0] as unknown as [string, RequestInit])[1].headers as Record<string, string>)['If-Match']).toBeUndefined()
+    expect(lireBrouillon('an1', 1)).toBeNull()
+  })
+})
+
+describe('fichier de saisie téléchargé / réimporté (#298)', () => {
+  const b = { data: { valeursMetier: [{ id: 'v1', nom: 'Paie' }] }, revision: 4, date: '2026-11-26T10:00:00.000Z' }
+  it('le fichier porte son format, l\'analyse et l\'atelier', () => {
+    expect(fichierBrouillon('an1', 1, b)).toEqual({ format: FORMAT_FICHIER_SAISIE, analyseId: 'an1', atelier: 1, ...b })
+  })
+  it('relit un fichier récent', () => {
+    expect(lireFichierBrouillon(JSON.stringify(fichierBrouillon('an1', 1, b)))).toEqual({ analyseId: 'an1', atelier: 1, brouillon: b })
+  })
+  it('relit un ancien fichier (sans analyse) : atelier déduit du nom du fichier, puis du contenu', () => {
+    expect(lireFichierBrouillon(JSON.stringify(b), 'acra-atelier-3-saisie-non-enregistree.json')).toEqual({ analyseId: null, atelier: 3, brouillon: b })
+    expect(lireFichierBrouillon(JSON.stringify(b), 'saisie.json')).toEqual({ analyseId: null, atelier: 1, brouillon: b })
+  })
+  it('un export d\'analyse ou un JSON quelconque n\'est pas une saisie', () => {
+    expect(lireFichierBrouillon(JSON.stringify({ nom: 'Analyse', cadrage: {} }))).toBeNull()
+    expect(lireFichierBrouillon('[1,2]')).toBeNull()
+    expect(lireFichierBrouillon('pas du json')).toBeNull()
+    expect(lireFichierBrouillon(JSON.stringify({ data: 'x', revision: 1, date: 'x' }))).toBeNull()
+  })
+  it('deduireAtelier : d\'après les clés de la saisie', () => {
+    expect(deduireAtelier({ sourcesRisque: [] })).toBe(2)
+    expect(deduireAtelier({ partiesPrenantes: [] })).toBe(3)
+    expect(deduireAtelier({ scenariosOperationnels: [] })).toBe(4)
+    expect(deduireAtelier({ risques: [], mesures: [] })).toBe(5)
+    expect(deduireAtelier({ autre: 1 })).toBeNull()
   })
 })

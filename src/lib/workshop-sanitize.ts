@@ -65,6 +65,27 @@ function jsonObjArray(v: unknown, keys: string[], max = MAX_JSON_ITEMS): unknown
   })
 }
 
+// ── Atelier 1 : Cadrage ───────────────────────────────────────────────────────
+
+const TAILLES_CADRAGE = ['STANDARD', 'TPE', 'PME', 'ETI_GE']
+const CADRAGE_JSON = ['valeursMetier', 'biensSupports', 'evenementsRedoutes', 'referentiels', 'socleSecurite', 'customControles'] as const
+
+/**
+ * Allowlist du cadrage (A1) : les champs du schéma seulement (jamais id / analyseId / horodatages). Un champ
+ * absent n'est pas renvoyé (sauvegarde partielle sans effacement). Les blobs JSON gardent leurs éléments tels
+ * quels (champs métier variés : classification, liens…), bornés en cardinalité.
+ */
+export function cleanCadrage(c: Dict) {
+  const out: Record<string, unknown> = {}
+  for (const k of ['perimetre', 'objectifsEtude', 'missions'] as const) {
+    const v = str(c[k], 100_000)
+    if (v !== undefined) out[k] = v
+  }
+  if (typeof c.tailleAnalyse === 'string' && TAILLES_CADRAGE.includes(c.tailleAnalyse)) out.tailleAnalyse = c.tailleAnalyse
+  for (const k of CADRAGE_JSON) if (Array.isArray(c[k])) out[k] = jsonCapped(c[k])
+  return out
+}
+
 // ── Atelier 2 : Sources de risque ─────────────────────────────────────────────
 export function cleanSourceRisque(s: Dict, analyseId: string) {
   return {

@@ -213,3 +213,25 @@ describe('filtrage d\'une liste de scénarios stratégiques', () => {
     })
   })
 })
+
+// ── cleanCadrage (atelier 1) : même allowlist que les ateliers 2–4 (une saisie réimportée depuis un fichier, #298) ──
+import { cleanCadrage } from '@/lib/workshop-sanitize'
+
+describe('cleanCadrage', () => {
+  it('garde les champs du cadrage, écarte id / analyseId / horodatages / champs inconnus', () => {
+    const out = cleanCadrage({
+      perimetre: 'P', objectifsEtude: 'O', missions: 'M', tailleAnalyse: 'PME',
+      valeursMetier: [{ id: 'v1', nom: 'Paie', description: 'long', classification: 'C2' }],
+      biensSupports: [], evenementsRedoutes: [], referentiels: [], socleSecurite: [], customControles: [],
+      id: 'x', analyseId: 'autre', createdAt: 'x', updatedAt: 'x', inconnu: 1,
+    })
+    expect(Object.keys(out).sort()).toEqual(['biensSupports', 'customControles', 'evenementsRedoutes', 'missions', 'objectifsEtude', 'perimetre', 'referentiels', 'socleSecurite', 'tailleAnalyse', 'valeursMetier'])
+    expect(out.valeursMetier).toEqual([{ id: 'v1', nom: 'Paie', description: 'long', classification: 'C2' }])
+  })
+  it('champ absent → non envoyé (une sauvegarde partielle n\'efface rien)', () => {
+    expect(cleanCadrage({ perimetre: 'P' })).toEqual({ perimetre: 'P' })
+  })
+  it('types inattendus écartés ; taille d\'analyse inconnue ignorée', () => {
+    expect(cleanCadrage({ valeursMetier: 'x', tailleAnalyse: 'GEANT', perimetre: 12 })).toEqual({ perimetre: '12' })
+  })
+})
