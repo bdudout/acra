@@ -6,6 +6,36 @@ vérifié l'est avec la commande et son résultat.
 
 ---
 
+## 2026-11-28 (119) — Claude (cloud) : vague 2 des corrections de l'audit
+
+Chaque lot : artisan (opus pour les niveaux 3), relecture adversariale opus, constats corrigés, tests relancés par le pilote.
+- `df4059b7` SEC-9 SIEM : allowlist SIEM_ALLOWED_HOSTS définie → envoi direct (SIEM interne) ; vide → client anti-SSRF
+  (HTTPS, IP publiques). Codes stables `siem_refuse` / `siem_injoignable` / `siem_http_<code>`. **Note de version** : un SIEM
+  interne doit être déclaré dans SIEM_ALLOWED_HOSTS. (Le pilote a corrigé la version de l'artisan, qui bloquait tout SIEM interne.)
+- `77eb19ff` UX-4 à 9, 15 à 18 : erreurs distinctes des listes vides, pastille des validations relue (événement
+  `acra:validations-changees`), confirmations de suppression, contrastes, i18n, demandes créées par la publication.
+- `4b6ea496` SEC-3 : ancres de purge contrôlées (vérification ET scellement, raison `ancre_incoherente` ×5), AuditPurge en
+  insertion seule, TRUNCATE interdit sur AuditLog et AuditPurge (relecture : TRUNCATE passait, confirmé en psql). Politique
+  de migrations : TRUNCATE destructif seulement en tête d'instruction (contournement `DO $$ EXECUTE` refusé par le pilote) ;
+  classement des 228 migrations inchangé. Limite documentée : le rôle propriétaire peut DISABLE TRIGGER / set_config.
+- `af5b0df8` MCP-1, 2, 5, 6, 8, 10, 11, 15, 18 : acteur résolu à l'authentification, RBAC des analyses dans tous les outils
+  qui en lisent (matrice d'isolation étendue : a trouvé un trou dans recommend_risks_scenarios), clés mcp sans écriture
+  v1/v2/SCIM, clé write exigeant un créateur actif et administrateur (provision : actif seulement), révocation à la
+  suppression de compte / sortie d'org (sous-arbres) / SCIM / désactivation en masse, transport borné (1 Mo en flux, lot ≤ 10,
+  Origin, version), journal d'arguments sur liste blanche. **Notes de version** : anciennes clés mcp+write/provision refusées
+  (migration : docs/mcp-clients.md) ; clé write inopérante si son créateur n'est plus administrateur.
+
+Vérifié par le pilote : SIEM 27/27 ; UX 54/54 ; audit 48/48 unitaires + 9/9 DB ; MCP et clés 270/270 ; `tsc` 0 erreur ;
+`i18n:check` OK ; `prisma migrate diff` sans dérive (rapporté par l'artisan et le relecteur). Suite vitest complète : voir
+entrée suivante ou commit de fin. Non vérifié : `npm run build`, navigateur, Docker (exclu).
+
+Ouverts : MET-1/MET-2 DORA (PDF du RTS 2024/1772 attendu de l'utilisateur) ; SEC-8 (routes points d'accès hors withAccess) ;
+`MCP_TOOLS_LISTED` distinct (nécessite une ligne dans src/lib/siem.ts CATEGORY) ; visibilité par mission pour les ancres AUDIT
+des propositions MCP ; test DB du gel `mcp-proposals-concurrence.db.test.ts:97` à durcir ; chantiers produit de l'audit (V1-bis,
+registre ITS, gouvernance de l'appétit…).
+
+---
+
 ## 2026-11-28 (118) — Claude (cloud) : audit multi-axes et vague 1 de corrections
 
 Audit en lecture seule par 5 sous-agents (sécurité, UX, métier, architecture/SGBD, MCP). Conclusions :
