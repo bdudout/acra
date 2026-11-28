@@ -34,6 +34,11 @@ describe('syntheseActiviteMcp', () => {
     expect(s.cles[0]).toMatchObject({ appels: 3, erreurs: 1, outils: [{ outil: 'read_projet', n: 2 }, { outil: 'propose_risk', n: 1 }], propositions: { EN_ATTENTE: 1, ACCEPTEE: 1, REJETEE: 0 } })
     expect(s.cles[1]).toMatchObject({ appels: 0, propositions: { REJETEE: 1 } })
   })
+  it('une proposition EN_COURS (acceptation en cours) reste comptée en attente de décision', () => {
+    const t = syntheseActiviteMcp({ cles: [cle('k1')], appels: [], propositions: [{ apiKeyId: 'k1', statut: 'EN_COURS' }, { apiKeyId: 'k1', statut: 'EN_ATTENTE' }], maintenant: new Date('2026-10-07T12:00:00Z'), jours: 30 })
+    expect(t.cles[0].propositions.EN_ATTENTE).toBe(2)
+    expect(t.totaux.enAttente).toBe(2)
+  })
   it('totaux et série quotidienne (une entrée par jour de la fenêtre)', () => {
     expect(s.totaux).toEqual({ clesActives: 1, clesInactives: 2, appels: 3, erreurs: 1, enAttente: 1, acceptees: 1, rejetees: 1 })
     expect(s.parJour).toHaveLength(30)

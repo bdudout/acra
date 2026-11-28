@@ -15,7 +15,8 @@ vi.mock('@/lib/auth', () => ({ authOptions: {} }))
 const proposalFindUnique = vi.fn()
 const analyseUpdate = vi.fn(async (..._a: unknown[]) => ({}))
 const analyseFindFirst = vi.fn()
-const proposalUpdate = vi.fn(async (..._a: unknown[]) => ({}))
+// Décision conditionnelle (MCP-3) : updateMany { id, statut } ; count = 0 → décision concurrente.
+const proposalUpdate = vi.fn(async (..._a: unknown[]) => ({ count: 1 }))
 const risqueCreate = vi.fn(async (..._a: unknown[]) => ({ id: 'risk-new' }))
 const mesureCreate = vi.fn(async (..._a: unknown[]) => ({ id: 'mesure-new' }))
 const planActionCreate = vi.fn(async (..._a: unknown[]) => ({ id: 'plan-new' }))
@@ -25,9 +26,16 @@ const orgCount = vi.fn(async (..._a: unknown[]) => 1)
 const creerProjet360 = vi.fn(async (..._a: unknown[]) => ({ id: 'projet-new', population: { answers: 0, risks: 0 } }))
 // Accès typé au 1er argument d'un appel de mock (Prisma { where?, data }).
 const argOf = (fn: { mock: { calls: unknown[][] } }, i = 0) => fn.mock.calls[i][0] as { where?: unknown; data: Record<string, unknown> }
+// Données cumulées des mises à jour de la proposition depuis sa décision `statut` (décision puis traçabilité appliedId).
+const decision = (statut: string) => {
+  const calls = proposalUpdate.mock.calls.map(c => c[0] as { where: Record<string, unknown>; data: Record<string, unknown> })
+  const i = calls.findIndex(c => c.data.statut === statut)
+  if (i < 0) return {}
+  return Object.assign({}, ...calls.slice(i).filter((c, k) => k === 0 || !('statut' in c.data)).map(c => c.data)) as Record<string, unknown>
+}
 vi.mock('@/lib/prisma', () => ({
   prisma: {
-    mcpProposal: { findUnique: (...a: unknown[]) => proposalFindUnique(...a), update: (...a: unknown[]) => proposalUpdate(...a) },
+    mcpProposal: { findUnique: (...a: unknown[]) => proposalFindUnique(...a), updateMany: (...a: unknown[]) => proposalUpdate(...a) },
     analyse: { findFirst: (...a: unknown[]) => analyseFindFirst(...a) },
     riskItem: { count: (...a: unknown[]) => riskItemCount(...a) },
     organization: { count: (...a: unknown[]) => orgCount(...a) },
@@ -35,7 +43,7 @@ vi.mock('@/lib/prisma', () => ({
     mesure: { create: (...a: unknown[]) => mesureCreate(...a) },
     planAction: { create: (...a: unknown[]) => planActionCreate(...a) },
     $transaction: vi.fn(async (cb: (tx: unknown) => unknown) =>
-      cb({ risque: { create: risqueCreate }, mesure: { create: mesureCreate, createMany: mesureCreateMany }, planAction: { create: planActionCreate }, mcpProposal: { update: proposalUpdate }, analyse: { update: analyseUpdate } })),
+      cb({ risque: { create: risqueCreate }, mesure: { create: mesureCreate, createMany: mesureCreateMany }, planAction: { create: planActionCreate }, mcpProposal: { updateMany: proposalUpdate }, analyse: { update: analyseUpdate } })),
   },
 }))
 const effRole = { value: 'ADMIN' as string | null }
@@ -50,7 +58,7 @@ vi.mock('@/lib/org-config.server', () => ({
   optionsStructure: vi.fn(async () => ({ petiteStructure: false })),
 }))
 vi.mock('@/lib/configuration-server', () => ({ getEffectiveScaleConfig: vi.fn(async () => ({ nbNiveaux: 4 })) }))
-vi.mock('@/lib/projet360-creation.server', () => ({ creerProjet360: (...a: unknown[]) => creerProjet360(...a) }))
+vi.mock('@/lib/projet360-creation.server', () => ({ PROJET360_TX_OPTIONS: { timeout: 60_000, maxWait: 10_000 }, creerProjet360: (...a: unknown[]) => creerProjet360(...a) }))
 const plafondDemo = vi.hoisted(() => ({ value: false }))
 vi.mock('@/lib/analyse-create-guard.server', () => ({ plafondDemoAtteint: vi.fn(async () => plafondDemo.value) }))
 const executeAnalysisImport = vi.hoisted(() => vi.fn(async (..._a: unknown[]) => ({ replayed: false, analyseId: 'analyse-new' })))
@@ -79,7 +87,7 @@ describe('PATCH /api/mcp-proposals/[id]', () => {
     expect(res.status).toBe(200)
     expect(risqueCreate).toHaveBeenCalledTimes(1)
     expect(argOf(risqueCreate).data).toMatchObject({ analyseId: 'an1', nom: 'Rançongiciel', niveauRisque: 12 })
-    expect(argOf(proposalUpdate).data).toMatchObject({ statut: 'ACCEPTEE', appliedId: 'risk-new', reviewedById: 'reviewer' })
+    expect(decision('ACCEPTEE')).toMatchObject({ statut: 'ACCEPTEE', appliedId: 'risk-new', reviewedById: 'reviewer' })
   })
 
   it('accepter un risque fait avancer la révision de l\'atelier 5 (un éditeur ouvert ne l\'écrasera pas)', async () => {
@@ -94,14 +102,14 @@ describe('PATCH /api/mcp-proposals/[id]', () => {
     expect(mesureCreate).toHaveBeenCalledTimes(1)
     expect(argOf(mesureCreate).data).toMatchObject({ analyseId: 'an1', nom: 'MFA', type: 'TECHNIQUE' })
     expect(risqueCreate).not.toHaveBeenCalled()
-    expect(argOf(proposalUpdate).data).toMatchObject({ statut: 'ACCEPTEE', appliedId: 'mesure-new' })
+    expect(decision('ACCEPTEE')).toMatchObject({ statut: 'ACCEPTEE', appliedId: 'mesure-new' })
   })
 
   it('reject → marque REJETEE sans créer de risque', async () => {
     const res = await PATCH(req({ action: 'reject', note: 'hors périmètre' }), params)
     expect(res.status).toBe(200)
     expect(risqueCreate).not.toHaveBeenCalled()
-    expect(argOf(proposalUpdate).data).toMatchObject({ statut: 'REJETEE', reviewNote: 'hors périmètre' })
+    expect(decision('REJETEE')).toMatchObject({ statut: 'REJETEE', reviewNote: 'hors périmètre' })
   })
 
   it('non-éditeur (LECTEUR effectif) → 403, aucune écriture', async () => {
@@ -137,7 +145,7 @@ describe('PATCH /api/mcp-proposals/[id]', () => {
     analyseFindFirst.mockResolvedValue({ ...ANALYSE, risquesResiduelsStatut: 'ACCEPTES' })
     const res = await PATCH(req({ action: 'reject' }), params)
     expect(res.status).toBe(200)
-    expect(argOf(proposalUpdate).data).toMatchObject({ statut: 'REJETEE' })
+    expect(decision('REJETEE')).toMatchObject({ statut: 'REJETEE' })
   })
 
   it('action invalide → 400', async () => {
@@ -166,7 +174,7 @@ describe('PATCH /api/mcp-proposals/[id]', () => {
     const data = argOf(planActionCreate).data
     expect(data).toMatchObject({ organizationId: 'orgA', titre: 'Durcir le VPN' })
     expect(data.liens).toEqual({ create: [{ type: 'RISQUE', targetId: 'ri1' }] })
-    expect(argOf(proposalUpdate).data).toMatchObject({ statut: 'ACCEPTEE', appliedId: 'plan-new' })
+    expect(decision('ACCEPTEE')).toMatchObject({ statut: 'ACCEPTEE', appliedId: 'plan-new' })
   })
 
   it('plan_action : rôle NON gouvernance (ANALYSTE) → 403, aucune écriture', async () => {
@@ -207,7 +215,7 @@ describe('PATCH /api/mcp-proposals/[id]', () => {
     const ok = await PATCH(req({ action: 'accept' }), params)
     expect(ok.status).toBe(200)
     expect(creerProjet360.mock.calls[0][1]).toMatchObject({ userId: 'reviewer', organizationId: 'orgA' })
-    expect(argOf(proposalUpdate).data).toMatchObject({ statut: 'ACCEPTEE', appliedId: 'projet-new' })
+    expect(decision('ACCEPTEE')).toMatchObject({ statut: 'ACCEPTEE', appliedId: 'projet-new' })
     vi.clearAllMocks(); proposalFindUnique.mockResolvedValue({ ...PROJET }); effRole.value = 'LECTEUR'
     expect((await PATCH(req({ action: 'accept' }), params)).status).toBe(403)
     expect(creerProjet360).not.toHaveBeenCalled()
@@ -220,7 +228,7 @@ describe('PATCH /api/mcp-proposals/[id]', () => {
     expect(ok.status).toBe(200)
     expect(executeAnalysisImport.mock.calls[0][0]).toMatchObject({ analysis: { title: 'Portail patients' }, risks: [{ externalId: 'R1' }] })
     expect(executeAnalysisImport.mock.calls[0][1]).toEqual({ organizationId: 'orgA', userId: 'reviewer', source: 'MCP' })
-    expect(argOf(proposalUpdate).data).toMatchObject({ statut: 'ACCEPTEE', appliedId: 'analyse-new' })
+    expect(decision('ACCEPTEE')).toMatchObject({ statut: 'ACCEPTEE', appliedId: 'analyse-new' })
     vi.clearAllMocks(); proposalFindUnique.mockResolvedValue({ ...NOUVELLE }); effRole.value = 'LECTEUR'
     expect((await PATCH(req({ action: 'accept' }), params)).status).toBe(403)
     expect(executeAnalysisImport).not.toHaveBeenCalled()
@@ -249,6 +257,81 @@ describe('PATCH /api/mcp-proposals/[id]', () => {
     expect(executeAnalysisImport).not.toHaveBeenCalled(); expect(creerProjet360).not.toHaveBeenCalled()
     // Le rejet reste possible.
     expect((await PATCH(req({ action: 'reject' }), params)).status).toBe(200)
+  })
+})
+
+describe('décision exclusive (MCP-3) et gel relu à l’écriture (MCP-17)', () => {
+  it('acceptation : la décision est conditionnelle (statut EN_ATTENTE) et prise en tête de transaction', async () => {
+    await PATCH(req({ action: 'accept' }), params)
+    expect(argOf(proposalUpdate, 0)).toMatchObject({ where: { id: 'p1', statut: 'EN_ATTENTE' }, data: { statut: 'ACCEPTEE' } })
+    expect(proposalUpdate.mock.invocationCallOrder[0]).toBeLessThan(risqueCreate.mock.invocationCallOrder[0])
+  })
+  it('acceptation concurrente déjà décidée (count = 0) → 409 et aucune création', async () => {
+    proposalUpdate.mockResolvedValueOnce({ count: 0 })
+    const res = await PATCH(req({ action: 'accept' }), params)
+    expect(res.status).toBe(409)
+    expect(risqueCreate).not.toHaveBeenCalled()
+  })
+  it('rejet concurrent d’une proposition déjà décidée → 409', async () => {
+    proposalUpdate.mockResolvedValueOnce({ count: 0 })
+    const res = await PATCH(req({ action: 'reject' }), params)
+    expect(res.status).toBe(409)
+    expect(argOf(proposalUpdate)).toMatchObject({ where: { id: 'p1', statut: 'EN_ATTENTE' } })
+  })
+  it('projet 360 : décision et création dans UNE transaction (pas de réservation) ; déjà décidée → 409 sans créer ; échec → rien n’est marqué', async () => {
+    const PROJET = { ...PENDING, type: 'projet360', targetType: 'ORGANISATION', targetId: 'orgA', payload: { nom: 'P', secteur: 'Santé / Médico-social', patternsArchi: ['EXPOSITION_INTERNET'] } }
+    proposalFindUnique.mockResolvedValue({ ...PROJET })
+    expect((await PATCH(req({ action: 'accept' }), params)).status).toBe(200)
+    expect(argOf(proposalUpdate, 0)).toMatchObject({ where: { id: 'p1', statut: 'EN_ATTENTE' }, data: { statut: 'ACCEPTEE' } })
+    // La création reçoit le client de la transaction de décision (analyse + peuplement annulés ensemble).
+    expect((creerProjet360.mock.calls[0][2] as { mcpProposal?: unknown })?.mcpProposal).toBeDefined()
+    expect(proposalUpdate.mock.calls.some(c => (c[0] as { data: { statut?: string } }).data.statut === 'EN_COURS')).toBe(false)
+    vi.clearAllMocks(); proposalFindUnique.mockResolvedValue({ ...PROJET })
+    proposalUpdate.mockResolvedValueOnce({ count: 0 })
+    expect((await PATCH(req({ action: 'accept' }), params)).status).toBe(409)
+    expect(creerProjet360).not.toHaveBeenCalled()
+    vi.clearAllMocks(); proposalFindUnique.mockResolvedValue({ ...PROJET })
+    creerProjet360.mockRejectedValueOnce(new Error('boom'))
+    await expect(PATCH(req({ action: 'accept' }), params)).rejects.toThrow('boom')
+  })
+  it('paquet d’import sur une analyse gelée entre le contrôle d’accès et l’écriture → 403 ANALYSE_GELEE (gel relu sous verrou)', async () => {
+    gel.value = true
+    proposalFindUnique.mockResolvedValue({ ...PENDING, type: 'analysis_import', payload: { idempotencyKey: 'mcp-imp-123456', analysis: { title: 'X' }, risks: [{ externalId: 'R1', title: 'Fuite' }] } })
+    analyseUpdate.mockResolvedValueOnce({ risquesResiduelsStatut: 'ACCEPTES' })
+    const res = await PATCH(req({ action: 'accept' }), params)
+    expect(res.status).toBe(403)
+    expect(await res.json()).toEqual({ error: 'ANALYSE_GELEE' })
+    expect(argOf(analyseUpdate)).toMatchObject({ where: { id: 'an1' }, data: { revisionAtelier5: { increment: 1 } } })
+  })
+  it('paquet d’import déjà décidé (décision concurrente) → 409, décision prise dans la transaction d’import', async () => {
+    proposalFindUnique.mockResolvedValue({ ...PENDING, type: 'analysis_import', payload: { idempotencyKey: 'mcp-imp-123456', analysis: { title: 'X' }, risks: [{ externalId: 'R1', title: 'Fuite' }] } })
+    proposalUpdate.mockResolvedValueOnce({ count: 0 })
+    expect((await PATCH(req({ action: 'accept' }), params)).status).toBe(409)
+    expect(argOf(proposalUpdate, 0)).toMatchObject({ where: { id: 'p1', statut: 'EN_ATTENTE' }, data: { statut: 'ACCEPTEE', appliedId: 'an1' } })
+    expect(analyseUpdate).not.toHaveBeenCalled()
+  })
+  it('réservation EN_COURS échue (processus interrompu) → libérée puis décidée ; réservation récente → 409', async () => {
+    proposalFindUnique.mockResolvedValue({ ...PENDING, statut: 'EN_COURS', updatedAt: new Date(Date.now() - 20 * 60_000) })
+    expect((await PATCH(req({ action: 'accept' }), params)).status).toBe(200)
+    expect(argOf(proposalUpdate, 0)).toMatchObject({ where: { id: 'p1', statut: 'EN_COURS' }, data: { statut: 'EN_ATTENTE' } })
+    expect(risqueCreate).toHaveBeenCalledTimes(1)
+    vi.clearAllMocks()
+    proposalFindUnique.mockResolvedValue({ ...PENDING, statut: 'EN_COURS', updatedAt: new Date() })
+    expect((await PATCH(req({ action: 'accept' }), params)).status).toBe(409)
+    expect(proposalUpdate).not.toHaveBeenCalled()
+  })
+  it('analyse gelée entre le contrôle d’accès et l’écriture → 403 ANALYSE_GELEE (transaction annulée)', async () => {
+    gel.value = true
+    analyseUpdate.mockResolvedValueOnce({ risquesResiduelsStatut: 'ACCEPTES' })
+    const res = await PATCH(req({ action: 'accept' }), params)
+    expect(res.status).toBe(403)
+    expect(await res.json()).toEqual({ error: 'ANALYSE_GELEE' })
+    expect(risqueCreate).not.toHaveBeenCalled()
+  })
+  it('droits du relecteur relus à l’acceptation : rôle retiré depuis le dépôt → 403', async () => {
+    effRole.value = null
+    expect((await PATCH(req({ action: 'accept' }), params)).status).toBe(403)
+    expect(risqueCreate).not.toHaveBeenCalled()
   })
 })
 

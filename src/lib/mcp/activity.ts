@@ -43,7 +43,11 @@ export function syntheseActiviteMcp(input: {
       const parOutil = new Map<string, number>()
       for (const a of siens) parOutil.set(a.tool, (parOutil.get(a.tool) ?? 0) + 1)
       const propositions = { EN_ATTENTE: 0, ACCEPTEE: 0, REJETEE: 0 }
-      for (const p of input.propositions) if (p.apiKeyId === c.id && p.statut in propositions) propositions[p.statut as StatutProposition]++
+      for (const p of input.propositions) {
+        // EN_COURS : acceptation en cours (ou interrompue, libérée au délai) — toujours en attente de décision.
+        const statut = p.statut === 'EN_COURS' ? 'EN_ATTENTE' : p.statut
+        if (p.apiKeyId === c.id && statut in propositions) propositions[statut as StatutProposition]++
+      }
       const etat: EtatCle = c.revokedAt ? 'REVOQUEE' : c.expiresAt && c.expiresAt <= input.maintenant ? 'EXPIREE' : 'ACTIVE'
       return {
         id: c.id, nom: c.name, masque: maskApiKey(c.prefix), etat,
