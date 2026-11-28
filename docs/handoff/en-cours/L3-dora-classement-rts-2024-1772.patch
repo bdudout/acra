@@ -1,0 +1,1091 @@
+diff --git a/src/__tests__/db/alertes-dora.db.test.ts b/src/__tests__/db/alertes-dora.db.test.ts
+index 3316f0f0..32d28a8d 100644
+--- a/src/__tests__/db/alertes-dora.db.test.ts
++++ b/src/__tests__/db/alertes-dora.db.test.ts
+@@ -17,7 +17,7 @@ const h = (n: number) => new Date(Date.now() + n * H)
+ const req = () => new Request('http://t/api/cron/alertes-dora', { method: 'POST', headers: { authorization: 'Bearer s3cret-s3cret-s3cret' } }) as never
+ type Envoye = { to: string; subject: string; text: string }
+ const envoyes = (u: { email: string }) => (mail.send.mock.calls as unknown as [Envoye][]).map(c => c[0]).filter(m => m.to === u.email)
+-const majeur = { serviceCritique: true, clientsAffectes: 5000 }
++const majeur = { serviceCritique: true, clientsAffectes: 150_000, reputation: true } // RTS 2024/1772 art. 8 § 1 b
+ 
+ let rssi: { email: string }, rm: { email: string }, analyste: { email: string }, rssiInactif: { email: string }, incidentId = ''
+ 
+diff --git a/src/__tests__/unit/api/incident-declaration.route.test.ts b/src/__tests__/unit/api/incident-declaration.route.test.ts
+index 39e765fd..e6645015 100644
+--- a/src/__tests__/unit/api/incident-declaration.route.test.ts
++++ b/src/__tests__/unit/api/incident-declaration.route.test.ts
+@@ -16,7 +16,7 @@ const put = (body: unknown) => PUT(new NextRequest('http://x/api/incidents/i1/de
+ const row = {
+   catalogueKey: null,
+   id: 'i1', intitule: 'Rançongiciel sur le SI', description: 'Chiffrement des serveurs', dateSurvenance: new Date('2026-10-05T06:00:00Z'), dateDetection: new Date('2026-10-05T07:00:00Z'),
+-  doraClasseMajeurLe: new Date('2026-10-05T08:00:00Z'), doraCriteres: { clientsAffectes: 5000, serviceCritique: true }, montantBrut: 1_500_000, recuperations: null,
++  doraClasseMajeurLe: new Date('2026-10-05T08:00:00Z'), doraCriteres: { clientsAffectes: 150_000, serviceCritique: true }, montantBrut: 1_500_000, recuperations: null,
+   clotureLe: null, clotureCommentaire: null, causeRacine: 'EXTERNE', causeDetail: null, typeEvenement: 'CYBER', statut: 'QUALIFIE',
+   attributs: { significatif: true }, notifications: [], declaration: { '2.8': 'Prestataire X;LEI123;LEI;', '9.9': 'inconnu' }, organization: { nom: 'Banque Exemple' },
+ }
+@@ -40,7 +40,7 @@ describe('GET declaration', () => {
+   it('sans paramètre : compléments saisis (nettoyés) et valeurs que le fichier reprendrait de l’incident', async () => {
+     const j = await (await get()).json()
+     expect(j.declaration).toEqual({ '2.8': 'Prestataire X;LEI123;LEI;' })
+-    expect(j.derived).toMatchObject({ '1.5': 'Banque Exemple', '2.1': 'ACRA-i1', '2.2': '2026-10-05T07:00:00Z', '3.4': 5000 })
++    expect(j.derived).toMatchObject({ '1.5': 'Banque Exemple', '2.1': 'ACRA-i1', '2.2': '2026-10-05T07:00:00Z', '3.4': 150000 })
+   })
+   it('DORA initiale : JSON prérempli (organisation, critères, devise), compléments pris en compte, export journalisé', async () => {
+     const res = await get('?regime=DORA&stage=INITIAL&download=1')
+diff --git a/src/__tests__/unit/components/ReglementaireManager.test.tsx b/src/__tests__/unit/components/ReglementaireManager.test.tsx
+index e7fb797f..825e0b19 100644
+--- a/src/__tests__/unit/components/ReglementaireManager.test.tsx
++++ b/src/__tests__/unit/components/ReglementaireManager.test.tsx
+@@ -1,6 +1,6 @@
+ // Recette n° 46 : le lien « Évaluer la classification DORA » de la fenêtre Déclaration d'un incident
+ // ouvre directement le formulaire d'évaluation de CET incident dans le registre DORA.
+-import { render, screen } from '@testing-library/react'
++import { fireEvent, render, screen } from '@testing-library/react'
+ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+ import ReglementaireManager from '@/components/ReglementaireManager'
+ import { fr } from '@/lib/i18n/fr'
+@@ -38,3 +38,26 @@ describe('ReglementaireManager — ouverture depuis un incident (n° 46)', () =>
+     expect(screen.queryByRole('button', { name: fr.reglementaire.save })).toBeNull()
+   })
+ })
++
++describe('ReglementaireManager — critères du RTS (UE) 2024/1772 art. 9', () => {
++  it('formulaire : un champ par condition, libellés citant l’article, envoi des nouveaux critères', async () => {
++    window.history.replaceState(null, '', '/reglementaire?incident=i2')
++    const fetchMock = vi.fn((_url: string, init?: RequestInit) => Promise.resolve({ ok: true, json: async () => (init?.method === 'PATCH' ? {} : data) } as Response))
++    vi.stubGlobal('fetch', fetchMock)
++    render(<ReglementaireManager canAssess />)
++    const c = fr.reglementaire.criteres
++    for (const k of ['clientsPct', 'contrepartiesPct', 'transactionsNombrePct', 'transactionsValeurPct', 'dureeIncidentMinutes', 'dureeIndispoMinutes', 'impactEconomique'] as const) {
++      await screen.findByLabelText(c[k])
++    }
++    expect(c.clientsPct).toMatch(/§ 1 a/); expect(c.dureeIncidentMinutes).toMatch(/§ 3 a/); expect(c.accesMalveillant).toMatch(/§ 5 b/)
++    fireEvent.change(screen.getByLabelText(c.clientsPct), { target: { value: '12' } })
++    fireEvent.click(screen.getByLabelText(c.accesMalveillant))
++    fireEvent.click(screen.getByLabelText(c.clientsImportants))
++    fireEvent.click(screen.getByRole('button', { name: fr.reglementaire.save }))
++    const patch = fetchMock.mock.calls.find(([, init]) => init?.method === 'PATCH')
++    expect(patch).toBeDefined()
++    const body = JSON.parse(String(patch![1]!.body))
++    expect(body).toMatchObject({ clientsPct: 12, clientsAffectes: 120, accesMalveillant: true, clientsImportants: true, pertesDonnees: false, dureeIncidentMinutes: null })
++  })
++})
++
+diff --git a/src/__tests__/unit/lib/dora-reporting.test.ts b/src/__tests__/unit/lib/dora-reporting.test.ts
+index fc908f7f..f0a073e7 100644
+--- a/src/__tests__/unit/lib/dora-reporting.test.ts
++++ b/src/__tests__/unit/lib/dora-reporting.test.ts
+@@ -112,8 +112,8 @@ describe('synthetiserDeclarationDora', () => {
+ describe('evaluerReportingIncident — pont classification → planification', () => {
+   it('un incident classé MAJEUR déclenche le workflow (échéance initiale calculée)', () => {
+     const rep = evaluerReportingIncident({
+-      // serviceCritique + 1 critère secondaire (réputation) → MAJEUR
+-      doraCriteres: { serviceCritique: true, reputation: true },
++      // services critiques + 2 seuils (réputation, interruption > 2 h) → MAJEUR (RTS 2024/1772 art. 8 § 1 b)
++      doraCriteres: { serviceCritique: true, reputation: true, dureeIndispoMinutes: 180 },
+       dateDetection: '2026-03-01T08:00:00Z',
+       doraClasseMajeurLe: '2026-03-01T08:00:00Z',
+     }, at('2026-03-01T09:00:00Z'))
+@@ -124,7 +124,7 @@ describe('evaluerReportingIncident — pont classification → planification', (
+ 
+   it('un incident non majeur → phases INAPPLICABLE, non applicable', () => {
+     const rep = evaluerReportingIncident({
+-      doraCriteres: { reputation: true }, // 1 seul signal → SIGNIFICATIF
++      doraCriteres: { serviceCritique: true, reputation: true }, // service critique + 1 seul seuil → non majeur (SIGNIFICATIF)
+       dateDetection: '2026-03-01T08:00:00Z',
+     })
+     expect(rep.classe).toBe('SIGNIFICATIF')
+@@ -133,7 +133,7 @@ describe('evaluerReportingIncident — pont classification → planification', (
+ 
+   it('reflète les soumissions de phase déjà enregistrées', () => {
+     const rep = evaluerReportingIncident({
+-      doraCriteres: { serviceCritique: true, reputation: true },
++      doraCriteres: { serviceCritique: true, accesMalveillant: true },
+       dateDetection: '2026-03-01T08:00:00Z', doraClasseMajeurLe: '2026-03-01T08:00:00Z',
+       doraInitialeSoumiseLe: '2026-03-01T10:00:00Z',
+     }, at('2026-03-01T11:00:00Z'))
+diff --git a/src/__tests__/unit/lib/dora.test.ts b/src/__tests__/unit/lib/dora.test.ts
+index c3954cb9..9bac4018 100644
+--- a/src/__tests__/unit/lib/dora.test.ts
++++ b/src/__tests__/unit/lib/dora.test.ts
+@@ -4,31 +4,86 @@ import {
+   synthetiserDora, synthetiserLdc, DORA_SEUILS_DEFAUT,
+ } from '@/lib/dora'
+ 
+-describe('dora — critères déclenchés', () => {
+-  it('applique les seuils numériques et les booléens', () => {
+-    const d = criteresDeclenches({ clientsAffectes: 2000, dureeIndispoMinutes: 30, pertesDonnees: true })
+-    expect(d).toContain('clients') // 2000 >= 1000
+-    expect(d).not.toContain('duree') // 30 < 120
+-    expect(d).toContain('donnees')
++// Règles et seuils : règlement délégué (UE) 2024/1772, art. 6, 8 § 1 et 9
++// (texte officiel : docs/sources/rts-2024-1772-classification-incidents-fr.txt).
++
++describe('dora — seuils de l’art. 9 (strictement « dépasse »)', () => {
++  it('valeurs du texte', () => {
++    expect(DORA_SEUILS_DEFAUT).toEqual({
++      clientsPct: 10, clientsNombre: 100_000, contrepartiesPct: 30,
++      transactionsNombrePct: 10, transactionsValeurPct: 10,
++      dureeIncidentMinutes: 24 * 60, interruptionMinutes: 120, impactEconomique: 100_000,
++    })
++  })
++  it('§ 1 : UN seul critère « clients, contreparties et transactions », quelle que soit la condition a–f', () => {
++    expect(criteresDeclenches({ clientsPct: 10.5 })).toEqual(['clients']) // a
++    expect(criteresDeclenches({ clientsPct: 10 })).toEqual([]) // « dépasse 10 % »
++    expect(criteresDeclenches({ clientsAffectes: 100_001 })).toEqual(['clients']) // b
++    expect(criteresDeclenches({ clientsAffectes: 100_000 })).toEqual([])
++    expect(criteresDeclenches({ contrepartiesPct: 31 })).toEqual(['clients']) // c
++    expect(criteresDeclenches({ transactionsNombrePct: 11 })).toEqual(['clients']) // d
++    expect(criteresDeclenches({ transactionsValeurPct: 11 })).toEqual(['clients']) // e
++    expect(criteresDeclenches({ clientsImportants: true })).toEqual(['clients']) // f
++    // plusieurs conditions du § 1 = toujours un seul seuil atteint
++    expect(criteresDeclenches({ clientsPct: 50, transactionsNombrePct: 50, clientsImportants: true })).toEqual(['clients'])
++  })
++  it('le nombre absolu de transactions (champ ITS 3.9) ne déclenche rien seul', () => {
++    expect(criteresDeclenches({ transactionsAffectees: 1_000_000 })).toEqual([])
++  })
++  it('§ 3 : durée > 24 h OU interruption > 2 h (un seul critère)', () => {
++    expect(criteresDeclenches({ dureeIncidentMinutes: 24 * 60 + 1 })).toEqual(['duree'])
++    expect(criteresDeclenches({ dureeIncidentMinutes: 24 * 60 })).toEqual([])
++    expect(criteresDeclenches({ dureeIndispoMinutes: 121 })).toEqual(['duree']) // interruption (§ 3 b)
++    expect(criteresDeclenches({ dureeIndispoMinutes: 120 })).toEqual([])
++    expect(criteresDeclenches({ dureeIncidentMinutes: 2000, dureeIndispoMinutes: 500 })).toEqual(['duree'])
++  })
++  it('§ 2, § 4, § 5 a, § 6', () => {
++    expect(criteresDeclenches({ reputation: true })).toEqual(['reputation'])
++    expect(criteresDeclenches({ etendueGeo: true })).toEqual(['geo'])
++    expect(criteresDeclenches({ pertesDonnees: true })).toEqual(['donnees'])
++    expect(criteresDeclenches({ impactEconomique: 100_001 })).toEqual(['economique'])
++    expect(criteresDeclenches({ impactEconomique: 100_000 })).toEqual([])
++  })
++  it('§ 5 b : accès malveillant distinct de § 5 a ; vaut aussi service critique (art. 6 c)', () => {
++    expect(criteresDeclenches({ accesMalveillant: true })).toEqual(['accesMalveillant', 'serviceCritique'])
+   })
+ })
+ 
+-describe('dora — classification', () => {
+-  it('MAJEUR : services critiques + ≥1 autre critère', () => {
+-    const e = classifierIncident({ serviceCritique: true, impactEconomique: 200_000 })
++describe('dora — classement (art. 8 § 1)', () => {
++  it('service critique + 2 seuils → MAJEUR', () => {
++    const e = classifierIncident({ serviceCritique: true, reputation: true, impactEconomique: 200_000 })
+     expect(e.classe).toBe('MAJEUR')
+     expect(e.serviceCritique).toBe(true)
++    expect(e.nbSeuils).toBe(2)
++  })
++  it('service critique + accès malveillant (§ 5 b) seul → MAJEUR', () => {
++    expect(classifierIncident({ serviceCritique: true, accesMalveillant: true }).classe).toBe('MAJEUR')
++    expect(classifierIncident({ accesMalveillant: true }).classe).toBe('MAJEUR') // art. 6 c
+   })
+-  it('MAJEUR : ≥2 critères secondaires sans services critiques', () => {
+-    expect(classifierIncident({ reputation: true, etendueGeo: true }).classe).toBe('MAJEUR')
++  it('service critique + 1 seul seuil → pas majeur', () => {
++    expect(classifierIncident({ serviceCritique: true, impactEconomique: 200_000 }).classe).toBe('SIGNIFICATIF')
+   })
+-  it('SIGNIFICATIF : un seul signal', () => {
++  it('sans service critique, même tous les seuils → pas majeur', () => {
++    const e = classifierIncident({ reputation: true, etendueGeo: true, pertesDonnees: true, clientsPct: 50, impactEconomique: 1e6, dureeIncidentMinutes: 5000 })
++    expect(e.classe).toBe('SIGNIFICATIF')
++    expect(e.nbSeuils).toBe(6)
++  })
++  it('deux conditions du § 1 ne comptent que pour un seuil', () => {
++    expect(classifierIncident({ serviceCritique: true, clientsPct: 50, transactionsValeurPct: 50 }).classe).toBe('SIGNIFICATIF')
++  })
++  it('SIGNIFICATIF (« non majeur, à surveiller ») : service critique seul ou ≥ 1 seuil', () => {
+     expect(classifierIncident({ serviceCritique: true }).classe).toBe('SIGNIFICATIF')
+     expect(classifierIncident({ reputation: true }).classe).toBe('SIGNIFICATIF')
+   })
+-  it('MINEUR : aucun critère', () => {
++  it('MINEUR : aucun signal', () => {
+     expect(classifierIncident({ clientsAffectes: 10, dureeIndispoMinutes: 5 }).classe).toBe('MINEUR')
+   })
++  it('rétrocompatibilité : anciens critères absolus', () => {
++    // clientsAffectes = § 1 b ; dureeIndispoMinutes = interruption § 3 b
++    expect(classifierIncident({ serviceCritique: true, clientsAffectes: 200_000, dureeIndispoMinutes: 180 }).classe).toBe('MAJEUR')
++    // ancien seuil (1 000) : ne déclenche plus
++    expect(classifierIncident({ serviceCritique: true, clientsAffectes: 5000, transactionsAffectees: 5000, reputation: true }).classe).toBe('SIGNIFICATIF')
++  })
+ })
+ 
+ describe('dora — évaluation renseignée', () => {
+@@ -38,6 +93,9 @@ describe('dora — évaluation renseignée', () => {
+     expect(estEvalueDora({ reputation: false })).toBe(false)
+     expect(estEvalueDora({ clientsAffectes: 5 })).toBe(true)
+     expect(estEvalueDora({ serviceCritique: true })).toBe(true)
++    expect(estEvalueDora({ clientsPct: 0 })).toBe(true)
++    expect(estEvalueDora({ accesMalveillant: true })).toBe(true)
++    expect(estEvalueDora({ clientsImportants: true })).toBe(true)
+   })
+ })
+ 
+@@ -50,6 +108,16 @@ describe('dora — nettoyage', () => {
+     expect(c.serviceCritique).toBe(true)
+     expect(c.reputation).toBe(false) // 'oui' n'est pas true strict
+   })
++  it('nouveaux champs : pourcentages bornés à 100, booléens stricts', () => {
++    const c = cleanDoraCriteres({ clientsPct: '12.5', contrepartiesPct: 150, transactionsNombrePct: 5, transactionsValeurPct: null, dureeIncidentMinutes: '1500', accesMalveillant: true, clientsImportants: 'true' })
++    expect(c.clientsPct).toBe(12.5)
++    expect(c.contrepartiesPct).toBeNull() // > 100 % rejeté
++    expect(c.transactionsNombrePct).toBe(5)
++    expect(c.transactionsValeurPct).toBeNull()
++    expect(c.dureeIncidentMinutes).toBe(1500)
++    expect(c.accesMalveillant).toBe(true)
++    expect(c.clientsImportants).toBe(false)
++  })
+ })
+ 
+ describe('dora — synthèses', () => {
+@@ -66,7 +134,3 @@ describe('dora — synthèses', () => {
+     expect(s).toEqual({ nbIncidents: 2, perteBruteTotale: 1500, recuperationsTotales: 200, perteNetteTotale: 1300 })
+   })
+ })
+-
+-it('seuils par défaut cohérents', () => {
+-  expect(DORA_SEUILS_DEFAUT.impactEconomique).toBe(100_000)
+-})
+diff --git a/src/__tests__/unit/lib/incident-declaration.test.ts b/src/__tests__/unit/lib/incident-declaration.test.ts
+index 362e29c7..0d231390 100644
+--- a/src/__tests__/unit/lib/incident-declaration.test.ts
++++ b/src/__tests__/unit/lib/incident-declaration.test.ts
+@@ -49,7 +49,8 @@ describe('buildDoraReportJson', () => {
+     expect(r.fields['2.1']).toBe('ACRA-inc123')
+     expect(r.fields['2.2']).toBe('2026-10-05T07:00:00Z'); expect(r.fields['2.3']).toBe('2026-10-05T09:00:00Z')
+     expect(r.fields['2.4']).toContain('Panne du SI de paiement')
+-    expect(r.fields['2.5']).toEqual(['clients, financial counterparts and transactions affected', 'duration and service downtime', 'reputational impact', 'critical services affected'])
++    // 5 000 clients < 100 000 (RTS 2024/1772 art. 9 § 1 b) : le critère clients n'est plus atteint
++    expect(r.fields['2.5']).toEqual(['duration and service downtime', 'reputational impact', 'critical services affected'])
+     expect(r.fields['2.8']).toBeUndefined(); expect(r.fields['1.6']).toBeUndefined(); expect(r.fields['3.4']).toBeUndefined()
+     // obligatoires manquants (glossaire) vs conditionnels à examiner
+     expect(r.missing).toEqual(expect.arrayContaining(['1.3', '1.4', '1.7', '1.8', '1.9', '2.7', '2.9'])); expect(r.missing).not.toContain('2.8')
+@@ -65,6 +66,11 @@ describe('buildDoraReportJson', () => {
+     expect(r.missing).toEqual(expect.arrayContaining(['3.5', '3.6', '3.12', '3.22', '3.27', '3.28', '3.30', '3.33']))
+     expect(r.fields['4.13']).toBeUndefined() // champ d'une étape suivante
+   })
++  it('durée 3.15 : la durée saisie (RTS 2024/1772 art. 3 § 1) prime sur la déduction survenance → clôture ; accès malveillant → « data losses »', () => {
++    const r = buildDoraReportJson({ ...incident, doraCriteres: { dureeIncidentMinutes: 1500, accesMalveillant: true } }, 'INTERMEDIATE', {}, ctx)
++    expect(r.fields['3.15']).toBe(itsDuration(1500))
++    expect(r.fields['2.5']).toEqual(['duration and service downtime', 'data losses', 'critical services affected']) // 1 500 min > 24 h (art. 9 § 3 a)
++  })
+   it('rapport final : cumule 1 à 4 ; montants en MILLIERS d’unités ; cause, résolution, clôture ; durée 3.15 depuis survenance et clôture', () => {
+     const r = buildDoraReportJson(incident, 'FINAL', {}, ctx)
+     expect(r.submissionType).toBe('final_report'); expect(r.fields['1.1']).toBe('final report')
+diff --git a/src/components/ReglementaireManager.tsx b/src/components/ReglementaireManager.tsx
+index cf36424c..2ab87a45 100644
+--- a/src/components/ReglementaireManager.tsx
++++ b/src/components/ReglementaireManager.tsx
+@@ -2,10 +2,10 @@
+ 
+ // ─── Classification réglementaire des incidents (DORA) ────────────────────────
+ //
+-// Qualifie les incidents au regard des critères DORA (clients affectés, durée
+-// d'indisponibilité, impact économique, réputation, services critiques…) →
+-// classe MAJEUR / SIGNIFICATIF / MINEUR et obligations de notification
+-// déclenchées. Cf. lib/dora et lib/dora-reporting.
++// Qualifie les incidents au regard des critères du RTS (UE) 2024/1772 (art. 6 :
++// services critiques ; art. 9 § 1 à 6 : seuils d'importance significative) →
++// classe MAJEUR (art. 8 § 1) / SIGNIFICATIF (non majeur, à surveiller) / MINEUR
++// et obligations de notification déclenchées. Cf. lib/dora et lib/dora-reporting.
+ // `?incident=<id>` (lien de la fenêtre Déclaration d'un incident, n° 46) ouvre son évaluation.
+ 
+ import { Landmark } from 'lucide-react'
+@@ -13,10 +13,10 @@ import { Fragment, useEffect, useRef, useState } from 'react'
+ import { useTranslation } from '@/lib/i18n/context'
+ 
+ type DoraClasse = 'MAJEUR' | 'SIGNIFICATIF' | 'MINEUR'
+-interface Criteres {
+-  clientsAffectes?: number | null; transactionsAffectees?: number | null; dureeIndispoMinutes?: number | null; impactEconomique?: number | null
+-  reputation?: boolean; etendueGeo?: boolean; pertesDonnees?: boolean; serviceCritique?: boolean
+-}
++// Champs de lib/dora DoraCriteres, ordonnés selon le RTS 2024/1772 : art. 9 § 1 a–f, § 3 a–b, § 6 ; art. 6.
++const NUM_FIELDS = ['clientsPct', 'clientsAffectes', 'contrepartiesPct', 'transactionsNombrePct', 'transactionsValeurPct', 'transactionsAffectees', 'dureeIncidentMinutes', 'dureeIndispoMinutes', 'impactEconomique'] as const
++const BOOL_FIELDS = ['serviceCritique', 'clientsImportants', 'reputation', 'etendueGeo', 'pertesDonnees', 'accesMalveillant'] as const
++type Criteres = Partial<Record<(typeof NUM_FIELDS)[number], number | null> & Record<(typeof BOOL_FIELDS)[number], boolean>>
+ interface IncidentRow {
+   id: string; intitule: string; statut: string; dateSurvenance: string | null
+   montantBrut: number | null; recuperations: number | null
+@@ -34,8 +34,6 @@ const CLASSE_BADGE: Record<DoraClasse, string> = {
+   SIGNIFICATIF: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
+   MINEUR: 'bg-green-100 text-green-800 dark:bg-green-500/15 dark:text-green-300',
+ }
+-const NUM_FIELDS = ['clientsAffectes', 'transactionsAffectees', 'dureeIndispoMinutes', 'impactEconomique'] as const
+-const BOOL_FIELDS = ['reputation', 'etendueGeo', 'pertesDonnees', 'serviceCritique'] as const
+ 
+ export default function ReglementaireManager({ canAssess }: { canAssess: boolean }) {
+   const { t, locale } = useTranslation()
+@@ -149,16 +147,17 @@ export default function ReglementaireManager({ canAssess }: { canAssess: boolean
+                     <tr className="bg-gray-50 dark:bg-gray-800/40 border-b border-gray-100 dark:border-gray-800">
+                       <td colSpan={4} className="px-4 py-3">
+                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-3">
++                          <p className="text-xs text-gray-500 dark:text-gray-400 sm:col-span-2 lg:col-span-4">{r.regleMajeur}</p>
+                           {NUM_FIELDS.map(f => (
+                             <label key={f} className="text-xs text-gray-600 dark:text-gray-300 flex flex-col gap-1">
+-                              {(r.criteres as Record<string, string>)[f]}
+-                              <input type="number" min={0} className="input" value={String(form[f] ?? '')} onChange={e => setForm(x => ({ ...x, [f]: e.target.value }))} />
++                              {r.criteres[f]}
++                              <input type="number" min={0} max={f.endsWith('Pct') ? 100 : undefined} step="any" className="input" value={String(form[f] ?? '')} onChange={e => setForm(x => ({ ...x, [f]: e.target.value }))} />
+                             </label>
+                           ))}
+                           {BOOL_FIELDS.map(f => (
+                             <label key={f} className="text-xs text-gray-600 dark:text-gray-300 flex items-center gap-2 mt-4">
+                               <input type="checkbox" checked={form[f] === true} onChange={e => setForm(x => ({ ...x, [f]: e.target.checked }))} />
+-                              {(r.criteres as Record<string, string>)[f]}
++                              {r.criteres[f]}
+                             </label>
+                           ))}
+                         </div>
+diff --git a/src/lib/dora.ts b/src/lib/dora.ts
+index 1f26ad07..8f069aac 100644
+--- a/src/lib/dora.ts
++++ b/src/lib/dora.ts
+@@ -1,63 +1,122 @@
+ // ─── Reporting réglementaire — Registre d'incidents ICT (DORA) ───────────────
+-// Aide à la CLASSIFICATION d'un incident lié aux TIC selon les critères du
+-// règlement DORA (UE 2022/2554, art. 18) et de son RTS de classification
+-// (règlement délégué UE 2024/1772). Sept critères ; un incident est « MAJEUR »
+-// s'il touche des services CRITIQUES et au moins un autre critère, OU s'il déclenche
+-// au moins deux critères. Outil d'AIDE À LA DÉCISION — ne vaut pas qualification
+-// réglementaire officielle. Logique PURE et testée.
++// Aide à la CLASSIFICATION d'un incident lié aux TIC selon DORA (UE 2022/2554,
++// art. 18) et son RTS de classification, le règlement délégué (UE) 2024/1772
++// (texte officiel : docs/sources/rts-2024-1772-classification-incidents-fr.txt).
++// Outil d'AIDE À LA DÉCISION — ne vaut pas qualification réglementaire officielle.
++// Logique PURE et testée.
++//
++// Règle codée (RTS 2024/1772, art. 8 § 1) : un incident est MAJEUR lorsqu'il a
++// touché des services critiques (art. 6) ET que :
++//   a) le seuil de l'art. 9 § 5 b (accès réussi, malveillant et non autorisé
++//      susceptible d'entraîner des pertes de données) est atteint, OU
++//   b) au moins deux des autres seuils de l'art. 9 § 1 à 6 sont atteints.
++// Les SIX critères à seuil (art. 9) : clients/contreparties/transactions (§ 1,
++// UN seul critère quelles que soient les conditions a–f), réputation (§ 2),
++// durée et interruptions (§ 3), répartition géographique (§ 4), pertes de
++// données (§ 5 a), conséquences économiques (§ 6).
++// Hors périmètre : incidents récurrents (art. 8 § 2), seuils par organisation.
++//
++// Classe SIGNIFICATIF : la notion n'existe pas dans DORA (majeur / non majeur).
++// Elle est conservée pour l'export ITS et les tableaux de bord et signifie
++// « non majeur, à surveiller » : une seule des deux conditions cumulatives de
++// l'art. 8 § 1 est partiellement réunie (services critiques touchés sans
++// seuil suffisant, ou au moins un seuil de l'art. 9 atteint sans service
++// critique). MINEUR : aucun service critique ni aucun seuil atteint.
++//
++// RÉTROCOMPATIBILITÉ des critères saisis avant ce modèle (JSON `doraCriteres`,
++// sans migration) :
++//   - `clientsAffectes` (nombre absolu) = nombre de clients touchés de l'art. 9
++//     § 1 b (seuil : dépasse 100 000) ; l'ancien seuil de 1 000 ne s'applique plus ;
++//   - `dureeIndispoMinutes` = interruption de service de l'art. 9 § 3 b (seuil :
++//     dépasse 2 h, services TIC soutenant des fonctions critiques ou importantes) ;
++//   - `transactionsAffectees` (nombre absolu) ne peut pas être comparé au § 1 d
++//     (10 % du nombre moyen journalier) : il ne déclenche plus rien seul et sert
++//     uniquement au champ 3.9 de l'ITS ;
++//   - `pertesDonnees` = art. 9 § 5 a ; `impactEconomique` = § 6 (> 100 000 EUR).
++//   Tous les seuils du texte disent « dépasse » : comparaison stricte (>).
+ 
+ export const DORA_CLASSES = ['MAJEUR', 'SIGNIFICATIF', 'MINEUR'] as const
+-/** Classe d'un incident au sens DORA : majeur, significatif ou mineur. */
++/** Classe d'un incident : majeur (art. 8 § 1), « significatif » = non majeur à surveiller, mineur. */
+ export type DoraClasse = (typeof DORA_CLASSES)[number]
+ 
+-// Seuils par défaut (paramétrables ultérieurement). Alignés sur des repères DORA
+-// (ex. indisponibilité > 2 h, impact économique > 100 000 €).
++/** Seuils d'importance significative du RTS 2024/1772, art. 9 (pourcentages en %, durées en minutes, montants en EUR). */
+ export interface DoraSeuils {
+-  clients: number // nb de clients / contreparties affectés
+-  transactions: number // nb de transactions affectées
+-  dureeMinutes: number // durée d'indisponibilité (minutes)
+-  impactEconomique: number // coût (€)
++  clientsPct: number // art. 9 § 1 a : > 10 % des clients du service touché
++  clientsNombre: number // art. 9 § 1 b : > 100 000 clients touchés
++  contrepartiesPct: number // art. 9 § 1 c : > 30 % des contreparties financières
++  transactionsNombrePct: number // art. 9 § 1 d : > 10 % du nombre moyen journalier
++  transactionsValeurPct: number // art. 9 § 1 e : > 10 % de la valeur moyenne journalière
++  dureeIncidentMinutes: number // art. 9 § 3 a : durée > 24 heures
++  interruptionMinutes: number // art. 9 § 3 b : interruption > 2 heures
++  impactEconomique: number // art. 9 § 6 : > 100 000 EUR
+ }
+ 
+ export const DORA_SEUILS_DEFAUT: DoraSeuils = {
+-  clients: 1000,
+-  transactions: 1000,
+-  dureeMinutes: 120,
+-  impactEconomique: 100_000,
++  clientsPct: 10, // art. 9 § 1 a
++  clientsNombre: 100_000, // art. 9 § 1 b
++  contrepartiesPct: 30, // art. 9 § 1 c
++  transactionsNombrePct: 10, // art. 9 § 1 d
++  transactionsValeurPct: 10, // art. 9 § 1 e
++  dureeIncidentMinutes: 24 * 60, // art. 9 § 3 a
++  interruptionMinutes: 2 * 60, // art. 9 § 3 b
++  impactEconomique: 100_000, // art. 9 § 6
+ }
+ 
+-// Critères saisis pour un incident (tous facultatifs ; absent = non déclenché).
++/** Critères saisis pour un incident (tous facultatifs ; absent = non atteint). */
+ export interface DoraCriteres {
+-  clientsAffectes?: number | null
+-  transactionsAffectees?: number | null
+-  dureeIndispoMinutes?: number | null
++  // Art. 9 § 1 — clients, contreparties financières et transactions (art. 1er).
++  clientsPct?: number | null // § 1 a : % des clients utilisant le service touché
++  clientsAffectes?: number | null // § 1 b : nombre de clients touchés (ITS 3.4)
++  contrepartiesPct?: number | null // § 1 c : % des contreparties financières du service
++  transactionsNombrePct?: number | null // § 1 d : % du nombre moyen journalier de transactions
++  transactionsValeurPct?: number | null // § 1 e : % de la valeur moyenne journalière
++  clientsImportants?: boolean // § 1 f : clients/contreparties importants (art. 1er § 3)
++  transactionsAffectees?: number | null // nombre absolu (ITS 3.9) — ne déclenche rien seul
++  // Art. 9 § 2 — atteinte à la réputation (art. 2, points a à d).
++  reputation?: boolean
++  // Art. 9 § 3 — durée et interruptions de service (art. 3).
++  dureeIncidentMinutes?: number | null // § 3 a : durée de l'incident
++  dureeIndispoMinutes?: number | null // § 3 b : interruption des services TIC soutenant des fonctions critiques ou importantes
++  // Art. 9 § 4 — répartition géographique (art. 4) : ≥ 2 États membres.
++  etendueGeo?: boolean
++  // Art. 9 § 5 — pertes de données (art. 5).
++  pertesDonnees?: boolean // § 5 a : incidence nuisant aux objectifs opérationnels ou réglementaires
++  accesMalveillant?: boolean // § 5 b : accès réussi, malveillant et non autorisé susceptible d'entraîner des pertes de données
++  // Art. 9 § 6 — conséquences économiques (art. 7), en EUR.
+   impactEconomique?: number | null
+-  reputation?: boolean // atteinte à la réputation
+-  etendueGeo?: boolean // ≥ 2 États membres touchés
+-  pertesDonnees?: boolean // perte de disponibilité/intégrité/confidentialité
+-  serviceCritique?: boolean // services ou fonctions critiques touchés
++  // Art. 6 — criticité des services touchés (points a et b ; le point c découle de accesMalveillant).
++  serviceCritique?: boolean
+ }
+ 
+-// Les 7 critères « secondaires » (hors « services critiques », traité à part).
+-export const DORA_CRITERES_SECONDAIRES = [
+-  'clients', 'transactions', 'duree', 'economique', 'reputation', 'geo', 'donnees',
+-] as const
+-/** Critère de classification DORA (secondaires + serviceCritique) entrant dans le calcul de la classe. */
+-export type DoraCritere = (typeof DORA_CRITERES_SECONDAIRES)[number] | 'serviceCritique'
++/** Les six critères à seuil de l'art. 9 § 1 à 6 (§ 5 limité au point a). */
++export const DORA_CRITERES_SECONDAIRES = ['clients', 'duree', 'economique', 'reputation', 'geo', 'donnees'] as const
++/** Critère déclenché : un des six seuils de l'art. 9, le seuil § 5 b (accesMalveillant) ou les services critiques (art. 6). */
++export type DoraCritere = (typeof DORA_CRITERES_SECONDAIRES)[number] | 'accesMalveillant' | 'serviceCritique'
+ 
+ const nb = (v: number | null | undefined): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
++/** « dépasse » (art. 9) : strictement supérieur, seuil positif. */
++const depasse = (v: number | null | undefined, seuil: number): boolean => seuil > 0 && nb(v) > seuil
+ 
+-/** Liste des critères déclenchés pour un incident, selon les seuils. */
++/** Liste des critères déclenchés pour un incident, selon les seuils de l'art. 9. */
+ export function criteresDeclenches(c: DoraCriteres, seuils: DoraSeuils = DORA_SEUILS_DEFAUT): DoraCritere[] {
+   const out: DoraCritere[] = []
+-  if (nb(c.clientsAffectes) >= seuils.clients && seuils.clients > 0) out.push('clients')
+-  if (nb(c.transactionsAffectees) >= seuils.transactions && seuils.transactions > 0) out.push('transactions')
+-  if (nb(c.dureeIndispoMinutes) >= seuils.dureeMinutes && seuils.dureeMinutes > 0) out.push('duree')
+-  if (nb(c.impactEconomique) >= seuils.impactEconomique && seuils.impactEconomique > 0) out.push('economique')
+-  if (c.reputation) out.push('reputation')
+-  if (c.etendueGeo) out.push('geo')
+-  if (c.pertesDonnees) out.push('donnees')
+-  if (c.serviceCritique) out.push('serviceCritique')
++  // Art. 9 § 1 : seuil atteint lorsque L'UNE des conditions a) à f) est remplie → un seul critère.
++  if (depasse(c.clientsPct, seuils.clientsPct) // § 1 a
++    || depasse(c.clientsAffectes, seuils.clientsNombre) // § 1 b
++    || depasse(c.contrepartiesPct, seuils.contrepartiesPct) // § 1 c
++    || depasse(c.transactionsNombrePct, seuils.transactionsNombrePct) // § 1 d
++    || depasse(c.transactionsValeurPct, seuils.transactionsValeurPct) // § 1 e
++    || c.clientsImportants === true) out.push('clients') // § 1 f
++  // Art. 9 § 3 : durée > 24 h (a) OU interruption > 2 h (b).
++  if (depasse(c.dureeIncidentMinutes, seuils.dureeIncidentMinutes) || depasse(c.dureeIndispoMinutes, seuils.interruptionMinutes)) out.push('duree')
++  if (depasse(c.impactEconomique, seuils.impactEconomique)) out.push('economique') // art. 9 § 6
++  if (c.reputation === true) out.push('reputation') // art. 9 § 2 (art. 2 a–d)
++  if (c.etendueGeo === true) out.push('geo') // art. 9 § 4
++  if (c.pertesDonnees === true) out.push('donnees') // art. 9 § 5 a
++  if (c.accesMalveillant === true) out.push('accesMalveillant') // art. 9 § 5 b
++  // Art. 6 a/b saisis ; art. 6 c : un accès réussi, malveillant et non autorisé aux réseaux
++  // et systèmes d'information rend le critère de criticité des services rempli.
++  if (c.serviceCritique === true || c.accesMalveillant === true) out.push('serviceCritique')
+   return out
+ }
+ 
+@@ -66,55 +125,54 @@ export interface DoraEvaluation {
+   classe: DoraClasse
+   serviceCritique: boolean
+   declenches: DoraCritere[]
+-  nbSecondaires: number // critères secondaires déclenchés (hors serviceCritique)
++  /** Nombre de seuils de l'art. 9 § 1 à 6 atteints (hors § 5 b). */
++  nbSeuils: number
+ }
+ 
+ /**
+- * Classe un incident TIC. MAJEUR si services critiques touchés + ≥1 autre critère,
+- * ou ≥2 critères secondaires. SIGNIFICATIF si exactement 1 signal. MINEUR sinon.
++ * Classe un incident TIC (RTS 2024/1772, art. 8 § 1) : MAJEUR si services critiques
++ * touchés ET (seuil art. 9 § 5 b OU ≥ 2 autres seuils art. 9 § 1 à 6).
++ * SIGNIFICATIF (non majeur, à surveiller) : service critique ou ≥ 1 seuil. MINEUR sinon.
+  */
+ export function classifierIncident(c: DoraCriteres, seuils: DoraSeuils = DORA_SEUILS_DEFAUT): DoraEvaluation {
+   const declenches = criteresDeclenches(c, seuils)
+   const serviceCritique = declenches.includes('serviceCritique')
+-  const nbSecondaires = declenches.filter(d => d !== 'serviceCritique').length
+-  const majeur = serviceCritique ? nbSecondaires >= 1 : nbSecondaires >= 2
+-  const significatif = !majeur && (serviceCritique || nbSecondaires >= 1)
++  const acces = declenches.includes('accesMalveillant')
++  const nbSeuils = declenches.filter(d => (DORA_CRITERES_SECONDAIRES as readonly string[]).includes(d)).length
++  const majeur = serviceCritique && (acces || nbSeuils >= 2) // art. 8 § 1 a) et b)
++  const significatif = !majeur && (serviceCritique || acces || nbSeuils >= 1)
+   const classe: DoraClasse = majeur ? 'MAJEUR' : significatif ? 'SIGNIFICATIF' : 'MINEUR'
+-  return { classe, serviceCritique, declenches, nbSecondaires }
++  return { classe, serviceCritique, declenches, nbSeuils }
+ }
+ 
+-const DORA_CRITERE_KEYS = [
+-  'clientsAffectes', 'transactionsAffectees', 'dureeIndispoMinutes', 'impactEconomique',
+-  'reputation', 'etendueGeo', 'pertesDonnees', 'serviceCritique',
++const DORA_NUM_KEYS = [
++  'clientsPct', 'clientsAffectes', 'contrepartiesPct', 'transactionsNombrePct', 'transactionsValeurPct',
++  'transactionsAffectees', 'dureeIncidentMinutes', 'dureeIndispoMinutes', 'impactEconomique',
+ ] as const
++const DORA_PCT_KEYS: ReadonlySet<string> = new Set(['clientsPct', 'contrepartiesPct', 'transactionsNombrePct', 'transactionsValeurPct'])
++const DORA_BOOL_KEYS = ['clientsImportants', 'reputation', 'etendueGeo', 'pertesDonnees', 'accesMalveillant', 'serviceCritique'] as const
+ 
+ /** Un incident est « évalué DORA » dès qu'au moins un critère est renseigné. */
+ export function estEvalueDora(c: DoraCriteres | null | undefined): boolean {
+   if (!c || typeof c !== 'object') return false
+-  return DORA_CRITERE_KEYS.some(k => {
+-    const v = (c as Record<string, unknown>)[k]
+-    return typeof v === 'number' ? Number.isFinite(v) : v === true
+-  })
++  const src = c as Record<string, unknown>
++  return DORA_NUM_KEYS.some(k => typeof src[k] === 'number' && Number.isFinite(src[k])) || DORA_BOOL_KEYS.some(k => src[k] === true)
+ }
+ 
+-/** Normalise les critères saisis (nombres finis ou null ; booléens stricts). */
++/** Normalise les critères saisis (nombres finis ≥ 0 ou null, pourcentages ≤ 100 ; booléens stricts). */
+ export function cleanDoraCriteres(input: unknown): DoraCriteres {
+   const src = input && typeof input === 'object' ? (input as Record<string, unknown>) : {}
+-  const num = (v: unknown): number | null => {
++  const num = (k: string): number | null => {
++    const v = src[k]
+     if (v == null || v === '') return null
+     const n = Number(v)
+-    return Number.isFinite(n) && n >= 0 ? n : null
+-  }
+-  return {
+-    clientsAffectes: num(src.clientsAffectes),
+-    transactionsAffectees: num(src.transactionsAffectees),
+-    dureeIndispoMinutes: num(src.dureeIndispoMinutes),
+-    impactEconomique: num(src.impactEconomique),
+-    reputation: src.reputation === true,
+-    etendueGeo: src.etendueGeo === true,
+-    pertesDonnees: src.pertesDonnees === true,
+-    serviceCritique: src.serviceCritique === true,
++    if (!Number.isFinite(n) || n < 0) return null
++    return DORA_PCT_KEYS.has(k) && n > 100 ? null : n
+   }
++  const out: Record<string, number | boolean | null> = {}
++  for (const k of DORA_NUM_KEYS) out[k] = num(k)
++  for (const k of DORA_BOOL_KEYS) out[k] = src[k] === true
++  return out as DoraCriteres
+ }
+ 
+ // ─── Synthèses réglementaires ────────────────────────────────────────────────
+@@ -137,8 +195,8 @@ export function synthetiserDora(classes: DoraClasse[]): DoraSynthese {
+   return s
+ }
+ 
+-// ─── LDC (ACPR) — collecte des données de pertes ─────────────────────────────
+-// Agrégat des pertes des incidents pour la remise ACPR (arrêté du 3-11-2014).
++// ─── LDC (Loss Data Collection) — collecte des données de pertes ─────────────
++// Agrégat des pertes des incidents pour la remise ACPR (arrêté du 3-11-2014, référence à vérifier).
+ 
+ export interface LdcLigne {
+   montantBrut: number | null
+@@ -146,7 +204,7 @@ export interface LdcLigne {
+   statut: string // exclut les REJETE
+ }
+ 
+-/** Synthèse de la ligne de conduite des pertes : nombre d'incidents et pertes brute/récupérations/nette (hors REJETE). */
++/** Synthèse de la collecte des données de pertes (LDC) : nombre d'incidents et pertes brute/récupérations/nette (hors REJETE). */
+ export interface LdcSynthese {
+   nbIncidents: number // hors REJETE
+   perteBruteTotale: number
+@@ -154,7 +212,7 @@ export interface LdcSynthese {
+   perteNetteTotale: number
+ }
+ 
+-/** Synthèse de la ligne de conduite des pertes : nombre d'incidents et pertes brute/récupérations/nette (hors REJETE). */
++/** Synthèse de la collecte des données de pertes (LDC) : nombre d'incidents et pertes brute/récupérations/nette (hors REJETE). */
+ export function synthetiserLdc(lignes: LdcLigne[]): LdcSynthese {
+   const s: LdcSynthese = { nbIncidents: 0, perteBruteTotale: 0, recuperationsTotales: 0, perteNetteTotale: 0 }
+   for (const l of lignes) {
+diff --git a/src/lib/i18n/de.ts b/src/lib/i18n/de.ts
+index 8f2c15ff..4b6241ab 100644
+--- a/src/lib/i18n/de.ts
++++ b/src/lib/i18n/de.ts
+@@ -2749,7 +2749,7 @@ export const de: Translations = {
+     doraItsHint: 'ITS-Register schwerer IKT-Vorfälle (CSV, DORA Art. 19)',
+     doraDetailTitle: 'DORA-Meldung — 3 Phasen',
+     doraClasse: 'Klassifizierung',
+-    doraClasses: { MAJEUR: 'Schwer', SIGNIFICATIF: 'Erheblich', MINEUR: 'Gering' },
++    doraClasses: { MAJEUR: 'Schwer', SIGNIFICATIF: "Nicht schwerwiegend, zu beobachten", MINEUR: 'Gering' },
+     doraNonApplicable: 'Meldung nicht anwendbar: Vorfall nicht als schwer eingestuft.',
+     doraPhaseInitiale: 'Erstmeldung',
+     doraPhaseIntermediaire: 'Zwischenbericht',
+@@ -3336,7 +3336,7 @@ export const de: Translations = {
+     exportCsv: 'Export (CSV)',
+     doraTitle: 'DORA-Register — IKT-Vorfälle',
+     kpiMajeurs: 'Schwer',
+-    kpiSignificatifs: 'Erheblich',
++    kpiSignificatifs: "Zu beobachten (nicht schwerwiegend)",
+     kpiMineurs: 'Gering',
+     kpiEvalues: 'Bewertet',
+     ldcTitle: 'Verlustdaten (ACPR LDC)',
+@@ -3355,29 +3355,37 @@ export const de: Translations = {
+     cancel: 'Abbrechen',
+     classeLabels: {
+       MAJEUR: 'Schwer',
+-      SIGNIFICATIF: 'Erheblich',
++      SIGNIFICATIF: "Nicht schwerwiegend, zu beobachten",
+       MINEUR: 'Gering',
+     },
+     critereLabels: {
+-      clients: 'Kunden',
+-      transactions: 'Transaktionen',
+-      duree: 'Ausfalldauer',
+-      economique: 'Wirtschaftliche Auswirkung',
+-      reputation: 'Reputation',
+-      geo: 'Geografische Ausdehnung',
+-      donnees: 'Datenverluste',
+-      serviceCritique: 'Kritische Dienste',
++      clients: "Kunden, Gegenparteien, Transaktionen (Art. 9 Abs. 1)",
++      duree: "Dauer und Ausfallzeit (Art. 9 Abs. 3)",
++      economique: "Wirtschaftliche Auswirkungen (Art. 9 Abs. 6)",
++      reputation: "Reputation (Art. 9 Abs. 2)",
++      geo: "Geografische Ausbreitung (Art. 9 Abs. 4)",
++      donnees: "Datenverluste (Art. 9 Abs. 5 Buchst. a)",
++      accesMalveillant: "Böswilliger Zugriff (Art. 9 Abs. 5 Buchst. b)",
++      serviceCritique: "Kritische Dienste (Art. 6)",
+     },
+     criteres: {
+-      clientsAffectes: 'Betroffene Kunden (Anz.)',
+-      transactionsAffectees: 'Betroffene Transaktionen (Anz.)',
+-      dureeIndispoMinutes: 'Ausfall (Min.)',
+-      impactEconomique: 'Wirtschaftliche Auswirkung (€)',
+-      reputation: 'Reputationsschaden',
+-      etendueGeo: '≥ 2 Mitgliedstaaten',
+-      pertesDonnees: 'Datenverluste',
+-      serviceCritique: 'Kritische Dienste betroffen',
++      clientsPct: "Betroffene Kunden, in % der Kunden des Dienstes (Art. 9 Abs. 1 Buchst. a, Schwelle > 10 %)",
++      clientsAffectes: "Betroffene Kunden, Anzahl (Art. 9 Abs. 1 Buchst. b, Schwelle > 100 000)",
++      contrepartiesPct: "Betroffene finanzielle Gegenparteien, in % (Art. 9 Abs. 1 Buchst. c, Schwelle > 30 %)",
++      transactionsNombrePct: "Betroffene Transaktionen, in % der durchschnittlichen Tagesanzahl (Art. 9 Abs. 1 Buchst. d, Schwelle > 10 %)",
++      transactionsValeurPct: "Betroffene Transaktionen, in % des durchschnittlichen Tageswerts (Art. 9 Abs. 1 Buchst. e, Schwelle > 10 %)",
++      transactionsAffectees: "Betroffene Transaktionen, Anzahl (ITS-Feld 3.9, ohne Schwelle)",
++      dureeIncidentMinutes: "Dauer des Vorfalls in Minuten (Art. 9 Abs. 3 Buchst. a, Schwelle > 24 h)",
++      dureeIndispoMinutes: "Ausfallzeit der IKT-Dienste, die kritische oder wichtige Funktionen unterstützen, in Minuten (Art. 9 Abs. 3 Buchst. b, Schwelle > 2 h)",
++      impactEconomique: "Kosten und Verluste in EUR (Art. 9 Abs. 6, Schwelle > 100 000 EUR)",
++      serviceCritique: "Kritische Dienste betroffen (Art. 6 Buchst. a und b)",
++      clientsImportants: "Relevante Kunden oder Gegenparteien betroffen (Art. 9 Abs. 1 Buchst. f)",
++      reputation: "Reputationsschaden (Art. 9 Abs. 2, Art. 2 Buchst. a bis d)",
++      etendueGeo: "Auswirkungen in mindestens 2 Mitgliedstaaten (Art. 9 Abs. 4)",
++      pertesDonnees: "Datenverluste, die Geschäftsziele oder die Einhaltung von Vorschriften beeinträchtigen (Art. 9 Abs. 5 Buchst. a)",
++      accesMalveillant: "Erfolgreicher, böswilliger und unbefugter Zugriff, der zu Datenverlusten führen kann (Art. 9 Abs. 5 Buchst. b)",
+     },
++    regleMajeur: "Schwerwiegend (RTS 2024/1772, Art. 8 Abs. 1): kritische Dienste betroffen (Art. 6) UND entweder böswilliger Zugriff (Art. 9 Abs. 5 Buchst. b) oder mindestens zwei Schwellenwerte nach Art. 9 Abs. 1 bis 6. Prozentangaben beziehen sich auf den betroffenen Dienst.",
+   },
+   instanceAdmin: {
+     title: 'Instanzeinstellungen',
+@@ -4557,7 +4565,7 @@ export const de: Translations = {
+         eeiRegisterSante: 'NIS2 (Gesundheit): Registrieren Sie die Einrichtung bei der ANS über das Portal MonEspaceNIS2 und halten Sie Ihre Angaben aktuell.',
+         eeiIncidentSante: 'NIS2 (Gesundheit): Melden Sie erhebliche Vorfälle an das CERT Santé (ANS) innerhalb der gesetzlichen Fristen (Frühwarnung 24 h, Meldung 72 h).',
+         eeiRegisterFinance: 'NIS2 / DORA: Für eine Finanzeinrichtung ist die ACPR (Banken, Versicherungen) oder die AMF (Märkte) zuständig — DORA (lex specialis) regelt die operative Resilienz. NIS2-Registrierung ggf. über MonEspaceNIS2.',
+-        eeiIncidentFinance: 'Finanzsektor: Melden Sie schwerwiegende IKT-Vorfälle gemäß DORA (Art. 19) an die ACPR/AMF, ergänzend zum NIS2/CSIRT-System (Fristen 24 h / 72 h).',
++        eeiIncidentFinance: "Finanzsektor: DORA gilt anstelle von NIS2 (lex specialis). Schwerwiegende IKT-Vorfälle werden der ACPR/AMF gemeldet: Erstmeldung innerhalb von 4 h nach Einstufung als schwerwiegend (spätestens 24 h nach Kenntnisnahme), Zwischenbericht innerhalb von 72 h, Abschlussbericht innerhalb von 1 Monat.",
+         eeiRegisterTelecom: 'NIS2 (Telekommunikation): Die ARCEP ist die Sektoraufsicht; registrieren Sie die Einrichtung über MonEspaceNIS2 (ANSSI) und halten Sie Ihre Angaben aktuell.',
+         eeiIncidentTelecom: 'NIS2 (Telekommunikation): Melden Sie erhebliche Vorfälle an das nationale CSIRT (ANSSI), wobei die ARCEP die Sektorbehörde ist (Frühwarnung 24 h, Meldung 72 h).',
+         eeiRegisterEnergie: 'NIS2 (Energie): Die CRE reguliert den Sektor; registrieren Sie die Einrichtung über MonEspaceNIS2 (ANSSI) und halten Sie Ihre Angaben aktuell.',
+diff --git a/src/lib/i18n/en.ts b/src/lib/i18n/en.ts
+index 0bc23cdb..e318d19e 100644
+--- a/src/lib/i18n/en.ts
++++ b/src/lib/i18n/en.ts
+@@ -2750,7 +2750,7 @@ export const en: Translations = {
+     doraItsHint: 'ITS register of major ICT incidents (CSV, DORA art. 19)',
+     doraDetailTitle: 'DORA declaration — 3 phases',
+     doraClasse: 'Classification',
+-    doraClasses: { MAJEUR: 'Major', SIGNIFICATIF: 'Significant', MINEUR: 'Minor' },
++    doraClasses: { MAJEUR: 'Major', SIGNIFICATIF: "Not major, to monitor", MINEUR: 'Minor' },
+     doraNonApplicable: 'Declaration not applicable: incident not classified as major.',
+     doraPhaseInitiale: 'Initial notification',
+     doraPhaseIntermediaire: 'Intermediate report',
+@@ -3337,7 +3337,7 @@ export const en: Translations = {
+     exportCsv: 'Export (CSV)',
+     doraTitle: 'DORA register — ICT incidents',
+     kpiMajeurs: 'Major',
+-    kpiSignificatifs: 'Significant',
++    kpiSignificatifs: "To monitor (not major)",
+     kpiMineurs: 'Minor',
+     kpiEvalues: 'Assessed',
+     ldcTitle: 'Loss data (ACPR LDC)',
+@@ -3356,29 +3356,37 @@ export const en: Translations = {
+     cancel: 'Cancel',
+     classeLabels: {
+       MAJEUR: 'Major',
+-      SIGNIFICATIF: 'Significant',
++      SIGNIFICATIF: "Not major, to monitor",
+       MINEUR: 'Minor',
+     },
+     critereLabels: {
+-      clients: 'Clients',
+-      transactions: 'Transactions',
+-      duree: 'Downtime duration',
+-      economique: 'Economic impact',
+-      reputation: 'Reputation',
+-      geo: 'Geographical spread',
+-      donnees: 'Data losses',
+-      serviceCritique: 'Critical services',
++      clients: "Clients, counterparts, transactions (art. 9(1))",
++      duree: "Duration and service downtime (art. 9(3))",
++      economique: "Economic impact (art. 9(6))",
++      reputation: "Reputation (art. 9(2))",
++      geo: "Geographical spread (art. 9(4))",
++      donnees: "Data losses (art. 9(5)(a))",
++      accesMalveillant: "Malicious access (art. 9(5)(b))",
++      serviceCritique: "Critical services (art. 6)",
+     },
+     criteres: {
+-      clientsAffectes: 'Clients affected (no.)',
+-      transactionsAffectees: 'Transactions affected (no.)',
+-      dureeIndispoMinutes: 'Downtime (min)',
+-      impactEconomique: 'Economic impact (€)',
+-      reputation: 'Reputational impact',
+-      etendueGeo: '≥ 2 member states',
+-      pertesDonnees: 'Data losses',
+-      serviceCritique: 'Critical services affected',
++      clientsPct: "Clients affected, % of the service’s clients (art. 9(1)(a), threshold > 10 %)",
++      clientsAffectes: "Clients affected, number (art. 9(1)(b), threshold > 100,000)",
++      contrepartiesPct: "Financial counterparts affected, % (art. 9(1)(c), threshold > 30 %)",
++      transactionsNombrePct: "Transactions affected, % of average daily number (art. 9(1)(d), threshold > 10 %)",
++      transactionsValeurPct: "Transactions affected, % of average daily value (art. 9(1)(e), threshold > 10 %)",
++      transactionsAffectees: "Transactions affected, number (ITS field 3.9, no threshold)",
++      dureeIncidentMinutes: "Incident duration in minutes (art. 9(3)(a), threshold > 24 h)",
++      dureeIndispoMinutes: "Downtime of ICT services supporting critical or important functions, in minutes (art. 9(3)(b), threshold > 2 h)",
++      impactEconomique: "Costs and losses in EUR (art. 9(6), threshold > EUR 100,000)",
++      serviceCritique: "Critical services affected (art. 6(a) and (b))",
++      clientsImportants: "Relevant clients or counterparts affected (art. 9(1)(f))",
++      reputation: "Reputational impact (art. 9(2), art. 2(a) to (d))",
++      etendueGeo: "Impact in at least 2 member states (art. 9(4))",
++      pertesDonnees: "Data losses harming business objectives or regulatory compliance (art. 9(5)(a))",
++      accesMalveillant: "Successful, malicious and unauthorised access likely to result in data losses (art. 9(5)(b))",
+     },
++    regleMajeur: "Major (RTS 2024/1772, art. 8(1)): critical services affected (art. 6) AND either malicious access (art. 9(5)(b)) or at least two thresholds of art. 9(1) to (6). Enter percentages relative to the affected service.",
+   },
+   instanceAdmin: {
+     title: 'Instance settings',
+@@ -4558,7 +4566,7 @@ export const en: Translations = {
+         eeiRegisterSante: 'NIS2 (healthcare): register the entity with the ANS via the MonEspaceNIS2 portal and keep your information up to date.',
+         eeiIncidentSante: 'NIS2 (healthcare): report significant incidents to the CERT Santé (ANS) within the regulatory deadlines (early warning 24 h, notification 72 h).',
+         eeiRegisterFinance: 'NIS2 / DORA: for a financial entity the competent authority is the ACPR (banking, insurance) or the AMF (markets) — DORA (lex specialis) governs operational resilience. NIS2 registration via MonEspaceNIS2 where applicable.',
+-        eeiIncidentFinance: 'Financial sector: report major ICT-related incidents to the ACPR/AMF under DORA (art. 19), in addition to the NIS2/CSIRT scheme (24 h / 72 h deadlines).',
++        eeiIncidentFinance: "Financial sector: DORA applies instead of NIS2 (lex specialis). Major ICT-related incidents are reported to the ACPR/AMF: initial notification within 4 h of classification as major (at the latest 24 h after becoming aware), intermediate report within 72 h, final report within 1 month.",
+         eeiRegisterTelecom: 'NIS2 (telecoms): ARCEP is the sector regulator; register the entity via MonEspaceNIS2 (ANSSI) and keep your information up to date.',
+         eeiIncidentTelecom: 'NIS2 (telecoms): report significant incidents to the national CSIRT (ANSSI), ARCEP being the sector authority (early warning 24 h, notification 72 h).',
+         eeiRegisterEnergie: 'NIS2 (energy): the CRE regulates the sector; register the entity via MonEspaceNIS2 (ANSSI) and keep your information up to date.',
+diff --git a/src/lib/i18n/es.ts b/src/lib/i18n/es.ts
+index 061efd38..38ac6697 100644
+--- a/src/lib/i18n/es.ts
++++ b/src/lib/i18n/es.ts
+@@ -2750,7 +2750,7 @@ export const es: Translations = {
+     doraItsHint: 'Registro ITS de incidentes TIC graves (CSV, DORA art. 19)',
+     doraDetailTitle: 'Declaración DORA — 3 fases',
+     doraClasse: 'Clasificación',
+-    doraClasses: { MAJEUR: 'Grave', SIGNIFICATIF: 'Significativo', MINEUR: 'Menor' },
++    doraClasses: { MAJEUR: 'Grave', SIGNIFICATIF: "No grave, a vigilar", MINEUR: 'Menor' },
+     doraNonApplicable: 'Declaración no aplicable: incidente no clasificado como grave.',
+     doraPhaseInitiale: 'Notificación inicial',
+     doraPhaseIntermediaire: 'Informe intermedio',
+@@ -3337,7 +3337,7 @@ export const es: Translations = {
+     exportCsv: 'Exportar (CSV)',
+     doraTitle: 'Registro DORA — incidentes TIC',
+     kpiMajeurs: 'Mayores',
+-    kpiSignificatifs: 'Significativos',
++    kpiSignificatifs: "A vigilar (no graves)",
+     kpiMineurs: 'Menores',
+     kpiEvalues: 'Evaluados',
+     ldcTitle: 'Datos de pérdidas (LDC ACPR)',
+@@ -3356,29 +3356,37 @@ export const es: Translations = {
+     cancel: 'Cancelar',
+     classeLabels: {
+       MAJEUR: 'Mayor',
+-      SIGNIFICATIF: 'Significativo',
++      SIGNIFICATIF: "No grave, a vigilar",
+       MINEUR: 'Menor',
+     },
+     critereLabels: {
+-      clients: 'Clientes',
+-      transactions: 'Transacciones',
+-      duree: 'Duración de indisponibilidad',
+-      economique: 'Impacto económico',
+-      reputation: 'Reputación',
+-      geo: 'Alcance geográfico',
+-      donnees: 'Pérdidas de datos',
+-      serviceCritique: 'Servicios críticos',
++      clients: "Clientes, contrapartes, operaciones (art. 9, apdo. 1)",
++      duree: "Duración e interrupciones (art. 9, apdo. 3)",
++      economique: "Impacto económico (art. 9, apdo. 6)",
++      reputation: "Reputación (art. 9, apdo. 2)",
++      geo: "Extensión geográfica (art. 9, apdo. 4)",
++      donnees: "Pérdidas de datos (art. 9, apdo. 5, letra a)",
++      accesMalveillant: "Acceso malicioso (art. 9, apdo. 5, letra b)",
++      serviceCritique: "Servicios críticos (art. 6)",
+     },
+     criteres: {
+-      clientsAffectes: 'Clientes afectados (nº)',
+-      transactionsAffectees: 'Transacciones afectadas (nº)',
+-      dureeIndispoMinutes: 'Indisponibilidad (min)',
+-      impactEconomique: 'Impacto económico (€)',
+-      reputation: 'Daño reputacional',
+-      etendueGeo: '≥ 2 Estados miembros',
+-      pertesDonnees: 'Pérdidas de datos',
+-      serviceCritique: 'Servicios críticos afectados',
++      clientsPct: "Clientes afectados, en % de los clientes del servicio (art. 9, apdo. 1, letra a, umbral > 10 %)",
++      clientsAffectes: "Clientes afectados, número (art. 9, apdo. 1, letra b, umbral > 100 000)",
++      contrepartiesPct: "Contrapartes financieras afectadas, en % (art. 9, apdo. 1, letra c, umbral > 30 %)",
++      transactionsNombrePct: "Operaciones afectadas, en % del número medio diario (art. 9, apdo. 1, letra d, umbral > 10 %)",
++      transactionsValeurPct: "Operaciones afectadas, en % del valor medio diario (art. 9, apdo. 1, letra e, umbral > 10 %)",
++      transactionsAffectees: "Operaciones afectadas, número (campo ITS 3.9, sin umbral)",
++      dureeIncidentMinutes: "Duración del incidente en minutos (art. 9, apdo. 3, letra a, umbral > 24 h)",
++      dureeIndispoMinutes: "Interrupción de los servicios TIC que sustentan funciones esenciales o importantes, en minutos (art. 9, apdo. 3, letra b, umbral > 2 h)",
++      impactEconomique: "Costes y pérdidas en EUR (art. 9, apdo. 6, umbral > 100 000 EUR)",
++      serviceCritique: "Servicios críticos afectados (art. 6, letras a y b)",
++      clientsImportants: "Clientes o contrapartes importantes afectados (art. 9, apdo. 1, letra f)",
++      reputation: "Impacto en la reputación (art. 9, apdo. 2; art. 2, letras a a d)",
++      etendueGeo: "Impacto en al menos 2 Estados miembros (art. 9, apdo. 4)",
++      pertesDonnees: "Pérdidas de datos que perjudican los objetivos operativos o el cumplimiento normativo (art. 9, apdo. 5, letra a)",
++      accesMalveillant: "Acceso logrado, malicioso y no autorizado que puede provocar pérdidas de datos (art. 9, apdo. 5, letra b)",
+     },
++    regleMajeur: "Grave (RTS 2024/1772, art. 8, apdo. 1): servicios críticos afectados (art. 6) Y bien un acceso malicioso (art. 9, apdo. 5, letra b), bien al menos dos umbrales del art. 9, apdos. 1 a 6. Introduzca los porcentajes respecto del servicio afectado.",
+   },
+   instanceAdmin: {
+     title: 'Ajustes de instancia',
+@@ -4558,7 +4566,7 @@ export const es: Translations = {
+         eeiRegisterSante: 'NIS2 (salud): registra la entidad ante la ANS a través del portal MonEspaceNIS2 y mantén tu información actualizada.',
+         eeiIncidentSante: 'NIS2 (salud): notifica los incidentes significativos al CERT Santé (ANS) en los plazos reglamentarios (alerta temprana 24 h, notificación 72 h).',
+         eeiRegisterFinance: 'NIS2 / DORA: para una entidad financiera la autoridad competente es la ACPR (banca, seguros) o la AMF (mercados) — DORA (lex specialis) regula la resiliencia operativa. Registro NIS2 vía MonEspaceNIS2 si procede.',
+-        eeiIncidentFinance: 'Sector financiero: notifica los incidentes graves relacionados con las TIC a la ACPR/AMF conforme a DORA (art. 19), además del dispositivo NIS2/CSIRT (plazos 24 h / 72 h).',
++        eeiIncidentFinance: "Sector financiero: DORA se aplica en lugar de NIS2 (lex specialis). Los incidentes graves relacionados con las TIC se notifican a la ACPR/AMF: notificación inicial en las 4 h siguientes a su clasificación como grave (a más tardar 24 h después de tener conocimiento), informe intermedio en 72 h, informe final en 1 mes.",
+         eeiRegisterTelecom: 'NIS2 (telecomunicaciones): la ARCEP es el regulador sectorial; registra la entidad vía MonEspaceNIS2 (ANSSI) y mantén tu información actualizada.',
+         eeiIncidentTelecom: 'NIS2 (telecomunicaciones): notifica los incidentes significativos al CSIRT nacional (ANSSI), siendo la ARCEP la autoridad sectorial (alerta 24 h, notificación 72 h).',
+         eeiRegisterEnergie: 'NIS2 (energía): la CRE regula el sector; registra la entidad vía MonEspaceNIS2 (ANSSI) y mantén tu información actualizada.',
+diff --git a/src/lib/i18n/fr.ts b/src/lib/i18n/fr.ts
+index 7ec0a6de..2f24a796 100644
+--- a/src/lib/i18n/fr.ts
++++ b/src/lib/i18n/fr.ts
+@@ -2774,7 +2774,7 @@ export const fr = {
+     doraItsHint: 'Registre ITS des incidents TIC majeurs (CSV, DORA art. 19)',
+     doraDetailTitle: 'Déclaration DORA — 3 phases',
+     doraClasse: 'Classification',
+-    doraClasses: { MAJEUR: 'Majeur', SIGNIFICATIF: 'Significatif', MINEUR: 'Mineur' },
++    doraClasses: { MAJEUR: 'Majeur', SIGNIFICATIF: "Non majeur, à surveiller", MINEUR: 'Mineur' },
+     doraNonApplicable: 'Déclaration non applicable : incident non classé majeur.',
+     doraPhaseInitiale: 'Notification initiale',
+     doraPhaseIntermediaire: 'Rapport intermédiaire',
+@@ -3380,7 +3380,7 @@ export const fr = {
+     exportCsv: 'Exporter (CSV)',
+     doraTitle: 'Registre DORA — incidents TIC',
+     kpiMajeurs: 'Majeurs',
+-    kpiSignificatifs: 'Significatifs',
++    kpiSignificatifs: "À surveiller (non majeurs)",
+     kpiMineurs: 'Mineurs',
+     kpiEvalues: 'Évalués',
+     ldcTitle: 'Données de pertes (LDC ACPR)',
+@@ -3399,29 +3399,37 @@ export const fr = {
+     cancel: 'Annuler',
+     classeLabels: {
+       MAJEUR: 'Majeur',
+-      SIGNIFICATIF: 'Significatif',
++      SIGNIFICATIF: "Non majeur, à surveiller",
+       MINEUR: 'Mineur',
+     },
+     critereLabels: {
+-      clients: 'Clients',
+-      transactions: 'Transactions',
+-      duree: 'Durée d\'indisponibilité',
+-      economique: 'Impact économique',
+-      reputation: 'Réputation',
+-      geo: 'Étendue géographique',
+-      donnees: 'Pertes de données',
+-      serviceCritique: 'Services critiques',
++      clients: "Clients, contreparties, transactions (art. 9 § 1)",
++      duree: "Durée et interruptions (art. 9 § 3)",
++      economique: "Conséquences économiques (art. 9 § 6)",
++      reputation: "Réputation (art. 9 § 2)",
++      geo: "Répartition géographique (art. 9 § 4)",
++      donnees: "Pertes de données (art. 9 § 5 a)",
++      accesMalveillant: "Accès malveillant (art. 9 § 5 b)",
++      serviceCritique: "Services critiques (art. 6)",
+     },
+     criteres: {
+-      clientsAffectes: 'Clients affectés (nb)',
+-      transactionsAffectees: 'Transactions affectées (nb)',
+-      dureeIndispoMinutes: 'Indisponibilité (min)',
+-      impactEconomique: 'Impact économique (€)',
+-      reputation: 'Atteinte à la réputation',
+-      etendueGeo: '≥ 2 États membres',
+-      pertesDonnees: 'Pertes de données',
+-      serviceCritique: 'Services critiques touchés',
++      clientsPct: "Clients touchés, en % des clients du service (art. 9 § 1 a, seuil > 10 %)",
++      clientsAffectes: "Clients touchés, en nombre (art. 9 § 1 b, seuil > 100 000)",
++      contrepartiesPct: "Contreparties financières touchées, en % (art. 9 § 1 c, seuil > 30 %)",
++      transactionsNombrePct: "Transactions touchées, en % du nombre moyen journalier (art. 9 § 1 d, seuil > 10 %)",
++      transactionsValeurPct: "Transactions touchées, en % de la valeur moyenne journalière (art. 9 § 1 e, seuil > 10 %)",
++      transactionsAffectees: "Transactions touchées, en nombre (champ ITS 3.9, sans seuil)",
++      dureeIncidentMinutes: "Durée de l’incident en minutes (art. 9 § 3 a, seuil > 24 h)",
++      dureeIndispoMinutes: "Interruption des services TIC soutenant des fonctions critiques ou importantes, en minutes (art. 9 § 3 b, seuil > 2 h)",
++      impactEconomique: "Coûts et pertes en EUR (art. 9 § 6, seuil > 100 000 EUR)",
++      serviceCritique: "Services critiques touchés (art. 6 a et b)",
++      clientsImportants: "Clients ou contreparties importants touchés (art. 9 § 1 f)",
++      reputation: "Atteinte à la réputation (art. 9 § 2, art. 2 a à d)",
++      etendueGeo: "Incidence dans au moins 2 États membres (art. 9 § 4)",
++      pertesDonnees: "Pertes de données nuisant aux objectifs opérationnels ou réglementaires (art. 9 § 5 a)",
++      accesMalveillant: "Accès réussi, malveillant et non autorisé susceptible d’entraîner des pertes de données (art. 9 § 5 b)",
+     },
++    regleMajeur: "Majeur (RTS 2024/1772, art. 8 § 1) : services critiques touchés (art. 6) ET soit un accès malveillant (art. 9 § 5 b), soit au moins deux seuils de l’art. 9 § 1 à 6. Saisissez les pourcentages par rapport au service touché.",
+   },
+   instanceAdmin: {
+     title: 'Paramètres d’instance',
+@@ -4583,7 +4591,7 @@ export const fr = {
+         eeiRegisterSante: 'NIS2 (santé) : enregistrez l’entité auprès de l’ANS via le portail MonEspaceNIS2 et tenez vos informations à jour.',
+         eeiIncidentSante: 'NIS2 (santé) : notifiez les incidents significatifs au CERT Santé (ANS) dans les délais réglementaires (alerte précoce 24 h, notification 72 h).',
+         eeiRegisterFinance: 'NIS2 / DORA : pour une entité financière, l’autorité compétente est l’ACPR (banque, assurance) ou l’AMF (marchés) — DORA (lex specialis) encadre la résilience opérationnelle. Enregistrement NIS2 via MonEspaceNIS2 le cas échéant.',
+-        eeiIncidentFinance: 'Secteur financier : notifiez les incidents majeurs liés aux TIC à l’ACPR/AMF au titre de DORA (art. 19), en complément du dispositif NIS2/CSIRT (alerte 24 h, notification 72 h).',
++        eeiIncidentFinance: "Secteur financier : DORA s’applique à la place de NIS2 (lex specialis). Les incidents majeurs liés aux TIC sont notifiés à l’ACPR/AMF : notification initiale dans les 4 h suivant le classement comme majeur (au plus tard 24 h après en avoir eu connaissance), rapport intermédiaire sous 72 h, rapport final sous 1 mois.",
+         eeiRegisterTelecom: 'NIS2 (télécoms) : l’ARCEP est le régulateur sectoriel ; enregistrez l’entité via MonEspaceNIS2 (ANSSI) et tenez vos informations à jour.',
+         eeiIncidentTelecom: 'NIS2 (télécoms) : notifiez les incidents significatifs au CSIRT national (ANSSI), l’ARCEP étant l’autorité sectorielle (alerte 24 h, notification 72 h).',
+         eeiRegisterEnergie: 'NIS2 (énergie) : la CRE régule le secteur ; enregistrez l’entité via MonEspaceNIS2 (ANSSI) et tenez vos informations à jour.',
+diff --git a/src/lib/i18n/it.ts b/src/lib/i18n/it.ts
+index c345a9c4..b0d8f75b 100644
+--- a/src/lib/i18n/it.ts
++++ b/src/lib/i18n/it.ts
+@@ -2750,7 +2750,7 @@ export const it: Translations = {
+     doraItsHint: 'Registro ITS degli incidenti TIC gravi (CSV, DORA art. 19)',
+     doraDetailTitle: 'Dichiarazione DORA — 3 fasi',
+     doraClasse: 'Classificazione',
+-    doraClasses: { MAJEUR: 'Grave', SIGNIFICATIF: 'Significativo', MINEUR: 'Minore' },
++    doraClasses: { MAJEUR: 'Grave', SIGNIFICATIF: "Non grave, da monitorare", MINEUR: 'Minore' },
+     doraNonApplicable: 'Dichiarazione non applicabile: incidente non classificato come grave.',
+     doraPhaseInitiale: 'Notifica iniziale',
+     doraPhaseIntermediaire: 'Rapporto intermedio',
+@@ -3337,7 +3337,7 @@ export const it: Translations = {
+     exportCsv: 'Esporta (CSV)',
+     doraTitle: 'Registro DORA — incidenti ICT',
+     kpiMajeurs: 'Gravi',
+-    kpiSignificatifs: 'Significativi',
++    kpiSignificatifs: "Da monitorare (non gravi)",
+     kpiMineurs: 'Minori',
+     kpiEvalues: 'Valutati',
+     ldcTitle: 'Dati di perdita (LDC ACPR)',
+@@ -3356,29 +3356,37 @@ export const it: Translations = {
+     cancel: 'Annulla',
+     classeLabels: {
+       MAJEUR: 'Grave',
+-      SIGNIFICATIF: 'Significativo',
++      SIGNIFICATIF: "Non grave, da monitorare",
+       MINEUR: 'Minore',
+     },
+     critereLabels: {
+-      clients: 'Clienti',
+-      transactions: 'Transazioni',
+-      duree: 'Durata di indisponibilità',
+-      economique: 'Impatto economico',
+-      reputation: 'Reputazione',
+-      geo: 'Estensione geografica',
+-      donnees: 'Perdite di dati',
+-      serviceCritique: 'Servizi critici',
++      clients: "Clienti, controparti, operazioni (art. 9, par. 1)",
++      duree: "Durata e interruzioni (art. 9, par. 3)",
++      economique: "Impatto economico (art. 9, par. 6)",
++      reputation: "Reputazione (art. 9, par. 2)",
++      geo: "Diffusione geografica (art. 9, par. 4)",
++      donnees: "Perdite di dati (art. 9, par. 5, lett. a)",
++      accesMalveillant: "Accesso malevolo (art. 9, par. 5, lett. b)",
++      serviceCritique: "Servizi critici (art. 6)",
+     },
+     criteres: {
+-      clientsAffectes: 'Clienti colpiti (n.)',
+-      transactionsAffectees: 'Transazioni colpite (n.)',
+-      dureeIndispoMinutes: 'Indisponibilità (min)',
+-      impactEconomique: 'Impatto economico (€)',
+-      reputation: 'Danno reputazionale',
+-      etendueGeo: '≥ 2 Stati membri',
+-      pertesDonnees: 'Perdite di dati',
+-      serviceCritique: 'Servizi critici colpiti',
++      clientsPct: "Clienti colpiti, in % dei clienti del servizio (art. 9, par. 1, lett. a, soglia > 10 %)",
++      clientsAffectes: "Clienti colpiti, numero (art. 9, par. 1, lett. b, soglia > 100 000)",
++      contrepartiesPct: "Controparti finanziarie colpite, in % (art. 9, par. 1, lett. c, soglia > 30 %)",
++      transactionsNombrePct: "Operazioni colpite, in % del numero medio giornaliero (art. 9, par. 1, lett. d, soglia > 10 %)",
++      transactionsValeurPct: "Operazioni colpite, in % del valore medio giornaliero (art. 9, par. 1, lett. e, soglia > 10 %)",
++      transactionsAffectees: "Operazioni colpite, numero (campo ITS 3.9, senza soglia)",
++      dureeIncidentMinutes: "Durata dell'incidente in minuti (art. 9, par. 3, lett. a, soglia > 24 h)",
++      dureeIndispoMinutes: "Interruzione dei servizi TIC a supporto di funzioni essenziali o importanti, in minuti (art. 9, par. 3, lett. b, soglia > 2 h)",
++      impactEconomique: "Costi e perdite in EUR (art. 9, par. 6, soglia > 100 000 EUR)",
++      serviceCritique: "Servizi critici colpiti (art. 6, lett. a e b)",
++      clientsImportants: "Clienti o controparti rilevanti colpiti (art. 9, par. 1, lett. f)",
++      reputation: "Impatto reputazionale (art. 9, par. 2; art. 2, lett. da a a d)",
++      etendueGeo: "Impatto in almeno 2 Stati membri (art. 9, par. 4)",
++      pertesDonnees: "Perdite di dati che pregiudicano gli obiettivi operativi o la conformità normativa (art. 9, par. 5, lett. a)",
++      accesMalveillant: "Accesso riuscito, malevolo e non autorizzato che può comportare perdite di dati (art. 9, par. 5, lett. b)",
+     },
++    regleMajeur: "Grave (RTS 2024/1772, art. 8, par. 1): servizi critici colpiti (art. 6) E un accesso malevolo (art. 9, par. 5, lett. b) oppure almeno due soglie dell'art. 9, par. da 1 a 6. Inserire le percentuali rispetto al servizio colpito.",
+   },
+   instanceAdmin: {
+     title: 'Impostazioni di istanza',
+@@ -4558,7 +4566,7 @@ export const it: Translations = {
+         eeiRegisterSante: 'NIS2 (sanità): registra l’entità presso l’ANS tramite il portale MonEspaceNIS2 e mantieni aggiornate le tue informazioni.',
+         eeiIncidentSante: 'NIS2 (sanità): notifica gli incidenti significativi al CERT Santé (ANS) entro i termini regolamentari (preallerta 24 h, notifica 72 h).',
+         eeiRegisterFinance: "NIS2 / DORA: per un'entità finanziaria l'autorità competente è l'ACPR (banche, assicurazioni) o l'AMF (mercati) — DORA (lex specialis) disciplina la resilienza operativa. Registrazione NIS2 tramite MonEspaceNIS2 se applicabile.",
+-        eeiIncidentFinance: "Settore finanziario: notifica gli incidenti gravi legati alle TIC all'ACPR/AMF ai sensi di DORA (art. 19), oltre al dispositivo NIS2/CSIRT (termini 24 h / 72 h).",
++        eeiIncidentFinance: "Settore finanziario: DORA si applica al posto di NIS2 (lex specialis). Gli incidenti gravi legati alle TIC sono notificati all'ACPR/AMF: notifica iniziale entro 4 h dalla classificazione come grave (al più tardi 24 h dopo esserne venuti a conoscenza), relazione intermedia entro 72 h, relazione finale entro 1 mese.",
+         eeiRegisterTelecom: "NIS2 (telecomunicazioni): l'ARCEP è il regolatore di settore; registra l'entità tramite MonEspaceNIS2 (ANSSI) e tieni aggiornate le informazioni.",
+         eeiIncidentTelecom: "NIS2 (telecomunicazioni): notifica gli incidenti significativi al CSIRT nazionale (ANSSI), essendo l'ARCEP l'autorità di settore (preallerta 24 h, notifica 72 h).",
+         eeiRegisterEnergie: "NIS2 (energia): la CRE regola il settore; registra l'entità tramite MonEspaceNIS2 (ANSSI) e tieni aggiornate le informazioni.",
+diff --git a/src/lib/incident-declaration.ts b/src/lib/incident-declaration.ts
+index 8fbf217b..ba13a033 100644
+--- a/src/lib/incident-declaration.ts
++++ b/src/lib/incident-declaration.ts
+@@ -307,10 +307,10 @@ export interface DeclarationIncident {
+ }
+ export interface DeclarationContext { organisationNom: string; devise: string; now: Date }
+ 
+-/** Critères de classification (DORA art. 18) → valeurs du champ 2.5 (« clients, contreparties et transactions » regroupés). */
++/** Critères de classification (DORA art. 18 ; RTS 2024/1772 art. 6 et 9) → valeurs du champ 2.5. L'accès malveillant (art. 9 § 5 b) relève du critère « pertes de données ». */
+ const CRITERE_VALUE: Record<DoraCritere, string> = {
+-  clients: CRITERIA_OPTIONS[0], transactions: CRITERIA_OPTIONS[0], reputation: CRITERIA_OPTIONS[1],
+-  duree: CRITERIA_OPTIONS[2], geo: CRITERIA_OPTIONS[3], donnees: CRITERIA_OPTIONS[4], serviceCritique: CRITERIA_OPTIONS[5], economique: CRITERIA_OPTIONS[6],
++  clients: CRITERIA_OPTIONS[0], reputation: CRITERIA_OPTIONS[1],
++  duree: CRITERIA_OPTIONS[2], geo: CRITERIA_OPTIONS[3], donnees: CRITERIA_OPTIONS[4], accesMalveillant: CRITERIA_OPTIONS[4], serviceCritique: CRITERIA_OPTIONS[5], economique: CRITERIA_OPTIONS[6],
+ }
+ const iso = (d?: Date | null) => (d && !Number.isNaN(d.getTime()) ? d.toISOString() : undefined)
+ /** Montants en MILLIERS d'unités (ITS : précision minimale équivalente aux milliers ; instruction opérationnelle des AES). */
+@@ -355,7 +355,9 @@ export function deriveDeclaration(inc: DeclarationIncident, ctx: DeclarationCont
+   if (typeof c.clientsAffectes === 'number') set('3.4', Math.round(c.clientsAffectes))
+   if (typeof c.transactionsAffectees === 'number') set('3.9', Math.round(c.transactionsAffectees))
+   if (typeof c.dureeIndispoMinutes === 'number') set('3.16', itsDuration(c.dureeIndispoMinutes))
+-  if (inc.dateSurvenance && inc.clotureLe && inc.clotureLe.getTime() >= inc.dateSurvenance.getTime()) set('3.15', itsDuration((inc.clotureLe.getTime() - inc.dateSurvenance.getTime()) / 60000))
++  // 3.15 : durée de l'incident saisie (RTS 2024/1772 art. 3 § 1), sinon déduite de la survenance à la clôture.
++  if (typeof c.dureeIncidentMinutes === 'number') set('3.15', itsDuration(c.dureeIncidentMinutes))
++  else if (inc.dateSurvenance && inc.clotureLe && inc.clotureLe.getTime() >= inc.dateSurvenance.getTime()) set('3.15', itsDuration((inc.clotureLe.getTime() - inc.dateSurvenance.getTime()) / 60000))
+   const t = incidentTypeByKey(inc.catalogueKey)
+   if (t?.itsType) set('3.23', t.itsType)
+   if (t?.itsThreats?.length) set('3.25', t.itsThreats)
+diff --git a/src/lib/processus-dora.ts b/src/lib/processus-dora.ts
+index 7888043b..7f87f847 100644
+--- a/src/lib/processus-dora.ts
++++ b/src/lib/processus-dora.ts
+@@ -3,9 +3,10 @@
+ //   (a) la CLASSIFICATION DORA `criticiteDora` — notion de Fonction Critique ou
+ //       Importante (FCI) : CRITIQUE | IMPORTANTE | NON_CRITIQUE, pertinente pour
+ //       les sous-secteurs régulés (banque/assurance, règlement DORA) ;
+-//   (b) les OBJECTIFS DE CONTINUITÉ optionnels : RTO (=DIMA, durée max
+-//       d'interruption admissible) et RPO (=PDMA, perte de données max admissible),
+-//       exprimés en minutes.
++//   (b) les OBJECTIFS DE CONTINUITÉ optionnels : RTO (objectif de délai de
++//       reprise, fixé SOUS la DIMA — durée d'interruption maximale admissible,
++//       MTPD au sens d'ISO 22301/22313, tolérance d'impact) et RPO (perte de
++//       données maximale admissible), exprimés en minutes. RTO ≠ DIMA.
+ // Logique PURE : validation/normalisation + formatage de durée. L'UI/API consomme.
+ 
+ export const CRITICITES_DORA = ['CRITIQUE', 'IMPORTANTE', 'NON_CRITIQUE'] as const

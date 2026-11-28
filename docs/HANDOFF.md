@@ -6,6 +6,58 @@ vérifié l'est avec la commande et son résultat.
 
 ---
 
+## 2026-11-28 (120) — Claude (cloud) : arrêt de fin de journée — reste à faire
+
+Arrêt demandé par l'utilisateur. Deux lots étaient EN COURS, non terminés, NON relus : sauvegardés en correctifs dans
+`docs/handoff/en-cours/` (aucun code non relu n'est commité dans `src/`). Pour reprendre :
+`git apply docs/handoff/en-cours/<lot>.patch` sur `claude/dazzling-edison-qzmwlg`, finir en TDD, relecture opus, puis
+supprimer le correctif dans le commit du lot.
+
+### 1. L3 — classement DORA conforme au RTS (UE) 2024/1772 (`L3-dora-classement-rts-2024-1772.patch`, niveau 3)
+Texte officiel : `docs/sources/rts-2024-1772-classification-incidents-fr.txt` (commit `3ae447cb`). Vérifié par le pilote :
+- art. 8 § 1 : majeur ⇔ services critiques touchés (art. 6) ET (art. 9 § 5 b — accès réussi, malveillant, non autorisé,
+  susceptible d'entraîner des pertes de données — OU ≥ 2 des autres seuils art. 9 § 1 à 6) ;
+- art. 9 : SIX critères — § 1 clients/contreparties/transactions = UN critère (> 10 % clients, > 100 000 clients, > 30 %
+  contreparties, > 10 % nombre ou valeur des transactions journalières, clients/contreparties importants) ; § 2 réputation ;
+  § 3 durée > 24 h OU interruption > 2 h des services TIC soutenant des fonctions critiques ou importantes ; § 4 ≥ 2 États
+  membres ; § 5 pertes de données (a ou b) ; § 6 > 100 000 EUR.
+État : tests rouges écrits (dora, incident-declaration, dora-reporting, ReglementaireManager, alertes-dora.db), implémentation
+de `src/lib/dora.ts` et du formulaire (`ReglementaireManager.tsx`) et i18n ×5 commencées, non vérifiées (ni tsc, ni vitest
+complet). Restent : finir dora.ts, rétrocompatibilité documentée des anciens critères absolus, MET-3 (fr.ts « Secteur
+financier » : DORA lex specialis, 4 h/24 h, 72 h, 1 mois) ×5, MET-16 (commentaire processus-dora.ts), MET-17 (LDC = collecte
+des données de pertes), relecture opus. Hors lot : incidents récurrents (art. 8 § 2), seuils par organisation.
+
+### 2. V1-bis-1 — pagination SQL du registre des risques (`V1bis-1-pagination-sql-registre.patch`, niveau 3)
+Plan : `docs/audits/2026-11-28/archi.md` § « Plan du lot V1-bis ». État : constructeur SQL pur `src/lib/risk-items-sql.ts`
+(test rouge écrit), `src/lib/risk-items-page.server.ts`, route `src/app/api/risk-items/route.ts`, 3 migrations d'index /
+collation (`20261128120000…`, `…120100…`, `…120200_collation_tri_fr`) et test DB de parité commencés, NON vérifiés. À
+contrôler en priorité : la migration de collation (effet sur les tris existants, `prisma migrate diff`), CREATE INDEX
+CONCURRENTLY hors transaction, parité page SQL = page mémoire, mesure 20 000 risques à consigner en spec § 5 ter.
+Suite V1-bis : contrôles (préalable SGBD-4 `responsableUserId`), plans d'action unifiés (vue `v_action_item`), menus
+`?vue=options`, puis ARC-1 (cartographie / cockpit agrégés en SQL).
+
+### 3. Autres chantiers produit de l'audit (à décider avec l'utilisateur)
+- DORA : décision de classement traçable et déclassement (MET-5), registre d'information ITS 2024/2956 (MET-6), CTPP et
+  concentration pondérée (MET-7), TLPT (MET-13), écart « stratégie de sortie non testée » (MET-19).
+- Gouvernance : traçabilité de l'acceptation (MET-10), appétit / tolérance / capacité reliés aux KRI (MET-12).
+- EBIOS : échelles EBIOS RM (MET-8), champ `iso27005` → `iso27002` (MET-9).
+- Base : RLS par organisation et rôle de purge distinct (SEC-3 limite, SGBD-10), SGBD-3 règle CI « verrou long ».
+- MCP : `read_analyse` EBIOS, `read_propositions` + idempotence (MCP-7, 9), OpenAPI généré (MCP-12).
+- Petits restes : SEC-8 (points d'accès hors withAccess), `MCP_TOOLS_LISTED` (ligne CATEGORY dans src/lib/siem.ts),
+  visibilité par mission des ancres AUDIT MCP, test DB du gel `mcp-proposals-concurrence.db.test.ts:97` à durcir,
+  UX-1/2/3 (ligne d'usage TIC dense, formulaire d'ajout, jargon PCI/LS/FCI), UX-11 (pluriels), UX-13 (tuiles TIC filtrées).
+
+### 4. Recette locale (prompt `docs/prompts/agents-locaux-2026-11-03.md`)
+À compléter avec : double validation (instantané de cotation, abaissement de criticité TIC), file MCP (100 au plus), SIEM
+interne via SIEM_ALLOWED_HOSTS, clés API (mcp+write refusées, créateur rétrogradé), `npm run build`. Pas de Docker sur le
+MacBook Air 8 Go : base seule (`docker compose up -d db`, 2 Go) ou PostgreSQL local.
+
+Environnement cloud : base de test PostgreSQL 16 locale supprimée en fin de session (recréer : `initdb` sous
+`/var/lib/postgresql/acra-test`, `pg_ctl -o '-p 5433 -k /tmp'`, base `acra_test`, `prisma migrate deploy`). Environnement
+« acra » créé (hôte eur-lex.europa.eu autorisé ; EUR-Lex reste illisible sans navigateur : défi anti-robot).
+
+---
+
 ## 2026-11-28 (119) — Claude (cloud) : vague 2 des corrections de l'audit
 
 Chaque lot : artisan (opus pour les niveaux 3), relecture adversariale opus, constats corrigés, tests relancés par le pilote.
