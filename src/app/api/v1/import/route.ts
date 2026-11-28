@@ -7,8 +7,8 @@ import { validateRiskItemInput, cleanRiskItem } from '@/lib/risk-item'
 import { validateControleInput, cleanControleInput } from '@/lib/controle'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { cleanAppetitConfig } from '@/lib/appetit'
-import { statutCreationRegistre } from '@/lib/double-validation'
-import { creerDemande } from '@/lib/double-validation.server'
+import { erreurImportRegistre, statutCreationRegistre } from '@/lib/double-validation'
+import { demanderAcceptationRegistre } from '@/lib/double-validation.server'
 import { emitWebhookEvents } from '@/lib/webhook.server'
 
 export const dynamic = 'force-dynamic'
@@ -33,14 +33,18 @@ export async function POST(req: NextRequest) {
     if (!cfg.registreRisquesActive) {
       errors.push({ resource: 'risks', index: -1, error: 'module_inactif' })
     } else {
-      const p = prepareImport(body.risks, validateRiskItemInput, cleanRiskItem)
+      // Double validation : un risque importé ACCEPTE sans cotation résiduelle est refusé (erreur par index) ; hors appétit,
+      // il est enregistré EVALUE et l'acceptation devient une demande — refusée (`demandeur_requis`) si la clé n'a pas de
+      // créateur : un demandeur anonyme n'exclut personne de l'approbation (auto-validation possible).
+      const appetit = cleanAppetitConfig(cfg.appetitRisque)
+      const valider = (i: Parameters<typeof validateRiskItemInput>[0]) =>
+        validateRiskItemInput(i) ?? erreurImportRegistre(cleanRiskItem(i), cfg.doubleValidationActive, appetit, !!auth.actorUserId)
+      const p = prepareImport(body.risks, valider, cleanRiskItem)
       if (p.valid.length) {
-        // Double validation : un risque hors appétit importé ACCEPTE est enregistré EVALUE et l'acceptation devient une demande.
-        const appetit = cleanAppetitConfig(cfg.appetitRisque)
         const items = p.valid.map(v => statutCreationRegistre(v, cfg.doubleValidationActive, appetit))
         const crees = await prisma.riskItem.createManyAndReturn({ data: items.map(x => ({ ...x.item, organizationId: auth.organizationId, provenance: 'API' })), select: { id: true, intitule: true } })
         for (const [i, x] of items.entries()) {
-          if (x.demander) await creerDemande({ organizationId: auth.organizationId, type: 'ACCEPTATION_RISQUE_REGISTRE', cibleId: crees[i].id, libelle: crees[i].intitule, demandeurId: auth.actorUserId ?? `apikey:${auth.keyId}`, demandeurRole: 'API', ip: getClientIp(req) })
+          if (x.demander && auth.actorUserId) await demanderAcceptationRegistre({ organizationId: auth.organizationId, cibleId: crees[i].id, libelle: crees[i].intitule, etat: { graviteResiduelle: x.item.graviteResiduelle ?? null, vraisemblanceResiduelle: x.item.vraisemblanceResiduelle ?? null, taxonomieCode: x.item.taxonomieCode ?? null }, demandeurId: auth.actorUserId, demandeurRole: 'API', ip: getClientIp(req) })
         }
         await emitWebhookEvents(auth.organizationId, 'risk.created', p.valid.map(v => ({ intitule: (v as { intitule?: string }).intitule, source: 'import' })))
       }

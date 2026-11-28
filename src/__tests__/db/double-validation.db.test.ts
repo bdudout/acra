@@ -22,6 +22,8 @@ import { POST as creerRisque } from '@/app/api/risk-items/route'
 import { DELETE as supprimerContrat } from '@/app/api/reglementaire/registre-tic/[id]/route'
 import { POST as trancher } from '@/app/api/validations/[id]/route'
 import { GET as lister } from '@/app/api/validations/route'
+import { PATCH as patchContrat } from '@/app/api/reglementaire/registre-tic/[id]/route'
+import { creerDemande } from '@/lib/double-validation.server'
 
 afterAll(async () => { await prisma.$disconnect() })
 
@@ -122,5 +124,108 @@ describe('double validation (base réelle)', () => {
     en(rssi)
     expect((await supprimerContrat(req('DELETE'), ctx({ id: c.id }))).status).toBe(200)
     expect(await prisma.arrangementTic.count({ where: { id: c.id } })).toBe(0)
+  })
+})
+
+describe('durcissement (lot L1 : SEC-1, MET-11, SEC-2, SEC-5, SEC-6)', () => {
+  beforeAll(async () => { await prisma.organizationConfig.update({ where: { id: org.id }, data: { doubleValidationActive: true } }) })
+  const listerIds = async () => ((await (await lister(new NextRequest('http://test.local/api/validations?statut=toutes') as never, ctx({}))).json()).demandes as { id: string }[]).map(d => d.id)
+
+  it('SEC-1 : risque déjà ACCEPTE re-coté hors appétit → demande, statut EVALUE ; cotation inchangée → direct', async () => {
+    const id = (await prisma.riskItem.create({ data: { organizationId: org.id, intitule: 'Fuite de données', graviteResiduelle: 2, vraisemblanceResiduelle: 2, statut: 'ACCEPTE' } })).id
+    en(rssi)
+    const r = await patchRisque(req('PATCH', { intitule: 'Fuite de données', graviteResiduelle: 4, vraisemblanceResiduelle: 2, statut: 'ACCEPTE' }), ctx({ id }))
+    const j = await r.json()
+    expect(r.status, JSON.stringify(j)).toBe(202)
+    expect(await prisma.riskItem.findUnique({ where: { id }, select: { statut: true, graviteResiduelle: true } })).toEqual({ statut: 'EVALUE', graviteResiduelle: 4 })
+    en(rm); expect((await decider(j.demandeId, 'APPROUVER')).status).toBe(200)
+    en(rssi)
+    const r2 = await patchRisque(req('PATCH', { intitule: 'Fuite de données', description: 'Texte', graviteResiduelle: 4, vraisemblanceResiduelle: 2, statut: 'ACCEPTE' }), ctx({ id }))
+    expect(r2.status).toBe(200)
+  })
+
+  it('MET-11 : passage à ACCEPTE sans cotation résiduelle refusé (400)', async () => {
+    const id = (await prisma.riskItem.create({ data: { organizationId: org.id, intitule: 'Non coté', statut: 'IDENTIFIE' } })).id
+    en(rssi)
+    const r = await patchRisque(req('PATCH', { intitule: 'Non coté', statut: 'ACCEPTE' }), ctx({ id }))
+    expect(r.status).toBe(400)
+    expect((await r.json()).error).toBe('cotation_residuelle_requise')
+    expect((await prisma.riskItem.findUnique({ where: { id } }))!.statut).toBe('IDENTIFIE')
+    expect((await creerRisque(req('POST', { intitule: 'Créé accepté non coté', statut: 'ACCEPTE' }), ctx({}))).status).toBe(400)
+  })
+
+  it('SEC-2 : abaisser un contrat CRITIQUE en NON_CRITIQUE → demande, criticité inchangée ; approuvée → abaissée', async () => {
+    const c = await prisma.arrangementTic.create({ data: { organizationId: org.id, reference: 'C-ABAISSE', prestataireNom: 'Infogérant', criticite: 'CRITIQUE' } })
+    en(rssi)
+    const r = await patchContrat(req('PATCH', { reference: 'C-ABAISSE', prestataireNom: 'Infogérant SA', criticite: 'NON_CRITIQUE' }), ctx({ id: c.id }))
+    const j = await r.json()
+    expect(r.status, JSON.stringify(j)).toBe(202)
+    expect(await prisma.arrangementTic.findUnique({ where: { id: c.id }, select: { criticite: true, prestataireNom: true } })).toEqual({ criticite: 'CRITIQUE', prestataireNom: 'Infogérant SA' })
+    // La suppression reste soumise à validation tant que l'abaissement n'est pas approuvé.
+    expect((await supprimerContrat(req('DELETE'), ctx({ id: c.id }))).status).toBe(202)
+    expect((await decider(j.demandeId, 'APPROUVER')).status).toBe(403) // le demandeur
+    en(rm); expect((await decider(j.demandeId, 'APPROUVER')).status).toBe(200)
+    expect((await prisma.arrangementTic.findUnique({ where: { id: c.id } }))!.criticite).toBe('NON_CRITIQUE')
+  })
+
+  it('SEC-5 : la liste ne montre que les demandes émises, tranchées ou que l’utilisateur peut trancher', async () => {
+    const c = await prisma.arrangementTic.create({ data: { organizationId: org.id, reference: 'C-LISTE', prestataireNom: 'Cloud', criticite: 'CRITIQUE' } })
+    en(rssi)
+    const { demandeId } = await (await supprimerContrat(req('DELETE'), ctx({ id: c.id }))).json()
+    expect(await listerIds()).toContain(demandeId) // demandeur
+    en(rm); expect(await listerIds()).toContain(demandeId) // habilité
+    en(auteur); expect(await listerIds()).not.toContain(demandeId) // analyste : ni demandeur ni habilité
+  })
+
+  it('SEC-6 : deux demandes concurrentes pour la même cible → une seule EN_ATTENTE', async () => {
+    const cibleId = `course-${Date.now()}`
+    const input = { organizationId: org.id, type: 'SUPPRESSION_CONTRAT_TIC' as const, cibleId, libelle: 'Course', demandeurId: rssi.id, demandeurRole: 'RSSI' }
+    const [a, b] = await Promise.all([creerDemande(input), creerDemande(input)])
+    expect(a.demande.id).toBe(b.demande.id)
+    expect(await prisma.demandeValidation.count({ where: { cibleId, statut: 'EN_ATTENTE' } })).toBe(1)
+    await expect(prisma.demandeValidation.create({ data: { ...input, demandeurRole: undefined } as never })).rejects.toMatchObject({ code: 'P2002' })
+  })
+})
+
+describe('lot L1-bis : l’état approuvé est l’état demandé', () => {
+  beforeAll(async () => { await prisma.organizationConfig.update({ where: { id: org.id }, data: { doubleValidationActive: true } }) })
+  const enAttente = (cibleId: string) => prisma.demandeValidation.findMany({ where: { cibleId, type: 'ACCEPTATION_RISQUE_REGISTRE' }, orderBy: { createdAt: 'asc' }, select: { id: true, statut: true, motifDecision: true, payload: true } })
+
+  it('approbation après re-cotation hors parcours → 409 cible_modifiee, risque non accepté, demande annulée', async () => {
+    const id = (await prisma.riskItem.create({ data: { organizationId: org.id, intitule: 'Fraude carte', graviteResiduelle: 3, vraisemblanceResiduelle: 4, statut: 'TRAITE' } })).id
+    en(rssi)
+    const j = await (await patchRisque(req('PATCH', { intitule: 'Fraude carte', graviteResiduelle: 3, vraisemblanceResiduelle: 4, statut: 'ACCEPTE' }), ctx({ id }))).json()
+    expect((await enAttente(id))[0].payload).toEqual({ graviteResiduelle: 3, vraisemblanceResiduelle: 4, taxonomieCode: null })
+    await prisma.riskItem.update({ where: { id }, data: { graviteResiduelle: 5, vraisemblanceResiduelle: 5 } }) // chemin indirect
+    en(rm)
+    const r = await decider(j.demandeId, 'APPROUVER')
+    expect(r.status).toBe(409)
+    expect((await r.json()).error).toBe('cible_modifiee')
+    expect((await prisma.riskItem.findUnique({ where: { id } }))!.statut).toBe('TRAITE')
+    expect((await enAttente(id))[0]).toMatchObject({ statut: 'ANNULEE', motifDecision: 'cible_modifiee' })
+  })
+
+  it('re-cotation par le registre : la demande obsolète est annulée (et remplacée si l’acceptation est redemandée)', async () => {
+    const id = (await prisma.riskItem.create({ data: { organizationId: org.id, intitule: 'Fraude chèque', graviteResiduelle: 3, vraisemblanceResiduelle: 4, statut: 'TRAITE' } })).id
+    en(rssi)
+    const corps = { intitule: 'Fraude chèque', graviteResiduelle: 3, vraisemblanceResiduelle: 4, statut: 'ACCEPTE' }
+    const d1 = (await (await patchRisque(req('PATCH', corps), ctx({ id }))).json()).demandeId
+    // A re-cote à 5×5 en redemandant l'acceptation : nouvelle demande sur 5×5, l'ancienne (3×4) est annulée.
+    const j2 = await (await patchRisque(req('PATCH', { ...corps, graviteResiduelle: 5, vraisemblanceResiduelle: 5 }), ctx({ id }))).json()
+    expect(j2).toMatchObject({ doubleValidation: true, existante: false })
+    expect(j2.demandeId).not.toBe(d1)
+    // A re-cote encore (statut EVALUE, sans redemander) : la demande sur 5×5 est annulée.
+    expect((await patchRisque(req('PATCH', { ...corps, statut: 'EVALUE', graviteResiduelle: 4, vraisemblanceResiduelle: 4 }), ctx({ id }))).status).toBe(200)
+    const ds = await enAttente(id)
+    expect(ds.map(d => d.statut)).toEqual(['ANNULEE', 'ANNULEE'])
+    en(rm); expect((await decider(j2.demandeId, 'APPROUVER')).status).toBe(409)
+  })
+
+  it('contrat TIC : criticité omise du PATCH → conservée (pas d’abaissement implicite en NON_CRITIQUE)', async () => {
+    const c = await prisma.arrangementTic.create({ data: { organizationId: org.id, reference: 'C-OMIS', prestataireNom: 'Cloud', criticite: 'CRITIQUE' } })
+    en(rssi)
+    const r = await patchContrat(req('PATCH', { reference: 'C-OMIS', prestataireNom: 'Cloud SA' }), ctx({ id: c.id }))
+    expect(r.status).toBe(200)
+    expect(await prisma.arrangementTic.findUnique({ where: { id: c.id }, select: { criticite: true, prestataireNom: true } })).toEqual({ criticite: 'CRITIQUE', prestataireNom: 'Cloud SA' })
   })
 })

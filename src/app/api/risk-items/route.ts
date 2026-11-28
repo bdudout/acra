@@ -18,7 +18,7 @@ import { chargerRisquesLegers } from '@/lib/risk-items-liste.server'
 import { TRIS_RISQUES, COLONNES_RISQUES, baseRisques, filtrerRisques, lireNiveau, syntheseRisques, valeurTriRisque, type RisqueLeger } from '@/lib/risk-items-liste'
 import { cleanAppetitConfig } from '@/lib/appetit'
 import { statutCreationRegistre } from '@/lib/double-validation'
-import { creerDemande } from '@/lib/double-validation.server'
+import { demanderAcceptationRegistre } from '@/lib/double-validation.server'
 
 export const dynamic = 'force-dynamic'
 
@@ -159,11 +159,13 @@ export const POST = withAccess({ org: 'active', rateLimit: { bucket: 'risk-items
     const p = await prisma.processus.findFirst({ where: { id: data.processusId, organizationId: orgId }, select: { id: true } })
     if (!p) return NextResponse.json({ error: 'processus_invalide' }, { status: 400 })
   }
-  // Double validation : un risque hors appétit déclaré ACCEPTE est enregistré EVALUE et l'acceptation devient une demande.
+  // Double validation : un risque hors appétit déclaré ACCEPTE est enregistré EVALUE et l'acceptation devient une demande ;
+  // déclaré ACCEPTE sans cotation résiduelle, il est refusé (jamais « hors appétit » sinon).
   const dv = statutCreationRegistre(data, orgConfig.doubleValidationActive, cleanAppetitConfig(orgConfig.appetitRisque))
+  if (dv.erreur) return NextResponse.json({ error: dv.erreur }, { status: 400 })
   // Lien au référentiel des entités si le texte saisi y est identique (consolidation des entités).
   const risk = await prisma.riskItem.create({ data: { ...dv.item, organizationId: orgId, provenance: 'MANUEL', entiteId: await entiteIdPourTexte(orgId, data.entite) } })
-  const demande = dv.demander ? (await creerDemande({ organizationId: orgId, type: 'ACCEPTATION_RISQUE_REGISTRE', cibleId: risk.id, libelle: risk.intitule, demandeurId: userId, demandeurRole: userRole, ip: getClientIp(req) })).demande : null
+  const demande = dv.demander ? (await demanderAcceptationRegistre({ organizationId: orgId, cibleId: risk.id, libelle: risk.intitule, etat: risk, demandeurId: userId, demandeurRole: userRole, ip: getClientIp(req) })).demande : null
   await auditLog('ORGANIZATION_CONFIG_UPDATED', { userId, userRole, ip: getClientIp(req), details: { scope: 'risk-item', action: 'create', id: risk.id, intitule: data.intitule } })
   await emitWebhookEvent(orgId, 'risk.created', { id: risk.id, intitule: risk.intitule })
   return NextResponse.json(demande ? { ...risk, doubleValidation: true, demandeId: demande.id } : risk, { status: 201 })

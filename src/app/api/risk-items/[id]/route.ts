@@ -8,8 +8,8 @@ import { auditLog, getClientIp } from '@/lib/logger'
 import { entiteIdPourTexte } from '@/lib/entites.server'
 import { getOrgConfig } from '@/lib/org-config.server'
 import { cleanAppetitConfig } from '@/lib/appetit'
-import { risqueRegistreHorsAppetit } from '@/lib/double-validation'
-import { creerDemande } from '@/lib/double-validation.server'
+import { decisionAcceptationRegistre, etatFinalRegistre } from '@/lib/double-validation'
+import { annulerDemandesRegistreObsoletes, demanderAcceptationRegistre } from '@/lib/double-validation.server'
 
 // `org: 'none'` : le risque est cherché dans tout le périmètre visible (SUPER_ADMIN non focalisé inclus).
 const access = { org: 'none', rateLimit: { bucket: 'risk-items' } } as const
@@ -49,16 +49,27 @@ export const PATCH = withAccess(access, async (req, { user, params: { id } }) =>
   const champFamille = champFamillePatch(body)
   if ('error' in champFamille) return NextResponse.json({ error: champFamille.error }, { status: 400 })
   const famille = champFamille.data
-  // Double validation (option d'organisation) : passer un risque HORS APPÉTIT au statut ACCEPTE devient une demande ;
-  // les autres modifications s'appliquent, le statut reste inchangé jusqu'à l'approbation (lib/double-validation).
+  // Double validation (option d'organisation), évaluée sur l'ÉTAT FINAL (base + corps) : rendre ACCEPTE un risque hors
+  // appétit — par passage au statut ACCEPTE ou par re-cotation d'un risque déjà accepté — devient une demande ; les autres
+  // modifications s'appliquent, le statut reste celui d'origine (EVALUE si déjà accepté) jusqu'à l'approbation.
+  // Accepter sans cotation résiduelle est refusé (le risque ne serait jamais « hors appétit ») (lib/double-validation).
   let demandeValidation: { id: string; existante: boolean } | null = null
-  if (rest.statut === 'ACCEPTE') {
-    const actuel = await prisma.riskItem.findUnique({ where: { id }, select: { statut: true, intitule: true } })
-    const cfg = await getOrgConfig(ctx.orgId)
-    if (actuel && actuel.statut !== 'ACCEPTE' && cfg.doubleValidationActive && risqueRegistreHorsAppetit({ graviteResiduelle: rest.graviteResiduelle ?? null, vraisemblanceResiduelle: rest.vraisemblanceResiduelle ?? null, taxonomieCode: rest.taxonomieCode ?? null }, cleanAppetitConfig(cfg.appetitRisque))) {
-      const { demande, existante } = await creerDemande({ organizationId: ctx.orgId, type: 'ACCEPTATION_RISQUE_REGISTRE', cibleId: id, libelle: rest.intitule || actuel.intitule, demandeurId: ctx.userId, demandeurRole: ctx.userRole, ip: getClientIp(req) })
-      demandeValidation = { id: demande.id, existante }
-      rest.statut = actuel.statut as typeof rest.statut
+  const cfg = await getOrgConfig(ctx.orgId)
+  if (cfg.doubleValidationActive) {
+    const actuel = await prisma.riskItem.findUnique({ where: { id }, select: { statut: true, intitule: true, graviteResiduelle: true, vraisemblanceResiduelle: true, taxonomieCode: true } })
+    if (actuel) {
+      const final = etatFinalRegistre(actuel, { statut: rest.statut, graviteResiduelle: rest.graviteResiduelle, vraisemblanceResiduelle: rest.vraisemblanceResiduelle, taxonomieCode: rest.taxonomieCode })
+      const decision = decisionAcceptationRegistre(actuel, final, true, cleanAppetitConfig(cfg.appetitRisque))
+      if (decision.action === 'refuser') return NextResponse.json({ error: decision.error }, { status: 400 })
+      // La demande porte l'instantané de la cotation demandée ; une demande en attente sur une autre cotation est annulée
+      // (l'approbation vérifie aussi l'instantané : `cible_modifiee`).
+      if (decision.action === 'demander') {
+        const { demande, existante } = await demanderAcceptationRegistre({ organizationId: ctx.orgId, cibleId: id, libelle: rest.intitule || actuel.intitule, etat: final, demandeurId: ctx.userId, demandeurRole: ctx.userRole, ip: getClientIp(req) })
+        demandeValidation = { id: demande.id, existante }
+        rest.statut = decision.statut as typeof rest.statut
+      } else {
+        await annulerDemandesRegistreObsoletes(id, final, { userId: ctx.userId, userRole: ctx.userRole, ip: getClientIp(req) })
+      }
     }
   }
   // Lien au référentiel recalculé à partir du texte « entité » (identique) ou retiré (consolidation des entités).

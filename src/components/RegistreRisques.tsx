@@ -124,8 +124,11 @@ export default function RegistreRisques({ canEdit, canCreateProcesses = false, s
     setBusy(false)
     if (!res.ok) { setError(err(data.error ?? 'erreur')); return }
     setForm(EMPTY); setEditId(null); setShowForm(false); reload()
-    // Double validation : l'acceptation d'un risque hors appétit attend une seconde personne habilitée.
-    setInfo(data.doubleValidation ? (data.existante ? t.doubleValidation.dejaTransmise : t.doubleValidation.transmise) : null)
+    setInfo(infoValidation(data))
+  }
+  // Double validation : l'acceptation d'un risque hors appétit attend une seconde personne habilitée (réponse 202).
+  function infoValidation(data: { doubleValidation?: boolean; existante?: boolean }) {
+    return data.doubleValidation ? (data.existante ? t.doubleValidation.dejaTransmise : t.doubleValidation.transmise) : null
   }
 
   function startEdit(x: Risk) {
@@ -145,7 +148,8 @@ export default function RegistreRisques({ canEdit, canCreateProcesses = false, s
       : x.calibration?.vraisemblanceSuggeree
     if (v == null) return
     if (!confirm(r.calibration.confirm.replace('{v}', String(v)))) return
-    await fetch(`/api/risk-items/${x.id}`, {
+    setError(null); setInfo(null)
+    const res = await fetch(`/api/risk-items/${x.id}`, {
       method: 'PATCH', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         intitule: x.intitule, taxonomieCode: x.taxonomieCode, processusId: x.processusId,
@@ -154,6 +158,10 @@ export default function RegistreRisques({ canEdit, canCreateProcesses = false, s
         graviteResiduelle: x.graviteResiduelle, vraisemblanceResiduelle: v,
       }),
     })
+    // Même traitement que l'enregistrement du formulaire : erreur (ex. cotation_residuelle_requise) ou demande transmise.
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) { setError(err(data.error ?? 'erreur')); return }
+    setInfo(infoValidation(data))
     reload()
   }
 
@@ -206,7 +214,7 @@ export default function RegistreRisques({ canEdit, canCreateProcesses = false, s
       <div className="flex items-center justify-between mb-1">
         <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100"><NotebookText size={22} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {r.title}</h1>
         <div className="flex items-center gap-2">
-          {canEdit && !showForm && <button onClick={() => { setForm({ ...EMPTY, entite: defaultEntite }); setEditId(null); setShowForm(true) }} className="btn-primary text-sm">{r.newBtn}</button>}
+          {canEdit && !showForm && <button onClick={() => { setForm({ ...EMPTY, entite: defaultEntite }); setEditId(null); setError(null); setShowForm(true) }} className="btn-primary text-sm">{r.newBtn}</button>}
         </div>
       </div>
       <p className="text-sm text-gray-500 dark:text-gray-400 mb-5">{r.subtitle}</p>
@@ -214,6 +222,7 @@ export default function RegistreRisques({ canEdit, canCreateProcesses = false, s
       {canEdit && <PropositionsRisquesTic onValidee={() => { void reload() }} />}
 
       {info && <p role="status" className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">{info} <a href="/validations" className="underline">{t.doubleValidation.menu}</a></p>}
+      {error && !showForm && <p role="alert" className="mb-4 text-sm text-red-600">{error}</p>}
       {canEdit && showForm && (
         <div className="card p-4 mb-5 space-y-3">
           <p className="text-sm font-semibold text-gray-700 dark:text-gray-200">{editId ? r.editTitle : r.addTitle}</p>

@@ -52,7 +52,7 @@ export default function DemandesValidation() {
               {d.valideur && d.decideLe && <> · {v.decidePar.replace('{nom}', d.valideur).replace('{date}', date(d.decideLe))}</>}
             </p>
             {d.commentaire && <p className="mt-1 text-xs text-gray-700 dark:text-gray-200">{v.commentaire} : {d.commentaire}</p>}
-            {d.motifDecision && <p className="mt-1 text-xs text-gray-700 dark:text-gray-200">{v.motif} : {d.motifDecision}</p>}
+            {d.motifDecision && <p className="mt-1 text-xs text-gray-700 dark:text-gray-200">{v.motif} : {(v.motifsAuto as Record<string, string>)[d.motifDecision] ?? d.motifDecision}</p>}
             {d.peutDecider && (
               <div className="mt-2 flex flex-wrap items-end gap-2">
                 <label className="grow text-xs text-gray-700 dark:text-gray-200">{v.motif}

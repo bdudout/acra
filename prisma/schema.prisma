@@ -336,7 +336,7 @@ model McpProposal {
   targetType     String    @default("ANALYSE")
   targetId       String // id de l'objet d'ancrage
   payload        Json // proposition typée assainie (brouillon)
-  statut         String    @default("EN_ATTENTE") // EN_ATTENTE | ACCEPTEE | REJETEE
+  statut         String    @default("EN_ATTENTE") // EN_ATTENTE | EN_COURS (réservée pendant l'application ; échue → EN_ATTENTE après 15 min) | ACCEPTEE | REJETEE
   reviewedById   String? // utilisateur ayant statué
   reviewedAt     DateTime?
   reviewNote     String?   @db.Text
@@ -3144,6 +3144,8 @@ model DemandeValidation {
 
   @@index([organizationId, statut])
   @@index([type, cibleId, statut])
+  // Au plus une demande EN_ATTENTE par (type, cibleId) : index unique PARTIEL en SQL (migration
+  // 20261128100000_demande_validation_unique_en_attente), non exprimable ici ; course → P2002 → demande existante.
 }
 
 // Purge de rétention du journal d'audit : entrées scellées seq ≤ jusquaSeq archivées (JSON Lines gzip dans le stockage

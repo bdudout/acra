@@ -99,6 +99,11 @@ export default function RegistreTicManager({ canManage }: { canManage: boolean }
       setErr(d.error === 'reference_requise' || d.error === 'prestataire_requis' ? r.errorRequired : apiErrorMessage(d.error, t, 'Erreur'))
       return
     }
+    // Double validation : abaisser la criticité d'un contrat critique ou important attend une seconde personne habilitée.
+    if (res.status === 202) {
+      const d = await res.json().catch(() => ({}))
+      if (d.doubleValidation) setInfo(d.existante ? t.doubleValidation.dejaTransmise : t.doubleValidation.transmise)
+    }
     setShowForm(false); reload()
   }
   const [info, setInfo] = useState<string | null>(null)
