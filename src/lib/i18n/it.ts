@@ -143,7 +143,7 @@ export const it: Translations = {
     echec: 'Verifica impossibile.',
     integre: 'Catena integra: {n} voce/i sigillata/e verificata/e.',
     rupture: 'Rottura rilevata alla voce n. {seq}: {raison}. Il registro è stato alterato da questo punto.',
-    raisons: { contenu_modifie: 'contenuto modificato', maillon_manquant: 'voce eliminata o inserita', mode_degrade: 'sigillatura senza chiave dopo voci sigillate con la chiave (ricalcolo sospetto)', cle_absente: 'voce sigillata con una chiave, ma AUDIT_CHAIN_KEY manca nella configurazione' },
+    raisons: { contenu_modifie: 'contenuto modificato', maillon_manquant: 'voce eliminata o inserita', mode_degrade: 'sigillatura senza chiave dopo voci sigillate con la chiave (ricalcolo sospetto)', cle_absente: 'voce sigillata con una chiave, ma AUDIT_CHAIN_KEY manca nella configurazione', ancre_incoherente: 'ancora di eliminazione incoerente: esistono ancora voci precedenti o l’ancora non corrisponde ad alcuna eliminazione (ancora inserita nel database?)' },
     dernier: 'Ultima voce sigillata: n. {seq} ({date}).',
     nonScellees: '{n} voce/i recente/i in attesa di sigillatura.',
     horsOrdre: '{n} voce/i inserita/e successivamente, fuori dalla catena: da esaminare.',

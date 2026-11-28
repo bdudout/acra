@@ -6,7 +6,16 @@
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { logger } from '@/lib/logger'
-import { empreinte, verifierSegment, GENESE, type EntreeScellee, type RaisonRupture } from '@/lib/audit-chaine'
+import { empreinte, verifierSegment, controlerAncres, GENESE, type EntreeScellee, type RaisonRupture, type ResultatAncres } from '@/lib/audit-chaine'
+
+/** Ancre de purge retenue après contrôle (SEC-3) : toutes les ancres, et la plus petite entrée encore présente. */
+async function ancreControlee(db: Pick<Prisma.TransactionClient, 'auditPurge' | 'auditLog'>): Promise<ResultatAncres> {
+  const [ancres, premiere] = await Promise.all([
+    db.auditPurge.findMany({ select: { jusquaSeq: true, dernierHash: true, nb: true } }),
+    db.auditLog.findFirst({ orderBy: { seq: 'asc' }, select: { seq: true } }),
+  ])
+  return controlerAncres(ancres, premiere)
+}
 
 export const MARGE_MS = 2 * 60_000
 const LOT = 2000
@@ -24,8 +33,16 @@ export async function scellerJournal(now = new Date()): Promise<{ scellees: numb
       await tx.$queryRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext('acra-audit-chaine'))::text`)
       // Dernière entrée scellée ; à défaut (tout a été purgé), l'ancre de la dernière purge de rétention.
       const scellee = await tx.auditLog.findFirst({ where: { hash: { not: null } }, orderBy: { seq: 'desc' }, select: { seq: true, hash: true } })
-      const purge = scellee ? null : await tx.auditPurge.findFirst({ orderBy: { jusquaSeq: 'desc' }, select: { jusquaSeq: true, dernierHash: true } })
-      const dernier = scellee ?? (purge ? { seq: purge.jusquaSeq, hash: purge.dernierHash } : null)
+      // SEC-3 : l'ancre n'est utilisée qu'une fois contrôlée ; sinon refus explicite (journal technique → SIEM, tâche en échec).
+      let dernier: { seq: bigint; hash: string | null } | null = scellee
+      if (!scellee) {
+        const controle = await ancreControlee(tx)
+        if (!controle.ok) {
+          logger.error('AUDIT_ANCRE_INCOHERENTE', { audit: false, seq: controle.rupture.seq })
+          throw new Error(`audit_ancre_incoherente:${controle.rupture.seq}`)
+        }
+        dernier = controle.ancre ? { seq: controle.ancre.jusquaSeq, hash: controle.ancre.dernierHash } : null
+      }
       const aSceller = await tx.auditLog.findMany({
         where: { hash: null, createdAt: { lt: limite }, ...(dernier ? { seq: { gt: dernier.seq } } : {}) },
         orderBy: { seq: 'asc' }, take: LOT, select: CHAMPS,
@@ -60,8 +77,14 @@ export interface EtatChaine {
 
 /** Vérifie toute la chaîne (par lots, ordre seq) et compte les entrées non scellées. */
 export async function verifierJournal(): Promise<EtatChaine> {
-  // Après une purge de rétention, la chaîne repart de l'ancre (empreinte de la dernière entrée purgée et archivée).
-  const ancre = await prisma.auditPurge.findFirst({ orderBy: { jusquaSeq: 'desc' }, select: { jusquaSeq: true, dernierHash: true } })
+  // Après une purge de rétention, la chaîne repart de l'ancre (empreinte de la dernière entrée purgée et archivée), une
+  // fois contrôlée (SEC-3, lib/audit-chaine controlerAncres). Ancre incohérente : rupture explicite, rien n'est vérifié.
+  const controle = await ancreControlee(prisma)
+  if (!controle.ok) {
+    const scellee = await prisma.auditLog.findFirst({ where: { hash: { not: null } }, orderBy: { seq: 'desc' }, select: { seq: true } })
+    return { ...(await comptes(scellee?.seq ?? null)), ok: false, verifiees: 0, sansCle: 0, rupture: controle.rupture, dernier: null, cleConfiguree: !!cle() }
+  }
+  const ancre = controle.ancre
   let prev = ancre?.dernierHash ?? GENESE
   let verifiees = 0
   let sansCle = 0

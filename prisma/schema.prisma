@@ -3150,7 +3150,8 @@ model DemandeValidation {
 
 // Purge de rétention du journal d'audit : entrées scellées seq ≤ jusquaSeq archivées (JSON Lines gzip dans le stockage
 // des documents, empreinte SHA-256 de l'archive) puis supprimées. `dernierHash` = empreinte de la dernière entrée purgée :
-// ancre de reprise de la vérification de la chaîne (lib/audit-chaine.server).
+// ancre de reprise de la vérification de la chaîne (lib/audit-chaine.server), contrôlée avant usage (SEC-3).
+// Insertion seule : déclencheur "AuditPurge_insertion_seule" (migration 20261128110000_audit_purge_insert_only).
 model AuditPurge {
   id            String   @id @default(cuid())
   jusquaSeq     BigInt

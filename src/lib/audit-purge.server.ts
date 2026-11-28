@@ -3,7 +3,9 @@
 // 1) archive (JSON Lines gzip, entrées complètes avec seq / hashPrecedent / hash) écrite dans le stockage des documents et
 //    son empreinte SHA-256 calculée ; 2) dans UNE transaction sous le verrou de la chaîne : suppression (déclencheur levé
 //    pour cette seule transaction) + enregistrement de l'ancre `AuditPurge` (dernière empreinte purgée). Échec de
-//    l'archivage → rien n'est supprimé. La vérification de la chaîne repart de la dernière ancre.
+//    l'archivage → rien n'est supprimé. La vérification de la chaîne repart de la dernière ancre, après contrôle (SEC-3 :
+//    plus aucune entrée ≤ jusquaSeq). L'ancre est en insertion seule (déclencheur AuditPurge_insertion_seule) ; le rôle
+//    propriétaire peut toutefois lever les déclencheurs : cf. docs/runbook-exploitation.md (rôle de purge distinct conseillé).
 import { createHash } from 'node:crypto'
 import { gzipSync } from 'node:zlib'
 import { Prisma } from '@prisma/client'

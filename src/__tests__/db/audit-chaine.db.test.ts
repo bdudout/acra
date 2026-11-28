@@ -43,6 +43,35 @@ describe('journal d’audit infalsifiable (base réelle)', () => {
     }
     expect((await verifierJournal()).ok).toBe(true)
   })
+
+  it('SEC-3 : fausse ancre de purge insérée alors que les entrées ≤ N sont encore là : refusée, l’altération reste visible', async () => {
+    await scellerJournal(futur())
+    const derniere = await prisma.auditLog.findFirst({ where: { hash: { not: null } }, orderBy: { seq: 'desc' } })
+    const cible = await prisma.auditLog.findFirst({ where: { action: 'TEST_CHAINE', details: '{"n":1}' } })
+    const fausse = await prisma.auditPurge.create({ data: { jusquaSeq: derniere!.seq, dernierHash: derniere!.hash!, nb: 1, avant: new Date(), archiveCle: 'x', archiveSha256: 'x' } })
+    await prisma.$executeRawUnsafe('ALTER TABLE "AuditLog" DISABLE TRIGGER "AuditLog_immuable"')
+    try {
+      await prisma.$executeRaw`UPDATE "AuditLog" SET details = '{"n":999}' WHERE id = ${cible!.id}`
+      expect(await verifierJournal()).toMatchObject({ ok: false, verifiees: 0, rupture: { seq: derniere!.seq.toString(), raison: 'ancre_incoherente' } })
+      await prisma.$executeRaw`UPDATE "AuditLog" SET details = '{"n":1}' WHERE id = ${cible!.id}`
+    } finally {
+      await prisma.$executeRawUnsafe('ALTER TABLE "AuditLog" ENABLE TRIGGER "AuditLog_immuable"')
+      await prisma.$executeRawUnsafe('ALTER TABLE "AuditPurge" DISABLE TRIGGER "AuditPurge_insertion_seule"')
+      await prisma.auditPurge.delete({ where: { id: fausse.id } })
+      await prisma.$executeRawUnsafe('ALTER TABLE "AuditPurge" ENABLE TRIGGER "AuditPurge_insertion_seule"')
+    }
+    expect((await verifierJournal()).ok).toBe(true)
+  })
+
+  it('SEC-3 : TRUNCATE refusé sur le journal et sur les ancres (même avec la variable de purge)', async () => {
+    await expect(prisma.$executeRawUnsafe('TRUNCATE "AuditLog"')).rejects.toThrow(/TRUNCATE interdit/)
+    await expect(prisma.$executeRawUnsafe('TRUNCATE "AuditPurge"')).rejects.toThrow(/TRUNCATE interdit/)
+    await expect(prisma.$transaction(async tx => {
+      await tx.$executeRaw`SELECT set_config('acra.audit_purge', 'on', true)`
+      await tx.$executeRawUnsafe('TRUNCATE "AuditLog"')
+    })).rejects.toThrow(/TRUNCATE interdit/)
+    expect(await prisma.auditLog.count()).toBeGreaterThan(0)
+  })
 })
 
 import { purgerJournal } from '@/lib/audit-purge.server'
@@ -69,8 +98,27 @@ describe('rétention : purge archivée (base réelle)', () => {
     expect(await prisma.auditLog.count()).toBe(0)
     // Nouvelles entrées : elles se chaînent à l'ancre de la purge, la vérification reste intègre.
     await prisma.auditLog.create({ data: { action: 'TEST_APRES_PURGE' } })
+    // SEC-3 : une fausse ancre (« purgé jusqu'à 10^12 ») ne bloque pas silencieusement le scellement : refus explicite.
+    const fausse = await prisma.auditPurge.create({ data: { jusquaSeq: BigInt('1000000000000'), dernierHash: 'x', nb: 1, avant: new Date(), archiveCle: 'x', archiveSha256: 'x' } })
+    try {
+      await expect(scellerJournal(futur())).rejects.toThrow(/audit_ancre_incoherente:1000000000000/)
+      expect(await prisma.auditLog.count({ where: { hash: null } })).toBe(1)
+      expect(await verifierJournal()).toMatchObject({ ok: false, rupture: { seq: '1000000000000', raison: 'ancre_incoherente' }, nonScellees: 1 })
+    } finally {
+      await prisma.$executeRawUnsafe('ALTER TABLE "AuditPurge" DISABLE TRIGGER "AuditPurge_insertion_seule"')
+      await prisma.auditPurge.delete({ where: { id: fausse.id } })
+      await prisma.$executeRawUnsafe('ALTER TABLE "AuditPurge" ENABLE TRIGGER "AuditPurge_insertion_seule"')
+    }
     await scellerJournal(futur())
     expect(await verifierJournal()).toMatchObject({ ok: true, verifiees: 1 })
+    // SEC-3 : l'ancre est en insertion seule, même avec la variable de purge positionnée.
+    const ancre = await prisma.auditPurge.findFirst({ orderBy: { jusquaSeq: 'desc' } })
+    await expect(prisma.auditPurge.update({ where: { id: ancre!.id }, data: { jusquaSeq: ancre!.jusquaSeq + BigInt(1000) } })).rejects.toThrow(/AuditPurge/)
+    await expect(prisma.auditPurge.delete({ where: { id: ancre!.id } })).rejects.toThrow(/AuditPurge/)
+    await expect(prisma.$transaction(async tx => {
+      await tx.$executeRaw`SELECT set_config('acra.audit_purge', 'on', true)`
+      await tx.auditPurge.delete({ where: { id: ancre!.id } })
+    })).rejects.toThrow(/AuditPurge/)
     await prisma.siemConfig.update({ where: { id: 'global' }, data: { auditRetentionMois: null } })
   })
 })

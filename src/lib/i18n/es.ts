@@ -143,7 +143,7 @@ export const es: Translations = {
     echec: 'Verificación imposible.',
     integre: 'Cadena íntegra: {n} entrada(s) sellada(s) verificada(s).',
     rupture: 'Ruptura detectada en la entrada n.º {seq}: {raison}. El registro fue alterado a partir de este punto.',
-    raisons: { contenu_modifie: 'contenido modificado', maillon_manquant: 'entrada eliminada o insertada', mode_degrade: 'sellado sin clave tras entradas selladas con la clave (recálculo sospechoso)', cle_absente: 'entrada sellada con una clave, pero AUDIT_CHAIN_KEY no está en la configuración' },
+    raisons: { contenu_modifie: 'contenido modificado', maillon_manquant: 'entrada eliminada o insertada', mode_degrade: 'sellado sin clave tras entradas selladas con la clave (recálculo sospechoso)', cle_absente: 'entrada sellada con una clave, pero AUDIT_CHAIN_KEY no está en la configuración', ancre_incoherente: 'ancla de purga incoherente: aún existen entradas anteriores o el ancla no corresponde a ninguna purga (¿ancla insertada en la base de datos?)' },
     dernier: 'Última entrada sellada: n.º {seq} ({date}).',
     nonScellees: '{n} entrada(s) reciente(s) pendiente(s) de sellado.',
     horsOrdre: '{n} entrada(s) insertada(s) después, fuera de la cadena: a examinar.',

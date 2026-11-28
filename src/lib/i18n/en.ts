@@ -143,7 +143,7 @@ export const en: Translations = {
     echec: 'Check failed.',
     integre: 'Chain intact: {n} sealed entr(y/ies) checked.',
     rupture: 'Break detected at entry #{seq}: {raison}. The log was altered from this point.',
-    raisons: { contenu_modifie: 'content modified', maillon_manquant: 'entry deleted or inserted', mode_degrade: 'sealed without key after entries sealed with the key (suspicious recomputation)', cle_absente: 'entry sealed with a key, but AUDIT_CHAIN_KEY is missing from the configuration' },
+    raisons: { contenu_modifie: 'content modified', maillon_manquant: 'entry deleted or inserted', mode_degrade: 'sealed without key after entries sealed with the key (suspicious recomputation)', cle_absente: 'entry sealed with a key, but AUDIT_CHAIN_KEY is missing from the configuration', ancre_incoherente: 'inconsistent purge anchor: earlier entries still exist or the anchor matches no purge (anchor inserted in the database?)' },
     dernier: 'Last sealed entry: #{seq} ({date}).',
     nonScellees: '{n} recent entr(y/ies) awaiting sealing.',
     horsOrdre: '{n} entr(y/ies) inserted afterwards, outside the chain: to be examined.',
