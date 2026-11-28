@@ -94,6 +94,12 @@ describe('TierDetailPanel — offres, couverture et usages', () => {
     render(<TierDetailPanel tierId="t1" />)
     const u1 = (await screen.findByText('Contrats fournisseurs')).closest('li')!
     fireEvent.click(within(u1).getByRole('button', { name: /Supprimer l’usage/ }))
+    expect(posts().some(c => c[1].method === 'DELETE')).toBe(false)
+    fireEvent.click(await screen.findByRole('button', { name: 'Annuler' }))
+    expect(posts().some(c => c[1].method === 'DELETE')).toBe(false)
+    fireEvent.click(within(u1).getByRole('button', { name: /Supprimer l’usage/ }))
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Contrats fournisseurs')
+    fireEvent.click(screen.getByRole('button', { name: 'Supprimer' }))
     await waitFor(() => expect(posts().some(c => c[0] === '/api/tier-registry/usages/u1' && c[1].method === 'DELETE')).toBe(true))
   })
   it('lecture seule', async () => {

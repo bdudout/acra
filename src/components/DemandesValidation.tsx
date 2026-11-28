@@ -4,6 +4,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from '@/lib/i18n/context'
 
+export const VALIDATIONS_CHANGEES = 'acra:validations-changees'
+
 type Demande = {
   id: string; type: string; libelle: string; statut: string; createdAt: string; decideLe: string | null; motifDecision: string | null
   commentaire: string | null; demandeur: string | null; valideur: string | null; peutDecider: boolean; peutAnnuler: boolean
@@ -17,10 +19,14 @@ export default function DemandesValidation() {
   const [motifs, setMotifs] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState<string | null>(null)
   const [message, setMessage] = useState<{ ok: boolean; texte: string } | null>(null)
+  const [erreurChargement, setErreurChargement] = useState(false)
 
   const charger = useCallback(async () => {
+    setErreurChargement(false)
     const r = await fetch(`/api/validations${historique ? '?statut=toutes' : ''}`).catch(() => null)
-    setDemandes(r?.ok ? (await r.json()).demandes : [])
+    const j = r?.ok ? await r.json().catch(() => null) : null
+    if (Array.isArray(j?.demandes)) setDemandes(j.demandes)
+    else { setErreurChargement(true); setDemandes(x => x ?? []) }
   }, [historique])
   useEffect(() => { void charger() }, [charger])
 
@@ -31,9 +37,10 @@ export default function DemandesValidation() {
     setBusy(null)
     setMessage(r?.ok ? { ok: true, texte: (v.faits as Record<string, string>)[decision] } : { ok: false, texte: (v.erreurs as Record<string, string>)[d.error] ?? v.erreurs.echec })
     void charger()
+    window.dispatchEvent(new Event(VALIDATIONS_CHANGEES))
   }
 
-  if (!demandes) return <p className="text-sm text-gray-500">…</p>
+  if (!demandes) return <p role="status" className="text-sm text-gray-600 dark:text-gray-300">{t.pagination.chargement}</p>
   const date = (s: string) => new Date(s).toLocaleString(locale)
   return (
     <div className="space-y-3">
@@ -41,7 +48,13 @@ export default function DemandesValidation() {
         <input type="checkbox" checked={historique} onChange={e => setHistorique(e.target.checked)} />{v.historique}
       </label>
       {message && <p role={message.ok ? 'status' : 'alert'} className={`text-sm ${message.ok ? 'text-green-800 dark:text-green-300' : 'text-red-700 dark:text-red-300'}`}>{message.texte}</p>}
-      {demandes.length === 0 && <p className="text-sm text-gray-600 dark:text-gray-300">{v.aucune}</p>}
+      {erreurChargement && (
+        <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-red-700 dark:text-red-300">
+          <span>{v.erreurChargement}</span>
+          <button type="button" className="btn-secondary text-sm" onClick={() => void charger()}>{v.reessayer}</button>
+        </div>
+      )}
+      {!erreurChargement && demandes.length === 0 && <p className="text-sm text-gray-600 dark:text-gray-300">{v.aucune}</p>}
       <ul className="space-y-3">
         {demandes.map(d => (
           <li key={d.id} className="card p-4 text-sm">

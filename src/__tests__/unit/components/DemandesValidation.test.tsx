@@ -46,3 +46,21 @@ describe('DemandesValidation', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Cette demande a déjà été tranchée.')
   })
 })
+
+describe('DemandesValidation — chargement et erreur (UX-4)', () => {
+  it('annonce le chargement en role=status', () => {
+    fetchMock.mockImplementation(() => new Promise(() => {}))
+    render(<DemandesValidation />)
+    expect(screen.getByRole('status')).toHaveTextContent('Chargement…')
+  })
+  it('une erreur de chargement n’est pas « Aucune demande » : alerte et bouton Réessayer', async () => {
+    fetchMock.mockImplementation(async () => ({ ok: false, json: async () => ({}) }))
+    render(<DemandesValidation />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Chargement impossible')
+    expect(screen.queryByText('Aucune demande.')).toBeNull()
+    fetchMock.mockImplementation(async () => ({ ok: true, json: async () => ({ demandes: [], enAttente: 0 }) }))
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByText('Aucune demande.')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+})

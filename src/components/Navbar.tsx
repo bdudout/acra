@@ -20,6 +20,7 @@ import { useBranding } from '@/components/BrandingProvider'
 import GlobalSearch from './GlobalSearch'
 import OrgSwitcher from './OrgSwitcher'
 import ATraiterLien from '@/components/ATraiterLien'
+import { VALIDATIONS_CHANGEES } from '@/components/DemandesValidation'
 import {
   LayoutDashboard, FolderKanban, AlertTriangle, Shield, Network, ShieldCheck,
   User, ChevronDown, Settings, KeyRound, LogOut, FileWarning, Workflow, BookMarked,
@@ -62,14 +63,20 @@ export default function Navbar() {
   }, [isDerogActor, session?.user]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Double validation (quatre yeux) : demandes que l'utilisateur peut trancher → pastille vers /validations.
+  // Relu au changement de page et après chaque décision prise dans la file (événement émis par DemandesValidation).
   const [validationsPending, setValidationsPending] = useState(0)
   useEffect(() => {
     if (isLecteur || !session?.user) return
-    fetch('/api/validations')
-      .then(r => r.ok ? r.json() : null)
-      .then(d => { if (d && typeof d.enAttente === 'number') setValidationsPending(d.enAttente) })
-      .catch(() => {})
-  }, [isLecteur, session?.user])
+    const lire = () => {
+      fetch('/api/validations')
+        .then(r => r.ok ? r.json() : null)
+        .then(d => { if (d && typeof d.enAttente === 'number') setValidationsPending(d.enAttente) })
+        .catch(() => {})
+    }
+    lire()
+    window.addEventListener(VALIDATIONS_CHANGEES, lire)
+    return () => window.removeEventListener(VALIDATIONS_CHANGEES, lire)
+  }, [isLecteur, session?.user, pathname])
 
   // Modules GRC actifs (état effectif) → alimentent le modèle de navigation.
   // Initialisé depuis le cache MÉMOIRE (peek) : null au 1er rendu (SSR + 1re
@@ -245,7 +252,7 @@ export default function Navbar() {
       className={`${navClass(active)} flex min-w-0 items-center gap-2 px-3 py-2.5`}>
       <item.Icon size={17} className="shrink-0" aria-hidden="true" />
       <span className="truncate">{item.label}</span>
-      {pending > 0 && badge(pending, `${pending} en attente`)}
+      {pending > 0 && badge(pending, t.nav.enAttenteN.replace('{n}', String(pending)))}
     </Link>
   }
 
@@ -499,7 +506,7 @@ export default function Navbar() {
                 >
                   <meta.Icon size={16} aria-hidden="true" />
                   <span>{meta.label}</span>
-                  {pending > 0 && badge(pending, `${pending} en attente`)}
+                  {pending > 0 && badge(pending, t.nav.enAttenteN.replace('{n}', String(pending)))}
                   <ChevronDown size={14} className="text-gray-400" aria-hidden="true" />
                 </button>
 
@@ -527,7 +534,7 @@ export default function Navbar() {
                         >
                           <item.Icon size={16} aria-hidden="true" />
                           <span className="flex-1">{item.label}</span>
-                          {key === 'derogations' && derogPending > 0 && badge(derogPending, `${derogPending} en attente`)}
+                          {key === 'derogations' && derogPending > 0 && badge(derogPending, t.nav.enAttenteN.replace('{n}', String(derogPending)))}
                         </Link>
                       )
                     })}

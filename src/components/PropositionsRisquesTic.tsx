@@ -15,6 +15,7 @@ export default function PropositionsRisquesTic({ onValidee }: { onValidee?: () =
   const l = t.propositionsTic
   const [props, setProps] = useState<Proposition[] | null>(null)
   const [peutTraiter, setPeutTraiter] = useState(false)
+  const [erreurChargement, setErreurChargement] = useState(false)
   const [enCours, setEnCours] = useState<string | null>(null)
   const [msg, setMsg] = useState<{ ok: boolean; texte: string } | null>(null)
   const encart = useRef<HTMLElement | null>(null)
@@ -31,9 +32,12 @@ export default function PropositionsRisquesTic({ onValidee }: { onValidee?: () =
 
   useEffect(() => {
     let annule = false
-    fetch(URL_API).then(r => (r.ok ? r.json() : null)).catch(() => null)
+    // 401/403/404 : droit ou module absent → rien à afficher ; panne réseau ou serveur → ligne d'erreur.
+    let panne = false
+    fetch(URL_API).then(r => { if (!r.ok && ![401, 403, 404].includes(r.status)) panne = true; return r.ok ? r.json() : null }).catch(() => { panne = true; return null })
       .then((j: { propositions?: unknown; peutTraiter?: unknown } | null) => {
         if (annule) return
+        if (panne) { setErreurChargement(true); return }
         setProps(Array.isArray(j?.propositions) ? (j.propositions as Proposition[]) : [])
         setPeutTraiter(j?.peutTraiter !== false) // absent = ancien serveur : boutons affichés, la route reste juge
       })
@@ -50,6 +54,7 @@ export default function PropositionsRisquesTic({ onValidee }: { onValidee?: () =
     if (action === 'VALIDER') onValidee?.()
   }
 
+  if (erreurChargement) return <p role="alert" className="mb-5 text-sm text-red-700 dark:text-red-300">{l.erreurChargement}</p>
   if (!props || (props.length === 0 && !msg)) return null
   return (
     <section ref={encart} id="propositions-tic" aria-label={l.titre} className="card mb-5 p-4 text-sm scroll-mt-24">

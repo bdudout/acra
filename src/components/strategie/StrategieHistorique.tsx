@@ -25,7 +25,7 @@ export default function StrategieHistorique({ id, axes, elements }: { id: string
     fetch(`/api/strategies/${id}/historique`).then(r => (r.ok ? r.json() : null)).then(setData).catch(() => {})
   }, [id])
 
-  if (!data) return <p className="text-sm text-gray-400">{s.ui.chargement}</p>
+  if (!data) return <p className="text-sm text-gray-600 dark:text-gray-400">{s.ui.chargement}</p>
   if (!data.valideeLe) return <p className="text-sm text-gray-500">{h.nonValidee}</p>
 
   const ctx: ContexteResume = { champs: s.ui.champs, sources: s.ui.sources, provenances: s.provenances, axes, elements, locale, gabarit: s.ui.gabaritChamp }

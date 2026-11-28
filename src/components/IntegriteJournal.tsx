@@ -30,7 +30,7 @@ export default function IntegriteJournal() {
       </div>
       {erreur && <p role="alert" className="mt-2 text-red-700 dark:text-red-300">{l.echec}</p>}
       {etat && (
-        <div role="status" className="mt-3 space-y-1">
+        <div role={etat.ok ? 'status' : 'alert'} className="mt-3 space-y-1">
           <p className={etat.ok ? 'font-medium text-green-800 dark:text-green-300' : 'font-medium text-red-700 dark:text-red-300'}>
             {etat.ok ? l.integre.replace('{n}', etat.verifiees.toLocaleString(locale)) : l.rupture.replace('{seq}', etat.rupture!.seq).replace('{raison}', (l.raisons as Record<string, string>)[etat.rupture!.raison] ?? etat.rupture!.raison)}
           </p>

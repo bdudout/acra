@@ -95,3 +95,14 @@ describe('PropositionsRisquesTic — lien profond', () => {
     expect(scroll).not.toHaveBeenCalled()
   })
 })
+
+describe('PropositionsRisquesTic — erreur de chargement (UX-18)', () => {
+  it('une erreur serveur ou réseau affiche une ligne d’alerte au lieu de masquer l’encart', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 500, json: async () => ({}) })))
+    render(<PropositionsRisquesTic />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Chargement impossible')
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('réseau') }))
+    render(<PropositionsRisquesTic />)
+    await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2))
+  })
+})

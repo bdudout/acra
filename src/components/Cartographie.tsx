@@ -47,6 +47,12 @@ const BUCKET_BG: Record<NiveauBucket, string> = {
   moyen: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
   eleve: 'bg-red-100 text-red-800 dark:bg-red-500/20 dark:text-red-300',
 }
+/** Message de fin de publication : créés / mis à jour, et demandes de double validation transmises (réponse de /api/risk-items/publish). */
+export function messagePublication(c: { publishOk: string; publishValidations: string }, data: { crees?: number; maj?: number; demandesValidation?: number }): string {
+  const base = c.publishOk.replace('{crees}', String(data.crees ?? 0)).replace('{maj}', String(data.maj ?? 0))
+  return data.demandesValidation && data.demandesValidation > 0 ? `${base} ${c.publishValidations.replace('{n}', String(data.demandesValidation))}` : base
+}
+
 export default function Cartographie({ canPublish, scaleConfig }: { canPublish: boolean; scaleConfig?: Partial<ScaleConfig> | null }) {
   const { t, locale } = useTranslation()
   const c = t.cartographie
@@ -155,7 +161,7 @@ export default function Cartographie({ canPublish, scaleConfig }: { canPublish: 
     const res = await fetch('/api/risk-items/publish', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ analyseId: id }) })
     const data = await res.json().catch(() => ({}))
     setPublishing(null)
-    if (res.ok) { setFlash(c.publishOk.replace('{crees}', String(data.crees)).replace('{maj}', String(data.maj))); reload() }
+    if (res.ok) { setFlash(messagePublication(c, data)); reload() }
     else setFlash(publicationFailureMessage(res.status, data.error, { general: c.publishErr, duplicate: c.publishConflict }))
   }
 

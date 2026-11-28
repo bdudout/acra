@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import RegistreTicManager from '@/components/RegistreTicManager'
 
@@ -51,5 +51,18 @@ describe('RegistreTicManager — identité du tiers à la saisie', () => {
     fireEvent.submit(screen.getAllByRole('textbox')[0].closest('form')!)
     await waitFor(() => expect(fetchMock.mock.calls.some(c => c[1]?.method === 'POST')).toBe(true))
     expect(JSON.parse(String(fetchMock.mock.calls.find(c => c[1]?.method === 'POST')![1].body)).tierId).toBeNull()
+  })
+})
+
+describe('RegistreTicManager — gravité des messages (UX-8)', () => {
+  it('une erreur API de suppression s’affiche en alerte rouge (pas dans la boîte ambre), sans « Erreur » codé en dur', async () => {
+    fetchMock.mockImplementation((_u: string, init?: RequestInit) => (init?.method === 'DELETE' ? ok({ error: 'boom' }, 500) : ok(list)))
+    render(<RegistreTicManager canManage />)
+    await screen.findByText('C-1')
+    fireEvent.click(screen.getByRole('button', { name: 'Supprimer' }))
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Supprimer' }))
+    const alerte = await screen.findByRole('alert')
+    expect(alerte).toHaveTextContent('boom')
+    expect(screen.queryByRole('status')).toBeNull()
   })
 })

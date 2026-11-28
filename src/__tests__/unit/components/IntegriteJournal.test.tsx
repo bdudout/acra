@@ -26,3 +26,18 @@ describe('IntegriteJournal', () => {
     expect(screen.getByText(/Aucune clé de chaînage/)).toBeInTheDocument()
   })
 })
+
+describe('IntegriteJournal — annonce (UX-16)', () => {
+  it('une rupture de chaîne est annoncée en role=alert, une chaîne intègre en status', async () => {
+    repond({ ok: false, verifiees: 41, nonScellees: 0, horsOrdre: 0, rupture: { seq: '42', raison: 'contenu_modifie' }, dernier: null, cleConfiguree: true })
+    const { unmount } = render(<IntegriteJournal />)
+    fireEvent.click(screen.getByRole('button', { name: 'Vérifier l’intégrité' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Rupture détectée')
+    unmount()
+    repond({ ok: true, verifiees: 5, nonScellees: 0, horsOrdre: 0, rupture: null, dernier: null, cleConfiguree: true })
+    render(<IntegriteJournal />)
+    fireEvent.click(screen.getByRole('button', { name: 'Vérifier l’intégrité' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Chaîne intègre')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+})

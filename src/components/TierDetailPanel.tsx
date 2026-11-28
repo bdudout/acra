@@ -6,6 +6,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from '@/lib/i18n/context'
+import ConfirmDialog from '@/components/ConfirmDialog'
 import RevuePeriodiqueChamp from '@/components/RevuePeriodiqueChamp'
 import PointsAccesUsage, { type PointAcces } from '@/components/PointsAccesUsage'
 import EvaluationUsagePanel from '@/components/EvaluationUsagePanel'
@@ -40,6 +41,7 @@ export default function TierDetailPanel({ tierId, onChange }: { tierId: string; 
   const expoBody = (v: string) => (v === 'OUI' ? true : v === 'NON' ? false : null)
   const types = t.registreTic.typeOpt as Record<string, string>
   const [detail, setDetail] = useState<Detail | null>(null)
+  const [usageASupprimer, setUsageASupprimer] = useState<{ id: string; nom: string } | null>(null)
   const [processes, setProcesses] = useState<{ id: string; nom: string }[]>([])
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -159,7 +161,7 @@ export default function TierDetailPanel({ tierId, onChange }: { tierId: string; 
                         ? <span className={`rounded-full px-2 py-0.5 ${ZONE_BADGE[u.evaluation.actuelle.zone]}`}>{niveau(u.evaluation.actuelle)} · {t.tierEval.statuts[u.evaluation.statut as keyof typeof t.tierEval.statuts] ?? u.evaluation.statut}</span>
                         : <span className="rounded-full bg-gray-100 px-2 py-0.5 text-gray-500 dark:bg-gray-800">{t.tierEval.nonEvalue}</span>}
                       <button type="button" className="btn-secondary px-2 py-0.5 text-xs" aria-expanded={evalOuverte === u.id} onClick={() => setEvalOuverte(evalOuverte === u.id ? null : u.id)}>{evalOuverte === u.id ? t.tierEval.masquer : t.tierEval.evaluer}</button>
-                      {detail.canManage && <button type="button" className="btn-secondary px-2 py-0.5 text-xs" disabled={busy} aria-label={c.deleteUsage.replace('{name}', u.useCase)} onClick={() => void run(() => send(`/api/tier-registry/usages/${u.id}`, 'DELETE'))}>✕</button>}
+                      {detail.canManage && <button type="button" className="btn-secondary px-2 py-0.5 text-xs" disabled={busy} aria-label={c.deleteUsage.replace('{name}', u.useCase)} onClick={() => setUsageASupprimer({ id: u.id, nom: u.useCase })}>✕</button>}
                       <PointsAccesUsage usageId={u.id} usageNom={u.useCase} points={u.pointsAcces ?? []} canManage={detail.canManage} hotesPartages={hotesPartages(u.id)} onChange={() => void load()} />
                       {evalOuverte === u.id && <div className="basis-full"><EvaluationUsagePanel usageId={u.id} usageNom={u.useCase} onChange={() => { void load(); onChange?.() }} /></div>}
                     </li>
@@ -272,6 +274,11 @@ export default function TierDetailPanel({ tierId, onChange }: { tierId: string; 
           <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{c.beneficiariesHint}</p>
         </fieldset>
       ))}
+      {usageASupprimer && (
+        <ConfirmDialog message={c.confirmDeleteUsage.replace('{name}', usageASupprimer.nom)}
+          onConfirm={() => { const id = usageASupprimer.id; setUsageASupprimer(null); void run(() => send(`/api/tier-registry/usages/${id}`, 'DELETE')) }}
+          onCancel={() => setUsageASupprimer(null)} />
+      )}
     </div>
   )
 }
