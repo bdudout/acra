@@ -6,6 +6,39 @@ vérifié l'est avec la commande et son résultat.
 
 ---
 
+## 2026-11-28 (118) — Claude (cloud) : audit multi-axes et vague 1 de corrections
+
+Audit en lecture seule par 5 sous-agents (sécurité, UX, métier, architecture/SGBD, MCP). Conclusions :
+`docs/audits/AUDIT-2026-11-28.md`, rapports complets dans `docs/audits/2026-11-28/`. Aucun constat critique.
+
+Vague 1 livrée (artisans opus/sonnet, relecteur opus pour les niveaux 3, chaque constat de relecture corrigé puis re-relu) :
+- `f731ee5c` SGBD-1 preuves des contrôles chargées pour les 5 exécutions renvoyées ; SEC-7 contrôle de module des scénarios.
+- `f0cb3e41` SEC-4 mot de passe PostgreSQL hors de argv (`scripts/lib/pg-url.sh`), sonde `postgres:16-alpine`.
+- `9ea43c4d` MCP-3/4/17 acceptation atomique des propositions, réservation `EN_COURS` rendue après 15 min, projet 360
+  en une transaction, gel relu sous verrou à l'import, file filtrée par droits (100 au plus, au lieu de 200).
+- `bdea9577` SEC-1/2/5/6, MET-11 double validation : état final, instantané de cotation + compare-and-set à
+  l'approbation, abaissement de criticité TIC soumis à validation, index unique partiel (migration
+  `20261128100000_demande_validation_unique_en_attente`, dérive Prisma vérifiée nulle).
+
+Vérifié (sorties réelles) : vitest ciblés (double validation 65/65, MCP 57/57, scripts 96/96 en séquentiel, contrôles et
+scénarios 5/5), tests sur base PostgreSQL 16 local sans Docker (port 5433 : double validation 13/13, concurrence MCP 7/7),
+`tsc --noEmit` 0 erreur, `i18n:check` OK. L1-bis a passé unit/lib + unit/api (5168) et unit/components (722).
+Non vérifié : `npm test` complet en une passe, `npm run build`, navigateur, Docker (exclu par l'utilisateur).
+
+Notes de version : demandes d'acceptation de risque du registre déjà en attente (sans instantané) annulées à la première
+tentative d'approbation ; file MCP limitée à 100 propositions visibles.
+
+Restes et suite :
+- MET-1/MET-2 (classement DORA) : texte officiel du RTS 2024/1772 non lu — EUR-Lex renvoie un défi anti-robot (HTTP 202
+  vide) même avec l'hôte autorisé. PDF demandé à l'utilisateur ; ne pas recoder de mémoire.
+- Test DB faible : `mcp-proposals-concurrence.db.test.ts:97` (gel posé avant le PATCH, ne prouve pas le contrôle sous verrou).
+- `demandesValidation` renvoyé par la republication non affiché dans l'écran de publication (UX, vague 2).
+- Vague 2 : L2b MCP (MCP-1/2/5/6/8/10/11/15/18), L5 UX (UX-4 à 9, 15 à 18), SEC-3 ancre de purge, SEC-9 SIEM.
+- PostgreSQL de test local : `initdb` sous `/var/lib/postgresql/acra-test`, `pg_ctl -o '-p 5433 -k /tmp'`, utilisateur
+  postgres en trust ; à recréer si le conteneur est remplacé.
+
+---
+
 ## 2026-11-03 (117) — Claude (local) : Docker Desktop redimensionné, place disque libérée (aucun code modifié)
 
 Contexte : Mac M1 **8 Go de RAM** ; avec Docker lancé, les sessions Claude se figeaient (swap 5,2/6 Go, disque à 97 %).
