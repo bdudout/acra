@@ -27,7 +27,8 @@ describe('acra-snapshot — profil ha : sauvegarde logique de la base externe', 
     const r = snap(['create', '--reason', 'manual', '--from-version', '1.0.4'])
     expect(r.status, r.stderr).toBe(0)
     const c = inst.calls()
-    expect(c.some(x => x.startsWith('run --rm -i --network host postgres:16-alpine pg_dump') && x.includes('pg.example.org:5432/appdb?sslmode=require'))).toBe(true)
+    expect(c.some(x => x.startsWith('run --rm -i --network host -e PGHOST') && x.includes('postgres:16-alpine pg_dump -d appdb') && x.includes('[pg app@pg.example.org:5432/appdb ssl=require]'))).toBe(true)
+    expect(c.some(x => x.includes('secret-pw') || x.includes('postgresql://'))).toBe(false) // SEC-4 : aucun secret ni URL dans argv
     expect(c.some(x => x.includes('ps --status running'))).toBe(false)
     expect(c.some(x => x.includes('run --rm') && x.includes('tar'))).toBe(false)
     expect(c.some(x => x.includes('__snap_'))).toBe(false)

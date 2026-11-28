@@ -26,7 +26,7 @@ if [ "${ACRA_UPDATE_REEXEC:-0}" != "1" ]; then
   ACRA_ROOT="$(cd "$(dirname "$0")/.." && pwd)"; export ACRA_ROOT
   TMPDIR_RUN="$(mktemp -d "${TMPDIR:-/tmp}/acra-update.XXXXXX")"; export TMPDIR_RUN
   cp "$0" "$TMPDIR_RUN/update.sh"
-  [ ! -f "$ACRA_ROOT/scripts/acra-snapshot.sh" ] || cp "$ACRA_ROOT/scripts/acra-snapshot.sh" "$TMPDIR_RUN/acra-snapshot.sh"
+  [ ! -f "$ACRA_ROOT/scripts/acra-snapshot.sh" ] || { cp "$ACRA_ROOT/scripts/acra-snapshot.sh" "$TMPDIR_RUN/acra-snapshot.sh"; mkdir -p "$TMPDIR_RUN/lib"; { [ ! -f "$ACRA_ROOT/scripts/lib/pg-url.sh" ] || cp "$ACRA_ROOT/scripts/lib/pg-url.sh" "$TMPDIR_RUN/lib/pg-url.sh"; }; }
   ACRA_UPDATE_REEXEC=1 exec bash "$TMPDIR_RUN/update.sh" "$@"
 else
   # Point d'entrée explicite pour la recette inter-version : le lanceur cible

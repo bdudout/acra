@@ -15,7 +15,7 @@ const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd,
 
 /** `docker` simulé : consigne ses appels et répond selon les fichiers de FAKE_DIR. */
 export const FAKE_DOCKER = `#!/bin/bash
-echo "$*" >> "$AUDIT_LOG"
+echo "$*\${PGHOST:+ [pg \${PGUSER:-}@\$PGHOST:\${PGPORT:-}/\${PGDATABASE:-} ssl=\${PGSSLMODE:-}]}" >> "$AUDIT_LOG"
 a="$*"
 f() { [ -e "$FAKE_DIR/$1" ]; }
 case "$a" in
@@ -91,6 +91,7 @@ export function makeInstance(opts: { scripts?: string[]; extraFiles?: Record<str
   const commit = (dir: string, version: string, extra: Record<string, string> = {}) => {
     writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'acra', version }, null, 2))
     mkdirSync(path.join(dir, 'scripts'), { recursive: true })
+    mkdirSync(path.join(dir, 'scripts', 'lib'), { recursive: true }); copyFileSync(path.join(REPO, 'scripts', 'lib', 'pg-url.sh'), path.join(dir, 'scripts', 'lib', 'pg-url.sh'))
     for (const s of opts.scripts ?? ['update.sh', 'update-lib.sh', 'update-steps.sh', 'acra-snapshot.sh']) { if (existsSync(path.join(REPO, 'scripts', s))) copyFileSync(path.join(REPO, 'scripts', s), path.join(dir, 'scripts', s)); chmodSync(path.join(dir, 'scripts', s), 0o755) }
     for (const [rel, c] of Object.entries({ ...opts.extraFiles, ...extra })) { mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true }); writeFileSync(path.join(dir, rel), c) }
     git(dir, 'add', '-A'); git(dir, 'commit', '-q', '-m', `v${version}`)
