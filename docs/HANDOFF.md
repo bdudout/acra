@@ -26,8 +26,8 @@ Chaque lot : artisan (opus pour les niveaux 3), relecture adversariale opus, con
   (migration : docs/mcp-clients.md) ; clé write inopérante si son créateur n'est plus administrateur.
 
 Vérifié par le pilote : SIEM 27/27 ; UX 54/54 ; audit 48/48 unitaires + 9/9 DB ; MCP et clés 270/270 ; `tsc` 0 erreur ;
-`i18n:check` OK ; `prisma migrate diff` sans dérive (rapporté par l'artisan et le relecteur). Suite vitest complète : voir
-entrée suivante ou commit de fin. Non vérifié : `npm run build`, navigateur, Docker (exclu).
+`i18n:check` OK ; `prisma migrate diff` sans dérive (rapporté par l'artisan et le relecteur). Suite vitest complète sur `af5b0df8` : 780 fichiers, 5996 tests verts, 5 ignorés.
+Non vérifié : `npm run build`, navigateur, Docker (exclu).
 
 Ouverts : MET-1/MET-2 DORA (PDF du RTS 2024/1772 attendu de l'utilisateur) ; SEC-8 (routes points d'accès hors withAccess) ;
 `MCP_TOOLS_LISTED` distinct (nécessite une ligne dans src/lib/siem.ts CATEGORY) ; visibilité par mission pour les ancres AUDIT
