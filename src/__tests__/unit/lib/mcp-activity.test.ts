@@ -46,3 +46,9 @@ describe('syntheseActiviteMcp', () => {
     expect(s.parJour.at(-2)).toEqual({ jour: '2026-10-06', n: 2 })
   })
 })
+
+describe('tools/list exclu des appels d’outils', () => {
+  it('une ligne tools/list (methode) n’est pas un appel d’outil', () => {
+    expect(parseAppelMcp('{"keyId":"k1","tool":"tools/list","methode":"tools/list","ok":true}', new Date())).toBeNull()
+  })
+})

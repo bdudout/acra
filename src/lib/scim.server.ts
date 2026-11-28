@@ -6,6 +6,7 @@
 // à l'identité globale (F02) : une clé d'org ne suspend ni ne réactive un compte
 // d'instance, et n'écrase pas son profil global.
 
+import { revoquerClesHorsPerimetre } from '@/lib/api-key-revocation.server'
 import { prisma } from '@/lib/prisma'
 import { acraUserToScim, type AcraUserFields } from '@/lib/scim'
 
@@ -76,6 +77,8 @@ export async function scimDeprovision(orgId: string, id: string): Promise<boolea
   const m = await db.orgMembership.findFirst({ where: { organizationId: orgId, userId: id } })
   if (!m) return false
   await db.orgMembership.delete({ where: { userId_organizationId: { userId: id, organizationId: orgId } } })
+  // Clés d'API du membre dans les organisations qui ne lui sont plus accessibles (cette org et ses sous-arbres) révoquées (MCP-11).
+  await revoquerClesHorsPerimetre(id)
   // F02 (CWE-863) : retirer l'appartenance à CETTE org ne doit PAS suspendre
   // l'identité GLOBALE (qui peut être utilisée hors SCIM / par un admin d'instance).
   // La suspension d'instance reste une décision d'administrateur d'instance.

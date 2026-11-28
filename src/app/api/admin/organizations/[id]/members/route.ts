@@ -1,3 +1,4 @@
+import { revoquerClesHorsPerimetre } from '@/lib/api-key-revocation.server'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
@@ -69,10 +70,12 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   const membershipId = new URL(req.url).searchParams.get('membershipId')
   if (!membershipId) return NextResponse.json({ error: 'membershipId requis' }, { status: 400 })
 
-  const m = await prisma.orgMembership.findFirst({ where: { id: membershipId, organizationId: id }, select: { id: true } })
+  const m = await prisma.orgMembership.findFirst({ where: { id: membershipId, organizationId: id }, select: { id: true, userId: true } })
   if (!m) return NextResponse.json({ error: 'Appartenance introuvable' }, { status: 404 })
 
   await prisma.orgMembership.delete({ where: { id: membershipId } })
+  // Sortie de l'organisation : clés d'API du membre révoquées dans les organisations (sous-arbres compris) qui ne lui sont plus accessibles (MCP-11).
+  await revoquerClesHorsPerimetre(m.userId)
   await auditLog('ORG_MEMBER_REMOVED', {
     userId: (auth.session!.user as any).id,
     targetId: id, targetType: 'organization',

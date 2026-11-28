@@ -23,8 +23,10 @@ export interface CleActivite {
 export function parseAppelMcp(details: string | null, createdAt: Date): AppelMcp | null {
   if (!details) return null
   try {
-    const d = JSON.parse(details) as { keyId?: unknown; tool?: unknown; ok?: unknown }
+    const d = JSON.parse(details) as { keyId?: unknown; tool?: unknown; ok?: unknown; methode?: unknown }
     if (typeof d.keyId !== 'string' || typeof d.tool !== 'string') return null
+    // Découverte du catalogue (tools/list) : journalisée mais hors du décompte des outils appelés.
+    if (d.methode === 'tools/list') return null
     return { keyId: d.keyId, tool: d.tool, ok: d.ok !== false, createdAt }
   } catch { return null }
 }

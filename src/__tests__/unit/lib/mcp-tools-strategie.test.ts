@@ -30,7 +30,7 @@ vi.mock('@/lib/action-items.server', () => ({ gatherActionItems: vi.fn(async () 
 import { buildStrategieTools } from '@/lib/mcp/tools-strategie.server'
 import { gatherActionItems } from '@/lib/action-items.server'
 
-const ctx = { organizationId: 'orgA', keyId: 'k1' }
+const ctx = { organizationId: 'orgA', keyId: 'k1', acteur: { userId: 'u1', role: 'ADMIN' as const } }
 const tools = Object.fromEntries(buildStrategieTools().map(t => [t.name, t]))
 const appeler = (nom: string, args: Record<string, unknown> = {}) => tools[nom].handler(args, ctx)
 const argsDe = (n: string) => (n === 'read_strategie' ? { strategieId: 's1' } : {})

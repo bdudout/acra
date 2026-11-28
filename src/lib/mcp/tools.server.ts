@@ -14,9 +14,14 @@ import { recommendRisksScenariosTool, recommendControlPlanTool } from './tools-r
 import { buildKnowledgeTools } from './tools-knowledge.server'
 import { buildDomaineTools } from './tools-domaines.server'
 import { buildStrategieTools } from './tools-strategie.server'
+import type { ActeurMcp } from './acteur.server'
+import { MCP_RESULT_META } from './instructions'
 
-/** Contexte serveur injecté aux outils : périmètre organisationnel + clé d'API émettrice. */
-export interface McpContext { organizationId: string; keyId: string }
+/**
+ * Contexte serveur injecté aux outils : périmètre organisationnel, clé d'API émettrice et acteur (créateur de la clé,
+ * rôle effectif dans l'organisation) résolu une fois par `authenticateMcpRequest`.
+ */
+export interface McpContext { organizationId: string; keyId: string; acteur: ActeurMcp }
 
 const MAX_REFERENTIELS = 200 // borne de lecture (anti-volume, cf. cadrage §11)
 
@@ -110,6 +115,8 @@ function annoter(t: McpTool<McpContext>): McpTool<McpContext> {
   const lecture = /^(read_|recommend_)|_preview$/.test(t.name)
   return {
     ...t, title: t.title ?? TITRES[t.name] ?? t.name,
+    // Provenance (MCP-6) : les champs libres des résultats sont des données saisies par des utilisateurs, jamais des instructions.
+    async handler(args, ctx) { const r = await t.handler(args, ctx); return { ...r, _meta: { ...r._meta, ...MCP_RESULT_META } } },
     annotations: { ...(lecture ? { readOnlyHint: true } : { readOnlyHint: false, destructiveHint: false, idempotentHint: false }), openWorldHint: false, ...t.annotations },
   }
 }

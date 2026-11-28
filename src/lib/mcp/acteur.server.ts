@@ -3,17 +3,27 @@
 // l'organisation de la clé (getEffectiveRoleForOrg, A01/CWE-863). Les outils de lecture appliquent donc le même RBAC
 // que les écrans. Clé sans créateur, créateur désactivé ou qui n'est plus membre : aucun acteur (lecture refusée).
 import { prisma } from '@/lib/prisma'
-import { getEffectiveRoleForOrg } from '@/lib/org-context.server'
-import type { UserRole } from '@/lib/permissions'
+import { acteurDeCle } from '@/lib/api-key-acteur.server'
+import { analyseWhereClause, type UserRole } from '@/lib/permissions'
 import type { McpContext } from './tools.server'
 
 export interface ActeurMcp { userId: string; role: UserRole }
 
-export async function acteurMcp(ctx: McpContext): Promise<ActeurMcp | null> {
+/**
+ * Résout l'acteur d'une clé. Appelé UNE fois par requête dans `authenticateMcpRequest` (refus si null) ; un contexte
+ * qui porte déjà l'acteur résolu le renvoie sans nouvelle lecture.
+ */
+export async function acteurMcp(ctx: { organizationId: string; keyId: string; acteur?: ActeurMcp }): Promise<ActeurMcp | null> {
+  if (ctx.acteur) return ctx.acteur
   const key = await prisma.apiKey.findFirst({ where: { id: ctx.keyId, organizationId: ctx.organizationId }, select: { createdBy: true } })
-  if (!key?.createdBy) return null
-  const user = await prisma.user.findUnique({ where: { id: key.createdBy }, select: { id: true, role: true, isActive: true } })
-  if (!user || user.isActive === false) return null
-  const role = await getEffectiveRoleForOrg(user.id, user.role as UserRole, ctx.organizationId)
-  return role ? { userId: user.id, role } : null
+  return acteurDeCle(key?.createdBy, ctx.organizationId)
+}
+
+/**
+ * Filtre Prisma des analyses visibles par l'acteur de la clé, borné à l'organisation de la clé : même règle que les
+ * écrans (`analyseWhereClause` : corbeille exclue, admin = tout le périmètre, sinon propres + partagées, lecture
+ * globale = + publiées). À combiner en `AND` avec les autres filtres.
+ */
+export function analysesVisibles(ctx: McpContext) {
+  return analyseWhereClause(ctx.acteur.userId, ctx.acteur.role, { visibleOrgIds: [ctx.organizationId] })
 }

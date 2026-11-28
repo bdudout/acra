@@ -81,6 +81,24 @@ async function preparer(ctx: McpContext, g: { modules?: Module[]; lecture?: (rol
   return { ok: true, cfg, acteur }
 }
 
+/** Gardes des domaines qui servent aussi d'ancre aux propositions (mêmes règles que les read_* correspondants). */
+export const GARDES_ANCRES: Record<'RISQUE' | 'CONFORMITE' | 'CONTROLE' | 'AUDIT' | 'INCIDENT', { modules: Module[]; lecture?: (role: UserRole) => boolean }> = {
+  RISQUE: { modules: ['registreRisquesActive'] },
+  CONFORMITE: { modules: ['conformiteActive'], lecture: peutLireConformite },
+  CONTROLE: { modules: ['controlePermanentActive'] },
+  AUDIT: { modules: ['auditInterneActive'] },
+  INCIDENT: { modules: ['incidentsActive'] },
+}
+
+/**
+ * Vrai si l'acteur de la clé peut lire le domaine d'une ancre (module actif + rôle autorisé), comme le read_* du
+ * domaine. Type sans garde de domaine (ANALYSE, ORGANISATION) : vrai (contrôlé ailleurs).
+ */
+export async function ancreLisible(targetType: string, ctx: McpContext): Promise<boolean> {
+  const g = (GARDES_ANCRES as Record<string, { modules: Module[]; lecture?: (role: UserRole) => boolean } | undefined>)[targetType]
+  return g ? (await preparer(ctx, g)).ok : true
+}
+
 /** Outil de lecture : arguments inconnus refusés (guardArgs), gardes appliquées avant le corps. */
 export function outil(def: Omit<McpTool<McpContext>, 'handler'> & {
   garde: { modules?: Module[]; lecture?: (role: UserRole) => boolean }
@@ -171,7 +189,7 @@ export const readRiskRegisterTool = outil({
     },
     additionalProperties: false,
   },
-  garde: { modules: ['registreRisquesActive'] },
+  garde: GARDES_ANCRES.RISQUE,
   async lire(args, ctx) {
     const legers = await chargerRisquesLegers(ctx.organizationId)
     const base = baseRisques(legers, choix(args.niveau, NIVEAUX_FILTRE) ?? '')
@@ -200,7 +218,8 @@ export const readConformiteTool = outil({
     "Conformité de l'organisation : référentiels activés (code, nom, version, nombre d'exigences), puis pour chaque suivi " +
     "de conformité (référentiel × entité) le taux de conformité, la répartition des statuts, la couverture des écarts " +
     "(plan d'action, dérogation, acceptation) et la liste des écarts (exigences partielles ou non conformes, avec leur " +
-    "libellé et leur traitement). Filtre : référentiel. Module conformité et rôle lecteur de la conformité requis. Lecture seule.",
+    "libellé et leur traitement). Chaque suivi porte son `id`, à passer en `targetId` à propose_conformite et à " +
+    "propose_plan_action (targetType CONFORMITE). Filtre : référentiel. Module conformité et rôle lecteur de la conformité requis. Lecture seule.",
   inputSchema: {
     type: 'object',
     properties: {
@@ -209,7 +228,7 @@ export const readConformiteTool = outil({
     },
     additionalProperties: false,
   },
-  garde: { modules: ['conformiteActive'], lecture: peutLireConformite },
+  garde: GARDES_ANCRES.CONFORMITE,
   async lire(args, ctx, { cfg }) {
     const orgId = ctx.organizationId
     const code = texte(args.referentiel)
@@ -220,7 +239,7 @@ export const readConformiteTool = outil({
       prisma.conformite.findMany({
         where: whereSuivis,
         orderBy: [{ referentiel: 'asc' }, { entite: 'asc' }], take: MAX_SUIVIS,
-        select: { referentiel: true, entite: true, nom: true, entries: true, updatedAt: true },
+        select: { id: true, referentiel: true, entite: true, nom: true, entries: true, updatedAt: true },
       }),
     ])
     // Liste bornée à MAX_SUIVIS : le total réel n'est compté que si la limite est atteinte.
@@ -239,7 +258,7 @@ export const readConformiteTool = outil({
         const entries = sanitizeConformite(s.entries)
         const ecarts = entries.filter(e => e.statut === 'partiel' || e.statut === 'non_conforme')
         return {
-          referentiel: s.referentiel, entite: s.entite || null, nom: s.nom ?? null, misAJour: jour(s.updatedAt),
+          id: s.id, referentiel: s.referentiel, entite: s.entite || null, nom: s.nom ?? null, misAJour: jour(s.updatedAt),
           stats: conformiteStats(entries, exigences.size),
           ecarts: ecarts.slice(0, ecartsMax).map(e => ({ ref: e.ref, libelle: exigences.get(e.ref) ?? null, statut: e.statut, traitement: e.traitement ?? null })),
           ecartsTotal: ecarts.length,
@@ -270,7 +289,7 @@ export const readControlesTool = outil({
     },
     additionalProperties: false,
   },
-  garde: { modules: ['controlePermanentActive'] },
+  garde: GARDES_ANCRES.CONTROLE,
   async lire(args, ctx, { acteur }) {
     const orgId = ctx.organizationId
     const now = new Date()
@@ -334,7 +353,7 @@ export const readAuditsTool = outil({
     },
     additionalProperties: false,
   },
-  garde: { modules: ['auditInterneActive'] },
+  garde: GARDES_ANCRES.AUDIT,
   async lire(args, ctx, { acteur }) {
     const now = new Date()
     const acces = await accesResultats(acteur.userId, acteur.role)
@@ -379,7 +398,7 @@ export const readIncidentsTool = outil({
     },
     additionalProperties: false,
   },
-  garde: { modules: ['incidentsActive'] },
+  garde: GARDES_ANCRES.INCIDENT,
   async lire(args, ctx) {
     const orgId = ctx.organizationId
     const legers = await chargerIncidentsLegers(orgId)

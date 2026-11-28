@@ -70,3 +70,33 @@ describe('scopes & utilisabilité', () => {
     expect(apiKeyUtilisable({ expiresAt: '2026-12-31' }, now)).toBe(true)
   })
 })
+
+describe('scope mcp : moindre privilège et expiration par défaut (MCP-2, MCP-11)', () => {
+  it('mcp combiné à write ou provision : refusé ; seul ou avec read : accepté', async () => {
+    const { validerScopes } = await import('@/lib/api-key')
+    expect(validerScopes(['read', 'mcp'])).toEqual({ ok: true, scopes: ['read', 'mcp'] })
+    expect(validerScopes(['read', 'write', 'provision'])).toEqual({ ok: true, scopes: ['read', 'write', 'provision'] })
+    expect(validerScopes(['mcp', 'write'])).toEqual({ ok: false, error: 'scopes_incompatibles' })
+    expect(validerScopes(['read', 'mcp', 'provision'])).toEqual({ ok: false, error: 'scopes_incompatibles' })
+  })
+  it('clé mcp sans échéance : 90 jours ; échéance fournie conservée ; autres scopes inchangés', async () => {
+    const { expirationParDefaut, MCP_KEY_TTL_JOURS } = await import('@/lib/api-key')
+    const now = new Date('2026-11-28T00:00:00Z')
+    expect(MCP_KEY_TTL_JOURS).toBe(90)
+    expect(expirationParDefaut(['read', 'mcp'], null, now)?.toISOString()).toBe('2027-02-26T00:00:00.000Z')
+    const fournie = new Date('2026-12-31T00:00:00Z')
+    expect(expirationParDefaut(['mcp'], fournie, now)).toBe(fournie)
+    expect(expirationParDefaut(['read'], null, now)).toBeNull()
+  })
+})
+
+describe('clé mcp : échéance plafonnée à 365 jours', () => {
+  it('au-delà de 365 jours (ou date passée lointaine) : ramenée à 365 jours ; autres scopes non plafonnés', async () => {
+    const { expirationParDefaut, MCP_KEY_TTL_MAX_JOURS } = await import('@/lib/api-key')
+    const now = new Date('2026-11-28T00:00:00Z')
+    expect(MCP_KEY_TTL_MAX_JOURS).toBe(365)
+    expect(expirationParDefaut(['mcp'], new Date('2030-01-01T00:00:00Z'), now)?.toISOString()).toBe('2027-11-28T00:00:00.000Z')
+    const loin = new Date('2030-01-01T00:00:00Z')
+    expect(expirationParDefaut(['read', 'write'], loin, now)).toBe(loin)
+  })
+})

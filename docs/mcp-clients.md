@@ -45,8 +45,11 @@ appel, le nombre d'appels et d'erreurs sur 30 jours, les outils les plus appelé
 | Authentification | en-tête `Authorization: Bearer <clé>` (clé `acra_…`, droit `mcp`) |
 | En-têtes recommandés | `Content-Type: application/json`, `Accept: application/json, text/event-stream` |
 | Protocole | JSON-RPC 2.0 ; versions MCP `2025-06-18` (défaut), `2025-03-26`, `2024-11-05` |
-| Méthodes | `initialize`, `ping`, `tools/list`, `tools/call`, notifications (réponse 202) ; lots JSON-RPC acceptés |
-| Débit | 120 requêtes par minute et par clé (au-delà : 429 `rate_limited`) |
+| Méthodes | `initialize`, `ping`, `tools/list`, `tools/call`, notifications (réponse 202) ; lots JSON-RPC de 10 messages au plus, refusés en `2025-06-18` |
+| Débit | 120 messages JSON-RPC par minute et par clé, chaque message d'un lot compte (au-delà : 429 `rate_limited`) |
+| Origine | un en-tête `Origin` différent de l'origine de `NEXTAUTH_URL` est refusé (403 `origin_not_allowed`), et tout en-tête `Origin` l'est si `NEXTAUTH_URL` n'est pas défini ; les clients sans en-tête `Origin` (CLI, IDE) ne sont pas concernés |
+| Limites | corps ≤ 1 Mo (413 `payload_too_large`) ; `MCP-Protocol-Version` inconnue → 400 `unsupported_protocol_version` |
+| Clé | droit `mcp` incompatible avec `write` et `provision` ; expiration par défaut à 90 jours, 365 jours au plus ; révoquée à la suspension, à la suppression ou à la sortie de son créateur (sous-arbres compris) |
 
 ### Claude Code
 
@@ -181,15 +184,45 @@ Code du référentiel : `code` s'il est fourni, sinon `PSSI-<version>` ; un code
 | 401 | `invalid_api_key` / `api_key_revoked_or_expired` | Clé inconnue, révoquée ou expirée |
 | 403 | `insufficient_scope` | La clé ne porte pas le droit `mcp` |
 | 403 | `mcp_org_disabled` | MCP désactivé pour l'organisation de la clé |
-| 429 | `rate_limited` | Plus de 120 requêtes par minute |
+| 403 | `mcp_key_owner_inactive` | Créateur de la clé désactivé ou plus membre de l'organisation |
+| 403 | `scopes_incompatibles` | Clé portant `mcp` avec `write` ou `provision` |
+| 403 | `origin_not_allowed` | En-tête `Origin` étranger à l'instance |
+| 429 | `rate_limited` | Plus de 120 messages JSON-RPC par minute et par clé (chaque message d'un lot compte) |
+| 413 | `payload_too_large` | Corps de plus de 1 Mo (Content-Length annoncé ou corps lu en flux) |
+| 400 | `unsupported_protocol_version` | En-tête `MCP-Protocol-Version` inconnu |
+| 400 | `batch_not_supported` | Lot JSON-RPC alors que la version négociée est `2025-06-18` |
+| 400 | `batch_too_large` / `empty_batch` | Lot de plus de 10 messages, ou vide |
+| 400 | (JSON-RPC `-32700`) | Corps illisible (JSON invalide) |
 | 405 | `method_not_allowed` | Requête `GET` (utiliser `POST`) |
 
 Erreurs d'outil (HTTP 200, `isError: true`) : `analyse_introuvable` / `ancre_introuvable` (objet absent **ou** hors de
 l'organisation, sans distinction), `proposition_invalide: …` (le motif suit), `module_projets360_inactif`,
 `module_conformite_inactif`, `code_existant: …`.
 
+### Clés d'API : règles communes à MCP et à l'API v1 / v2
+
+Une clé agit pour le compte de son **créateur** (rôle effectif dans l'organisation de la clé) :
+
+| Usage de la clé | Exigence sur le créateur | Refus |
+|---|---|---|
+| `read` (API v1 / v2) | aucune (inchangé) | — |
+| `write` (API v1 / v2 : imports, incidents, résultats de contrôle) | actif **et** administrateur effectif de l'organisation de la clé | 403 `api_key_owner_unauthorized` |
+| `provision` (SCIM) | actif | 403 `api_key_owner_unauthorized` |
+| `mcp` | actif et membre de l'organisation ; outils soumis au RBAC de son rôle | 403 `mcp_key_owner_inactive` |
+
+Une clé qui porte `mcp` n'écrit jamais par l'API v1 / v2 (403 `scopes_incompatibles`).
+
+### Migration des anciennes clés `mcp` + `write` / `provision`
+
+Une clé créée avant cette règle et qui porte à la fois `mcp` et `write` ou `provision` est désormais refusée par
+`/api/mcp` **et** pour toute écriture par l'API v1 / v2 (403 `scopes_incompatibles`) ; ses lectures v1 restent
+possibles. Pour la remplacer : (1) dans *Configuration → Clés d'API*, créer une clé `mcp` seule pour l'assistant et,
+si une intégration écrit par l'API, une clé `write` (ou `provision`) distincte, sans `mcp`, créée par un administrateur
+de l'organisation ; (2) mettre à jour les clients ; (3) révoquer l'ancienne clé. La page *Activité MCP* liste les clés
+`mcp` et leur dernier usage.
+
 ## 7. Traçabilité
 
-Chaque appel d'outil est journalisé (`MCP_TOOL_INVOKED` : clé, outil, succès) et transmis au SIEM s'il est
+Chaque appel d'outil est journalisé (`MCP_TOOL_INVOKED` : clé, outil, succès, arguments résumés — valeur des seuls identifiants et codes, longueur pour tout texte libre, recherche ou adresse e-mail —, volume de la réponse en octets) ; chaque `tools/list` l'est aussi (même action, `methode: tools/list`, hors du décompte des outils appelés) et transmis au SIEM s'il est
 configuré ; chaque décision sur une proposition l'est aussi (`MCP_PROPOSAL_REVIEWED`). La page *Activité MCP*
 agrège ces traces par clé.

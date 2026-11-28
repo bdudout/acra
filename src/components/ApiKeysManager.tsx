@@ -41,12 +41,18 @@ export default function ApiKeysManager() {
     setBusy(true); setSecret(null)
     const res = await fetch('/api/config/api-keys', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: name || undefined, scopes: ['read', ...(scopeWrite ? ['write'] : []), ...(scopeProvision ? ['provision'] : []), ...(scopeMcp ? ['mcp'] : [])], expiresAt: expiresAt || undefined }),
+      body: JSON.stringify({ name: name || undefined, scopes: ['read', ...(scopeWrite && !scopeMcp ? ['write'] : []), ...(scopeProvision && !scopeMcp ? ['provision'] : []), ...(scopeMcp ? ['mcp'] : [])], expiresAt: expiresAt || undefined }),
     })
     const data = await res.json().catch(() => ({}))
     setBusy(false)
     if (!res.ok) return
     setSecret(data.secret); setName(''); setScopeWrite(false); setScopeProvision(false); setScopeMcp(false); setExpiresAt(''); reload()
+  }
+
+  // Scope mcp exclusif de write et provision (un agent n'écrit jamais sans validation humaine) — refusé aussi par l'API.
+  function choisirMcp(v: boolean) {
+    setScopeMcp(v)
+    if (v) { setScopeWrite(false); setScopeProvision(false) }
   }
 
   async function revoquer(id: string) {
@@ -86,13 +92,13 @@ export default function ApiKeysManager() {
           <input type="date" value={expiresAt} onChange={e => setExpiresAt(e.target.value)} className={`${inp} block mt-1`} />
         </label>
         <label className="text-xs text-gray-600 dark:text-gray-300 inline-flex items-center gap-1.5 pb-1.5">
-          <input type="checkbox" checked={scopeWrite} onChange={e => setScopeWrite(e.target.checked)} /> {a.scopeWrite}
+          <input type="checkbox" checked={scopeWrite} disabled={scopeMcp} onChange={e => setScopeWrite(e.target.checked)} /> {a.scopeWrite}
         </label>
         <label className="text-xs text-gray-600 dark:text-gray-300 inline-flex items-center gap-1.5 pb-1.5">
-          <input type="checkbox" checked={scopeProvision} onChange={e => setScopeProvision(e.target.checked)} /> {a.scopeProvision}
+          <input type="checkbox" checked={scopeProvision} disabled={scopeMcp} onChange={e => setScopeProvision(e.target.checked)} /> {a.scopeProvision}
         </label>
         <label className="text-xs text-gray-600 dark:text-gray-300 inline-flex items-center gap-1.5 pb-1.5" title={a.scopeMcpHint}>
-          <input type="checkbox" checked={scopeMcp} onChange={e => setScopeMcp(e.target.checked)} /> {a.scopeMcp}
+          <input type="checkbox" checked={scopeMcp} onChange={e => choisirMcp(e.target.checked)} /> {a.scopeMcp}
         </label>
         <button onClick={creer} disabled={busy} className="btn-primary text-sm disabled:opacity-50">{a.create}</button>
       </div>

@@ -21,7 +21,7 @@ vi.mock('@/lib/prisma', () => ({
 }))
 
 const scale = vi.hoisted(() => ({ nbNiveaux: 4 }))
-const orgCfg = vi.hoisted(() => ({ projets360Active: true, patternsArchiMax: 12, conformiteActive: true }))
+const orgCfg = vi.hoisted(() => ({ projets360Active: true, patternsArchiMax: 12, conformiteActive: true, registreRisquesActive: true, controlePermanentActive: true, auditInterneActive: true, incidentsActive: true } as Record<string, unknown>))
 const referentielCount = vi.hoisted(() => vi.fn(async (..._a: unknown[]) => 0))
 const orgCount = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/configuration-server', () => ({ getEffectiveScaleConfig: vi.fn(async () => scale) }))
@@ -30,7 +30,7 @@ vi.mock('@/lib/org-config.server', () => ({ getOrgConfig: vi.fn(async () => orgC
 import { proposeProjet360Tool, proposeNouvelleAnalyseTool, proposePssiTool } from '@/lib/mcp/tools-propose.server'
 import { previewAnalysisImportTool, proposeAnalysisImportTool, proposeRiskTool, proposeMeasureTool, proposePlanActionTool, proposeConformiteTool } from '@/lib/mcp/tools-propose.server'
 
-const ctx = { organizationId: 'orgA', keyId: 'key1' }
+const ctx = { organizationId: 'orgA', keyId: 'key1', acteur: { userId: 'u1', role: 'ADMIN' as const } }
 const parse = (r: { content: { text: string }[] }) => JSON.parse(r.content[0].text)
 
 beforeEach(() => { analyseCount.mockReset(); riskItemCount.mockReset(); conformiteCount.mockReset(); proposalCreate.mockReset(); risqueCreate.mockReset() })
@@ -269,6 +269,64 @@ describe('propose_pssi', () => {
     orgCfg.conformiteActive = false
     expect((await proposePssiTool.handler({ pssi }, ctx)).isError).toBe(true)
     orgCfg.conformiteActive = true
+    expect(proposalCreate).not.toHaveBeenCalled()
+  })
+})
+
+describe('propose_* : RBAC des analyses et arguments stricts (MCP-1, MCP-15)', () => {
+  const analyste = { ...ctx, acteur: { userId: 'u9', role: 'ANALYSTE' as const } }
+  it('propose_risk / propose_measure / propose_analysis_import : l’analyse doit être visible du créateur de la clé', async () => {
+    analyseCount.mockResolvedValue(0)
+    expect((await proposeRiskTool.handler({ analyseId: 'a1', risque: { nom: 'X' } }, analyste)).isError).toBe(true)
+    expect((await proposeMeasureTool.handler({ analyseId: 'a1', mesure: { nom: 'X' } }, analyste)).isError).toBe(true)
+    expect((await proposeAnalysisImportTool.handler({ analyseId: 'a1', import: { analysis: { title: 'T' } } }, analyste)).isError).toBe(true)
+    for (const call of analyseCount.mock.calls) {
+      expect(call[0].where).toMatchObject({ id: 'a1', organizationId: 'orgA' })
+      expect(call[0].where.AND[0].OR).toEqual(expect.arrayContaining([{ userId: 'u9' }]))
+    }
+    expect(proposalCreate).not.toHaveBeenCalled()
+  })
+  it('propose_plan_action ancré à une ANALYSE : même filtre', async () => {
+    analyseCount.mockResolvedValue(0)
+    const r = await proposePlanActionTool.handler({ targetType: 'ANALYSE', targetId: 'a1', planAction: { titre: 'P' } }, analyste)
+    expect(r.isError).toBe(true)
+    expect(analyseCount.mock.calls[0][0].where.AND[0].OR).toEqual(expect.arrayContaining([{ userId: 'u9' }]))
+  })
+  it('argument inconnu refusé explicitement (guardArgs), aucune écriture', async () => {
+    analyseCount.mockResolvedValue(1)
+    const r = await proposeRiskTool.handler({ analyseId: 'a1', risk: { nom: 'X' } }, ctx)
+    expect(r.isError).toBe(true)
+    expect(r.content[0].text).toMatch(/^argument_inconnu: risk/)
+    for (const t of [proposeProjet360Tool, proposeNouvelleAnalyseTool, proposePssiTool, proposeMeasureTool, proposePlanActionTool, proposeConformiteTool, proposeAnalysisImportTool]) {
+      expect((await t.handler({ inconnu: 1 }, ctx)).content[0].text, t.name).toMatch(/^argument_inconnu/)
+    }
+    expect(proposalCreate).not.toHaveBeenCalled()
+  })
+})
+
+describe('propose_conformite : ancre documentée (MCP-8)', () => {
+  it('la description renvoie à l’identifiant fourni par read_conformite', () => {
+    expect(proposeConformiteTool.description).toMatch(/read_conformite/)
+  })
+})
+
+describe('propose_plan_action / propose_conformite : ancre de domaine lisible (module actif + droit de lecture)', () => {
+  const avec = (cfg: Record<string, unknown>) => Object.assign(orgCfg, { registreRisquesActive: true, conformiteActive: true, controlePermanentActive: true, auditInterneActive: true, incidentsActive: true }, cfg)
+  it('module inactif : même réponse qu’une ancre introuvable, aucune lecture de l’ancre', async () => {
+    avec({ registreRisquesActive: false })
+    riskItemCount.mockResolvedValue(1)
+    const r = await proposePlanActionTool.handler({ targetType: 'RISQUE', targetId: 'r1', planAction: { titre: 'P' } }, ctx)
+    expect(r.content[0].text).toBe('ancre_introuvable')
+    expect(riskItemCount).not.toHaveBeenCalled()
+    avec({})
+  })
+  it('rôle sans lecture de la conformité (LECTEUR) : ancre_introuvable, pour propose_conformite et propose_plan_action', async () => {
+    avec({})
+    conformiteCount.mockResolvedValue(1)
+    const lecteur = { ...ctx, acteur: { userId: 'u9', role: 'LECTEUR' as const } }
+    expect((await proposeConformiteTool.handler({ targetId: 'c1', conformite: { ref: 'A.5.1', statut: 'conforme' } }, lecteur)).content[0].text).toBe('ancre_introuvable')
+    expect((await proposePlanActionTool.handler({ targetType: 'CONFORMITE', targetId: 'c1', planAction: { titre: 'P' } }, lecteur)).content[0].text).toBe('ancre_introuvable')
+    expect(conformiteCount).not.toHaveBeenCalled()
     expect(proposalCreate).not.toHaveBeenCalled()
   })
 })
