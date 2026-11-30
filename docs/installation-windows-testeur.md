@@ -58,6 +58,7 @@ une commande, dans une fenêtre PowerShell ouverte dans `%USERPROFILE%\ACRA-test
 | « Le port 3000 est déjà utilisé » | fermer le logiciel qui l'occupe (autre serveur web de développement), relancer |
 | « Téléchargement impossible » | réseau d'entreprise : configurer le proxy dans Docker Desktop (Settings → Resources → Proxies) |
 | Le fichier `.bat` ne se lance pas (stratégie d'entreprise) | la stratégie du poste bloque les scripts ; utiliser un poste personnel ou demander une dérogation |
+| Impossible de se connecter, ou pas de fichier `identifiants-ACRA.txt` | le seul compte est `admin@acra.test` (aucun compte de démonstration). Relancer `Installer-ACRA.bat` : il crée le compte si le fichier d'identifiants manque. Pour fixer soi-même un mot de passe : PowerShell dans `%USERPROFILE%\ACRA-test`, puis `docker compose exec app node scripts/create-admin.mjs admin@acra.test SUPER_ADMIN` (mot de passe demandé, 8 caractères au moins). Après trop d'échecs, le compte est verrouillé quelques minutes : `docker compose restart app` |
 | ACRA ne répond pas après 5 minutes | l'installeur affiche les dernières lignes du journal ; les transmettre à l'équipe ACRA |
 
 ## Fonctionnement (pour l'équipe ACRA)

@@ -164,7 +164,10 @@ if (-not $pret) {
 }
 
 $fichierIds = Join-Path $Dossier 'identifiants-ACRA.txt'
-if ($premiere) {
+# Compte créé tant que le fichier d'identifiants n'existe pas : si un premier lancement s'est arrêté avant cette
+# étape (Docker lent, délai dépassé), le lancement suivant crée le compte. create-admin.mjs met à jour le compte
+# s'il existe déjà (nouveau mot de passe), sans doublon.
+if (-not (Test-Path $fichierIds)) {
   Etape 'Création du compte administrateur de test'
   $mdp = 'Acra-' + (Secret 8)
   # Mot de passe transmis par variable d'environnement (jamais sur la ligne de commande).
