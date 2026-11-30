@@ -1,0 +1,66 @@
+# Tester ACRA sur un poste Windows (dernière version stable)
+
+Pour un testeur : un fichier à double-cliquer installe la **dernière version stable publiée** (actuellement
+**v1.0.5**, image Docker officielle identifiée par son empreinte) sur son poste, crée un compte administrateur de
+test et ouvre ACRA dans le navigateur. Rien n'est construit sur le poste, aucun dépôt Git n'est cloné.
+
+## Ce qu'il faut
+
+| | |
+|---|---|
+| Windows | 10 (22H2) ou 11, 64 bits, processeur x86-64 (Intel / AMD). Sur processeur ARM (Snapdragon), l'image tourne en émulation, plus lentement. |
+| Mémoire | 8 Go de RAM conseillés (Docker Desktop + base + application) |
+| Disque | environ 3 Go libres |
+| Logiciel | **Docker Desktop** (gratuit pour un usage personnel ou une petite structure ; licence payante dans une grande entreprise) — l'installeur propose de l'installer s'il manque |
+| Droits | administrateur du poste **pour installer Docker Desktop** (une seule fois) ; la virtualisation doit être active dans le BIOS (c'est le cas sur la plupart des PC récents) |
+| Réseau | accès Internet à `ghcr.io` et `docker.io` pour le premier téléchargement (≈ 500 Mo) |
+
+## Installation : un double-clic
+
+1. Télécharger **`Installer-ACRA.bat`** (bouton « Download raw file » sur la page GitHub du fichier :
+   `scripts/windows/Installer-ACRA.bat`).
+2. Double-cliquer dessus. Si Windows affiche « Windows a protégé votre ordinateur » : **Informations
+   complémentaires → Exécuter quand même** (le fichier vient d'Internet et n'est pas signé).
+3. Si Docker Desktop n'est pas installé, répondre **O** : il s'installe, puis **redémarrer le PC**, ouvrir Docker
+   Desktop une fois (accepter les conditions) et **double-cliquer de nouveau** sur `Installer-ACRA.bat`.
+4. Attendre le message **« ACRA v1.0.5 est prêt »** (5 à 10 minutes la première fois). Le navigateur s'ouvre sur
+   http://localhost:3000. L'identifiant et le mot de passe du compte de test sont affichés et enregistrés dans
+   `%USERPROFILE%\ACRA-test\identifiants-ACRA.txt`.
+
+Les données de démonstration ne sont pas incluses dans l'image : le testeur crée sa propre organisation et ses
+analyses depuis l'interface.
+
+## Utilisation au quotidien
+
+| Action | Comment |
+|---|---|
+| Relancer ACRA (après un redémarrage du PC) | double-cliquer de nouveau sur `Installer-ACRA.bat` : rien n'est effacé, le compte n'est pas recréé |
+| Arrêter ACRA | `%USERPROFILE%\ACRA-test\Arreter-ACRA.bat` |
+| Tout supprimer (application **et** données) | `%USERPROFILE%\ACRA-test\Supprimer-ACRA.bat` (confirmation demandée) |
+
+## Sécurité du poste de test
+
+- L'application n'écoute que sur le poste lui-même (`127.0.0.1:3000`) ; la base n'est pas exposée.
+- Les secrets (base, sessions, chiffrement) sont tirés au hasard à l'installation et restent dans
+  `%USERPROFILE%\ACRA-test\.env`.
+- Instance de **test** : ne pas y saisir de données réelles sensibles (pas de sauvegarde automatique, HTTP local).
+
+## En cas de problème
+
+| Symptôme | Que faire |
+|---|---|
+| « Docker Desktop ne répond pas » | ouvrir Docker Desktop, attendre « Engine running », relancer l'installeur |
+| « Le port 3000 est déjà utilisé » | fermer le logiciel qui l'occupe (autre serveur web de développement), relancer |
+| « Téléchargement impossible » | réseau d'entreprise : configurer le proxy dans Docker Desktop (Settings → Resources → Proxies) |
+| Le fichier `.bat` ne se lance pas (stratégie d'entreprise) | la stratégie du poste bloque les scripts ; utiliser un poste personnel ou demander une dérogation |
+| ACRA ne répond pas après 5 minutes | l'installeur affiche les dernières lignes du journal ; les transmettre à l'équipe ACRA |
+
+## Fonctionnement (pour l'équipe ACRA)
+
+`Installer-ACRA.bat` contient un script PowerShell (Windows PowerShell 5.1, présent sur tout Windows 10/11). Il
+écrit dans `%USERPROFILE%\ACRA-test` un `compose.yaml` minimal à trois services — `db` (PostgreSQL 16), `migrator`
+(`prisma migrate deploy`) et `app` — tous deux sur l'image de la release
+(`ghcr.io/bdudout/acra@sha256:…`, voir `release.json` de la release), puis lance `docker compose up -d`, attend
+`/api/health` et crée l'administrateur avec `scripts/create-admin.mjs` (mot de passe transmis par variable
+d'environnement). **Mettre à jour la version** : changer `$Version` et `$Image` en tête du script à chaque nouvelle
+release stable (valeurs dans `release.json`).
