@@ -6,6 +6,22 @@ vérifié l'est avec la commande et son résultat.
 
 ---
 
+## 2026-11-30 (122) — Claude (cloud) : README Windows ×5, démo chargeable dans l'image, base sur 127.0.0.1
+
+- `8473dd37` : section « Windows » et prérequis réalistes dans les 5 README ; `docker-compose.yml` publie PostgreSQL
+  sur `127.0.0.1:5432` seulement ; jeux de démonstration compilés au build (`scripts/compile-seeds.mjs` →
+  `.seed-runtime/*.cjs`, copiés dans l'image) : `docker compose exec app node .seed-runtime/seed-demo-realistic.cjs
+  [--purge]` remplace `npx prisma db seed` / `npm run db:seed:demo` (tsx absent de l'image) ; le jeu réaliste crée
+  StarBank / GalaxyInsurance / Hydroclinical si absentes (auparavant : rien chargé sur une installation neuve).
+- Vérifié : jeux compilés sur PostgreSQL 16 local (3 organisations, 9 comptes, 3 analyses, 14 incidents ; second
+  passage idempotent ; purge complète) ; puis dans une COPIE ISOLÉE de `.next/standalone` (+ `node_modules/@prisma`
+  comme le Dockerfile) : chargement OK, `seed.cjs` OK. Non vérifié : construction de l'image Docker elle-même.
+- **À traiter** : `npm run build` produit la sortie mais se termine en erreur `SecurityFatalError` (Next.js 16.4.4
+  signalé vulnérable par la vérification d'avis de sécurité de Next ; cf. SEC-10). Une montée de version de Next est
+  nécessaire avant la prochaine release ; non lancée (décision utilisateur).
+
+---
+
 ## 2026-11-30 (121) — Claude (cloud) : installeur Windows pour testeurs (v1.0.5)
 
 - `fd4f72cf` : `scripts/windows/Installer-ACRA.bat` (PowerShell 5.1 embarqué, un double-clic) + guide
