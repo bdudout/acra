@@ -277,7 +277,7 @@ peut **réduire la liste des secteurs proposés** à son organisation.
 
 > Les captures ci-dessous sont issues du **jeu de démonstration réaliste** (secteur bancaire),
 > ancré sur des menaces publiques (ENISA Threat Landscape). Chargeable puis purgeable :
-> `npm run db:seed:demo` / `npm run db:seed:demo:purge`.
+> `npm run db:seed:demo` / `npm run db:seed:demo:purge` (dans Docker : `docker compose exec app node .seed-runtime/seed-demo-realistic.cjs`, `--purge` pour le retirer).
 
 ### 📊 Pilotage GRC — cockpit consolidé
 
@@ -370,7 +370,7 @@ docker compose up -d
 
 > Pas de `make` ? Utilisez directement : `./scripts/setup.sh` (ou `npm run setup`).
 > Installation automatisée / CI (aucune question posée) : `./scripts/setup.sh --auto`.
-> **Windows (Docker Desktop + WSL)** : clonez le dépôt *depuis WSL* (ou faites `git config --global core.autocrlf input` avant de cloner). Si vous voyez `$'\r': command not found`, le script a été converti en fins de ligne Windows : `sed -i 's/\r$//' scripts/setup.sh` puis relancez-le.
+> **Windows** : voir la section [🪟 Windows](#-windows) (installeur de test en un double-clic, ou installation depuis le code avec WSL).
 
 `setup.sh` génère pour vous des secrets forts (`NEXTAUTH_SECRET`, mot de passe
 PostgreSQL, `SECRETS_ENCRYPTION_KEY`, clé des Server Functions
@@ -395,7 +395,7 @@ administrateur est créé par cette CLI ; `/auth/register` ne peut jamais l'amor
 Pour charger les données de démonstration (optionnel, jamais en production) :
 
 ```bash
-docker compose exec app npx prisma db seed
+docker compose exec app node .seed-runtime/seed.cjs
 # Compte démo créé : admin@chu-metropole.fr / Acra@Admin2024!
 # ⚠️ Tests uniquement — changez/supprimez ce compte avant toute mise en production
 ```
@@ -408,13 +408,43 @@ politique de sécurité socle (DORA + ISO 27001), incidents classés DORA et **u
 analyse EBIOS RM complète (5 ateliers) par secteur**.
 
 ```bash
-docker compose exec app npm run db:seed:demo        # charger le jeu de démonstration
-docker compose exec app npm run db:seed:demo:purge  # le retirer → repartir avec des données vides
+docker compose exec app node .seed-runtime/seed-demo-realistic.cjs          # charger le jeu (crée les 3 organisations)
+docker compose exec app node .seed-runtime/seed-demo-realistic.cjs --purge  # le retirer → repartir avec des données vides
 ```
 
 La purge est **sûre et idempotente** : elle ne retire QUE les données de démonstration
 (3 organisations sectorielles) et ne touche jamais vos données réelles. Exécutez-la
 avant la mise en production pour démarrer sur une instance vierge.
+
+---
+
+## 🪟 Windows
+
+**Tester la dernière version stable, sans rien compiler** : téléchargez
+[`scripts/windows/Installer-ACRA.bat`](scripts/windows/Installer-ACRA.bat) (« Download raw file ») et double-cliquez
+dessus. Il installe Docker Desktop si besoin, télécharge l'image publiée de la release, génère les secrets, crée un
+compte administrateur de test et ouvre http://localhost:3000. Guide du testeur :
+[docs/installation-windows-testeur.md](docs/installation-windows-testeur.md).
+
+**Installer depuis le code source :**
+
+| Prérequis | Pourquoi |
+|---|---|
+| Windows 10 22H2 ou 11, 64 bits, virtualisation activée dans le BIOS | Docker Desktop s'appuie sur WSL 2 |
+| [Docker Desktop](https://www.docker.com/products/docker-desktop/) (moteur WSL 2) | base et application en conteneurs |
+| Une distribution **WSL** (recommandé) ou [Git for Windows](https://git-scm.com/download/win) (Git Bash) | `scripts/setup.sh` et les scripts d'exploitation sont en bash ; `make` n'existe pas sous Windows |
+| 8 Go de RAM sur le poste, dont 4 Go alloués à Docker | la construction de l'image (Next.js) demande à elle seule ≈ 2 Go |
+
+```bash
+# Dans un terminal WSL (ou Git Bash)
+git clone https://github.com/bdudout/acra.git && cd acra
+./scripts/setup.sh --auto
+docker compose up -d
+docker compose exec app node scripts/create-admin.mjs admin@example.com SUPER_ADMIN
+```
+
+Les fins de ligne des scripts sont imposées en LF par `.gitattributes` : un clone récent fonctionne sans réglage. Si
+une ancienne copie affiche `$'\r': command not found`, clonez de nouveau ou lancez `sed -i 's/\r$//' scripts/*.sh`.
 
 ---
 
@@ -425,8 +455,8 @@ avant la mise en production pour démarrer sur une instance vierge.
 | Outil | Version minimale | Notes |
 |-------|-----------------|-------|
 | Docker Desktop | 4.x | ou Docker Engine + Compose v2 |
-| RAM disponible | 512 Mo | 1 Go recommandé |
-| Ports libres | 3000, 5432 | configurables dans `docker-compose.yml` |
+| Mémoire | 4 Go alloués à Docker (construction de l'image) | 8 Go sur le poste ; l'application seule tourne avec 1 Go |
+| Ports libres | 3000 (et 5432, publié sur 127.0.0.1 seulement) | configurables dans `docker-compose.yml` |
 
 > **Sans Docker** (développement local) : Node.js 20+ et PostgreSQL 14+ requis — voir [Développement local](#-développement-local).
 
@@ -490,7 +520,7 @@ docker compose up -d
 ```
 
 Docker lance 5 services :
-- **`db`** — PostgreSQL 16 (port 5432)
+- **`db`** — PostgreSQL 16 (port 5432, publié sur `127.0.0.1` seulement)
 - **`migrator`** — exécute `prisma migrate deploy` au démarrage (s'arrête ensuite)
 - **`app`** — Application Next.js (port 3000)
 - **`scheduler`** — planifie les tâches périodiques `/api/cron/*` (voir ci-dessous)
@@ -569,7 +599,7 @@ docker compose up -d --build
 docker compose exec db sh -c 'psql -U "$POSTGRES_USER" "$POSTGRES_DB"'
 
 # Exécuter un seed de données de démonstration
-docker compose exec app npx prisma db seed
+docker compose exec app node .seed-runtime/seed.cjs
 
 # Lancer les migrations manuellement
 docker compose exec app npx prisma migrate deploy
@@ -922,11 +952,11 @@ flowchart LR
 - Secrets dans un **coffre managé** (KMS / Secrets Manager) ; rotation régulière.
 - Journaux exportés vers un **SIEM** ; alerting sur les événements sensibles (connexions, exports, suppressions).
 
-> **Important — compose fourni :** `docker-compose.yml` publie `5432` pour
-> faciliter le développement local. Ce port est donc à retirer d'un déploiement
-> de production, ou à lier explicitement à `127.0.0.1:5432:5432` si un accès local
-> d'exploitation est indispensable. Le réseau interne Docker permet toujours à
-> l'application de joindre `db:5432` sans publication de port.
+> **Important — compose fourni :** `docker-compose.yml` publie `5432` sur
+> `127.0.0.1` seulement, pour le développement local et l'exploitation depuis l'hôte ;
+> la base n'est pas joignable depuis le réseau. En production, retirez cette
+> publication si elle n'est pas nécessaire : le réseau interne Docker permet toujours
+> à l'application de joindre `db:5432` sans publication de port.
 >
 > Le fichier `docker-compose.production.yml` applique ce durcissement : PostgreSQL
 > n'est pas publié et ACRA écoute uniquement sur `127.0.0.1:3000` pour un reverse

@@ -27,8 +27,10 @@ test et ouvre ACRA dans le navigateur. Rien n'est construit sur le poste, aucun 
    http://localhost:3000. L'identifiant et le mot de passe du compte de test sont affichés et enregistrés dans
    `%USERPROFILE%\ACRA-test\identifiants-ACRA.txt`.
 
-Les données de démonstration ne sont pas incluses dans l'image : le testeur crée sa propre organisation et ses
-analyses depuis l'interface.
+La v1.0.5 ne contient pas de données de démonstration : le testeur crée sa propre organisation et ses analyses
+depuis l'interface. À partir de la prochaine version stable, un jeu réaliste (banque, assurance, santé) se charge en
+une commande, dans une fenêtre PowerShell ouverte dans `%USERPROFILE%\ACRA-test` :
+`docker compose exec app node .seed-runtime/seed-demo-realistic.cjs` (ajouter `--purge` pour le retirer).
 
 ## Utilisation au quotidien
 

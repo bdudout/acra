@@ -250,7 +250,7 @@ Landwirtschaft, Immobilien, Medien, Tourismus, Vereine…) und je **IS-Architekt
 Verbindungen, Administration, Arbeitsplätze), Zeile für Zeile mit Herkunft importierbar. Administratoren können **die
 Liste der angebotenen Branchen** für ihre Organisation **einschränken**.
 
-> Die folgenden Screenshots stammen aus dem **realistischen Demo-Datensatz** (Bankensektor), verankert an öffentlichen Bedrohungen (ENISA Threat Landscape). Ladbar und wieder löschbar: `npm run db:seed:demo` / `npm run db:seed:demo:purge`.
+> Die folgenden Screenshots stammen aus dem **realistischen Demo-Datensatz** (Bankensektor), verankert an öffentlichen Bedrohungen (ENISA Threat Landscape). Ladbar und wieder löschbar: `npm run db:seed:demo` / `npm run db:seed:demo:purge` (in Docker: `docker compose exec app node .seed-runtime/seed-demo-realistic.cjs`, `--purge` zum Entfernen).
 
 ### 📊 GRC-Steuerung — konsolidiertes Cockpit
 
@@ -320,7 +320,7 @@ docker compose up -d
 
 > Kein `make`? Direkt verwenden: `./scripts/setup.sh` (oder `npm run setup`).
 > Automatisierte / CI-Installation (ohne Rückfragen): `./scripts/setup.sh --auto`.
-> **Windows (Docker Desktop + WSL)**: Klonen Sie das Repository *innerhalb von WSL* (oder führen Sie vor dem Klonen `git config --global core.autocrlf input` aus). Erscheint `$'\r': command not found`, wurde das Skript in Windows-Zeilenenden umgewandelt: `sed -i 's/\r$//' scripts/setup.sh` ausführen und erneut starten.
+> **Windows**: siehe Abschnitt [🪟 Windows](#-windows) (Test-Installer per Doppelklick oder Installation aus dem Quellcode mit WSL).
 
 `setup.sh` erzeugt für Sie starke Secrets (`NEXTAUTH_SECRET`, PostgreSQL-Passwort,
 `SECRETS_ENCRYPTION_KEY`) und **regeneriert bei erneutem Lauf nur fehlende Werte**
@@ -333,10 +333,40 @@ automatisch INSTANZ-SUPER-ADMINISTRATOR**.
 Zum Laden der Demodaten (optional, niemals in Produktion):
 
 ```bash
-docker compose exec app npx prisma db seed
+docker compose exec app node .seed-runtime/seed.cjs
 # Erstelltes Demokonto: admin@chu-metropole.fr / Acra@Admin2024!
 # ⚠️ Nur zum Testen — ändern/löschen Sie dieses Konto vor jedem Produktiveinsatz
 ```
+
+---
+
+## 🪟 Windows
+
+**Die neueste stabile Version testen, ohne etwas zu bauen**: Laden Sie
+[`scripts/windows/Installer-ACRA.bat`](scripts/windows/Installer-ACRA.bat) („Download raw file“) herunter und
+doppelklicken Sie darauf. Es installiert bei Bedarf Docker Desktop, lädt das veröffentlichte Release-Image, erzeugt
+die Geheimnisse, legt ein Test-Administratorkonto an und öffnet http://localhost:3000. Testanleitung (Französisch):
+[docs/installation-windows-testeur.md](docs/installation-windows-testeur.md).
+
+**Installation aus dem Quellcode:**
+
+| Voraussetzung | Warum |
+|---|---|
+| Windows 10 22H2 oder 11, 64 Bit, Virtualisierung im BIOS aktiviert | Docker Desktop nutzt WSL 2 |
+| [Docker Desktop](https://www.docker.com/products/docker-desktop/) (WSL-2-Engine) | Datenbank- und Anwendungscontainer |
+| Eine **WSL**-Distribution (empfohlen) oder [Git for Windows](https://git-scm.com/download/win) (Git Bash) | `scripts/setup.sh` und die Betriebsskripte sind Bash; `make` gibt es unter Windows nicht |
+| 8 GB RAM auf dem Rechner, davon 4 GB für Docker | der Image-Build (Next.js) allein benötigt ≈ 2 GB |
+
+```bash
+# In einem WSL- (oder Git-Bash-)Terminal
+git clone https://github.com/bdudout/acra.git && cd acra
+./scripts/setup.sh --auto
+docker compose up -d
+docker compose exec app node scripts/create-admin.mjs admin@example.com SUPER_ADMIN
+```
+
+Die Zeilenenden der Skripte sind per `.gitattributes` auf LF festgelegt: Ein aktueller Klon funktioniert ohne
+Anpassung. Zeigt eine alte Kopie `$'\r': command not found`, erneut klonen oder `sed -i 's/\r$//' scripts/*.sh` ausführen.
 
 ---
 
@@ -347,8 +377,8 @@ docker compose exec app npx prisma db seed
 | Werkzeug | Mindestversion | Hinweise |
 |----------|----------------|----------|
 | Docker Desktop | 4.x | oder Docker Engine + Compose v2 |
-| Verfügbarer RAM | 512 MB | 1 GB empfohlen |
-| Freie Ports | 3000, 5432 | in `docker-compose.yml` konfigurierbar |
+| Arbeitsspeicher | 4 GB für Docker (Image-Build) | 8 GB auf dem Rechner; die Anwendung allein läuft mit 1 GB |
+| Freie Ports | 3000 (und 5432, nur auf 127.0.0.1 veröffentlicht) | in `docker-compose.yml` konfigurierbar |
 
 > **Ohne Docker** (lokale Entwicklung): Node.js 20+ und PostgreSQL 14+ erforderlich — siehe [Lokale Entwicklung](#-lokale-entwicklung).
 
@@ -405,7 +435,7 @@ docker compose up -d
 ```
 
 Docker startet 4 Dienste:
-- **`db`** — PostgreSQL 16 (Port 5432)
+- **`db`** — PostgreSQL 16 (Port 5432, nur auf `127.0.0.1` veröffentlicht)
 - **`migrator`** — führt `prisma migrate deploy` beim Start aus (beendet sich danach)
 - **`app`** — Next.js-Anwendung (Port 3000)
 - **`backup`** — automatische PostgreSQL-Backups (7-Tage-Rotation)
@@ -441,7 +471,7 @@ docker compose up -d --build
 docker compose exec db sh -c 'psql -U "$POSTGRES_USER" "$POSTGRES_DB"'
 
 # Einen Demo-Daten-Seed ausführen
-docker compose exec app npx prisma db seed
+docker compose exec app node .seed-runtime/seed.cjs
 
 # Migrationen manuell ausführen
 docker compose exec app npx prisma migrate deploy

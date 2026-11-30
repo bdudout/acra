@@ -44,6 +44,7 @@ Thumbs.db
 .vscode/settings.json
 .vscode/launch.json
 .pdf-runtime/
+.seed-runtime/
 
 # ── ACRA test memory — NEVER COMMIT ───────────────────────────────────────────
 .acra-test-memory/
