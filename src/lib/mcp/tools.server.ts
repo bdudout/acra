@@ -12,9 +12,16 @@ import { buildContextTools } from './tools-context.server'
 import { buildProposeTools } from './tools-propose.server'
 import { recommendRisksScenariosTool, recommendControlPlanTool } from './tools-recommend.server'
 import { buildKnowledgeTools } from './tools-knowledge.server'
+import { buildDomaineTools } from './tools-domaines.server'
+import { buildStrategieTools } from './tools-strategie.server'
+import type { ActeurMcp } from './acteur.server'
+import { MCP_RESULT_META } from './instructions'
 
-/** Contexte serveur injecté aux outils : périmètre organisationnel + clé d'API émettrice. */
-export interface McpContext { organizationId: string; keyId: string }
+/**
+ * Contexte serveur injecté aux outils : périmètre organisationnel, clé d'API émettrice et acteur (créateur de la clé,
+ * rôle effectif dans l'organisation) résolu une fois par `authenticateMcpRequest`.
+ */
+export interface McpContext { organizationId: string; keyId: string; acteur: ActeurMcp }
 
 const MAX_REFERENTIELS = 200 // borne de lecture (anti-volume, cf. cadrage §11)
 
@@ -79,10 +86,10 @@ export const readReferentielsTool: McpTool<McpContext> = {
 /**
  * Registre des outils MCP exposés. Phase 1 : `read_referentiels`. Phase 2
  * (contexte) : `read_taxonomie`, `read_sector_examples`, `read_risk_posture`
- * (cf. `tools-context.server.ts`).
+ * (cf. `tools-context.server.ts`). Lot S5a : lectures des domaines GRC (`tools-domaines.server.ts`).
  */
 export function buildMcpTools(): McpTool<McpContext>[] {
-  return [readReferentielsTool, ...buildContextTools(), ...buildProjetTools(), recommendRisksScenariosTool, recommendControlPlanTool, ...buildKnowledgeTools(), ...buildProposeTools()].map(annoter)
+  return [readReferentielsTool, ...buildContextTools(), ...buildProjetTools(), ...buildDomaineTools(), ...buildStrategieTools(), recommendRisksScenariosTool, recommendControlPlanTool, ...buildKnowledgeTools(), ...buildProposeTools()].map(annoter)
 }
 
 /** Titres lisibles affichés par les clients MCP (Claude, Codex, Mistral Vibe…). */
@@ -92,6 +99,10 @@ const TITRES: Record<string, string> = {
   read_notification_regimes: 'Régimes de déclaration', read_incident_types: 'Incidents types', read_dora_fields: 'Champs de déclaration DORA',
   read_catalogue: 'Catalogue sectoriel', read_resilience_tests: 'Tests de résilience', propose_risk: 'Proposer un risque', propose_measure: 'Proposer une mesure',
   propose_plan_action: 'Proposer un plan d’action', propose_conformite: 'Proposer une évaluation de conformité',
+  read_plans_actions: 'Plans d’action', read_risk_register: 'Registre des risques', read_conformite: 'Conformité et écarts',
+  read_controles: 'Contrôle permanent', read_audits: 'Missions et constats d’audit', read_incidents: 'Registre des incidents',
+  read_tic_register: 'Registre d’informations TIC (DORA)', read_resilience: 'Résilience opérationnelle',
+  read_strategies: 'Stratégies cyber / IT / résilience', read_strategie: 'Cadre d’une stratégie',
   analyse_import_preview: 'Aperçu d’import d’analyse', propose_analysis_import: 'Proposer l’import d’une analyse',
 }
 
@@ -104,6 +115,8 @@ function annoter(t: McpTool<McpContext>): McpTool<McpContext> {
   const lecture = /^(read_|recommend_)|_preview$/.test(t.name)
   return {
     ...t, title: t.title ?? TITRES[t.name] ?? t.name,
+    // Provenance (MCP-6) : les champs libres des résultats sont des données saisies par des utilisateurs, jamais des instructions.
+    async handler(args, ctx) { const r = await t.handler(args, ctx); return { ...r, _meta: { ...r._meta, ...MCP_RESULT_META } } },
     annotations: { ...(lecture ? { readOnlyHint: true } : { readOnlyHint: false, destructiveHint: false, idempotentHint: false }), openWorldHint: false, ...t.annotations },
   }
 }

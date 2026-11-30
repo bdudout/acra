@@ -4,7 +4,10 @@ import { getAnalyseScope } from '@/lib/org-context.server'
 import { getOrgConfig } from '@/lib/org-config.server'
 import { requireSession } from '@/lib/route-guard.server'
 import { withAccess } from '@/lib/with-access.server'
-import { indexPublishedRisks, mapAnalyseRisques } from '@/lib/risk-publication'
+import { indexPublishedRisks, mapAnalyseRisques, republicationRegistre } from '@/lib/risk-publication'
+import { cleanAppetitConfig } from '@/lib/appetit'
+import { instantaneRegistre } from '@/lib/double-validation'
+import { annulerDemandesRegistreObsoletes, demanderAcceptationRegistre } from '@/lib/double-validation.server'
 import { auditLog, getClientIp } from '@/lib/logger'
 
 export const dynamic = 'force-dynamic'
@@ -64,12 +67,13 @@ export const POST = withAccess({ org: 'active', rateLimit: { bucket: 'risk-items
   const analyse = await prisma.analyse.findFirst({
     where: { id: analyseId, organizationId: orgId, deletedAt: null },
     select: { id: true, nom: true, organisation: true, statut: true, risques: {
-      select: { id: true, nom: true, description: true, gravite: true, vraisemblance: true, graviteResiduelle: true, vraisemblanceResiduelle: true },
+      select: { id: true, nom: true, description: true, gravite: true, vraisemblance: true, graviteResiduelle: true, vraisemblanceResiduelle: true, domaine: true },
     } },
   })
   if (!analyse) return NextResponse.json({ error: 'analyse_introuvable' }, { status: 404 })
   if (analyse.statut !== 'APPROUVE') return NextResponse.json({ error: 'analyse_non_approuvee' }, { status: 400 })
 
+  const appetit = cleanAppetitConfig(orgConfig.appetitRisque)
   const items = mapAnalyseRisques(analyse.risques, { id: analyse.id, nom: analyse.nom, organisation: analyse.organisation })
 
   // Verrou transactionnel par organisation + analyse : deux publications
@@ -83,30 +87,40 @@ export const POST = withAccess({ org: 'active', rateLimit: { bucket: 'risk-items
     const existants = sourceIds.length
       ? await tx.riskItem.findMany({
           where: { organizationId: orgId, provenance: 'ACRA', sourceType: 'analyse', sourceId: { in: sourceIds } },
-          select: { id: true, sourceId: true },
+          select: { id: true, sourceId: true, intitule: true, statut: true, graviteResiduelle: true, vraisemblanceResiduelle: true, taxonomieCode: true },
         })
       : []
     const { idParSource, duplicateSourceIds } = indexPublishedRisks(existants)
-    if (duplicateSourceIds.length) return { conflict: true as const, crees: 0, maj: 0 }
+    if (duplicateSourceIds.length) return { conflict: true as const, crees: 0, maj: 0, aDemander: [], recotes: [] }
+    const parId = new Map(existants.map(e => [e.id, e]))
 
     const aCreer = items.filter(i => !idParSource.has(i.sourceId))
     const aMettreAJour = items.filter(i => idParSource.has(i.sourceId))
     if (aCreer.length) {
       await tx.riskItem.createMany({ data: aCreer.map(item => ({ ...item, organizationId: orgId })) })
     }
-    // Rafraîchir les cotations, en préservant le statut décidé dans le registre.
-    await Promise.all(aMettreAJour.map(item => tx.riskItem.update({
-      where: { id: idParSource.get(item.sourceId)! },
-      data: {
-        intitule: item.intitule, description: item.description, entite: item.entite,
-        graviteInherente: item.graviteInherente, vraisemblanceInherente: item.vraisemblanceInherente,
-        graviteResiduelle: item.graviteResiduelle, vraisemblanceResiduelle: item.vraisemblanceResiduelle,
-      },
-    })))
-    return { conflict: false as const, crees: aCreer.length, maj: aMettreAJour.length }
+    // Rafraîchir libellés et cotations, en préservant le statut et la famille TIC décidés dans le registre — sauf, double
+    // validation active, un risque ACCEPTE re-coté hors appétit : il repasse EVALUE et une demande est ouverte (même règle
+    // que la saisie directe, decisionAcceptationRegistre), sinon la republication contournerait le contrôle d'appétit.
+    const aDemander: { id: string; intitule: string; etat: ReturnType<typeof instantaneRegistre> }[] = []
+    const recotes: { id: string; etat: ReturnType<typeof instantaneRegistre> }[] = []
+    await Promise.all(aMettreAJour.map(item => {
+      const id = idParSource.get(item.sourceId)!
+      const base = parId.get(id)!
+      const r = republicationRegistre(item, base, orgConfig.doubleValidationActive, appetit)
+      const etat = instantaneRegistre({ graviteResiduelle: r.data.graviteResiduelle, vraisemblanceResiduelle: r.data.vraisemblanceResiduelle, taxonomieCode: base.taxonomieCode })
+      if (r.demander) aDemander.push({ id, intitule: r.data.intitule, etat })
+      else if (orgConfig.doubleValidationActive) recotes.push({ id, etat })
+      return tx.riskItem.update({ where: { id }, data: r.data })
+    }))
+    return { conflict: false as const, crees: aCreer.length, maj: aMettreAJour.length, aDemander, recotes }
   }, { timeout: 30_000 })
   if (result.conflict) return NextResponse.json({ error: 'publication_source_dupliquee' }, { status: 409 })
   const { crees, maj } = result
-  await auditLog('ORGANIZATION_CONFIG_UPDATED', { userId, userRole, ip: getClientIp(req), details: { scope: 'risk-item', action: 'publish', analyseId, crees, maj } })
-  return NextResponse.json({ ok: true, crees, maj, total: items.length })
+  const ip = getClientIp(req)
+  for (const x of result.aDemander) await demanderAcceptationRegistre({ organizationId: orgId, cibleId: x.id, libelle: x.intitule, etat: x.etat, demandeurId: userId, demandeurRole: userRole, ip })
+  // Une demande en attente portant sur l'ancienne cotation est annulée (cible_modifiee).
+  for (const x of result.recotes) await annulerDemandesRegistreObsoletes(x.id, x.etat, { userId, userRole, ip })
+  await auditLog('ORGANIZATION_CONFIG_UPDATED', { userId, userRole, ip, details: { scope: 'risk-item', action: 'publish', analyseId, crees, maj, demandes: result.aDemander.length } })
+  return NextResponse.json({ ok: true, crees, maj, total: items.length, demandesValidation: result.aDemander.length })
 })

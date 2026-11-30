@@ -9,6 +9,7 @@
  * sous-arbre de [orgId] (anti-escalade hors périmètre). Rôles limités aux rôles
  * d'organisation (jamais SUPER_ADMIN). scope NODE = ce nœud, SUBTREE = + descendants.
  */
+import { revoquerClesHorsPerimetre } from '@/lib/api-key-revocation.server'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
@@ -97,9 +98,11 @@ export const DELETE = withAccess({ ...ADMIN_ORG, rateLimit: { bucket: 'entite-me
   const membershipId = new URL(req.url).searchParams.get('membershipId')
   if (!membershipId) return NextResponse.json({ error: 'membershipId requis' }, { status: 400 })
 
-  const m = await prisma.orgMembership.findFirst({ where: { id: membershipId, organizationId: entiteId }, select: { id: true } })
+  const m = await prisma.orgMembership.findFirst({ where: { id: membershipId, organizationId: entiteId }, select: { id: true, userId: true } })
   if (!m) return NextResponse.json({ error: 'Appartenance introuvable' }, { status: 404 })
   await prisma.orgMembership.delete({ where: { id: membershipId } })
+  // Sortie de l'organisation : clés d'API du membre révoquées dans les organisations (sous-arbres compris) qui ne lui sont plus accessibles (MCP-11).
+  await revoquerClesHorsPerimetre(m.userId)
   await auditLog('ORG_MEMBER_REMOVED', {
     userId: acteur.id, targetId: entiteId, targetType: 'organization',
     ip: getClientIp(req), details: { membershipId, viaOrgAdmin: orgId },

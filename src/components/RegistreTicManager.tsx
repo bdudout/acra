@@ -24,6 +24,7 @@ interface Arrangement {
   id: string; reference: string; prestataireNom: string; identifiant: string | null; pays: string | null
   typeService: string; fonctionSupportee: string | null; criticite: string
   dateDebut: string | null; dateFin: string | null; paysDonnees: string | null; sousTraitance: boolean
+  strategieSortie?: string | null; prestataireAlternatif?: string | null; strategieSortieTesteeLe?: string | null
   champsManquants: string[]
   tierId?: string | null
   ecosysteme?: EcoResume | null
@@ -49,6 +50,7 @@ const CRIT_BADGE: Record<string, string> = {
 const emptyForm = {
   reference: '', prestataireNom: '', identifiant: '', pays: '', typeService: 'CLOUD',
   fonctionSupportee: '', criticite: 'NON_CRITIQUE', dateDebut: '', dateFin: '', paysDonnees: '', sousTraitance: false, tierId: '',
+  strategieSortie: '', prestataireAlternatif: '', strategieSortieTesteeLe: '',
 }
 
 export default function RegistreTicManager({ canManage }: { canManage: boolean }) {
@@ -83,6 +85,7 @@ export default function RegistreTicManager({ canManage }: { canManage: boolean }
       typeService: a.typeService, fonctionSupportee: a.fonctionSupportee ?? '', criticite: a.criticite,
       dateDebut: a.dateDebut ? a.dateDebut.slice(0, 10) : '', dateFin: a.dateFin ? a.dateFin.slice(0, 10) : '',
       paysDonnees: a.paysDonnees ?? '', sousTraitance: a.sousTraitance, tierId: a.tierId ?? '',
+      strategieSortie: a.strategieSortie ?? '', prestataireAlternatif: a.prestataireAlternatif ?? '', strategieSortieTesteeLe: a.strategieSortieTesteeLe ? a.strategieSortieTesteeLe.slice(0, 10) : '',
     })
     setErr(null); setShowForm(true)
   }
@@ -93,12 +96,26 @@ export default function RegistreTicManager({ canManage }: { canManage: boolean }
     const res = await fetch(url, { method: editing ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...form, tierId: form.tierId || null }) })
     if (!res.ok) {
       const d = await res.json().catch(() => ({}))
-      setErr(d.error === 'reference_requise' || d.error === 'prestataire_requis' ? r.errorRequired : apiErrorMessage(d.error, t, 'Erreur'))
+      setErr(d.error === 'reference_requise' || d.error === 'prestataire_requis' ? r.errorRequired : apiErrorMessage(d.error, t, r.erreurGenerique))
       return
+    }
+    // Double validation : abaisser la criticité d'un contrat critique ou important attend une seconde personne habilitée.
+    if (res.status === 202) {
+      const d = await res.json().catch(() => ({}))
+      if (d.doubleValidation) setInfo(d.existante ? t.doubleValidation.dejaTransmise : t.doubleValidation.transmise)
     }
     setShowForm(false); reload()
   }
-  async function del(id: string) { await fetch(`/api/reglementaire/registre-tic/${id}`, { method: 'DELETE' }); setConfirmDel(null); reload() }
+  const [info, setInfo] = useState<string | null>(null)
+  async function del(id: string) {
+    setInfo(null); setErr(null)
+    const res = await fetch(`/api/reglementaire/registre-tic/${id}`, { method: 'DELETE' })
+    const d = await res.json().catch(() => ({}))
+    setConfirmDel(null); reload()
+    // Double validation : la suppression d'un contrat critique ou important attend une seconde personne habilitée.
+    if (res.status === 202 && d.doubleValidation) setInfo(d.existante ? t.doubleValidation.dejaTransmise : t.doubleValidation.transmise)
+    else if (!res.ok) setErr(apiErrorMessage(d.error, t, r.erreurGenerique))
+  }
 
   // Questionnaire de qualification (due diligence DORA art. 28) : dépliage + édition inline.
   const [openQ, setOpenQ] = useState<string | null>(null)
@@ -124,7 +141,7 @@ export default function RegistreTicManager({ canManage }: { canManage: boolean }
     }
     const res = await fetch(`/api/reglementaire/registre-tic/${a.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
     setQBusy(false)
-    if (!res.ok) { const d = await res.json().catch(() => ({})); setErr(apiErrorMessage(d.error, t, 'Erreur')); return }
+    if (!res.ok) { const d = await res.json().catch(() => ({})); setErr(apiErrorMessage(d.error, t, r.erreurGenerique)); return }
     setOpenQ(null); reload()
   }
 
@@ -192,10 +209,11 @@ export default function RegistreTicManager({ canManage }: { canManage: boolean }
         </p>
       )}
 
+      {info && <p role="status" className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">{info} <a href="/validations" className="underline">{t.doubleValidation.menu}</a></p>}
+      {err && <div role="alert" className="bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-red-700 dark:text-red-300 rounded-lg px-3 py-2 text-sm"><AlertTriangle size={14} className="inline align-[-0.15em] mr-1" aria-hidden="true" /> {err}</div>}
       {/* Formulaire */}
       {showForm && canManage && (
         <form onSubmit={save} className="card p-5 space-y-4">
-          {err && <div className="bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-red-700 dark:text-red-300 rounded-lg px-3 py-2 text-sm"><AlertTriangle size={14} className="inline align-[-0.15em] mr-1" aria-hidden="true" /> {err}</div>}
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block"><span className="text-sm text-gray-700 dark:text-gray-300">{r.champ.reference}</span>
               <input className={`mt-1 ${inputCls}`} value={form.reference} onChange={e => setForm({ ...form, reference: e.target.value })} required /></label>
@@ -232,6 +250,13 @@ export default function RegistreTicManager({ canManage }: { canManage: boolean }
               <input className={`mt-1 ${inputCls}`} value={form.paysDonnees} onChange={e => setForm({ ...form, paysDonnees: e.target.value })} placeholder="FR" maxLength={2} /></label>
             <label className="flex items-center gap-2 mt-6"><input type="checkbox" checked={form.sousTraitance} onChange={e => setForm({ ...form, sousTraitance: e.target.checked })} />
               <span className="text-sm text-gray-700 dark:text-gray-300">{r.champ.sousTraitance}</span></label>
+            {/* Stratégie de sortie (DORA art. 28 § 8) : exigée pour une fonction critique ou importante. */}
+            <label className="block sm:col-span-2"><span className="text-sm text-gray-700 dark:text-gray-300">{r.champ.strategieSortie}</span>
+              <textarea className={`mt-1 ${inputCls}`} rows={2} maxLength={4000} value={form.strategieSortie} onChange={e => setForm({ ...form, strategieSortie: e.target.value })} placeholder={r.champ.strategieSortieAide} /></label>
+            <label className="block"><span className="text-sm text-gray-700 dark:text-gray-300">{r.champ.prestataireAlternatif}</span>
+              <input className={`mt-1 ${inputCls}`} maxLength={200} value={form.prestataireAlternatif} onChange={e => setForm({ ...form, prestataireAlternatif: e.target.value })} /></label>
+            <label className="block"><span className="text-sm text-gray-700 dark:text-gray-300">{r.champ.strategieSortieTesteeLe}</span>
+              <input type="date" className={`mt-1 ${inputCls}`} value={form.strategieSortieTesteeLe} onChange={e => setForm({ ...form, strategieSortieTesteeLe: e.target.value })} /></label>
           </div>
           <div className="flex gap-2">
             <button type="submit" className="bg-ebios-600 hover:bg-ebios-700 text-white text-sm font-medium py-2 px-4 rounded-lg">{t.save}</button>
@@ -296,7 +321,7 @@ export default function RegistreTicManager({ canManage }: { canManage: boolean }
                   {canManage && (
                     <td className="px-3 py-2 text-right whitespace-nowrap">
                       <button onClick={() => openEdit(a)} className="text-gray-400 hover:text-ebios-600 p-1" aria-label={t.save}><Pencil size={15} aria-hidden="true" /></button>
-                      <button onClick={() => setConfirmDel(a.id)} className="text-gray-400 hover:text-red-600 p-1" aria-label={t.delete}><Trash2 size={15} aria-hidden="true" /></button>
+                      <button onClick={() => setConfirmDel(a.id)} className="text-gray-600 hover:text-red-600 dark:text-gray-300 p-1" aria-label={t.delete}><Trash2 size={15} aria-hidden="true" /></button>
                     </td>
                   )}
                 </tr>,

@@ -7,6 +7,7 @@ import bcrypt from 'bcryptjs'
 import { LIMIT_PASSWORD } from '@/lib/rate-limit'
 import { deletableOrganizationIds } from '@/lib/self-service-account'
 import { withAccess } from '@/lib/with-access.server'
+import { revoquerClesApiUtilisateur } from '@/lib/api-key-revocation.server'
 
 /** Supprime le compte courant, et seulement ses organisations de démo non partagées. */
 // Action irréversible : débit limité (garde) + ré-authentification par le mot de passe courant
@@ -51,6 +52,8 @@ export const DELETE = withAccess({ org: 'none', rateLimit: { bucket: 'account-de
     for (const organizationId of organizationIds) {
       await tx.organization.delete({ where: { id: organizationId } })
     }
+    // `createdBy` n'est pas une clé étrangère : les clés d'API du compte sont révoquées avant sa suppression (MCP-11).
+    await revoquerClesApiUtilisateur(userId, undefined, tx)
     await tx.user.delete({ where: { id: userId } })
   })
   // Journal écrit APRÈS le commit : il n'affirme jamais une suppression qui a échoué.

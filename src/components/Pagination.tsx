@@ -18,7 +18,7 @@ export default function Pagination({ pagination, onPage, onTaille }: { paginatio
       <div className="flex items-center gap-2">
         <label className="flex items-center gap-1">
           {p.parPage}
-          <select value={taille} onChange={e => onTaille(Number(e.target.value))} className="border border-gray-300 dark:border-gray-600 rounded-sm px-1 py-0.5 bg-white dark:bg-gray-800">
+          <select value={taille} onChange={e => onTaille(Number(e.target.value))} className="input w-auto py-0.5">
             {TAILLES_PAGE.map(n => <option key={n} value={n}>{n}</option>)}
           </select>
         </label>

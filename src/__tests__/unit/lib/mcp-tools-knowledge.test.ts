@@ -5,7 +5,7 @@ import { describe, it, expect } from 'vitest'
 import { readNotificationRegimesTool, readIncidentTypesTool, readDoraFieldsTool, readCatalogueTool } from '@/lib/mcp/tools-knowledge.server'
 import { buildMcpTools } from '@/lib/mcp/tools.server'
 
-const ctx = { organizationId: 'orgA', keyId: 'k1' }
+const ctx = { organizationId: 'orgA', keyId: 'k1', acteur: { userId: 'u1', role: 'ADMIN' as const } }
 const run = async (t: { handler: (a: Record<string, unknown>, c: typeof ctx) => Promise<{ content: { text: string }[]; isError?: boolean }> }, a: Record<string, unknown> = {}) => JSON.parse((await t.handler(a, ctx)).content[0].text)
 
 describe('connaissance MCP', () => {

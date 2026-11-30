@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { getAnalyseScope } from '@/lib/org-context.server'
 import { isAdminRole } from '@/lib/permissions'
 import { withAccess } from '@/lib/with-access.server'
-import { generateApiKey, hashApiKey, cleanScopes, maskApiKey } from '@/lib/api-key'
+import { generateApiKey, hashApiKey, validerScopes, expirationParDefaut, maskApiKey } from '@/lib/api-key'
 import { auditLog, getClientIp } from '@/lib/logger'
 
 export const dynamic = 'force-dynamic'
@@ -33,10 +33,15 @@ export const POST = withAccess({ org: 'active', allow: isAdminRole, rateLimit: {
   const userId = user.id
   const body = await req.json().catch(() => ({}))
   const name = typeof body.name === 'string' && body.name.trim() ? body.name.trim().slice(0, 80) : 'Clé d\'API'
-  const scopes = cleanScopes(body.scopes)
-  const expiresAt = typeof body.expiresAt === 'string' && body.expiresAt
+  // Une clé `mcp` ne porte jamais `write` ni `provision` : un agent n'écrit pas sans validation humaine (MCP-2).
+  const valides = validerScopes(body.scopes)
+  if (!valides.ok) return NextResponse.json({ error: valides.error }, { status: 400 })
+  const scopes = valides.scopes
+  const demandee = typeof body.expiresAt === 'string' && body.expiresAt
     ? (Number.isNaN(new Date(body.expiresAt).getTime()) ? null : new Date(body.expiresAt))
     : null
+  // Clé `mcp` : 90 jours par défaut, 365 jours au plus (MCP-11).
+  const expiresAt = expirationParDefaut(scopes, demandee)
 
   const gen = generateApiKey()
   const hashedKey = await hashApiKey(gen.plaintext)

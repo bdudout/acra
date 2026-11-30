@@ -4,3 +4,7 @@
 Dockerfile* text eol=lf
 *.yml text eol=lf
 *.sql text eol=lf
+
+# Fichiers batch Windows : CRLF stockés tels quels (-text), pour que le téléchargement brut depuis GitHub
+# (« Download raw file ») livre aussi des fins de ligne Windows à cmd.exe.
+*.bat -text

@@ -16,7 +16,8 @@ import { verifierRattachements } from '@/lib/controle-rattachements.server'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { withAccess } from '@/lib/with-access.server'
 import { lirePagination, paginer, trier } from '@/lib/pagination'
-import { filtrerControles } from '@/lib/controle'
+import { filtrerControles, efficaciteDepuisComptes } from '@/lib/controle'
+import { agregatsExecutions, chargerControlesLegers } from '@/lib/controles-liste.server'
 
 export const dynamic = 'force-dynamic'
 
@@ -27,7 +28,7 @@ const TRIS = ['defaut', 'intitule', 'responsable', 'niveau', 'echeance', 'dernie
 const DETAIL = {
   processus: { select: { nom: true } },
   riskItem: { select: { intitule: true } },
-  executions: { orderBy: { dateRealisation: 'desc' }, select: { id: true, resultat: true, dateRealisation: true, constat: true, preuves: true, checklistResultats: true, independant: true, tailleTestee: true, anomaliesTrouvees: true } },
+  executions: { orderBy: { dateRealisation: 'desc' }, select: { id: true, resultat: true, dateRealisation: true, constat: true, independant: true, tailleTestee: true, anomaliesTrouvees: true } },
 } satisfies Prisma.ControleInclude
 
 export const GET = withAccess({ org: 'none' }, async (req, { user }) => {
@@ -41,13 +42,19 @@ export const GET = withAccess({ org: 'none' }, async (req, { user }) => {
   const acces = await accesResultats(userId, roleLecture as UserRole)
   const visible = <T extends { responsable: string | null }>(l: T[]) => (acces.tout ? l : l.filter(c => acces.concerne(c.responsable)))
   const sp = req.nextUrl.searchParams
+  // Agrégats d'exécutions calculés PAR LA BASE (une ligne par contrôle) : dernière réalisation, exécutions évaluées et
+  // conformes. Évite de charger toutes les exécutions de tous les contrôles (120 000 lignes pour 10 000 contrôles).
+  const agregats = () => agregatsExecutions(orgId)
 
   // Menus de sélection (supervision, audit, questionnaires, suggestions) : identifiants et libellés seulement.
   if (sp.get('vue') === 'options') {
-    const opts = await prisma.controle.findMany({ where: { organizationId: orgId }, orderBy: { intitule: 'asc' }, select: { id: true, intitule: true, responsable: true, niveau: true, actif: true, executions: { select: { resultat: true } } } })
-    // Efficacité légère (résultats seuls) : utile au choix des contrôles N1 supervisés.
-    return NextResponse.json({ controles: visible(opts).map(({ executions, ...o }) => {
-      const eff = evaluerEfficacite(executions as { resultat: string; dateRealisation: Date }[])
+    const [opts, agg] = await Promise.all([
+      prisma.controle.findMany({ where: { organizationId: orgId }, orderBy: { intitule: 'asc' }, select: { id: true, intitule: true, responsable: true, niveau: true, actif: true } }),
+      agregats(),
+    ])
+    // Efficacité légère (comptes agrégés) : utile au choix des contrôles N1 supervisés.
+    return NextResponse.json({ controles: visible(opts).map(o => {
+      const eff = efficaciteDepuisComptes(agg.get(o.id) ?? { evaluees: 0, conformes: 0 })
       return { ...o, efficacite: { ...eff, etablie: efficaciteEtablie(eff) } }
     }), active: true })
   }
@@ -58,16 +65,7 @@ export const GET = withAccess({ org: 'none' }, async (req, { user }) => {
   let tousLesControles
   if (pg) {
     // Lot V1 : requête LÉGÈRE sur toute la bibliothèque (filtres, compteurs, tri sur l'ensemble), détail de la seule page.
-    const now0 = new Date()
-    const legers = visible(await prisma.controle.findMany({
-      where: { organizationId: orgId },
-      orderBy: [{ actif: 'desc' }, { createdAt: 'desc' }],
-      select: { id: true, intitule: true, responsable: true, niveau: true, referentielCode: true, actif: true, periodicite: true, createdAt: true, executions: { orderBy: { dateRealisation: 'desc' }, select: { resultat: true, dateRealisation: true } } },
-    })).map(c => {
-      const derniere = c.executions[0]?.dateRealisation ?? null
-      const echeance = prochaineEcheance(c.periodicite as Periodicite, derniere, c.createdAt)
-      return { ...c, derniere, echeance, etatEcheance: c.actif ? etatEcheance(echeance, now0) : null, anomalies: evaluerEfficacite(c.executions).anomalies }
-    })
+    const legers = await chargerControlesLegers(orgId, new Date(), visible)
     synthese = {
       total: legers.length, actifs: legers.filter(c => c.actif).length,
       enRetard: legers.filter(c => c.etatEcheance === 'EN_RETARD').length, dus: legers.filter(c => c.etatEcheance === 'DU').length,
@@ -92,6 +90,11 @@ export const GET = withAccess({ org: 'none' }, async (req, { user }) => {
     }))
   }
   const rows = tousLesControles
+  // SGBD-1 : preuves (data URL) et checklist ne sont chargées que pour les 5 exécutions renvoyées par contrôle.
+  const recentes = rows.flatMap(c => c.executions.slice(0, 5).map(e => e.id))
+  const lourds = new Map((recentes.length
+    ? await prisma.controleExecution.findMany({ where: { id: { in: recentes } }, select: { id: true, preuves: true, checklistResultats: true } })
+    : []).map(e => [e.id, e]))
 
   const [tiers, projets] = await Promise.all([
     prisma.arrangementTic.findMany({ where: { organizationId: orgId }, select: { id: true, prestataireNom: true }, take: 2000 }),
@@ -122,7 +125,7 @@ export const GET = withAccess({ org: 'none' }, async (req, { user }) => {
       etatEcheance: c.actif ? etatEcheance(echeance, now) : null,
       efficacite: { ...eff, etablie, echantillon: echantillonTeste(executions) },
       l3: vueControleL3({ cle: c.cle, modeControle: c.modeControle, periodicite: c.periodicite, actif: c.actif, creeLe: c.createdAt, conception: c.conception, efficacite: etablie ? eff.efficacite : null, executions }, now),
-      executions: executions.slice(0, 5),
+      executions: executions.slice(0, 5).map(e => ({ ...e, preuves: lourds.get(e.id)?.preuves ?? [], checklistResultats: lourds.get(e.id)?.checklistResultats ?? [] })),
       nbExecutions: executions.length,
     }
   })

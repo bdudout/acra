@@ -73,6 +73,42 @@ export function cleanScopes(v: unknown): ApiScope[] {
   return out.length ? out : ['read']
 }
 
+/** Scopes qu'une clé `mcp` ne peut pas porter : ils écrivent directement via l'API v1 (cf. docs/mcp-cadrage.md §3.2). */
+const SCOPES_INCOMPATIBLES_MCP: readonly ApiScope[] = ['write', 'provision']
+
+/** Vrai si la liste combine `mcp` avec un scope d'écriture directe (`write`, `provision`). */
+export function scopesIncompatibles(scopes: readonly string[] | null | undefined): boolean {
+  return Array.isArray(scopes) && scopes.includes('mcp') && scopes.some(s => (SCOPES_INCOMPATIBLES_MCP as readonly string[]).includes(s))
+}
+
+/**
+ * Nettoie (cleanScopes) puis valide les scopes demandés : un agent MCP ne doit jamais pouvoir écrire sans validation
+ * humaine, donc `mcp` + `write`/`provision` est refusé (code stable `scopes_incompatibles`, réponse 400).
+ */
+export function validerScopes(v: unknown): { ok: true; scopes: ApiScope[] } | { ok: false; error: 'scopes_incompatibles' } {
+  const scopes = cleanScopes(v)
+  return scopesIncompatibles(scopes) ? { ok: false, error: 'scopes_incompatibles' } : { ok: true, scopes }
+}
+
+/** Durée de vie par défaut d'une clé portant le scope `mcp` (accès machine : jamais illimité par défaut). */
+export const MCP_KEY_TTL_JOURS = 90
+
+/** Durée de vie maximale d'une clé `mcp` : une échéance plus lointaine est ramenée à cette borne. */
+export const MCP_KEY_TTL_MAX_JOURS = 365
+
+const JOUR_MS = 24 * 60 * 60 * 1000
+
+/**
+ * Échéance effective : pour une clé `mcp`, celle fournie plafonnée à 365 jours, sinon 90 jours ; pour les autres
+ * scopes, celle fournie (ou aucune).
+ */
+export function expirationParDefaut(scopes: readonly string[], expiresAt: Date | null, now: Date = new Date()): Date | null {
+  if (!scopes.includes('mcp')) return expiresAt
+  if (!expiresAt) return new Date(now.getTime() + MCP_KEY_TTL_JOURS * JOUR_MS)
+  const max = new Date(now.getTime() + MCP_KEY_TTL_MAX_JOURS * JOUR_MS)
+  return expiresAt > max ? max : expiresAt
+}
+
 /** Vrai si la liste de scopes d'une clé d'API contient le scope requis. */
 export function hasScope(scopes: string[] | null | undefined, needed: ApiScope): boolean {
   return Array.isArray(scopes) && scopes.includes(needed)

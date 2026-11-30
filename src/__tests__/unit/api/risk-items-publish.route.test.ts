@@ -12,7 +12,10 @@ vi.mock('@/lib/prisma', () => ({ prisma: {
   $transaction: db.transaction,
 } }))
 vi.mock('@/lib/org-context.server', () => ({ getAnalyseScope: vi.fn(async () => ({ role: 'RISK_MANAGER', activeOrgId: 'org1' })) }))
-vi.mock('@/lib/org-config.server', () => ({ getOrgConfig: vi.fn(async () => ({ registreRisquesActive: true })) }))
+const cfg = vi.hoisted(() => ({ value: { registreRisquesActive: true } as Record<string, unknown> }))
+vi.mock('@/lib/org-config.server', () => ({ getOrgConfig: vi.fn(async () => cfg.value) }))
+const dv = vi.hoisted(() => ({ demander: vi.fn(), annuler: vi.fn() }))
+vi.mock('@/lib/double-validation.server', () => ({ demanderAcceptationRegistre: dv.demander, annulerDemandesRegistreObsoletes: dv.annuler }))
 vi.mock('@/lib/logger', () => ({ auditLog: vi.fn(), getClientIp: vi.fn(() => '127.0.0.1') }))
 
 import { POST } from '@/app/api/risk-items/publish/route'
@@ -21,6 +24,7 @@ const req = () => ({ json: async () => ({ analyseId: 'analyse1' }) }) as never
 
 beforeEach(() => {
   vi.clearAllMocks()
+  cfg.value = { registreRisquesActive: true }
   db.analyse.findFirst.mockResolvedValue({
     id: 'analyse1', nom: 'Analyse', organisation: 'Entité', statut: 'APPROUVE',
     risques: [{ id: 'source1', nom: 'Risque', description: null, gravite: 3, vraisemblance: 2, graviteResiduelle: null, vraisemblanceResiduelle: null }],
@@ -69,5 +73,19 @@ describe('POST /api/risk-items/publish — publication idempotente', () => {
       where: { id: 'r1' },
       data: expect.not.objectContaining({ statut: expect.anything() }),
     }))
+  })
+
+  it('double validation : un risque ACCEPTE re-coté hors appétit repasse EVALUE et une demande est ouverte', async () => {
+    cfg.value = { registreRisquesActive: true, doubleValidationActive: true, appetitRisque: { seuilGlobal: 6, parCategorie: {} } }
+    db.analyse.findFirst.mockResolvedValue({
+      id: 'analyse1', nom: 'Analyse', organisation: 'Entité', statut: 'APPROUVE',
+      risques: [{ id: 'source1', nom: 'Risque', description: null, gravite: 4, vraisemblance: 4, graviteResiduelle: 4, vraisemblanceResiduelle: 4 }],
+    })
+    db.riskItem.findMany.mockResolvedValue([{ id: 'r1', sourceId: 'source1', intitule: 'Risque', statut: 'ACCEPTE', graviteResiduelle: 2, vraisemblanceResiduelle: 2, taxonomieCode: null }])
+    const res = await POST(req())
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ maj: 1, demandesValidation: 1 })
+    expect(db.riskItem.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'r1' }, data: expect.objectContaining({ statut: 'EVALUE', graviteResiduelle: 4 }) }))
+    expect(dv.demander).toHaveBeenCalledWith(expect.objectContaining({ cibleId: 'r1', etat: { graviteResiduelle: 4, vraisemblanceResiduelle: 4, taxonomieCode: null } }))
   })
 })

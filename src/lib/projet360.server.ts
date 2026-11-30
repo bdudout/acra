@@ -8,12 +8,13 @@
 import { createAnalyseRiskPlanAction } from '@/lib/plan-action.server'
 import { planSocle, reglesEquivalentesSocle, risquesSocle, sanitizeSocleConfig } from '@/lib/projet360-socle'
 import type { Locale } from '@/lib/i18n'
+import type { Prisma } from '@prisma/client'
 import { prisma } from './prisma'
 import { getOrgConfig } from './org-config.server'
 import { getEffectiveScaleConfig } from './configuration-server'
 import { RISK_METHODS, METHOD_META } from './methodes'
 import { sanitizeDirectRisque } from './risque-direct'
-import { defaultAnswers360, planPopulation360, isDomaine360, type Faits360 } from './projet360'
+import { defaultAnswers360, planPopulation360, isDomaine360, synthetiserContinuite360, type Faits360 } from './projet360'
 import { patternsOf } from './patterns-archi'
 import type { Translations } from './i18n'
 
@@ -22,28 +23,34 @@ const CYBER_METHODS = RISK_METHODS.filter(m => METHOD_META[m].cyber) as string[]
 /** Comptages des données existantes de l'organisation utiles au questionnaire 360. */
 export async function collectFaits360(orgId: string): Promise<Faits360> {
   const cfg = await getOrgConfig(orgId)
-  const [analysesCyber, ticCritiques, ticCloud, processusCritiques, traitementsRgpd] = await Promise.all([
+  const critiqueWhere = { organizationId: orgId, OR: [{ criticite: { gte: 3 } }, { criticiteDora: { in: ['CRITIQUE', 'IMPORTANTE'] } }] }
+  const [analysesCyber, ticCritiques, ticCloud, processusCritiques, traitementsRgpd, processusContinuite, testsRealises] = await Promise.all([
     prisma.analyse.count({ where: { organizationId: orgId, deletedAt: null, methode: { in: CYBER_METHODS } } }),
     prisma.arrangementTic.count({ where: { organizationId: orgId, criticite: { in: ['CRITIQUE', 'IMPORTANTE'] } } }),
     prisma.arrangementTic.count({ where: { organizationId: orgId, typeService: { in: ['CLOUD', 'HEBERGEMENT'] } } }),
-    prisma.processus.count({ where: { organizationId: orgId, OR: [{ criticite: { gte: 3 } }, { criticiteDora: { in: ['CRITIQUE', 'IMPORTANTE'] } }] } }),
+    prisma.processus.count({ where: critiqueWhere }),
     prisma.traitement.count({ where: { organizationId: orgId } }),
+    prisma.processus.findMany({ where: critiqueWhere, select: { rtoMinutes: true, rpoMinutes: true, toleranceImpactMinutes: true } }),
+    prisma.testResilience.findMany({ where: { organizationId: orgId, statut: 'REALISE' }, select: { statut: true, dateRealisation: true }, orderBy: { dateRealisation: 'desc' }, take: 5 }),
   ])
-  return { analysesCyber, ticCritiques, ticCloud, processusCritiques, traitementsRgpd, doraActif: cfg.reglementaireActive }
+  return { analysesCyber, ticCritiques, ticCloud, processusCritiques, traitementsRgpd, doraActif: cfg.reglementaireActive, continuite: synthetiserContinuite360(processusContinuite, testsRealises, new Date()) }
 }
 
-/** Peuple une analyse projet 360 : réponses pré-remplies (avec sources) + risques proposés. */
-export async function populateProjet360(analyseId: string, orgId: string, t: Translations, locale: Locale = 'fr') {
+/**
+ * Peuple une analyse projet 360 : réponses pré-remplies (avec sources) + risques proposés.
+ * `db` : client de la transaction qui a créé l'analyse (création MCP atomique) ; par défaut le client global.
+ */
+export async function populateProjet360(analyseId: string, orgId: string, t: Translations, locale: Locale = 'fr', db: Prisma.TransactionClient = prisma) {
   const [faits, cfg, analyse, scale] = await Promise.all([
     collectFaits360(orgId),
     getOrgConfig(orgId),
-    prisma.analyse.findUnique({ where: { id: analyseId }, select: { qualification: true, patternsArchi: true, risques: { select: { nom: true, qualificationRuleId: true } } } }),
+    db.analyse.findUnique({ where: { id: analyseId }, select: { qualification: true, patternsArchi: true, risques: { select: { nom: true, qualificationRuleId: true } } } }),
     getEffectiveScaleConfig(orgId),
   ])
   if (!analyse) return { answers: 0, risks: 0 }
   const { answers, sources } = defaultAnswers360({ ...faits, patterns: patternsOf(analyse) })
   const base = analyse.qualification && typeof analyse.qualification === 'object' && !Array.isArray(analyse.qualification) ? analyse.qualification as Record<string, unknown> : {}
-  await prisma.analyse.update({ where: { id: analyseId }, data: { qualification: { ...base, ...answers, 'p360._sources': sources } } })
+  await db.analyse.update({ where: { id: analyseId }, data: { qualification: { ...base, ...answers, 'p360._sources': sources } } })
 
   const catalog = {
     ...((t as { qualification?: { riskCatalog?: Record<string, { title: string; description?: string }> } }).qualification?.riskCatalog ?? {}),
@@ -62,7 +69,7 @@ export async function populateProjet360(analyseId: string, orgId: string, t: Tra
     existingRuleIds: [...existingRuleIds, ...reglesEquivalentesSocle([...existingRuleIds, ...socle.map(s => s.ruleId)])],
     existingTitles: [...analyse.risques.map(r => r.nom), ...socle.map(s => s.nom)],
   })
-  const socleCount = socle.length === 0 ? 0 : (await prisma.risque.createMany({
+  const socleCount = socle.length === 0 ? 0 : (await db.risque.createMany({
     skipDuplicates: true,
     data: socle.map(s => {
       const r = sanitizeDirectRisque({ nom: s.nom, gravite: s.gravite, vraisemblance: s.vraisemblance, strategie: 'REDUIRE' }, scale.nbNiveaux)
@@ -75,19 +82,19 @@ export async function populateProjet360(analyseId: string, orgId: string, t: Tra
   // démarche à mener avec l'expert compétent.
   const outilles = socle.filter(s => s.plan || s.mesure)
   if (socleCount && outilles.length) {
-    const crees = await prisma.risque.findMany({ where: { analyseId, qualificationRuleId: { in: outilles.map(s => s.ruleId) } }, select: { id: true, nom: true, qualificationRuleId: true } })
+    const crees = await db.risque.findMany({ where: { analyseId, qualificationRuleId: { in: outilles.map(s => s.ruleId) } }, select: { id: true, nom: true, qualificationRuleId: true } })
     const mesures = crees.flatMap(r => {
       const m = outilles.find(s => s.ruleId === r.qualificationRuleId)?.mesure
       return m ? [{ analyseId, risqueId: r.id, nom: m.nom, type: m.type, statut: 'A_FAIRE' as const }] : []
     })
-    if (mesures.length) await prisma.mesure.createMany({ data: mesures })
+    if (mesures.length) await db.mesure.createMany({ data: mesures })
     for (const r of crees) {
       const p = outilles.find(s => s.ruleId === r.qualificationRuleId)?.plan
-      if (p) await createAnalyseRiskPlanAction(prisma, { organizationId: orgId, analyseId, risqueId: r.id, riskLabel: r.nom, titre: p.titre, description: p.description, statut: 'A_FAIRE', priorite: 'MAJEUR' })
+      if (p) await createAnalyseRiskPlanAction(db, { organizationId: orgId, analyseId, risqueId: r.id, riskLabel: r.nom, titre: p.titre, description: p.description, statut: 'A_FAIRE', priorite: 'MAJEUR' })
     }
   }
   if (plan.length === 0) return { answers: Object.keys(answers).length, risks: socleCount }
-  const res = await prisma.risque.createMany({
+  const res = await db.risque.createMany({
     skipDuplicates: true,
     data: plan.map(p => {
       const r = sanitizeDirectRisque({ nom: p.title, description: p.description, gravite: p.gravity, vraisemblance: p.likelihood, strategie: p.strategy }, scale.nbNiveaux)

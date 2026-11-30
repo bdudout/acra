@@ -26,3 +26,10 @@ describe('Pagination', () => {
     expect(screen.getByText('0 à 0 sur 0')).toBeTruthy()
   })
 })
+
+describe('Pagination — sélecteur (UX-17)', () => {
+  it('le sélecteur de taille porte la classe input du design system', () => {
+    render(<Pagination pagination={{ page: 1, pages: 3, total: 120, taille: 50 }} onPage={vi.fn()} onTaille={vi.fn()} />)
+    expect(screen.getByRole('combobox')).toHaveClass('input')
+  })
+})

@@ -18,10 +18,11 @@ import {
 } from '@/lib/cartographie'
 import { buildRiskMatrixModel, type ScaleConfig } from '@/lib/risk-scale'
 import { readableTextColor } from '@/lib/contrast-color'
-import { applyFilters, distinctEntites, filtersToQuery, type RiskFilters } from '@/lib/risk-filters'
+import { applyFilters, distinctEntites, filtersToQuery } from '@/lib/risk-filters'
 import { useReferentielEntites } from '@/lib/use-referentiel-entites'
 import { synthetiserAppetit, type AppetitConfig } from '@/lib/appetit'
 import { publicationFailureMessage } from '@/lib/risk-publication'
+import { useFiltresUrl } from '@/lib/use-filtres-url'
 import RiskFiltersBar from '@/components/RiskFiltersBar'
 
 /** Ajoute un canal alpha (hex 2 caractères) à une couleur hex #rrggbb. */
@@ -37,6 +38,8 @@ type FilterableCartoRisk = CartoRisk & {
   statut: string
   niveauInherent: number | null
   niveauResiduel: number | null
+  familleRisqueTic?: string | null
+  provenance?: string | null
 }
 
 const BUCKET_BG: Record<NiveauBucket, string> = {
@@ -44,6 +47,12 @@ const BUCKET_BG: Record<NiveauBucket, string> = {
   moyen: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
   eleve: 'bg-red-100 text-red-800 dark:bg-red-500/20 dark:text-red-300',
 }
+/** Message de fin de publication : créés / mis à jour, et demandes de double validation transmises (réponse de /api/risk-items/publish). */
+export function messagePublication(c: { publishOk: string; publishValidations: string }, data: { crees?: number; maj?: number; demandesValidation?: number }): string {
+  const base = c.publishOk.replace('{crees}', String(data.crees ?? 0)).replace('{maj}', String(data.maj ?? 0))
+  return data.demandesValidation && data.demandesValidation > 0 ? `${base} ${c.publishValidations.replace('{n}', String(data.demandesValidation))}` : base
+}
+
 export default function Cartographie({ canPublish, scaleConfig }: { canPublish: boolean; scaleConfig?: Partial<ScaleConfig> | null }) {
   const { t, locale } = useTranslation()
   const c = t.cartographie
@@ -60,9 +69,11 @@ export default function Cartographie({ canPublish, scaleConfig }: { canPublish: 
   const [procs, setProcs] = useState<{ id: string; nom: string }[]>([])
   const [analyses, setAnalyses] = useState<PublishAnalyse[]>([])
   const [loading, setLoading] = useState(true)
-  const [mode, setMode] = useState<CartoMode>('residual')
   const [dimension, setDimension] = useState<CartoDimension>('taxonomie')
-  const [filters, setFilters] = useState<RiskFilters>({ mode: 'residual' })
+  // Filtres (et mode inhérent/résiduel) portés par l'URL : lien partageable, retour arrière.
+  const [filters, setFilters] = useFiltresUrl()
+  const mode: CartoMode = filters.mode === 'inherent' ? 'inherent' : 'residual'
+  const setMode = (m: CartoMode) => setFilters({ ...filters, mode: m })
   const [publishing, setPublishing] = useState<string | null>(null)
   const [flash, setFlash] = useState<string | null>(null)
   // Appétit au risque (gouvernance) : seuil global + surcharges par catégorie.
@@ -150,7 +161,7 @@ export default function Cartographie({ canPublish, scaleConfig }: { canPublish: 
     const res = await fetch('/api/risk-items/publish', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ analyseId: id }) })
     const data = await res.json().catch(() => ({}))
     setPublishing(null)
-    if (res.ok) { setFlash(c.publishOk.replace('{crees}', String(data.crees)).replace('{maj}', String(data.maj))); reload() }
+    if (res.ok) { setFlash(messagePublication(c, data)); reload() }
     else setFlash(publicationFailureMessage(res.status, data.error, { general: c.publishErr, duplicate: c.publishConflict }))
   }
 

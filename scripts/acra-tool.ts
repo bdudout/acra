@@ -12,7 +12,7 @@ async function main() {
   const tool = tools.find(t => t.name === name && SANS_BASE.has(t.name))
   if (!tool) { console.error(`Outil inconnu ou nécessitant une organisation : ${name}`); process.exit(2) }
   const args = raw ? JSON.parse(raw) : {}
-  const res = await tool.handler(args, { organizationId: 'bench', keyId: 'bench' })
+  const res = await tool.handler(args, { organizationId: 'bench', keyId: 'bench', acteur: { userId: 'bench', role: 'LECTEUR' } })
   console.log(res.content.map(c => c.text).join('\n'))
   if (res.isError) process.exit(1)
 }

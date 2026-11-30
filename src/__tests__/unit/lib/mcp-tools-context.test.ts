@@ -7,9 +7,10 @@ const groupBy = vi.fn()
 const findMany = vi.fn()
 const count = vi.fn()
 const planGroupBy = vi.fn()
+const analyseIds = vi.fn(async (..._a: unknown[]) => [{ id: 'a-visible' }])
 vi.mock('@/lib/prisma', () => ({
   prisma: {
-    analyse: { groupBy: (...a: unknown[]) => groupBy(...a), count: (...a: unknown[]) => count(...a) },
+    analyse: { groupBy: (...a: unknown[]) => groupBy(...a), count: (...a: unknown[]) => count(...a), findMany: (...a: unknown[]) => analyseIds(...a) },
     risque: { findMany: (...a: unknown[]) => findMany(...a) },
     planAction: { groupBy: (...a: unknown[]) => planGroupBy(...a) },
   },
@@ -17,7 +18,7 @@ vi.mock('@/lib/prisma', () => ({
 
 import { readTaxonomieTool, readSectorExamplesTool, readRiskPostureTool } from '@/lib/mcp/tools-context.server'
 
-const ctx = { organizationId: 'orgA', keyId: 'k1' }
+const ctx = { organizationId: 'orgA', keyId: 'k1', acteur: { userId: 'u1', role: 'ADMIN' as const } }
 const parse = (r: { content: { text: string }[] }) => JSON.parse(r.content[0].text)
 
 describe('read_taxonomie', () => {
@@ -96,7 +97,7 @@ describe('read_risk_posture', () => {
 
     // Toutes les requêtes filtrent sur organizationId = orgA.
     expect(groupBy.mock.calls[0][0].where).toMatchObject({ organizationId: 'orgA', deletedAt: null })
-    expect(findMany.mock.calls[0][0].where).toEqual({ analyse: { organizationId: 'orgA', deletedAt: null } })
+    expect(findMany.mock.calls[0][0].where).toMatchObject({ analyse: { organizationId: 'orgA', deletedAt: null } })
     expect(planGroupBy.mock.calls[0][0].where).toEqual({ organizationId: 'orgA' })
 
     expect(out.analyses).toEqual({
@@ -108,6 +109,22 @@ describe('read_risk_posture', () => {
     expect(out.risques.parNiveauInitial).toEqual({ faible: 1, modere: 0, eleve: 1, critique: 1 })
     expect(out.risques.parNiveauResiduel).toEqual({ faible: 1, modere: 2, eleve: 0, critique: 0 })
     expect(out.plansAction).toEqual({ total: 5, parStatut: { A_FAIRE: 5 } })
+  })
+
+  it('analyses et risques limités aux analyses visibles du créateur de la clé (MCP-1)', async () => {
+    groupBy.mockResolvedValue([]); findMany.mockResolvedValue([]); planGroupBy.mockResolvedValue([]); count.mockResolvedValue(0)
+    await readRiskPostureTool.handler({}, { ...ctx, acteur: { userId: 'u9', role: 'ANALYSTE' as const } })
+    const vis = expect.arrayContaining([{ userId: 'u9' }])
+    expect(groupBy.mock.calls[0][0].where.AND[0].OR).toEqual(vis)
+    expect(groupBy.mock.calls[1][0].where.AND[0].OR).toEqual(vis)
+    expect(count.mock.calls[0][0].where.AND[0].OR).toEqual(vis)
+    expect(findMany.mock.calls[0][0].where.analyse.AND[0].OR).toEqual(vis)
+    // Plans d'action : ceux rattachés à une analyse non visible sont exclus (liens ANALYSE et RISQUE_ANALYSE).
+    expect(analyseIds.mock.calls[0][0]).toMatchObject({ where: { organizationId: 'orgA' }, select: { id: true } })
+    expect(planGroupBy.mock.calls[0][0].where).toEqual({
+      organizationId: 'orgA',
+      NOT: { liens: { some: { OR: [{ type: 'ANALYSE', targetId: { notIn: ['a-visible'] } }, { type: 'RISQUE_ANALYSE', ref: { notIn: ['a-visible'] } }] } } },
+    })
   })
 })
 

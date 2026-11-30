@@ -4,8 +4,10 @@
 
 import { prisma } from '@/lib/prisma'
 import { lookupApiKey } from '@/lib/api-key-lookup.server'
-import { parseAuthorizationHeader, apiKeyUtilisable, hasScope, type ApiScope } from '@/lib/api-key'
+import { parseAuthorizationHeader, apiKeyUtilisable, hasScope, scopesIncompatibles, type ApiScope } from '@/lib/api-key'
 import { isApiEnabled } from '@/lib/interfaces-config.server'
+import { acteurDeCle, createurActif } from '@/lib/api-key-acteur.server'
+import { isAdminRole } from '@/lib/permissions'
 
 /** Résultat d'authentification d'une clé d'API : succès (org + scopes + keyId) ou échec (status + message). */
 export type ApiAuth =
@@ -34,6 +36,17 @@ export async function authenticateApiRequest(req: Request, needed: ApiScope = 'r
 
   const scopes = Array.isArray(key.scopes) ? (key.scopes as string[]) : ['read']
   if (!hasScope(scopes, needed)) return { ok: false, status: 403, error: 'insufficient_scope' }
+  // Une clé portant `mcp` n'écrit jamais directement (clé héritée mcp + write/provision) : un agent passe par des
+  // propositions validées par un humain (docs/mcp-cadrage.md §3.2, MCP-2).
+  if (needed !== 'read' && scopesIncompatibles(scopes)) return { ok: false, status: 403, error: 'scopes_incompatibles' }
+  // Écriture : la clé agit pour son créateur, qui doit être actif ET administrateur effectif de l'organisation de la
+  // clé (comme pour créer la clé). Provisioning SCIM : créateur actif. Lecture : inchangée.
+  if (needed === 'write') {
+    const acteur = await acteurDeCle(key.createdBy, key.organizationId)
+    if (!acteur || !isAdminRole(acteur.role)) return { ok: false, status: 403, error: 'api_key_owner_unauthorized' }
+  } else if (needed === 'provision' && !(await createurActif(key.createdBy))) {
+    return { ok: false, status: 403, error: 'api_key_owner_unauthorized' }
+  }
 
   // Trace d'utilisation (best-effort, hors chemin critique).
   prisma.apiKey.update({ where: { id: key.id }, data: { lastUsedAt: new Date() } }).catch(() => {})
