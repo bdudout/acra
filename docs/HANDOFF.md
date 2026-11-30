@@ -6,6 +6,23 @@ vérifié l'est avec la commande et son résultat.
 
 ---
 
+## 2026-11-30 (121) — Claude (cloud) : installeur Windows pour testeurs (v1.0.5)
+
+- `fd4f72cf` : `scripts/windows/Installer-ACRA.bat` (PowerShell 5.1 embarqué, un double-clic) + guide
+  `docs/installation-windows-testeur.md` ; `.gitattributes` : `*.bat -text` (CRLF conservés au téléchargement brut).
+  Image de la release v1.0.5 par empreinte (`release.json`), publique sur GHCR (vérifié : manifeste lisible sans
+  authentification, linux/amd64 seulement). Compose minimal db + migrator + app, 127.0.0.1:3000, secrets aléatoires,
+  compte SUPER_ADMIN `admin@acra.test` via create-admin.mjs. **Non exécuté sur Windows** (pas de pwsh ni de Docker
+  dans la session) ; seul le YAML généré a été validé. À mettre à jour à chaque release (`$Version`, `$Image`).
+- Brouillon Gmail préparé (sans destinataire) : tutoriel testeur + notes internes (clé USB : faisable en version
+  portable Node + PostgreSQL ZIP, 2-3 jours, pas avec Docker ; manques du README pour Windows).
+- Manques du README relevés (non corrigés) : Windows réduit à une note ; commandes bash seulement (make, setup.sh) ;
+  RAM annoncée irréaliste (512 Mo) ; pas de démarrage local sur l'image publiée (release overlay lié au mode démo
+  HTTPS) ; port 5432 publié sur toutes les interfaces ; `db seed` / `db:seed:demo` reposent sur tsx absent de
+  l'image de production (déduit de la lecture, non exécuté).
+
+---
+
 ## 2026-11-28 (120) — Claude (cloud) : arrêt de fin de journée — reste à faire
 
 Arrêt demandé par l'utilisateur. Deux lots étaient EN COURS, non terminés, NON relus : sauvegardés en correctifs dans
