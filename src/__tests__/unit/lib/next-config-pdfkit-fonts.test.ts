@@ -13,4 +13,9 @@ describe('next.config — traçage des polices pdfkit (#302)', () => {
     const motifs = Object.values(inc ?? {}).flat()
     expect(motifs.some((m) => m.includes('node_modules/pdfkit/js/standard-fonts'))).toBe(true)
   })
+
+  it("garde exceljs/unzipper hors du bundle webpack (unzipper 0.12 importe @aws-sdk/client-s3, optionnel)", () => {
+    const cfg = require('../../../../next.config.js')
+    expect(cfg.serverExternalPackages).toEqual(expect.arrayContaining(['exceljs', 'unzipper']))
+  })
 })
