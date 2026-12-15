@@ -11,6 +11,7 @@ import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useTranslation } from '@/lib/i18n/context'
+import { useModalA11y } from '@/lib/use-modal-a11y'
 import { apiErrorMessage } from '@/lib/api-error'
 import { formatDate } from '@/lib/format'
 import AutocompleteInput from '@/components/AutocompleteInput'
@@ -67,6 +68,8 @@ export default function DerogationsRegistre({ locale, canCreate = false, dureeDe
   const liste = useListePaginee<RegistrePage>('/api/derogations', DEFAUTS_LISTE)
   const filtre: FiltreRegistre = lireFiltreRegistre(liste.param('filtre'))
   const [creating, setCreating] = useState(false)
+  // Boîte de création : focus piégé, Échap = fermer (comme « × » et le voile), focus rendu au bouton (audit UX B2).
+  const { dialogProps: creationDialogProps } = useModalA11y({ onClose: () => setCreating(false), active: creating && canCreate })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // Vue détail / actions de workflow.
@@ -214,7 +217,7 @@ export default function DerogationsRegistre({ locale, canCreate = false, dureeDe
 
       {/* Création d'une dérogation autonome (niveau organisation) — MODALE, ne pousse plus le tableau. */}
       {creating && canCreate && (
-        <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/40 p-4 sm:p-8" role="dialog" aria-modal="true" onClick={() => setCreating(false)}>
+        <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/40 p-4 sm:p-8" {...creationDialogProps} aria-label={d.newBtn} onClick={() => setCreating(false)}>
           <div className="card p-5 space-y-2 w-full max-w-2xl mt-8" onClick={e => e.stopPropagation()}>
             <div className="flex items-start justify-between gap-3">
               <h2 className="font-semibold text-gray-800 dark:text-gray-100">{d.newBtn}</h2>

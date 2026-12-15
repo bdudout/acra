@@ -31,3 +31,14 @@ describe('ReassignAnalysesDialog (T2)', () => {
     expect(onCancel).toHaveBeenCalled()
   })
 })
+
+describe('ReassignAnalysesDialog — piège à focus (audit UX B2)', () => {
+  it('Tab et Maj+Tab restent dans la boîte', async () => {
+    const user = userEvent.setup()
+    render(<><button>Derrière</button><ReassignAnalysesDialog candidates={[{ id: 'u2', label: 'Bob' }]} labels={labels} onConfirm={vi.fn()} onCancel={vi.fn()} /></>)
+    const dialogue = screen.getByRole('dialog')
+    for (let k = 0; k < 4; k++) { await user.tab(); expect(dialogue).toContainElement(document.activeElement as HTMLElement) }
+    await user.tab({ shift: true }); await user.tab({ shift: true })
+    expect(dialogue).toContainElement(document.activeElement as HTMLElement)
+  })
+})

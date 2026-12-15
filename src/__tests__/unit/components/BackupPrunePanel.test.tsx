@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import BackupPrunePanel from '@/components/BackupPrunePanel'
+import userEvent from '@testing-library/user-event'
 import { DEFAULT_BACKUP_POLICY } from '@/lib/backup-policy'
 
 vi.mock('@/lib/i18n/context', async () => {
@@ -71,5 +72,22 @@ describe('BackupPrunePanel', () => {
     render(<BackupPrunePanel {...base} />)
     fireEvent.click(screen.getByRole('button', { name: 'Libérer de l’espace' }))
     await screen.findByText(/mise à jour est en cours/)
+  })
+})
+
+describe('BackupPrunePanel — clavier (audit UX B2)', () => {
+  it('panneau non modal : focus dedans à l’ouverture ; Échap le ferme et rend le focus au bouton', async () => {
+    const user = userEvent.setup()
+    fetchMock.mockResolvedValue(ok(preview))
+    render(<BackupPrunePanel {...base} />)
+    const bouton = screen.getByRole('button', { name: 'Libérer de l’espace' })
+    await user.click(bouton)
+    await screen.findByText(/2 point\(s\) supprimé\(s\)/)
+    const panneau = screen.getByRole('dialog', { name: 'Libérer de l’espace' })
+    expect(panneau).not.toHaveAttribute('aria-modal')
+    expect(panneau).toContainElement(document.activeElement as HTMLElement)
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(bouton).toHaveFocus()
   })
 })

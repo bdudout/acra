@@ -7,6 +7,7 @@
 // Modal par défaut ; `inline` pour l'intégrer dans une page (atelier 5 EBIOS RM).
 
 import { useState } from 'react'
+import { useModalA11y } from '@/lib/use-modal-a11y'
 import { Lock } from 'lucide-react'
 import type { QualificationRiskRule } from '@/lib/qualification'
 
@@ -28,6 +29,8 @@ export default function QualificationRiskProposal({ risks, labels, strategies, o
   onConfirm: (ids: string[]) => void; onCancel?: () => void; inline?: boolean; busy?: boolean; error?: string | null
 }) {
   const [selected, setSelected] = useState(() => new Set(risks.filter(risk => risk.preselected !== false).map(risk => risk.id)))
+  // Version boîte : focus piégé ; Échap = Annuler, sauf pendant l'envoi (bouton Annuler désactivé) (audit UX B2).
+  const { dialogProps } = useModalA11y({ onClose: () => { if (!busy) onCancel?.() }, active: !inline })
   function toggle(risk: ProposedRisk) {
     if (risk.mandatory) return
     setSelected(previous => { const next = new Set(previous); if (next.has(risk.id)) next.delete(risk.id); else next.add(risk.id); return next })
@@ -71,5 +74,5 @@ export default function QualificationRiskProposal({ risks, labels, strategies, o
     </section>
   )
   if (inline) return body
-  return <div role="dialog" aria-modal="true" aria-label={labels.title} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">{body}</div>
+  return <div {...dialogProps} aria-label={labels.title} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">{body}</div>
 }

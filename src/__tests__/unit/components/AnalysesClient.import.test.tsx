@@ -8,6 +8,7 @@ vi.mock('@/lib/i18n/context', async () => {
 const routeur = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }))
 vi.mock('next/navigation', () => ({ useRouter: () => routeur, useSearchParams: () => new URLSearchParams(), usePathname: () => '/analyses' }))
 import AnalysesClient from '@/components/AnalysesClient'
+import userEvent from '@testing-library/user-event'
 
 // jsdom n'implémente pas Blob.text()
 if (typeof Blob.prototype.text !== 'function') Blob.prototype.text = function (this: Blob) { return new Promise<string>(res => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.readAsText(this) }) }
@@ -76,5 +77,20 @@ describe('AnalysesClient — fichier de saisie d’atelier (#298)', () => {
     await waitFor(() => expect(routeur.push).toHaveBeenCalledWith('/analyses/an7/atelier/1'))
     expect(JSON.parse(localStorage.getItem('acra:brouillon-atelier:an7:1')!)).toEqual(saisie)
     expect(appelsHorsListe()).toHaveLength(0)
+  })
+})
+
+describe('AnalysesClient — boîte « saisie à réimporter » au clavier (audit UX B2)', () => {
+  it('boîte modale : focus dedans, Tab y reste, Échap = Annuler', async () => {
+    const user = userEvent.setup()
+    fetchMock.mockResolvedValue(LISTE)
+    render(<AnalysesClient />)
+    pick('Importer une analyse', file(JSON.stringify({ data: { valeursMetier: [] }, revision: 1, date: '2026-11-26T10:00:00.000Z' }), 'acra-atelier-1-saisie-non-enregistree.json'))
+    const dialogue = await screen.findByRole('dialog')
+    expect(dialogue).toHaveAttribute('aria-modal', 'true')
+    await waitFor(() => expect(dialogue).toContainElement(document.activeElement as HTMLElement))
+    for (let k = 0; k < 5; k++) { await user.tab(); expect(dialogue).toContainElement(document.activeElement as HTMLElement) }
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })

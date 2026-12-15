@@ -8,6 +8,7 @@ import Link from 'next/link'
 import { ATELIERS_META } from '@/lib/ebios-data'
 import { getRiskTier } from '@/lib/risk-scale'
 import { useTranslation } from '@/lib/i18n/context'
+import { useModalA11y } from '@/lib/use-modal-a11y'
 import { formatDate } from '@/lib/format'
 import { AlertCircle, AlertTriangle, ArrowDown, Calendar, CheckCircle2, Circle, ClipboardList, Clock, Download, FileJson, FileSpreadsheet, FileText, FolderOpen, Landmark, Link2, Pencil, Presentation, Search, Settings, ShieldCheck, Sparkles, Trash2, Trophy, Upload, VenetianMask } from 'lucide-react'
 import { statutDepuisParam, type FiltreStatutAnalyse } from '@/lib/analyses-liste'
@@ -86,6 +87,8 @@ export default function AnalysesClient({ demo = false, projets360 = false, canCr
   const [excelImportError, setExcelImportError] = useState<{ code: string; details?: ImportErrorDetails } | null>(null)
   // Issue #298 : fichier « saisie non enregistrée » d'un atelier → rouvert DANS l'atelier (bandeau de récupération).
   const [saisie, setSaisie] = useState<{ atelier: number | null; brouillon: BrouillonAtelier; analyseId: string } | null>(null)
+  // Boîte « saisie à réimporter » : focus piégé, Échap = Annuler, focus rendu au déclencheur (audit UX B2).
+  const { dialogProps: saisieDialogProps } = useModalA11y({ onClose: () => setSaisie(null), active: !!saisie })
   const [excelImportSummary, setExcelImportSummary] = useState<{ selection: { mappings: Record<string, Record<string, string | undefined>>; sheetTypes: Record<string, HistoricSheetType>; transforms: Record<string, Record<string, { mode?: 'LINES' | 'SEMICOLON' | 'PIPE'; carryForward?: boolean } | undefined>>; statusMappings: Record<string, Record<string, string>>; scoreMappings: Record<string, Record<string, Record<string, string>>>; organizationId?: string }; result: { warnings?: string[]; ateliers?: Record<string, number>; imported: number; results: Array<{ nom?: string; created?: { risks?: number; vulnerabilities?: number; measures?: number; actions?: number } }>; decisions: HistoricImportDecision[] } } | null>(null)
 
   // Site de démo : charge un exemple complet dans l'organisation du testeur.
@@ -489,7 +492,7 @@ export default function AnalysesClient({ demo = false, projets360 = false, canCr
 
       {saisie && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div role="dialog" aria-modal="true" aria-labelledby="reimport-saisie-titre" className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl dark:bg-gray-900">
+          <div {...saisieDialogProps} aria-labelledby="reimport-saisie-titre" className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl dark:bg-gray-900">
             <h2 id="reimport-saisie-titre" className="text-base font-semibold text-gray-900 dark:text-gray-100">{t.brouillonAtelier.reimportTitre}</h2>
             {saisie.atelier ? (
               <>

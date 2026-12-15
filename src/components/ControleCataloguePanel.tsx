@@ -7,6 +7,7 @@
 
 import { useState } from 'react'
 import { useTranslation } from '@/lib/i18n/context'
+import { useModalA11y } from '@/lib/use-modal-a11y'
 
 type Template = {
   key: string; origin: 'REFERENTIEL' | 'CATALOGUE'; title: string; description?: string; periodicite: string
@@ -31,6 +32,8 @@ export default function ControleCataloguePanel({ onImported }: { onImported: () 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [report, setReport] = useState<number | null>(null)
+  // Panneau en ligne (sans voile) : non modal ; focus à l'ouverture, Échap = « Fermer », focus rendu au bouton (audit UX B2).
+  const { dialogProps } = useModalA11y<HTMLElement>({ onClose: () => setOpen(false), active: open, modal: false })
 
   async function load() {
     setBusy(true); setError(null)
@@ -80,7 +83,7 @@ export default function ControleCataloguePanel({ onImported }: { onImported: () 
 
   return <div>
     <button type="button" className="btn-secondary text-sm" onClick={() => { setOpen(o => !o); setReport(null); if (!data) void load() }}>{c.open}</button>
-    {open && <section role="dialog" aria-label={c.title} className="card mt-3 mb-5 p-4 space-y-3 border border-gray-200 dark:border-gray-700">
+    {open && <section {...dialogProps} aria-label={c.title} className="card mt-3 mb-5 p-4 space-y-3 border border-gray-200 dark:border-gray-700">
       <div className="flex items-start justify-between gap-3">
         <div><h2 className="font-semibold text-gray-900 dark:text-gray-100">{c.title}</h2><p className="text-sm text-gray-600 dark:text-gray-300">{c.hint}</p></div>
         <button type="button" className="btn-secondary text-sm" onClick={() => setOpen(false)}>{c.close}</button>

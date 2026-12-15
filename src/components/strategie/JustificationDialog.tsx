@@ -3,9 +3,10 @@
 // ─── Stratégie : boîte de saisie de la justification (lot S1b) ───────────────
 // Après validation, toute évolution (cadre non figé, rattachement, retrait) exige une justification : la boîte
 // s'ouvre avant l'envoi, le focus va sur le champ, la confirmation reste impossible tant qu'il est vide, Échap annule.
-import { useEffect, useId, useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { useTranslation } from '@/lib/i18n/context'
 import { JUSTIFICATION_MAX } from '@/lib/strategie'
+import { useModalA11y } from '@/lib/use-modal-a11y'
 
 export default function JustificationDialog({ onConfirm, onCancel }: { onConfirm: (justification: string) => void; onCancel: () => void }) {
   const { t } = useTranslation()
@@ -17,31 +18,12 @@ export default function JustificationDialog({ onConfirm, onCancel }: { onConfirm
   const champId = useId()
   const valeur = texte.trim()
 
-  // Focus sur le champ à l'ouverture ; rendu au déclencheur à la fermeture.
-  useEffect(() => {
-    const declencheur = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    champRef.current?.focus()
-    return () => { if (declencheur?.isConnected) declencheur.focus() }
-  }, [])
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onCancel() }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [onCancel])
-
-  // Piège à focus : Tab circule entre les éléments actifs de la boîte.
-  function onKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
-    if (e.key !== 'Tab') return
-    const el = [...e.currentTarget.querySelectorAll<HTMLElement>('textarea, button:not([disabled])')]
-    if (!el.length) return
-    const premier = el[0], dernier = el[el.length - 1]
-    if (e.shiftKey && document.activeElement === premier) { e.preventDefault(); dernier.focus() }
-    else if (!e.shiftKey && document.activeElement === dernier) { e.preventDefault(); premier.focus() }
-  }
+  // Focus sur le champ à l'ouverture, piège à focus, Échap annule, focus rendu au déclencheur (hook partagé).
+  const { dialogProps } = useModalA11y({ onClose: onCancel, initialFocus: champRef })
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={onCancel}>
-      <div role="dialog" aria-modal="true" aria-labelledby={titreId} aria-describedby={aideId} onKeyDown={onKeyDown}
+      <div {...dialogProps} aria-labelledby={titreId} aria-describedby={aideId}
         onClick={e => e.stopPropagation()}
         className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl max-w-md w-full mx-4 p-6 space-y-3">
         <h3 id={titreId} className="font-semibold text-gray-900 dark:text-gray-100">{j.titre}</h3>

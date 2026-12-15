@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Trash2 } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n/context'
+import { useModalA11y } from '@/lib/use-modal-a11y'
 import { formatBytes, type BackupPolicy } from '@/lib/backup-policy'
 
 interface Row { id: string; reason: string; createdAt: string; version: string; sizeBytes: number }
@@ -28,6 +29,8 @@ export default function BackupPrunePanel({ policy, agentAvailable, onChanged }: 
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // Panneau en ligne (sans voile) : non modal ; focus à l'ouverture, Échap le ferme, focus rendu au bouton (audit UX B2).
+  const { dialogProps } = useModalA11y<HTMLDivElement>({ onClose: () => setOpen(false), active: open, modal: false })
 
   const params = { keepScheduled, keepPreUpdate, keepManual, includeManual }
   const errText = (code: unknown, status: number) => (p.errors as Record<string, string>)[String(code)] ?? fill(p.errors.generic, { error: String(code ?? status) })
@@ -72,7 +75,7 @@ export default function BackupPrunePanel({ policy, agentAvailable, onChanged }: 
         {message && <span className="text-sm text-ebios-700">{message}</span>}
       </div>
       {open && (
-        <div role="dialog" aria-label={p.open} className="space-y-3 rounded-md border border-gray-200 p-3">
+        <div {...dialogProps} aria-label={p.open} className="space-y-3 rounded-md border border-gray-200 p-3">
           <p className="text-xs text-gray-500">{p.intro}</p>
           <div className="flex flex-wrap gap-4">
             {num(p.keepScheduled, keepScheduled, setKeepScheduled)}

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import HistoricImportSummaryDialog from '@/components/HistoricImportSummaryDialog'
+import userEvent from '@testing-library/user-event'
 
 const labels = {
   title: 'Bilan de l’import',
@@ -40,5 +41,19 @@ describe('HistoricImportSummaryDialog', () => {
     expect(fetchMock.mock.calls[1][1].body).toContain('"organizationId":"org-1"')
     expect(await screen.findByText('Mapping enregistré')).toBeInTheDocument()
     vi.unstubAllGlobals()
+  })
+})
+
+describe('HistoricImportSummaryDialog — clavier (audit UX B2)', () => {
+  it('focus dans la boîte, Tab y reste, Échap = Fermer', async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ mappings: [] }) })))
+    const onClose = vi.fn()
+    render(<HistoricImportSummaryDialog labels={labels} onClose={onClose} selection={{ mappings: {}, sheetTypes: {}, transforms: {}, statusMappings: {}, scoreMappings: {}, organizationId: 'org-1' }} result={{ imported: 1, results: [{ nom: 'A', created: { risks: 1, vulnerabilities: 0, measures: 0, actions: 0 } }], decisions: [] }} />)
+    const dialogue = screen.getByRole('dialog', { name: 'Bilan de l’import' })
+    expect(dialogue).toContainElement(document.activeElement as HTMLElement)
+    for (let k = 0; k < 8; k++) { await user.tab(); expect(dialogue).toContainElement(document.activeElement as HTMLElement) }
+    await user.keyboard('{Escape}')
+    expect(onClose).toHaveBeenCalledOnce()
   })
 })

@@ -3,6 +3,7 @@
 import { elementsAssocies, type OptionsAssocies } from '@/lib/suggestions-associees'
 import { useState } from 'react'
 import { useTranslation } from '@/lib/i18n/context'
+import { useModalA11y } from '@/lib/use-modal-a11y'
 import type { SectorCode } from '@/lib/sector-suggestions'
 
 type Item = { key: string; title: string; kind: 'PROCESS' | 'RISK' | 'CONTROL' | 'KRI' | 'AUDIT' | 'RESILIENCE_TEST'; sector: string; status: 'NEW' | 'ALREADY_IMPORTED'; processKey?: string; parentKey?: string; references?: string[]; riskKeys?: string[] }
@@ -30,6 +31,8 @@ export default function SectorSuggestionsPanel({ canCreateProcesses, onImported,
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [aussi, setAussi] = useState<OptionsAssocies>({})
+  // Panneau en ligne (sans voile) : non modal ; focus à l'ouverture, Échap le ferme, focus rendu au bouton (audit UX B2).
+  const { dialogProps } = useModalA11y<HTMLElement>({ onClose: () => setOpen(false), active: open, modal: false })
 
   async function load(chosen?: Choice) {
     setBusy(true); setError(null)
@@ -102,7 +105,7 @@ export default function SectorSuggestionsPanel({ canCreateProcesses, onImported,
 
   return <div className="mb-5">
     <button type="button" className="btn-secondary text-sm" onClick={() => { setOpen(true); setReport(null); void load() }}>{s.title}</button>
-    {open && <section role="dialog" aria-label={s.title} className="card mt-3 p-4 space-y-4 border border-gray-200 dark:border-gray-700">
+    {open && <section {...dialogProps} aria-label={s.title} className="card mt-3 p-4 space-y-4 border border-gray-200 dark:border-gray-700">
       <div className="flex items-start justify-between gap-3">
         <div><h2 className="font-semibold text-gray-900 dark:text-gray-100">{s.title}</h2><p className="text-sm text-gray-600 dark:text-gray-300">{associer ? s.risksOnlyHint : s.hint}</p></div>
         <button type="button" className="btn-secondary text-sm" onClick={() => setOpen(false)}>{s.close}</button>

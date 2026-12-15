@@ -7,6 +7,7 @@
 import { useState } from 'react'
 import { AlertTriangle, CheckCircle2, History } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n/context'
+import { useModalA11y } from '@/lib/use-modal-a11y'
 import type { UpdateStatus } from '@/lib/update-request'
 import type { SnapshotEntry } from '@/lib/snapshot'
 import type { RunSummary } from '@/lib/update-request.server'
@@ -36,6 +37,8 @@ export default function UpdateRestorePanel({ status, run, snapshots, impacts, re
   const codes = v.updateCodes as Record<string, string>
   const [target, setTarget] = useState<SnapshotEntry | null>(null)
   const [typed, setTyped] = useState('')
+  // Boîte de restauration : focus piégé, Échap = Annuler, focus rendu au bouton « Revenir à ce point » (audit UX B2).
+  const { dialogProps } = useModalA11y({ onClose: () => { setTarget(null); setTyped('') }, active: !!target })
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
 
@@ -149,7 +152,7 @@ export default function UpdateRestorePanel({ status, run, snapshots, impacts, re
       <OffsiteSection offsite={offsite} maxAgeHours={offsiteMaxAgeHours} />
 
       {target && (
-        <div role="dialog" aria-modal="true" aria-labelledby="restore-dialog-title" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+        <div {...dialogProps} aria-labelledby="restore-dialog-title" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="w-full max-w-md rounded-lg bg-white p-5 shadow-xl">
             <h3 id="restore-dialog-title" className="text-base font-semibold text-gray-900">{v.restore.dialogTitle}</h3>
             <p className="mt-2 text-sm text-gray-700">{fill(v.restore.dialogIntro, { version: target.version, date: date(target.createdAt) })}</p>

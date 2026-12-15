@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import UpdateRestorePanel from '@/components/UpdateRestorePanel'
+import userEvent from '@testing-library/user-event'
 
 vi.mock('@/lib/i18n/context', async () => {
   const { fr } = await import('@/lib/i18n/fr')
@@ -121,5 +122,20 @@ describe('UpdateRestorePanel', () => {
     fireEvent.change(screen.getByLabelText(/Saisissez le numéro de version/), { target: { value: '1.0.4' } })
     fireEvent.click(screen.getByRole('button', { name: 'Restaurer ce point' }))
     expect(await screen.findByText(/Demande impossible \(agent_unavailable\)/)).toBeTruthy()
+  })
+})
+
+describe('UpdateRestorePanel — boîte de restauration au clavier (audit UX B2)', () => {
+  it('focus dans la boîte, Tab y reste, Échap = Annuler et le focus revient sur « Revenir à ce point »', async () => {
+    const user = userEvent.setup()
+    render(<UpdateRestorePanel {...base} />)
+    const bouton = screen.getByRole('button', { name: 'Revenir à ce point' })
+    await user.click(bouton)
+    const dialogue = screen.getByRole('dialog')
+    expect(dialogue).toContainElement(document.activeElement as HTMLElement)
+    for (let k = 0; k < 4; k++) { await user.tab(); expect(dialogue).toContainElement(document.activeElement as HTMLElement) }
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(bouton).toHaveFocus()
   })
 })

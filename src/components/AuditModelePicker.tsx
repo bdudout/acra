@@ -6,6 +6,7 @@
 
 import { useState } from 'react'
 import { useTranslation } from '@/lib/i18n/context'
+import { useModalA11y } from '@/lib/use-modal-a11y'
 
 type Template = { key: string; origin: 'REFERENTIEL' | 'CATALOGUE'; title: string; points: string[]; referentiel?: { id: string; nom: string }; processKey?: string; riskKeys: string[] }
 type Data = {
@@ -22,6 +23,8 @@ export default function AuditModelePicker({ onApply }: { onApply: (choice: Audit
   const [data, setData] = useState<Data | null>(null)
   const [angle, setAngle] = useState<Angle>('REFERENTIEL')
   const [error, setError] = useState<string | null>(null)
+  // Panneau en ligne (sans voile) : non modal ; focus à l'ouverture, Échap le ferme, focus rendu au bouton (audit UX B2).
+  const { dialogProps } = useModalA11y<HTMLDivElement>({ onClose: () => setOpen(false), active: open, modal: false })
 
   async function load() {
     setError(null)
@@ -47,7 +50,7 @@ export default function AuditModelePicker({ onApply }: { onApply: (choice: Audit
 
   return <div>
     <button type="button" className="btn-secondary text-xs" onClick={() => { setOpen(o => !o); if (!data) void load() }}>{m.open}</button>
-    {open && <div role="dialog" aria-label={m.title} className="mt-2 rounded-lg border border-gray-200 p-3 dark:border-gray-700 space-y-2">
+    {open && <div {...dialogProps} aria-label={m.title} className="mt-2 rounded-lg border border-gray-200 p-3 dark:border-gray-700 space-y-2">
       <p className="text-xs text-gray-600 dark:text-gray-300">{m.hint}</p>
       <div role="tablist" aria-label={m.angleLabel} className="flex flex-wrap gap-2">
         {(['REFERENTIEL', 'PROCESSUS', 'RISQUE'] as Angle[]).map(a => (

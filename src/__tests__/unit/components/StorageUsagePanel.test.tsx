@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import StorageUsagePanel from '@/components/StorageUsagePanel'
+import userEvent from '@testing-library/user-event'
 
 vi.mock('@/lib/i18n/context', async () => {
   const { fr } = await import('@/lib/i18n/fr')
@@ -109,5 +110,22 @@ describe('StorageUsagePanel', () => {
     await screen.findByText('VACUUM terminé : AuditLog.')
     const call = fetchMock.mock.calls.find(c => String(c[0]).endsWith('/vacuum'))!
     expect(JSON.parse(call[1].body)).toEqual({ tables: ['AuditLog'] })
+  })
+})
+
+describe('StorageUsagePanel — panneau de nettoyage au clavier (audit UX B2)', () => {
+  it('panneau non modal : focus dedans à l’ouverture ; Échap le ferme et rend le focus au bouton', async () => {
+    const user = userEvent.setup()
+    load(); render(<StorageUsagePanel />)
+    await screen.findByText('Base de données')
+    fetchMock.mockResolvedValueOnce(ok({ preview: [{ id: 'B1', count: 40, bytes: 8000 }], settings: report().cleanup }))
+    const bouton = screen.getByRole('button', { name: 'Nettoyer le cache (sans impact)' })
+    await user.click(bouton)
+    const panneau = screen.getByRole('dialog', { name: /Nettoyage du cache/ })
+    expect(panneau).not.toHaveAttribute('aria-modal')
+    expect(panneau).toContainElement(document.activeElement as HTMLElement)
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(bouton).toHaveFocus()
   })
 })

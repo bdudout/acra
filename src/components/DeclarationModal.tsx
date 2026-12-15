@@ -12,6 +12,7 @@ import { fieldsOfStage, isMandatoryAt, NIS2_REPONSES, nis2Rubriques, RGPD_FIELDS
 import type { HorlogeRegimeJson } from '@/components/NotificationsPanel'
 import { incidentTypeByKey } from '@/lib/incident-types-catalogue'
 import RegimeInfoBlock from '@/components/RegimeInfoBlock'
+import { useModalA11y } from '@/lib/use-modal-a11y'
 
 export interface DeclarationIncidentView {
   id: string; intitule: string
@@ -50,6 +51,8 @@ export default function DeclarationModal({ incident, available, canQualify, onCl
   const [compl, setCompl] = useState<Record<string, DeclarationValue | ''>>({})
   const [derived, setDerived] = useState<Record<string, DeclarationValue>>({})
   const [add, setAdd] = useState('')
+  // Focus piégé, Échap = même fermeture que « × », focus rendu au déclencheur (audit UX B2).
+  const { dialogProps } = useModalA11y({ onClose })
   const tr = (key?: string, fallback?: string) => (key ? (key.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], t) as string | undefined) : undefined) ?? fallback ?? key ?? ''
   const fmt = (iso: string) => new Date(iso).toLocaleString(locale)
   const stageName = d.stages as Record<string, string>
@@ -100,7 +103,7 @@ export default function DeclarationModal({ incident, available, canQualify, onCl
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
-      <div role="dialog" aria-label={d.title} className="bg-white dark:bg-gray-800 rounded-xl shadow-xl max-w-3xl w-full max-h-[88vh] overflow-y-auto p-5 space-y-4" onClick={e => e.stopPropagation()}>
+      <div {...dialogProps} aria-label={d.title} className="bg-white dark:bg-gray-800 rounded-xl shadow-xl max-w-3xl w-full max-h-[88vh] overflow-y-auto p-5 space-y-4" onClick={e => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3">
           <div><p className="text-sm font-semibold text-gray-800 dark:text-gray-100">{d.title}</p><p className="text-xs text-gray-500 dark:text-gray-400">{incident.intitule}</p></div>
           <button type="button" onClick={onClose} className="text-gray-400 hover:text-gray-600 text-lg leading-none" aria-label={d.close}>×</button>
