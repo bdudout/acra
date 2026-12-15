@@ -73,8 +73,8 @@ export default function StrategieDetail({ id, role }: { id: string; role: UserRo
   const titresElements = useMemo(() => new Map(elements.map(e => [cle(e.source, e.sourceId), e.titre])), [elements])
   const actionsFeuille = useMemo(() => elements.map(e => ({ source: e.source, sourceId: e.sourceId, titre: e.titre, statut: e.statut ?? 'A_FAIRE', echeance: e.echeance ?? null, porteur: e.porteur ?? null })), [elements])
 
-  if (introuvable) return <p role="alert" className="text-sm text-red-600">{s.erreurs.not_found}</p>
-  if (!data) return <p className="text-sm text-gray-400">{u.chargement}</p>
+  if (introuvable) return <p role="alert" className="text-sm text-red-600 dark:text-red-300">{s.erreurs.not_found}</p>
+  if (!data) return <p className="text-sm text-gray-600 dark:text-gray-400">{u.chargement}</p>
   const st = data.strategie
   const mode = modeEditionCadre(st.statut, data.cadreFige)
   const cadreVisible = droits.rediger && mode !== 'lecture'
@@ -306,7 +306,7 @@ export default function StrategieDetail({ id, role }: { id: string; role: UserRo
       {mode === 'justifiee' && <p className="text-sm text-gray-600 dark:text-gray-300">{u.cadreJustifieInfo}</p>}
       {mode === 'lecture' && <p className="text-sm text-gray-600 dark:text-gray-300">{u.archiveeInfo}</p>}
       {erreur && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-red-600 dark:text-red-300">
           {erreur.msg}{erreur.versionId && <> <Link href={`/strategie/${erreur.versionId}`} className="underline">{u.ouvrirVersion}</Link></>}
         </p>
       )}
@@ -431,7 +431,7 @@ export default function StrategieDetail({ id, role }: { id: string; role: UserRo
                             <span>
                               <span className="text-xs text-gray-500 mr-1.5">{(u.sources as Record<string, string>)[r.sourceType] ?? r.sourceType}</span>
                               {el?.lien ? <Link href={el.lien} className="text-ebios-700 dark:text-ebios-300 hover:underline">{titre}</Link> : <span>{titre}</span>}
-                              <span className="text-xs text-gray-400 ml-1.5">{libelleValeur(u.gabaritChamp, u.provenance, (s.provenances as Record<string, string>)[r.provenance] ?? r.provenance)}</span>
+                              <span className="text-xs text-gray-600 dark:text-gray-400 ml-1.5">{libelleValeur(u.gabaritChamp, u.provenance, (s.provenances as Record<string, string>)[r.provenance] ?? r.provenance)}</span>
                             </span>
                             {peutRattacher && (
                               <button type="button" className={btnIcone} aria-label={u.retirer.replace('{titre}', titre)}
@@ -442,7 +442,7 @@ export default function StrategieDetail({ id, role }: { id: string; role: UserRo
                       })}
                     </ul>
                   )}
-                  {peutRattacher && (disponibles.length === 0 ? <p className="text-xs text-gray-400 mt-1">{u.aucuneAction}</p> : (
+                  {peutRattacher && (disponibles.length === 0 ? <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">{u.aucuneAction}</p> : (
                     <div className="mt-2 flex flex-wrap items-end gap-2">
                       <div className="flex-1 min-w-[14rem]">
                         <label htmlFor={selId} className={lbl}>{u.choisirAction}</label>

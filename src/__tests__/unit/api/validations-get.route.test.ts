@@ -32,7 +32,8 @@ vi.mock('@/lib/org-context.server', () => ({
   getAnalyseScope: vi.fn(async () => ({ scope: { visibleOrgIds: ['orgA'], isSuperAdmin: false } })),
   roleSurRessource: vi.fn(async () => 'ANALYSTE'),
 }))
-vi.mock('@/lib/double-validation.server', () => ({ peutTrancher: vi.fn(async () => false) }))
+// Ce test porte sur la visibilité des ANALYSES (demandesVisibles) ; le droit de trancher (SEC-5) a son propre test.
+vi.mock('@/lib/double-validation.server', () => ({ peutTrancher: vi.fn(async () => false), peutTrancherLot: vi.fn(async (ds: unknown[]) => ds.map(() => true)) }))
 
 import { GET } from '@/app/api/validations/route'
 

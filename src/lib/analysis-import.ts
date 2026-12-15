@@ -205,9 +205,19 @@ export async function executeAnalysisImport(input: AnalysisImportRequest, ctx: {
   }
 }
 
-/** Applique uniquement le contenu d'un paquet sur une analyse existante (MCP validé). */
-export async function applyAnalysisImportContent(input: AnalysisImportRequest, ctx: { organizationId: string; userId: string; analyseId: string; avantCommit?: (tx: Prisma.TransactionClient) => Promise<void> }) {
+/**
+ * Applique uniquement le contenu d'un paquet sur une analyse existante (MCP validé).
+ * `opts.avantEcriture` s'exécute en tête de la même transaction (décision de la proposition, gel relu sous verrou) : s'il
+ * lève, rien n'est écrit. `ctx.avantCommit` s'exécute après l'écriture, toujours dans la transaction (tampon MCP :
+ * marquage de la proposition ; une course l'annule entièrement).
+ */
+export async function applyAnalysisImportContent(
+  input: AnalysisImportRequest,
+  ctx: { organizationId: string; userId: string; analyseId: string; avantCommit?: (tx: Prisma.TransactionClient) => Promise<void> },
+  opts: { avantEcriture?: (tx: Prisma.TransactionClient) => Promise<void> } = {},
+) {
   return prisma.$transaction(async tx => {
+    await opts.avantEcriture?.(tx)
     await writeImportContent(tx, input, ctx)
     // Tampon MCP : marquage de la proposition dans la même transaction (une course l'annule entièrement).
     if (ctx.avantCommit) await ctx.avantCommit(tx)

@@ -13,7 +13,7 @@ import { suggestRisqueExemples } from '@/lib/risque-exemples'
 import { orgSectors } from '@/lib/sector-context.server'
 import { toolText, type McpTool, type McpToolResult } from './protocol'
 import type { McpContext } from './tools.server'
-import { anchorExistsInOrg } from './anchors.server'
+import { analysesVisibles } from './acteur.server'
 import { buildControlPlan, CONTROL_PLAN_PROFILES } from '@/lib/control-plan-template'
 
 const MAX = 50
@@ -44,10 +44,13 @@ export const recommendRisksScenariosTool: McpTool<McpContext> = {
     const locale = (LOCALES as readonly string[]).includes(String(args.locale)) ? (args.locale as (typeof LOCALES)[number]) : 'fr'
     const kinds = Array.isArray(args.kinds) && args.kinds.length ? args.kinds.map(String) : ['RISK', 'SCENARIO']
     const analyseId = typeof args.analyseId === 'string' ? args.analyseId : ''
-    // Analyse bornée à l'organisation : hors périmètre → « introuvable » (aucune divulgation).
-    if (analyseId && !(await anchorExistsInOrg('ANALYSE', analyseId, ctx.organizationId))) {
-      return { content: [{ type: 'text', text: 'analyse_introuvable' }], isError: true }
-    }
+    // Analyse lue une fois, bornée à l'organisation et à la visibilité des écrans pour le créateur de la clé (MCP-1) :
+    // hors organisation ou non visible = « introuvable » (aucune divulgation).
+    const analyse = analyseId ? await prisma.analyse.findFirst({
+      where: { id: analyseId, organizationId: ctx.organizationId, deletedAt: null, AND: [analysesVisibles(ctx)] },
+      select: { secteur: true, patternsArchi: true, sousSecteur: true, sousSecteurs: true, methode: true },
+    }) : null
+    if (analyseId && !analyse) return { content: [{ type: 'text', text: 'analyse_introuvable' }], isError: true }
 
     const out: { organisationSectors: string[]; catalogueRisks: unknown[]; analysisScenarios: unknown[]; projectRiskTypes?: unknown[]; note: string } = {
       organisationSectors: [], catalogueRisks: [], analysisScenarios: [],
@@ -65,7 +68,6 @@ export const recommendRisksScenariosTool: McpTool<McpContext> = {
     }
 
     if (kinds.includes('SCENARIO') && analyseId) {
-      const analyse = await prisma.analyse.findFirst({ where: { id: analyseId, organizationId: ctx.organizationId, deletedAt: null }, select: { secteur: true, patternsArchi: true, sousSecteur: true, sousSecteurs: true } })
       const deja = new Set((await prisma.risque.findMany({ where: { analyse: { id: analyseId, organizationId: ctx.organizationId } }, select: { nom: true } })).map(r => fold(r.nom)))
       out.analysisScenarios = suggestRisqueExemples({ secteur: analyse?.secteur ?? null, sousSecteur: sousSecteursOf(analyse), patterns: patternsOf(analyse), locale, limit: MAX })
         .filter(s => !deja.has(fold(s.intitule)))
@@ -74,8 +76,7 @@ export const recommendRisksScenariosTool: McpTool<McpContext> = {
     }
     // Projet 360 : catalogue complet des risques types, comme l'import en phase d'identification (lib/risques-types.server).
     if (kinds.includes('SCENARIO') && analyseId) {
-      const projet = await prisma.analyse.findFirst({ where: { id: analyseId, organizationId: ctx.organizationId, deletedAt: null }, select: { methode: true } })
-      if (projet?.methode === 'PROJET_360') {
+      if (analyse?.methode === 'PROJET_360') {
         const types = await catalogueRisquesTypesAnalyse(analyseId, ctx.organizationId, getT(locale).risquesDirects.risquesTransverses, locale)
         out.projectRiskTypes = types.filter(t => !t.present).slice(0, MAX_TYPES)
           .map(t => ({ origine: t.groupe, intitule: t.intitule, ...(t.description ? { description: t.description } : {}), ...(t.domaine ? { domaine: t.domaine } : {}), gravite: t.gravite, vraisemblance: t.vraisemblance }))

@@ -28,7 +28,7 @@ export function empreinte(e: EntreeAudit, precedent: string, cle?: string | null
   return cle ? `k1:${createHmac('sha256', cle).update(data).digest('hex')}` : createHash('sha256').update(data).digest('hex')
 }
 
-export type RaisonRupture = 'maillon_manquant' | 'contenu_modifie' | 'mode_degrade' | 'cle_absente'
+export type RaisonRupture = 'maillon_manquant' | 'contenu_modifie' | 'mode_degrade' | 'cle_absente' | 'ancre_incoherente'
 export type ResultatSegment = { ok: true; verifiees: number; dernierHash: string; sansCle: number } | { ok: false; verifiees: number; rupture: { seq: string; raison: RaisonRupture } }
 
 const avecCle = (h: string | null | undefined) => !!h && h.startsWith('k1:')
@@ -54,4 +54,34 @@ export function verifierSegment(entrees: EntreeScellee[], precedent: string, cle
     prev = e.hash!; n++
   }
   return { ok: true, verifiees: n, dernierHash: prev, sansCle }
+}
+
+/** Ancre d'une purge de rétention (ligne `AuditPurge`) : la vérification de la chaîne repart de la plus haute. */
+export interface AncrePurge { jusquaSeq: bigint; dernierHash: string; nb: number }
+export type ResultatAncres = { ok: true; ancre: AncrePurge | null } | { ok: false; rupture: { seq: string; raison: RaisonRupture } }
+
+/**
+ * Contrôle des ancres de purge (SEC-3, audit 2026-11-28) AVANT de leur faire confiance. Une fausse ancre insérée en base
+ * (« purgé jusqu'à N », empreinte recopiée de l'entrée N) masquerait toute altération des entrées ≤ N encore présentes.
+ * Une purge légitime supprime TOUTES les entrées ≤ N, donc :
+ * - il ne doit rester aucune entrée de numéro ≤ N, scellée ou non (`premiereRestante` = plus petite entrée restante) —
+ *   ce contrôle couvre aussi « l'empreinte de l'ancre ≠ celle de l'entrée N encore présente » ;
+ * - les ancres, triées par `jusquaSeq` (jamais par `createdAt`, libre pour l'attaquant et sujet au décalage d'horloge entre
+ *   instances), sont distinctes et chacune purge entre 1 et (N − N précédent) entrées.
+ * Refus : rupture `ancre_incoherente` au numéro N de l'ancre fautive.
+ * Limite : un attaquant capable de supprimer aussi les entrées ≤ N (déclencheur levé ou désactivé) fabrique une purge
+ * indiscernable ici ; seuls l'archive (empreinte SHA-256) et l'ancre transmise au SIEM permettent alors de le détecter.
+ */
+export function controlerAncres(ancres: AncrePurge[], premiereRestante: { seq: bigint } | null): ResultatAncres {
+  const triees = [...ancres].sort((x, y) => (x.jusquaSeq < y.jusquaSeq ? -1 : x.jusquaSeq > y.jusquaSeq ? 1 : 0))
+  const refus = (a: AncrePurge): ResultatAncres => ({ ok: false, rupture: { seq: a.jusquaSeq.toString(), raison: 'ancre_incoherente' } })
+  let precedent = BigInt(0)
+  for (const a of triees) {
+    if (a.jusquaSeq <= precedent || a.nb < 1 || BigInt(a.nb) > a.jusquaSeq - precedent) return refus(a)
+    precedent = a.jusquaSeq
+  }
+  const ancre = triees.at(-1) ?? null
+  if (!ancre) return { ok: true, ancre: null }
+  if (premiereRestante && premiereRestante.seq <= ancre.jusquaSeq) return refus(ancre)
+  return { ok: true, ancre }
 }

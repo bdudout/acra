@@ -25,7 +25,7 @@ import { avecEnveloppe } from '@/lib/mcp/enveloppe.server'
 import { toolText, type McpTool } from '@/lib/mcp/protocol'
 import type { McpContext } from '@/lib/mcp/tools.server'
 
-const ctx = { organizationId: 'orgA', keyId: 'k1' }
+const ctx = { organizationId: 'orgA', keyId: 'k1', acteur: { userId: 'u1', role: 'RSSI' as const } }
 const parse = (r: { content: { text: string }[] }) => JSON.parse(r.content[0].text)
 const EDITION = { id: 'ed1', code: 'R-TIC', statut: 'VALIDE', langue: 'fr', periodeDebut: new Date('2025-01-01'), periodeFin: new Date('2025-12-31'), valideLe: new Date('2026-01-10'), diffuseLe: null, createdAt: new Date('2026-01-05'), contenu: { sections: [] } }
 

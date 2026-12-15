@@ -4,6 +4,8 @@
 // API gère le périmètre, l'upsert et l'idempotence (clé provenance+source).
 
 import { familleDepuisDomaine360, type FamilleRisqueTic } from './famille-risque-tic'
+import { decisionAcceptationRegistre, etatFinalRegistre, type EtatRegistre } from './double-validation'
+import type { AppetitConfig } from './appetit'
 
 export interface AcraRisqueSource {
   id: string
@@ -80,6 +82,22 @@ export function donneesRepublication(item: PublishedRiskItem) {
     graviteInherente: item.graviteInherente, vraisemblanceInherente: item.vraisemblanceInherente,
     graviteResiduelle: item.graviteResiduelle, vraisemblanceResiduelle: item.vraisemblanceResiduelle,
   }
+}
+
+/**
+ * Republication d'un risque déjà présent dans le registre (`base` = son état actuel), option de double validation
+ * comprise : un risque ACCEPTE dont la cotation résiduelle passe hors appétit repasse EVALUE et une demande
+ * d'acceptation est ouverte (`demander`) ; s'il perd sa cotation résiduelle, il repasse EVALUE (acceptation sans
+ * fondement). Sinon le statut décidé dans le registre est préservé (donneesRepublication).
+ */
+export function republicationRegistre(item: PublishedRiskItem, base: EtatRegistre, doubleValidationActive: boolean, appetit: AppetitConfig):
+  { data: ReturnType<typeof donneesRepublication> & { statut?: string }; demander: boolean } {
+  const data = donneesRepublication(item)
+  const final = etatFinalRegistre(base, { graviteResiduelle: data.graviteResiduelle, vraisemblanceResiduelle: data.vraisemblanceResiduelle })
+  const d = decisionAcceptationRegistre(base, final, doubleValidationActive, appetit)
+  if (d.action === 'demander') return { data: { ...data, statut: d.statut }, demander: true }
+  if (d.action === 'refuser') return { data: { ...data, statut: 'EVALUE' }, demander: false }
+  return { data, demander: false }
 }
 
 /** Convertit les risques d'une analyse ACRA (cyber) en RiskItem canoniques publiés dans le registre GRC. */

@@ -5,6 +5,8 @@
 // (synthèse LECTURE SEULE, STRICTEMENT org-scopée). Aucune écriture.
 
 import { prisma } from '@/lib/prisma'
+import { analysesVisibles } from './acteur.server'
+import { isAdminRole } from '@/lib/permissions'
 import {
   CRITERES_DICT, NIVEAUX_GRAVITE, NIVEAUX_VRAISEMBLANCE, CATEGORIES_BIENS_SUPPORTS,
   STRATEGIES_TRAITEMENT, ATELIERS_META,
@@ -132,15 +134,26 @@ export const readRiskPostureTool: McpTool<McpContext> = {
   inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   async handler(_args, ctx): Promise<McpToolResult> {
     const orgId = ctx.organizationId
+    // Analyses comptées = celles que le créateur de la clé voit à l'écran (MCP-1).
+    const whereAnalyses = { organizationId: orgId, deletedAt: null, AND: [analysesVisibles(ctx)] }
+    // Plans d'action : hors administrateur, ceux rattachés à une analyse non visible (lien ANALYSE ou RISQUE_ANALYSE)
+    // sont exclus ; les plans d'autres origines (conformité, contrôle…) restent comptés.
+    const wherePlans = isAdminRole(ctx.acteur.role) ? { organizationId: orgId } : await (async () => {
+      const ids = (await prisma.analyse.findMany({ where: whereAnalyses, select: { id: true } })).map(a => a.id)
+      return {
+        organizationId: orgId,
+        NOT: { liens: { some: { OR: [{ type: 'ANALYSE', targetId: { notIn: ids } }, { type: 'RISQUE_ANALYSE', ref: { notIn: ids } }] } } },
+      }
+    })()
     const [byStatut, byResiduel, risques, plansByStatut, analysesTotal] = await Promise.all([
-      prisma.analyse.groupBy({ by: ['statut'], where: { organizationId: orgId, deletedAt: null }, _count: true }),
-      prisma.analyse.groupBy({ by: ['risquesResiduelsStatut'], where: { organizationId: orgId, deletedAt: null }, _count: true }),
+      prisma.analyse.groupBy({ by: ['statut'], where: whereAnalyses, _count: true }),
+      prisma.analyse.groupBy({ by: ['risquesResiduelsStatut'], where: whereAnalyses, _count: true }),
       prisma.risque.findMany({
-        where: { analyse: { organizationId: orgId, deletedAt: null } },
+        where: { analyse: whereAnalyses },
         select: { niveauRisque: true, niveauResiduel: true },
       }),
-      prisma.planAction.groupBy({ by: ['statut'], where: { organizationId: orgId }, _count: true }),
-      prisma.analyse.count({ where: { organizationId: orgId, deletedAt: null } }),
+      prisma.planAction.groupBy({ by: ['statut'], where: wherePlans, _count: true }),
+      prisma.analyse.count({ where: whereAnalyses }),
     ])
 
     return toolText({

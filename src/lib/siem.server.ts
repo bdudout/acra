@@ -2,13 +2,14 @@
 // Lit la config SIEM (singleton, mémoïsée), décide via la lib pure `siem.ts` et
 // livre l'événement au SIEM externe (POST JSON) et/ou sur stdout structuré.
 // Appelé par `auditLog` (lib/logger) en best-effort : ne bloque ni ne fait
-// jamais échouer la requête. L'endpoint est réglé par un SUPER_ADMIN (de
-// confiance) : pas de blocage d'IP privée ici — un SIEM est souvent interne
-// (Splunk HEC localhost:8088, Elastic interne…). En revanche, l'ops peut BORNER
-// les destinations à une allowlist réseau (env SIEM_ALLOWED_HOSTS) — défense SSRF.
+// jamais échouer la requête. Un SIEM est souvent INTERNE : l'ops déclare les
+// destinations autorisées (env SIEM_ALLOWED_HOSTS, hôtes ou CIDR) et l'envoi y est
+// direct. Sans allowlist, l'envoi passe par le client anti-SSRF (HTTPS, IP publiques
+// seulement) : plus de pivot vers le réseau interne par défaut. Audit SEC-9.
 
 import { logger, type AuditAction } from './logger'
 import { decryptSecret } from './secret-crypto'
+import { safeHttpsRequest } from './safe-fetch.server'
 import {
   shouldForward, buildSiemEvent, cleanSiemCategories,
   parseSiemAllowlist, isSiemDestinationAllowed,
@@ -83,28 +84,40 @@ export async function deliverSiemEvent(
   // Vide ⇒ non restreint (rétrocompatible) — l'allowlist est recommandée (runbook).
   const allowlist = parseSiemAllowlist(process.env.SIEM_ALLOWED_HOSTS)
   if (!isSiemDestinationAllowed(endpoint, allowlist)) {
-    return { ok: false, error: 'destination_not_allowed' }
+    return { ok: false, error: 'siem_refuse' }
   }
 
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), DELIVERY_TIMEOUT_MS)
+  const headers = {
+    'Content-Type': 'application/json',
+    'User-Agent': 'ACRA-SIEM/1',
+    ...(authHeader ? { Authorization: authHeader } : {}),
+  }
+  const body = JSON.stringify(event)
+  // Codes d'erreur stables : aucun message système n'est renvoyé (anti-sondage de ports). Audit SEC-9.
+  if (allowlist.length > 0) {
+    // Destinations explicitement autorisées par l'ops (hôtes exacts / CIDR, souvent INTERNES : Splunk HEC,
+    // Elastic…) : envoi direct, sans redirection. L'allowlist borne déjà la cible.
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), DELIVERY_TIMEOUT_MS)
+    try {
+      const res = await fetch(endpoint, { method: 'POST', headers, body, redirect: 'manual', signal: controller.signal })
+      return res.ok ? { ok: true, code: res.status } : { ok: false, code: res.status, error: `siem_http_${res.status}` }
+    } catch {
+      return { ok: false, error: 'siem_injoignable' }
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+  // Aucune allowlist : client anti-SSRF (DNS validé dans la socket, HTTPS imposé, IP privées et littéraux
+  // refusés, pas de redirection, réponse bornée). Un SIEM interne doit donc être déclaré dans SIEM_ALLOWED_HOSTS.
   try {
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'User-Agent': 'ACRA-SIEM/1',
-        ...(authHeader ? { Authorization: authHeader } : {}),
-      },
-      body: JSON.stringify(event),
-      redirect: 'manual',
-      signal: controller.signal,
-    })
-    return { ok: res.ok, code: res.status }
+    const res = await safeHttpsRequest(endpoint, { method: 'POST', headers, body, timeoutMs: DELIVERY_TIMEOUT_MS, maxBytes: 65_536 })
+    const ok = res.status >= 200 && res.status < 300
+    return ok ? { ok, code: res.status } : { ok, code: res.status, error: `siem_http_${res.status}` }
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : 'erreur_reseau' }
-  } finally {
-    clearTimeout(timer)
+    const m = e instanceof Error ? e.message : ''
+    const refused = m === 'url_non_autorisee' || m === 'url_resout_ip_privee'
+    return { ok: false, error: refused ? 'siem_refuse' : 'siem_injoignable' }
   }
 }
 

@@ -1,3 +1,4 @@
+import { revoquerClesApiUtilisateur, revoquerClesHorsPerimetre } from '@/lib/api-key-revocation.server'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { isAdminRole, ROLES_ATTRIBUABLES } from '@/lib/permissions'
@@ -270,6 +271,8 @@ export const PATCH = withAccess({ ...ADMIN, rateLimit: { bucket: 'admin-users' }
       data: { isActive, ...(action === 'suspend' ? { sessionVersion: { increment: 1 } } : {}) },
       select: { id: true, name: true, email: true, role: true, isActive: true },
     })
+    // Suspension : les clés d'API du compte sont révoquées (aucun accès machine après le départ, MCP-11).
+    if (action === 'suspend') await revoquerClesApiUtilisateur(targetId)
 
     await auditLog(action === 'suspend' ? 'USER_SUSPENDED' : 'USER_ACTIVATED', {
       userId: currentUserId, userRole,
@@ -377,6 +380,7 @@ export const DELETE = withAccess({ ...ADMIN, rateLimit: { bucket: 'admin-users' 
     // Le compte appartient aussi à d'autres organisations : on ne retire que les
     // appartenances du périmètre de l'administrateur ; le compte et ses données survivent.
     await prisma.orgMembership.deleteMany({ where: { userId: targetId, organizationId: { in: decision.organizationIds } } })
+    await revoquerClesHorsPerimetre(targetId)
     await auditLog('ORG_MEMBER_REMOVED', {
       userId: currentUserId, userRole, targetId, targetType: 'user', ip: getClientIp(req),
       details: { targetEmail: target.email, organizationIds: decision.organizationIds, reason: 'user-delete-out-of-scope' },
@@ -384,6 +388,8 @@ export const DELETE = withAccess({ ...ADMIN, rateLimit: { bucket: 'admin-users' 
     return NextResponse.json({ success: true, detached: true })
   }
 
+  // `createdBy` n'est pas une clé étrangère : révoquer avant suppression, sinon les clés survivraient au compte.
+  await revoquerClesApiUtilisateur(targetId)
   await prisma.user.delete({ where: { id: targetId } })
 
   await auditLog('USER_DELETED', {

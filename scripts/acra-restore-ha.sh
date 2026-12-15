@@ -24,7 +24,11 @@
 #   34 base cible non vide · 35 base cible = base de production. Jamais de secret dans la sortie.
 set -Eeuo pipefail
 umask 077
+# Connexion PostgreSQL par l'environnement du sous-processus (jamais d'URL ni de mot de passe dans argv) — SEC-4.
+SCRIPT_LIB="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib"
 cd "${ACRA_ROOT:-$(dirname "$0")/..}"
+# shellcheck source=lib/pg-url.sh
+. "$SCRIPT_LIB/pg-url.sh"
 
 ID_RE='^[0-9]{8}T[0-9]{6}Z-(pre-update|manual|scheduled)-[0-9A-Za-z.+-]{1,40}$'
 COUNTED_TABLES="User Organization Analyse Risque PlanAction AuditLog Document _prisma_migrations"
@@ -52,11 +56,11 @@ pgx() { if [ "${#PG_PREFIX[@]}" -gt 0 ]; then "${PG_PREFIX[@]}" "$@"; else "$@";
 init_client() { # url
   local client="${ACRA_PG_CLIENT:-auto}" major cmajor t
   if [ "$client" = "host" ] || { [ "$client" = "auto" ] && ! command -v docker >/dev/null 2>&1; }; then client=host; else client=docker; fi
-  if [ "$client" = "host" ]; then major="$(psql -d "$1" -tA -c 'SHOW server_version_num' 2>/dev/null | tr -d '[:space:]')"
-  else major="$(docker run --rm -i --network host postgres:alpine psql -d "$1" -tA -c 'SHOW server_version_num' 2>/dev/null | tr -d '[:space:]')"; fi
+  if [ "$client" = "host" ]; then major="$(pg_run "$1" "" psql -d "$(pg_url_dbname "$1")" -tA -c 'SHOW server_version_num' 2>/dev/null | tr -d '[:space:]')"
+  else pg_docker_probe_prefix; major="$(pg_run "$1" "" "${PG_PROBE[@]}" psql -d "$(pg_url_dbname "$1")" -tA -c 'SHOW server_version_num' 2>/dev/null | tr -d '[:space:]')"; fi
   [ -n "${major:-}" ] || die 10 "Base cible inaccessible ($(url_ident "$1")) : la créer d'abord (CREATE DATABASE) et vérifier l'URL."
   major=$(( major / 10000 ))
-  if [ "$client" = "docker" ]; then PG_PREFIX=(docker run --rm -i --network host "postgres:${major}-alpine")
+  if [ "$client" = "docker" ]; then pg_docker_prefix "$major"
   else
     for t in pg_restore psql; do
       command -v "$t" >/dev/null 2>&1 || die 10 "$t introuvable sur l'hôte (ni Docker)."
@@ -65,7 +69,7 @@ init_client() { # url
     done
   fi
 }
-q() { pgx psql -d "$1" -v ON_ERROR_STOP=1 -tA -c "$2"; }
+q() { local d; d="$(pg_url_dbname "$1")" || return 10; pg_run "$1" "$d" pgx psql -d "$d" -v ON_ERROR_STOP=1 -tA -c "$2"; }
 
 # Clés de stockage référencées (même requête et même tri que acra-snapshot.sh doc_keys).
 doc_keys() {
@@ -119,9 +123,9 @@ cmd_database() {
   if [ "$dumpfile" = "database.dump.age" ]; then
     [ -n "${ACRA_BACKUP_AGE_IDENTITY:-}" ] || die 10 "Point chiffré : ACRA_BACKUP_AGE_IDENTITY (clé privée age) requis."
     command -v age >/dev/null 2>&1 || die 10 "« age » introuvable."
-    age -d -i "$ACRA_BACKUP_AGE_IDENTITY" "$dir/database.dump.age" | pgx pg_restore -d "$target" "${opts[@]}" >/dev/null || die 30 "Restauration en échec (transaction annulée : la base cible est inchangée)."
+    age -d -i "$ACRA_BACKUP_AGE_IDENTITY" "$dir/database.dump.age" | pg_run "$target" "" pgx pg_restore -d "$tdb" "${opts[@]}" >/dev/null || die 30 "Restauration en échec (transaction annulée : la base cible est inchangée)."
   else
-    pgx pg_restore -d "$target" "${opts[@]}" < "$dir/database.dump" >/dev/null || die 30 "Restauration en échec (transaction annulée : la base cible est inchangée)."
+    pg_run "$target" "" pgx pg_restore -d "$tdb" "${opts[@]}" < "$dir/database.dump" >/dev/null || die 30 "Restauration en échec (transaction annulée : la base cible est inchangée)."
   fi
 
   # Contrôle 1 : comptes de lignes == manifeste.

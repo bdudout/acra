@@ -96,3 +96,28 @@ describe('donneesRepublication — mise à jour d’un risque déjà publié', (
     expect('statut' in data).toBe(false)
   })
 })
+
+// ─── Lot L1-bis : republication d'un risque ACCEPTE soumise au contrôle d'appétit ─────────────────────────────────
+import { republicationRegistre } from '@/lib/risk-publication'
+
+describe('republicationRegistre — double validation', () => {
+  const appetit = { seuilGlobal: 6, parCategorie: {} }
+  const item = mapRisqueToRiskItem({ id: 'p', nom: 'P', description: null, gravite: 4, vraisemblance: 4, graviteResiduelle: 4, vraisemblanceResiduelle: 4 }, analyse)
+  const accepte = { statut: 'ACCEPTE', graviteResiduelle: 2, vraisemblanceResiduelle: 2, taxonomieCode: null }
+  it('risque ACCEPTE re-coté hors appétit : repasse EVALUE et une demande est ouverte', () => {
+    const r = republicationRegistre(item, accepte, true, appetit)
+    expect(r.demander).toBe(true)
+    expect(r.data).toMatchObject({ statut: 'EVALUE', graviteResiduelle: 4, vraisemblanceResiduelle: 4 })
+  })
+  it('option inactive, cotation inchangée ou dans l’appétit : statut préservé, pas de demande', () => {
+    expect(republicationRegistre(item, accepte, false, appetit)).toEqual({ data: donneesRepublication(item), demander: false })
+    expect(republicationRegistre(item, { ...accepte, graviteResiduelle: 4, vraisemblanceResiduelle: 4 }, true, appetit).demander).toBe(false)
+    const faible = mapRisqueToRiskItem({ id: 'q', nom: 'Q', description: null, gravite: 2, vraisemblance: 2, graviteResiduelle: 1, vraisemblanceResiduelle: 2 }, analyse)
+    expect(republicationRegistre(faible, accepte, true, appetit)).toEqual({ data: donneesRepublication(faible), demander: false })
+    expect('statut' in republicationRegistre(item, { ...accepte, statut: 'TRAITE' }, true, appetit).data).toBe(false)
+  })
+  it('risque ACCEPTE dont la cotation résiduelle disparaît : repasse EVALUE (acceptation sans fondement), sans demande', () => {
+    const sansResiduel = mapRisqueToRiskItem({ id: 's', nom: 'S', description: null, gravite: 2, vraisemblance: 2, graviteResiduelle: null, vraisemblanceResiduelle: null }, analyse)
+    expect(republicationRegistre(sansResiduel, accepte, true, appetit)).toEqual({ data: { ...donneesRepublication(sansResiduel), statut: 'EVALUE' }, demander: false })
+  })
+})

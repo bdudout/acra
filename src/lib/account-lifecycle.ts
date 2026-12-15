@@ -53,8 +53,7 @@ export async function deactivateInactiveAccounts(): Promise<number> {
     const cutoff = new Date(Date.now() - inactivityDays * 24 * 60 * 60 * 1000)
 
     // Comptes actifs, non-ADMIN, dont la référence d'activité est antérieure au seuil.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const result = await prisma.user.updateMany({
+    const cibles = await prisma.user.findMany({
       where: {
         isActive: true,
         role: { not: 'ADMIN' },
@@ -63,8 +62,14 @@ export async function deactivateInactiveAccounts(): Promise<number> {
           { lastLoginAt: null, createdAt: { lt: cutoff } },
         ],
       },
-      data: { isActive: false },
+      select: { id: true },
     })
+    const ids = cibles.map(u => u.id)
+    if (ids.length === 0) return 0
+    const result = await prisma.user.updateMany({ where: { id: { in: ids }, isActive: true }, data: { isActive: false } })
+    // Comptes désactivés : leurs clés d'API sont révoquées (aucun accès machine après le départ, MCP-11).
+    const { revoquerClesApiUtilisateurs } = await import('@/lib/api-key-revocation.server')
+    await revoquerClesApiUtilisateurs(ids)
     return result.count ?? 0
   } catch {
     return 0

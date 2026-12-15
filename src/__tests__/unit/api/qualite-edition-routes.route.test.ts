@@ -16,7 +16,7 @@ vi.mock('@/lib/org-context.server', () => ({ getAnalyseScope: m.scope, roleSurRe
 vi.mock('@/lib/org-config.server', () => ({ getOrgConfig: m.cfg }))
 vi.mock('@/lib/logger', () => ({ auditLog: m.audit, getClientIp: () => '127.0.0.1' }))
 vi.mock('@/lib/entites.server', () => ({ entiteIdPourTexte: vi.fn(async () => null) }))
-vi.mock('@/lib/double-validation.server', () => ({ creerDemande: m.creer }))
+vi.mock('@/lib/double-validation.server', () => ({ creerDemande: m.creer, demanderAcceptationRegistre: m.creer, annulerDemandesRegistreObsoletes: vi.fn(async () => 0) }))
 vi.mock('@/lib/prisma', () => ({ prisma: {
   processus: { findFirst: m.procFind, updateMany: m.procUpdateMany, findUnique: m.procUnique, findMany: m.procMany },
   riskItem: { findFirst: m.riskFind, updateMany: m.riskUpdateMany, findUnique: m.riskUnique },

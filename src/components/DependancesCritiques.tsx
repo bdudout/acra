@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useTranslation } from '@/lib/i18n/context'
+import ConfirmDialog from '@/components/ConfirmDialog'
 import type { analyserDependances } from '@/lib/dependances-critiques'
 
 type Donnees = ReturnType<typeof analyserDependances> & { peutModifier?: boolean; scenariosDetail?: Record<string, { description: string | null; mesures: string | null; dateEvaluation: string | null }> }
@@ -14,13 +15,20 @@ export default function DependancesCritiques() {
   const l = t.dependances
   const [d, setD] = useState<Donnees | null>(null)
   const [erreur, setErreur] = useState(false)
+  const [aSupprimer, setASupprimer] = useState<{ id: string; intitule: string } | null>(null)
   const [tick, setTick] = useState(0)
+  const [absent, setAbsent] = useState(false)
   const [saisie, setSaisie] = useState<Record<string, { intitule: string; heures: string; mesures: string }>>({})
   const [msg, setMsg] = useState<string | null>(null)
   useEffect(() => {
     let annule = false
+    setErreur(false)
+    // 401/403/404 : droit ou module absent, la section n'a pas lieu d'être ; toute autre panne est signalée.
     fetch('/api/resilience/dependances').then(r => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then(j => { if (!annule) setD(j) }).catch(() => { if (!annule) setErreur(true) })
+      .then(j => { if (!annule) setD(j) }).catch(e => {
+        if (annule) return
+        if (['401', '403', '404'].includes(String(e?.message))) setAbsent(true); else setErreur(true)
+      })
     return () => { annule = true }
   }, [tick])
 
@@ -36,10 +44,11 @@ export default function DependancesCritiques() {
     const r = await fetch(`/api/resilience/scenarios/${id}`, { method: 'DELETE' }).catch(() => null)
     if (r?.ok) setTick(n => n + 1); else setMsg(l.scenarioErreur)
   }
-  const duree = (m: number | null) => (m == null ? '—' : m >= 1440 && m % 1440 === 0 ? `${m / 1440} ${l.jours}` : m >= 60 ? `${Math.round((m / 60) * 10) / 10} h` : `${m} min`)
+  const duree = (m: number | null) => (m == null ? '—' : m >= 1440 && m % 1440 === 0 ? `${m / 1440} ${l.jours}` : m >= 60 ? `${Math.round((m / 60) * 10) / 10} ${l.heureAbr}` : `${m} ${l.minuteAbr}`)
 
-  if (erreur) return null
-  if (!d) return <p className="text-sm text-gray-500">…</p>
+  if (absent) return null
+  if (erreur) return <p role="alert" className="mt-6 text-sm text-red-700 dark:text-red-300">{l.erreurChargement}</p>
+  if (!d) return <p role="status" className="mt-6 text-sm text-gray-600 dark:text-gray-300">{t.pagination.chargement}</p>
   return (
     <section aria-label={l.titre} className="card mt-6 p-5 text-sm">
       <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100">{l.titre}</h2>
@@ -75,7 +84,7 @@ export default function DependancesCritiques() {
                   <li key={u.id}>
                     <span className="font-medium">{u.tiersNom}</span> — {u.offre} ({u.useCase})
                     {u.perimetrePci === true && <span className="ml-1 rounded-full bg-purple-100 px-1.5 text-purple-900 dark:bg-purple-900/40 dark:text-purple-100">PCI</span>}
-                    {u.hotes.length > 0 && <span className="ml-1 text-gray-500">{u.hotes.join(', ')}</span>}
+                    {u.hotes.length > 0 && <span className="ml-1 text-gray-600 dark:text-gray-400">{u.hotes.join(', ')}</span>}
                   </li>
                 ))}
               </ul>
@@ -93,7 +102,7 @@ export default function DependancesCritiques() {
                       {sc.intitule} — {l.interruption.replace('{duree}', duree(sc.dureeInterruptionMinutes))}
                       <span className={`ml-1 rounded-full px-1.5 ${hors ? TON.ELEVEE : 'bg-green-100 text-green-900 dark:bg-green-900/40 dark:text-green-100'}`}>{hors ? l.horsTolerance : l.dansTolerance}</span>
                       {det?.mesures && <span className="block text-gray-500">{l.mesures} : {det.mesures}</span>}
-                      {d.peutModifier && <button type="button" className="ml-2 underline" aria-label={l.supprimerScenario.replace('{nom}', sc.intitule)} onClick={() => void supprimerScenario(sc.id)}>✕</button>}
+                      {d.peutModifier && <button type="button" className="ml-2 underline" aria-label={l.supprimerScenario.replace('{nom}', sc.intitule)} onClick={() => setASupprimer({ id: sc.id, intitule: sc.intitule })}>✕</button>}
                     </li>
                   )
                 })}
@@ -119,6 +128,10 @@ export default function DependancesCritiques() {
         ))}
       </ul>
       <p className="mt-3 text-xs text-gray-500"><Link href="/processus" className="underline">{l.versProcessus}</Link> · <Link href="/tiers/entites" className="underline">{l.versTiers}</Link></p>
+      {aSupprimer && (
+        <ConfirmDialog message={l.confirmerSuppressionScenario.replace('{nom}', aSupprimer.intitule)}
+          onConfirm={() => { const id = aSupprimer.id; setASupprimer(null); void supprimerScenario(id) }} onCancel={() => setASupprimer(null)} />
+      )}
     </section>
   )
 }

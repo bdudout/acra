@@ -8,8 +8,8 @@ import { auditLog, getClientIp } from '@/lib/logger'
 import { entiteIdPourTexte } from '@/lib/entites.server'
 import { getOrgConfig } from '@/lib/org-config.server'
 import { cleanAppetitConfig } from '@/lib/appetit'
-import { clesFournies, estConflitConcurrent, patchQualiteSurEdition, risqueRegistreHorsAppetit } from '@/lib/double-validation'
-import { creerDemande } from '@/lib/double-validation.server'
+import { clesFournies, decisionAcceptationRegistre, estConflitConcurrent, etatFinalRegistre, patchQualiteSurEdition } from '@/lib/double-validation'
+import { annulerDemandesRegistreObsoletes, demanderAcceptationRegistre } from '@/lib/double-validation.server'
 import { quatreYeuxCouvre } from '@/lib/quatre-yeux-config'
 
 // `org: 'none'` : le risque est cherché dans tout le périmètre visible (SUPER_ADMIN non focalisé inclus).
@@ -50,24 +50,36 @@ export const PATCH = withAccess(access, async (req, { user, params: { id } }) =>
   const champFamille = champFamillePatch(body)
   if ('error' in champFamille) return NextResponse.json({ error: champFamille.error }, { status: 400 })
   const famille = champFamille.data
-  // Double validation (option d'organisation) : passer un risque HORS APPÉTIT au statut ACCEPTE devient une demande ;
-  // les autres modifications s'appliquent, le statut reste inchangé jusqu'à l'approbation (lib/double-validation).
+  // Double validation (option d'organisation), évaluée sur l'ÉTAT FINAL (base + corps) : rendre ACCEPTE un risque hors
+  // appétit — par passage au statut ACCEPTE ou par re-cotation d'un risque déjà accepté — devient une demande ; les autres
+  // modifications s'appliquent, le statut reste celui d'origine (EVALUE si déjà accepté) jusqu'à l'approbation.
+  // Accepter sans cotation résiduelle est refusé (le risque ne serait jamais « hors appétit ») (lib/double-validation).
+  // PATCH partiel : seuls les champs fournis par le corps comptent (cleanRiskItem remplit statut IDENTIFIE, description
+  // null, provenance MANUEL… quand le formulaire ne les envoie pas : ils écrasaient l'existant).
+  const fournis = clesFournies(rest, body)
   let demandeValidation: { id: string; existante: boolean } | null = null
-  if (rest.statut === 'ACCEPTE') {
-    const actuel = await prisma.riskItem.findUnique({ where: { id }, select: { statut: true, intitule: true } })
-    const cfg = await getOrgConfig(ctx.orgId)
-    if (actuel && actuel.statut !== 'ACCEPTE' && quatreYeuxCouvre(cfg, 'ACCEPTATION_RISQUE_REGISTRE') && risqueRegistreHorsAppetit({ graviteResiduelle: rest.graviteResiduelle ?? null, vraisemblanceResiduelle: rest.vraisemblanceResiduelle ?? null, taxonomieCode: rest.taxonomieCode ?? null }, cleanAppetitConfig(cfg.appetitRisque))) {
-      const r = await creerDemande({ organizationId: ctx.orgId, type: 'ACCEPTATION_RISQUE_REGISTRE', cibleId: id, libelle: rest.intitule || actuel.intitule, demandeurId: ctx.userId, demandeurRole: ctx.userRole, ip: getClientIp(req) })
-        .catch((e: unknown) => { if (estConflitConcurrent(e)) return null; throw e })
-      if (!r) return NextResponse.json({ error: 'conflit_concurrent' }, { status: 409 })
-      demandeValidation = { id: r.demande.id, existante: r.existante }
-      rest.statut = actuel.statut as typeof rest.statut
+  const cfg = await getOrgConfig(ctx.orgId)
+  if (quatreYeuxCouvre(cfg, 'ACCEPTATION_RISQUE_REGISTRE')) {
+    const actuel = await prisma.riskItem.findFirst({ where: { id, organizationId: ctx.orgId }, select: { statut: true, intitule: true, graviteResiduelle: true, vraisemblanceResiduelle: true, taxonomieCode: true } })
+    if (actuel) {
+      const final = etatFinalRegistre(actuel, { statut: fournis.statut, graviteResiduelle: fournis.graviteResiduelle, vraisemblanceResiduelle: fournis.vraisemblanceResiduelle, taxonomieCode: fournis.taxonomieCode })
+      const decision = decisionAcceptationRegistre(actuel, final, true, cleanAppetitConfig(cfg.appetitRisque))
+      if (decision.action === 'refuser') return NextResponse.json({ error: decision.error }, { status: 400 })
+      // La demande porte l'instantané de la cotation demandée ; une demande en attente sur une autre cotation est annulée
+      // (l'approbation vérifie aussi l'instantané : `cible_modifiee`).
+      if (decision.action === 'demander') {
+        const r = await demanderAcceptationRegistre({ organizationId: ctx.orgId, cibleId: id, libelle: fournis.intitule || actuel.intitule, etat: final, demandeurId: ctx.userId, demandeurRole: ctx.userRole, ip: getClientIp(req) })
+          .catch((e: unknown) => { if (estConflitConcurrent(e)) return null; throw e })
+        if (!r) return NextResponse.json({ error: 'conflit_concurrent' }, { status: 409 })
+        demandeValidation = { id: r.demande.id, existante: r.existante }
+        // Statut écrit même si le corps ne le fournit pas (re-cotation d'un risque déjà ACCEPTE → EVALUE).
+        fournis.statut = decision.statut as typeof rest.statut
+      } else {
+        await annulerDemandesRegistreObsoletes(id, final, { userId: ctx.userId, userRole: ctx.userRole, ip: getClientIp(req) })
+      }
     }
   }
   // Lien au référentiel recalculé à partir du texte « entité » (identique) ou retiré (consolidation des entités).
-  // PATCH partiel : seuls les champs fournis par le corps sont comparés et écrits (cleanRiskItem remplit description null
-  // et provenance MANUEL quand le formulaire ne les envoie pas : ils écrasaient l'existant).
-  const fournis = clesFournies(rest, body)
   const donnees = { ...fournis, ...famille, ...('entite' in fournis ? { entiteId: await entiteIdPourTexte(ctx.orgId, rest.entite) } : {}) }
   // Donnée golden (G2d) : un champ non neutre réellement modifié fait redescendre un risque validé en BROUILLON. Écriture
   // conditionnée au statut qualité lu (une validation concurrente → 409).

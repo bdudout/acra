@@ -1,7 +1,12 @@
 // Journal d'audit infalsifiable : empreinte déterministe de chaque entrée chaînée à la précédente ; toute modification,
 // suppression ou insertion au milieu de la chaîne est détectée et localisée.
 import { describe, expect, it } from 'vitest'
-import { empreinte, verifierSegment, GENESE, type EntreeAudit } from '@/lib/audit-chaine'
+import { empreinte, verifierSegment, controlerAncres, GENESE, type EntreeAudit, type AncrePurge, type RaisonRupture } from '@/lib/audit-chaine'
+import { fr } from '@/lib/i18n/fr'
+import { en } from '@/lib/i18n/en'
+import { de } from '@/lib/i18n/de'
+import { es } from '@/lib/i18n/es'
+import { it as it_ } from '@/lib/i18n/it'
 
 const e = (seq: number, o: Partial<EntreeAudit> = {}): EntreeAudit => ({
   seq: BigInt(seq), createdAt: new Date(`2026-11-03T08:00:0${seq % 10}Z`), action: 'LOGIN_SUCCESS', userId: 'u1', userEmail: 'a@b.fr', userRole: 'RSSI',
@@ -68,5 +73,35 @@ describe('mode de scellement mémorisé par entrée (ajout de la clé en cours d
   it('entrée scellée avec clé mais clé absente de la configuration : invérifiable, signalé', () => {
     const c = chainerMixte([e(1)], ['cle'])
     expect(verifierSegment(c, GENESE, null)).toMatchObject({ ok: false, rupture: { seq: '1', raison: 'cle_absente' } })
+  })
+})
+
+// SEC-3 (audit 2026-11-28) : une ancre de purge ne fait foi que si elle est cohérente. Une fausse ancre insérée en base
+// (« tout est purgé jusqu'à N ») masquerait sinon toute altération des entrées ≤ N encore présentes.
+describe('controlerAncres', () => {
+  const a = (jusquaSeq: number, o: Partial<AncrePurge> = {}): AncrePurge => ({ jusquaSeq: BigInt(jusquaSeq), dernierHash: `h${jusquaSeq}`, nb: 1, ...o })
+  const refus = (seq: number) => ({ ok: false, rupture: { seq: String(seq), raison: 'ancre_incoherente' } })
+  it('aucune ancre : départ de la genèse', () => {
+    expect(controlerAncres([], null)).toEqual({ ok: true, ancre: null })
+  })
+  it('ancres cohérentes, aucune entrée restante ≤ N : la plus haute fait foi, quel que soit l’ordre reçu', () => {
+    expect(controlerAncres([a(9, { nb: 3 }), a(5, { nb: 5 })], null)).toEqual({ ok: true, ancre: a(9, { nb: 3 }) })
+    expect(controlerAncres([a(9, { nb: 3 })], { seq: BigInt(10) })).toEqual({ ok: true, ancre: a(9, { nb: 3 }) })
+  })
+  it('entrées encore présentes ≤ N (fausse ancre de l’attaque, empreinte recopiée ou non) : ancre refusée', () => {
+    expect(controlerAncres([a(10)], { seq: BigInt(3) })).toEqual(refus(10))
+    expect(controlerAncres([a(10)], { seq: BigInt(10) })).toEqual(refus(10))
+  })
+  it('deux ancres au même numéro : refusée', () => {
+    expect(controlerAncres([a(9), a(9)], null)).toEqual(refus(9))
+  })
+  it('nombre purgé impossible (plus d’entrées que de numéros disponibles, ou nul) : ancre refusée', () => {
+    expect(controlerAncres([a(5, { nb: 5 }), a(7, { nb: 3 })], null)).toEqual(refus(7))
+    expect(controlerAncres([a(3, { nb: 4 })], null)).toEqual(refus(3))
+    expect(controlerAncres([a(3, { nb: 0 })], null)).toEqual(refus(3))
+  })
+  it('chaque raison de rupture a un libellé dans les 5 langues', () => {
+    const raisons: RaisonRupture[] = ['maillon_manquant', 'contenu_modifie', 'mode_degrade', 'cle_absente', 'ancre_incoherente']
+    for (const d of [fr, en, de, es, it_]) for (const r of raisons) expect((d.auditIntegrite.raisons as Record<string, string>)[r], r).toBeTruthy()
   })
 })

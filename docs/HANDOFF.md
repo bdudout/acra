@@ -6,6 +6,173 @@ vérifié l'est avec la commande et son résultat.
 
 ---
 
+## 2026-12-15 (124) — Claude (🛠️ acra-dev, local) : fusion des deux lignées (local G2–G5 ⇄ cloud audit/Windows) + durcissements de build
+
+- **Correctifs commités avant la fusion** : `GET /api/mcp-proposals(req: Request)` (type-check Next 16) ; Next 16.4.6 (avis de sécurité
+  bloquant le build) ; #302 `outputFileTracingIncludes` des polices pdfkit ; `unzipper` 0.12.5 (override, Zip Slip) + `exceljs`/`unzipper`
+  en `serverExternalPackages` (unzipper 0.12 importe `@aws-sdk/client-s3` optionnel) ; allowlist d'audit : `glob` (exceljs > archiver,
+  `archiver.glob()` jamais appelé, revue 2027-01-15), entrée `minimatch` retirée.
+- **Fusion de `origin/claude/dazzling-edison-qzmwlg`** (20 commits cloud du 28–30/11 : MCP-4 droits, SEC-5/SEC-6 quatre-yeux, audit
+  infalsifiable, installeur Windows). 24 fichiers en conflit résolus en gardant les DEUX lignées : file MCP = filtre des droits (distant)
+  + filtres/expiration/acceptation partielle/idempotence (local) ; double validation = `creerDemande` par insertion `skipDuplicates`
+  (local) + `annulerDemandesRegistreObsoletes`/`demanderAcceptationRegistre`/abaissement de criticité (distant) ; activation par
+  `quatreYeuxCouvre(cfg, action)` (la colonne `doubleValidationActive` n'est plus lue : les tests db du distant sont alignés sur
+  `quatreYeuxNiveau: 'ACTIF'`). i18n ×5 : clés des deux côtés (`ABAISSEMENT_CRITICITE_TIC`, `cible_modifiee`, `motifsAuto` ; « TIC » en it).
+- **Schéma** : deux index uniques partiels coexistent sur `DemandeValidation` (migrations 20261114200000 et 20261128100000) — le second
+  (type, cibleId) est plus strict et couvre le premier ; à unifier plus tard si besoin.
+- **Vérifié** : `tsc` 0 · `npm test` 830 fichiers / 6581 tests · `npm run test:db` 29 / 137 sur base vierge (234 migrations appliquées) ·
+  `npm run i18n:check` · `npm run build` · `prisma validate`. **Non vérifié** : image Docker (#302 en conteneur), parcours navigateur
+  (/actions?mine=1, /validations, /mcp-propositions, export PDF/Excel), `src/__tests__/db/mcp-proposals-concurrence.db.test.ts` inclus
+  dans test:db ci-dessus. Code mort : `marquerAccepteeDansTx`, `marquerRejetee`, `avecReservation` (mcp-proposal-review.server.ts).
+
+## 2026-11-30 (122) — Claude (cloud) : README Windows ×5, démo chargeable dans l'image, base sur 127.0.0.1
+
+- `8473dd37` : section « Windows » et prérequis réalistes dans les 5 README ; `docker-compose.yml` publie PostgreSQL
+  sur `127.0.0.1:5432` seulement ; jeux de démonstration compilés au build (`scripts/compile-seeds.mjs` →
+  `.seed-runtime/*.cjs`, copiés dans l'image) : `docker compose exec app node .seed-runtime/seed-demo-realistic.cjs
+  [--purge]` remplace `npx prisma db seed` / `npm run db:seed:demo` (tsx absent de l'image) ; le jeu réaliste crée
+  StarBank / GalaxyInsurance / Hydroclinical si absentes (auparavant : rien chargé sur une installation neuve).
+- Vérifié : jeux compilés sur PostgreSQL 16 local (3 organisations, 9 comptes, 3 analyses, 14 incidents ; second
+  passage idempotent ; purge complète) ; puis dans une COPIE ISOLÉE de `.next/standalone` (+ `node_modules/@prisma`
+  comme le Dockerfile) : chargement OK, `seed.cjs` OK. Non vérifié : construction de l'image Docker elle-même.
+- **À traiter** : `npm run build` produit la sortie mais se termine en erreur `SecurityFatalError` (Next.js 16.4.4
+  signalé vulnérable par la vérification d'avis de sécurité de Next ; cf. SEC-10). Une montée de version de Next est
+  nécessaire avant la prochaine release ; non lancée (décision utilisateur).
+
+---
+
+## 2026-11-30 (121) — Claude (cloud) : installeur Windows pour testeurs (v1.0.5)
+
+- `fd4f72cf` : `scripts/windows/Installer-ACRA.bat` (PowerShell 5.1 embarqué, un double-clic) + guide
+  `docs/installation-windows-testeur.md` ; `.gitattributes` : `*.bat -text` (CRLF conservés au téléchargement brut).
+  Image de la release v1.0.5 par empreinte (`release.json`), publique sur GHCR (vérifié : manifeste lisible sans
+  authentification, linux/amd64 seulement). Compose minimal db + migrator + app, 127.0.0.1:3000, secrets aléatoires,
+  compte SUPER_ADMIN `admin@acra.test` via create-admin.mjs. **Non exécuté sur Windows** (pas de pwsh ni de Docker
+  dans la session) ; seul le YAML généré a été validé. À mettre à jour à chaque release (`$Version`, `$Image`).
+- Brouillon Gmail préparé (sans destinataire) : tutoriel testeur + notes internes (clé USB : faisable en version
+  portable Node + PostgreSQL ZIP, 2-3 jours, pas avec Docker ; manques du README pour Windows).
+- Manques du README relevés (non corrigés) : Windows réduit à une note ; commandes bash seulement (make, setup.sh) ;
+  RAM annoncée irréaliste (512 Mo) ; pas de démarrage local sur l'image publiée (release overlay lié au mode démo
+  HTTPS) ; port 5432 publié sur toutes les interfaces ; `db seed` / `db:seed:demo` reposent sur tsx absent de
+  l'image de production (déduit de la lecture, non exécuté).
+
+---
+
+## 2026-11-28 (120) — Claude (cloud) : arrêt de fin de journée — reste à faire
+
+Arrêt demandé par l'utilisateur. Deux lots étaient EN COURS, non terminés, NON relus : sauvegardés en correctifs dans
+`docs/handoff/en-cours/` (aucun code non relu n'est commité dans `src/`). Pour reprendre :
+`git apply docs/handoff/en-cours/<lot>.patch` sur `claude/dazzling-edison-qzmwlg`, finir en TDD, relecture opus, puis
+supprimer le correctif dans le commit du lot.
+
+### 1. L3 — classement DORA conforme au RTS (UE) 2024/1772 (`L3-dora-classement-rts-2024-1772.patch`, niveau 3)
+Texte officiel : `docs/sources/rts-2024-1772-classification-incidents-fr.txt` (commit `3ae447cb`). Vérifié par le pilote :
+- art. 8 § 1 : majeur ⇔ services critiques touchés (art. 6) ET (art. 9 § 5 b — accès réussi, malveillant, non autorisé,
+  susceptible d'entraîner des pertes de données — OU ≥ 2 des autres seuils art. 9 § 1 à 6) ;
+- art. 9 : SIX critères — § 1 clients/contreparties/transactions = UN critère (> 10 % clients, > 100 000 clients, > 30 %
+  contreparties, > 10 % nombre ou valeur des transactions journalières, clients/contreparties importants) ; § 2 réputation ;
+  § 3 durée > 24 h OU interruption > 2 h des services TIC soutenant des fonctions critiques ou importantes ; § 4 ≥ 2 États
+  membres ; § 5 pertes de données (a ou b) ; § 6 > 100 000 EUR.
+État : tests rouges écrits (dora, incident-declaration, dora-reporting, ReglementaireManager, alertes-dora.db), implémentation
+de `src/lib/dora.ts` et du formulaire (`ReglementaireManager.tsx`) et i18n ×5 commencées, non vérifiées (ni tsc, ni vitest
+complet). Restent : finir dora.ts, rétrocompatibilité documentée des anciens critères absolus, MET-3 (fr.ts « Secteur
+financier » : DORA lex specialis, 4 h/24 h, 72 h, 1 mois) ×5, MET-16 (commentaire processus-dora.ts), MET-17 (LDC = collecte
+des données de pertes), relecture opus. Hors lot : incidents récurrents (art. 8 § 2), seuils par organisation.
+
+### 2. V1-bis-1 — pagination SQL du registre des risques (`V1bis-1-pagination-sql-registre.patch`, niveau 3)
+Plan : `docs/audits/2026-11-28/archi.md` § « Plan du lot V1-bis ». État : constructeur SQL pur `src/lib/risk-items-sql.ts`
+(test rouge écrit), `src/lib/risk-items-page.server.ts`, route `src/app/api/risk-items/route.ts`, 3 migrations d'index /
+collation (`20261128120000…`, `…120100…`, `…120200_collation_tri_fr`) et test DB de parité commencés, NON vérifiés. À
+contrôler en priorité : la migration de collation (effet sur les tris existants, `prisma migrate diff`), CREATE INDEX
+CONCURRENTLY hors transaction, parité page SQL = page mémoire, mesure 20 000 risques à consigner en spec § 5 ter.
+Suite V1-bis : contrôles (préalable SGBD-4 `responsableUserId`), plans d'action unifiés (vue `v_action_item`), menus
+`?vue=options`, puis ARC-1 (cartographie / cockpit agrégés en SQL).
+
+### 3. Autres chantiers produit de l'audit (à décider avec l'utilisateur)
+- DORA : décision de classement traçable et déclassement (MET-5), registre d'information ITS 2024/2956 (MET-6), CTPP et
+  concentration pondérée (MET-7), TLPT (MET-13), écart « stratégie de sortie non testée » (MET-19).
+- Gouvernance : traçabilité de l'acceptation (MET-10), appétit / tolérance / capacité reliés aux KRI (MET-12).
+- EBIOS : échelles EBIOS RM (MET-8), champ `iso27005` → `iso27002` (MET-9).
+- Base : RLS par organisation et rôle de purge distinct (SEC-3 limite, SGBD-10), SGBD-3 règle CI « verrou long ».
+- MCP : `read_analyse` EBIOS, `read_propositions` + idempotence (MCP-7, 9), OpenAPI généré (MCP-12).
+- Petits restes : SEC-8 (points d'accès hors withAccess), `MCP_TOOLS_LISTED` (ligne CATEGORY dans src/lib/siem.ts),
+  visibilité par mission des ancres AUDIT MCP, test DB du gel `mcp-proposals-concurrence.db.test.ts:97` à durcir,
+  UX-1/2/3 (ligne d'usage TIC dense, formulaire d'ajout, jargon PCI/LS/FCI), UX-11 (pluriels), UX-13 (tuiles TIC filtrées).
+
+### 4. Recette locale (prompt `docs/prompts/agents-locaux-2026-11-03.md`)
+À compléter avec : double validation (instantané de cotation, abaissement de criticité TIC), file MCP (100 au plus), SIEM
+interne via SIEM_ALLOWED_HOSTS, clés API (mcp+write refusées, créateur rétrogradé), `npm run build`. Pas de Docker sur le
+MacBook Air 8 Go : base seule (`docker compose up -d db`, 2 Go) ou PostgreSQL local.
+
+Environnement cloud : base de test PostgreSQL 16 locale supprimée en fin de session (recréer : `initdb` sous
+`/var/lib/postgresql/acra-test`, `pg_ctl -o '-p 5433 -k /tmp'`, base `acra_test`, `prisma migrate deploy`). Environnement
+« acra » créé (hôte eur-lex.europa.eu autorisé ; EUR-Lex reste illisible sans navigateur : défi anti-robot).
+
+---
+
+## 2026-11-28 (119) — Claude (cloud) : vague 2 des corrections de l'audit
+
+Chaque lot : artisan (opus pour les niveaux 3), relecture adversariale opus, constats corrigés, tests relancés par le pilote.
+- `df4059b7` SEC-9 SIEM : allowlist SIEM_ALLOWED_HOSTS définie → envoi direct (SIEM interne) ; vide → client anti-SSRF
+  (HTTPS, IP publiques). Codes stables `siem_refuse` / `siem_injoignable` / `siem_http_<code>`. **Note de version** : un SIEM
+  interne doit être déclaré dans SIEM_ALLOWED_HOSTS. (Le pilote a corrigé la version de l'artisan, qui bloquait tout SIEM interne.)
+- `77eb19ff` UX-4 à 9, 15 à 18 : erreurs distinctes des listes vides, pastille des validations relue (événement
+  `acra:validations-changees`), confirmations de suppression, contrastes, i18n, demandes créées par la publication.
+- `4b6ea496` SEC-3 : ancres de purge contrôlées (vérification ET scellement, raison `ancre_incoherente` ×5), AuditPurge en
+  insertion seule, TRUNCATE interdit sur AuditLog et AuditPurge (relecture : TRUNCATE passait, confirmé en psql). Politique
+  de migrations : TRUNCATE destructif seulement en tête d'instruction (contournement `DO $$ EXECUTE` refusé par le pilote) ;
+  classement des 228 migrations inchangé. Limite documentée : le rôle propriétaire peut DISABLE TRIGGER / set_config.
+- `af5b0df8` MCP-1, 2, 5, 6, 8, 10, 11, 15, 18 : acteur résolu à l'authentification, RBAC des analyses dans tous les outils
+  qui en lisent (matrice d'isolation étendue : a trouvé un trou dans recommend_risks_scenarios), clés mcp sans écriture
+  v1/v2/SCIM, clé write exigeant un créateur actif et administrateur (provision : actif seulement), révocation à la
+  suppression de compte / sortie d'org (sous-arbres) / SCIM / désactivation en masse, transport borné (1 Mo en flux, lot ≤ 10,
+  Origin, version), journal d'arguments sur liste blanche. **Notes de version** : anciennes clés mcp+write/provision refusées
+  (migration : docs/mcp-clients.md) ; clé write inopérante si son créateur n'est plus administrateur.
+
+Vérifié par le pilote : SIEM 27/27 ; UX 54/54 ; audit 48/48 unitaires + 9/9 DB ; MCP et clés 270/270 ; `tsc` 0 erreur ;
+`i18n:check` OK ; `prisma migrate diff` sans dérive (rapporté par l'artisan et le relecteur). Suite vitest complète sur `af5b0df8` : 780 fichiers, 5996 tests verts, 5 ignorés.
+Non vérifié : `npm run build`, navigateur, Docker (exclu).
+
+Ouverts : MET-1/MET-2 DORA (PDF du RTS 2024/1772 attendu de l'utilisateur) ; SEC-8 (routes points d'accès hors withAccess) ;
+`MCP_TOOLS_LISTED` distinct (nécessite une ligne dans src/lib/siem.ts CATEGORY) ; visibilité par mission pour les ancres AUDIT
+des propositions MCP ; test DB du gel `mcp-proposals-concurrence.db.test.ts:97` à durcir ; chantiers produit de l'audit (V1-bis,
+registre ITS, gouvernance de l'appétit…).
+
+---
+
+## 2026-11-28 (118) — Claude (cloud) : audit multi-axes et vague 1 de corrections
+
+Audit en lecture seule par 5 sous-agents (sécurité, UX, métier, architecture/SGBD, MCP). Conclusions :
+`docs/audits/AUDIT-2026-11-28.md`, rapports complets dans `docs/audits/2026-11-28/`. Aucun constat critique.
+
+Vague 1 livrée (artisans opus/sonnet, relecteur opus pour les niveaux 3, chaque constat de relecture corrigé puis re-relu) :
+- `f731ee5c` SGBD-1 preuves des contrôles chargées pour les 5 exécutions renvoyées ; SEC-7 contrôle de module des scénarios.
+- `f0cb3e41` SEC-4 mot de passe PostgreSQL hors de argv (`scripts/lib/pg-url.sh`), sonde `postgres:16-alpine`.
+- `9ea43c4d` MCP-3/4/17 acceptation atomique des propositions, réservation `EN_COURS` rendue après 15 min, projet 360
+  en une transaction, gel relu sous verrou à l'import, file filtrée par droits (100 au plus, au lieu de 200).
+- `bdea9577` SEC-1/2/5/6, MET-11 double validation : état final, instantané de cotation + compare-and-set à
+  l'approbation, abaissement de criticité TIC soumis à validation, index unique partiel (migration
+  `20261128100000_demande_validation_unique_en_attente`, dérive Prisma vérifiée nulle).
+
+Vérifié (sorties réelles) : vitest ciblés (double validation 65/65, MCP 57/57, scripts 96/96 en séquentiel, contrôles et
+scénarios 5/5), tests sur base PostgreSQL 16 local sans Docker (port 5433 : double validation 13/13, concurrence MCP 7/7),
+`tsc --noEmit` 0 erreur, `i18n:check` OK. L1-bis a passé unit/lib + unit/api (5168) et unit/components (722).
+Non vérifié : `npm test` complet en une passe, `npm run build`, navigateur, Docker (exclu par l'utilisateur).
+
+Notes de version : demandes d'acceptation de risque du registre déjà en attente (sans instantané) annulées à la première
+tentative d'approbation ; file MCP limitée à 100 propositions visibles.
+
+Restes et suite :
+- MET-1/MET-2 (classement DORA) : texte officiel du RTS 2024/1772 non lu — EUR-Lex renvoie un défi anti-robot (HTTP 202
+  vide) même avec l'hôte autorisé. PDF demandé à l'utilisateur ; ne pas recoder de mémoire.
+- Test DB faible : `mcp-proposals-concurrence.db.test.ts:97` (gel posé avant le PATCH, ne prouve pas le contrôle sous verrou).
+- `demandesValidation` renvoyé par la republication non affiché dans l'écran de publication (UX, vague 2).
+- Vague 2 : L2b MCP (MCP-1/2/5/6/8/10/11/15/18), L5 UX (UX-4 à 9, 15 à 18), SEC-3 ancre de purge, SEC-9 SIEM.
+- PostgreSQL de test local : `initdb` sous `/var/lib/postgresql/acra-test`, `pg_ctl -o '-p 5433 -k /tmp'`, utilisateur
+  postgres en trust ; à recréer si le conteneur est remplacé.
+
+---
+
 ## 2026-11-14 (123) — Claude (🛠️ acra-dev, local) : G4d, G5a–G5b, D14a taxonomie, G4e — 7 commits
 
 - **G4d-1** `910e68b3` : terminologie DORA officielle (CELEX 32022R2554 fr/en/de/es/it, curl publications.europa.eu +

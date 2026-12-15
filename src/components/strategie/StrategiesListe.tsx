@@ -103,7 +103,7 @@ export default function StrategiesListe({ role }: { role: UserRole }) {
             <textarea className={champ} rows={3} maxLength={4000} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
           </label>
           <IdentifiantsEditor value={ids} onChange={setIds} />
-          {erreur && <p role="alert" className="text-sm text-red-600">{erreur}</p>}
+          {erreur && <p role="alert" className="text-sm text-red-600 dark:text-red-300">{erreur}</p>}
           <div className="flex gap-2">
             <button type="submit" disabled={envoi} className="btn-primary text-sm">{u.creer}</button>
             <button type="button" onClick={() => setForm(null)} className="btn-secondary text-sm">{u.annuler}</button>
@@ -111,7 +111,7 @@ export default function StrategiesListe({ role }: { role: UserRole }) {
         </form>
       )}
 
-      {liste === null ? <p className="text-sm text-gray-400">{u.chargement}</p> : liste.length === 0 ? (
+      {liste === null ? <p className="text-sm text-gray-600 dark:text-gray-400">{u.chargement}</p> : liste.length === 0 ? (
         <p className="text-sm text-gray-500">{u.vide}</p>
       ) : (
         <div className="card overflow-x-auto">

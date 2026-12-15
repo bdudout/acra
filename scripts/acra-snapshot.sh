@@ -27,7 +27,11 @@
 # Jamais de secret dans un journal, un manifeste ou un nom de fichier.
 set -Eeuo pipefail
 umask 077
+# Connexion PostgreSQL par l'environnement du sous-processus (jamais d'URL ni de mot de passe dans argv) — SEC-4.
+SCRIPT_LIB="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib"
 cd "${ACRA_ROOT:-$(dirname "$0")/..}"
+# shellcheck source=lib/pg-url.sh
+. "$SCRIPT_LIB/pg-url.sh"
 
 ID_RE='^[0-9]{8}T[0-9]{6}Z-(pre-update|manual|scheduled)-[0-9A-Za-z.+-]{1,40}$'
 COUNTED_TABLES="User Organization Analyse Risque PlanAction AuditLog Document _prisma_migrations"
@@ -77,21 +81,22 @@ db_url() {
   if [ -n "${URL_OVERRIDE:-}" ]; then printf '%s' "$URL_OVERRIDE"; return 0; fi
   local u; u="$(env_or_dotenv BACKUP_DATABASE_URL)"; [ -n "$u" ] || u="$(env_or_dotenv DATABASE_URL)"; printf '%s' "$u"
 }
-url_for() { local u base q; u="$(db_url)"; base="${u%%\?*}"; q="${u#"$base"}"; printf '%s/%s%s' "${base%/*}" "$1" "$q"; }
+# pgdb <base> <commande…> : lance l'outil client sur la base demandée du serveur de db_url (variables PG* du seul sous-processus).
+pgdb() { local db="$1"; shift; pg_run "$(db_url)" "$db" "$@"; }
 PG_PREFIX=()
 pgx() { if [ "${#PG_PREFIX[@]}" -gt 0 ]; then "${PG_PREFIX[@]}" "$@"; else "$@"; fi; }
 init_db() {
   [ "$DB_MODE" = "url" ] || return 0
   [ -n "$(db_url)" ] || die 10 "ACRA_DB_MODE=url : DATABASE_URL introuvable (environnement ou .env)."
-  local major cmajor t u client="${ACRA_PG_CLIENT:-auto}"   # auto | docker | host
-  u="$(url_for postgres)"
+  local major cmajor t client="${ACRA_PG_CLIENT:-auto}"   # auto | docker | host
+  pg_url_parse "$(db_url)" || die 10 "URL de base invalide (postgresql://…)."
   if [ "$client" = "host" ] || { [ "$client" = "auto" ] && ! command -v docker >/dev/null 2>&1; }; then client=host; else client=docker; fi
-  if [ "$client" = "host" ]; then major="$(psql -d "$u" -tA -c 'SHOW server_version_num' 2>/dev/null | tr -d '[:space:]')"
-  else major="$(docker run --rm -i --network host postgres:alpine psql -d "$u" -tA -c 'SHOW server_version_num' 2>/dev/null | tr -d '[:space:]')"; fi
+  if [ "$client" = "host" ]; then major="$(pgdb postgres psql -d postgres -tA -c 'SHOW server_version_num' 2>/dev/null | tr -d '[:space:]')"
+  else pg_docker_probe_prefix; major="$(pgdb postgres "${PG_PROBE[@]}" psql -d postgres -tA -c 'SHOW server_version_num' 2>/dev/null | tr -d '[:space:]')"; fi
   [ -n "${major:-}" ] || die 10 "Base inaccessible (SHOW server_version_num en échec)."
   major=$(( major / 10000 ))
   if [ "$client" = "docker" ]; then
-    PG_PREFIX=(docker run --rm -i --network host "postgres:${major}-alpine")
+    pg_docker_prefix "$major"
   else
     for t in pg_dump pg_restore psql; do
       command -v "$t" >/dev/null 2>&1 || die 10 "Ni Docker ni $t sur l'hôte : impossible de sauvegarder une base externe."
@@ -101,22 +106,22 @@ init_db() {
   fi
 }
 dbq() {
-  if [ "$DB_MODE" = "url" ]; then pgx psql -d "$(url_for "$1")" -tA -c "$2"
+  if [ "$DB_MODE" = "url" ]; then pgdb "$1" pgx psql -d "$1" -tA -c "$2"
   else "${COMPOSE[@]}" exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$1" -tA -c "$2"' _ "$1" "$2"; fi
 }
 db_name() {
-  if [ "$DB_MODE" = "url" ]; then local u base; u="$(db_url)"; base="${u%%\?*}"; printf '%s' "${base##*/}"
+  if [ "$DB_MODE" = "url" ]; then pg_url_dbname "$(db_url)" || return 1
   else "${COMPOSE[@]}" exec -T db printenv POSTGRES_DB | tr -d '\r\n'; fi
 }
 # Dump, liste et restauration (stdin/stdout transmis).
 pg_dump_cmd() { # db
-  if [ "$DB_MODE" = "url" ]; then pgx pg_dump -d "$(url_for "$1")" -Fc -Z 6
+  if [ "$DB_MODE" = "url" ]; then pgdb "$1" pgx pg_dump -d "$1" -Fc -Z 6
   # shellcheck disable=SC2016
   else "${COMPOSE[@]}" exec -T db sh -c 'pg_dump -Fc -Z 6 -U "$POSTGRES_USER" "$POSTGRES_DB"'; fi
 }
 pg_list_cmd() { if [ "$DB_MODE" = "url" ]; then pgx pg_restore --list; else "${COMPOSE[@]}" exec -T db pg_restore --list; fi; }
 pg_restore_cmd() { # db
-  if [ "$DB_MODE" = "url" ]; then pgx pg_restore -d "$(url_for "$1")" --no-owner --exit-on-error
+  if [ "$DB_MODE" = "url" ]; then pgdb "$1" pgx pg_restore -d "$1" --no-owner --exit-on-error
   # shellcheck disable=SC2016
   else "${COMPOSE[@]}" exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$1" --no-owner --exit-on-error' _ "$1"; fi
 }

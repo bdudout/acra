@@ -20,7 +20,7 @@ vi.mock('@/lib/risques-types.server', () => ({ catalogueRisquesTypesAnalyse: (..
 import { recommendRisksScenariosTool } from '@/lib/mcp/tools-recommend.server'
 import { buildMcpTools } from '@/lib/mcp/tools.server'
 
-const ctx = { organizationId: 'orgA', keyId: 'k1' }
+const ctx = { organizationId: 'orgA', keyId: 'k1', acteur: { userId: 'u1', role: 'ADMIN' as const } }
 const parse = (r: { content: { text: string }[] }) => JSON.parse(r.content[0].text)
 
 beforeEach(() => {
@@ -51,12 +51,11 @@ describe('recommend_risks_scenarios', () => {
     analyseFindFirst.mockResolvedValue({ secteur: 'Santé / Médico-social', sousSecteur: 'sante-amo' })
     risqueFindMany.mockResolvedValue([])
     const ok = parse(await recommendRisksScenariosTool.handler({ analyseId: 'a1', kinds: ['SCENARIO'] }, ctx))
-    expect(anchor).toHaveBeenCalledWith('ANALYSE', 'a1', 'orgA')
     expect(analyseFindFirst.mock.calls[0][0].where).toMatchObject({ id: 'a1', organizationId: 'orgA' })
     expect(ok.analysisScenarios.length).toBeGreaterThan(0)
     expect(JSON.stringify(ok.analysisScenarios)).toMatch(/fraude|liquidation|prestations/i)   // sous-secteur assurance maladie
     expect(ok.catalogueRisks).toEqual([])
-    anchor.mockResolvedValue(false)
+    analyseFindFirst.mockResolvedValue(null)
     const ko = await recommendRisksScenariosTool.handler({ analyseId: 'autre' }, ctx)
     expect(ko.isError).toBe(true); expect(ko.content[0].text).toBe('analyse_introuvable')
   })
@@ -95,11 +94,22 @@ describe('recommend_risks_scenarios — projet 360 (catalogue complet des risque
       { groupe: 'SECTEUR', intitule: 'Déjà là', gravite: 2, vraisemblance: 2, present: true },
     ])
     analyseFindFirst.mockResolvedValue({ secteur: 'Santé / Médico-social', patternsArchi: [], sousSecteur: null, sousSecteurs: ['sante-amc'], methode: 'PROJET_360' })
-    const d = JSON.parse((await recommendRisksScenariosTool.handler({ analyseId: 'p1', kinds: ['SCENARIO'] }, { organizationId: 'orgA', keyId: 'k' })).content[0].text)
+    const d = JSON.parse((await recommendRisksScenariosTool.handler({ analyseId: 'p1', kinds: ['SCENARIO'] }, ctx)).content[0].text)
     expect(d.projectRiskTypes).toEqual([{ origine: 'SOUS_SECTEUR', intitule: 'Fraude au justificatif', domaine: 'FRAUD', gravite: 3, vraisemblance: 3 }])
     expect(typesProjet.mock.calls[0][1]).toBe('orgA')
     analyseFindFirst.mockResolvedValue({ secteur: 'Santé / Médico-social', patternsArchi: [], sousSecteur: null, sousSecteurs: [], methode: 'EBIOS_RM' })
-    const e = JSON.parse((await recommendRisksScenariosTool.handler({ analyseId: 'a1', kinds: ['SCENARIO'] }, { organizationId: 'orgA', keyId: 'k' })).content[0].text)
+    const e = JSON.parse((await recommendRisksScenariosTool.handler({ analyseId: 'a1', kinds: ['SCENARIO'] }, ctx)).content[0].text)
     expect(e.projectRiskTypes).toBeUndefined()
+  })
+})
+
+describe('recommend_risks_scenarios — RBAC des analyses porté par la clé (MCP-1)', () => {
+  it('analyse non visible du créateur de la clé (brouillon d’autrui) : introuvable, aucun risque lu', async () => {
+    analyseFindFirst.mockResolvedValue(null)
+    const r = await recommendRisksScenariosTool.handler({ analyseId: 'a1', kinds: ['SCENARIO'] }, { ...ctx, acteur: { userId: 'u9', role: 'ANALYSTE' as const } })
+    expect(r.isError).toBe(true)
+    expect(r.content[0].text).toBe('analyse_introuvable')
+    expect(analyseFindFirst.mock.calls[0][0].where.AND[0].OR).toEqual(expect.arrayContaining([{ userId: 'u9' }]))
+    expect(risqueFindMany).not.toHaveBeenCalled()
   })
 })

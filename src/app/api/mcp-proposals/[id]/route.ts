@@ -9,7 +9,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { lockConformite } from '@/lib/row-lock.server'
-import { canCreateAnalyse, canEditAnalyse, peutGererConformite, peutGererPlansAction, peutGererReferentiels, resolveAnalyseRole, type UserRole } from '@/lib/permissions'
+import { canEditAnalyse, resolveAnalyseRole, type UserRole } from '@/lib/permissions'
 import { analyseAccessWhere, getEffectiveRoleForOrg } from '@/lib/org-context.server'
 import { withAccess } from '@/lib/with-access.server'
 import { auditLog, getClientIp } from '@/lib/logger'
@@ -17,7 +17,7 @@ import { getOrgConfig, optionsStructure } from '@/lib/org-config.server'
 import { getEffectiveScaleConfig } from '@/lib/configuration-server'
 import { createAnalyseRiskPlanAction } from '@/lib/plan-action.server'
 import { isProjet360ProposalValid, sanitizeProjet360Proposal } from '@/lib/mcp/projet360-proposal'
-import { creerProjet360 } from '@/lib/projet360-creation.server'
+import { creerProjet360, PROJET360_TX_OPTIONS } from '@/lib/projet360-creation.server'
 import { plafondDemoAtteint } from '@/lib/analyse-create-guard.server'
 import { analyseGelee } from '@/lib/gel-analyse'
 import { anchorExistsInOrg } from '@/lib/mcp/anchors.server'
@@ -35,15 +35,15 @@ import { importerPssi } from '@/lib/mcp/pssi-import.server'
 import { usesConformiteEntity } from '@/lib/conformite-config'
 import { erreurConflitConcurrent, estConflitConcurrent } from '@/lib/double-validation'
 import { ACCEPTATION_TOTALE, appliquerSelection, champsAcceptation, estExpiree, natureDuType, transitionAutorisee, type AcceptationLot } from '@/lib/mcp/tampon'
+import {
+  ERREUR_DEJA_TRAITEE, TYPES_ENFANT_ANALYSE, STATUT_EN_ATTENTE,
+  enregistrerObjetApplique, libererReservationsEchues, peutValiderPropositionOrg, reservationEchue,
+} from '@/lib/mcp-proposal-review.server'
 
 export const dynamic = 'force-dynamic'
 
-/** Rôles de gouvernance autorisés à gérer les plans d'action (cf. /plans-actions). */
-const canManagePlanAction = peutGererPlansAction
-
-/** Rôles autorisés à gérer la conformité d'une organisation (cf. /organizations/[orgId]/conformite). */
-/** Gestion de la conformité : même règle que l'écran (gouvernance, dont CONFORMITE et DPO). */
-const canManageOrgConformite = (role: UserRole): boolean => peutGererConformite(role)
+/** Gel constaté DANS la transaction d'application (accepté entre le contrôle d'accès et l'écriture). */
+class AnalyseGeleeEnCours extends Error {}
 
 type ApplyResult = { ok: true; appliedId: string } | { ok: false; error: string; status?: number }
 /** Ce que le relecteur accepte : le payload (sélection appliquée pour un LOT) et la décision totale / partielle. */
@@ -72,17 +72,20 @@ export const PATCH = withAccess({ org: 'none', rateLimit: { bucket: 'mcp-proposa
   // Contrôle d'accès AVANT tout autre signal : le statut d'une proposition hors périmètre ne doit pas fuiter (409).
   const gate = await resolveGate(proposal, userId, instanceRole)
   if (!gate.ok) return NextResponse.json({ error: gate.error }, { status: gate.status })
+  // Réservation abandonnée par une acceptation interrompue (crash) : rendue à la file, puis décidée normalement.
+  if (reservationEchue(proposal) && (await libererReservationsEchues(prisma, { id })) > 0) proposal.statut = STATUT_EN_ATTENTE
   // Échéance passée (le cron ne l'a peut-être pas encore marquée) : ni acceptation ni rejet.
   if (estExpiree(proposal, new Date())) return NextResponse.json({ error: 'proposition_expiree' }, { status: 410 })
-  if (!transitionAutorisee(proposal.statut, action === 'accept' ? 'ACCEPTEE' : 'REJETEE')) {
-    return NextResponse.json({ error: 'Proposition déjà traitée' }, { status: 409 })
+  // Déjà décidée, ou réservée par une acceptation en cours (EN_COURS récente) : 409.
+  if (proposal.statut !== STATUT_EN_ATTENTE || !transitionAutorisee(proposal.statut, action === 'accept' ? 'ACCEPTEE' : 'REJETEE')) {
+    return NextResponse.json({ error: ERREUR_DEJA_TRAITEE }, { status: 409 })
   }
 
   const ip = getClientIp(req)
   const auditDetails = { type: proposal.type, targetType: proposal.targetType, targetId: proposal.targetId }
 
   if (action === 'reject') {
-    // Conditionné au statut lu : acceptée ou expirée entre-temps → 409.
+    // Rejet conditionné au statut lu : acceptée, rejetée ou expirée entre-temps → 409.
     const { count } = await prisma.mcpProposal.updateMany({
       where: enAttente(proposal),
       data: { statut: 'REJETEE', reviewedById: userId, reviewedAt: new Date(), reviewNote: (body.note ?? '').slice(0, 2000) || null },
@@ -96,6 +99,8 @@ export const PATCH = withAccess({ org: 'none', rateLimit: { bucket: 'mcp-proposa
   }
 
   // accept : sélection ligne par ligne (LOT seulement), puis création de l'objet réel par le chemin existant.
+  // Décision exclusive (MCP-3) : la proposition n'est marquée ACCEPTEE que si elle était encore EN_ATTENTE,
+  // dans la transaction d'application ; sinon tout est annulé → 409 conflit_concurrent.
   if (body.lignes !== undefined && body.lignes !== null && natureDuType(proposal.type) !== 'LOT') {
     return NextResponse.json({ error: 'selection_invalide' }, { status: 400 })
   }
@@ -107,6 +112,8 @@ export const PATCH = withAccess({ org: 'none', rateLimit: { bucket: 'mcp-proposa
   } catch (e) {
     // Décidée ou expirée entre la lecture et l'écriture : la transaction de création est annulée.
     if (estConflitConcurrent(e)) return NextResponse.json({ error: 'conflit_concurrent' }, { status: 409 })
+    // Gel constaté sous verrou dans la transaction d'application (MCP-17).
+    if (e instanceof AnalyseGeleeEnCours) return NextResponse.json({ error: 'ANALYSE_GELEE' }, { status: 403 })
     throw e
   }
   if (!applied.ok) return NextResponse.json({ error: applied.error }, { status: applied.status ?? 422 })
@@ -126,7 +133,7 @@ type ProposalRow = NonNullable<Awaited<ReturnType<typeof prisma.mcpProposal.find
  */
 async function resolveGate(proposal: ProposalRow, userId: string, instanceRole: UserRole): Promise<Gate> {
   // ── Enfants d'une ANALYSE (risque, mesure) : RBAC = édition de l'analyse ──
-  if (proposal.type === 'risk' || proposal.type === 'measure' || proposal.type === 'analysis_import') {
+  if (TYPES_ENFANT_ANALYSE.includes(proposal.type)) {
     if (proposal.targetType !== 'ANALYSE') return { ok: false, status: 400, error: 'Type d\'ancre non supporté' }
     const analyse = await prisma.analyse.findFirst({
       where: await analyseAccessWhere(userId, instanceRole, proposal.targetId),
@@ -143,10 +150,11 @@ async function resolveGate(proposal: ProposalRow, userId: string, instanceRole: 
     // Gel après acceptation des risques résiduels : aucune écriture dans l'analyse
     // (même garde que la saisie directe) ; le rejet reste possible.
     const orgConfig = await getOrgConfig(analyse.organizationId)
-    if (analyseGelee(analyse.risquesResiduelsStatut, orgConfig.gelApresAcceptationActive)) {
+    const gelActive = orgConfig.gelApresAcceptationActive
+    if (analyseGelee(analyse.risquesResiduelsStatut, gelActive)) {
       return { ok: true, validatorRole: effRole, apply: async () => ({ ok: false, status: 403, error: 'ANALYSE_GELEE' }) }
     }
-    return { ok: true, validatorRole: effRole, apply: (uid, note, sel) => proposal.type === 'analysis_import' ? applyAnalysisImportProposal(proposal, sel, analyse.id, uid, note) : applyAnalyseChild(proposal, analyse.id, uid, note) }
+    return { ok: true, validatorRole: effRole, apply: (uid, note, sel) => proposal.type === 'analysis_import' ? applyAnalysisImportProposal(proposal, sel, analyse.id, gelActive, uid, note) : applyAnalyseChild(proposal, analyse.id, gelActive, uid, note) }
   }
 
   // ── Projet 360 : ancre = l'organisation ; RBAC = droit de créer une analyse (comme le formulaire) ──
@@ -156,7 +164,7 @@ async function resolveGate(proposal: ProposalRow, userId: string, instanceRole: 
     }
     const role = await getEffectiveRoleForOrg(userId, instanceRole, proposal.organizationId)
     if (!role) return { ok: false, status: 403, error: 'Organisation hors périmètre' }
-    if (!canCreateAnalyse({ id: userId, role }, await optionsStructure(proposal.organizationId))) return { ok: false, status: 403, error: 'Validation non autorisée' }
+    if (!peutValiderPropositionOrg(proposal.type, role, userId, await optionsStructure(proposal.organizationId))) return { ok: false, status: 403, error: 'Validation non autorisée' }
     const cfg = await getOrgConfig(proposal.organizationId)
     if (!cfg.projets360Active) return { ok: false, status: 403, error: 'Module Projets 360 désactivé' }
     // Plafond d'analyses de l'instance de démonstration (comme le formulaire) ; le rejet reste possible.
@@ -171,7 +179,7 @@ async function resolveGate(proposal: ProposalRow, userId: string, instanceRole: 
     }
     const role = await getEffectiveRoleForOrg(userId, instanceRole, proposal.organizationId)
     if (!role) return { ok: false, status: 403, error: 'Organisation hors périmètre' }
-    if (!canCreateAnalyse({ id: userId, role }, await optionsStructure(proposal.organizationId))) return { ok: false, status: 403, error: 'Validation non autorisée' }
+    if (!peutValiderPropositionOrg(proposal.type, role, userId, await optionsStructure(proposal.organizationId))) return { ok: false, status: 403, error: 'Validation non autorisée' }
     if (await plafondDemoAtteint(proposal.organizationId)) return { ok: true, validatorRole: role, apply: async () => ({ ok: false, status: 403, error: 'DEMO_CAP' }) }
     return { ok: true, validatorRole: role, apply: (uid, note, sel) => applyNouvelleAnalyse(proposal, sel, uid, note) }
   }
@@ -183,7 +191,7 @@ async function resolveGate(proposal: ProposalRow, userId: string, instanceRole: 
     }
     const role = await getEffectiveRoleForOrg(userId, instanceRole, proposal.organizationId)
     if (!role) return { ok: false, status: 403, error: 'Organisation hors périmètre' }
-    if (!peutGererReferentiels(role)) return { ok: false, status: 403, error: 'Validation non autorisée' }
+    if (!peutValiderPropositionOrg(proposal.type, role, userId, {})) return { ok: false, status: 403, error: 'Validation non autorisée' }
     const cfg = await getOrgConfig(proposal.organizationId)
     if (!cfg.conformiteActive) return { ok: false, status: 403, error: 'Module conformité désactivé' }
     return { ok: true, validatorRole: role, apply: (uid, note, sel) => applyPssi(proposal, sel, usesConformiteEntity(cfg.conformiteNiveau), uid, note) }
@@ -196,7 +204,7 @@ async function resolveGate(proposal: ProposalRow, userId: string, instanceRole: 
     }
     const role = await getEffectiveRoleForOrg(userId, instanceRole, proposal.organizationId)
     if (!role) return { ok: false, status: 403, error: 'Organisation hors périmètre' }
-    if (!canManagePlanAction(role)) return { ok: false, status: 403, error: 'Validation non autorisée' }
+    if (!peutValiderPropositionOrg(proposal.type, role, userId, {})) return { ok: false, status: 403, error: 'Validation non autorisée' }
     return { ok: true, validatorRole: role, apply: (uid, note) => applyPlanAction(proposal, uid, note) }
   }
 
@@ -208,40 +216,24 @@ async function resolveGate(proposal: ProposalRow, userId: string, instanceRole: 
     }
     const role = await getEffectiveRoleForOrg(userId, instanceRole, proposal.organizationId)
     if (!role) return { ok: false, status: 403, error: 'Organisation hors périmètre' }
-    if (!canManageOrgConformite(role)) return { ok: false, status: 403, error: 'Validation non autorisée' }
+    if (!peutValiderPropositionOrg(proposal.type, role, userId, {})) return { ok: false, status: 403, error: 'Validation non autorisée' }
     return { ok: true, validatorRole: role, apply: (uid, note) => applyConformite(proposal, uid, note) }
   }
 
   return { ok: false, status: 400, error: 'Type de proposition non supporté' }
 }
 
-/** Crée le projet 360 proposé (mêmes briques que le formulaire) puis marque la proposition acceptée. */
+/**
+ * Crée le projet 360 proposé (mêmes briques que le formulaire) dans la transaction de décision :
+ * décision, analyse et peuplement sont validés ou annulés ensemble (aucun doublon possible).
+ */
 async function applyProjet360(proposal: ProposalRow, patternsMax: number, userId: string, note?: string): Promise<ApplyResult> {
   const payload = sanitizeProjet360Proposal(proposal.payload, { patternsMax })
   if (!isProjet360ProposalValid(payload)) return { ok: false, error: 'Proposition invalide' }
-  // Création non transactionnelle : la proposition est d'abord RÉSERVÉE (acceptation conditionnée au statut lu), puis
-  // le projet créé ; un échec de création rend la proposition EN_ATTENTE.
-  const { appliedId: _a, ...reservation } = donneesAcceptee('', userId, note)
-  void _a
-  const { count } = await prisma.mcpProposal.updateMany({ where: enAttente(proposal), data: reservation })
-  if (count === 0) throw erreurConflitConcurrent()
-  let id: string
-  try {
-    ({ id } = await creerProjet360(payload, { userId, organizationId: proposal.organizationId }))
-  } catch (e) {
-    const { count: rendue } = await prisma.mcpProposal.updateMany({
-      where: { id: proposal.id, organizationId: proposal.organizationId, statut: 'ACCEPTEE', appliedId: null },
-      data: { statut: 'EN_ATTENTE', reviewedById: null, reviewedAt: null, reviewNote: null, acceptation: null },
-    })
-    await auditLog('MCP_PROPOSAL_REVIEWED', {
-      userId, organizationId: proposal.organizationId, targetId: proposal.id, targetType: 'mcp-proposal',
-      details: { decision: 'accept_echec_retour_en_attente', type: proposal.type, retourEnAttente: rendue > 0 },
-    })
-    throw e
-  }
-  // Rattachement du projet créé, conditionné à la réservation (acceptée par ce relecteur, encore sans objet appliqué).
-  await prisma.mcpProposal.updateMany({ where: { id: proposal.id, organizationId: proposal.organizationId, statut: 'ACCEPTEE', appliedId: null }, data: { appliedId: id } })
-  return { ok: true, appliedId: id }
+  // Décision et création dans UNE transaction (MCP-3) : décision prise en tête, projet et peuplement validés ou annulés ensemble.
+  const appliedId = await appliquerEnTransaction(proposal, userId, note, async tx =>
+    (await creerProjet360(payload, { userId, organizationId: proposal.organizationId }, tx)).id, PROJET360_TX_OPTIONS)
+  return { ok: true, appliedId }
 }
 
 /** Crée la nouvelle analyse par l'import historique (transaction et reçu d'idempotence), le relecteur en est le créateur. */
@@ -263,55 +255,93 @@ async function applyNouvelleAnalyse(proposal: ProposalRow, sel: Selection, userI
 async function applyPssi(proposal: ProposalRow, sel: Selection, suiviPossible: boolean, userId: string, note?: string): Promise<ApplyResult> {
   const payload = sanitizePssiProposal(sel.payload)
   if (!isPssiProposalValid(payload)) return { ok: false, error: 'Proposition invalide' }
+  // importerPssi marque lui-même la proposition ACCEPTEE dans sa transaction, conditionné au statut lu.
   const res = await importerPssi(payload, { organizationId: proposal.organizationId, userId, proposalId: proposal.id, note, suiviConformite: payload.suivreConformite && suiviPossible, acceptation: sel.acceptation })
   return res.ok ? { ok: true, appliedId: res.referentielId } : { ok: false, error: res.error, status: res.status }
 }
 
-/** Applique atomiquement le paquet MCP après l'accord explicite du relecteur. */
-async function applyAnalysisImportProposal(proposal: ProposalRow, sel: Selection, analyseId: string, userId: string, note?: string): Promise<ApplyResult> {
+/**
+ * Applique atomiquement le paquet MCP (sélection du relecteur) après son accord explicite : la décision et
+ * le gel relu sous verrou (révision de l'atelier 5) sont pris EN TÊTE de la transaction d'import.
+ */
+async function applyAnalysisImportProposal(proposal: ProposalRow, sel: Selection, analyseId: string, gelActive: boolean, userId: string, note?: string): Promise<ApplyResult> {
+  let payload
+  try { payload = parseAnalysisImportRequest(sel.payload) } catch { return { ok: false, error: 'Proposition d’import invalide' } }
   try {
-    const payload = parseAnalysisImportRequest(sel.payload)
-    await applyAnalysisImportContent(payload, {
-      organizationId: proposal.organizationId, userId, analyseId,
-      avantCommit: tx => marquerAcceptee(tx, proposal, analyseId, userId, note, sel.acceptation),
+    await applyAnalysisImportContent(payload, { organizationId: proposal.organizationId, userId, analyseId }, {
+      avantEcriture: async tx => {
+        await marquerAcceptee(tx, proposal, analyseId, userId, note, sel.acceptation)
+        await avancerRevisionHorsGel(tx, analyseId, gelActive)
+      },
     })
     return { ok: true, appliedId: analyseId }
   } catch (e) {
-    if (estConflitConcurrent(e)) throw e
+    if (estConflitConcurrent(e) || e instanceof AnalyseGeleeEnCours) throw e
     return { ok: false, error: 'Proposition d’import invalide' }
   }
 }
 
 /** Champs d'une proposition acceptée (acceptation totale par défaut : proposition unitaire ou lot pris en entier). */
-function donneesAcceptee(appliedId: string, userId: string, note?: string, acceptation: AcceptationLot = ACCEPTATION_TOTALE) {
+function donneesAcceptee(appliedId: string | null, userId: string, note?: string, acceptation: AcceptationLot = ACCEPTATION_TOTALE) {
   return { statut: 'ACCEPTEE', reviewedById: userId, reviewedAt: new Date(), appliedId, reviewNote: (note ?? '').slice(0, 2000) || null, ...champsAcceptation(acceptation) }
 }
 
 /** Garde de décision : la proposition lue, encore EN_ATTENTE, dans son organisation. */
 function enAttente(proposal: Pick<ProposalRow, 'id' | 'organizationId'>) {
-  return { id: proposal.id, organizationId: proposal.organizationId, statut: 'EN_ATTENTE' }
+  return { id: proposal.id, organizationId: proposal.organizationId, statut: STATUT_EN_ATTENTE }
 }
 
 /**
- * Marque la proposition ACCEPTEE, conditionné au statut lu (dans la transaction de l'application quand il y en a une).
- * Décidée ou expirée entre-temps → `conflit_concurrent`, qui annule la transaction (aucun objet créé).
+ * Marque la proposition ACCEPTEE, conditionné au statut lu (dans la transaction de l'application, en tête quand c'est
+ * possible : la ligne reste verrouillée jusqu'au commit). Décidée ou expirée entre-temps → `conflit_concurrent`, qui
+ * annule la transaction (aucun objet créé).
  */
 async function marquerAcceptee(
   db: Pick<Prisma.TransactionClient, 'mcpProposal'>, proposal: Pick<ProposalRow, 'id' | 'organizationId'>,
-  appliedId: string, userId: string, note?: string, acceptation: AcceptationLot = ACCEPTATION_TOTALE,
+  appliedId: string | null, userId: string, note?: string, acceptation: AcceptationLot = ACCEPTATION_TOTALE,
 ): Promise<void> {
   const { count } = await db.mcpProposal.updateMany({ where: enAttente(proposal), data: donneesAcceptee(appliedId, userId, note, acceptation) })
   if (count === 0) throw erreurConflitConcurrent()
 }
 
+type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0]
+
+/**
+ * Applique une proposition dans une transaction : la décision est prise EN TÊTE (mise à jour conditionnelle
+ * EN_ATTENTE → ACCEPTEE, ligne verrouillée jusqu'au commit) ; une décision concurrente lève `conflit_concurrent`
+ * et annule tout (409). L'objet créé est ensuite tracé.
+ */
+async function appliquerEnTransaction(
+  proposal: ProposalRow, userId: string, note: string | undefined, creer: (tx: Tx) => Promise<string>,
+  txOptions?: { timeout: number; maxWait: number },
+): Promise<string> {
+  return prisma.$transaction(async tx => {
+    await marquerAcceptee(tx, proposal, null, userId, note)
+    const appliedId = await creer(tx)
+    await enregistrerObjetApplique(tx, proposal.id, appliedId)
+    return appliedId
+  }, txOptions)
+}
+
+/**
+ * Atelier 5 modifié hors éditeur : sa révision avance (T9) et la ligne de l'analyse reste
+ * verrouillée jusqu'à la fin de la transaction. Le gel est relu sous ce verrou (MCP-17) :
+ * une acceptation des risques résiduels survenue après le contrôle d'accès annule tout.
+ */
+async function avancerRevisionHorsGel(tx: Tx, analyseId: string, gelActive: boolean): Promise<void> {
+  const a = await tx.analyse.update({ where: { id: analyseId }, data: { revisionAtelier5: { increment: 1 } }, select: { risquesResiduelsStatut: true } })
+  if (analyseGelee(a?.risquesResiduelsStatut, gelActive)) throw new AnalyseGeleeEnCours()
+}
+
 /** Applique un enfant d'analyse (risque ou mesure) à l'acceptation. */
-async function applyAnalyseChild(proposal: ProposalRow, analyseId: string, userId: string, note?: string): Promise<ApplyResult> {
+async function applyAnalyseChild(proposal: ProposalRow, analyseId: string, gelActive: boolean, userId: string, note?: string): Promise<ApplyResult> {
   if (proposal.type === 'risk') {
     // Ré-assaini à l'acceptation sur l'échelle ACTUELLE de l'organisation (elle a pu changer depuis le dépôt).
     const { nbNiveaux } = await getEffectiveScaleConfig(proposal.organizationId)
     const payload = sanitizeRiskProposal(proposal.payload, nbNiveaux)
     if (!isRiskProposalValid(payload)) return { ok: false, error: 'Proposition invalide' }
-    const appliedId = await prisma.$transaction(async tx => {
+    const appliedId = await appliquerEnTransaction(proposal, userId, note, async tx => {
+      await avancerRevisionHorsGel(tx, analyseId, gelActive)
       const r = await tx.risque.create({ data: riskProposalToCreate(payload, analyseId), select: { id: true, nom: true } })
       // Mesures et plans proposés avec le risque : créés dans la même transaction (plans liés RISQUE_ANALYSE).
       if (payload.mesures?.length) {
@@ -323,20 +353,15 @@ async function applyAnalyseChild(proposal: ProposalRow, analyseId: string, userI
           echeance: pl.echeance ? new Date(pl.echeance) : null, priorite: pl.priorite, createdById: userId, riskLabel: r.nom,
         })
       }
-      // L'atelier 5 change hors éditeur : sa révision avance, un éditeur ouvert ne l'écrasera pas (T9).
-      await tx.analyse.update({ where: { id: analyseId }, data: { revisionAtelier5: { increment: 1 } } })
-      await marquerAcceptee(tx, proposal, r.id, userId, note)
       return r.id
     })
     return { ok: true, appliedId }
   }
   const payload = sanitizeMeasureProposal(proposal.payload)
   if (!isMeasureProposalValid(payload)) return { ok: false, error: 'Proposition invalide' }
-  const appliedId = await prisma.$transaction(async tx => {
+  const appliedId = await appliquerEnTransaction(proposal, userId, note, async tx => {
+    await avancerRevisionHorsGel(tx, analyseId, gelActive)
     const m = await tx.mesure.create({ data: measureProposalToCreate(payload, analyseId), select: { id: true } })
-    // L'atelier 5 change hors éditeur : sa révision avance, un éditeur ouvert ne l'écrasera pas (T9).
-    await tx.analyse.update({ where: { id: analyseId }, data: { revisionAtelier5: { increment: 1 } } })
-    await marquerAcceptee(tx, proposal, m.id, userId, note)
     return m.id
   })
   return { ok: true, appliedId }
@@ -346,12 +371,11 @@ async function applyAnalyseChild(proposal: ProposalRow, analyseId: string, userI
 async function applyPlanAction(proposal: ProposalRow, userId: string, note?: string): Promise<ApplyResult> {
   const payload = sanitizePlanActionProposal(proposal.payload)
   if (!isPlanActionProposalValid(payload)) return { ok: false, error: 'Proposition invalide' }
-  const appliedId = await prisma.$transaction(async tx => {
+  const appliedId = await appliquerEnTransaction(proposal, userId, note, async tx => {
     const p = await tx.planAction.create({
       data: planActionProposalToCreate(payload, proposal.organizationId, proposal.targetType, proposal.targetId, userId),
       select: { id: true },
     })
-    await marquerAcceptee(tx, proposal, p.id, userId, note)
     return p.id
   })
   return { ok: true, appliedId }
@@ -366,13 +390,12 @@ async function applyConformite(proposal: ProposalRow, userId: string, note?: str
     select: { id: true },
   })
   if (!record) return { ok: false, error: 'Référentiel de conformité introuvable' }
-  const appliedId = await prisma.$transaction(async tx => {
+  const appliedId = await appliquerEnTransaction(proposal, userId, note, async tx => {
     // Fusion sous verrou de ligne (audit 2026-09-30, D2).
     await lockConformite(tx, record.id)
     const fresh = await tx.conformite.findUniqueOrThrow({ where: { id: record.id }, select: { entries: true } })
     const next = applyConformiteEntry(sanitizeConformite(fresh.entries), payload.ref, { statut: payload.statut, commentaire: payload.commentaire ?? null })
     await tx.conformite.update({ where: { id: record.id }, data: { entries: next as unknown as Prisma.InputJsonValue } })
-    await marquerAcceptee(tx, proposal, record.id, userId, note)
     return record.id
   })
   return { ok: true, appliedId }

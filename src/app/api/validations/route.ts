@@ -2,8 +2,8 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { withAccess } from '@/lib/with-access.server'
 import { getAnalyseScope, roleSurRessource } from '@/lib/org-context.server'
-import { peutTrancher } from '@/lib/double-validation.server'
-import { estCibleQualite, MOTIFS_REVUE } from '@/lib/double-validation'
+import { peutTrancherLot } from '@/lib/double-validation.server'
+import { demandeVisible, estCibleQualite, MOTIFS_REVUE } from '@/lib/double-validation'
 import { demandesVisibles } from '@/lib/validations-a-faire.server'
 
 export const dynamic = 'force-dynamic'
@@ -21,9 +21,12 @@ function detailGolden(type: string, payload: unknown): { cibleType: string | nul
 
 /**
  * GET /api/validations — demandes de double validation des organisations VISIBLES (EN_ATTENTE par défaut ;
- * `?statut=toutes` = les 100 dernières). Chaque demande indique si l'utilisateur peut la trancher ou l'annuler.
- * Une demande qualité (VALIDATION_4_YEUX, REVUE_DONNEE) portant sur une analyse ou un de ses risques n'est listée que
- * si l'utilisateur peut voir l'analyse (canViewAnalyse, rôle effectif dans son organisation) ou en est le demandeur.
+ * `?statut=toutes` = les 100 dernières). Filtrées par droits : seules celles que l'utilisateur a émises, a tranchées ou
+ * peut trancher (rôle effectif dans l'organisation de la demande, `peutTrancherLot` : configuration une fois par
+ * organisation, analyses en une requête) sont renvoyées. En plus, une demande qualité (VALIDATION_4_YEUX, REVUE_DONNEE)
+ * portant sur une analyse ou un de ses risques n'est listée que si l'utilisateur peut voir l'analyse (canViewAnalyse,
+ * rôle effectif dans son organisation) ou en est le demandeur (`demandesVisibles`, règle partagée avec
+ * GET /api/actions?mine=1). Chaque demande indique si l'utilisateur peut la trancher ou l'annuler.
  */
 export const GET = withAccess({ org: 'none' }, async (req, { user }) => {
   const scope = await getAnalyseScope(user.id, user.role)
@@ -31,20 +34,24 @@ export const GET = withAccess({ org: 'none' }, async (req, { user }) => {
   const toutes = req.nextUrl.searchParams.get('statut') === 'toutes'
   const demandes = await prisma.demandeValidation.findMany({
     where: { ...(orgIds ? { organizationId: { in: orgIds } } : {}), ...(toutes ? {} : { statut: 'EN_ATTENTE' }) },
-    orderBy: { createdAt: 'desc' }, take: 100,
+    orderBy: { createdAt: 'desc' }, take: 500,
   })
-  const ids = [...new Set(demandes.flatMap(d => [d.demandeurId, d.valideurId].filter((x): x is string => !!x)))]
-  const noms = new Map((await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, email: true } })).map(u => [u.id, u.name || u.email]))
+  // Rôle effectif mémorisé par organisation.
   const roles = new Map<string, Awaited<ReturnType<typeof roleSurRessource>>>()
   const roleDans = async (orgId: string) => {
     if (!roles.has(orgId)) roles.set(orgId, await roleSurRessource(user.id, user.role, orgId))
     return roles.get(orgId)!
   }
-  const visibles = await demandesVisibles(demandes, user.id, user.role, roleDans)
-  const lignes = await Promise.all(visibles.map(async d => {
-    await roleDans(d.organizationId)
+  // Visibilité qualité (analyse visible), puis droits : émise, tranchée ou tranchable par l'utilisateur.
+  const lisibles = await demandesVisibles(demandes, user.id, user.role, roleDans)
+  const habilites = await peutTrancherLot(lisibles, roleDans, user.id)
+  const evaluees = lisibles.map((d, i) => ({ d, habilite: habilites[i] }))
+  const visibles = evaluees.filter(x => demandeVisible(x.d, user.id, x.habilite)).slice(0, 100)
+  const ids = [...new Set(visibles.map(x => x.d).flatMap(d => [d.demandeurId, d.valideurId].filter((x): x is string => !!x)))]
+  const noms = new Map((await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, email: true } })).map(u => [u.id, u.name || u.email]))
+  const lignes = visibles.map(({ d, habilite }) => {
     const estDemandeur = d.demandeurId === user.id
-    const peutDecider = d.statut === 'EN_ATTENTE' && !estDemandeur && await peutTrancher(d, roles.get(d.organizationId)!, user.id)
+    const peutDecider = d.statut === 'EN_ATTENTE' && !estDemandeur && habilite
     return {
       id: d.id, type: d.type, libelle: d.libelle, statut: d.statut, createdAt: d.createdAt, decideLe: d.decideLe, motifDecision: d.motifDecision,
       commentaire: typeof (d.payload as Record<string, unknown>)?.commentaire === 'string' ? (d.payload as Record<string, string>).commentaire : null,
@@ -52,6 +59,6 @@ export const GET = withAccess({ org: 'none' }, async (req, { user }) => {
       demandeur: noms.get(d.demandeurId) ?? null, valideur: d.valideurId ? noms.get(d.valideurId) ?? null : null,
       peutDecider, peutAnnuler: d.statut === 'EN_ATTENTE' && estDemandeur,
     }
-  }))
+  })
   return NextResponse.json({ demandes: lignes, enAttente: lignes.filter(l => l.peutDecider).length })
 })

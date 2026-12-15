@@ -57,7 +57,7 @@ const FONCTIONS = [{
 }]
 const PROPOSITIONS = [{ cle: 'tic:contrat:a1:sortie', type: 'CONTRAT_SANS_SORTIE', famille: 'TIERS_TIC', origine: { type: 'CONTRAT', id: 'a1', libelle: 'C-001', lien: '/registre-tic' }, processusId: null, params: { reference: 'C-001', prestataire: 'CloudCo' }, gravite: 3, vraisemblance: 2 }]
 
-const ctx = { organizationId: 'orgA', keyId: 'k1' }
+const ctx = { organizationId: 'orgA', keyId: 'k1', acteur: { userId: 'u1', role: 'ADMIN' as const } }
 const tools = Object.fromEntries(buildDomaineTools().map(t => [t.name, t]))
 const appeler = (nom: string, args: Record<string, unknown> = {}) => tools[nom].handler(args, ctx)
 const json = (r: { content: { text: string }[] }) => JSON.parse(r.content[0].text)
@@ -237,12 +237,14 @@ describe('read_risk_register', () => {
 
 describe('read_conformite', () => {
   it('référentiels activés, taux par suivi, écarts libellés', async () => {
-    h.reponses.set('conformite.findMany', [{ referentiel: 'ISO27001', entite: '', nom: null, updatedAt: new Date('2026-10-01'), entries: [
+    h.reponses.set('conformite.findMany', [{ id: 'conf1', referentiel: 'ISO27001', entite: '', nom: null, updatedAt: new Date('2026-10-01'), entries: [
       { ref: 'A.5.1', statut: 'conforme' }, { ref: 'A.5.2', statut: 'non_conforme', traitement: 'plan_action' }, { ref: 'A.8.1', statut: 'partiel' },
     ] }])
     const d = json(await appeler('read_conformite'))
     expect(d.referentielsActives).toEqual([expect.objectContaining({ code: 'ISO27001', nom: 'ISO/IEC 27001:2022' })])
-    expect(d.suivis[0]).toMatchObject({ referentiel: 'ISO27001', stats: { tauxConformite: 33, total: 3 } })
+    expect(d.suivis[0]).toMatchObject({ id: 'conf1', referentiel: 'ISO27001', stats: { tauxConformite: 33, total: 3 } })
+    // L'identifiant du suivi est l'ancre attendue par propose_conformite et propose_plan_action (MCP-8).
+    expect(tools.read_conformite.description).toContain('propose_conformite')
     expect(d.suivis[0].ecarts).toEqual([
       expect.objectContaining({ ref: 'A.5.2', statut: 'non_conforme', traitement: 'plan_action', libelle: 'Fonctions et responsabilités' }),
       expect.objectContaining({ ref: 'A.8.1', statut: 'partiel' }),

@@ -33,7 +33,7 @@ export default function IdentifiantsEditor({ value, onChange }: { value: Identif
       </label>
       <div>
         <p className="text-xs text-gray-600 dark:text-gray-300">{u.identifiantsExternes}</p>
-        <p id={`${id}-aide`} className="text-xs text-gray-400">{u.identifiantsAide}</p>
+        <p id={`${id}-aide`} className="text-xs text-gray-600 dark:text-gray-400">{u.identifiantsAide}</p>
         <ul className="space-y-1.5 mt-1">
           {liste.map((e, i) => (
             <li key={i} className="flex items-end gap-2">

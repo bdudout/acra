@@ -28,7 +28,7 @@ const TRIS = ['defaut', 'intitule', 'responsable', 'niveau', 'echeance', 'dernie
 const DETAIL = {
   processus: { select: { nom: true } },
   riskItem: { select: { intitule: true } },
-  executions: { orderBy: { dateRealisation: 'desc' }, select: { id: true, resultat: true, dateRealisation: true, constat: true, preuves: true, checklistResultats: true, independant: true, tailleTestee: true, anomaliesTrouvees: true } },
+  executions: { orderBy: { dateRealisation: 'desc' }, select: { id: true, resultat: true, dateRealisation: true, constat: true, independant: true, tailleTestee: true, anomaliesTrouvees: true } },
 } satisfies Prisma.ControleInclude
 
 export const GET = withAccess({ org: 'none' }, async (req, { user }) => {
@@ -90,6 +90,11 @@ export const GET = withAccess({ org: 'none' }, async (req, { user }) => {
     }))
   }
   const rows = tousLesControles
+  // SGBD-1 : preuves (data URL) et checklist ne sont chargées que pour les 5 exécutions renvoyées par contrôle.
+  const recentes = rows.flatMap(c => c.executions.slice(0, 5).map(e => e.id))
+  const lourds = new Map((recentes.length
+    ? await prisma.controleExecution.findMany({ where: { id: { in: recentes } }, select: { id: true, preuves: true, checklistResultats: true } })
+    : []).map(e => [e.id, e]))
 
   const [tiers, projets] = await Promise.all([
     prisma.arrangementTic.findMany({ where: { organizationId: orgId }, select: { id: true, prestataireNom: true }, take: 2000 }),
@@ -120,7 +125,7 @@ export const GET = withAccess({ org: 'none' }, async (req, { user }) => {
       etatEcheance: c.actif ? etatEcheance(echeance, now) : null,
       efficacite: { ...eff, etablie, echantillon: echantillonTeste(executions) },
       l3: vueControleL3({ cle: c.cle, modeControle: c.modeControle, periodicite: c.periodicite, actif: c.actif, creeLe: c.createdAt, conception: c.conception, efficacite: etablie ? eff.efficacite : null, executions }, now),
-      executions: executions.slice(0, 5),
+      executions: executions.slice(0, 5).map(e => ({ ...e, preuves: lourds.get(e.id)?.preuves ?? [], checklistResultats: lourds.get(e.id)?.checklistResultats ?? [] })),
       nbExecutions: executions.length,
     }
   })

@@ -1,6 +1,6 @@
 # API v2 — import d'analyses historiques
 
-`POST /api/v2/analysis-imports` reçoit une clé API ACRA `write`. L'organisation
+`POST /api/v2/analysis-imports` reçoit une clé API ACRA `write`, créée par un administrateur actif de l'organisation de la clé (sinon 403 `api_key_owner_unauthorized`) et qui ne porte pas le scope `mcp` (sinon 403 `scopes_incompatibles`). L'organisation
 cible est toujours celle de la clé : le corps ne contient pas d'`organizationId`.
 
 Chaque appel doit contenir une `idempotencyKey` stable et unique par organisation.

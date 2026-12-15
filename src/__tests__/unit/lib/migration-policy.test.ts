@@ -21,6 +21,12 @@ describe('classifyMigration', () => {
     expect(classifyMigration('INSERT INTO "A" VALUES (1);').class).toBe('data')
     expect(classifyMigration('CREATE TABLE "A" ("id" TEXT);\nDELETE FROM "B";').class).toBe('data')
   })
+  it('TRUNCATE : destructif en tête d’instruction (même après un commentaire), additif comme événement de déclencheur', () => {
+    expect(classifyMigration('TRUNCATE "X";').class).toBe('destructive')
+    expect(classifyMigration('CREATE TABLE "A" ("id" TEXT); TRUNCATE TABLE x').class).toBe('destructive')
+    expect(classifyMigration('-- vidage\ntruncate "X";').class).toBe('destructive')
+    expect(classifyMigration('CREATE TRIGGER "t" BEFORE TRUNCATE ON "X"\n  FOR EACH STATEMENT EXECUTE FUNCTION f();').class).toBe('additive')
+  })
   it('destructive l’emporte sur data', () => {
     expect(classifyMigration('UPDATE "A" SET x=1;\nDROP TABLE "B";').class).toBe('destructive')
   })

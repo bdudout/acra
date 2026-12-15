@@ -8,13 +8,14 @@
 
 import { prisma } from '@/lib/prisma'
 import { lookupApiKey } from '@/lib/api-key-lookup.server'
-import { parseAuthorizationHeader, apiKeyUtilisable, hasScope } from '@/lib/api-key'
+import { parseAuthorizationHeader, apiKeyUtilisable, hasScope, scopesIncompatibles } from '@/lib/api-key'
+import { acteurMcp, type ActeurMcp } from './acteur.server'
 import { isMcpEnabled } from '@/lib/interfaces-config.server'
 import { getOrgConfig } from '@/lib/org-config.server'
 
 /** Résultat d'authentification MCP : succès (org + clé) ou échec (status + message). */
 export type McpAuth =
-  | { ok: true; organizationId: string; keyId: string; scopes: string[] }
+  | { ok: true; organizationId: string; keyId: string; scopes: string[]; acteur: ActeurMcp }
   | { ok: false; status: number; error: string }
 
 /**
@@ -37,10 +38,17 @@ export async function authenticateMcpRequest(req: Request): Promise<McpAuth> {
 
   const scopes = Array.isArray(key.scopes) ? (key.scopes as string[]) : []
   if (!hasScope(scopes, 'mcp')) return { ok: false, status: 403, error: 'insufficient_scope' }
+  // Clé héritée portant aussi un scope d'écriture directe : refusée (aucune écriture finale par la machine, MCP-2).
+  if (scopesIncompatibles(scopes)) return { ok: false, status: 403, error: 'scopes_incompatibles' }
 
   // Interrupteur PAR ORGANISATION (ADMIN de l'organisation, défaut désactivé) en plus de l'interrupteur d'instance.
   if (!(await getOrgConfig(key.organizationId)).mcpActive) return { ok: false, status: 403, error: 'mcp_org_disabled' }
 
+  // Acteur résolu UNE fois : créateur actif et membre de l'organisation, avec son rôle effectif (MCP-1). Sinon refus,
+  // avant tout outil : la clé d'un compte désactivé ou sorti n'ouvre plus rien.
+  const acteur = await acteurMcp({ organizationId: key.organizationId, keyId: key.id })
+  if (!acteur) return { ok: false, status: 403, error: 'mcp_key_owner_inactive' }
+
   prisma.apiKey.update({ where: { id: key.id }, data: { lastUsedAt: new Date() } }).catch(() => {})
-  return { ok: true, organizationId: key.organizationId, keyId: key.id, scopes }
+  return { ok: true, organizationId: key.organizationId, keyId: key.id, scopes, acteur }
 }
