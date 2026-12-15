@@ -128,7 +128,7 @@ describe('double validation (base réelle)', () => {
 })
 
 describe('durcissement (lot L1 : SEC-1, MET-11, SEC-2, SEC-5, SEC-6)', () => {
-  beforeAll(async () => { await prisma.organizationConfig.update({ where: { id: org.id }, data: { doubleValidationActive: true } }) })
+  beforeAll(async () => { await prisma.organizationConfig.update({ where: { id: org.id }, data: { quatreYeuxNiveau: 'ACTIF' } }) })
   const listerIds = async () => ((await (await lister(new NextRequest('http://test.local/api/validations?statut=toutes') as never, ctx({}))).json()).demandes as { id: string }[]).map(d => d.id)
 
   it('SEC-1 : risque déjà ACCEPTE re-coté hors appétit → demande, statut EVALUE ; cotation inchangée → direct', async () => {
@@ -188,7 +188,7 @@ describe('durcissement (lot L1 : SEC-1, MET-11, SEC-2, SEC-5, SEC-6)', () => {
 })
 
 describe('lot L1-bis : l’état approuvé est l’état demandé', () => {
-  beforeAll(async () => { await prisma.organizationConfig.update({ where: { id: org.id }, data: { doubleValidationActive: true } }) })
+  beforeAll(async () => { await prisma.organizationConfig.update({ where: { id: org.id }, data: { quatreYeuxNiveau: 'ACTIF' } }) })
   const enAttente = (cibleId: string) => prisma.demandeValidation.findMany({ where: { cibleId, type: 'ACCEPTATION_RISQUE_REGISTRE' }, orderBy: { createdAt: 'asc' }, select: { id: true, statut: true, motifDecision: true, payload: true } })
 
   it('approbation après re-cotation hors parcours → 409 cible_modifiee, risque non accepté, demande annulée', async () => {
