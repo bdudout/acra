@@ -16,7 +16,7 @@ export const dynamic = 'force-dynamic'
 
 // GET /api/mcp-proposals — file d'entrée de l'organisation active. Par défaut : EN_ATTENTE non échues.
 // Filtres facultatifs (valeurs inconnues ignorées) : nature, type, ancre (targetType), emetteur (apiKeyId), statut.
-export async function GET(req?: Request) {
+export async function GET(req: Request) {
   const session = await getServerSession(authOptions)
   if (!session?.user) return NextResponse.json({ error: 'Non autorisé' }, { status: 401 })
   const userId = (session.user as { id: string }).id
@@ -26,7 +26,7 @@ export async function GET(req?: Request) {
   const orgId = scope.activeOrgId
   if (!orgId) return NextResponse.json({ proposals: [] })
 
-  const q = req ? new URL(req.url).searchParams : new URLSearchParams()
+  const q = new URL(req.url).searchParams
   const motSur = (k: string) => { const v = q.get(k); return v && /^[A-Za-z0-9_.:-]{1,64}$/.test(v) ? v : null }
   const nature = (NATURES_PROPOSITION as readonly string[]).includes(q.get('nature') ?? '') ? q.get('nature') : null
   const statutDemande = (STATUTS_PROPOSITION as readonly string[]).includes(q.get('statut') ?? '') ? q.get('statut') : 'EN_ATTENTE'

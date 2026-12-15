@@ -16,7 +16,7 @@ describe('GET /api/mcp-proposals', () => {
   it('borne à l’organisation active, exclut les propositions échues, expose nature et échéance', async () => {
     const exp = new Date('2026-12-14T00:00:00Z')
     m.findMany.mockResolvedValue([{ id: 'p1', type: 'pssi', nature: 'LOT', targetType: 'ORGANISATION', targetId: 'orgB', payload: {}, createdAt: new Date(), expiresAt: exp, apiKeyId: null }])
-    const res = await GET()
+    const res = await GET(new Request('http://x/api/mcp-proposals'))
     const where = m.findMany.mock.calls[0][0].where
     expect(where.organizationId).toBe('orgA')
     expect(where.statut).toBe('EN_ATTENTE')
