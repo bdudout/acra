@@ -10,6 +10,7 @@
 // exécutés par GET /api/risk-items?page= (lib/risk-items-liste).
 
 import QualiteDonnee from '@/components/QualiteDonnee'
+import type { BlocageDemandeValidation } from '@/lib/qualite-demande'
 import RisquesViewTabs from '@/components/RisquesViewTabs'
 import { AlertTriangle, NotebookText, X } from 'lucide-react'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
@@ -53,6 +54,8 @@ interface Risk {
   controleEfficacite: { evaluees: number; tauxConformite: number | null; efficacite: string | null; vraisemblanceSuggeree: number | null } | null
   /** Qualité de la donnée golden (lot G2c-3). */
   statutQualite?: string; contestee?: boolean
+  /** Audit UX B1 : demande de validation en attente et motif de masquage de la demande (API de liste). */
+  validationEnAttente?: boolean; blocageDemande?: BlocageDemandeValidation | null
 }
 type Proc = { id: string; nom: string }
 type Form = {
@@ -303,7 +306,7 @@ export default function RegistreRisques({ canEdit, canCreateProcesses = false, s
                     {x.intitule}
                     {x.provenance !== 'MANUEL' && <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded-sm bg-ebios-100 text-ebios-700">{x.provenance}</span>}
                     {x.entite && <span className="block text-xs text-gray-400">{x.entite}</span>}
-                    <div className="mt-1 font-normal"><QualiteDonnee cibleType="RISK_ITEM" cibleId={x.id} statut={x.statutQualite} contestee={x.contestee} peutDemander={canEdit} onChange={reload} /></div>
+                    <div className="mt-1 font-normal"><QualiteDonnee cibleType="RISK_ITEM" cibleId={x.id} statut={x.statutQualite} contestee={x.contestee} enValidation={x.validationEnAttente} blocageDemande={x.blocageDemande} peutDemander={canEdit} onChange={reload} /></div>
                   </td>
                   <td className="px-4 py-3 text-gray-500 dark:text-gray-400">{taxoLabel(x.taxonomieCode)}</td>
                   <td className="px-4 py-3 text-gray-500 dark:text-gray-400">{x.processusNom ?? '—'}</td>

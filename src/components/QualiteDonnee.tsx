@@ -1,23 +1,33 @@
 'use client'
-// Qualité d'une donnée golden sur sa fiche (lot G2c-3) : badge (brouillon / validé / validé quatre yeux / contestée),
+// Qualité d'une donnée golden sur sa fiche (lot G2c-3, audit UX 2026-12-15 B1) : UNE pastille d'état (Brouillon / En
+// validation / Validé / Validé quatre yeux, + « Contestée ») et un menu « ⋯ » (aria-haspopup, flèches, Échap) portant
 // « Demander la validation » (POST /api/qualite/validations) et « Signaler une erreur » (POST /api/qualite/signalements,
-// motif obligatoire, commentaire facultatif). i18n ×5 (t.qualiteDonnee, t.doubleValidation). Le serveur revérifie tout.
-import { useState } from 'react'
+// motif obligatoire, commentaire facultatif). « Demander la validation » est masqué si une demande est en attente, si le
+// quatre yeux ne couvre pas l'objet ou si aucune autre personne n'est habilitée à valider (`blocageDemande`, calculé par
+// l'API de liste). i18n ×5 (t.qualiteDonnee, t.doubleValidation). Le serveur revérifie tout.
+import { useEffect, useId, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { MoreHorizontal } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n/context'
 import { isApiErrorCode } from '@/lib/api-error'
 import { controlerCibleValidation, MAX_MOTIF, MOTIFS_REVUE, type CibleQualite } from '@/lib/double-validation'
+import { etatQualiteAffiche, type BlocageDemandeValidation } from '@/lib/qualite-demande'
 
 const COULEURS: Record<string, string> = {
   BROUILLON: 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200',
+  EN_VALIDATION: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
   VALIDE: 'bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300',
   VALIDE_4_YEUX: 'bg-green-100 text-green-800 dark:bg-green-500/15 dark:text-green-300',
 }
 
-export default function QualiteDonnee({ cibleType, cibleId, statut, contestee, peutDemander, onChange, titre }: {
+export default function QualiteDonnee({ cibleType, cibleId, statut, contestee, peutDemander, enValidation, blocageDemande, onChange, titre }: {
   cibleType: CibleQualite; cibleId: string; statut: string | null | undefined; contestee: boolean | null | undefined
   /** Droit de demander la validation (rôle effectif ≠ LECTEUR) ; le signalement reste ouvert à tous. */
   peutDemander: boolean
+  /** Une demande de validation (étape 1 ou 2) est déjà en attente : pastille « En validation », pas de nouvelle demande. */
+  enValidation?: boolean | null
+  /** Motif de masquage de « Demander la validation » calculé par le serveur (null/absent = demande possible). */
+  blocageDemande?: BlocageDemandeValidation | null
   /** Rappel après succès (rechargement de la liste) ; à défaut, router.refresh(). */
   onChange?: () => void
   /** Infobulle du badge (ex. badge agrégé d'une analyse). */
@@ -28,12 +38,51 @@ export default function QualiteDonnee({ cibleType, cibleId, statut, contestee, p
   const v = t.doubleValidation
   const router = useRouter()
   const [ouvert, setOuvert] = useState(false)
+  const [menu, setMenu] = useState(false)
+  const [demandeLocale, setDemandeLocale] = useState(false)
   const [motif, setMotif] = useState('')
   const [commentaire, setCommentaire] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ ok: boolean; texte: string } | null>(null)
-  const s = statut && statut in COULEURS ? statut : 'BROUILLON'
-  const demandable = peutDemander && s === 'BROUILLON' && !controlerCibleValidation(cibleType)
+  const declencheur = useRef<HTMLButtonElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const selectRef = useRef<HTMLSelectElement>(null)
+  const ids = useId()
+  const s = etatQualiteAffiche(statut, enValidation || demandeLocale)
+  const demandable = peutDemander && s === 'BROUILLON' && !blocageDemande && !controlerCibleValidation(cibleType)
+  // Motif rendu accessible seulement pour l'impasse « aucun valideur » (le quatre yeux inactif n'appelle aucune action).
+  const motifBlocage = peutDemander && s === 'BROUILLON' && blocageDemande === 'aucun_valideur' ? q.motifAucunValideur : null
+  const items: { cle: string; libelle: string; action: () => void }[] = [
+    ...(demandable ? [{ cle: 'demander', libelle: q.demander, action: () => void demander() }] : []),
+    ...(!ouvert ? [{ cle: 'signaler', libelle: q.signaler, action: () => { setOuvert(true); setMessage(null) } }] : []),
+  ]
+
+  // Menu ouvert : focus sur la 1re action ; clic hors du menu → fermeture.
+  useEffect(() => {
+    if (!menu) return
+    menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
+    const dehors = (e: MouseEvent) => {
+      if (!menuRef.current?.contains(e.target as Node) && !declencheur.current?.contains(e.target as Node)) setMenu(false)
+    }
+    document.addEventListener('mousedown', dehors)
+    return () => document.removeEventListener('mousedown', dehors)
+  }, [menu])
+  useEffect(() => { if (ouvert) selectRef.current?.focus() }, [ouvert])
+
+  function fermerMenu(rendreFocus: boolean) {
+    setMenu(false)
+    if (rendreFocus) declencheur.current?.focus()
+  }
+  function clavierMenu(e: React.KeyboardEvent) {
+    const elts = Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])
+    const i = elts.indexOf(document.activeElement as HTMLElement)
+    if (e.key === 'Escape') { e.preventDefault(); fermerMenu(true) }
+    else if (e.key === 'Tab') fermerMenu(false)
+    else if (e.key === 'ArrowDown') { e.preventDefault(); elts[(i + 1) % elts.length]?.focus() }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); elts[(i - 1 + elts.length) % elts.length]?.focus() }
+    else if (e.key === 'Home') { e.preventDefault(); elts[0]?.focus() }
+    else if (e.key === 'End') { e.preventDefault(); elts[elts.length - 1]?.focus() }
+  }
 
   async function envoyer(url: string, body: Record<string, unknown>, faits: { nouveau: string; existant: string }): Promise<boolean> {
     setBusy(true); setMessage(null)
@@ -52,7 +101,8 @@ export default function QualiteDonnee({ cibleType, cibleId, statut, contestee, p
   }
 
   async function demander() {
-    await envoyer('/api/qualite/validations', { cibleType, cibleId }, { nouveau: q.demandeEnvoyee, existant: q.demandeExistante })
+    // Demande créée ou déjà en attente : la ligne passe « En validation » sans attendre le rechargement (pas de renvoi).
+    if (await envoyer('/api/qualite/validations', { cibleType, cibleId }, { nouveau: q.demandeEnvoyee, existant: q.demandeExistante })) setDemandeLocale(true)
   }
   async function signaler(e: React.FormEvent) {
     e.preventDefault()
@@ -62,16 +112,38 @@ export default function QualiteDonnee({ cibleType, cibleId, statut, contestee, p
     if (ok) { setOuvert(false); setMotif(''); setCommentaire('') }
   }
 
+  const titreBadge = [titre, motifBlocage].filter(Boolean).join(' — ') || undefined
   return (
     <div role="group" aria-label={q.groupe} className="flex flex-wrap items-center gap-2 text-xs">
-      <span className={`px-2 py-0.5 rounded-full font-medium ${COULEURS[s]}`} title={titre}>{(q.statuts as Record<string, string>)[s]}</span>
+      <span className={`px-2 py-0.5 rounded-full font-medium ${COULEURS[s]}`} title={titreBadge}>{(q.statuts as Record<string, string>)[s]}</span>
       {contestee && <span className="px-2 py-0.5 rounded-full font-medium bg-orange-100 text-orange-800 dark:bg-orange-500/15 dark:text-orange-300">{q.contestee}</span>}
-      {demandable && <button type="button" className="btn-secondary text-xs" disabled={busy} onClick={() => void demander()}>{q.demander}</button>}
-      {!ouvert && <button type="button" className="btn-secondary text-xs" disabled={busy} onClick={() => { setOuvert(true); setMessage(null) }}>{q.signaler}</button>}
+      {items.length > 0 && (
+        <span className="relative inline-flex">
+          <button ref={declencheur} type="button" disabled={busy} aria-label={q.actions} title={motifBlocage ?? q.actions}
+            aria-haspopup="menu" aria-expanded={menu} aria-controls={menu ? `${ids}-menu` : undefined}
+            aria-describedby={motifBlocage ? `${ids}-motif` : undefined}
+            className="rounded p-0.5 text-gray-600 hover:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 dark:text-gray-300 dark:hover:bg-gray-700"
+            onClick={() => setMenu(m => !m)}
+            onKeyDown={e => { if (e.key === 'ArrowDown' && !menu) { e.preventDefault(); setMenu(true) } }}>
+            <MoreHorizontal size={16} aria-hidden="true" />
+          </button>
+          {motifBlocage && <span id={`${ids}-motif`} className="sr-only">{motifBlocage}</span>}
+          {menu && (
+            <div ref={menuRef} id={`${ids}-menu`} role="menu" aria-label={q.actions} onKeyDown={clavierMenu}
+              className="absolute right-0 top-full z-20 mt-1 min-w-[12rem] rounded-md border border-gray-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-800">
+              {items.map(it => (
+                <button key={it.cle} type="button" role="menuitem" tabIndex={-1}
+                  className="block w-full px-3 py-1.5 text-left text-xs text-gray-800 hover:bg-gray-100 focus:bg-gray-100 focus:outline-none dark:text-gray-100 dark:hover:bg-gray-700 dark:focus:bg-gray-700"
+                  onClick={() => { fermerMenu(true); it.action() }}>{it.libelle}</button>
+              ))}
+            </div>
+          )}
+        </span>
+      )}
       {ouvert && (
         <form onSubmit={e => void signaler(e)} className="flex w-full flex-wrap items-end gap-2">
           <label className="text-gray-700 dark:text-gray-200">{q.motif}
-            <select className="input mt-1 block text-xs" required value={motif} onChange={e => setMotif(e.target.value)}>
+            <select ref={selectRef} className="input mt-1 block text-xs" required value={motif} onChange={e => setMotif(e.target.value)}>
               <option value="">{q.choisirMotif}</option>
               {MOTIFS_REVUE.map(m => <option key={m} value={m}>{(v.motifsSignalement as Record<string, string>)[m]}</option>)}
             </select>

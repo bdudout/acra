@@ -43,7 +43,8 @@ import { normalizeMentionProtection, isProtectedMention } from '@/lib/mention-pr
 import { formatVersion } from '@/lib/version-analyse'
 import RevisionPanel from '@/components/RevisionPanel'
 import QualiteDonnee from '@/components/QualiteDonnee'
-import { controlerAnalyseDemandable, statutQualiteAgrege } from '@/lib/qualite-demande'
+import { blocageDemandeValidation, controlerAnalyseDemandable, couvertureValidationQualite, statutQualiteAgrege } from '@/lib/qualite-demande'
+import { qualiteListe } from '@/lib/qualite-liste.server'
 import { formatDate } from '@/lib/format'
 import {
   canViewAnalyse, canEditAnalyse, canSubmitAnalyse, peutDemanderValidationQualite,
@@ -123,6 +124,10 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
   // Config résolue par l'organisation de l'analyse (héritage des ancêtres).
   const orgConfig = await getOrgConfig((analyse as any).organizationId)
   const qualificationActive = orgConfig.qualificationActive
+  // Qualité de l'analyse (audit UX B1) : demande en attente et motif de masquage de « Demander la validation ».
+  const qualiteAnalyse = orgAnalyse
+    ? (await qualiteListe({ orgId: orgAnalyse, cfg: orgConfig, cibleType: 'ANALYSE', userId, items: [{ id: analyse.id, auteurId: analyse.userId }] })).get(analyse.id)
+    : { validationEnAttente: false, blocageDemande: blocageDemandeValidation({ couvert: couvertureValidationQualite(orgConfig, 'ANALYSE'), valideurEligible: false }) }
 
   // Camembert de conformité au référentiel : niveau ORGANISATION (entité), sinon
   // conformité propre de l'analyse ou héritée du socle. Résolution org-aware.
@@ -228,7 +233,7 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
               {(() => {
                 // Badge agrégé (lot G2c-3) : la qualité d'une analyse est celle de l'ensemble de ses risques (D11).
                 const q = statutQualiteAgrege(analyse.risques)
-                return <QualiteDonnee cibleType="ANALYSE" cibleId={analyse.id} statut={q.statut} contestee={q.contestee} peutDemander={peutDemanderValidationQualite(roleWorkflow) && !controlerAnalyseDemandable(analyse.statut, analyse.risques.length)} titre={t.qualiteDonnee.aideAnalyse} />
+                return <QualiteDonnee cibleType="ANALYSE" cibleId={analyse.id} statut={q.statut} contestee={q.contestee} enValidation={qualiteAnalyse?.validationEnAttente} blocageDemande={qualiteAnalyse?.blocageDemande} peutDemander={peutDemanderValidationQualite(roleWorkflow) && !controlerAnalyseDemandable(analyse.statut, analyse.risques.length)} titre={t.qualiteDonnee.aideAnalyse} />
               })()}
               {!isOwner && (
                 <span className="text-xs px-2 py-1 rounded-full bg-gray-100 text-gray-600">

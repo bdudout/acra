@@ -47,7 +47,7 @@ describe('DemandesValidation', () => {
   })
   it('donnée golden : type, cible, étape et motif du signalement lisibles', async () => {
     const golden = [
-      { ...base, id: 'g1', type: 'VALIDATION_4_YEUX', libelle: 'Analyse SI', cibleType: 'ANALYSE', etape: 2, motifSignalement: null, demandeur: 'Alice', peutDecider: true, peutAnnuler: false },
+      { ...base, id: 'g1', type: 'VALIDATION_4_YEUX', libelle: 'Analyse SI', cibleType: 'ANALYSE', etape: 2, etapes: 2, quatreYeux: true, motifSignalement: null, demandeur: 'Alice', peutDecider: true, peutAnnuler: false },
       { ...base, id: 'g2', type: 'REVUE_DONNEE', libelle: 'Panne messagerie', cibleType: 'INCIDENT', etape: null, motifSignalement: 'OBSOLETE', commentaire: 'Clos', demandeur: 'Bob', peutDecider: true, peutAnnuler: false },
     ]
     fetchMock.mockImplementation(async () => ({ ok: true, json: async () => ({ demandes: golden, enAttente: 2 }) }))
@@ -56,6 +56,24 @@ describe('DemandesValidation', () => {
     expect(screen.getByText('Analyse de risques · Étape 2/2')).toBeInTheDocument()
     expect(screen.getByText('Incident')).toBeInTheDocument()
     expect(screen.getByText('Motif du signalement : Obsolète')).toBeInTheDocument()
+  })
+})
+
+describe('DemandesValidation — audit UX B1 : étapes calculées, « quatre yeux » seulement dans le périmètre actif', () => {
+  it('quatre yeux hors périmètre : libellé sans « quatre yeux », pas d’étape 1/1', async () => {
+    const lignes = [{ ...base, id: 'g3', type: 'VALIDATION_4_YEUX', libelle: 'Fraude', cibleType: 'RISK_ITEM', etape: 1, etapes: 1, quatreYeux: false, motifSignalement: null, demandeur: 'Alice', peutDecider: true, peutAnnuler: false }]
+    fetchMock.mockImplementation(async () => ({ ok: true, json: async () => ({ demandes: lignes, enAttente: 1 }) }))
+    render(<DemandesValidation />)
+    expect(await screen.findByText('Validation qualité d’une donnée — Fraude')).toBeInTheDocument()
+    expect(screen.queryByText(/quatre yeux/)).toBeNull()
+    expect(screen.getByText('Risque du registre')).toBeInTheDocument()
+  })
+  it('quatre yeux actif : « Étape 1/2 » calculée', async () => {
+    const lignes = [{ ...base, id: 'g4', type: 'VALIDATION_4_YEUX', libelle: 'Panne', cibleType: 'INCIDENT', etape: 1, etapes: 2, quatreYeux: true, motifSignalement: null, demandeur: 'Alice', peutDecider: true, peutAnnuler: false }]
+    fetchMock.mockImplementation(async () => ({ ok: true, json: async () => ({ demandes: lignes, enAttente: 1 }) }))
+    render(<DemandesValidation />)
+    expect(await screen.findByText('Validation qualité d’une donnée (quatre yeux) — Panne')).toBeInTheDocument()
+    expect(screen.getByText('Incident · Étape 1/2')).toBeInTheDocument()
   })
 })
 

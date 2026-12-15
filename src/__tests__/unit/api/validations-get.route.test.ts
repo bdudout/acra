@@ -22,12 +22,14 @@ const h = vi.hoisted(() => {
       { id: 'aCachee', organizationId: 'orgA', userId: 'u2', statut: 'EN_COURS', accesUtilisateurs: [] },
     ]) },
   }
-  return { prisma }
+  const getOrgConfig = vi.fn(async () => ({ quatreYeuxNiveau: 'DESACTIVE', quatreYeuxActions: [] as string[] }))
+  return { prisma, getOrgConfig }
 })
 
 vi.mock('next-auth', () => ({ getServerSession: vi.fn(async () => ({ user: { id: 'u1', role: 'ANALYSTE' } })) }))
 vi.mock('@/lib/auth', () => ({ authOptions: {} }))
 vi.mock('@/lib/prisma', () => ({ prisma: h.prisma }))
+vi.mock('@/lib/org-config.server', () => ({ getOrgConfig: h.getOrgConfig }))
 vi.mock('@/lib/org-context.server', () => ({
   getAnalyseScope: vi.fn(async () => ({ scope: { visibleOrgIds: ['orgA'], isSuperAdmin: false } })),
   roleSurRessource: vi.fn(async () => 'ANALYSTE'),
@@ -48,5 +50,20 @@ describe('GET /api/validations — demandes qualité sur une analyse', () => {
     // Analyses concernées chargées en une seule requête.
     expect(h.prisma.analyse.findMany).toHaveBeenCalledTimes(1)
     expect(h.prisma.analyse.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: { in: expect.arrayContaining(['aVisible', 'aCachee', 'aDisparue']) } } }))
+  })
+})
+
+describe('GET /api/validations — étapes calculées et périmètre du quatre yeux (audit UX B1)', () => {
+  it('quatre yeux désactivé : 1 étape, quatreYeux=false ; configuration lue une fois par organisation', async () => {
+    const lignes = (await (await GET()).json()).demandes as { id: string; etape: number | null; etapes: number | null; quatreYeux: boolean | null }[]
+    expect(lignes.find(l => l.id === 'd6')).toMatchObject({ etape: 1, etapes: 1, quatreYeux: false })
+    expect(lignes.find(l => l.id === 'd5')).toMatchObject({ etapes: null, quatreYeux: null })
+    expect(h.getOrgConfig).toHaveBeenCalledTimes(1)
+  })
+  it('quatre yeux limité aux incidents : incident en 2 étapes, analyse hors périmètre', async () => {
+    h.getOrgConfig.mockResolvedValueOnce({ quatreYeuxNiveau: 'LIMITE', quatreYeuxActions: ['INCIDENT'] })
+    const lignes = (await (await GET()).json()).demandes as { id: string; etapes: number | null; quatreYeux: boolean | null }[]
+    expect(lignes.find(l => l.id === 'd6')).toMatchObject({ etapes: 2, quatreYeux: true })
+    expect(lignes.find(l => l.id === 'd1')).toMatchObject({ etapes: 1, quatreYeux: false })
   })
 })

@@ -21,6 +21,8 @@ import { lireFiltresColonnes } from '@/lib/liste-colonnes'
 import { TRIS_INCIDENTS, COLONNES_INCIDENTS, baseIncidents, filtrerIncidents, lireStatut, syntheseIncidents, valeurTriIncident, type IncidentLeger } from '@/lib/incidents-liste'
 import { chargerIncidentsLegers } from '@/lib/incidents-liste.server'
 
+import { qualiteListe } from '@/lib/qualite-liste.server'
+
 export const dynamic = 'force-dynamic'
 
 // Decimal Prisma → number (les montants restent des nombres côté API).
@@ -86,11 +88,14 @@ export const GET = withAccess({ org: 'none' }, async (req, { user }) => {
       include: DETAIL,
     })
   }
+  // Qualité (audit UX B1) : demande en attente, motif de masquage de « Demander la validation » (déclarant exclu).
+  const qualite = await qualiteListe({ orgId, cfg: orgConfig, cibleType: 'INCIDENT', userId: user.id, items: rows.map(r => ({ id: r.id, auteurId: r.declarantId })) })
   const incidents = rows.map(({ processus, riskItem, risquesLies, montantBrut, recuperations, ...r }) => {
     const brut = num(montantBrut)
     const recup = num(recuperations)
     return {
       ...r,
+      ...qualite.get(r.id),
       montantBrut: brut,
       recuperations: recup,
       processusNom: processus?.nom ?? null,

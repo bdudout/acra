@@ -20,6 +20,7 @@ import { cleanAppetitConfig } from '@/lib/appetit'
 import { statutCreationRegistre } from '@/lib/double-validation'
 import { demanderAcceptationRegistre } from '@/lib/double-validation.server'
 import { quatreYeuxCouvre } from '@/lib/quatre-yeux-config'
+import { qualiteListe } from '@/lib/qualite-liste.server'
 
 export const dynamic = 'force-dynamic'
 
@@ -110,9 +111,12 @@ export const GET = withAccess({ org: 'none' }, async (req, { user }) => {
     }
   }
 
+  // Qualité (audit UX B1) : demande en attente et motif de masquage de « Demander la validation », requêtes fixes.
+  const qualite = await qualiteListe({ orgId, cfg: orgConfig, cibleType: 'RISK_ITEM', userId: user.id, items: rows.map(r => ({ id: r.id })) })
   const now = new Date()
   const risks = rows.map(({ processus, ...r }) => ({
     ...r,
+    ...qualite.get(r.id),
     processusNom: processus?.nom ?? null,
     niveauInherent: niveauRisque(r.graviteInherente, r.vraisemblanceInherente),
     niveauResiduel: niveauRisque(r.graviteResiduelle, r.vraisemblanceResiduelle),

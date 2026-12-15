@@ -8,6 +8,7 @@
 // (registre-tic). Lien avec les tiers (lib/tiers-tic-link).
 
 import QualiteDonnee from '@/components/QualiteDonnee'
+import type { BlocageDemandeValidation } from '@/lib/qualite-demande'
 import { Plus, Download, Trash2, Pencil, AlertTriangle, ShieldAlert, ClipboardCheck, ChevronDown } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from '@/lib/i18n/context'
@@ -33,6 +34,8 @@ interface Arrangement {
   questionnaire?: ReponseQuestion[]
   /** Qualité de la donnée golden (lot G2c-3). */
   statutQualite?: string; contestee?: boolean
+  /** Audit UX B1 : demande de validation en attente et motif de masquage de la demande (API de liste). */
+  validationEnAttente?: boolean; blocageDemande?: BlocageDemandeValidation | null
 }
 
 const ZONE_BADGE: Record<string, string> = {
@@ -297,7 +300,7 @@ export default function RegistreTicManager({ canManage, peutDemanderQualite = fa
               {arrangements.flatMap(a => [
                 <tr key={a.id} id={`contrat-${a.id}`} className="border-t border-gray-100 dark:border-gray-700 scroll-mt-20 target:bg-amber-50 dark:target:bg-amber-900/20">
                   <td className="px-3 py-2 font-medium text-gray-800 dark:text-gray-100">{a.reference}
-                    <div className="mt-1 font-normal"><QualiteDonnee cibleType="CONTRAT_TIC" cibleId={a.id} statut={a.statutQualite} contestee={a.contestee} peutDemander={peutDemanderQualite} onChange={() => { void reload() }} /></div>
+                    <div className="mt-1 font-normal"><QualiteDonnee cibleType="CONTRAT_TIC" cibleId={a.id} statut={a.statutQualite} contestee={a.contestee} enValidation={a.validationEnAttente} blocageDemande={a.blocageDemande} peutDemander={peutDemanderQualite} onChange={() => { void reload() }} /></div>
                   </td>
                   <td className="px-3 py-2 text-gray-700 dark:text-gray-200">
                     {a.prestataireNom}

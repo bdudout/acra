@@ -7,6 +7,7 @@
 // (biens supports, DORA). CRUD via /api/.../processus.
 
 import QualiteDonnee from '@/components/QualiteDonnee'
+import type { BlocageDemandeValidation } from '@/lib/qualite-demande'
 import { FolderTree } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from '@/lib/i18n/context'
@@ -27,6 +28,8 @@ interface Processus {
   derniereRevue?: string | null; createdAt?: string
   /** Qualité de la donnée golden (lot G2c-3). */
   statutQualite?: string; contestee?: boolean
+  /** Audit UX B1 : demande de validation en attente et motif de masquage de la demande (API de liste). */
+  validationEnAttente?: boolean; blocageDemande?: BlocageDemandeValidation | null
 }
 type Form = {
   nom: string; parentId: string; proprietaire: string; criticite: string
@@ -60,7 +63,7 @@ export default function ProcessusManager({ canEdit, peutDemanderQualite = false 
   const [error, setError] = useState<string | null>(null)
 
   async function reload() {
-    const res = await fetch('/api/processus')
+    const res = await fetch('/api/processus?qualite=1')
     const data = res.ok ? await res.json() : { processus: [] }
     setList(data.processus ?? [])
     setLoading(false)
@@ -140,7 +143,7 @@ export default function ProcessusManager({ canEdit, peutDemanderQualite = false 
             <button onClick={() => remove(n.id)} className="text-xs text-red-500 hover:underline">{p.delete}</button>
           </>}
         </div>
-        <div className="pb-2" style={{ paddingLeft: `${depth * 20 + 16}px` }}><QualiteDonnee cibleType="PROCESSUS" cibleId={n.id} statut={n.statutQualite} contestee={n.contestee} peutDemander={peutDemanderQualite} onChange={() => { void reload() }} /></div>
+        <div className="pb-2" style={{ paddingLeft: `${depth * 20 + 16}px` }}><QualiteDonnee cibleType="PROCESSUS" cibleId={n.id} statut={n.statutQualite} contestee={n.contestee} enValidation={n.validationEnAttente} blocageDemande={n.blocageDemande} peutDemander={peutDemanderQualite} onChange={() => { void reload() }} /></div>
         {n.enfants.length > 0 && renderNodes(n.enfants, depth + 1)}
       </div>
     ))

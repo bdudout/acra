@@ -5,6 +5,9 @@ import { getAnalyseScope, roleSurRessource } from '@/lib/org-context.server'
 import { peutTrancherLot } from '@/lib/double-validation.server'
 import { demandeVisible, estCibleQualite, MOTIFS_REVUE } from '@/lib/double-validation'
 import { demandesVisibles } from '@/lib/validations-a-faire.server'
+import { getOrgConfig } from '@/lib/org-config.server'
+import { actionQuatreYeuxDeCible, quatreYeuxCouvre } from '@/lib/quatre-yeux-config'
+import { etapesValidationQualite } from '@/lib/qualite-demande'
 
 export const dynamic = 'force-dynamic'
 
@@ -49,6 +52,16 @@ export const GET = withAccess({ org: 'none' }, async (req, { user }) => {
   const visibles = evaluees.filter(x => demandeVisible(x.d, user.id, x.habilite)).slice(0, 100)
   const ids = [...new Set(visibles.map(x => x.d).flatMap(d => [d.demandeurId, d.valideurId].filter((x): x is string => !!x)))]
   const noms = new Map((await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, email: true } })).map(u => [u.id, u.name || u.email]))
+  // Audit UX B1 : « Étape n/total » et mention « quatre yeux » selon la configuration EFFECTIVE de l'organisation de la
+  // demande (lue une fois par organisation, seulement pour les validations qualité).
+  const orgsQualite = [...new Set(visibles.filter(x => x.d.type === 'VALIDATION_4_YEUX').map(x => x.d.organizationId))]
+  const cfgs = new Map(await Promise.all(orgsQualite.map(async o => [o, await getOrgConfig(o)] as const)))
+  const perimetre = (d: { type: string; organizationId: string }, golden: ReturnType<typeof detailGolden>): { etapes: number | null; quatreYeux: boolean | null } => {
+    const cfg = cfgs.get(d.organizationId)
+    if (d.type !== 'VALIDATION_4_YEUX' || !cfg || !golden.cibleType || !estCibleQualite(golden.cibleType)) return { etapes: null, quatreYeux: null }
+    const quatreYeux = quatreYeuxCouvre(cfg, actionQuatreYeuxDeCible(golden.cibleType))
+    return { etapes: etapesValidationQualite({ etape: golden.etape === 2 ? 2 : 1, couvert: quatreYeux }), quatreYeux }
+  }
   const lignes = visibles.map(({ d, habilite }) => {
     const estDemandeur = d.demandeurId === user.id
     const peutDecider = d.statut === 'EN_ATTENTE' && !estDemandeur && habilite
@@ -56,6 +69,7 @@ export const GET = withAccess({ org: 'none' }, async (req, { user }) => {
       id: d.id, type: d.type, libelle: d.libelle, statut: d.statut, createdAt: d.createdAt, decideLe: d.decideLe, motifDecision: d.motifDecision,
       commentaire: typeof (d.payload as Record<string, unknown>)?.commentaire === 'string' ? (d.payload as Record<string, string>).commentaire : null,
       ...detailGolden(d.type, d.payload),
+      ...perimetre(d, detailGolden(d.type, d.payload)),
       demandeur: noms.get(d.demandeurId) ?? null, valideur: d.valideurId ? noms.get(d.valideurId) ?? null : null,
       peutDecider, peutAnnuler: d.statut === 'EN_ATTENTE' && estDemandeur,
     }

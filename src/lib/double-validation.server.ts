@@ -13,8 +13,8 @@ import { prisma } from '@/lib/prisma'
 import { getOrgConfig } from '@/lib/org-config.server'
 import { roleSurRessource } from '@/lib/org-context.server'
 import { auditLog } from '@/lib/logger'
-import { canAcceptResidualRisks, isAdminRole, peutGererRegistreTic, peutGouvernerAppetit, peutValiderQualiteRisques, type UserRole } from '@/lib/permissions'
-import { peutQualifierIncident } from '@/lib/incident'
+import { canAcceptResidualRisks, peutGererRegistreTic, peutGouvernerAppetit, type UserRole } from '@/lib/permissions'
+import { roleValideurQualite } from '@/lib/qualite-demande'
 import { getEffectiveScaleConfig } from '@/lib/configuration-server'
 import { exigeQuatreYeux, type ObjetQualite } from '@/lib/qualite-donnee'
 import { quatreYeuxCouvre, actionQuatreYeuxDeCible } from '@/lib/quatre-yeux-config'
@@ -108,18 +108,17 @@ type CibleChargee =
  * Risques d'analyse (ANALYSE, RISQUE) : RM ou RSSI ET pas le propriétaire de l'analyse (D11) ; registre : RM ou RSSI (D12).
  */
 async function peutEcrireCible(cibleType: CibleQualite, organizationId: string, cibleId: string, role: UserRole, userId: string): Promise<boolean> {
+  // Habilitation par type d'objet : source unique roleValideurQualite (partagée avec le calcul d'éligibilité des listes).
   switch (cibleType) {
-    case 'INCIDENT': return peutQualifierIncident(role, (await getOrgConfig(organizationId)).secondeLigneActive)
-    case 'CONTRAT_TIC': return peutGererRegistreTic(role)
-    case 'PROCESSUS': return isAdminRole(role)
-    case 'RISK_ITEM': return peutValiderQualiteRisques(role)
+    case 'INCIDENT': return roleValideurQualite(cibleType, role, (await getOrgConfig(organizationId)).secondeLigneActive)
+    case 'CONTRAT_TIC': case 'PROCESSUS': case 'RISK_ITEM': return roleValideurQualite(cibleType, role, false)
     case 'RISQUE': {
-      if (!peutValiderQualiteRisques(role)) return false
+      if (!roleValideurQualite(cibleType, role, false)) return false
       const r = await prisma.risque.findFirst({ where: { id: cibleId, analyse: { organizationId } }, select: { analyse: { select: { userId: true } } } })
       return r != null && r.analyse.userId !== userId
     }
     case 'ANALYSE': {
-      if (!peutValiderQualiteRisques(role)) return false
+      if (!roleValideurQualite(cibleType, role, false)) return false
       const a = await prisma.analyse.findFirst({ where: { id: cibleId, organizationId }, select: { userId: true } })
       return a != null && a.userId !== userId
     }
