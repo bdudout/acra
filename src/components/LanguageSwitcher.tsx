@@ -41,12 +41,12 @@ export default function LanguageSwitcher({ onDark = false }: { onDark?: boolean 
         className={`flex items-center gap-1 px-2 py-1.5 text-sm font-medium rounded-lg transition-colors ${
           onDark
             ? 'text-white/80 hover:text-white hover:bg-white/10'
-            : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+            : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-300 dark:hover:text-white dark:hover:bg-white/10'
         }`}
       >
         <Globe size={16} aria-hidden="true" />
         <span className="text-xs" aria-hidden="true">{LOCALE_SHORT[locale]}</span>
-        <ChevronDown size={14} className={onDark ? 'text-white/60' : 'text-slate-500'} aria-hidden="true" />
+        <ChevronDown size={14} className={onDark ? 'text-white/60' : 'text-slate-500 dark:text-slate-400'} aria-hidden="true" />
       </button>
 
       {open && (
