@@ -10,6 +10,12 @@ const nextConfig = {
   // standalone (présent dans node_modules au runtime).
   serverExternalPackages: ['@prisma/client', '@prisma/adapter-pg', 'pg', 'bcryptjs', '@react-pdf/renderer', 'nodemailer'],
 
+  // pdfkit 0.20 (via @react-pdf/renderer ≥ 4.9) charge ses polices par `require('#standard-fonts/…')`
+  // dynamique : le traçage standalone ne le suit pas → MODULE_NOT_FOUND à l'export PDF (#302).
+  outputFileTracingIncludes: {
+    '/**/*': ['./node_modules/pdfkit/js/standard-fonts/**/*'],
+  },
+
   // ── Limite de taille des corps de requête ────────────────────────────────
   // Le proxy (src/proxy.ts) s'applique aussi à /api : Next tamponne le corps de chaque requête et
   // le TRONQUE au-delà de `proxyClientMaxBodySize` (10 Mo par défaut). Un document de plus de 10 Mo
