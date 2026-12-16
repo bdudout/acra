@@ -23,7 +23,7 @@ import EcosystemRadar from '@/components/EcosystemRadar'
 import { getEffectiveScaleConfig } from '@/lib/configuration-server'
 import { getOrgConfig, optionsStructure } from '@/lib/org-config.server'
 import { analyseGelee } from '@/lib/gel-analyse'
-import { verrouStatut, peutOuvrirNouvelleVersion } from '@/lib/analyse-statut-transition'
+import { verrouStatut, peutOuvrirNouvelleVersion, peutMarquerTerminee } from '@/lib/analyse-statut-transition'
 import AccessPanel from '@/components/AccessPanel'
 import PDFExportButton from '@/components/PDFExportButton'
 import PptxExportButton from '@/components/PptxExportButton'
@@ -44,7 +44,7 @@ import { normalizeMentionProtection, isProtectedMention } from '@/lib/mention-pr
 import { formatVersion } from '@/lib/version-analyse'
 import RevisionPanel from '@/components/RevisionPanel'
 import QualiteDonnee from '@/components/QualiteDonnee'
-import { blocageDemandeValidation, controlerAnalyseDemandable, couvertureValidationQualite, statutQualiteAgrege } from '@/lib/qualite-demande'
+import { blocageDemandeValidation, controlerAnalyseDemandable, couvertureValidationQualite, statutQualiteAgrege, validationAnalyseEnCours } from '@/lib/qualite-demande'
 import { qualiteListe } from '@/lib/qualite-liste.server'
 import { formatDate } from '@/lib/format'
 import {
@@ -179,6 +179,9 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
   const isOwner = analyse.userId === userId
   // KO-B (recette v2) : « Nouvelle révision » et « Rouvrir en nouvelle version » suivent la règle de POST /revisions.
   const nouvelleVersion = peutOuvrirNouvelleVersion(analyse.statut, analyse.approuveLe, { editable, peutApprouver: canApprove })
+  // A3 (rejeu v2-2) : « Marquer comme terminée » suit PATCH {statut:'TERMINE'} — édition sur le rôle EFFECTIF (withAccess
+  // write), analyse non gelée, transition réservée à qui peut approuver.
+  const peutTerminer = peutMarquerTerminee(analyse.statut, { editable: canEditAnalyse(userWorkflow, ownership), peutApprouver: canApprove, gelee })
 
   // Projet 360 de rattachement (s'il reste accessible) : bascule de vue analyse ⇄ projet, et qualification complétée
   // par les réponses équivalentes de la qualification 360 (jamais à la place d'une réponse saisie).
@@ -236,8 +239,9 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
               )}
               {(() => {
                 // Badge agrégé (lot G2c-3) : la qualité d'une analyse est celle de l'ensemble de ses risques (D11).
+                // O7 : « En validation » seulement si la demande en attente est encore décidable (SOUMIS, APPROUVE, TERMINE).
                 const q = statutQualiteAgrege(analyse.risques)
-                return <QualiteDonnee cibleType="ANALYSE" cibleId={analyse.id} statut={q.statut} contestee={q.contestee} enValidation={qualiteAnalyse?.validationEnAttente} blocageDemande={qualiteAnalyse?.blocageDemande} peutDemander={peutDemanderValidationQualite(roleWorkflow) && !controlerAnalyseDemandable(analyse.statut, analyse.risques.length)} titre={t.qualiteDonnee.aideAnalyse} />
+                return <QualiteDonnee cibleType="ANALYSE" cibleId={analyse.id} statut={q.statut} contestee={q.contestee} enValidation={validationAnalyseEnCours(analyse.statut, qualiteAnalyse?.validationEnAttente)} blocageDemande={qualiteAnalyse?.blocageDemande} peutDemander={peutDemanderValidationQualite(roleWorkflow) && !controlerAnalyseDemandable(analyse.statut, analyse.risques.length)} titre={t.qualiteDonnee.aideAnalyse} />
               })()}
               {!isOwner && (
                 <span className="text-xs px-2 py-1 rounded-full bg-gray-100 text-gray-600">
@@ -557,6 +561,7 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
               canEdit={editable}
               canApprove={canApprove}
               canAutoValidate={canAutoValidate}
+              canTerminate={peutTerminer}
               commentaireApprobation={analyse.commentaireApprobation ?? null}
               approuveLe={analyse.approuveLe ? analyse.approuveLe.toISOString() : null}
               approbateurId={analyse.approbateurId ?? null}

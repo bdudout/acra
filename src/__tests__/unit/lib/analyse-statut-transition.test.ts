@@ -229,3 +229,30 @@ describe('peutOuvrirNouvelleVersion', () => {
     expect(peutOuvrirNouvelleVersion('EN_COURS', null, { editable: false, peutApprouver: true })).toBe(false)
   })
 })
+
+// A3 (rejeu v2-2, 2026-12-16) : bouton « Marquer comme terminée » sur la fiche. Même règle que PATCH {statut:'TERMINE'} :
+// droit d'édition (withAccess write, rôle effectif), analyse non gelée (ANALYSE_GELEE) et transition APPROUVE → TERMINE
+// réservée à qui peut approuver (`transitionStatutPatch`). Aucun droit n'est élargi.
+import { peutMarquerTerminee } from '@/lib/analyse-statut-transition'
+describe('peutMarquerTerminee (A3)', () => {
+  const ok = { editable: true, peutApprouver: true, gelee: false }
+  it('approbateur éditeur d\'une analyse APPROUVE : oui', () => {
+    expect(peutMarquerTerminee('APPROUVE', ok)).toBe(true)
+  })
+  it('non approbateur (auteur ANALYSTE) : non', () => {
+    expect(peutMarquerTerminee('APPROUVE', { ...ok, peutApprouver: false })).toBe(false)
+  })
+  it('approbateur sans droit d\'édition (RM sans partage) : non, comme le serveur (403 forbidden)', () => {
+    expect(peutMarquerTerminee('APPROUVE', { ...ok, editable: false })).toBe(false)
+  })
+  it('analyse gelée : non (le serveur répond ANALYSE_GELEE)', () => {
+    expect(peutMarquerTerminee('APPROUVE', { ...ok, gelee: true })).toBe(false)
+  })
+  it('autres statuts : non', () => {
+    for (const s of ['EN_COURS', 'SOUMIS', 'REJETE', 'TERMINE', 'ARCHIVE']) expect(peutMarquerTerminee(s, ok)).toBe(false)
+  })
+  it('cohérent avec transitionStatutPatch', () => {
+    expect(transitionStatutPatch('APPROUVE', 'TERMINE', { peutApprouver: true, approuvee: true }).ok).toBe(true)
+    expect(transitionStatutPatch('APPROUVE', 'TERMINE', { peutApprouver: false, approuvee: true }).ok).toBe(false)
+  })
+})

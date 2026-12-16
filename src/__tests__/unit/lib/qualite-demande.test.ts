@@ -61,3 +61,21 @@ describe('controlerAnalyseDemandable', () => {
     expect(controlerAnalyseDemandable('TERMINE', 1)).toBeNull()
   })
 })
+
+// O7 (rejeu v2-2, 2026-12-16) : badge « En validation » d'une analyse. La demande de validation globale de ses risques
+// (VALIDATION_4_YEUX, créée à la soumission) n'est décidable que sur une analyse SOUMIS, APPROUVE ou TERMINE (D13) ;
+// sur une analyse archivée ou rouverte (EN_COURS, REJETE), la demande restée EN_ATTENTE ne peut plus être tranchée :
+// le badge ne l'affiche pas (aucune donnée supprimée).
+import { validationAnalyseEnCours } from '@/lib/qualite-demande'
+describe('validationAnalyseEnCours (O7)', () => {
+  it('demande en attente sur une analyse soumise, approuvée ou terminée : en validation', () => {
+    for (const s of ['SOUMIS', 'APPROUVE', 'TERMINE']) expect(validationAnalyseEnCours(s, true)).toBe(true)
+  })
+  it('demande en attente sur une analyse archivée, en cours ou rejetée : pas de badge', () => {
+    for (const s of ['ARCHIVE', 'EN_COURS', 'REJETE']) expect(validationAnalyseEnCours(s, true)).toBe(false)
+  })
+  it('aucune demande en attente : jamais « En validation »', () => {
+    for (const s of ['SOUMIS', 'APPROUVE', 'TERMINE', 'ARCHIVE']) expect(validationAnalyseEnCours(s, false)).toBe(false)
+    expect(validationAnalyseEnCours('TERMINE', undefined)).toBe(false)
+  })
+})

@@ -148,3 +148,14 @@ export function peutOuvrirNouvelleVersion(
 ): boolean {
   return statut !== 'SOUMIS' && nouvelleVersionPermise(statut, approuveLe, ctx)
 }
+
+/**
+ * Affichage du bouton « Marquer comme terminée » (A3, rejeu v2-2 2026-12-16) : même règle que PATCH
+ * /api/analyses/:id {statut:'TERMINE'} — droit d'édition sur le rôle effectif (`withAccess` write, sinon 403),
+ * analyse non gelée (sinon 403 ANALYSE_GELEE) et transition APPROUVE → TERMINE acceptée par `transitionStatutPatch`
+ * (réservée à qui peut approuver, sinon 403 statut_approuvee_reserve). Aucun droit n'est élargi.
+ */
+export function peutMarquerTerminee(statut: string, ctx: { editable: boolean; peutApprouver: boolean; gelee: boolean }): boolean {
+  if (statut !== 'APPROUVE' || !ctx.editable || ctx.gelee) return false
+  return transitionStatutPatch(statut, 'TERMINE', { peutApprouver: ctx.peutApprouver, approuvee: true }).ok
+}

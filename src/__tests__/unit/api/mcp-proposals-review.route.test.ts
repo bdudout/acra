@@ -551,3 +551,46 @@ describe('décision conditionnée au statut lu (course acceptation / rejet / exp
     expect(argOf(proposalUpdate).data).toMatchObject({ statut: 'ACCEPTEE' })
   })
 })
+
+// O6 (rejeu v2-2, 2026-12-16) : un RISK_MANAGER ou un RSSI sans partage d'édition peut REJETER une proposition ancrée
+// à une analyse qu'il peut LIRE (le rejet n'écrit rien dans l'analyse) ; l'ACCEPTATION reste soumise à l'édition.
+describe('O6 : rejet par un valideur lecteur de l’ancre, acceptation réservée à l’éditeur', () => {
+  // Analyse d'un autre auteur, sans partage, à un statut publié (lisible par la 2ᵉ ligne, n° 63).
+  const PUBLIEE = { ...ANALYSE, statut: 'APPROUVE', approuveLe: new Date('2026-12-15') }
+  for (const r of ['RISK_MANAGER', 'RSSI']) {
+    it(`${r} sans partage : rejet 200 (REJETEE, rien créé), acceptation 403`, async () => {
+      sessionRole.value = r; effRole.value = r
+      analyseFindFirst.mockResolvedValue({ ...PUBLIEE })
+      const acc = await PATCH(req({ action: 'accept' }), params)
+      expect(acc.status).toBe(403)
+      expect(proposalUpdate).not.toHaveBeenCalled()
+      const rej = await PATCH(req({ action: 'reject', note: 'doublon' }), params)
+      expect(rej.status).toBe(200)
+      expect(decision('REJETEE')).toMatchObject({ statut: 'REJETEE', reviewedById: 'reviewer', reviewNote: 'doublon' })
+      expect(risqueCreate).not.toHaveBeenCalled()
+      expect(analyseUpdate).not.toHaveBeenCalled()
+    })
+  }
+  it('RSSI sans partage sur une analyse EN_COURS qu’il ne peut pas lire : rejet refusé (403), rien écrit', async () => {
+    sessionRole.value = 'RSSI'; effRole.value = 'RSSI'
+    analyseFindFirst.mockResolvedValue({ ...ANALYSE, statut: 'EN_COURS', approuveLe: null })
+    const res = await PATCH(req({ action: 'reject' }), params)
+    expect(res.status).toBe(403)
+    expect(proposalUpdate).not.toHaveBeenCalled()
+  })
+  it('ANALYSTE non éditeur d’une analyse publiée : rejet refusé (403)', async () => {
+    sessionRole.value = 'ANALYSTE'; effRole.value = 'ANALYSTE'
+    analyseFindFirst.mockResolvedValue({ ...PUBLIEE })
+    expect((await PATCH(req({ action: 'reject' }), params)).status).toBe(403)
+    expect(proposalUpdate).not.toHaveBeenCalled()
+  })
+  it('isolation entre organisations : RM d’une autre organisation (ancre hors périmètre) → 404, rien écrit', async () => {
+    sessionRole.value = 'RISK_MANAGER'; effRole.value = null
+    analyseFindFirst.mockResolvedValue(null)
+    for (const action of ['accept', 'reject']) {
+      const res = await PATCH(req({ action }), params)
+      expect(res.status).toBe(404)
+    }
+    expect(proposalUpdate).not.toHaveBeenCalled()
+  })
+})

@@ -1,7 +1,8 @@
 // ─── File de propositions MCP (validation : accepter / rejeter) ───────────────
 // L'acceptation applique le RBAC de l'ANCRE (« qui peut agir sur le parent peut
 // valider » — une proposition n'élève jamais les droits) :
-//  • risk / measure → ancre ANALYSE : édition de l'analyse (rôle EFFECTIF, F01) ;
+//  • risk / measure → ancre ANALYSE : édition de l'analyse (rôle EFFECTIF, F01) ; le REJET (qui n'écrit rien dans
+//    l'analyse) est aussi ouvert à un RM / RSSI / ADMIN qui peut lire l'analyse (O6, rejeu v2-2 2026-12-16) ;
 //  • plan_action    → ancre org-scopée (RISQUE/CONFORMITE/CONTROLE/AUDIT/INCIDENT/
 //    ANALYSE) : rôle de gouvernance de l'organisation (comme /plans-actions).
 // L'ancre doit exister et être dans l'organisation (sinon 404, sans divulgation).
@@ -9,7 +10,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { lockConformite } from '@/lib/row-lock.server'
-import { canEditAnalyse, resolveAnalyseRole, type UserRole } from '@/lib/permissions'
+import { canEditAnalyse, canViewAnalyse, resolveAnalyseRole, type UserRole } from '@/lib/permissions'
 import { analyseAccessWhere, getEffectiveRoleForOrg } from '@/lib/org-context.server'
 import { withAccess } from '@/lib/with-access.server'
 import { auditLog, getClientIp } from '@/lib/logger'
@@ -38,7 +39,7 @@ import { erreurConflitConcurrent, estConflitConcurrent } from '@/lib/double-vali
 import { ACCEPTATION_TOTALE, appliquerSelection, champsAcceptation, estExpiree, natureDuType, transitionAutorisee, type AcceptationLot } from '@/lib/mcp/tampon'
 import {
   ERREUR_DEJA_TRAITEE, TYPES_ENFANT_ANALYSE, STATUT_EN_ATTENTE,
-  enregistrerObjetApplique, libererReservationsEchues, peutValiderPropositionOrg, reservationEchue,
+  decisionPropositionAnalysePermise, enregistrerObjetApplique, libererReservationsEchues, peutValiderPropositionOrg, reservationEchue,
 } from '@/lib/mcp-proposal-review.server'
 
 export const dynamic = 'force-dynamic'
@@ -76,7 +77,7 @@ export const PATCH = withAccess({ org: 'none', rateLimit: { bucket: 'mcp-proposa
   if (!TYPES_ENFANT_ANALYSE.includes(proposal.type) && !(await getEffectiveRoleForOrg(userId, instanceRole, proposal.organizationId))) return introuvable()
 
   // Contrôle d'accès AVANT tout autre signal : le statut d'une proposition hors périmètre ne doit pas fuiter (409).
-  const gate = await resolveGate(proposal, userId, instanceRole)
+  const gate = await resolveGate(proposal, userId, instanceRole, action)
   if (!gate.ok) return gate.status === 404 ? introuvable() : NextResponse.json({ error: gate.error }, { status: gate.status })
   // Réservation abandonnée par une acceptation interrompue (crash) : rendue à la file, puis décidée normalement.
   if (reservationEchue(proposal) && (await libererReservationsEchues(prisma, { id })) > 0) proposal.statut = STATUT_EN_ATTENTE
@@ -137,8 +138,8 @@ type ProposalRow = NonNullable<Awaited<ReturnType<typeof prisma.mcpProposal.find
  * Résout, selon le type de proposition, l'ancre + le rôle validateur + la fonction
  * d'application. Applique le RBAC de l'ancre (échec → status + message).
  */
-async function resolveGate(proposal: ProposalRow, userId: string, instanceRole: UserRole): Promise<Gate> {
-  // ── Enfants d'une ANALYSE (risque, mesure) : RBAC = édition de l'analyse ──
+async function resolveGate(proposal: ProposalRow, userId: string, instanceRole: UserRole, action: 'accept' | 'reject'): Promise<Gate> {
+  // ── Enfants d'une ANALYSE (risque, mesure) : RBAC = édition de l'analyse ; rejet aussi ouvert à un valideur lecteur (O6) ──
   if (TYPES_ENFANT_ANALYSE.includes(proposal.type)) {
     if (proposal.targetType !== 'ANALYSE') return { ok: false, status: 400, error: 'Type d\'ancre non supporté' }
     const analyse = await prisma.analyse.findFirst({
@@ -150,9 +151,15 @@ async function resolveGate(proposal: ProposalRow, userId: string, instanceRole: 
       instanceRole, analyse.organizationId,
       analyse.organizationId ? await getEffectiveRoleForOrg(userId, instanceRole, analyse.organizationId) : null,
     )
-    if (!canEditAnalyse({ id: userId, role: effRole }, { userId: analyse.userId, accesUtilisateurs: analyse.accesUtilisateurs })) {
+    const editable = canEditAnalyse({ id: userId, role: effRole }, { userId: analyse.userId, accesUtilisateurs: analyse.accesUtilisateurs })
+    // O6 (rejeu v2-2 2026-12-16) : le rejet n'écrit rien dans l'analyse → un RM / RSSI / ADMIN qui la LIT peut rejeter ;
+    // l'acceptation exige l'édition de l'ancre (et, plus bas, ni gel ni statut figé).
+    const lisible = canViewAnalyse({ id: userId, role: effRole }, { userId: analyse.userId, accesUtilisateurs: analyse.accesUtilisateurs, statut: analyse.statut })
+    if (!decisionPropositionAnalysePermise(action, effRole, { editable, lisible })) {
       return { ok: false, status: 403, error: 'Édition non autorisée sur l\'analyse cible' }
     }
+    // Rejet par un valideur non éditeur : aucune application possible (garde redondante, l'acceptation est déjà refusée).
+    if (!editable) return { ok: true, validatorRole: effRole, apply: async () => ({ ok: false, status: 403, error: 'Édition non autorisée sur l\'analyse cible' }) }
     // Gel après acceptation des risques résiduels : aucune écriture dans l'analyse
     // (même garde que la saisie directe) ; le rejet reste possible.
     const orgConfig = await getOrgConfig(analyse.organizationId)

@@ -46,6 +46,15 @@ export function etatQualiteAffiche(statut: string | null | undefined, enValidati
 }
 
 /**
+ * Badge « En validation » d'une ANALYSE (O7, rejeu v2-2 2026-12-16) : la demande VALIDATION_4_YEUX créée à la soumission
+ * n'est décidable que sur une analyse SOUMIS, APPROUVE ou TERMINE (D13, `analyseValidableQualite`). Archivée ou rouverte,
+ * la demande restée EN_ATTENTE ne peut plus être tranchée : elle n'est pas affichée (la donnée n'est pas supprimée).
+ */
+export function validationAnalyseEnCours(statutAnalyse: string, demandeEnAttente: boolean | null | undefined): boolean {
+  return demandeEnAttente === true && analyseValidableQualite(statutAnalyse)
+}
+
+/**
  * La validation qualité de ce type d'objet est-elle en vigueur dans l'organisation ? Quatre yeux couvrant l'action
  * (`quatreYeuxCouvre`) ; pour une analyse, aussi la validation RM/RSSI systématique.
  */

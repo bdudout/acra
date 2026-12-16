@@ -14,6 +14,7 @@ import { apiErrorMessage } from '@/lib/api-error'
 import { useFormatDate } from '@/lib/useFormatDate'
 import { peutSoumettreDepuis, peutRetirerSoumission } from '@/lib/analyse-statut-transition'
 import RetirerSoumission from '@/components/workshops/RetirerSoumission'
+import MarquerTerminee from '@/components/MarquerTerminee'
 import {
   ROLE_LABELS, ROLE_COLORS, PERMISSION_LABELS, PERMISSION_DESCRIPTIONS,
   STATUT_APPROBATION_LABELS,
@@ -41,6 +42,8 @@ interface Props {
   canEdit?: boolean
   canApprove: boolean      // peut approuver/rejeter
   canAutoValidate?: boolean // org mono-utilisateur : valider directement (sans SOUMIS)
+  /** « Marquer comme terminée » (A3) : calculé par la page avec `peutMarquerTerminee` (même règle que le PATCH). */
+  canTerminate?: boolean
   commentaireApprobation?: string | null
   approuveLe?: string | null
   approbateurId?: string | null
@@ -52,7 +55,7 @@ interface Props {
 export default function AccessPanel({
   analyseId, statut: statutInit, ownerId, ownerName, ownerEmail,
   currentUserId, currentUserRole,
-  canManage, canSubmit, canEdit, canApprove, canAutoValidate = false,
+  canManage, canSubmit, canEdit, canApprove, canAutoValidate = false, canTerminate = false,
   commentaireApprobation: commentaireInit, approuveLe, approbateurId, approbations: approbationsInit,
   onStatutChange,
 }: Props) {
@@ -307,6 +310,12 @@ export default function AccessPanel({
             <p className="text-sm text-green-700 bg-green-50 p-3 rounded-lg">
               {t.access.approvedMsg}
             </p>
+            {/* A3 : passage à TERMINE, seulement pour qui le serveur l'autorise */}
+            {canTerminate && (
+              <div className="mt-3">
+                <MarquerTerminee analyseId={analyseId} onTermine={() => { setStatut('TERMINE'); onStatutChange?.('TERMINE'); router.refresh() }} />
+              </div>
+            )}
           </div>
         )}
       </div>

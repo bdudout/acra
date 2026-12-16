@@ -105,3 +105,27 @@ describe('peutValiderPropositionOrg (même règle que l\'acceptation)', () => {
     expect(peutValiderPropositionOrg('inconnu', 'ADMIN', 'u', opts)).toBe(false)
   })
 })
+
+// O6 (rejeu v2-2, 2026-12-16) : proposition ancrée à une analyse (risque, mesure, import). L'ACCEPTATION écrit dans
+// l'analyse : droit d'édition de l'ancre. Le REJET n'écrit rien dans l'analyse : ouvert aussi à un rôle valideur
+// (RISK_MANAGER, RSSI, ADMIN) qui peut LIRE l'ancre.
+import { decisionPropositionAnalysePermise } from '@/lib/mcp-proposal-review.server'
+describe('decisionPropositionAnalysePermise (O6)', () => {
+  const lecteurSeul = { editable: false, lisible: true }
+  it('accept : seulement avec le droit d\'édition', () => {
+    expect(decisionPropositionAnalysePermise('accept', 'RISK_MANAGER', { editable: true, lisible: true })).toBe(true)
+    for (const r of ['RISK_MANAGER', 'RSSI', 'ADMIN', 'LECTEUR'] as const) expect(decisionPropositionAnalysePermise('accept', r, lecteurSeul)).toBe(false)
+  })
+  it('reject : RM, RSSI, ADMIN, SUPER_ADMIN qui lisent l\'ancre', () => {
+    for (const r of ['RISK_MANAGER', 'RSSI', 'ADMIN', 'SUPER_ADMIN'] as const) expect(decisionPropositionAnalysePermise('reject', r, lecteurSeul)).toBe(true)
+  })
+  it('reject : autres rôles non éditeurs refusés (ANALYSTE, LECTEUR, AUDITEUR, DIRECTION_METIER)', () => {
+    for (const r of ['ANALYSTE', 'LECTEUR', 'AUDITEUR', 'DIRECTION_METIER'] as const) expect(decisionPropositionAnalysePermise('reject', r, lecteurSeul)).toBe(false)
+  })
+  it('reject : un éditeur, quel que soit son rôle', () => {
+    expect(decisionPropositionAnalysePermise('reject', 'ANALYSTE', { editable: true, lisible: true })).toBe(true)
+  })
+  it('reject : valideur qui ne lit pas l\'ancre (statut non publié, sans partage) refusé', () => {
+    expect(decisionPropositionAnalysePermise('reject', 'RSSI', { editable: false, lisible: false })).toBe(false)
+  })
+})

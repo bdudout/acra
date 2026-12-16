@@ -15,7 +15,7 @@
 // l'organisation, partagée par la file (lecture) et l'acceptation.
 
 import type { Prisma } from '@prisma/client'
-import { canCreateAnalyse, peutGererConformite, peutGererPlansAction, peutGererReferentiels, type OptionsStructure, type UserRole } from '@/lib/permissions'
+import { canCreateAnalyse, isAdminRole, peutGererConformite, peutGererPlansAction, peutGererReferentiels, type OptionsStructure, type UserRole } from '@/lib/permissions'
 
 export const STATUT_EN_ATTENTE = 'EN_ATTENTE'
 /** Réservée par une acceptation en cours (brique à transaction propre) : hors de la file. */
@@ -115,4 +115,17 @@ export function peutValiderPropositionOrg(type: string, role: UserRole, userId: 
     case 'conformite': return peutGererConformite(role)
     default: return false
   }
+}
+
+/**
+ * Décision sur une proposition ancrée à une ANALYSE (risque, mesure, paquet d'import) — O6, rejeu v2-2 2026-12-16.
+ *  • accept : écrit dans l'analyse → droit d'édition de l'ancre (`canEditAnalyse`, rôle effectif) ; le gel et le
+ *    statut figé restent contrôlés à l'application ;
+ *  • reject : n'écrit rien dans l'analyse → aussi permis à un rôle valideur (RISK_MANAGER, RSSI, ADMIN, SUPER_ADMIN)
+ *    qui peut LIRE l'ancre (`canViewAnalyse`, statut compris). Aucun droit d'écriture n'est élargi.
+ */
+export function decisionPropositionAnalysePermise(action: 'accept' | 'reject', role: UserRole, ctx: { editable: boolean; lisible: boolean }): boolean {
+  if (ctx.editable) return true
+  if (action === 'accept' || !ctx.lisible) return false
+  return isAdminRole(role) || role === 'RISK_MANAGER' || role === 'RSSI'
 }
