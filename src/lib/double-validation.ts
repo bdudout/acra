@@ -12,11 +12,13 @@
 //    quand l'objet est dans le périmètre du quatre yeux ;
 //  • REVUE_DONNEE (lot G2b) : signalement d'une donnée (drapeau « contestée ») ; approuver = signalement fondé (retour
 //    en BROUILLON), rejeter = justification obligatoire (motif de décision).
+//  • ACCEPTATION_ECART_CONFORMITE (recette 2026-12-16, C-5) : acceptation du risque d'un écart de conformité ; le
+//    traitement (EN_ATTENTE_VALIDATION) devient ACTIVE à l'approbation, REJETE au rejet ou à l'annulation.
 // Logique pure et testée (double-validation.test.ts) ; l'exécution est dans double-validation.server.ts.
 import { estHorsAppetit, type AppetitConfig } from './appetit'
 import { appliquerValidation, estStatutQualite, statutApresModification, type ErreurValidation, type ObjetQualite, type StatutQualite } from './qualite-donnee'
 
-export const TYPES_DEMANDE = ['ACCEPTATION_RISQUES_ANALYSE', 'ACCEPTATION_RISQUE_REGISTRE', 'SUPPRESSION_CONTRAT_TIC', 'ABAISSEMENT_CRITICITE_TIC', 'VALIDATION_4_YEUX', 'REVUE_DONNEE'] as const
+export const TYPES_DEMANDE = ['ACCEPTATION_RISQUES_ANALYSE', 'ACCEPTATION_RISQUE_REGISTRE', 'SUPPRESSION_CONTRAT_TIC', 'ABAISSEMENT_CRITICITE_TIC', 'VALIDATION_4_YEUX', 'REVUE_DONNEE', 'ACCEPTATION_ECART_CONFORMITE'] as const
 export type TypeDemande = typeof TYPES_DEMANDE[number]
 export const STATUTS_DEMANDE = ['EN_ATTENTE', 'APPROUVEE', 'REJETEE', 'ANNULEE'] as const
 export type DecisionDemande = 'APPROUVER' | 'REJETER' | 'ANNULER'

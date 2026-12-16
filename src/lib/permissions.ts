@@ -554,9 +554,34 @@ export function peutDefinir(role: UserRole, opts?: OptionsDefinition): boolean {
   return peutDefinir2eLigne(role, opts)
 }
 
-/** Peut écrire dans le registre des risques (création, mise à jour, validation qualité) : tout rôle sauf LECTEUR. */
+/**
+ * Écritures OPÉRATIONNELLES de 1ʳᵉ ligne (registre des risques, mesure d'un KRI, demande de dérogation, exécution
+ * d'un contrôle) : refusées au LECTEUR, à l'AUDITEUR (3ᵉ ligne : écriture réservée au module Audit interne,
+ * `peutEcrireAudit`) et à la DIRECTION_METIER (lecture + acceptation des risques résiduels, `canAcceptResidualRisks`).
+ * Recette 2026-12-16 (B-K5, C-KO-2). Source unique des quatre helpers ci-dessous.
+ */
+function ecritOperationnel(role: UserRole): boolean {
+  return role !== 'LECTEUR' && role !== 'AUDITEUR' && role !== 'DIRECTION_METIER'
+}
+
+/** Peut écrire dans le registre des risques (création, cotation, clôture, suppression). */
 export function peutEcrireRegistreRisques(role: UserRole): boolean {
-  return role !== 'LECTEUR'
+  return ecritOperationnel(role)
+}
+
+/** Peut relever la valeur d'un KRI (saisie de 1ʳᵉ ligne ; la définition relève de `peutDefinirKri`). */
+export function peutMesurerKri(role: UserRole): boolean {
+  return ecritOperationnel(role)
+}
+
+/** Peut demander une dérogation (porteur) ; la validation reste à la DIRECTION_METIER (lib/derogation). */
+export function peutDemanderDerogation(role: UserRole): boolean {
+  return ecritOperationnel(role)
+}
+
+/** Peut enregistrer l'exécution d'un contrôle (1ʳᵉ ligne) ; la définition du plan relève de `peutDefinir2eLigne`. */
+export function peutExecuterControle(role: UserRole): boolean {
+  return ecritOperationnel(role)
 }
 
 /** Peut demander la validation qualité d'une donnée qu'il lit (lot G2c-3) : tout rôle sauf LECTEUR. Signaler reste ouvert à tous (D7). */

@@ -1,22 +1,22 @@
 import { prisma } from '@/lib/prisma'
 import { getAnalyseScope } from '@/lib/org-context.server'
-import { getOrgConfig, optionsStructure } from '@/lib/org-config.server'
+import { getOrgConfig } from '@/lib/org-config.server'
 import { withAccess } from '@/lib/with-access.server'
 import {
   validateDerogationInput, statutInitial, calcDateFin,
-  canAvisRssiDerogation, canDoubleRegardDerogation, canValiderDerogation,
-  type DerogationWorkflow, type DerogationStatut,
+  type DerogationWorkflow,
 } from '@/lib/derogation'
 import { auditLog, getClientIp } from '@/lib/logger'
+import { peutDemanderDerogation } from '@/lib/permissions'
 import { NextResponse } from 'next/server'
 import { lirePagination, paginer } from '@/lib/pagination'
 import { TRIS_REGISTRE, compterParFiltre, filtrerRegistre, lireFiltreRegistre, trierRegistre } from '@/lib/derogations-registre'
-import { chargerRegistreDerogations } from '@/lib/derogations-registre.server'
+import { chargerFileDerogations, chargerRegistreDerogations, perimetreDeScope } from '@/lib/derogations-registre.server'
 
 // GET /api/derogations — nombre de dérogations en attente de l'ACTION de
 // l'utilisateur courant (file d'attente du valideur) : avis RSSI, double regard,
 // validation métier — dans son périmètre d'organisations. Alimente le badge de
-// la navbar. Réutilise les gardes RBAC pures (mêmes règles que les transitions).
+// la navbar. Même sélection que le registre et « À traiter » (chargerFileDerogations).
 // org: 'none' : périmètre multi-organisation (scope.scope), sans organisation active requise.
 // `?page=N&taille=&tri=&ordre=&q=&filtre=` : registre paginé de l'écran /derogations (lot V1) —
 // lignes visibles (analyses accessibles + dérogations autonomes des organisations visibles), compteurs
@@ -26,7 +26,6 @@ export const GET = withAccess({ org: 'none' }, async (req, { user }) => {
   const scope = await getAnalyseScope(userId, user.role)
   // Rôle EFFECTIF dans l'organisation active (pas le rôle d'instance) → A01/CWE-863.
   const userRole = scope.role
-  const sessionUser = { id: userId, role: userRole }
 
   const sp = req.nextUrl.searchParams
   const pg = lirePagination(sp, { tris: TRIS_REGISTRE, triDefaut: 'defaut' })
@@ -38,28 +37,9 @@ export const GET = withAccess({ org: 'none' }, async (req, { user }) => {
     return NextResponse.json({ rows: page.items, pagination: page.pagination, synthese: { total: tous.length, compteurs: compterParFiltre(tous, now) } })
   }
 
-  // Seuls les rôles susceptibles d'agir font la requête complète.
-  // (RISK_MANAGER : peut agir en petite structure, où il exerce aussi le rôle RSSI.)
-  if (userRole !== 'RSSI' && userRole !== 'RISK_MANAGER' && userRole !== 'DIRECTION_METIER' && userRole !== 'ADMIN' && userRole !== 'SUPER_ADMIN') {
-    return NextResponse.json({ pending: 0 })
-  }
-  const rows = await prisma.derogation.findMany({
-    where: {
-      statut: { in: ['DEMANDEE', 'DOUBLE_REGARD', 'VALIDATION_METIER'] },
-      ...(scope.scope.isSuperAdmin ? {} : { organizationId: { in: scope.scope.visibleOrgIds } }),
-    },
-    select: { statut: true, demandeurId: true, avisRssiPar: true, organizationId: true },
-  })
-  // Cumul des rôles résolu par organisation (petite structure).
-  const structures = new Map<string, { petiteStructure: boolean }>()
-  for (const id of new Set(rows.map(r => r.organizationId))) structures.set(id, await optionsStructure(id))
-  const pending = rows.filter(r => {
-    const rbac = { statut: r.statut as DerogationStatut, demandeurId: r.demandeurId, avisRssiPar: r.avisRssiPar }
-    const structure = structures.get(r.organizationId)
-    return canAvisRssiDerogation(sessionUser, rbac, structure)
-      || canDoubleRegardDerogation(sessionUser, rbac, structure)
-      || canValiderDerogation(sessionUser, rbac)
-  }).length
+  // File de décision UNIQUE (badge = registre = « À traiter ») : mêmes gardes que les transitions, rôle effectif dans
+  // l'organisation de chaque dérogation, analyses EN_COURS comprises (recette 2026-12-16, C-1).
+  const pending = (await chargerFileDerogations(userId, userRole, perimetreDeScope(scope.scope))).length
 
   return NextResponse.json({ pending })
 })
@@ -73,8 +53,8 @@ export const POST = withAccess({ org: 'active', rateLimit: { bucket: 'derogation
   const userRole = role
 
   // Rôles pouvant porter une dérogation : pas les lecteurs, ni la Direction métier
-  // (qui valide) — c'est un « porteur » qui la demande.
-  if (userRole === 'LECTEUR' || userRole === 'DIRECTION_METIER') {
+  // (qui valide), ni l'auditeur (3ᵉ ligne) — c'est un « porteur » qui la demande.
+  if (!peutDemanderDerogation(userRole)) {
     return NextResponse.json({ error: 'Rôle non autorisé à demander une dérogation' }, { status: 403 })
   }
 
@@ -103,7 +83,8 @@ export const POST = withAccess({ org: 'active', rateLimit: { bucket: 'derogation
   const now = new Date()
   // Durée demandée (date butoir) — bornée à [1, délai max configuré] ; défaut = durée par défaut.
   const dureeDemandee = Number(body.dureeJours)
-  const duree = Number.isFinite(dureeDemandee) && dureeDemandee > 0
+  const dureeExplicite = Number.isFinite(dureeDemandee) && dureeDemandee > 0
+  const duree = dureeExplicite
     ? Math.min(Math.round(dureeDemandee), orgConfig.derogationDureeMaxJours)
     : orgConfig.derogationDureeDefautJours
   const derogation = await prisma.derogation.create({
@@ -118,7 +99,8 @@ export const POST = withAccess({ org: 'active', rateLimit: { bucket: 'derogation
       mesuresCompensatoires: input.mesuresCompensatoires!,
       demandeurId: userId,
       statut,
-      ...(statut === 'ACTIVE' ? { dateDebut: now, dateFin: calcDateFin(now, duree) } : {}),
+      // En revue : l'échéance DEMANDÉE est proposée au valideur et retenue à l'activation (dateFinActivation, C-5).
+      ...(statut === 'ACTIVE' ? { dateDebut: now, dateFin: calcDateFin(now, duree) } : dureeExplicite ? { dateFin: calcDateFin(now, duree) } : {}),
     },
   })
   await auditLog(statut === 'ACTIVE' ? 'DEROGATION_VALIDATED' : 'DEROGATION_REQUESTED', {

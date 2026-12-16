@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { getAnalyseScope } from '@/lib/org-context.server'
 import { getOrgConfig } from '@/lib/org-config.server'
 import { withAccess } from '@/lib/with-access.server'
+import { peutEcrireRegistreRisques } from '@/lib/permissions'
 import { validateRiskItemInput, cleanRiskItem, niveauRisque } from '@/lib/risk-item'
 import { summarizeActions } from '@/lib/risk-action'
 import { riskActionsByRiskItem } from '@/lib/plan-action.server'
@@ -147,11 +148,11 @@ async function actionsDesRisques(orgId: string, ids: string[]): Promise<Map<stri
   return map
 }
 
-// POST /api/risk-items — déclarer un risque (tout rôle sauf LECTEUR, module actif).
+// POST /api/risk-items — déclarer un risque (peutEcrireRegistreRisques : ni LECTEUR, ni AUDITEUR, ni DIRECTION_METIER ; module actif).
 export const POST = withAccess({ org: 'active', rateLimit: { bucket: 'risk-items' } }, async (req, { user, role: userRole, orgId }) => {
   const userId = user.id
   // Rôle EFFECTIF dans l'organisation active (pas le rôle d'instance) → A01/CWE-863.
-  if (userRole === 'LECTEUR') return NextResponse.json({ error: 'Rôle non autorisé' }, { status: 403 })
+  if (!peutEcrireRegistreRisques(userRole)) return NextResponse.json({ error: 'forbidden' }, { status: 403 })
   const orgConfig = await getOrgConfig(orgId)
   if (!orgConfig.registreRisquesActive) return NextResponse.json({ error: 'Module non activé' }, { status: 403 })
 

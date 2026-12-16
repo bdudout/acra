@@ -128,7 +128,7 @@ export const en: Translations = {
     menu: 'Approvals',
     historique: 'Also show decided requests',
     aucune: 'No request.',
-    types: { ACCEPTATION_RISQUES_ANALYSE: 'Acceptance of residual risks beyond appetite (analysis)', ACCEPTATION_RISQUE_REGISTRE: 'Acceptance of a risk beyond appetite (register)', SUPPRESSION_CONTRAT_TIC: 'Deletion of a critical or important ICT contract', VALIDATION_4_YEUX: 'Data quality validation (four eyes)', REVUE_DONNEE: 'Data report (review)', ABAISSEMENT_CRITICITE_TIC: 'Downgrading the criticality of a critical or important ICT contract' },
+    types: { ACCEPTATION_RISQUES_ANALYSE: 'Acceptance of residual risks beyond appetite (analysis)', ACCEPTATION_RISQUE_REGISTRE: 'Acceptance of a risk beyond appetite (register)', SUPPRESSION_CONTRAT_TIC: 'Deletion of a critical or important ICT contract', VALIDATION_4_YEUX: 'Data quality validation (four eyes)', REVUE_DONNEE: 'Data report (review)', ABAISSEMENT_CRITICITE_TIC: 'Downgrading the criticality of a critical or important ICT contract', ACCEPTATION_ECART_CONFORMITE: 'Acceptance of the risk of a compliance gap' },
     motifsSignalement: { INEXACTE: 'Inaccurate', OBSOLETE: 'Outdated', DOUBLON: 'Duplicate', AUTRE: 'Other' },
     statuts: { EN_ATTENTE: 'Pending', APPROUVEE: 'Approved', REJETEE: 'Rejected', ANNULEE: 'Cancelled' },
     demandePar: 'Requested by {nom} on {date}',
@@ -1421,6 +1421,7 @@ export const en: Translations = {
     filterDone: 'Closed',
     navLabel: 'Waivers',
     orgLevel: 'Organisation',
+    analyseNonLisible: 'Analysis in progress, restricted to its team: decide on the request here without opening the analysis',
     orgLevelHint: 'Organisation-level waiver (outside an analysis) — always attached to a framework control.',
 
     empty: 'No waiver on this analysis.',
@@ -4892,7 +4893,7 @@ export const en: Translations = {
     optionsGolden: { titre: "Data quality: organisation rules", desc: "Data quality controls adjusted to the organisation’s size and regulatory obligations.", neutresLabel: "Neutral incident fields", neutresAide: "Changing a ticked field does not send a validated incident back to draft.", groupes: { QUALIFICATION: "Qualification (qualified by, date)", CATEGORIE: "Category (incident taxonomy)", STATUT: "Status change", CLOTURE: "Closure (date, comment)", GRAVITE: "Severity (estimated impact)", CLASSEMENT_MAJEUR: "“Major” classification (DORA criteria)" }, reglLabel: "Regulatory report with unvalidated data", modes: { BLOQUANT: "Block the edition", AVERTISSEMENT: "Warning only" }, reglAide: "With warning only, the edition is produced and shows the share of unvalidated data; disputed data always blocks.", sectionsLabel: "Committee pack sections", sections: { risques: "Risk map", appetit: "Risk appetite", incidents: "Incidents and losses", conformite: "Compliance with frameworks", controles: "Ongoing control", audit: "Internal audit", regulateur: "Regulator follow-up", kri: "Key risk indicators (KRI)", dora: "Digital operational resilience (DORA)" }, approbationTitre: "Block the approval of an analysis until the overall validation by the risk manager or the CISO is done", approbationDesc: "Off by default: the overall validation is then requested without blocking the approval.", mesActionsLabel: "“My actions”: matching the owner", correspondances: { NOM_OU_EMAIL: "Full name or email address", EMAIL_SEUL: "Email address only" }, mesActionsAide: "An action’s owner must equal the person’s full name or email address, never part of the name. “Email address only” avoids namesakes.", recapLabel: "“My actions” email summary", recapActif: "Send each owner a summary of their overdue or soon-due actions and pending approvals", recapHorizon: "Due-date horizon (days)", recapPlafond: "Maximum items listed", recapAide: "Frequency follows the “My actions” report (weekly by default). Each person can turn off the summary from their profile.", enregistre: "Saved.", erreur: "Saving failed." },
     quatreYeuxTitle: 'Four-eyes control', quatreYeuxDesc: 'Covered actions are only carried out after approval by a second authorised person; the requester cannot approve their own request.', quatreYeuxActionsLabel: 'Covered actions',
     quatreYeuxNiveaux: { ACTIF: 'Active: full scope', LIMITE: 'Limited: only the ticked actions', DESACTIVE: 'Disabled' },
-    quatreYeuxActions: { INCIDENT: 'Validation of a major incident', CONTRAT_TIC: 'Validation of a contract in the register of information (ICT)', PROCESSUS: 'Validation of a critical or important function', ANALYSE: 'Validation of an analysis’s risks (as a whole)', RISK_ITEM: 'Validation of a register risk', ACCEPTATION_RISQUES_ANALYSE: 'Acceptance of an analysis’s residual risks beyond appetite', ACCEPTATION_RISQUE_REGISTRE: 'Acceptance of a register risk beyond appetite', SUPPRESSION_CONTRAT_TIC: 'Deletion of a critical or important ICT contract' },
+    quatreYeuxActions: { INCIDENT: 'Validation of a major incident', CONTRAT_TIC: 'Validation of a contract in the register of information (ICT)', PROCESSUS: 'Validation of a critical or important function', ANALYSE: 'Validation of an analysis’s risks (as a whole)', RISK_ITEM: 'Validation of a register risk', ACCEPTATION_RISQUES_ANALYSE: 'Acceptance of an analysis’s residual risks beyond appetite', ACCEPTATION_RISQUE_REGISTRE: 'Acceptance of a register risk beyond appetite', SUPPRESSION_CONTRAT_TIC: 'Deletion of a critical or important ICT contract', ACCEPTATION_ECART_CONFORMITE: 'Acceptance of the risk of a compliance gap' },
     validationAnalyseSystematiqueTitle: 'Systematic risk manager / CISO validation of analyses', validationAnalyseSystematiqueDesc: 'Every analysis goes through the risk manager or the CISO, whatever the level of its risks (prevents under-reporting).',
     interdireAutoApprobationDesc:  'Prevents an analysis author from approving their own analysis or accepting their own residual risks — even with the role (RSSI, Risk Manager, ADMIN). A second validator is required. Enabled by default; can be disabled for single-user organizations (test/dev).',
     petiteStructureTitle: "Small organisation: combined roles",
@@ -5242,6 +5243,7 @@ export const en: Translations = {
       na:           'N/A',
       deroge:       'Waived',
     },
+    traitementStatuts: { EN_ATTENTE_VALIDATION: 'Awaiting approval', REJETE: 'Rejected', EXPIRE: 'Expired' },
     traitementUI: {
       createTab: 'Create', attachTab: 'Attach',
       intitule: 'Title', intitulePh: 'e.g. Bring the control into compliance',

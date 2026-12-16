@@ -319,7 +319,10 @@ export default function DerogationsRegistre({ locale, canCreate = false, dureeDe
                   </span>
                 </td>
                 <td className="px-4 py-3" onClick={e => e.stopPropagation()}>
-                  {r.analyseId
+                  {r.analyseId && r.analyseLisible === false
+                    // Valideur sans lecture de l'analyse (EN_COURS, règle n° 63) : nom seul, lecture minimale (C-1).
+                    ? <span className="text-gray-600 dark:text-gray-300" title={d.analyseNonLisible}>{r.analyseNom}</span>
+                    : r.analyseId
                     ? <Link href={`/analyses/${r.analyseId}`} className="text-ebios-600 dark:text-ebios-300 hover:underline">{r.analyseNom}</Link>
                     : <span className="text-gray-400 dark:text-gray-500 italic">{d.orgLevel}</span>}
                 </td>

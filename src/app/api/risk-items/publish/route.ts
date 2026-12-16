@@ -10,6 +10,7 @@ import { instantaneRegistre, patchQualiteSurEdition } from '@/lib/double-validat
 import { quatreYeuxCouvre } from '@/lib/quatre-yeux-config'
 import { annulerDemandesRegistreObsoletes, demanderAcceptationRegistre } from '@/lib/double-validation.server'
 import { auditLog, getClientIp } from '@/lib/logger'
+import { peutEcrireRegistreRisques } from '@/lib/permissions'
 
 export const dynamic = 'force-dynamic'
 
@@ -57,7 +58,7 @@ export async function GET() {
 export const POST = withAccess({ org: 'active', rateLimit: { bucket: 'risk-items' } }, async (req, { user, role: userRole, orgId }) => {
   const userId = user.id
   // Rôle EFFECTIF dans l'organisation active (pas le rôle d'instance) → A01/CWE-863.
-  if (userRole === 'LECTEUR') return NextResponse.json({ error: 'Rôle non autorisé' }, { status: 403 })
+  if (!peutEcrireRegistreRisques(userRole)) return NextResponse.json({ error: 'forbidden' }, { status: 403 })
   const orgConfig = await getOrgConfig(orgId)
   if (!orgConfig.registreRisquesActive) return NextResponse.json({ error: 'Module non activé' }, { status: 403 })
 

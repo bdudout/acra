@@ -5,14 +5,21 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const db = vi.hoisted(() => ({
   demandeValidation: { findFirst: vi.fn(), findMany: vi.fn(), createManyAndReturn: vi.fn(), updateMany: vi.fn() },
   analyse: { findMany: vi.fn(), findUnique: vi.fn() },
+  conformiteTraitement: { updateMany: vi.fn() },
+  demandeValidationFindUnique: vi.fn(),
   getOrgConfig: vi.fn(),
+  role: vi.fn(),
 }))
-vi.mock('@/lib/prisma', () => ({ prisma: { demandeValidation: db.demandeValidation, analyse: db.analyse } }))
+vi.mock('@/lib/prisma', () => {
+  const p: Record<string, unknown> = { demandeValidation: { ...db.demandeValidation, findUnique: db.demandeValidationFindUnique }, analyse: db.analyse, conformiteTraitement: db.conformiteTraitement }
+  p.$transaction = async (fn: (tx: unknown) => unknown) => fn(p)
+  return { prisma: p }
+})
 vi.mock('@/lib/org-config.server', () => ({ getOrgConfig: db.getOrgConfig }))
-vi.mock('@/lib/org-context.server', () => ({ roleSurRessource: vi.fn() }))
+vi.mock('@/lib/org-context.server', () => ({ roleSurRessource: db.role }))
 vi.mock('@/lib/logger', () => ({ auditLog: vi.fn() }))
 
-import { peutTrancherLot, demanderAcceptationRegistre, annulerDemandesRegistreObsoletes } from '@/lib/double-validation.server'
+import { peutTrancherLot, demanderAcceptationRegistre, annulerDemandesRegistreObsoletes, trancherDemande } from '@/lib/double-validation.server'
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -79,5 +86,32 @@ describe('annulerDemandesRegistreObsoletes', () => {
     db.demandeValidation.findMany.mockResolvedValue([])
     expect(await annulerDemandesRegistreObsoletes('r1', { graviteResiduelle: 1, vraisemblanceResiduelle: 1, taxonomieCode: null })).toBe(0)
     expect(db.demandeValidation.updateMany).not.toHaveBeenCalled()
+  })
+})
+
+describe('ACCEPTATION_ECART_CONFORMITE (recette 2026-12-16, C-5)', () => {
+  const demande = { id: 'dv1', organizationId: 'o1', type: 'ACCEPTATION_ECART_CONFORMITE', cibleId: 't1', libelle: 'Acceptation 5.15', payload: {}, statut: 'EN_ATTENTE', demandeurId: 'conf' }
+  beforeEach(() => {
+    db.demandeValidationFindUnique.mockResolvedValue(demande)
+    db.demandeValidation.updateMany.mockResolvedValue({ count: 1 })
+    db.conformiteTraitement.updateMany.mockResolvedValue({ count: 1 })
+  })
+  it('tranchée par la gouvernance de l’appétit (RSSI, RM, admin), pas par la conformité', async () => {
+    expect(await peutTrancherLot([demande], async () => 'RSSI', 'moi')).toEqual([true])
+    expect(await peutTrancherLot([demande], async () => 'CONFORMITE', 'moi')).toEqual([false])
+  })
+  it('approuvée : le traitement en attente devient ACTIVE', async () => {
+    db.role.mockResolvedValue('RSSI')
+    expect(await trancherDemande({ demandeId: 'dv1', userId: 'rssi', instanceRole: 'RSSI', decision: 'APPROUVER' })).toEqual({ ok: true, statut: 'APPROUVEE' })
+    expect(db.conformiteTraitement.updateMany).toHaveBeenCalledWith({ where: { id: 't1', organizationId: 'o1', type: 'ACCEPTATION_RISQUE', statut: 'EN_ATTENTE_VALIDATION' }, data: { statut: 'ACTIVE' } })
+  })
+  it('rejetée : le traitement passe REJETE', async () => {
+    db.role.mockResolvedValue('RSSI')
+    expect(await trancherDemande({ demandeId: 'dv1', userId: 'rssi', instanceRole: 'RSSI', decision: 'REJETER', motif: 'Risque trop élevé' })).toEqual({ ok: true, statut: 'REJETEE' })
+    expect(db.conformiteTraitement.updateMany).toHaveBeenCalledWith({ where: { id: 't1', organizationId: 'o1', type: 'ACCEPTATION_RISQUE', statut: 'EN_ATTENTE_VALIDATION' }, data: { statut: 'REJETE' } })
+  })
+  it('le demandeur ne valide pas sa propre acceptation', async () => {
+    db.role.mockResolvedValue('RSSI')
+    expect(await trancherDemande({ demandeId: 'dv1', userId: 'conf', instanceRole: 'RSSI', decision: 'APPROUVER' })).toMatchObject({ ok: false, error: 'auto_validation_interdite' })
   })
 })

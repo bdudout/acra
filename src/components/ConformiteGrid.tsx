@@ -389,6 +389,12 @@ export default function ConformiteGrid({ controles, entries, onChange, readOnly 
                       ✓ {t.conformite.cloreAction}
                     </button>
                   )}
+                  {/* Dérogation / acceptation soumise à validation (C-5) : pas encore en vigueur. */}
+                  {traitementCtx && traitements.some(x => x.statut === 'EN_ATTENTE_VALIDATION' && x.refs.includes(c.ref)) && (
+                    <span className="ml-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
+                      {(t.conformite.traitementStatuts as Record<string, string>).EN_ATTENTE_VALIDATION}
+                    </span>
+                  )}
                 </div>
               )}
               {/* Éditeur en place du plan d'action rattaché à ce contrôle */}

@@ -14,6 +14,7 @@ import { emailLayout } from '@/lib/email-html'
 import { getAdminScope, getAccessibleOrgIds } from '@/lib/org-context.server'
 import { decideUserDeletion, decideUserManagement, planAnalysesReassignment } from '@/lib/user-deletion'
 import { withAccess } from '@/lib/with-access.server'
+import { ancetresDepuisChemin, planChangementRole, type AppartenanceRole } from '@/lib/changement-role'
 
 // Gestion des comptes : réservée aux administrateurs (rôle d'instance, `canAdmin`).
 const ADMIN = { org: 'none', allow: isAdminRole } as const
@@ -34,6 +35,28 @@ async function usersScope(userId: string, role: UserRole) {
       ? {}
       : { memberships: { some: { organizationId: { in: s.orgIds } } } },
   }
+}
+
+/**
+ * Organisations (parmi celles où la cible est ADMIN) qui n'auraient plus aucun ADMIN actif si la cible perdait ce rôle :
+ * ni autre ADMIN direct, ni ADMIN « sous-arbre » d'un ancêtre. Vide si le nouveau rôle reste administrateur.
+ */
+async function orgsSansAutreAdmin(targetId: string, appartenances: AppartenanceRole[], nouveauRole: UserRole): Promise<string[]> {
+  if (isAdminRole(nouveauRole)) return []
+  const adminOrgIds = appartenances.filter(a => a.role === 'ADMIN').map(a => a.organizationId)
+  if (!adminOrgIds.length) return []
+  const orgs = await prisma.organization.findMany({ where: { id: { in: adminOrgIds } }, select: { id: true, path: true } })
+  const seules: string[] = []
+  for (const o of orgs) {
+    const autres = await prisma.orgMembership.count({
+      where: {
+        userId: { not: targetId }, role: 'ADMIN', user: { isActive: true },
+        OR: [{ organizationId: o.id }, { organizationId: { in: ancetresDepuisChemin(o.path, o.id) }, scope: 'SUBTREE' }],
+      },
+    })
+    if (autres === 0) seules.push(o.id)
+  }
+  return seules
 }
 
 const createSchema = z.object({
@@ -159,14 +182,17 @@ export const PATCH = withAccess({ ...ADMIN, rateLimit: { bucket: 'admin-users' }
   // périmètre ; un SUPER_ADMIN n'est gérable que par un SUPER_ADMIN.
   const scope = await usersScope(currentUserId, userRole)
   const managed = typeof targetId === 'string'
-    ? await prisma.user.findUnique({ where: { id: targetId }, select: { role: true, memberships: { select: { organizationId: true } } } })
+    ? await prisma.user.findUnique({ where: { id: targetId }, select: { role: true, memberships: { select: { organizationId: true, role: true } } } })
     : null
   if (!managed) return NextResponse.json({ error: 'Utilisateur introuvable' }, { status: 404 })
   const decision = decideUserManagement({
     actorRole: userRole, actorAll: scope.all, actorVisibleOrgIds: scope.visibleOrgIds,
     targetRole: managed.role, targetMembershipOrgIds: managed.memberships.map(m => m.organizationId),
   })
-  if (!decision.allowed) {
+  // Changement de rôle d'un compte partagé : autorisé, limité à l'appartenance de l'organisation de l'administrateur
+  // (planChangementRole, E-K1) — le rôle d'instance et les autres organisations restent intacts.
+  const changementRole = !action && role !== undefined
+  if (!decision.allowed && !(changementRole && decision.code === 'SHARED_ACCOUNT')) {
     const messages = {
       SUPER_ADMIN_ONLY: 'Seul un super-administrateur peut gérer ce compte',
       OUT_OF_SCOPE: 'Compte hors de votre périmètre',
@@ -319,17 +345,37 @@ export const PATCH = withAccess({ ...ADMIN, rateLimit: { bucket: 'admin-users' }
     }
   }
 
-  const updated = await prisma.user.update({
-    where: { id: targetId },
-    data: { role: role as PrismaUserRole },
-    select: { id: true, name: true, email: true, role: true, isActive: true },
+  // Rôle RÉEL dans l'organisation (E-K1) : l'appartenance (`OrgMembership.role`, lue par withAccess) change avec le
+  // rôle ; un ADMIN d'organisation ne touche que l'organisation qu'il administre, le SUPER_ADMIN toutes.
+  const appartenances: AppartenanceRole[] = managed.memberships.map(m => ({ organizationId: m.organizationId, role: m.role }))
+  const plan = planChangementRole({
+    actorRole: userRole, actorAll: scope.all, actorVisibleOrgIds: scope.visibleOrgIds, activeOrgId: scope.activeOrgId,
+    targetRole: target.role, nouveauRole: role, appartenances,
+    orgsSansAutreAdmin: await orgsSansAutreAdmin(targetId, appartenances, role),
   })
+  if (!plan.ok) {
+    const messages = {
+      SUPER_ADMIN_ONLY: 'Seul un super-administrateur peut gérer ce compte',
+      OUT_OF_SCOPE: 'Compte hors de votre périmètre',
+      LAST_ORG_ADMIN: 'Ce compte est le dernier administrateur de son organisation : nommez d\'abord un autre administrateur',
+    } as const
+    return NextResponse.json({ error: messages[plan.code], code: plan.code }, { status: plan.status })
+  }
+
+  const select = { id: true, name: true, email: true, role: true, isActive: true } as const
+  await prisma.$transaction(async tx => {
+    if (plan.orgIds.length) {
+      await tx.orgMembership.updateMany({ where: { userId: targetId, organizationId: { in: plan.orgIds } }, data: { role: role as PrismaUserRole } })
+    }
+    if (plan.majRoleGlobal) await tx.user.update({ where: { id: targetId }, data: { role: role as PrismaUserRole }, select })
+  })
+  const updated = await prisma.user.findUnique({ where: { id: targetId }, select })
 
   await auditLog('ROLE_CHANGED', {
     userId: currentUserId, userRole,
     targetId, targetType: 'user',
     ip: getClientIp(req),
-    details: { targetEmail: target?.email, oldRole: target?.role, newRole: role },
+    details: { targetEmail: target?.email, oldRole: target?.role, newRole: role, organizationIds: plan.orgIds, instanceRoleChanged: plan.majRoleGlobal },
   })
 
   return NextResponse.json({ user: updated })

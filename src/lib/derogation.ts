@@ -261,6 +261,28 @@ export function canValiderDerogation(user: SessionUser, d: DerogationRbacSource,
 export const DEROGATION_STATUTS_REVUE: DerogationStatut[] = ['DEMANDEE', 'DOUBLE_REGARD', 'VALIDATION_METIER']
 
 /**
+ * La dérogation attend-elle une décision de `user` (avis RSSI, double regard ou validation métier) ? Règle UNIQUE du
+ * badge, du registre et de « À traiter » (recette 2026-12-16, C-1) : mêmes gardes que les transitions du PATCH.
+ */
+export function canTrancherDerogation(user: SessionUser, d: DerogationRbacSource, opts?: { petiteStructure?: boolean; secondeLigneActive?: boolean }): boolean {
+  const structure = { petiteStructure: !!opts?.petiteStructure }
+  return canAvisRssiDerogation(user, d, structure)
+    || canDoubleRegardDerogation(user, d, structure)
+    || canValiderDerogation(user, d, { secondeLigneActive: opts?.secondeLigneActive })
+}
+
+/**
+ * Date de fin à l'activation : l'échéance proposée à la demande (`dateFinDemandee`) est retenue pour une PREMIÈRE
+ * activation si elle est future et sous le plafond ; sinon (absente, passée, hors plafond, période déjà ouverte),
+ * `now + durée par défaut`.
+ */
+export function dateFinActivation(p: { dateDebut: Date | null; dateFinDemandee: Date | null }, now: Date, dureeDefautJours: number, dureeMaxJours: number): Date {
+  const f = p.dateFinDemandee
+  if (!p.dateDebut && f && !isNaN(f.getTime()) && f.getTime() > now.getTime() && !depasseDelaiMax(now, f, dureeMaxJours)) return f
+  return calcDateFin(now, dureeDefautJours)
+}
+
+/**
  * Modification de la demande par son DEMANDEUR, tant que le RSSI n'a rendu aucun
  * avis (statut DEMANDEE, avisRssiPar vide) : le RSSI juge ainsi toujours la
  * version qu'il a lue.

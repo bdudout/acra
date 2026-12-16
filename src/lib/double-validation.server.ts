@@ -85,6 +85,8 @@ async function peutTrancherQualite(demande: CibleDemande, role: UserRole, userId
 function decide(demande: CibleDemande, role: UserRole, userId: string, ctx: () => CtxTrancher): boolean {
   if (demande.type === 'SUPPRESSION_CONTRAT_TIC' || demande.type === 'ABAISSEMENT_CRITICITE_TIC') return peutGererRegistreTic(role)
   if (demande.type === 'ACCEPTATION_RISQUE_REGISTRE') return peutGouvernerAppetit(role)
+  // Acceptation du risque d'un écart de conformité (C-5) : même gouvernance que l'appétit (RSSI, RM, admin).
+  if (demande.type === 'ACCEPTATION_ECART_CONFORMITE') return peutGouvernerAppetit(role)
   if (demande.type === 'ACCEPTATION_RISQUES_ANALYSE') {
     const { cfg, auteurAnalyse } = ctx()
     if (!canAcceptResidualRisks({ id: userId, role }, cfg.acceptationRisquesActive)) return false
@@ -299,6 +301,8 @@ export async function demanderAcceptationRegistre(input: { organizationId: strin
 }
 
 type Execution = { ok: true; etape2?: { id: string; libelle: string } } | { ok: false; error: string }
+/** Traitement d'écart (acceptation) en attente, cible d'une demande ACCEPTATION_ECART_CONFORMITE de la même organisation. */
+const ecartEnAttente = (d: Pick<Demande, 'cibleId' | 'organizationId'>) => ({ id: d.cibleId, organizationId: d.organizationId, type: 'ACCEPTATION_RISQUE', statut: 'EN_ATTENTE_VALIDATION' })
 /** Exécute l'action approuvée (dans la transaction de la décision) après avoir revérifié ses conditions. */
 async function executer(tx: Prisma.TransactionClient, d: Demande, valideurId: string): Promise<Execution> {
   const payload = (d.payload ?? {}) as Record<string, unknown>
@@ -386,6 +390,11 @@ async function executer(tx: Prisma.TransactionClient, d: Demande, valideurId: st
     if (maj.count === 0) return { ok: false, error: 'cible_modifiee' }
     return { ok: true }
   }
+  if (d.type === 'ACCEPTATION_ECART_CONFORMITE') {
+    // Le traitement en attente devient actif ; déjà tranché ou supprimé entre-temps → cible introuvable (décision annulée).
+    const maj = await tx.conformiteTraitement.updateMany({ where: ecartEnAttente(d), data: { statut: 'ACTIVE' } })
+    return maj.count === 0 ? { ok: false, error: 'cible_introuvable' } : { ok: true }
+  }
   if (d.type === 'ACCEPTATION_RISQUES_ANALYSE') {
     const a = await tx.analyse.findFirst({ where: { id: d.cibleId, organizationId: d.organizationId }, select: { id: true, statut: true } })
     if (!a) return { ok: false, error: 'cible_introuvable' }
@@ -423,6 +432,9 @@ export async function trancherDemande(input: { demandeId: string; userId: string
       etape2 = ex.etape2
     } else if (d.type === 'REVUE_DONNEE') {
       await appliquerRevue(tx, d, input.decision) // cible disparue : rien à lever, la décision reste valable
+    } else if (d.type === 'ACCEPTATION_ECART_CONFORMITE') {
+      // Rejet ou annulation : l'acceptation n'est pas en vigueur (l'écart reste à traiter).
+      await tx.conformiteTraitement.updateMany({ where: ecartEnAttente(d), data: { statut: 'REJETE' } })
     }
     return { ok: true as const, statut, etape2 }
   }).catch((e: { code?: string }) => {

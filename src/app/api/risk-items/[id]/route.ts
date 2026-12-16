@@ -11,11 +11,13 @@ import { cleanAppetitConfig } from '@/lib/appetit'
 import { clesFournies, decisionAcceptationRegistre, estConflitConcurrent, etatFinalRegistre, patchQualiteSurEdition } from '@/lib/double-validation'
 import { annulerDemandesRegistreObsoletes, demanderAcceptationRegistre } from '@/lib/double-validation.server'
 import { quatreYeuxCouvre } from '@/lib/quatre-yeux-config'
+import { peutEcrireRegistreRisques } from '@/lib/permissions'
 
 // `org: 'none'` : le risque est cherché dans tout le périmètre visible (SUPER_ADMIN non focalisé inclus).
 const access = { org: 'none', rateLimit: { bucket: 'risk-items' } } as const
 
-// Charge le risque dans le périmètre de l'utilisateur (tout rôle sauf LECTEUR).
+// Charge le risque dans le périmètre de l'utilisateur ; écriture réservée à peutEcrireRegistreRisques (ni LECTEUR,
+// ni AUDITEUR — 3ᵉ ligne —, ni DIRECTION_METIER — recette 2026-12-16 B-K5).
 async function loadInScope(user: SessionUser, id: string) {
   const userId = user.id
   const scope = await getAnalyseScope(userId, user.role)
@@ -27,7 +29,7 @@ async function loadInScope(user: SessionUser, id: string) {
   if (!r) return { error: NextResponse.json({ error: 'Introuvable' }, { status: 404 }) }
   // Rôle EFFECTIF dans l'organisation DE LA RESSOURCE, jamais celui de l'org active (CWE-863).
   const userRole = await roleSurRessource(userId, user.role, r.organizationId)
-  if (userRole === 'LECTEUR') return { error: NextResponse.json({ error: 'Rôle non autorisé' }, { status: 403 }) }
+  if (!peutEcrireRegistreRisques(userRole)) return { error: NextResponse.json({ error: 'forbidden' }, { status: 403 }) }
   return { error: null, userId, userRole, orgId: r.organizationId }
 }
 

@@ -15,6 +15,27 @@ export interface RegistreRow {
   intitule: string
   statut: string
   dateFin: string | null
+  /** false : analyse EN_COURS non lisible par le décideur (règle n° 63) — nom affiché sans lien (lecture minimale). */
+  analyseLisible?: boolean
+}
+
+/** Décisions déjà rendues sur une dérogation (avis, double regard, validation, rejet, révocation). */
+export interface DecisionsDerogation {
+  avisRssiPar?: string | null; doubleRegardPar?: string | null; valideePar?: string | null; rejeteePar?: string | null; revoqueePar?: string | null
+}
+
+/** `userId` a-t-il déjà tranché cette dérogation ? (Il la retrouve au registre, même sans lire l'analyse.) */
+export function aTrancheDerogation(userId: string, d: DecisionsDerogation): boolean {
+  return [d.avisRssiPar, d.doubleRegardPar, d.valideePar, d.rejeteePar, d.revoqueePar].includes(userId)
+}
+
+/**
+ * Registre = lignes visibles (analyses lisibles + dérogations autonomes) + lignes qui CONCERNENT le décideur (à trancher
+ * ou déjà tranchées) hors de ce périmètre, marquées `analyseLisible: false`. Sans doublon, ordre conservé.
+ */
+export function fusionnerRegistre<T extends RegistreRow>(visibles: T[], concernees: T[]): T[] {
+  const ids = new Set(visibles.map(r => r.id))
+  return [...visibles, ...concernees.filter(r => !ids.has(r.id)).map(r => ({ ...r, analyseLisible: false }))]
 }
 
 // Fenêtre d'alerte par défaut pour l'affichage du registre (le seuil précis par

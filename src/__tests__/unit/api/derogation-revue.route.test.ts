@@ -119,3 +119,13 @@ describe('rôle EFFECTIF dans l\'organisation de la dérogation (F01, CWE-863)',
     expect(auditLog).toHaveBeenCalledWith('DEROGATION_UPDATED', expect.objectContaining({ organizationId: 'org1', userRole: 'ANALYSTE' }))
   })
 })
+
+describe('VALIDER — échéance proposée à la demande (recette 2026-12-16, C-5)', () => {
+  it('la validation métier retient l’échéance proposée (sous le plafond) au lieu de la durée par défaut', async () => {
+    Object.assign(state, { userId: 'dm', role: 'DIRECTION_METIER' })
+    const proposee = new Date(Date.now() + 60 * 86_400_000)
+    db.derogation.findUnique.mockResolvedValueOnce({ ...base, statut: 'VALIDATION_METIER', avisRssiPar: 'rssi', dateFin: proposee, prolongationDemandee: null })
+    expect((await call({ action: 'VALIDER' })).status).toBe(200)
+    expect(db.derogation.update.mock.calls[0][0].data.dateFin).toEqual(proposee)
+  })
+})

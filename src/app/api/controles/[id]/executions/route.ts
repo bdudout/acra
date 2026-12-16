@@ -7,14 +7,15 @@ import { validateExecutionInput, cleanExecutionInput, libelleActionAnomalie, cle
 import { sanitizePreuves } from '@/lib/preuves'
 import { createRiskLinkedPlanAction } from '@/lib/plan-action.server'
 import { auditLog, getClientIp } from '@/lib/logger'
+import { peutExecuterControle } from '@/lib/permissions'
 
 export const dynamic = 'force-dynamic'
 
 /**
  * POST /api/controles/[id]/executions — ENREGISTRER une exécution de contrôle.
  *
- * L'exécution relève de la 1ʳᵉ ligne : ouvert à tous les rôles SAUF LECTEUR
- * (celui-ci consulte, il n'exécute pas de contrôle). En cas d'ANOMALIE et si le
+ * L'exécution relève de la 1ʳᵉ ligne : peutExecuterControle (ni LECTEUR, qui consulte, ni AUDITEUR — 3ᵉ ligne —,
+ * ni DIRECTION_METIER ; recette 2026-12-16). En cas d'ANOMALIE et si le
  * contrôle est rattaché à un risque du registre, une action de traitement est
  * créée automatiquement — la boucle « anomalie → plan d'action » de la spec.
  * org: 'none' : le contrôle est cherché dans tout le périmètre visible (sans org active requise).
@@ -30,7 +31,7 @@ export const POST = withAccess({ org: 'none', rateLimit: { bucket: 'controle-exe
   if (!controle) return NextResponse.json({ error: 'Introuvable' }, { status: 404 })
   // Rôle EFFECTIF dans l'organisation DE LA RESSOURCE, jamais celui de l'org active (CWE-863).
   const userRole = await roleSurRessource(userId, user.role, controle.organizationId)
-  if (userRole === 'LECTEUR') return NextResponse.json({ error: 'Rôle non autorisé' }, { status: 403 })
+  if (!peutExecuterControle(userRole)) return NextResponse.json({ error: 'forbidden' }, { status: 403 })
 
   const cfg = await getOrgConfig(controle.organizationId)
   if (!cfg.controlePermanentActive) return NextResponse.json({ error: 'Module non activé' }, { status: 403 })

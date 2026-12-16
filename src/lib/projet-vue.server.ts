@@ -9,7 +9,7 @@ import { getOrgConfig, optionsStructure } from '@/lib/org-config.server'
 import { getEffectiveScaleConfig } from '@/lib/configuration-server'
 import {
   canAcceptResidualRisks, canApproveAnalyse, canAutoValidateAnalyse, canCreateAnalyse, canEditAnalyse, canManageAccess,
-  canSubmitAnalyse, resolveAnalyseRole, type UserRole,
+  canSubmitAnalyse, canViewAnalyse, resolveAnalyseRole, type UserRole,
 } from '@/lib/permissions'
 import { syntheseProjet } from '@/lib/projet-synthese'
 import { indicateursProjet } from '@/lib/projet-indicateurs'
@@ -45,6 +45,11 @@ export async function chargerVueProjet(id: string, userId: string, instanceRole:
     },
   })
   if (!analyse || analyse.deletedAt || analyse.methode !== 'PROJET_360') return null
+  // Même règle de visibilité que l'analyse (withAccess, n° 63 ; recette 2026-12-16 D-1) : `analyseAccessWhere` ne borne
+  // qu'à l'organisation ; un projet privé (brouillon non partagé) reste réservé au propriétaire, aux partages et à
+  // l'administrateur, selon le rôle EFFECTIF dans l'organisation du projet. Page et export PPTX passent par ici.
+  const role = resolveAnalyseRole(instanceRole, analyse.organizationId, analyse.organizationId ? await getEffectiveRoleForOrg(userId, instanceRole, analyse.organizationId) : null)
+  if (!canViewAnalyse({ id: userId, role }, { userId: analyse.userId, accesUtilisateurs: analyse.accesUtilisateurs, statut: analyse.statut })) return null
   const orgConfig = await getOrgConfig(analyse.organizationId)
   if (!orgConfig.projets360Active) return null
 
@@ -81,7 +86,6 @@ export async function chargerVueProjet(id: string, userId: string, instanceRole:
   // Droits : édition, création d'analyse cyber, workflow de validation, acceptation des résiduels.
   const ownership = { userId: analyse.userId, accesUtilisateurs: analyse.accesUtilisateurs }
   const sessionUser = { id: userId, role: instanceRole }
-  const role = resolveAnalyseRole(instanceRole, analyse.organizationId, analyse.organizationId ? await getEffectiveRoleForOrg(userId, instanceRole, analyse.organizationId) : null)
   const userWorkflow = { id: userId, role }
   const structure = await optionsStructure(analyse.organizationId)
   const canEdit = canEditAnalyse(userWorkflow, ownership)

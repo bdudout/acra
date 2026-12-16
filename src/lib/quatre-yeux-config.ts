@@ -12,9 +12,10 @@ export type NiveauQuatreYeux = typeof NIVEAUX_QUATRE_YEUX[number]
 
 /**
  * Actions couvrables en mode LIMITE. INCIDENT, CONTRAT_TIC, PROCESSUS, RISK_ITEM : validation qualité de la donnée ;
- * ANALYSE : risques d'analyse, validés au global (D11) ; les trois dernières : demandes de double validation.
+ * ANALYSE : risques d'analyse, validés au global (D11) ; les suivantes : demandes de double validation
+ * (ACCEPTATION_ECART_CONFORMITE : acceptation du risque d'un écart de conformité, recette 2026-12-16 C-5).
  */
-export const ACTIONS_QUATRE_YEUX = ['INCIDENT', 'CONTRAT_TIC', 'PROCESSUS', 'ANALYSE', 'RISK_ITEM', 'ACCEPTATION_RISQUES_ANALYSE', 'ACCEPTATION_RISQUE_REGISTRE', 'SUPPRESSION_CONTRAT_TIC'] as const
+export const ACTIONS_QUATRE_YEUX = ['INCIDENT', 'CONTRAT_TIC', 'PROCESSUS', 'ANALYSE', 'RISK_ITEM', 'ACCEPTATION_RISQUES_ANALYSE', 'ACCEPTATION_RISQUE_REGISTRE', 'SUPPRESSION_CONTRAT_TIC', 'ACCEPTATION_ECART_CONFORMITE'] as const
 export type ActionQuatreYeux = typeof ACTIONS_QUATRE_YEUX[number]
 
 export function estNiveauQuatreYeux(x: unknown): x is NiveauQuatreYeux {
