@@ -14,7 +14,7 @@ export default function McpPropositionsPage() {
   return (
     <>
       <Navbar />
-      <main className="max-w-4xl mx-auto px-4 py-8">
+      <main id="main-content" tabIndex={-1} className="w-full min-w-0 max-w-4xl mx-auto px-4 py-8">
         <h1 className="text-xl font-semibold text-gray-800 dark:text-gray-100 mb-1">{m.pageTitle}</h1>
         <p className="text-sm text-gray-500 dark:text-gray-400 mb-6">{m.pageSubtitle}</p>
         <McpProposalsQueue />

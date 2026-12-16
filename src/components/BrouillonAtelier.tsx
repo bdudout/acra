@@ -5,23 +5,50 @@
 // version enregistrée ; le fichier téléchargé porte l'analyse et l'atelier (réimport depuis la liste). i18n ×5.
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from '@/lib/i18n/context'
-import { brouillonDejaEnregistre, effacerBrouillon, fichierBrouillon, lireBrouillon, renvoyerBrouillon, type BrouillonAtelier as Brouillon } from '@/lib/atelier-save'
+import { effacerBrouillon, fichierBrouillon, garderBrouillon, lireBrouillon, reconcilierBrouillon, renvoyerBrouillon, type BrouillonAtelier as Brouillon } from '@/lib/atelier-save'
 
-/** `actuel` : données de l'atelier telles que chargées ; un brouillon écrit à la fermeture de l'onglet et identique
- *  a été enregistré par l'envoi keepalive (KO-1, recette 2026-12-16) → effacé sans bandeau. */
-export default function BrouillonAtelier({ analyseId, num, actuel }: { analyseId: string; num: number; actuel?: unknown }) {
+/** Délai avant de recharger une page rendue avant l'enregistrement de la dernière saisie (laisse le keepalive aboutir). */
+const DELAI_RECHARGE_MS = 800
+
+interface Props {
+  analyseId: string
+  num: number
+  /** Données de l'atelier telles que chargées. */
+  actuel?: unknown
+  /** Révision de l'atelier telle que chargée (BAL-KO-1). */
+  revision?: number
+  /** Tests : remplace `window.location.reload`. */
+  onRecharger?: () => void
+  delaiRechargeMs?: number
+}
+
+/** `actuel` / `revision` : atelier tel que rendu par le serveur ; la réconciliation (lib/atelier-save) efface un brouillon
+ *  déjà enregistré (KO-1), recharge une fois une page rendue avant l'enregistrement de la saisie (BAL-KO-1, évite le 409),
+ *  sinon affiche le bandeau de reprise. */
+export default function BrouillonAtelier({ analyseId, num, actuel, revision, onRecharger, delaiRechargeMs = DELAI_RECHARGE_MS }: Props) {
   const { t, locale } = useTranslation()
   const b = t.brouillonAtelier
   const [brouillon, setBrouillon] = useState<Brouillon | null>(null)
+  const [synchro, setSynchro] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [conflit, setConflit] = useState(false)
-  const chargees = useRef(actuel)
+  const chargees = useRef({ actuel, revision })
+  const recharger = useRef(onRecharger)
   useEffect(() => {
     const lu = lireBrouillon(analyseId, num)
-    if (lu && chargees.current !== undefined && brouillonDejaEnregistre(lu, chargees.current)) { effacerBrouillon(analyseId, num); setBrouillon(null); return }
+    const issue = reconcilierBrouillon(lu, chargees.current.actuel, chargees.current.revision)
+    if (issue === 'effacer') { effacerBrouillon(analyseId, num); setBrouillon(null); return }
+    if (issue === 'recharger' && lu) {
+      // Marqué AVANT le rechargement : au plus un rechargement, ensuite le bandeau de reprise.
+      garderBrouillon(analyseId, num, { ...lu, recharge: true })
+      setSynchro(true)
+      const id = setTimeout(() => { (recharger.current ?? (() => window.location.reload()))() }, delaiRechargeMs)
+      return () => clearTimeout(id)
+    }
     setBrouillon(lu)
-  }, [analyseId, num])
+  }, [analyseId, num, delaiRechargeMs])
+  if (synchro) return <p role="status" className="text-xs text-amber-800 dark:text-amber-200">{b.synchronisation}</p>
   if (!brouillon) return null
 
   async function renvoyer(forcer = false) {

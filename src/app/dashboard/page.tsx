@@ -184,12 +184,12 @@ export default async function DashboardPage() {
 
       <main id="main-content" className="max-w-6xl mx-auto px-4 py-8">
         {/* Welcome */}
-        <div className="mb-6 flex items-center justify-between">
-          <div>
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
             <h1 className="text-2xl font-bold text-gray-900">
               {t.dashboard.greeting}, {session.user.name?.split(' ')[0] || 'Analyste'} <Hand size={20} className="inline align-[-0.2em] text-amber-500" aria-hidden="true" />
             </h1>
-            <div className="flex items-center gap-2 mt-1">
+            <div className="flex flex-wrap items-center gap-2 mt-1">
               <p className="text-gray-500">{t.dashboard.subtitle}</p>
               {userRole === 'RISK_MANAGER' && (
                 <span className="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-medium">{t.roles.RISK_MANAGER}</span>
@@ -256,7 +256,7 @@ export default async function DashboardPage() {
 
         {/* Main grid */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 space-y-6">
+          <div className="lg:col-span-2 min-w-0 space-y-6">
             {analyses.length > 0 && (
               <div className="card p-5">
                 <div className="flex items-center justify-between mb-4">
@@ -330,7 +330,7 @@ export default async function DashboardPage() {
                               </span>
                             )}
                             {(a as any).isSocle && (
-                              <span className="text-xs px-1.5 py-0.5 rounded-full bg-purple-100 text-purple-700 font-medium shrink-0" title="Analyse socle"><Landmark size={18} aria-hidden="true" /></span>
+                              <span className="text-xs px-1.5 py-0.5 rounded-full bg-purple-100 text-purple-700 font-medium shrink-0" title={t.a11y.baselineAnalysis}><Landmark size={18} aria-hidden="true" /></span>
                             )}
                             <span className={`text-xs px-2 py-0.5 rounded-full shrink-0 font-medium ${CLASSES_TON[statutAff.ton]}`}>
                               {(() => { const Icon = ICONES_TON[statutAff.ton]; return <Icon size={13} className="inline align-[-0.15em] mr-1" aria-hidden="true" /> })()}{t.statusLabels[statutAff.cle] ?? statutAff.cle}
@@ -360,10 +360,10 @@ export default async function DashboardPage() {
                               {estFinalisee(a.statut) ? <><CheckCircle2 size={13} className="inline align-[-0.15em] mr-1 text-green-600" aria-hidden="true" />5/5</> : <>{(() => { const AtIcon = ATELIER_ICONS[_ai]; return AtIcon ? <AtIcon size={13} className="inline align-[-0.15em] mr-1" aria-hidden="true" /> : null })()}A{a.atelierCourant}/5</>}
                             </span>
                             <div className="flex gap-2 text-xs text-gray-500 hidden sm:flex">
-                              <span title="Sources"><VenetianMask size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {a._count.sourcesRisque}</span>
-                              <span title="Scénarios"><ClipboardList size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {a._count.scenariosStrategiques}</span>
-                              <span title="Risques"><AlertTriangle size={15} className="inline align-[-0.15em] mr-1 text-amber-600" aria-hidden="true" /> {a._count.risques}</span>
-                              <span title="Mesures"><ShieldCheck size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {a._count.mesures}</span>
+                              <span title={t.dashboard.chart.srLegend}><VenetianMask size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {a._count.sourcesRisque}</span>
+                              <span title={t.dashboard.chart.colScenarios}><ClipboardList size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {a._count.scenariosStrategiques}</span>
+                              <span title={t.dashboard.chart.colRisks}><AlertTriangle size={15} className="inline align-[-0.15em] mr-1 text-amber-600" aria-hidden="true" /> {a._count.risques}</span>
+                              <span title={t.a11y.measures}><ShieldCheck size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {a._count.mesures}</span>
                             </div>
                           </div>
                         </div>
@@ -408,7 +408,7 @@ export default async function DashboardPage() {
           </div>
 
           {/* Colonne latérale */}
-          <div className="space-y-6">
+          <div className="min-w-0 space-y-6">
             {analyses.length > 0 && (
               <div className="card p-5">
                 <h2 className="font-semibold text-gray-800 mb-3"><TrendingUp size={20} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {t.dashboard.progressTitle}</h2>

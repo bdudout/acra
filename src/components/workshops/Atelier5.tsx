@@ -37,6 +37,7 @@ import { useTranslation } from '@/lib/i18n/context'
 import { uid } from '@/lib/uid'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import BrouillonAtelier from '@/components/BrouillonAtelier'
+import ZoneEdition from '@/components/workshops/ZoneEdition'
 import AutoSaveBadge from '@/components/AutoSaveBadge'
 import { enregistrerAtelier } from '@/lib/atelier-save'
 import { nouveauRisqueA5 } from '@/lib/atelier5-nouveau-risque'
@@ -413,7 +414,7 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
             <div className="flex items-center justify-between mb-1">
               {/* h3 commenté : titre déjà affiché en h1 par la page atelier */}
               {/* <h3 className="font-semibold text-green-900">{t.workshop.a5.title}</h3> */}
-              <AutoSaveBadge status={autoStatus} lastSaved={lastSaved} error={autoError} /><BrouillonAtelier analyseId={analyseId} num={5} actuel={autoSaveData} />
+              <AutoSaveBadge status={autoStatus} lastSaved={lastSaved} error={autoError} /><BrouillonAtelier analyseId={analyseId} num={5} actuel={autoSaveData} revision={Number(analyse?.revisionAtelier5 ?? 0)} />
             </div>
             <p className="text-sm text-green-800">{t.workshop.a5.desc}</p>
           </div>
@@ -433,6 +434,8 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
         ))}
       </div>
 
+      {/* BAL-KO-2 : lecture seule réelle (onglets hors zone) */}
+      <ZoneEdition editable={editable}>
       {/* ── RISQUES ─────────────────────────────────────────────────────── */}
       {tab === 'risques' && (
         <div className="space-y-4">
@@ -1021,6 +1024,8 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
       )}
 
       {/* ── SYNTHÈSE ─────────────────────────────────────────────────────── */}
+      </ZoneEdition>
+
       {tab === 'synthese' && (
         <div className="space-y-6">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
@@ -1150,9 +1155,11 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
 
           <ExportButtons analyseId={analyseId} analyseName={analyse.nom} />
 
-          <button onClick={() => save(true)} disabled={saving} className="btn-primary w-full text-base py-3">
-            {saving ? t.workshop.saving : t.workshop.saveDone}
-          </button>
+          {editable && (
+            <button onClick={() => save(true)} disabled={saving} className="btn-primary w-full text-base py-3">
+              {saving ? t.workshop.saving : t.workshop.saveDone}
+            </button>
+          )}
         </div>
       )}
 

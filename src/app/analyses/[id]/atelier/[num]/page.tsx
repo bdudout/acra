@@ -20,6 +20,7 @@ import AtelierGuidancePanel from '@/components/AtelierGuidancePanel'
 import PageScrollNavigation from '@/components/PageScrollNavigation'
 import { ATELIERS_META } from '@/lib/ebios-data'
 import { getServerT, getServerLocale } from '@/lib/i18n'
+import RetirerSoumission from '@/components/workshops/RetirerSoumission'
 import Atelier1 from '@/components/workshops/Atelier1'
 import Atelier2 from '@/components/workshops/Atelier2'
 import Atelier3 from '@/components/workshops/Atelier3'
@@ -413,7 +414,9 @@ export default async function AtelierPage({
         {motifLectureSeule && (
           <div role="status" className="mb-6 bg-blue-50 border border-blue-200 rounded-xl px-5 py-3 flex items-start gap-3 text-sm text-blue-900">
             <Lock size={18} className="shrink-0 mt-0.5" aria-hidden="true" />
-            <span>{t.apiErrors[motifLectureSeule]}</span>
+            <span className="flex-1">{t.apiErrors[motifLectureSeule]}</span>
+            {/* BAL-KO-3 : le bandeau invite à retirer la soumission → bouton (éditeur seulement : motifLectureSeule l'exige) */}
+            {motifLectureSeule === 'ANALYSE_SOUMISE' && <RetirerSoumission analyseId={analyse.id} />}
           </div>
         )}
 

@@ -31,6 +31,7 @@ import { useTranslation } from '@/lib/i18n/context'
 import { uid } from '@/lib/uid'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import BrouillonAtelier from '@/components/BrouillonAtelier'
+import ZoneEdition from '@/components/workshops/ZoneEdition'
 import AutoSaveBadge from '@/components/AutoSaveBadge'
 import { enregistrerAtelier } from '@/lib/atelier-save'
 import { useAutoSave } from '@/lib/useAutoSave'
@@ -272,7 +273,7 @@ export default function Atelier2({ analyseId, initialData, analyse, flashMode, e
             <div className="flex items-center justify-between mb-1">
               {/* h3 commenté : titre déjà affiché en h1 par la page atelier */}
               {/* <h3 className="font-semibold text-red-900">{t.workshop.a2.title}</h3> */}
-              <AutoSaveBadge status={autoStatus} lastSaved={lastSaved} error={autoError} /><BrouillonAtelier analyseId={analyseId} num={2} actuel={autoSaveData} />
+              <AutoSaveBadge status={autoStatus} lastSaved={lastSaved} error={autoError} /><BrouillonAtelier analyseId={analyseId} num={2} actuel={autoSaveData} revision={Number(analyse?.revisionAtelier2 ?? 0)} />
             </div>
             <p className="text-sm text-red-800">{t.workshop.a2.desc}</p>
           </div>
@@ -295,6 +296,8 @@ export default function Atelier2({ analyseId, initialData, analyse, flashMode, e
         </button>
       </div>
 
+      {/* BAL-KO-2 : lecture seule réelle (onglets hors zone) */}
+      <ZoneEdition editable={editable}>
       {activeTab === 'saisie' && (
         <>
           {ovWarning && (
@@ -686,6 +689,8 @@ export default function Atelier2({ analyseId, initialData, analyse, flashMode, e
           {saving ? t.workshop.saving : t.workshop.saveNext}
         </button>
       )}
+
+      </ZoneEdition>
 
       {pendingDelete && (
         <ConfirmDialog

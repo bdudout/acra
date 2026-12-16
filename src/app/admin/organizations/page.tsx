@@ -201,7 +201,7 @@ export default function OrganizationsAdminPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <Navbar />
-      <main className="max-w-5xl mx-auto px-4 py-8">
+      <main id="main-content" tabIndex={-1} className="max-w-5xl mx-auto px-4 py-8">
         <AdminNav active="organizations" />
         <h1 className="mb-1 flex items-center gap-2 text-2xl font-bold text-gray-800">
           <Building2 size={22} className="text-ebios-600" /> {o.title}

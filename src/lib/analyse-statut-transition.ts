@@ -5,7 +5,8 @@
 // Le PATCH de l'analyse ne gère que EN_COURS, TERMINE et ARCHIVE, selon ce tableau
 // (recette 2026-12-16, KO-2 et KO-4) :
 //  - TERMINE seulement depuis APPROUVE : la fin d'atelier ne contourne plus l'approbation
-//    (TERMINE fait partie des statuts publiés, lisibles par le RSSI, l'auditeur…) ;
+//    (TERMINE fait partie des statuts publiés, lisibles par le RSSI, l'auditeur…) ; réservé à qui peut approuver
+//    (BAL-OBS-1 : toute transition depuis APPROUVE l'est, sinon 403 statut_approuvee_reserve) ;
 //  - retour EN_COURS depuis APPROUVE (ou TERMINE / ARCHIVE d'une analyse approuvée) = annulation
 //    d'approbation, réservée à qui peut approuver (`canApproveAnalyse`) et journalisée ;
 //  - retour EN_COURS depuis SOUMIS / REJETE (retrait) et archivage d'une analyse non approuvée : ouverts à l'éditeur,
@@ -48,7 +49,9 @@ export function transitionStatutPatch(de: string, vers: string, ctx: ContexteTra
   if (de === vers) return { ok: true, changement: false, annuleApprobation: false, audit: null }
 
   if (vers === 'TERMINE') {
-    return de === 'APPROUVE' ? { ok: true, changement: true, annuleApprobation: false, audit: 'ANALYSE_STATUS_CHANGED' } : INTERDITE
+    if (de !== 'APPROUVE') return INTERDITE
+    // BAL-OBS-1 (recette 2026-12-16) : toute transition depuis APPROUVE est réservée à qui peut approuver.
+    return ctx.peutApprouver ? { ok: true, changement: true, annuleApprobation: false, audit: 'ANALYSE_STATUS_CHANGED' } : RESERVEE_APPROUVEE
   }
   if (vers === 'ARCHIVE') {
     if (estApprouvee(de, ctx.approuvee) && !ctx.peutApprouver) return RESERVEE_APPROUVEE

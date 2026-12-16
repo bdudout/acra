@@ -15,6 +15,7 @@ vi.mock('@/lib/i18n/context', () => ({
     t: {
       nav: new Proxy({}, { get: (_target, key) => String(key) }),
       roles: new Proxy({}, { get: (_target, key) => String(key) }),
+      a11y: new Proxy({}, { get: (_target, key) => String(key) }),
     },
   }),
 }))

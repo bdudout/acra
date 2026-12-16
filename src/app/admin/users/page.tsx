@@ -12,7 +12,7 @@ import ConfirmDialog from '@/components/ConfirmDialog'
 import { AlertTriangle, CheckCircle2, Download, FileText, KeyRound, UserPlus, Users, X, XCircle } from 'lucide-react'
 import AdminNav from '@/components/AdminNav'
 import ReassignAnalysesDialog from '@/components/ReassignAnalysesDialog'
-import { ROLE_LABELS, ROLE_DESCRIPTIONS, ROLE_COLORS, ROLES_ATTRIBUABLES, type UserRole } from '@/lib/permissions'
+import { ROLE_COLORS, ROLES_ATTRIBUABLES, type UserRole } from '@/lib/permissions'
 
 interface UserItem {
   id: string
@@ -334,10 +334,10 @@ export default function AdminUsersPage() {
           {roleStats.map(({ role, count }) => (
             // La description du rôle est disponible au survol (tooltip), ici même —
             // pas besoin de descendre jusqu'au guide en bas de page.
-            <div key={role} className="card p-4 text-center cursor-help" title={ROLE_DESCRIPTIONS[role]}>
+            <div key={role} className="card p-4 text-center cursor-help" title={t.roleDescriptions[role]}>
               <div className="text-2xl font-bold text-gray-800">{count}</div>
               <div className={`text-xs mt-1 px-2 py-0.5 rounded-full inline-block font-medium ${ROLE_COLORS[role]}`}>
-                {ROLE_LABELS[role]}
+                {t.roles[role]}
               </div>
             </div>
           ))}
@@ -377,7 +377,7 @@ export default function AdminUsersPage() {
                   </div>
                 </div>
               </div>
-              <button type="button" onClick={() => setCreatedCreds(null)} className="text-amber-500 hover:text-amber-700 text-sm" aria-label="Fermer">✕</button>
+              <button type="button" onClick={() => setCreatedCreds(null)} className="text-amber-500 hover:text-amber-700 text-sm" aria-label={t.close}>✕</button>
             </div>
           </div>
         )}
@@ -412,8 +412,9 @@ export default function AdminUsersPage() {
               )}
               <form onSubmit={createUser} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="label">{t.admin.createName}</label>
+                  <label htmlFor="admin-new-user-name" className="label">{t.admin.createName}</label>
                   <input
+                    id="admin-new-user-name"
                     type="text"
                     required
                     value={newUser.name}
@@ -424,8 +425,9 @@ export default function AdminUsersPage() {
                   />
                 </div>
                 <div>
-                  <label className="label">{t.admin.createEmail}</label>
+                  <label htmlFor="admin-new-user-email" className="label">{t.admin.createEmail}</label>
                   <input
+                    id="admin-new-user-email"
                     type="email"
                     required
                     value={newUser.email}
@@ -436,14 +438,15 @@ export default function AdminUsersPage() {
                   />
                 </div>
                 <div>
-                  <label className="label">{t.admin.createRole}</label>
+                  <label htmlFor="admin-new-user-role" className="label">{t.admin.createRole}</label>
                   <select
+                    id="admin-new-user-role"
                     value={newUser.role}
                     onChange={e => setNewUser(p => ({ ...p, role: e.target.value as UserRole }))}
                     className="input"
                   >
                     {([...ROLES_ATTRIBUABLES] as UserRole[]).map(r => (
-                      <option key={r} value={r}>{ROLE_LABELS[r]}</option>
+                      <option key={r} value={r}>{t.roles[r]}</option>
                     ))}
                   </select>
                 </div>
@@ -537,6 +540,7 @@ export default function AdminUsersPage() {
             <input
               type="text"
               placeholder={t.admin.searchPh}
+              aria-label={t.admin.searchPh}
               value={search}
               onChange={e => setSearch(e.target.value)}
               className="input flex-1 text-sm min-w-[180px]"
@@ -597,6 +601,7 @@ export default function AdminUsersPage() {
                     </td>
                     <td className="py-3 px-4 text-center">
                       <select
+                        aria-label={t.a11y.roleOf.replace('{name}', u.name || u.email)}
                         value={u.role}
                         onChange={e => changeRole(u.id, e.target.value as UserRole)}
                         disabled={saving === u.id || !u.isActive || (!isSuperAdmin && u.role === 'SUPER_ADMIN')}
@@ -606,7 +611,7 @@ export default function AdminUsersPage() {
                           ? [...assignableRoles, 'SUPER_ADMIN' as UserRole]
                           : assignableRoles
                         ).map(r => (
-                          <option key={r} value={r}>{ROLE_LABELS[r]}</option>
+                          <option key={r} value={r}>{t.roles[r]}</option>
                         ))}
                       </select>
                     </td>
@@ -677,10 +682,10 @@ export default function AdminUsersPage() {
               <div key={role} className="p-3 rounded-lg border border-gray-100 bg-gray-50">
                 <div className="flex items-center gap-2 mb-1">
                   <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${ROLE_COLORS[role]}`}>
-                    {ROLE_LABELS[role]}
+                    {t.roles[role]}
                   </span>
                 </div>
-                <p className="text-xs text-gray-600">{ROLE_DESCRIPTIONS[role]}</p>
+                <p className="text-xs text-gray-600">{t.roleDescriptions[role]}</p>
                 <div className="mt-2 space-y-0.5 text-xs text-gray-500">
                   {role === 'LECTEUR' && <>
                     <div><CheckCircle2 size={15} className="inline align-[-0.15em] mr-1 text-green-600" aria-hidden="true" /> {t.admin.lecteurCan}</div>

@@ -13,6 +13,7 @@ import { useTranslation } from '@/lib/i18n/context'
 import { apiErrorMessage } from '@/lib/api-error'
 import { useFormatDate } from '@/lib/useFormatDate'
 import { peutSoumettreDepuis } from '@/lib/analyse-statut-transition'
+import RetirerSoumission from '@/components/workshops/RetirerSoumission'
 import {
   ROLE_LABELS, ROLE_COLORS, PERMISSION_LABELS, PERMISSION_DESCRIPTIONS,
   STATUT_APPROBATION_LABELS,
@@ -288,6 +289,10 @@ export default function AccessPanel({
             <p className="text-sm text-blue-700 bg-blue-50 p-3 rounded-lg">
               {t.access.pendingMsg}
             </p>
+            {/* BAL-KO-3 : retrait de la soumission (le serveur l'ouvre à l'éditeur) */}
+            <div className="mt-3">
+              <RetirerSoumission analyseId={analyseId} onRetire={() => { setStatut('EN_COURS'); onStatutChange?.('EN_COURS'); router.refresh() }} />
+            </div>
           </div>
         )}
 

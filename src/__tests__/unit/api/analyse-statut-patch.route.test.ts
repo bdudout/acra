@@ -81,8 +81,20 @@ describe('PATCH statut — TERMINE (KO-2)', () => {
     expect((await patch({ statut: 'TERMINE' })).status).toBe(400)
     expect(prisma.analyse.update).not.toHaveBeenCalled()
   })
-  it('APPROUVE → TERMINE : permis et journalisé (ANALYSE_STATUS_CHANGED)', async () => {
-    as('auteur', 'ANALYSTE')
+  it('BAL-OBS-1 : APPROUVE → TERMINE par un LECTEUR (EDITION) ou l\'auteur ANALYSTE : 403 statut_approuvee_reserve, rien écrit', async () => {
+    for (const [id, role] of [['lecteur', 'LECTEUR'], ['auteur', 'ANALYSTE']]) {
+      vi.clearAllMocks()
+      vi.mocked(prisma.analyse.findFirst).mockResolvedValue(APPROUVEE as never)
+      as(id, role)
+      const res = await patch({ statut: 'TERMINE' })
+      expect(res.status).toBe(403)
+      expect((await res.json()).error).toBe('statut_approuvee_reserve')
+      expect(prisma.analyse.update).not.toHaveBeenCalled()
+      expect(auditLog).not.toHaveBeenCalled()
+    }
+  })
+  it('APPROUVE → TERMINE par un approbateur (RSSI) : permis et journalisé (ANALYSE_STATUS_CHANGED)', async () => {
+    as('rssi1', 'RSSI')
     const res = await patch({ statut: 'TERMINE' })
     expect(res.status).toBe(200)
     expect(vi.mocked(prisma.analyse.update).mock.calls[0][0].data).toMatchObject({ statut: 'TERMINE' })

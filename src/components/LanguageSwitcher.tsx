@@ -10,7 +10,7 @@ import { useTranslation } from '@/lib/i18n/context'
 import { LOCALES, LOCALE_LABELS, LOCALE_SHORT } from '@/lib/i18n'
 
 export default function LanguageSwitcher({ onDark = false }: { onDark?: boolean }) {
-  const { locale, setLocale } = useTranslation()
+  const { locale, setLocale, t } = useTranslation()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
 
@@ -37,7 +37,7 @@ export default function LanguageSwitcher({ onDark = false }: { onDark?: boolean 
         onClick={() => setOpen(o => !o)}
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label={`Langue sélectionnée : ${LOCALE_LABELS[locale]}. Changer de langue`}
+        aria-label={t.a11y.languageSelected.replace('{lang}', LOCALE_LABELS[locale])}
         className={`flex items-center gap-1 px-2 py-1.5 text-sm font-medium rounded-lg transition-colors ${
           onDark
             ? 'text-white/80 hover:text-white hover:bg-white/10'
@@ -52,9 +52,9 @@ export default function LanguageSwitcher({ onDark = false }: { onDark?: boolean 
       {open && (
         <ul
           role="listbox"
-          aria-label="Choisir une langue"
+          aria-label={t.a11y.chooseLanguage}
           aria-activedescendant={`lang-${locale}`}
-          className="absolute right-0 top-full mt-1 bg-slate-50 border border-slate-200 rounded-xl shadow-lg py-1 z-50 min-w-[160px] list-none p-0 m-0"
+          className="absolute right-0 top-full mt-1 bg-slate-50 border border-slate-200 dark:bg-slate-800 dark:border-slate-600 rounded-xl shadow-lg py-1 z-50 min-w-[160px] list-none p-0 m-0"
         >
           {LOCALES.map(l => (
             <li key={l} role="option" aria-selected={l === locale} id={`lang-${l}`}>
@@ -62,13 +62,13 @@ export default function LanguageSwitcher({ onDark = false }: { onDark?: boolean 
                 onClick={() => { setLocale(l); setOpen(false) }}
                 className={`w-full text-left px-4 py-2 text-sm flex items-center gap-2 transition-colors ${
                   l === locale
-                    ? 'bg-slate-100 text-ebios-700 font-medium'
-                    : 'text-slate-700 hover:bg-slate-100'
+                    ? 'bg-slate-100 text-ebios-700 font-medium dark:bg-slate-700 dark:text-white'
+                    : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700 dark:hover:text-white'
                 }`}
               >
                 <span>{LOCALE_LABELS[l]}</span>
                 {l === locale && (
-                  <Check size={14} className="ml-auto text-ebios-500" aria-label="langue sélectionnée" />
+                  <Check size={14} className="ml-auto text-ebios-500 dark:text-ebios-300" aria-hidden="true" />
                 )}
               </button>
             </li>

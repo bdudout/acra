@@ -176,7 +176,7 @@ describe('fichier de saisie téléchargé / réimporté (#298)', () => {
 })
 
 // ─── KO-1 (recette 2026-12-16, #298) : fermeture d'onglet moins de 1,5 s après une saisie ─────────────
-import { brouillonDejaEnregistre, LIMITE_KEEPALIVE_OCTETS } from '@/lib/atelier-save'
+import { brouillonDejaEnregistre, LIMITE_KEEPALIVE_OCTETS, reconcilierBrouillon } from '@/lib/atelier-save'
 
 describe('enregistrerAtelier au départ de la page (pagehide / beforeunload)', () => {
   afterEach(() => { localStorage.clear(); vi.unstubAllGlobals(); reinitialiserEnvois() })
@@ -215,11 +215,14 @@ describe('enregistrerAtelier au départ de la page (pagehide / beforeunload)', (
     expect(lireBrouillon('an1', 1)?.data).toEqual(gros)
   })
 
-  it('réponse reçue (page restée ouverte) : brouillon effacé et révision retenue', async () => {
+  it('BAL-KO-1 : réponse 200 → brouillon GARDÉ avec la révision confirmée (la page rechargée peut avoir été rendue avant l\'écriture)', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => reponse(200, { revision: 6 })))
     const revision = { current: 5 }
     await enregistrerAtelier('an1', 1, { perimetre: 'P' }, revision, msgs, { depart: true })
-    expect(lireBrouillon('an1', 1)).toBeNull()
+    const b = lireBrouillon('an1', 1)
+    expect(b?.data).toEqual({ perimetre: 'P' })
+    expect(b?.depart).toBe(true)
+    expect(b?.enregistree).toBe(6)
     expect(revision.current).toBe(6)
   })
 })
@@ -231,5 +234,38 @@ describe('brouillonDejaEnregistre (retour sur l\'onglet)', () => {
   it('données différentes, ou brouillon d\'échec (non « départ ») : le bandeau reste', () => {
     expect(brouillonDejaEnregistre({ data: { a: 1 }, revision: 1, date: 'd', depart: true }, { a: 2 })).toBe(false)
     expect(brouillonDejaEnregistre({ data: { a: 1 }, revision: 1, date: 'd' }, { a: 1 })).toBe(false)
+  })
+})
+
+// ─── BAL-KO-1 (recette 2026-12-16) : rechargement 0,4 s après une saisie — course keepalive / rendu serveur ─────
+describe('reconcilierBrouillon (brouillon local ↔ données rendues par le serveur)', () => {
+  const dep = (o: Partial<{ data: unknown; revision: number; enregistree: number; recharge: boolean }> = {}) =>
+    ({ data: { a: 1 }, revision: 5, date: 'd', depart: true, ...o })
+  it('aucun brouillon : rien à faire', () => {
+    expect(reconcilierBrouillon(null, { a: 2 }, 5)).toBe('aucun')
+  })
+  it('brouillon de départ identique aux données chargées : effacé', () => {
+    expect(reconcilierBrouillon(dep({ enregistree: 6 }), { a: 1 }, 6)).toBe('effacer')
+    expect(reconcilierBrouillon(dep(), { a: 1 }, 5)).toBe('effacer')
+  })
+  it('enregistrement confirmé à une révision plus récente que la page : la page a été rendue trop tôt → recharger', () => {
+    expect(reconcilierBrouillon(dep({ enregistree: 6 }), { a: 0 }, 5)).toBe('recharger')
+  })
+  it('enregistrement confirmé, puis version plus récente (autre saisie) : la saisie a été enregistrée → effacé', () => {
+    expect(reconcilierBrouillon(dep({ enregistree: 6 }), { a: 9 }, 7)).toBe('effacer')
+  })
+  it('issue inconnue (keepalive peut-être en vol) et serveur pas plus avancé : recharger une fois', () => {
+    expect(reconcilierBrouillon(dep(), { a: 0 }, 5)).toBe('recharger')
+  })
+  it('déjà rechargé une fois sans succès : bandeau de reprise (jamais de boucle)', () => {
+    expect(reconcilierBrouillon(dep({ recharge: true }), { a: 0 }, 5)).toBe('proposer')
+    expect(reconcilierBrouillon(dep({ enregistree: 6, recharge: true }), { a: 0 }, 5)).toBe('proposer')
+  })
+  it('issue inconnue et serveur passé à une révision plus récente : bandeau de reprise', () => {
+    expect(reconcilierBrouillon(dep(), { a: 0 }, 6)).toBe('proposer')
+  })
+  it('brouillon d\'échec (non « départ ») ou révision chargée inconnue : bandeau de reprise', () => {
+    expect(reconcilierBrouillon({ data: { a: 1 }, revision: 5, date: 'd' }, { a: 1 }, 5)).toBe('proposer')
+    expect(reconcilierBrouillon(dep(), { a: 0 }, undefined)).toBe('proposer')
   })
 })

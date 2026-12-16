@@ -262,7 +262,7 @@ export default function Navbar() {
   return (
     <nav
       className="bg-white border-b border-gray-200 sticky top-0 z-40"
-      aria-label="Navigation principale"
+      aria-label={t.a11y.mainNav}
     >
       {/* Rangée du haut : logo + recherche, sélecteur d'organisation et menu utilisateur */}
       <div className="max-w-6xl mx-auto px-4 flex items-center h-14 gap-4">
@@ -314,13 +314,13 @@ export default function Navbar() {
               onClick={() => setMenuOpen(v => !v)}
               aria-expanded={menuOpen}
               aria-haspopup="menu"
-              aria-label={`Menu utilisateur — ${session?.user?.name || session?.user?.email || 'Compte'}`}
+              aria-label={t.a11y.userMenuFor.replace('{name}', session?.user?.name || session?.user?.email || t.a11y.account)}
               className="flex items-center gap-1.5 px-2.5 py-1.5 text-sm text-gray-700 hover:text-gray-900 hover:bg-gray-100
                          rounded-lg transition-colors"
             >
               <User size={16} aria-hidden="true" />
               <span className="hidden sm:inline font-medium text-sm">
-                {session?.user?.name?.split(' ')[0] || session?.user?.email?.split('@')[0] || 'Compte'}
+                {session?.user?.name?.split(' ')[0] || session?.user?.email?.split('@')[0] || t.a11y.account}
               </span>
               <ChevronDown size={14} className="text-gray-400" aria-hidden="true" />
             </button>
@@ -328,13 +328,13 @@ export default function Navbar() {
             {menuOpen && (
               <div
                 role="menu"
-                aria-label="Menu utilisateur"
+                aria-label={t.a11y.userMenu}
                 className="absolute right-0 top-full mt-1 bg-white border border-gray-200
                            rounded-xl shadow-lg p-1 z-50 w-52 min-w-max"
               >
                 {/* Nom + email compact en haut */}
                 <div className="px-3 py-2 border-b border-gray-100">
-                  <div className="text-sm font-medium text-gray-800">{session?.user?.name || 'Compte'}</div>
+                  <div className="text-sm font-medium text-gray-800">{session?.user?.name || t.a11y.account}</div>
                   <div className="text-xs text-gray-500 truncate">{session?.user?.email}</div>
                   <span className={`inline-block mt-1.5 text-xs px-2 py-0.5 rounded-full font-medium ${ROLE_COLORS[userRole]}`}>
                     {t.roles[userRole] ?? ROLE_LABELS[userRole]}

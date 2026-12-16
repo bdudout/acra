@@ -42,11 +42,11 @@ export default function QualificationQuestions({ answers, onChange, config = nul
 
   return <div className="space-y-4">
     {questions.map(question => <div key={question.id} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-      <span className="text-sm text-gray-700 dark:text-slate-200 sm:max-w-[60%]">{questionLabel(question)}</span>
-      {question.type === 'bool' ? <div className="flex gap-2">
-        {[true, false].map(value => <button key={String(value)} type="button" onClick={() => setAnswer(question.id, value)} className={`rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors ${answers[question.id] === value ? 'border-ebios-600 bg-ebios-600 text-white' : 'border-gray-300 bg-white text-gray-600 hover:border-gray-400 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100'}`}>{value ? labels.yes : labels.no}</button>)}
-      </div> : <div className="flex flex-wrap gap-2">
-        {(question.options ?? []).map(option => <button key={option.value} type="button" onClick={() => setAnswer(question.id, option.value)} className={`rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors ${answers[question.id] === option.value ? 'border-ebios-600 bg-ebios-600 text-white' : 'border-gray-300 bg-white text-gray-600 hover:border-gray-400 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100'}`}>{optionLabel(question, option.value)}</button>)}
+      <span id={`qualif-q-${question.id}`} className="text-sm text-gray-700 dark:text-slate-200 sm:max-w-[60%]">{questionLabel(question)}</span>
+      {question.type === 'bool' ? <div role="group" aria-labelledby={`qualif-q-${question.id}`} className="flex gap-2">
+        {[true, false].map(value => <button key={String(value)} type="button" aria-pressed={answers[question.id] === value} onClick={() => setAnswer(question.id, value)} className={`rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors ${answers[question.id] === value ? 'border-ebios-600 bg-ebios-600 text-white' : 'border-gray-300 bg-white text-gray-600 hover:border-gray-400 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100'}`}>{value ? labels.yes : labels.no}</button>)}
+      </div> : <div role="group" aria-labelledby={`qualif-q-${question.id}`} className="flex flex-wrap gap-2">
+        {(question.options ?? []).map(option => <button key={option.value} type="button" aria-pressed={answers[question.id] === option.value} onClick={() => setAnswer(question.id, option.value)} className={`rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors ${answers[question.id] === option.value ? 'border-ebios-600 bg-ebios-600 text-white' : 'border-gray-300 bg-white text-gray-600 hover:border-gray-400 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100'}`}>{optionLabel(question, option.value)}</button>)}
       </div>}
     </div>)}
   </div>

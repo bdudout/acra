@@ -126,7 +126,7 @@ export default function AuditLogPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <Navbar />
-      <div className="max-w-6xl mx-auto px-4 py-8">
+      <main id="main-content" tabIndex={-1} className="max-w-6xl mx-auto px-4 py-8">
 
       <AdminNav active="audit" />
 
@@ -308,7 +308,7 @@ export default function AuditLogPage() {
           </div>
         )}
       </div>
-      </div>
+      </main>
     </div>
   )
 }

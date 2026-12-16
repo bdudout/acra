@@ -29,6 +29,7 @@ import { useTranslation } from '@/lib/i18n/context'
 import { uid } from '@/lib/uid'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import BrouillonAtelier from '@/components/BrouillonAtelier'
+import ZoneEdition from '@/components/workshops/ZoneEdition'
 import AutoSaveBadge from '@/components/AutoSaveBadge'
 import { enregistrerAtelier } from '@/lib/atelier-save'
 import { useAutoSave } from '@/lib/useAutoSave'
@@ -251,13 +252,15 @@ export default function Atelier4({ analyseId, initialData, analyse, flashMode, e
             <div className="flex items-center justify-between mb-1">
               {/* h3 commenté : titre déjà affiché en h1 par la page atelier */}
               {/* <h3 className="font-semibold text-yellow-900">{t.workshop.a4.title}</h3> */}
-              <AutoSaveBadge status={autoStatus} lastSaved={lastSaved} error={autoError} /><BrouillonAtelier analyseId={analyseId} num={4} actuel={autoSaveData} />
+              <AutoSaveBadge status={autoStatus} lastSaved={lastSaved} error={autoError} /><BrouillonAtelier analyseId={analyseId} num={4} actuel={autoSaveData} revision={Number(analyse?.revisionAtelier4 ?? 0)} />
             </div>
             <p className="text-sm text-yellow-800">{t.workshop.a4.desc}</p>
           </div>
         </div>
       </div>
 
+      {/* BAL-KO-2 : lecture seule réelle (onglets hors zone) */}
+      <ZoneEdition editable={editable}>
       {/* Suggestion : créer un SO par scénario stratégique */}
       {scenariosStrat.length > 0 && (
         <div className="card p-4">
@@ -560,6 +563,8 @@ export default function Atelier4({ analyseId, initialData, analyse, flashMode, e
       <button onClick={save} disabled={saving} className="btn-primary w-full text-base py-3">
         {saving ? t.workshop.saving : t.workshop.saveNext}
       </button>
+
+      </ZoneEdition>
 
       {pendingDelete && (
         <ConfirmDialog

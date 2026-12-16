@@ -178,8 +178,9 @@ export default function RegistreRisques({ canEdit, canCreateProcesses = false, s
 
   const sel = 'px-2 py-1.5 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
   // Sélecteur de cotation : niveaux et libellés de l'ÉCHELLE CONFIGURÉE (pas 1-5 codé en dur).
-  const cote = (v: string, set: (s: string) => void, ph: string, levels: EchelleNiveau[]) => (
-    <select value={v} onChange={e => set(e.target.value)} className={sel}>
+  // `nom` : nom accessible explicite (« Gravité (Inhérent) »…) — le placeholder « G »/« V » ne suffit pas (E-K8).
+  const cote = (v: string, set: (s: string) => void, ph: string, levels: EchelleNiveau[], nom: string) => (
+    <select value={v} onChange={e => set(e.target.value)} aria-label={nom} className={sel}>
       <option value="">{ph}</option>
       {levels.map(l => <option key={l.niveau} value={l.niveau}>{l.niveau} — {l.label}</option>)}
     </select>
@@ -233,17 +234,17 @@ export default function RegistreRisques({ canEdit, canCreateProcesses = false, s
         <div className="card p-4 mb-5 space-y-3">
           <p className="text-sm font-semibold text-gray-700 dark:text-gray-200">{editId ? r.editTitle : r.addTitle}</p>
           {error && <p className="text-xs text-red-600">{error}</p>}
-          <input value={form.intitule} onChange={e => setForm(f => ({ ...f, intitule: e.target.value }))} placeholder={r.intitulePlaceholder} className={`${sel} w-full`} />
+          <input value={form.intitule} onChange={e => setForm(f => ({ ...f, intitule: e.target.value }))} placeholder={r.intitulePlaceholder} aria-label={r.intitulePlaceholder} className={`${sel} w-full`} />
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <select value={form.taxonomieCode} onChange={e => setForm(f => ({ ...f, taxonomieCode: e.target.value }))} className={sel}>
+            <select value={form.taxonomieCode} onChange={e => setForm(f => ({ ...f, taxonomieCode: e.target.value }))} aria-label={t.a11y.category} className={sel}>
               <option value="">{r.categoryNone}</option>
               {taxo.filter(n => n.actif !== false).map(n => <option key={n.code} value={n.code}>{taxonomieLabel(n, tr)}</option>)}
             </select>
-            <select value={form.processusId} onChange={e => setForm(f => ({ ...f, processusId: e.target.value }))} className={sel}>
+            <select value={form.processusId} onChange={e => setForm(f => ({ ...f, processusId: e.target.value }))} aria-label={t.a11y.process} className={sel}>
               <option value="">{r.processNone}</option>
               {procs.map(p => <option key={p.id} value={p.id}>{p.nom}</option>)}
             </select>
-            <AutocompleteInput field="entite" value={form.entite} onChange={v => setForm(f => ({ ...f, entite: v }))} placeholder={r.entityPlaceholder} className={sel} />
+            <AutocompleteInput field="entite" value={form.entite} onChange={v => setForm(f => ({ ...f, entite: v }))} placeholder={r.entityPlaceholder} aria-label={t.a11y.entity} className={sel} />
           </div>
           {/* Famille de risque TIC : axe distinct de la catégorie (lib/famille-risque-tic), facultatif. */}
           <div className="flex flex-wrap items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
@@ -255,9 +256,9 @@ export default function RegistreRisques({ canEdit, canCreateProcesses = false, s
             <p id="registre-famille-tic-hint" className="w-full text-[11px] text-gray-500 dark:text-gray-400">{r.familleTic.hint}</p>
           </div>
           <div className="flex flex-wrap gap-4 items-center text-xs text-gray-600 dark:text-gray-300">
-            <span className="font-medium">{r.inherent}:</span> {cote(form.gi, v => setForm(f => ({ ...f, gi: v })), r.gravity, graviteLevels)} {cote(form.vi, v => setForm(f => ({ ...f, vi: v })), r.likelihood, vraisLevels)}
-            <span className="font-medium">{r.residual}:</span> {cote(form.gr, v => setForm(f => ({ ...f, gr: v })), r.gravity, graviteLevels)} {cote(form.vr, v => setForm(f => ({ ...f, vr: v })), r.likelihood, vraisLevels)}
-            <select value={form.statut} onChange={e => setForm(f => ({ ...f, statut: e.target.value }))} className={sel}>
+            <span className="font-medium">{r.inherent}:</span> {cote(form.gi, v => setForm(f => ({ ...f, gi: v })), r.gravity, graviteLevels, t.a11y.gravityOf.replace('{phase}', r.inherent))} {cote(form.vi, v => setForm(f => ({ ...f, vi: v })), r.likelihood, vraisLevels, t.a11y.likelihoodOf.replace('{phase}', r.inherent))}
+            <span className="font-medium">{r.residual}:</span> {cote(form.gr, v => setForm(f => ({ ...f, gr: v })), r.gravity, graviteLevels, t.a11y.gravityOf.replace('{phase}', r.residual))} {cote(form.vr, v => setForm(f => ({ ...f, vr: v })), r.likelihood, vraisLevels, t.a11y.likelihoodOf.replace('{phase}', r.residual))}
+            <select value={form.statut} onChange={e => setForm(f => ({ ...f, statut: e.target.value }))} aria-label={r.colStatut} className={sel}>
               {RISK_STATUTS.map(s => <option key={s} value={s}>{(r.statuts as Record<string, string>)[s] ?? s}</option>)}
             </select>
           </div>

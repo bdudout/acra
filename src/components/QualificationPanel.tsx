@@ -177,14 +177,15 @@ export default function QualificationPanel({ analyseId, initial, canEdit = true,
       <div className="space-y-4">
         {effQuestions.map(q => (
           <div key={q.id} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-            <label className="text-sm text-gray-700 sm:max-w-[60%]">{questionLabel(q)}</label>
+            <span id={`qualif-panel-${q.id}`} className="text-sm text-gray-700 sm:max-w-[60%]">{questionLabel(q)}</span>
             {q.type === 'bool' ? (
-              <div className="flex gap-2">
+              <div role="group" aria-labelledby={`qualif-panel-${q.id}`} className="flex gap-2">
                 {[true, false].map(v => (
                   <button
                     key={String(v)}
                     type="button"
                     disabled={!canEdit}
+                    aria-pressed={answers[q.id] === v}
                     onClick={() => setAnswer(q.id, v)}
                     className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors ${
                       answers[q.id] === v ? 'bg-ebios-600 text-white border-ebios-600' : 'bg-white text-gray-600 border-gray-300 hover:border-gray-400'
@@ -195,12 +196,13 @@ export default function QualificationPanel({ analyseId, initial, canEdit = true,
                 ))}
               </div>
             ) : (
-              <div className="flex gap-2 flex-wrap">
+              <div role="group" aria-labelledby={`qualif-panel-${q.id}`} className="flex gap-2 flex-wrap">
                 {(q.options ?? []).map(opt => (
                   <button
                     key={opt.value}
                     type="button"
                     disabled={!canEdit}
+                    aria-pressed={answers[q.id] === opt.value}
                     onClick={() => setAnswer(q.id, opt.value)}
                     className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors ${
                       answers[q.id] === opt.value ? 'bg-ebios-600 text-white border-ebios-600' : 'bg-white text-gray-600 border-gray-300 hover:border-gray-400'
@@ -217,13 +219,14 @@ export default function QualificationPanel({ analyseId, initial, canEdit = true,
         {/* Filière OIV (optionnelle) — affichée seulement si statut = OIV (issue #80) */}
         {answers.statutReglementaire === 'OIV' && (
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-2 border-t border-gray-100">
-            <label className="text-sm text-gray-700 sm:max-w-[60%]">{t.qualification.filiereOivLabel}</label>
-            <div className="flex gap-2 flex-wrap">
+            <span id="qualif-panel-filiereOiv" className="text-sm text-gray-700 sm:max-w-[60%]">{t.qualification.filiereOivLabel}</span>
+            <div role="group" aria-labelledby="qualif-panel-filiereOiv" className="flex gap-2 flex-wrap">
               {FILIERE_OIV_OPTIONS.map(opt => (
                 <button
                   key={opt.value}
                   type="button"
                   disabled={!canEdit}
+                  aria-pressed={answers.filiereOiv === opt.value}
                   onClick={() => setAnswer('filiereOiv', opt.value)}
                   className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${
                     answers.filiereOiv === opt.value ? 'bg-ebios-600 text-white border-ebios-600' : 'bg-white text-gray-600 border-gray-300 hover:border-gray-400'
@@ -239,13 +242,14 @@ export default function QualificationPanel({ analyseId, initial, canEdit = true,
         {/* Entité financière agréée (optionnel) — secteur finance seulement (issue #106) */}
         {isFinance && (
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-2 border-t border-gray-100">
-            <label className="text-sm text-gray-700 sm:max-w-[60%]">{t.qualification.entiteFinanciereAgreeeLabel}</label>
-            <div className="flex gap-2">
+            <span id="qualif-panel-efa" className="text-sm text-gray-700 sm:max-w-[60%]">{t.qualification.entiteFinanciereAgreeeLabel}</span>
+            <div role="group" aria-labelledby="qualif-panel-efa" className="flex gap-2">
               {[{ v: true, l: t.qualification.yes }, { v: false, l: t.qualification.no }].map(opt => (
                 <button
                   key={String(opt.v)}
                   type="button"
                   disabled={!canEdit}
+                  aria-pressed={answers.entiteFinanciereAgreee === opt.v}
                   onClick={() => setAnswer('entiteFinanciereAgreee', opt.v)}
                   className={`px-3 py-1 rounded-lg text-xs font-medium border transition-colors ${
                     answers.entiteFinanciereAgreee === opt.v ? 'bg-ebios-600 text-white border-ebios-600' : 'bg-white text-gray-600 border-gray-300 hover:border-gray-400'

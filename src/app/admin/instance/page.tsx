@@ -148,7 +148,7 @@ export default function AdminInstancePage() {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       <Navbar />
-      <div className="max-w-4xl mx-auto px-4 py-8 space-y-6">
+      <main id="main-content" tabIndex={-1} className="max-w-4xl mx-auto px-4 py-8 space-y-6">
         <AdminNav active="instance" />
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mt-2"><Server size={22} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {t.instanceAdmin.title}</h1>
@@ -188,7 +188,7 @@ export default function AdminInstancePage() {
               {g.items.map(m => (
                 <div key={m.key} className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800">
                   <span className="text-sm font-medium text-gray-800 dark:text-gray-100">{m.label}</span>
-                  <select value={modulesPolicy[m.key] ?? 'PER_ORG'} onChange={e => saveModulesPolicy(m.key, e.target.value)}
+                  <select value={modulesPolicy[m.key] ?? 'PER_ORG'} aria-label={t.a11y.policyFor.replace('{module}', m.label)} onChange={e => saveModulesPolicy(m.key, e.target.value)}
                     className="px-2 py-1.5 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm">
                     <option value="PER_ORG">{t.modulesPolicy.perOrg}</option>
                     <option value="FORCE_ON">{t.modulesPolicy.forceOn}</option>
@@ -219,7 +219,7 @@ export default function AdminInstancePage() {
                     <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{row.desc}</div>
                   </div>
                   <label className="inline-flex items-center gap-2 shrink-0 cursor-pointer">
-                    <input type="checkbox" checked={row.value} onChange={e => saveInterfaceToggle(row.key, e.target.checked)}
+                    <input type="checkbox" checked={row.value} aria-label={row.title} onChange={e => saveInterfaceToggle(row.key, e.target.checked)}
                       className="h-4 w-4 rounded-sm border-gray-300 dark:border-gray-600" />
                     <span className="text-sm text-gray-700 dark:text-gray-300">{row.value ? t.interfacesConfig.enabled : t.interfacesConfig.disabled}</span>
                   </label>
@@ -256,7 +256,7 @@ export default function AdminInstancePage() {
                       </div>
                     )}
                     <label className={`inline-flex items-center gap-2 shrink-0 ${locked ? 'opacity-60' : 'cursor-pointer'}`}>
-                      <input type="checkbox" checked={on} disabled={locked} onChange={e => toggleMethode(mk, e.target.checked)}
+                      <input type="checkbox" checked={on} aria-label={name} disabled={locked} onChange={e => toggleMethode(mk, e.target.checked)}
                         className="h-4 w-4 rounded-sm border-gray-300 dark:border-gray-600" />
                       <span className="text-sm text-gray-700 dark:text-gray-300">{on ? t.interfacesConfig.enabled : t.interfacesConfig.disabled}</span>
                     </label>
@@ -307,7 +307,7 @@ export default function AdminInstancePage() {
 
         {isAdmin && <ApiKeysManager />}
         {isAdmin && <WebhooksManager />}
-      </div>
+      </main>
     </div>
   )
 }

@@ -843,13 +843,13 @@ export default function ConfigurationPage() {
       <Navbar />
       <main id="main-content" className="max-w-4xl mx-auto px-4 py-8">
         {/* Header */}
-        <div className="flex items-center justify-between mb-6">
-          <div>
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+          <div className="min-w-0">
             <h1 className="text-2xl font-bold text-gray-900">{t.config.pageTitle}</h1>
             <p className="text-gray-500 mt-1">{t.config.pageSubtitle}</p>
           </div>
           {isAdmin && section === 'echelles' && (
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <button onClick={resetToDefault} className="btn-secondary text-sm">
                 {t.config.resetBtnLabel}
               </button>
@@ -864,7 +864,7 @@ export default function ConfigurationPage() {
             ont été déplacés dans l'espace Administration (/admin/instance) — la
             configuration ne concerne plus que le métier (échelles, exemples…). */}
         {isAdmin && (
-          <div className="mb-6 flex items-center justify-between gap-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 px-4 py-3">
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 px-4 py-3">
             <p className="text-sm text-gray-600 dark:text-gray-300">{t.config.instanceMoved}</p>
             <Link href="/admin/instance" className="text-sm font-medium text-ebios-600 hover:text-ebios-700 whitespace-nowrap">{t.config.instanceMovedLink} →</Link>
           </div>
@@ -913,12 +913,13 @@ export default function ConfigurationPage() {
         <div className="card p-5 mb-6">
           <h2 className="font-semibold text-gray-800 mb-3">{t.config.levelsSectionTitle}</h2>
           <p className="text-sm text-gray-500 mb-4">{t.config.levelsHint}</p>
-          <div className="flex gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row">
             {([4, 5] as const).map(n => (
               <button
                 key={n}
                 onClick={() => isAdmin && switchNiveaux(n)}
                 disabled={!isAdmin}
+                aria-pressed={config.nbNiveaux === n}
                 className={`flex-1 p-4 rounded-xl border-2 transition-colors text-center ${
                   !isAdmin ? 'cursor-default opacity-80' :
                   config.nbNiveaux === n
@@ -1833,7 +1834,7 @@ export default function ConfigurationPage() {
                     onChange={e => updateImpact(idx, 'icon', e.target.value)}
                     className="input w-14 text-center text-lg"
                     maxLength={4}
-                    aria-label="Icône"
+                    aria-label={t.a11y.icon}
                   />
                   <input
                     value={it.label}
@@ -1841,7 +1842,7 @@ export default function ConfigurationPage() {
                     placeholder={t.config.impactsLabelPh}
                     className="input flex-1 text-sm"
                   />
-                  <button type="button" onClick={() => removeImpact(idx)} className="text-gray-400 hover:text-red-600 px-2" aria-label="Supprimer">✕</button>
+                  <button type="button" onClick={() => removeImpact(idx)} className="text-gray-400 hover:text-red-600 px-2" aria-label={t.delete}>✕</button>
                 </div>
               ))}
             </div>
@@ -1877,7 +1878,7 @@ export default function ConfigurationPage() {
                     <div className="text-sm font-medium text-gray-800">{r.nom}</div>
                     {r.description && <div className="text-xs text-gray-500 truncate">{r.description}</div>}
                   </div>
-                  <button type="button" onClick={() => removeRef(idx)} className="text-gray-400 hover:text-red-600 px-1" aria-label="Supprimer">✕</button>
+                  <button type="button" onClick={() => removeRef(idx)} className="text-gray-400 hover:text-red-600 px-1" aria-label={t.delete}>✕</button>
                 </div>
               ))}
             </div>

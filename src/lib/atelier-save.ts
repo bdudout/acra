@@ -12,8 +12,14 @@
 // KO-1 (recette 2026-12-16) : au départ de la page (pagehide / beforeunload), le brouillon est écrit de façon SYNCHRONE
 // AVANT l'envoi, qui part hors file d'attente avec `keepalive` (le navigateur le termine après la fermeture de l'onglet).
 // Au retour, un brouillon « départ » identique aux données chargées signifie que l'envoi a abouti : il est effacé sans bandeau.
-/** `depart` : brouillon écrit à la fermeture de la page, dont l'envoi (keepalive) a pu aboutir. */
-export interface BrouillonAtelier { data: unknown; revision: number; date: string; depart?: boolean }
+// BAL-KO-1 (recette 2026-12-16) : un rechargement 0,4 s après la saisie peut rendre la page AVANT que l'envoi keepalive
+// soit écrit en base ; l'ancienne page effaçait alors le brouillon dès la réponse 200 → ancienne valeur affichée, puis 409.
+// Désormais le brouillon « départ » est GARDÉ avec la révision confirmée (`enregistree`) ; au retour, `reconcilierBrouillon`
+// compare brouillon et données rendues : identiques → effacé ; page rendue trop tôt → un seul rechargement (`recharge`),
+// qui repart de la version enregistrée (plus de 409) ; sinon bandeau de reprise. Aucune saisie n'est perdue.
+/** `depart` : brouillon écrit à la fermeture de la page, dont l'envoi (keepalive) a pu aboutir.
+ *  `enregistree` : révision renvoyée par le serveur pour cet envoi (confirmé). `recharge` : la page a déjà été rechargée une fois. */
+export interface BrouillonAtelier { data: unknown; revision: number; date: string; depart?: boolean; enregistree?: number; recharge?: boolean }
 /** Corps maximal d'un envoi keepalive (limite navigateur : 64 Kio pour l'ensemble des requêtes keepalive en vol). */
 export const LIMITE_KEEPALIVE_OCTETS = 60_000
 /** `depart` : la page se ferme (envoi keepalive, brouillon écrit avant l'envoi). */
@@ -34,7 +40,14 @@ export function lireBrouillon(analyseId: string, num: number): BrouillonAtelier 
 }
 /** Garde une saisie (telle quelle) comme brouillon de l'atelier — utilisé pour réimporter un fichier téléchargé. */
 export function garderBrouillon(analyseId: string, num: number, b: BrouillonAtelier): void {
-  try { localStorage.setItem(cle(analyseId, num), JSON.stringify({ data: b.data, revision: b.revision, date: b.date, ...(b.depart ? { depart: true } : {}) })) } catch { /* stockage plein ou interdit */ }
+  try {
+    localStorage.setItem(cle(analyseId, num), JSON.stringify({
+      data: b.data, revision: b.revision, date: b.date,
+      ...(b.depart ? { depart: true } : {}),
+      ...(typeof b.enregistree === 'number' ? { enregistree: b.enregistree } : {}),
+      ...(b.recharge ? { recharge: true } : {}),
+    }))
+  } catch { /* stockage plein ou interdit */ }
 }
 function ecrireBrouillon(analyseId: string, num: number, data: unknown, revision: number): void {
   garderBrouillon(analyseId, num, { data, revision, date: new Date().toISOString() })
@@ -48,6 +61,26 @@ function stable(v: unknown): string {
 /** Brouillon écrit au départ de la page et identique aux données chargées : son envoi keepalive a abouti. */
 export function brouillonDejaEnregistre(b: BrouillonAtelier, actuel: unknown): boolean {
   return b.depart === true && stable(b.data) === stable(actuel)
+}
+/** Issue de la comparaison d'un brouillon local avec les données rendues par le serveur (BAL-KO-1). */
+export type Reconciliation = 'aucun' | 'effacer' | 'recharger' | 'proposer'
+/**
+ * Brouillon ↔ données chargées (révision `revisionChargee`). Fonction pure.
+ *  - identique (brouillon « départ ») → effacer ;
+ *  - enregistrement confirmé à une révision plus récente que la page, ou issue inconnue sans que le serveur ait avancé
+ *    (keepalive peut-être encore en vol) → recharger, une seule fois (`recharge`) ;
+ *  - enregistrement confirmé puis dépassé par une version plus récente → effacer (la saisie a été enregistrée) ;
+ *  - sinon (échec, conflit, issue inconnue) → proposer (bandeau de reprise).
+ */
+export function reconcilierBrouillon(b: BrouillonAtelier | null, actuel: unknown, revisionChargee: number | undefined): Reconciliation {
+  if (!b) return 'aucun'
+  if (actuel !== undefined && brouillonDejaEnregistre(b, actuel)) return 'effacer'
+  if (b.depart !== true || typeof revisionChargee !== 'number') return 'proposer'
+  if (typeof b.enregistree === 'number') {
+    if (b.enregistree <= revisionChargee) return 'effacer'
+    return b.recharge ? 'proposer' : 'recharger'
+  }
+  return b.revision >= revisionChargee && !b.recharge ? 'recharger' : 'proposer'
 }
 export function effacerBrouillon(analyseId: string, num: number): void {
   try { localStorage.removeItem(cle(analyseId, num)) } catch { /* stockage interdit */ }
@@ -122,7 +155,8 @@ async function enregistrerAuDepart(analyseId: string, num: number, data: unknown
   if (r === 'echec') { ecrireBrouillon(analyseId, num, data, base); throw erreur(messages.echec, true) }
   revision.current = typeof r === 'number' ? r : base
   if (typeof r === 'number') revisionsConnues.set(k, r)
-  effacerBrouillon(analyseId, num)
+  // BAL-KO-1 : le brouillon reste (la page suivante a pu être rendue avant l'écriture) ; il porte la révision confirmée.
+  if (typeof r === 'number') garderBrouillon(analyseId, num, { data, revision: base, date: new Date().toISOString(), depart: true, enregistree: r })
 }
 
 /**

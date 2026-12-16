@@ -150,7 +150,7 @@ export default function ProfilePage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <Navbar />
-      <div className="max-w-lg mx-auto px-4 py-10 space-y-6">
+      <main id="main-content" tabIndex={-1} className="max-w-lg mx-auto px-4 py-10 space-y-6">
         <h1 className="text-2xl font-bold text-gray-900">{t.profile.title}</h1>
 
         <SelfServiceDeletionPanel
@@ -182,10 +182,12 @@ export default function ProfilePage() {
 
           <form onSubmit={handleProfileSubmit} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="profile-name" className="block text-sm font-medium text-gray-700 mb-1">
                 {t.profile.nameLabel}
               </label>
               <input
+                id="profile-name"
+                autoComplete="name"
                 type="text"
                 value={name}
                 onChange={e => setName(e.target.value)}
@@ -195,23 +197,26 @@ export default function ProfilePage() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="profile-email" className="block text-sm font-medium text-gray-700 mb-1">
                 {t.profile.emailLabel}
               </label>
               <input
+                id="profile-email"
                 type="email"
                 value={email}
                 disabled
                 className="input w-full bg-gray-50 text-gray-500 cursor-not-allowed"
-                title="L'adresse e-mail ne peut pas être modifiée ici."
+                title={t.a11y.emailReadonly}
               />
               <p className="text-xs text-gray-500 mt-1">{t.profile.emailHint}</p>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="profile-phone" className="block text-sm font-medium text-gray-700 mb-1">
                 {t.profile.phoneLabel}
               </label>
               <input
+                id="profile-phone"
+                autoComplete="tel"
                 type="tel"
                 value={phone}
                 onChange={e => setPhone(e.target.value)}
@@ -307,10 +312,12 @@ export default function ProfilePage() {
 
           <form onSubmit={handlePasswordSubmit} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="profile-current-password" className="block text-sm font-medium text-gray-700 mb-1">
                 {t.profile.currentPassword}
               </label>
               <input
+                id="profile-current-password"
+                autoComplete="current-password"
                 type="password"
                 value={currentPassword}
                 onChange={e => setCurrentPassword(e.target.value)}
@@ -320,10 +327,12 @@ export default function ProfilePage() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="profile-new-password" className="block text-sm font-medium text-gray-700 mb-1">
                 {t.profile.newPassword}
               </label>
               <input
+                id="profile-new-password"
+                autoComplete="new-password"
                 type="password"
                 value={newPassword}
                 onChange={e => setNewPassword(e.target.value)}
@@ -344,10 +353,12 @@ export default function ProfilePage() {
               )}
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="profile-confirm-password" className="block text-sm font-medium text-gray-700 mb-1">
                 {t.profile.confirmPassword}
               </label>
               <input
+                id="profile-confirm-password"
+                autoComplete="new-password"
                 type="password"
                 value={confirmPassword}
                 onChange={e => setConfirmPassword(e.target.value)}
@@ -372,7 +383,7 @@ export default function ProfilePage() {
             </button>
           </form>
         </div>
-      </div>
+      </main>
     </div>
   )
 }

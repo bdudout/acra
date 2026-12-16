@@ -17,8 +17,11 @@ describe('transitionStatutPatch — TERMINE', () => {
   it('REJETE → TERMINE est refusé', () => {
     expect(transitionStatutPatch('REJETE', 'TERMINE', editeur)).toMatchObject({ ok: false, status: 400 })
   })
-  it('APPROUVE → TERMINE est permis à un éditeur et journalisé', () => {
-    expect(transitionStatutPatch('APPROUVE', 'TERMINE', editeur)).toEqual({ ok: true, changement: true, annuleApprobation: false, audit: 'ANALYSE_STATUS_CHANGED' })
+  it('BAL-OBS-1 : APPROUVE → TERMINE est réservé à qui peut approuver (403 statut_approuvee_reserve)', () => {
+    expect(transitionStatutPatch('APPROUVE', 'TERMINE', { peutApprouver: false, approuvee: true })).toEqual({ ok: false, status: 403, code: 'statut_approuvee_reserve' })
+  })
+  it('APPROUVE → TERMINE est permis à un approbateur et journalisé', () => {
+    expect(transitionStatutPatch('APPROUVE', 'TERMINE', { peutApprouver: true, approuvee: true })).toEqual({ ok: true, changement: true, annuleApprobation: false, audit: 'ANALYSE_STATUS_CHANGED' })
   })
 })
 
