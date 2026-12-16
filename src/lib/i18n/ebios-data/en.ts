@@ -363,7 +363,7 @@ const dict: Record<string, string> = {
   "ISO27001_ANNEXE_A.5.9.description": "Identify information assets and other associated assets, inventory and maintain them.",
   "ISO27001_ANNEXE_A.5.9.nom": "Inventory of information assets",
   "ISO27001_ANNEXE_A.6.1.description": "Screen all candidates before hiring, in accordance with the law.",
-  "ISO27001_ANNEXE_A.6.1.nom": "Screening (background check)",
+  "ISO27001_ANNEXE_A.6.1.nom": "Screening",
   "ISO27001_ANNEXE_A.6.2.description": "Formalize security responsibilities in employment contracts.",
   "ISO27001_ANNEXE_A.6.2.nom": "Terms and conditions of employment",
   "ISO27001_ANNEXE_A.6.3.description": "Ensure security awareness, education and skills development for all personnel.",
