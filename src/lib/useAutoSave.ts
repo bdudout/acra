@@ -38,7 +38,7 @@ export const DELAIS_REPRISE_MS = [2_000, 5_000, 15_000, 30_000, 60_000]
 /** Hook de sauvegarde automatique : appelle `saveFn` (débattue) quand `data` change ; expose l'état (idle/saving/saved/error). */
 export function useAutoSave<T>(
   data: T,
-  saveFn: (data: T) => Promise<void>,
+  saveFn: (data: T, contexte?: { depart: true }) => Promise<void>,
   options: AutoSaveOptions = {}
 ): AutoSaveResult {
   const { delay = 1500, disabled = false } = options
@@ -121,21 +121,26 @@ export function useAutoSave<T>(
     // Saisie non enregistrée (échec en cours de reprise) : le navigateur demande confirmation avant de quitter.
     const avertir = (e: BeforeUnloadEvent) => { if (nonEnregistreRef.current) { e.preventDefault(); e.returnValue = '' } }
     window.addEventListener('beforeunload', avertir)
-    const flush = () => {
+    // `depart` (fermeture d'onglet, KO-1 recette 2026-12-16) : la fonction de sauvegarde garde un brouillon
+    // AVANT l'envoi et l'envoie en keepalive ; au démontage (navigation interne), la page reste vivante.
+    const envoyerDernier = (depart: boolean) => {
       if (!pendingRef.current) return
       pendingRef.current = false
       if (timerRef.current) clearTimeout(timerRef.current)
       // Fire-and-forget : le composant peut être démonté → pas de setState ici,
       // on appelle directement la fonction de sauvegarde avec la dernière valeur.
-      void saveFnRef.current(dataRef.current)
+      const p = depart ? saveFnRef.current(dataRef.current, { depart: true }) : saveFnRef.current(dataRef.current)
+      void Promise.resolve(p).catch(() => undefined)
     }
-    window.addEventListener('beforeunload', flush)
-    window.addEventListener('pagehide', flush)
+    const flush = () => envoyerDernier(false)
+    const auDepart = () => envoyerDernier(true)
+    window.addEventListener('beforeunload', auDepart)
+    window.addEventListener('pagehide', auDepart)
     return () => {
       window.removeEventListener('beforeunload', avertir)
       if (retryRef.current) clearTimeout(retryRef.current)
-      window.removeEventListener('beforeunload', flush)
-      window.removeEventListener('pagehide', flush)
+      window.removeEventListener('beforeunload', auDepart)
+      window.removeEventListener('pagehide', auDepart)
       flush()
     }
   }, [])

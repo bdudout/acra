@@ -174,3 +174,62 @@ describe('fichier de saisie téléchargé / réimporté (#298)', () => {
     expect(deduireAtelier({ autre: 1 })).toBeNull()
   })
 })
+
+// ─── KO-1 (recette 2026-12-16, #298) : fermeture d'onglet moins de 1,5 s après une saisie ─────────────
+import { brouillonDejaEnregistre, LIMITE_KEEPALIVE_OCTETS } from '@/lib/atelier-save'
+
+describe('enregistrerAtelier au départ de la page (pagehide / beforeunload)', () => {
+  afterEach(() => { localStorage.clear(); vi.unstubAllGlobals(); reinitialiserEnvois() })
+
+  it('écrit le brouillon de façon SYNCHRONE avant l\'envoi, puis envoie en keepalive', () => {
+    const fetchMock = vi.fn(() => new Promise<Response>(() => { /* la page se ferme : jamais de réponse */ }))
+    vi.stubGlobal('fetch', fetchMock)
+    void enregistrerAtelier('an1', 1, { perimetre: 'P' }, { current: 5 }, msgs, { depart: true })
+    // Sans aucun await : le brouillon et l'envoi existent déjà quand le gestionnaire pagehide rend la main.
+    const b = lireBrouillon('an1', 1)
+    expect(b?.data).toEqual({ perimetre: 'P' })
+    expect(b?.revision).toBe(5)
+    expect(b?.depart).toBe(true)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    expect(init.keepalive).toBe(true)
+    expect((init.headers as Record<string, string>)['If-Match']).toBe('5')
+  })
+
+  it('n\'attend pas la file d\'attente : l\'envoi part même si un envoi précédent est en cours', async () => {
+    const fetchMock = vi.fn(() => new Promise<Response>(() => { /* envoi précédent jamais terminé */ }))
+    vi.stubGlobal('fetch', fetchMock)
+    void enregistrerAtelier('an1', 1, { perimetre: 'A' }, { current: 1 }, msgs)
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    void enregistrerAtelier('an1', 1, { perimetre: 'B' }, { current: 1 }, msgs, { depart: true })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('corps au-delà de la limite keepalive (64 Kio) : envoi normal, brouillon gardé pour le bandeau de reprise', () => {
+    const fetchMock = vi.fn(() => new Promise<Response>(() => {}))
+    vi.stubGlobal('fetch', fetchMock)
+    const gros = { perimetre: 'x'.repeat(LIMITE_KEEPALIVE_OCTETS + 10) }
+    void enregistrerAtelier('an1', 1, gros, { current: 2 }, msgs, { depart: true })
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    expect(init.keepalive).not.toBe(true)
+    expect(lireBrouillon('an1', 1)?.data).toEqual(gros)
+  })
+
+  it('réponse reçue (page restée ouverte) : brouillon effacé et révision retenue', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => reponse(200, { revision: 6 })))
+    const revision = { current: 5 }
+    await enregistrerAtelier('an1', 1, { perimetre: 'P' }, revision, msgs, { depart: true })
+    expect(lireBrouillon('an1', 1)).toBeNull()
+    expect(revision.current).toBe(6)
+  })
+})
+
+describe('brouillonDejaEnregistre (retour sur l\'onglet)', () => {
+  it('brouillon de départ identique aux données chargées : l\'envoi keepalive a abouti', () => {
+    expect(brouillonDejaEnregistre({ data: { b: 1, a: [1, { y: 2, x: 1 }] }, revision: 1, date: 'd', depart: true }, { a: [1, { x: 1, y: 2 }], b: 1 })).toBe(true)
+  })
+  it('données différentes, ou brouillon d\'échec (non « départ ») : le bandeau reste', () => {
+    expect(brouillonDejaEnregistre({ data: { a: 1 }, revision: 1, date: 'd', depart: true }, { a: 2 })).toBe(false)
+    expect(brouillonDejaEnregistre({ data: { a: 1 }, revision: 1, date: 'd' }, { a: 1 })).toBe(false)
+  })
+})

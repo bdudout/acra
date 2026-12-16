@@ -16,7 +16,7 @@ import { verifierRattachements } from '@/lib/controle-rattachements.server'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { withAccess } from '@/lib/with-access.server'
 import { lirePagination, paginer, trier } from '@/lib/pagination'
-import { filtrerControles, efficaciteDepuisComptes } from '@/lib/controle'
+import { filtrerControles, efficaciteDepuisComptes, filtrerControlesVisibles } from '@/lib/controle'
 import { agregatsExecutions, chargerControlesLegers } from '@/lib/controles-liste.server'
 
 export const dynamic = 'force-dynamic'
@@ -40,7 +40,7 @@ export const GET = withAccess({ org: 'none' }, async (req, { user }) => {
   if (!cfg.controlePermanentActive) return NextResponse.json({ controles: [], active: false })
   // Résultats réservés aux interlocuteurs concernés : 1re ligne et lecture seule ne voient que leurs contrôles.
   const acces = await accesResultats(userId, roleLecture as UserRole)
-  const visible = <T extends { responsable: string | null }>(l: T[]) => (acces.tout ? l : l.filter(c => acces.concerne(c.responsable)))
+  const visible = <T extends { responsable: string | null }>(l: T[]) => filtrerControlesVisibles(l, acces)
   const sp = req.nextUrl.searchParams
   // Agrégats d'exécutions calculés PAR LA BASE (une ligne par contrôle) : dernière réalisation, exécutions évaluées et
   // conformes. Évite de charger toutes les exécutions de tous les contrôles (120 000 lignes pour 10 000 contrôles).

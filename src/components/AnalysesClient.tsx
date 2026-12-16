@@ -16,6 +16,7 @@ import { useListePaginee } from '@/lib/use-liste-paginee'
 import type { MetaPagination } from '@/lib/pagination'
 import Pagination from '@/components/Pagination'
 import ConfirmDialog from '@/components/ConfirmDialog'
+import { RECOVERY_RETENTION_DAYS } from '@/lib/recovery'
 import ExpressAnalyseButton from '@/components/ExpressAnalyseButton'
 import NouvelleAnalyseMenu from '@/components/NouvelleAnalyseMenu'
 import AnalyseImportMenu from '@/components/AnalyseImportMenu'
@@ -518,7 +519,11 @@ export default function AnalysesClient({ demo = false, projets360 = false, canCr
 
       {pendingDelete && (
         <ConfirmDialog
-          message={t.deleteDialog.analyse}
+          // KO-12 (recette 2026-12-16) : suppression douce, récupérable par un administrateur (lib/recovery).
+          message={t.deleteDialog.analyse.replace('{days}', String(RECOVERY_RETENTION_DAYS))}
+          title={t.deleteDialog.analyseTitre}
+          confirmLabel={t.deleteDialog.analyseBouton}
+          variant="warning"
           onConfirm={() => confirmDeleteAnalyse(pendingDelete)}
           onCancel={() => setPendingDelete(null)}
         />

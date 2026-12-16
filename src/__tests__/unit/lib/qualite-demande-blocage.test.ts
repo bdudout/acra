@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   blocageDemandeValidation, couvertureValidationQualite, etapesValidationQualite, etatQualiteAffiche, membresEffectifs,
-  roleValideurQualite, valideurEligibleExiste,
+  motifNonDecidable, roleValideurQualite, syntheseCibleQualite, valideurEligibleExiste,
 } from '@/lib/qualite-demande'
 
 const ACTIF = { quatreYeuxNiveau: 'ACTIF', quatreYeuxActions: [] as string[] }
@@ -93,10 +93,44 @@ describe('blocageDemandeValidation', () => {
   })
 })
 
-describe('etapesValidationQualite', () => {
-  it('étape 2 → total 2 ; étape 1 → 2 si le quatre yeux couvre l’objet, 1 sinon', () => {
-    expect(etapesValidationQualite({ etape: 2, couvert: false })).toBe(2)
-    expect(etapesValidationQualite({ etape: 1, couvert: true })).toBe(2)
-    expect(etapesValidationQualite({ etape: 1, couvert: false })).toBe(1)
+describe('etapesValidationQualite (recette 2026-12-16 B-K6 / D-6 : périmètre réel par objet)', () => {
+  it('étape 2 → total 2 ; étape 1 → 2 seulement si le quatre yeux est EXIGÉ pour cet objet', () => {
+    expect(etapesValidationQualite({ etape: 2, quatreYeuxRequis: false })).toBe(2)
+    expect(etapesValidationQualite({ etape: 1, quatreYeuxRequis: true })).toBe(2)
+    expect(etapesValidationQualite({ etape: 1, quatreYeuxRequis: false })).toBe(1)
+  })
+})
+
+describe('syntheseCibleQualite (B-K6)', () => {
+  it('objet couvert mais sous le seuil (risque dans l’appétit) : 1 étape, aucun valideur compté', () => {
+    expect(syntheseCibleQualite([{ statut: 'BROUILLON', valideurs: [], quatreYeuxRequis: false }])).toEqual({ quatreYeuxRequis: false, dejaComptes: [] })
+  })
+  it('analyse : quatre yeux requis si un risque l’exige ; valideurs de l’étape 1 comptés sur les risques VALIDE requis', () => {
+    expect(syntheseCibleQualite([
+      { statut: 'VALIDE', valideurs: ['rm'], quatreYeuxRequis: true },
+      { statut: 'VALIDE', valideurs: ['x'], quatreYeuxRequis: false },
+      { statut: 'VALIDE_4_YEUX', valideurs: ['a', 'b'], quatreYeuxRequis: true },
+    ])).toEqual({ quatreYeuxRequis: true, dejaComptes: ['rm'] })
+  })
+})
+
+describe('motifNonDecidable (B-K6 / D-6)', () => {
+  it('le valideur de l’étape 1 ne peut pas trancher l’étape 2 : motif lisible', () => {
+    expect(motifNonDecidable({ userId: 'rm', dejaComptes: ['rm'] })).toBe('valideur_deja_compte')
+    expect(motifNonDecidable({ userId: 'rssi', dejaComptes: ['rm'] })).toBeNull()
+  })
+})
+
+describe('valideurEligibleExiste : nombre de valideurs requis (B-K8)', () => {
+  const base = { secondeLigneActive: false, cibleType: 'PROCESSUS' as const, demandeurId: 'ana' }
+  it('quatre yeux exigé : il faut DEUX valideurs distincts (un seul ADMIN → impasse à l’étape 2)', () => {
+    const membres = [{ userId: 'ana', role: 'ANALYSTE' }, { userId: 'adm', role: 'ADMIN' }]
+    expect(valideurEligibleExiste({ ...base, membres })).toBe(true)
+    expect(valideurEligibleExiste({ ...base, membres, requis: 2 })).toBe(false)
+    expect(valideurEligibleExiste({ ...base, membres: [...membres, { userId: 'adm2', role: 'ADMIN' }], requis: 2 })).toBe(true)
+  })
+  it('second valideur manquant : motif distinct de « aucun valideur »', () => {
+    expect(blocageDemandeValidation({ couvert: true, valideurEligible: true, secondValideurManquant: true })).toBe('second_valideur_absent')
+    expect(blocageDemandeValidation({ couvert: true, valideurEligible: false, secondValideurManquant: true })).toBe('aucun_valideur')
   })
 })

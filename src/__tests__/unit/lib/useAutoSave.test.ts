@@ -88,3 +88,27 @@ describe('useAutoSave — reprise automatique après échec', () => {
     expect(result.current.status).toBe('error')
   })
 })
+
+// KO-1 (recette 2026-12-16) : à la fermeture de l'onglet, la sauvegarde est signalée « départ » (keepalive + brouillon).
+describe('useAutoSave — départ de la page', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  it('pagehide avec une saisie en attente → saveFn(data, { depart: true }) une seule fois', () => {
+    const saveFn = vi.fn().mockResolvedValue(undefined)
+    const { rerender } = renderHook(({ d }) => useAutoSave(d, saveFn, { delay: 1500 }), { initialProps: { d: 1 } })
+    rerender({ d: 2 })
+    act(() => { window.dispatchEvent(new Event('beforeunload')); window.dispatchEvent(new Event('pagehide')) })
+    expect(saveFn).toHaveBeenCalledTimes(1)
+    expect(saveFn).toHaveBeenCalledWith(2, { depart: true })
+  })
+
+  it('un échec de l\'envoi de départ ne produit pas de rejet non géré', async () => {
+    const saveFn = vi.fn().mockRejectedValue(new Error('aborted'))
+    const { rerender } = renderHook(({ d }) => useAutoSave(d, saveFn, { delay: 1500 }), { initialProps: { d: 1 } })
+    rerender({ d: 2 })
+    act(() => { window.dispatchEvent(new Event('pagehide')) })
+    await act(async () => { await Promise.resolve() })
+    expect(saveFn).toHaveBeenCalledTimes(1)
+  })
+})

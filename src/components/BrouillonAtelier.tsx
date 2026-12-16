@@ -3,18 +3,25 @@
 // dans le navigateur (lib/atelier-save) peut être renvoyée avec SA révision d'origine (un conflit est signalé,
 // jamais écrasé), téléchargée, ou ignorée. Après un conflit (#298), « Remplacer par ma saisie » (confirmé) écrase la
 // version enregistrée ; le fichier téléchargé porte l'analyse et l'atelier (réimport depuis la liste). i18n ×5.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from '@/lib/i18n/context'
-import { effacerBrouillon, fichierBrouillon, lireBrouillon, renvoyerBrouillon, type BrouillonAtelier as Brouillon } from '@/lib/atelier-save'
+import { brouillonDejaEnregistre, effacerBrouillon, fichierBrouillon, lireBrouillon, renvoyerBrouillon, type BrouillonAtelier as Brouillon } from '@/lib/atelier-save'
 
-export default function BrouillonAtelier({ analyseId, num }: { analyseId: string; num: number }) {
+/** `actuel` : données de l'atelier telles que chargées ; un brouillon écrit à la fermeture de l'onglet et identique
+ *  a été enregistré par l'envoi keepalive (KO-1, recette 2026-12-16) → effacé sans bandeau. */
+export default function BrouillonAtelier({ analyseId, num, actuel }: { analyseId: string; num: number; actuel?: unknown }) {
   const { t, locale } = useTranslation()
   const b = t.brouillonAtelier
   const [brouillon, setBrouillon] = useState<Brouillon | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [conflit, setConflit] = useState(false)
-  useEffect(() => { setBrouillon(lireBrouillon(analyseId, num)) }, [analyseId, num])
+  const chargees = useRef(actuel)
+  useEffect(() => {
+    const lu = lireBrouillon(analyseId, num)
+    if (lu && chargees.current !== undefined && brouillonDejaEnregistre(lu, chargees.current)) { effacerBrouillon(analyseId, num); setBrouillon(null); return }
+    setBrouillon(lu)
+  }, [analyseId, num])
   if (!brouillon) return null
 
   async function renvoyer(forcer = false) {

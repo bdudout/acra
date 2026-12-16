@@ -3,7 +3,8 @@ import { analysesCyberDuProjet, projetLieAccessible } from '@/lib/projet360-sour
 import VueAnalyseProjet from '@/components/VueAnalyseProjet'
 import AssocierProjet from '@/components/AssocierProjet'
 import { sousSecteursOf } from '@/lib/sous-secteurs'
-import { Lightbulb, ShieldCheck, Zap } from 'lucide-react'
+import { Lightbulb, Lock, ShieldCheck, Zap } from 'lucide-react'
+import { verrouStatut } from '@/lib/analyse-statut-transition'
 import { ATELIER_ICONS } from '@/lib/atelier-icons'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
@@ -294,7 +295,12 @@ export default async function AtelierPage({
   // Édition des ateliers : droit d'édition (F01) ET analyse non gelée (risques
   // résiduels acceptés). Une analyse gelée/validée est en LECTURE SEULE → pas
   // d'auto-sauvegarde (sinon PUT 403 → erreur d'exécution). cf. gel-analyse.
-  const workshopsEditable = editable && !analyseGelee((analyse as any).risquesResiduelsStatut, orgConfig.gelApresAcceptationActive)
+  // Recette 2026-12-16 (KO-3, KO-8) : analyse SOUMISE ou APPROUVÉE (sauf ADMIN d'instance) = même lecture seule que l'API,
+  // annoncée par un bandeau (au lieu de champs saisissables qui échouent en 403 à chaque sauvegarde).
+  const gelee = analyseGelee((analyse as any).risquesResiduelsStatut, orgConfig.gelApresAcceptationActive)
+  const motifStatut = verrouStatut(analyse.statut, userRole)
+  const workshopsEditable = editable && !gelee && !motifStatut
+  const motifLectureSeule = editable ? (motifStatut ?? (gelee ? 'ANALYSE_GELEE' as const : null)) : null
   const conseilsActive = orgConfig.conseilsAteliersActive
 
   // Qualification obligatoire (config org) : bloque l'ENTRÉE en atelier 1 tant que
@@ -402,6 +408,14 @@ export default async function AtelierPage({
             ))}
           </ol>
         )} */}
+
+        {/* Lecture seule imposée par le statut ou le gel (l'utilisateur a pourtant le droit d'édition) */}
+        {motifLectureSeule && (
+          <div role="status" className="mb-6 bg-blue-50 border border-blue-200 rounded-xl px-5 py-3 flex items-start gap-3 text-sm text-blue-900">
+            <Lock size={18} className="shrink-0 mt-0.5" aria-hidden="true" />
+            <span>{t.apiErrors[motifLectureSeule]}</span>
+          </div>
+        )}
 
         {/* Bandeau mode Flash */}
         {flashMode && (

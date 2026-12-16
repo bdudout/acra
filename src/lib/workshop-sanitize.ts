@@ -41,6 +41,29 @@ function json(v: unknown): unknown {
   return Array.isArray(v) || (v !== null && typeof v === 'object') ? v : undefined
 }
 
+/**
+ * Valeur d'énumération Prisma : une valeur inconnue ou absente retombe sur `def` (KO-9, recette 2026-12-16) —
+ * une saisie réimportée (#298) ou forgée ne fait plus échouer la sauvegarde en 500.
+ */
+function enumOu<T extends string>(v: unknown, valeurs: readonly T[], def: T): T {
+  return typeof v === 'string' && (valeurs as readonly string[]).includes(v) ? v as T : def
+}
+const CATEGORIES_SOURCE = ['CYBERCRIMINEL', 'ETAT_NATION', 'CONCURRENT', 'ACTIVISTE', 'EMPLOYE_MALVEILLANT', 'PRESTATAIRE', 'AMATEUR', 'TERRORISTE', 'AUTRE'] as const
+const TYPES_PARTIE_PRENANTE = ['FOURNISSEUR', 'CLIENT', 'PARTENAIRE', 'PRESTATAIRE', 'ORGANISME_REGULATION', 'AUTRE'] as const
+const TYPES_MESURE = ['PREVENTIVE', 'DETECTIVE', 'CORRECTIVE', 'DISSUASIVE', 'ORGANISATIONNELLE', 'TECHNIQUE'] as const
+const STATUTS_MESURE = ['A_FAIRE', 'EN_COURS', 'REALISE', 'REPORTE'] as const
+
+/** Type de mesure (enum TypeMesure) : types des référentiels ramenés (HUMAINE/PHYSIQUE → ORGANISATIONNELLE, TECHNOLOGIQUE → TECHNIQUE), sinon PREVENTIVE. */
+export function normaliserTypeMesure(type: unknown): (typeof TYPES_MESURE)[number] {
+  if (type === 'HUMAINE' || type === 'PHYSIQUE') return 'ORGANISATIONNELLE'
+  if (type === 'TECHNOLOGIQUE') return 'TECHNIQUE'
+  return enumOu(type, TYPES_MESURE, 'PREVENTIVE')
+}
+/** Statut de mesure (enum StatutMesure), A_FAIRE par défaut. */
+export function normaliserStatutMesure(statut: unknown): (typeof STATUTS_MESURE)[number] {
+  return enumOu(statut, STATUTS_MESURE, 'A_FAIRE')
+}
+
 /** Nombre max d'éléments par tableau JSON imbriqué (anti-DoS, audit R03/CWE-400). */
 const MAX_JSON_ITEMS = 500
 
@@ -91,7 +114,7 @@ export function cleanSourceRisque(s: Dict, analyseId: string) {
   return {
     analyseId,
     nom:             String(s.nom ?? '').slice(0, 255),
-    categorie:       s.categorie as never, // enum CategorieSource — validé par Prisma
+    categorie:       enumOu(s.categorie, CATEGORIES_SOURCE, 'AUTRE'), // enum CategorieSource
     description:     str(s.description, 5000),
     motivation:      str(s.motivation, 2000),
     ressources:      str(s.ressources, 2000),
@@ -121,7 +144,7 @@ export function cleanPartiePrenante(p: Dict, analyseId: string) {
     analyseId,
     nom:         String(p.nom ?? '').slice(0, 255),
     nomCourt:    nomCourt || null, // nom court radar (≤12) ; null ⇒ réf T1…
-    type:        p.type as never, // enum TypePartiePrenante — validé par Prisma
+    type:        enumOu(p.type, TYPES_PARTIE_PRENANTE, 'AUTRE'), // enum TypePartiePrenante
     description: str(p.description, 5000),
     dependance,
     penetration,

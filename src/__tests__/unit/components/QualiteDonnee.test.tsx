@@ -133,6 +133,11 @@ describe('QualiteDonnee — audit UX B1 (une seule pastille, menu « ⋯ », ét
     expect(actions()).toEqual(['Signaler une erreur'])
     expect(screen.getByRole('button', { name: MENU })).toHaveAccessibleDescription(/aucune autre personne de l’organisation n’est habilitée/)
   })
+  it('B-K8 : quatre yeux exigé mais un seul valideur : action masquée, motif « second valideur » accessible', () => {
+    render(<QualiteDonnee cibleType="PROCESSUS" cibleId="p1" statut="BROUILLON" contestee={false} peutDemander blocageDemande="second_valideur_absent" />)
+    expect(actions()).toEqual(['Signaler une erreur'])
+    expect(screen.getByRole('button', { name: MENU })).toHaveAccessibleDescription(/une seule personne/)
+  })
   it('demande en attente côté serveur : « En validation », pas de nouvelle demande', () => {
     render(<QualiteDonnee cibleType="RISK_ITEM" cibleId="k1" statut="BROUILLON" contestee={false} peutDemander enValidation blocageDemande={null} />)
     expect(screen.getByText('En validation')).toBeInTheDocument()

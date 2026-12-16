@@ -21,6 +21,11 @@ const h = vi.hoisted(() => {
   const incident = { id: 'i1', organizationId: 'orgA', statutQualite: 'BROUILLON', qualiteValideurIds: [], contestee: false, intitule: 'Panne messagerie', declarantId: 'u2', doraClasseMajeurLe: null }
   const incidentEtranger = { ...incident, id: 'iX', organizationId: 'orgB' }
   const risqueA = { id: 'r1', statutQualite: 'BROUILLON', qualiteValideurIds: [], gravite: 2, vraisemblance: 2, reporteRegulateur: false }
+  const MEMBRES = [
+    { userId: 'u1', role: 'ANALYSTE', scope: 'NODE', organization: { path: '/orgA/' } },
+    { userId: 'rm', role: 'RISK_MANAGER', scope: 'NODE', organization: { path: '/orgA/' } },
+    { userId: 'rssi', role: 'RSSI', scope: 'NODE', organization: { path: '/orgA/' } },
+  ]
   const analyse = { id: 'a1', organizationId: 'orgA', userId: 'u1', statut: 'SOUMIS', nom: 'Analyse SI', deletedAt: null, accesUtilisateurs: [], risques: [risqueA] }
   const analyses = [analyse,
     { ...analyse, id: 'a2', userId: 'u2', statut: 'EN_COURS' }, // même org, autre propriétaire, sans partage, non publiée
@@ -47,11 +52,15 @@ const h = vi.hoisted(() => {
     },
     demandeValidation: {
       findFirst: vi.fn(async () => null),
+      findMany: vi.fn(async () => []),
       createManyAndReturn: vi.fn(async () => [{ id: 'd1', libelle: 'Panne messagerie' }]),
     },
+    // Recette 2026-12-16 B-K7 : membres de l'organisation de la cible (refus serveur « aucun valideur »).
+    organization: { findUnique: vi.fn(async () => ({ path: '/orgA/' })) },
+    orgMembership: { findMany: vi.fn(async () => MEMBRES) },
   }
   prisma.$transaction = vi.fn(async (fn: (tx: unknown) => unknown) => fn(prisma))
-  const cfg: Record<string, boolean> = {}
+  const cfg: Record<string, unknown> = {}
   return { session, ACCESSIBLES, prisma, cfg, roles: { orgA: 'ANALYSTE' } as Record<string, string | null> }
 })
 
@@ -87,7 +96,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   h.session.user.role = 'ANALYSTE'
   h.roles.orgA = 'ANALYSTE'
-  Object.assign(h.cfg, { incidentsActive: true, registreRisquesActive: true, reglementaireActive: true })
+  Object.assign(h.cfg, { incidentsActive: true, registreRisquesActive: true, reglementaireActive: true, quatreYeuxNiveau: 'ACTIF', quatreYeuxActions: [], secondeLigneActive: false })
 })
 
 describe('POST /api/qualite/validations', () => {
@@ -152,6 +161,24 @@ describe('POST /api/qualite/validations', () => {
     const res = await post(demanderValidation, { cibleType: 'RISQUE', cibleId: 'r1' })
     expect(res.status).toBe(400)
     expect(await res.json()).toEqual({ error: 'risque_analyse_valide_au_global' })
+  })
+  it('B-K7 : quatre yeux ne couvrant pas l’objet → 409 quatre_yeux_inactif, aucune demande', async () => {
+    h.cfg.quatreYeuxNiveau = 'DESACTIVE'
+    const res = await post(demanderValidation, { cibleType: 'INCIDENT', cibleId: 'i1' })
+    expect(res.status).toBe(409)
+    expect(await res.json()).toEqual({ error: 'quatre_yeux_inactif' })
+    expect(db.demandeValidation.createManyAndReturn).not.toHaveBeenCalled()
+  })
+  it('B-K7 : aucun valideur éligible (demandeur et auteur exclus) → 409 aucun_valideur, aucune demande', async () => {
+    // Incident déclaré par u2 ; seul u1 (demandeur) et u2 (auteur) sont habilités.
+    db.orgMembership.findMany.mockResolvedValueOnce([
+      { userId: 'u1', role: 'ANALYSTE', scope: 'NODE', organization: { path: '/orgA/' } },
+      { userId: 'u2', role: 'ANALYSTE', scope: 'NODE', organization: { path: '/orgA/' } },
+    ])
+    const res = await post(demanderValidation, { cibleType: 'INCIDENT', cibleId: 'i1' })
+    expect(res.status).toBe(409)
+    expect(await res.json()).toEqual({ error: 'aucun_valideur' })
+    expect(db.demandeValidation.createManyAndReturn).not.toHaveBeenCalled()
   })
   it('type de cible inconnu → 400 cible_type_invalide', async () => {
     const res = await post(demanderValidation, { cibleType: 'USER', cibleId: 'x' })

@@ -8,9 +8,12 @@ const h = vi.hoisted(() => ({
     orgMembership: { findMany: vi.fn() },
     demandeValidation: { findMany: vi.fn() },
     user: { findMany: vi.fn(async () => [] as { id: string }[]) },
+    processus: { findMany: vi.fn(async () => [] as unknown[]) },
+    risque: { findMany: vi.fn(async () => [] as unknown[]) },
   },
 }))
 vi.mock('@/lib/prisma', () => ({ prisma: h.prisma }))
+vi.mock('@/lib/configuration-server', () => ({ getEffectiveScaleConfig: vi.fn(async () => null) }))
 
 import { qualiteListe } from '@/lib/qualite-liste.server'
 
@@ -49,6 +52,26 @@ describe('qualiteListe', () => {
     const m = await qualiteListe({ orgId: 'o', cfg: ACTIF, cibleType: 'ANALYSE', userId: 'rssi', items: [{ id: 'a1' }, { id: 'a2', auteurId: 'rm' }] })
     expect(m.get('a1')?.blocageDemande).toBeNull()
     expect(m.get('a2')?.blocageDemande).toBe('aucun_valideur')
+  })
+  it('B-K8 : un SUPER_ADMIN d’instance non membre ne compte pas comme valideur (ADMIN seul demandeur → aucun valideur)', async () => {
+    h.prisma.orgMembership.findMany.mockResolvedValue([{ userId: 'adm', role: 'ADMIN', scope: 'NODE', organization: { path: '/g/f/' } }])
+    h.prisma.user.findMany.mockResolvedValue([{ id: 'sa' }])
+    const m = await qualiteListe({ orgId: 'o', cfg: ACTIF, cibleType: 'PROCESSUS', userId: 'adm', items: [{ id: 'p1' }] })
+    expect(m.get('p1')?.blocageDemande).toBe('aucun_valideur')
+  })
+  it('B-K8 : processus critique (quatre yeux exigé) et un seul ADMIN → second_valideur_absent ; processus non critique → demande possible', async () => {
+    h.prisma.orgMembership.findMany.mockResolvedValue([
+      { userId: 'ana', role: 'ANALYSTE', scope: 'NODE', organization: { path: '/g/f/' } },
+      { userId: 'adm', role: 'ADMIN', scope: 'NODE', organization: { path: '/g/f/' } },
+    ])
+    h.prisma.processus.findMany.mockResolvedValue([
+      { id: 'p1', statutQualite: 'BROUILLON', qualiteValideurIds: [], criticiteDora: 'CRITIQUE' },
+      { id: 'p2', statutQualite: 'BROUILLON', qualiteValideurIds: [], criticiteDora: null },
+    ])
+    const m = await qualiteListe({ orgId: 'o', cfg: ACTIF, cibleType: 'PROCESSUS', userId: 'ana', items: [{ id: 'p1' }, { id: 'p2' }] })
+    expect(m.get('p1')?.blocageDemande).toBe('second_valideur_absent')
+    expect(m.get('p2')?.blocageDemande).toBeNull()
+    expect(h.prisma.processus.findMany).toHaveBeenCalledTimes(1)
   })
   it('liste vide : aucune requête', async () => {
     const m = await qualiteListe({ orgId: 'o', cfg: ACTIF, cibleType: 'INCIDENT', userId: 'u', items: [] })

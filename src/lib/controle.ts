@@ -5,6 +5,8 @@
 // le taux de conformité observé alimente l'efficacité du contrôle, qui suggère
 // une vraisemblance résiduelle (boucle RCSA). Logique PURE et testée.
 
+import type { AccesResultats } from '@/lib/acces-resultats'
+
 export const CONTROLE_NIVEAUX = ['N1', 'N2'] as const
 /** Niveau d'un contrôle permanent : N1 (1ʳᵉ ligne) ou N2 (2ᵉ ligne). */
 export type ControleNiveau = (typeof CONTROLE_NIVEAUX)[number]
@@ -387,4 +389,19 @@ export function resumeEfficaciteProvisoire(eff: { evaluees: number; anomalies: n
 /** Intitulé du plan d'action généré automatiquement sur anomalie. */
 export function libelleActionAnomalie(intituleControle: string): string {
   return `Traiter l'anomalie : ${intituleControle}`
+}
+
+// ─── Visibilité d'un contrôle (liste ET exécution) ───────────────────────────
+// Recette 2026-12-16 (rejeu droits, obs. 1) : une seule règle pour GET /api/controles et POST …/executions — la lecture
+// globale du dispositif voit tout ; la 1re ligne et la lecture seule ne voient que les contrôles dont elles sont
+// responsables (`acces.concerne(responsable)`).
+
+/** Le contrôle est-il visible (donc exécutable, si le rôle le permet) pour cet accès ? */
+export function controleVisible(controle: { responsable: string | null }, acces: AccesResultats): boolean {
+  return acces.tout || acces.concerne(controle.responsable)
+}
+
+/** Filtre une liste de contrôles selon `controleVisible`. */
+export function filtrerControlesVisibles<T extends { responsable: string | null }>(liste: T[], acces: AccesResultats): T[] {
+  return acces.tout ? liste : liste.filter(c => controleVisible(c, acces))
 }

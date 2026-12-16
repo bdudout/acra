@@ -6,7 +6,7 @@ import { prisma } from '@/lib/prisma'
 import { canViewAnalyse, canEditAnalyse, canApproveAnalyse, isAdminRole } from '@/lib/permissions'
 import { withAccess } from '@/lib/with-access.server'
 import { getOrgConfig, optionsStructure } from '@/lib/org-config.server'
-import { transitionStatutPatch, type AuditTransition } from '@/lib/analyse-statut-transition'
+import { transitionStatutPatch, patchBloqueParStatut, type AuditTransition } from '@/lib/analyse-statut-transition'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { sanitizeQualification } from '@/lib/qualification'
 import { resolveSousSecteursUpdate } from '@/lib/sous-secteurs'
@@ -58,7 +58,12 @@ export const PATCH = withAccess({ org: { analyse: 'id', write: true }, rateLimit
   const existing = await prisma.analyse.findFirst({ where: { id: acces.id } })
   if (!existing || existing.deletedAt) return NextResponse.json({ error: 'Analyse introuvable' }, { status: 404 })
 
-  const body = await req.json()
+  const body = await req.json().catch(() => null)
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return NextResponse.json({ error: 'invalid_body' }, { status: 400 })
+  // Recette 2026-12-16 (KO-3, KO-8) : une analyse SOUMISE (ou APPROUVÉE, sauf ADMIN d'instance) a son contenu figé —
+  // nom et métadonnées refusés ; seul le statut (retrait, annulation, archivage : tableau de transitions) passe.
+  const fige = patchBloqueParStatut(existing.statut, user.role, body as Record<string, unknown>)
+  if (fige) return NextResponse.json({ error: fige }, { status: 403 })
   const allowed = ['nom', 'description', 'organisation', 'secteur', 'sousSecteur', 'atelierCourant', 'dateEcheance', 'referentielMesures', 'isSocle']
   const data: Record<string, unknown> = {}
   for (const key of allowed) {

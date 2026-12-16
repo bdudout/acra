@@ -9,7 +9,15 @@
 // après un vrai conflit, le bandeau peut REMPLACER la version enregistrée (confirmé) ; le fichier téléchargé
 // porte l'analyse et l'atelier et se réimporte depuis la liste des analyses.
 
-export interface BrouillonAtelier { data: unknown; revision: number; date: string }
+// KO-1 (recette 2026-12-16) : au départ de la page (pagehide / beforeunload), le brouillon est écrit de façon SYNCHRONE
+// AVANT l'envoi, qui part hors file d'attente avec `keepalive` (le navigateur le termine après la fermeture de l'onglet).
+// Au retour, un brouillon « départ » identique aux données chargées signifie que l'envoi a abouti : il est effacé sans bandeau.
+/** `depart` : brouillon écrit à la fermeture de la page, dont l'envoi (keepalive) a pu aboutir. */
+export interface BrouillonAtelier { data: unknown; revision: number; date: string; depart?: boolean }
+/** Corps maximal d'un envoi keepalive (limite navigateur : 64 Kio pour l'ensemble des requêtes keepalive en vol). */
+export const LIMITE_KEEPALIVE_OCTETS = 60_000
+/** `depart` : la page se ferme (envoi keepalive, brouillon écrit avant l'envoi). */
+export interface OptionsEnregistrement { depart?: boolean }
 /** Erreur d'enregistrement : `reessayable` = une nouvelle tentative peut réussir (réseau, serveur). */
 export type ErreurEnregistrement = Error & { reessayable: boolean }
 
@@ -26,10 +34,20 @@ export function lireBrouillon(analyseId: string, num: number): BrouillonAtelier 
 }
 /** Garde une saisie (telle quelle) comme brouillon de l'atelier — utilisé pour réimporter un fichier téléchargé. */
 export function garderBrouillon(analyseId: string, num: number, b: BrouillonAtelier): void {
-  try { localStorage.setItem(cle(analyseId, num), JSON.stringify({ data: b.data, revision: b.revision, date: b.date })) } catch { /* stockage plein ou interdit */ }
+  try { localStorage.setItem(cle(analyseId, num), JSON.stringify({ data: b.data, revision: b.revision, date: b.date, ...(b.depart ? { depart: true } : {}) })) } catch { /* stockage plein ou interdit */ }
 }
 function ecrireBrouillon(analyseId: string, num: number, data: unknown, revision: number): void {
   garderBrouillon(analyseId, num, { data, revision, date: new Date().toISOString() })
+}
+/** Sérialisation à clés triées : deux saisies égales donnent la même chaîne, quel que soit l'ordre des clés. */
+function stable(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(stable).join(',')}]`
+  if (v && typeof v === 'object') return `{${Object.keys(v as object).sort().map(k => `${JSON.stringify(k)}:${stable((v as Record<string, unknown>)[k])}`).join(',')}}`
+  return JSON.stringify(v) ?? 'null'
+}
+/** Brouillon écrit au départ de la page et identique aux données chargées : son envoi keepalive a abouti. */
+export function brouillonDejaEnregistre(b: BrouillonAtelier, actuel: unknown): boolean {
+  return b.depart === true && stable(b.data) === stable(actuel)
 }
 export function effacerBrouillon(analyseId: string, num: number): void {
   try { localStorage.removeItem(cle(analyseId, num)) } catch { /* stockage interdit */ }
@@ -47,12 +65,13 @@ function enSerie<T>(k: string, tache: () => Promise<T>): Promise<T> {
 }
 
 /** `revision` null = remplacement (sans If-Match) : la version enregistrée est écrasée. */
-async function envoyer(analyseId: string, num: number, data: unknown, revision: number | null): Promise<'ok' | 'conflit' | 'echec' | number> {
+async function envoyer(analyseId: string, num: number, data: unknown, revision: number | null, keepalive = false): Promise<'ok' | 'conflit' | 'echec' | number> {
   try {
     const res = await fetch(`/api/analyses/${analyseId}/workshop/${num}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json', ...(revision !== null ? { 'If-Match': String(revision) } : {}) },
       body: JSON.stringify(data),
+      ...(keepalive ? { keepalive: true } : {}),
     })
     if (res.status === 409) return 'conflit'
     if (!res.ok) return 'echec'
@@ -68,8 +87,10 @@ export async function enregistrerAtelier(
   data: unknown,
   revision: { current: number },
   messages: { conflit: string; echec: string },
+  options: OptionsEnregistrement = {},
 ): Promise<void> {
   const k = cle(analyseId, num)
+  if (options.depart) return enregistrerAuDepart(analyseId, num, data, revision, messages)
   return enSerie(k, async () => {
     // Révision lue APRÈS l'envoi précédent ; un écran rechargé entre-temps repart de la révision produite ici.
     let base = Math.max(revision.current, revisionsConnues.get(k) ?? -1)
@@ -82,6 +103,26 @@ export async function enregistrerAtelier(
     if (typeof r === 'number') revisionsConnues.set(k, r)
     effacerBrouillon(analyseId, num)
   })
+}
+
+/**
+ * Départ de la page : tout ce qui précède le premier `await` s'exécute dans le gestionnaire pagehide — brouillon écrit,
+ * puis envoi lancé HORS file d'attente (la page n'attendra pas l'envoi précédent), en keepalive sous la limite de 64 Kio.
+ * Au-delà, l'envoi part sans keepalive (il peut être coupé) : le brouillon reste et le bandeau le proposera au retour.
+ */
+async function enregistrerAuDepart(analyseId: string, num: number, data: unknown, revision: { current: number }, messages: { conflit: string; echec: string }): Promise<void> {
+  const k = cle(analyseId, num)
+  const base = Math.max(revision.current, revisionsConnues.get(k) ?? -1)
+  garderBrouillon(analyseId, num, { data, revision: base, date: new Date().toISOString(), depart: true })
+  let taille = Infinity
+  try { taille = new TextEncoder().encode(JSON.stringify(data)).length } catch { /* non sérialisable : pas de keepalive */ }
+  const r = await envoyer(analyseId, num, data, base, taille <= LIMITE_KEEPALIVE_OCTETS)
+  // La page est restée ouverte (navigation annulée, démontage) : même issue qu'un envoi normal.
+  if (r === 'conflit') { ecrireBrouillon(analyseId, num, data, base); throw erreur(messages.conflit, false) }
+  if (r === 'echec') { ecrireBrouillon(analyseId, num, data, base); throw erreur(messages.echec, true) }
+  revision.current = typeof r === 'number' ? r : base
+  if (typeof r === 'number') revisionsConnues.set(k, r)
+  effacerBrouillon(analyseId, num)
 }
 
 /**

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { useTranslation } from '@/lib/i18n/context'
 import { CYCLES_REVISION, type CycleRevision } from '@/lib/version-analyse'
 import { formatDate } from '@/lib/format'
@@ -25,6 +26,7 @@ export default function RevisionPanel({ analyseId, initialVersion, canRevise }: 
   canRevise: boolean
 }) {
   const { t, locale } = useTranslation()
+  const router = useRouter()
   const tr = t.revisions
   const [version, setVersion] = useState(initialVersion)
   const [revisions, setRevisions] = useState<Revision[]>([])
@@ -59,6 +61,8 @@ export default function RevisionPanel({ analyseId, initialVersion, canRevise }: 
         setRevisions(prev => [d.revision, ...prev])
         setOpen(false)
         setNote(''); setAteliers([]); setCycle('OPERATIONNEL')
+        // KO-7 (recette 2026-12-16) : une nouvelle version d'une analyse approuvée ou gelée la rouvre → fiche rechargée.
+        router.refresh()
       }
     } finally {
       setSaving(false)

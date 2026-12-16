@@ -11,7 +11,7 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useTranslation } from '@/lib/i18n/context'
 import { apiErrorMessage } from '@/lib/api-error'
-import { formatDate } from '@/lib/format'
+import { useFormatDate } from '@/lib/useFormatDate'
 import { peutSoumettreDepuis } from '@/lib/analyse-statut-transition'
 import {
   ROLE_LABELS, ROLE_COLORS, PERMISSION_LABELS, PERMISSION_DESCRIPTIONS,
@@ -54,6 +54,8 @@ export default function AccessPanel({
   onStatutChange,
 }: Props) {
   const { t, locale } = useTranslation()
+  // KO-13 : même date au rendu serveur et à l'hydratation (fuseau), puis fuseau du navigateur.
+  const formatDate = useFormatDate(locale)
   const router = useRouter()
   const [statut, setStatut] = useState(statutInit)
   const [commentaireApprobation, setCommentaireApprobation] = useState(commentaireInit ?? null)
@@ -178,7 +180,7 @@ export default function AccessPanel({
           </span>
           {approuveLe && (
             <span className="text-xs text-gray-500">
-              {formatDate(approuveLe, locale)}
+              {formatDate(approuveLe)}
             </span>
           )}
         </div>
@@ -202,7 +204,7 @@ export default function AccessPanel({
                 return (
                   <li key={role} className={a ? 'text-green-700' : 'text-amber-700'}>
                     {a
-                      ? t.projet360.approvedBy.replace('{role}', (t.projet360.roles as Record<string, string>)[a.role] ?? a.role).replace('{date}', formatDate(a.le, locale))
+                      ? t.projet360.approvedBy.replace('{role}', (t.projet360.roles as Record<string, string>)[a.role] ?? a.role).replace('{date}', formatDate(a.le))
                       : t.projet360.awaiting.replace('{role}', roleLabel)}
                     {a?.commentaire && <span className="text-gray-600"> — {a.commentaire}</span>}
                   </li>

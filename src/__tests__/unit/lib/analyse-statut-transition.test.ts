@@ -52,10 +52,23 @@ describe('transitionStatutPatch — divers', () => {
     expect(transitionStatutPatch('EN_COURS', 'EN_COURS', editeur)).toEqual({ ok: true, changement: false, annuleApprobation: false, audit: null })
     expect(transitionStatutPatch('APPROUVE', 'APPROUVE', editeur)).toMatchObject({ ok: true, changement: false })
   })
-  it('archivage permis depuis tout statut, journalisé', () => {
-    for (const de of ['EN_COURS', 'SOUMIS', 'APPROUVE', 'REJETE', 'TERMINE']) {
+  it('archivage d\'une analyse non approuvée : permis à l\'éditeur, journalisé', () => {
+    for (const de of ['EN_COURS', 'SOUMIS', 'REJETE', 'TERMINE']) {
       expect(transitionStatutPatch(de, 'ARCHIVE', editeur)).toMatchObject({ ok: true, changement: true, annuleApprobation: false, audit: 'ANALYSE_STATUS_CHANGED' })
     }
+  })
+  it('N-1 : archiver une analyse approuvée (APPROUVE, ou TERMINE approuvée) est réservé à qui peut approuver (403)', () => {
+    expect(transitionStatutPatch('APPROUVE', 'ARCHIVE', { peutApprouver: false, approuvee: true })).toMatchObject({ ok: false, status: 403, code: 'statut_approuvee_reserve' })
+    expect(transitionStatutPatch('APPROUVE', 'ARCHIVE', editeur)).toMatchObject({ ok: false, status: 403 })
+    expect(transitionStatutPatch('TERMINE', 'ARCHIVE', { peutApprouver: false, approuvee: true })).toMatchObject({ ok: false, status: 403, code: 'statut_approuvee_reserve' })
+  })
+  it('N-1 : l\'approbateur (ou l\'ADMIN, couvert par canApproveAnalyse) archive une analyse approuvée, journalisé', () => {
+    expect(transitionStatutPatch('APPROUVE', 'ARCHIVE', { peutApprouver: true, approuvee: true })).toEqual({ ok: true, changement: true, annuleApprobation: false, audit: 'ANALYSE_STATUS_CHANGED' })
+    expect(transitionStatutPatch('TERMINE', 'ARCHIVE', { peutApprouver: true, approuvee: true })).toMatchObject({ ok: true, changement: true })
+  })
+  it('N-1 : désarchiver une analyse approuvée (ARCHIVE → TERMINE) reste interdit, ARCHIVE → EN_COURS réservé', () => {
+    expect(transitionStatutPatch('ARCHIVE', 'TERMINE', { peutApprouver: true, approuvee: true })).toMatchObject({ ok: false, status: 400 })
+    expect(transitionStatutPatch('ARCHIVE', 'EN_COURS', { peutApprouver: false, approuvee: true })).toMatchObject({ ok: false, status: 403 })
   })
   it('les statuts du circuit d\'approbation ne passent jamais par le PATCH', () => {
     for (const vers of ['SOUMIS', 'APPROUVE', 'REJETE', 'BIDON']) {
@@ -78,5 +91,75 @@ describe('peutSoumettreDepuis', () => {
     expect(peutSoumettreDepuis('SOUMIS', null)).toBe(false)
     expect(peutSoumettreDepuis('APPROUVE', new Date())).toBe(false)
     expect(peutSoumettreDepuis('ARCHIVE', null)).toBe(false)
+  })
+})
+
+// ─── Recette 2026-12-16 : KO-3 (SOUMIS modifiable), KO-7 (nouvelle version), KO-8 (APPROUVE en lecture seule) ─────
+import { verrouStatut, patchBloqueParStatut, reouvertureNouvelleVersion, nouvelleVersionPermise } from '@/lib/analyse-statut-transition'
+
+describe('verrouStatut (contenu figé par le statut)', () => {
+  it('SOUMIS : figé pour tous (le retrait de la soumission rouvre l\'analyse)', () => {
+    expect(verrouStatut('SOUMIS', 'ANALYSTE')).toBe('ANALYSE_SOUMISE')
+    expect(verrouStatut('SOUMIS', 'ADMIN')).toBe('ANALYSE_SOUMISE')
+  })
+  it('APPROUVE : figé sauf pour l\'ADMIN d\'instance (règle existante)', () => {
+    expect(verrouStatut('APPROUVE', 'ANALYSTE')).toBe('ANALYSE_APPROUVEE')
+    expect(verrouStatut('APPROUVE', 'RSSI')).toBe('ANALYSE_APPROUVEE')
+    expect(verrouStatut('APPROUVE', 'ADMIN')).toBeNull()
+  })
+  it('EN_COURS, REJETE, TERMINE : modifiables', () => {
+    for (const s of ['EN_COURS', 'REJETE', 'TERMINE']) expect(verrouStatut(s, 'ANALYSTE')).toBeNull()
+  })
+})
+
+describe('patchBloqueParStatut', () => {
+  it('SOUMIS ou APPROUVE : le nom et les métadonnées sont refusés', () => {
+    expect(patchBloqueParStatut('SOUMIS', 'ANALYSTE', { nom: 'x' })).toBe('ANALYSE_SOUMISE')
+    expect(patchBloqueParStatut('APPROUVE', 'ANALYSTE', { nom: 'x' })).toBe('ANALYSE_APPROUVEE')
+    expect(patchBloqueParStatut('APPROUVE', 'ANALYSTE', { statut: 'EN_COURS', description: 'x' })).toBe('ANALYSE_APPROUVEE')
+  })
+  it('le changement de statut seul (retrait, annulation, archivage) passe : il relève du tableau de transitions', () => {
+    expect(patchBloqueParStatut('SOUMIS', 'ANALYSTE', { statut: 'EN_COURS' })).toBeNull()
+    expect(patchBloqueParStatut('APPROUVE', 'RSSI', { statut: 'TERMINE' })).toBeNull()
+  })
+  it('analyse modifiable : rien n\'est bloqué', () => {
+    expect(patchBloqueParStatut('EN_COURS', 'ANALYSTE', { nom: 'x' })).toBeNull()
+  })
+})
+
+describe('reouvertureNouvelleVersion', () => {
+  it('analyse approuvée (APPROUVE, ou TERMINE / ARCHIVE approuvée) : la nouvelle version repasse EN_COURS, approbation remise à zéro', () => {
+    for (const s of ['APPROUVE', 'TERMINE', 'ARCHIVE']) {
+      expect(reouvertureNouvelleVersion(s, '2026-12-16')).toEqual({ statut: 'EN_COURS', approbateurId: null, approuveLe: null, commentaireApprobation: null, approbations: [] })
+    }
+  })
+  it('analyse non approuvée ou en circuit (SOUMIS) : statut inchangé', () => {
+    expect(reouvertureNouvelleVersion('EN_COURS', null)).toBeNull()
+    expect(reouvertureNouvelleVersion('REJETE', null)).toBeNull()
+    expect(reouvertureNouvelleVersion('TERMINE', null)).toBeNull()
+    expect(reouvertureNouvelleVersion('SOUMIS', null)).toBeNull()
+  })
+})
+
+describe('nouvelleVersionPermise (recette 2026-12-16, suite N-1)', () => {
+  const ctx = (o: Partial<{ editable: boolean; peutApprouver: boolean }>) => ({ editable: true, peutApprouver: false, ...o })
+  it('analyse approuvée (APPROUVE, TERMINE / ARCHIVE approuvée) : réservée à qui peut approuver', () => {
+    for (const s of ['APPROUVE', 'TERMINE', 'ARCHIVE']) {
+      expect(nouvelleVersionPermise(s, '2026-12-16', ctx({}))).toBe(false)
+      expect(nouvelleVersionPermise(s, '2026-12-16', ctx({ peutApprouver: true }))).toBe(true)
+    }
+  })
+  it('l\'approbateur sans droit d\'édition (RSSI en lecture globale) peut rouvrir une analyse approuvée', () => {
+    expect(nouvelleVersionPermise('APPROUVE', new Date(), ctx({ editable: false, peutApprouver: true }))).toBe(true)
+  })
+  it('analyse non approuvée (EN_COURS, REJETE, TERMINE sans approbation, ex. seulement gelée) : ouverte aux éditeurs', () => {
+    for (const s of ['EN_COURS', 'REJETE', 'TERMINE']) {
+      expect(nouvelleVersionPermise(s, null, ctx({}))).toBe(true)
+      expect(nouvelleVersionPermise(s, null, ctx({ editable: false }))).toBe(false)
+    }
+  })
+  it('analyse soumise : non approuvée, la règle d\'édition s\'applique (l\'écran masque le bouton pendant la soumission)', () => {
+    expect(nouvelleVersionPermise('SOUMIS', null, ctx({}))).toBe(true)
+    expect(nouvelleVersionPermise('SOUMIS', null, ctx({ editable: false, peutApprouver: true }))).toBe(false)
   })
 })

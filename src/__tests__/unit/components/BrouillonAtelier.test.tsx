@@ -58,3 +58,20 @@ describe('BrouillonAtelier', () => {
     expect(f).toHaveBeenCalledTimes(1)
   })
 })
+
+// KO-1 (recette 2026-12-16) : retour sur l'onglet après une fermeture pendant la saisie.
+describe('BrouillonAtelier — brouillon écrit au départ de la page', () => {
+  const garderDepart = () => localStorage.setItem('acra:brouillon-atelier:an1:1', JSON.stringify({ data: { perimetre: 'P' }, revision: 4, date: '2026-12-16T10:00:00.000Z', depart: true }))
+  it('identique aux données chargées (envoi keepalive abouti) : effacé, pas de bandeau', async () => {
+    garderDepart()
+    const { container } = render(<BrouillonAtelier analyseId="an1" num={1} actuel={{ perimetre: 'P' }} />)
+    await waitFor(() => expect(localStorage.getItem('acra:brouillon-atelier:an1:1')).toBeNull())
+    expect(container.textContent).toBe('')
+  })
+  it('différent des données chargées (envoi coupé) : bandeau de reprise', () => {
+    garderDepart()
+    render(<BrouillonAtelier analyseId="an1" num={1} actuel={{ perimetre: '' }} />)
+    expect(screen.getByRole('alert')).toBeTruthy()
+    expect(localStorage.getItem('acra:brouillon-atelier:an1:1')).not.toBeNull()
+  })
+})

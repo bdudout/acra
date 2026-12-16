@@ -39,6 +39,7 @@ import ConfirmDialog from '@/components/ConfirmDialog'
 import BrouillonAtelier from '@/components/BrouillonAtelier'
 import AutoSaveBadge from '@/components/AutoSaveBadge'
 import { enregistrerAtelier } from '@/lib/atelier-save'
+import { nouveauRisqueA5 } from '@/lib/atelier5-nouveau-risque'
 import { useAutoSave } from '@/lib/useAutoSave'
 import { getNiveauRisqueLabel } from '@/lib/ebios-data'
 import { useEbiosData } from '@/lib/i18n/use-ebios-data'
@@ -232,7 +233,7 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
   const { status: autoStatus, lastSaved, error: autoError, saveNow } = useAutoSave(
     autoSaveData,
     // Verrou optimiste (T9) : un autre éditeur a enregistré cet atelier → 409, rien n'est écrasé.
-    (data) => enregistrerAtelier(analyseId, 5, data, revisionRef, { conflit: t.apiErrors.CONFLIT_EDITION, echec: t.brouillonAtelier.reprise }),
+    (data, depart) => enregistrerAtelier(analyseId, 5, data, revisionRef, { conflit: t.apiErrors.CONFLIT_EDITION, echec: t.brouillonAtelier.reprise }, depart),
     { delay: 1500, disabled: !editable }
   )
 
@@ -274,24 +275,13 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
   function addRisque(fromScenario?: any) {
     const id = uid()
     const defaultSO = fromScenario ?? scenariosOp[0]
-    setRisques(prev => [...prev, {
+    // KO-6 (recette 2026-12-16) : résiduel initial = brut tant qu'aucune mesure n'est posée.
+    setRisques(prev => [...prev, nouveauRisqueA5({
       id,
       nom: defaultSO ? `${t.workshop.a5.riskFromScenPrefix} ${defaultSO.nom}` : '',
-      description: '',
-      scenarioOpId: defaultSO?.id || '',
-      scenarioOpNom: defaultSO?.nom || '',
-      evenementRedouteRef: erRefForSO(defaultSO),
-      gravite: defaultSO?.gravite || 3,
-      vraisemblance: defaultSO?.vraisemblance || 2,
-      niveauRisque: (defaultSO?.gravite || 3) * (defaultSO?.vraisemblance || 2),
-      strategie: 'REDUIRE',
-      vulnerabilitesResiduelles: [],
-      facteursAggravants: [],
-      graviteResiduelle: 2,
-      vraisemblanceResiduelle: 1,
-      niveauResiduel: 2,
-      justificationResiduelle: '',
-    }])
+      so: defaultSO,
+      erRef: erRefForSO(defaultSO),
+    })])
     setExpandedId(id)
   }
 
@@ -423,7 +413,7 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
             <div className="flex items-center justify-between mb-1">
               {/* h3 commenté : titre déjà affiché en h1 par la page atelier */}
               {/* <h3 className="font-semibold text-green-900">{t.workshop.a5.title}</h3> */}
-              <AutoSaveBadge status={autoStatus} lastSaved={lastSaved} error={autoError} /><BrouillonAtelier analyseId={analyseId} num={5} />
+              <AutoSaveBadge status={autoStatus} lastSaved={lastSaved} error={autoError} /><BrouillonAtelier analyseId={analyseId} num={5} actuel={autoSaveData} />
             </div>
             <p className="text-sm text-green-800">{t.workshop.a5.desc}</p>
           </div>

@@ -137,7 +137,7 @@ export default function Atelier2({ analyseId, initialData, analyse, flashMode, e
   const { status: autoStatus, lastSaved, error: autoError, saveNow } = useAutoSave(
     autoSaveData,
     // Verrou optimiste (T9) : un autre éditeur a enregistré cet atelier → 409, rien n'est écrasé.
-    (data) => enregistrerAtelier(analyseId, 2, data, revisionRef, { conflit: t.apiErrors.CONFLIT_EDITION, echec: t.brouillonAtelier.reprise }),
+    (data, depart) => enregistrerAtelier(analyseId, 2, data, revisionRef, { conflit: t.apiErrors.CONFLIT_EDITION, echec: t.brouillonAtelier.reprise }, depart),
     { delay: 1500, disabled: !editable }
   )
 
@@ -272,7 +272,7 @@ export default function Atelier2({ analyseId, initialData, analyse, flashMode, e
             <div className="flex items-center justify-between mb-1">
               {/* h3 commenté : titre déjà affiché en h1 par la page atelier */}
               {/* <h3 className="font-semibold text-red-900">{t.workshop.a2.title}</h3> */}
-              <AutoSaveBadge status={autoStatus} lastSaved={lastSaved} error={autoError} /><BrouillonAtelier analyseId={analyseId} num={2} />
+              <AutoSaveBadge status={autoStatus} lastSaved={lastSaved} error={autoError} /><BrouillonAtelier analyseId={analyseId} num={2} actuel={autoSaveData} />
             </div>
             <p className="text-sm text-red-800">{t.workshop.a2.desc}</p>
           </div>

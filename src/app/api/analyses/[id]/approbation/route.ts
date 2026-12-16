@@ -96,7 +96,7 @@ export const POST = withAccess({ org: { analyse: 'id' }, rateLimit: { bucket: 'a
 
   if (action === 'APPROUVER') {
     if (!canApproveAnalyse(sessionUser, ownership, structure)) {
-      return NextResponse.json({ error: 'Seul un Risk Manager peut approuver l\'analyse' }, { status: 403 })
+      return NextResponse.json({ error: 'Seul un Risk Manager ou un RSSI disposant de ce droit peut approuver l\'analyse' }, { status: 403 })
     }
     // Four-eyes (config org, activé par défaut) : l'auteur ne peut pas approuver
     // sa propre analyse, même s'il en a le rôle/les droits (ex. ADMIN).
@@ -174,7 +174,7 @@ export const POST = withAccess({ org: { analyse: 'id' }, rateLimit: { bucket: 'a
 
   if (action === 'REJETER') {
     if (!canApproveAnalyse(sessionUser, ownership, structure)) {
-      return NextResponse.json({ error: 'Seul un Risk Manager peut rejeter l\'analyse' }, { status: 403 })
+      return NextResponse.json({ error: 'Seul un Risk Manager ou un RSSI disposant de ce droit peut rejeter l\'analyse' }, { status: 403 })
     }
     if (analyse.statut !== 'SOUMIS') {
       return NextResponse.json({ error: 'L\'analyse doit être soumise pour être rejetée' }, { status: 400 })

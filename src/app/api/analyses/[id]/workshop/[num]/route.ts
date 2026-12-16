@@ -12,7 +12,10 @@ import {
   cleanScenarioStrategique,
   cleanScenarioOperationnel,
   cleanCadrage,
+  normaliserTypeMesure,
+  normaliserStatutMesure,
 } from '@/lib/workshop-sanitize'
+import { verrouStatut } from '@/lib/analyse-statut-transition'
 import { normalizeCategorieMesure } from '@/lib/mesure-categorie'
 import { touchOrgActivity } from '@/lib/demo-server'
 import { atelierApresAvancement } from '@/lib/analyse-avancement'
@@ -45,7 +48,7 @@ import { patchQualiteSurEdition } from '@/lib/double-validation'
  * Requires:
  *  - Valid session (401 otherwise)
  *  - EDITION or APPROBATION permission on the analyse (403 otherwise)
- *  - Analyse must not be in APPROUVE status unless caller is ADMIN (403)
+ *  - Analyse must not be SOUMIS (403 ANALYSE_SOUMISE) nor APPROUVE unless caller is ADMIN (403 ANALYSE_APPROUVEE)
  */
 /**
  * Contrôles communs à la sauvegarde et à l'avancement. withAccess (write) : session (401), analyse dans le
@@ -54,12 +57,14 @@ import { patchQualiteSurEdition } from '@/lib/double-validation'
  */
 const access = { org: { analyse: 'id', write: true }, rateLimit: { bucket: 'analyse-workshop' } } as const
 
-/** Contrôle complémentaire : analyse approuvée non modifiable, sauf ADMIN (rôle d'INSTANCE, inchangé). */
+/**
+ * Contrôle complémentaire (lib/analyse-statut-transition, recette 2026-12-16 KO-3/KO-8) : analyse SOUMISE non modifiable
+ * (le contenu approuvé est celui qui a été soumis ; le retrait de la soumission la rouvre) ; approuvée non modifiable,
+ * sauf ADMIN (rôle d'INSTANCE, inchangé). Codes traduits côté interface (`t.apiErrors`).
+ */
 function controleStatut({ user, analyse, params }: AccessContext<typeof access.org, undefined>) {
-  // Bloquer les modifications si l'analyse est approuvée
-  if (analyse.statut === 'APPROUVE' && user.role !== 'ADMIN') {
-    return { ok: false as const, error: NextResponse.json({ error: 'L\'analyse est approuvée et ne peut plus être modifiée' }, { status: 403 }) }
-  }
+  const motif = verrouStatut(analyse.statut, user.role)
+  if (motif) return { ok: false as const, error: NextResponse.json({ error: motif }, { status: 403 }) }
   return { ok: true as const, analyseId: analyse.id, atelierNum: parseInt(params.num), analyse }
 }
 
@@ -68,7 +73,9 @@ export const PUT = withAccess(access, async (req, ctx) => {
   if (!c.ok) return c.error
   const { analyseId, atelierNum, analyse } = c
 
-  const body = await req.json()
+  // KO-9 : corps illisible → 400 (et non 500).
+  const body = await req.json().catch(() => null)
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return NextResponse.json({ error: 'invalid_body' }, { status: 400 })
 
   // Borne la cardinalité des tableaux persistés en masse (audit R03 / CWE-400) :
   // un createMany sur un tableau non borné = DoS mémoire/CPU. 2000 items/atelier
@@ -76,15 +83,6 @@ export const PUT = withAccess(access, async (req, ctx) => {
   const MAX_ENTITIES = 2000
   for (const k of ['sourcesRisque', 'partiesPrenantes', 'scenariosStrategiques', 'scenariosOperationnels', 'risques', 'mesures'] as const) {
     if (Array.isArray(body[k]) && body[k].length > MAX_ENTITIES) body[k] = body[k].slice(0, MAX_ENTITIES)
-  }
-
-  // Normalise les types de mesures provenant des référentiels (ControlType → TypeMesure).
-  // HUMAINE et PHYSIQUE → ORGANISATIONNELLE, TECHNOLOGIQUE → TECHNIQUE.
-  // Defense-in-depth : le frontend fait déjà ce mapping, mais on l'assure côté serveur.
-  function normalizeMesureType(type: string): string {
-    if (type === 'HUMAINE' || type === 'PHYSIQUE') return 'ORGANISATIONNELLE'
-    if (type === 'TECHNOLOGIQUE') return 'TECHNIQUE'
-    return type
   }
 
   // Verrou optimiste (T9) : la révision attendue (`If-Match`) est comparée et incrémentée atomiquement ;
@@ -231,9 +229,10 @@ export const PUT = withAccess(access, async (req, ctx) => {
                     analyseId,
                     nom:         String(m.nom        ?? '').slice(0, 255),
                     description: m.description != null ? String(m.description).slice(0, 2000) : undefined,
-                    type:        normalizeMesureType(m.type),
+                    // Types des référentiels ramenés à TypeMesure ; valeur inconnue → défaut (KO-9).
+                    type:        normaliserTypeMesure(m.type),
                     priorite:    Number(m.priorite)    || 2,
-                    statut:      String(m.statut       ?? 'A_FAIRE'),
+                    statut:      normaliserStatutMesure(m.statut),
                     responsable: m.responsable != null ? String(m.responsable).slice(0, 200) : undefined,
                     entite:      m.entite      != null ? String(m.entite).trim().slice(0, 100) : undefined,
                     echeance:    m.echeance             ? new Date(m.echeance) : undefined,
@@ -266,6 +265,8 @@ export const PUT = withAccess(access, async (req, ctx) => {
   } catch (err) {
     // Atelier 5 : un risque modifié ou validé entre la lecture et l'écriture (mise à jour conditionnée, G2d).
     if ((err as { code?: unknown } | null)?.code === 'P2025') return NextResponse.json({ error: 'conflit_concurrent' }, { status: 409 })
+    // KO-9 : une saisie que Prisma refuse (type, champ requis) est une erreur du client → 400 traduit, pas 500.
+    if ((err as { name?: unknown } | null)?.name === 'PrismaClientValidationError') return NextResponse.json({ error: 'invalid_body' }, { status: 400 })
     console.error(err)
     return NextResponse.json({ error: 'Erreur lors de la sauvegarde' }, { status: 500 })
   }

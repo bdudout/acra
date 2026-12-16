@@ -9,7 +9,11 @@ import { beforeEach, describe, it, expect, vi } from 'vitest'
 const m = vi.hoisted(() => ({ session: vi.fn(), role: vi.fn() }))
 vi.mock('next-auth', () => ({ getServerSession: m.session }))
 vi.mock('@/lib/auth', () => ({ authOptions: {} }))
-vi.mock('@/lib/prisma', () => ({ prisma: { analyse: { findFirst: vi.fn(), update: vi.fn(async () => ({ id: 'a' })) } } }))
+vi.mock('@/lib/prisma', () => ({ prisma: {
+  analyse: { findFirst: vi.fn(), update: vi.fn(async () => ({ id: 'a' })) },
+  revisionAnalyse: { create: vi.fn(async () => ({ id: 'r1' })) },
+  $transaction: vi.fn(async (ops: unknown[]) => Promise.all(ops)),
+} }))
 vi.mock('@/lib/org-context.server', () => ({
   analyseAccessWhere: vi.fn(async () => ({})),
   getEffectiveRoleForOrg: m.role,
@@ -22,12 +26,13 @@ vi.mock('@/lib/rate-limit', () => ({ rateLimit: vi.fn(async () => ({ allowed: tr
 vi.mock('@/lib/logger', () => ({ auditLog: vi.fn(async () => {}), getClientIp: vi.fn(() => '') }))
 
 import { PATCH } from '@/app/api/analyses/[id]/route'
+import { POST as REVISER } from '@/app/api/analyses/[id]/revisions/route'
 import { prisma } from '@/lib/prisma'
 import { auditLog } from '@/lib/logger'
 
 const APPROUVEE = {
   id: 'a', nom: 'RCA-02', userId: 'auteur', organizationId: 'org1', statut: 'APPROUVE', deletedAt: null,
-  approbateurId: 'rssi0', approuveLe: new Date('2026-12-15'),
+  approbateurId: 'rssi0', approuveLe: new Date('2026-12-15'), versionMajeure: 1, versionMineure: 0, risquesResiduelsStatut: null,
   accesUtilisateurs: [{ userId: 'lecteur', permission: 'EDITION' }, { userId: 'rssi1', permission: 'APPROBATION' }],
 }
 const patch = (body: unknown) => PATCH({ json: async () => body } as never, { params: Promise.resolve({ id: 'a' }) })
@@ -88,5 +93,72 @@ describe('PATCH statut — TERMINE (KO-2)', () => {
     as('auteur', 'ANALYSTE')
     expect((await patch({ nom: 'Nouveau' })).status).toBe(200)
     expect(auditLog).not.toHaveBeenCalled()
+  })
+})
+
+describe('PATCH statut — archivage d\'une analyse approuvée (N-1)', () => {
+  it('LECTEUR avec partage EDITION : APPROUVE → ARCHIVE refusé (403), rien écrit ni journalisé', async () => {
+    as('lecteur', 'LECTEUR')
+    const res = await patch({ statut: 'ARCHIVE' })
+    expect(res.status).toBe(403)
+    expect((await res.json()).error).toBe('statut_approuvee_reserve')
+    expect(prisma.analyse.update).not.toHaveBeenCalled()
+    expect(auditLog).not.toHaveBeenCalled()
+  })
+  it('LECTEUR avec partage EDITION : TERMINE (approuvée) → ARCHIVE refusé (403)', async () => {
+    vi.mocked(prisma.analyse.findFirst).mockResolvedValue({ ...APPROUVEE, statut: 'TERMINE' } as never)
+    as('lecteur', 'LECTEUR')
+    expect((await patch({ statut: 'ARCHIVE' })).status).toBe(403)
+    expect(prisma.analyse.update).not.toHaveBeenCalled()
+  })
+  it('propriétaire ANALYSTE : archivage d\'une analyse approuvée refusé (403)', async () => {
+    as('auteur', 'ANALYSTE')
+    expect((await patch({ statut: 'ARCHIVE' })).status).toBe(403)
+  })
+  it('RSSI (approbateur) et ADMIN : archivage permis et journalisé', async () => {
+    for (const [id, role] of [['rssi1', 'RSSI'], ['adm', 'ADMIN']]) {
+      vi.clearAllMocks()
+      vi.mocked(prisma.analyse.findFirst).mockResolvedValue(APPROUVEE as never)
+      as(id, role)
+      const res = await patch({ statut: 'ARCHIVE' })
+      expect(res.status).toBe(200)
+      expect(vi.mocked(prisma.analyse.update).mock.calls[0][0].data).toMatchObject({ statut: 'ARCHIVE' })
+      expect(auditLog).toHaveBeenCalledWith('ANALYSE_STATUS_CHANGED', expect.objectContaining({ userId: id, details: expect.objectContaining({ de: 'APPROUVE', vers: 'ARCHIVE' }) }))
+    }
+  })
+  it('analyse non approuvée : l\'éditeur archive toujours', async () => {
+    vi.mocked(prisma.analyse.findFirst).mockResolvedValue({ ...APPROUVEE, statut: 'EN_COURS', approbateurId: null, approuveLe: null } as never)
+    as('lecteur', 'LECTEUR')
+    expect((await patch({ statut: 'ARCHIVE' })).status).toBe(200)
+  })
+})
+
+describe('POST /revisions — nouvelle version d\'une analyse approuvée réservée aux approbateurs', () => {
+  const reviser = () => REVISER({ json: async () => ({ cycle: 'OPERATIONNEL' }) } as never, { params: Promise.resolve({ id: 'a' }) })
+  it('LECTEUR avec partage EDITION ou propriétaire ANALYSTE : 403, approbation conservée', async () => {
+    for (const [id, role] of [['lecteur', 'LECTEUR'], ['auteur', 'ANALYSTE']]) {
+      as(id, role)
+      const res = await reviser()
+      expect(res.status).toBe(403)
+      expect((await res.json()).error).toBe('statut_approuvee_reserve')
+    }
+    expect(prisma.analyse.update).not.toHaveBeenCalled()
+    expect(prisma.revisionAnalyse.create).not.toHaveBeenCalled()
+  })
+  it('RSSI (approbateur) : nouvelle version, statut EN_COURS, approbation effacée', async () => {
+    as('rssi1', 'RSSI')
+    const res = await reviser()
+    expect(res.status).toBe(200)
+    expect(vi.mocked(prisma.analyse.update).mock.calls[0][0].data).toMatchObject({ statut: 'EN_COURS', approbateurId: null, approuveLe: null })
+  })
+  it('analyse non approuvée : l\'éditeur (LECTEUR avec partage EDITION) ouvre une version comme avant', async () => {
+    vi.mocked(prisma.analyse.findFirst).mockResolvedValue({ ...APPROUVEE, statut: 'EN_COURS', approbateurId: null, approuveLe: null } as never)
+    as('lecteur', 'LECTEUR')
+    expect((await reviser()).status).toBe(200)
+  })
+  it('analyse non approuvée : un simple lecteur (partage LECTURE) reste refusé', async () => {
+    vi.mocked(prisma.analyse.findFirst).mockResolvedValue({ ...APPROUVEE, statut: 'EN_COURS', approuveLe: null, accesUtilisateurs: [{ userId: 'lect2', permission: 'LECTURE' }] } as never)
+    as('lect2', 'LECTEUR')
+    expect((await reviser()).status).toBe(403)
   })
 })

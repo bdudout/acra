@@ -23,6 +23,7 @@ import EcosystemRadar from '@/components/EcosystemRadar'
 import { getEffectiveScaleConfig } from '@/lib/configuration-server'
 import { getOrgConfig, optionsStructure } from '@/lib/org-config.server'
 import { analyseGelee } from '@/lib/gel-analyse'
+import { verrouStatut, nouvelleVersionPermise } from '@/lib/analyse-statut-transition'
 import AccessPanel from '@/components/AccessPanel'
 import PDFExportButton from '@/components/PDFExportButton'
 import PptxExportButton from '@/components/PptxExportButton'
@@ -173,7 +174,8 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
 
   // Verrouillage si analyse approuvée (sauf ADMIN) OU gelée (risques résiduels acceptés)
   const gelee = analyseGelee((analyse as any).risquesResiduelsStatut, orgConfig.gelApresAcceptationActive)
-  const locked = (analyse.statut === 'APPROUVE' && userRole !== 'ADMIN') || gelee
+  // Recette 2026-12-16 (KO-3, KO-8) : SOUMIS figé pour tous, APPROUVE sauf ADMIN d'instance — même règle que l'API.
+  const locked = verrouStatut(analyse.statut, userRole) !== null || gelee
   const isOwner = analyse.userId === userId
 
   // Projet 360 de rattachement (s'il reste accessible) : bascule de vue analyse ⇄ projet, et qualification complétée
@@ -245,7 +247,7 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
               </span>
               {locked && (
                 <span className="text-xs px-2 py-1 rounded-full bg-green-100 text-green-700">
-                  <Lock size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.analysis.readOnly}
+                  <Lock size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {analyse.statut === 'SOUMIS' ? t.analysis.readOnlySubmitted : t.analysis.readOnly}
                 </span>
               )}
               {(analyse as any).isSocle && (
@@ -273,7 +275,8 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
                 {analyse.statut === 'TERMINE' ? t.analysis.editBtn : `${t.analysis.resumePrefix} ${analyse.atelierCourant})`}
               </Link>
             )}
-            {!editable && (
+            {/* Lecture seule (droit absent, ou analyse soumise / approuvée / gelée) : consultation des ateliers. */}
+            {(!editable || locked) && (
               <Link
                 href={`/analyses/${analyse.id}/atelier/1`}
                 className="btn-secondary"
@@ -304,7 +307,9 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
           <RevisionPanel
             analyseId={analyse.id}
             initialVersion={formatVersion((analyse as any).versionMajeure ?? 1, (analyse as any).versionMineure ?? 0)}
-            canRevise={editable && !locked}
+            // KO-7 : la nouvelle version est le moyen de rouvrir une analyse approuvée ou gelée ; pas pendant la soumission.
+            // Suite N-1 : sur une analyse approuvée, réservée à qui peut approuver (même règle que POST /revisions).
+            canRevise={analyse.statut !== 'SOUMIS' && nouvelleVersionPermise(analyse.statut, analyse.approuveLe, { editable, peutApprouver: canApprove })}
           />
         </div>
 

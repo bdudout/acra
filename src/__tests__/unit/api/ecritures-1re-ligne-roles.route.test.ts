@@ -15,6 +15,8 @@ const db = vi.hoisted(() => ({
   controle: { findFirst: vi.fn() },
   derogation: { create: vi.fn() },
   processus: { findFirst: vi.fn() },
+  // Résolution de l'utilisateur pour la visibilité d'un contrôle (1re ligne : responsable seulement).
+  user: { findUnique: vi.fn(async () => ({ name: 'Responsable C', email: 'u1@x.test' })) },
 }))
 vi.mock('@/lib/prisma', () => ({ prisma: db }))
 vi.mock('@/lib/org-context.server', () => ({
@@ -55,8 +57,9 @@ beforeEach(() => {
   db.riskItem.findFirst.mockResolvedValue({ id: 'x1', organizationId: 'org1' })
   db.riskItem.delete.mockResolvedValue({ id: 'x1' })
   db.kri.findFirst.mockResolvedValue({ id: 'x1', organizationId: 'org1' })
-  // Contrôle retiré du plan : une exécution autorisée par le rôle s'arrête sur `controle_inactif` (400).
-  db.controle.findFirst.mockResolvedValue({ id: 'x1', organizationId: 'org1', intitule: 'C', actif: false, riskItemId: null, responsable: null })
+  // Contrôle retiré du plan : une exécution autorisée par le rôle s'arrête sur `controle_inactif` (400). L'utilisateur en
+  // est responsable, pour que la 1re ligne le voie (règle de la liste ; hors périmètre : controles-executions-droit).
+  db.controle.findFirst.mockResolvedValue({ id: 'x1', organizationId: 'org1', intitule: 'C', actif: false, riskItemId: null, responsable: 'Responsable C' })
 })
 
 describe.each(['AUDITEUR', 'DIRECTION_METIER', 'LECTEUR'])('%s → 403 sur les écritures de 1ʳᵉ ligne', role => {

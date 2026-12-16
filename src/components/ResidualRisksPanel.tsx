@@ -4,6 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { Lock } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n/context'
+import { useFormatDate } from '@/lib/useFormatDate'
 import { apiErrorMessage } from '@/lib/api-error'
 import { motifBlocageAcceptation, type ResumeRisquesResiduels } from '@/lib/acceptation-residuels'
 import type { RiskTier } from '@/lib/risk-scale'
@@ -43,6 +44,10 @@ export default function ResidualRisksPanel({
   const [commentaire, setCommentaire] = useState<string>(commentaire0 ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // KO-5 (recette 2026-12-16) : acceptation hors appétit transmise en double validation (202) — information, pas erreur.
+  const [transmise, setTransmise] = useState<string | null>(null)
+  // KO-13 : date identique au rendu serveur et à l'hydratation.
+  const formatDate = useFormatDate(locale)
 
   // Analyse gelée : risques acceptés ET gel activé pour l'org → lecture seule,
   // réouverture uniquement via une nouvelle version.
@@ -64,8 +69,6 @@ export default function ResidualRisksPanel({
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) { setError(apiErrorMessage(data.error, t, 'Erreur')); return }
-      // Double validation : l'acceptation hors appétit attend l'approbation d'une seconde personne habilitée.
-      if (res.status === 202 && data.doubleValidation) { setError(data.existante ? t.doubleValidation.dejaTransmise : t.doubleValidation.transmise); return }
       // La nouvelle version a remis le statut à « en attente » et déverrouillé l'analyse.
       if (typeof window !== 'undefined') window.location.reload()
     } finally { setBusy(false) }
@@ -80,6 +83,8 @@ export default function ResidualRisksPanel({
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) { setError(apiErrorMessage(data.error, t, 'Erreur')); return }
+      // Double validation : la décision attend l'approbation d'une seconde personne habilitée ; rien n'est encore exécuté.
+      if (res.status === 202 && data.doubleValidation) { setTransmise(data.existante ? t.doubleValidation.dejaTransmise : t.doubleValidation.transmise); return }
       // Si le gel est actif, l'acceptation fige toute l'analyse (ateliers en lecture
       // seule) : on recharge pour refléter l'état gelé partout, pas seulement ici.
       if (action === 'ACCEPTER' && gelActive && data.risquesResiduelsStatut === 'ACCEPTES') {
@@ -96,7 +101,7 @@ export default function ResidualRisksPanel({
     : statut === 'REFUSES' ? { cls: 'bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300', label: r.refusedBadge }
     : { cls: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300', label: r.pendingBadge }
 
-  const dateStr = le ? new Date(le).toLocaleDateString(locale) : null
+  const dateStr = le ? formatDate(le) : null
 
   return (
     <div className="card p-5">
@@ -136,7 +141,9 @@ export default function ResidualRisksPanel({
 
       {error && <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-3 py-2 text-sm mb-3">{error}</div>}
 
-      {frozen ? (
+      {transmise && <div role="status" className="bg-blue-50 border border-blue-200 text-blue-800 dark:bg-blue-500/10 dark:border-blue-500/30 dark:text-blue-200 rounded-lg px-3 py-2 text-sm mb-3">{transmise}</div>}
+
+      {transmise ? null : frozen ? (
         <div className="space-y-3">
           <div className="flex items-start gap-2 text-sm text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-gray-800/60 border border-gray-200 dark:border-gray-700 rounded-lg px-3 py-2">
             <Lock size={15} className="mt-0.5 shrink-0 text-gray-400" aria-hidden="true" />

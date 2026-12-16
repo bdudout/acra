@@ -425,7 +425,7 @@ export const PERMISSION_LABELS: Record<AnalysePermission, string> = {
 export const PERMISSION_DESCRIPTIONS: Record<AnalysePermission, string> = {
   LECTURE:     'Peut consulter l\'analyse mais pas la modifier',
   EDITION:     'Peut modifier les ateliers de l\'analyse',
-  APPROBATION: 'Peut soumettre, approuver ou rejeter l\'analyse',
+  APPROBATION: 'Peut modifier l\'analyse ; s\'il est Risk Manager ou RSSI, peut aussi l\'approuver ou la rejeter',
 }
 
 export const STATUT_APPROBATION_LABELS: Record<string, { label: string; color: string; icon: string }> = {

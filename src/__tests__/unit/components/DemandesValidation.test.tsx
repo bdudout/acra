@@ -77,6 +77,17 @@ describe('DemandesValidation — audit UX B1 : étapes calculées, « quatre yeu
   })
 })
 
+describe('DemandesValidation — recette 2026-12-16 D-6 : valideur de l’étape 1 sur l’étape 2', () => {
+  it('« Approuver » masqué, motif lisible à la place de « en attente d’une autre personne »', async () => {
+    const lignes = [{ ...base, id: 'g5', type: 'VALIDATION_4_YEUX', libelle: 'Contrat', cibleType: 'CONTRAT_TIC', etape: 2, etapes: 2, quatreYeux: true, motifSignalement: null, demandeur: 'Alice', peutDecider: false, motifNonDecidable: 'valideur_deja_compte', peutAnnuler: false }]
+    fetchMock.mockImplementation(async () => ({ ok: true, json: async () => ({ demandes: lignes, enAttente: 0 }) }))
+    render(<DemandesValidation />)
+    expect(await screen.findByText('Vous avez déjà validé cette donnée : une seconde personne doit la valider.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Approuver et exécuter' })).toBeNull()
+    expect(screen.queryByText(/Approuver/)).toBeNull()
+  })
+})
+
 describe('DemandesValidation — chargement et erreur (UX-4)', () => {
   it('annonce le chargement en role=status', () => {
     fetchMock.mockImplementation(() => new Promise(() => {}))

@@ -35,7 +35,8 @@ export default function RecoveryPage() {
   const [retentionDays, setRetentionDays] = useState(30)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState<string | null>(null)
-  const [confirm, setConfirm] = useState<{ message: string; action: () => void } | null>(null)
+  // KO-12 (recette 2026-12-16) : la confirmation porte le titre et le bouton de l'action (restauration ≠ suppression).
+  const [confirm, setConfirm] = useState<{ message: string; action: () => void; restauration?: boolean } | null>(null)
 
   useEffect(() => {
     if (status === 'loading') return
@@ -124,7 +125,7 @@ export default function RecoveryPage() {
                       <div className="flex items-center justify-end gap-2">
                         <button
                           disabled={busy === a.id}
-                          onClick={() => setConfirm({ message: r.restoreConfirm, action: () => act(a.id, 'PATCH') })}
+                          onClick={() => setConfirm({ message: r.restoreConfirm, action: () => act(a.id, 'PATCH'), restauration: true })}
                           className="inline-flex items-center gap-1 rounded-lg border border-ebios-200 px-2.5 py-1.5 text-xs font-medium text-ebios-700 hover:bg-ebios-50 disabled:opacity-50"
                         >
                           <RotateCcw size={13} aria-hidden="true" /> {r.restore}
@@ -151,6 +152,9 @@ export default function RecoveryPage() {
       {confirm && (
         <ConfirmDialog
           message={confirm.message}
+          title={confirm.restauration ? r.restoreTitle : undefined}
+          confirmLabel={confirm.restauration ? r.restore : r.purge}
+          variant={confirm.restauration ? 'primary' : 'danger'}
           onConfirm={() => { confirm.action(); setConfirm(null) }}
           onCancel={() => setConfirm(null)}
         />

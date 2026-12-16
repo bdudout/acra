@@ -8,7 +8,10 @@
 //    (TERMINE fait partie des statuts publiés, lisibles par le RSSI, l'auditeur…) ;
 //  - retour EN_COURS depuis APPROUVE (ou TERMINE / ARCHIVE d'une analyse approuvée) = annulation
 //    d'approbation, réservée à qui peut approuver (`canApproveAnalyse`) et journalisée ;
-//  - retour EN_COURS depuis SOUMIS / REJETE (retrait) et archivage : ouverts à l'éditeur, journalisés.
+//  - retour EN_COURS depuis SOUMIS / REJETE (retrait) et archivage d'une analyse non approuvée : ouverts à l'éditeur,
+//    journalisés ;
+//  - archivage d'une analyse approuvée (APPROUVE, ou TERMINE approuvée) : réservé à qui peut approuver (ADMIN compris),
+//    sinon un simple éditeur la soustrait aux approbateurs (ARCHIVE n'est pas un statut publié ; recette N-1).
 
 /** Statuts qu'un PATCH de l'analyse peut demander. */
 export const STATUTS_PATCH = ['EN_COURS', 'TERMINE', 'ARCHIVE'] as const
@@ -17,7 +20,7 @@ export type AuditTransition = 'ANALYSE_APPROVAL_REVOKED' | 'ANALYSE_STATUS_CHANG
 
 export type TransitionStatut =
   | { ok: true; changement: boolean; annuleApprobation: boolean; audit: AuditTransition | null }
-  | { ok: false; status: 400 | 403; code: 'statut_transition_interdite' | 'annulation_approbation_reservee' }
+  | { ok: false; status: 400 | 403; code: 'statut_transition_interdite' | 'annulation_approbation_reservee' | 'statut_approuvee_reserve' }
 
 export interface ContexteTransition {
   /** L'utilisateur peut approuver l'analyse (`canApproveAnalyse` sur son rôle effectif). */
@@ -28,6 +31,14 @@ export interface ContexteTransition {
 
 const INTERDITE = { ok: false, status: 400, code: 'statut_transition_interdite' } as const
 const RESERVEE = { ok: false, status: 403, code: 'annulation_approbation_reservee' } as const
+/** Code d'erreur (403) : action sur une analyse approuvée réservée à qui peut l'approuver (archivage, nouvelle version). */
+export const STATUT_APPROUVEE_RESERVE = 'statut_approuvee_reserve' as const
+const RESERVEE_APPROUVEE = { ok: false, status: 403, code: STATUT_APPROUVEE_RESERVE } as const
+
+/** L'analyse porte-t-elle une approbation en vigueur (APPROUVE, ou TERMINE / ARCHIVE issue d'une approbation) ? */
+export function estApprouvee(statut: string, approuvee: boolean): boolean {
+  return statut === 'APPROUVE' || ((statut === 'TERMINE' || statut === 'ARCHIVE') && approuvee)
+}
 
 /** Décide si un PATCH peut faire passer l'analyse du statut `de` au statut `vers`. Fonction pure. */
 export function transitionStatutPatch(de: string, vers: string, ctx: ContexteTransition): TransitionStatut {
@@ -39,10 +50,13 @@ export function transitionStatutPatch(de: string, vers: string, ctx: ContexteTra
   if (vers === 'TERMINE') {
     return de === 'APPROUVE' ? { ok: true, changement: true, annuleApprobation: false, audit: 'ANALYSE_STATUS_CHANGED' } : INTERDITE
   }
-  if (vers === 'ARCHIVE') return { ok: true, changement: true, annuleApprobation: false, audit: 'ANALYSE_STATUS_CHANGED' }
+  if (vers === 'ARCHIVE') {
+    if (estApprouvee(de, ctx.approuvee) && !ctx.peutApprouver) return RESERVEE_APPROUVEE
+    return { ok: true, changement: true, annuleApprobation: false, audit: 'ANALYSE_STATUS_CHANGED' }
+  }
 
   // vers EN_COURS : annulation d'une approbation, ou simple retrait d'une soumission / d'un rejet.
-  const annulation = de === 'APPROUVE' || ((de === 'TERMINE' || de === 'ARCHIVE') && ctx.approuvee)
+  const annulation = estApprouvee(de, ctx.approuvee)
   if (annulation) {
     return ctx.peutApprouver ? { ok: true, changement: true, annuleApprobation: true, audit: 'ANALYSE_APPROVAL_REVOKED' } : RESERVEE
   }
@@ -56,4 +70,49 @@ export function transitionStatutPatch(de: string, vers: string, ctx: ContexteTra
 export function peutSoumettreDepuis(statut: string, approuveLe: Date | string | null | undefined): boolean {
   if (statut === 'EN_COURS' || statut === 'REJETE') return true
   return statut === 'TERMINE' && !approuveLe
+}
+
+// ─── Contenu figé par le statut (recette 2026-12-16 : KO-3, KO-7, KO-8) ─────────────────────────────
+// SOUMIS : le contenu approuvé doit être celui qui a été soumis → figé pour tous ; le retrait (PATCH statut
+// EN_COURS) le rouvre. APPROUVE : figé sauf pour l'ADMIN d'instance (règle historique de la route d'atelier).
+// Réouverture = nouvelle version (POST /revisions) : elle repasse EN_COURS ; l'approbation de la version
+// précédente reste tracée dans le journal (ANALYSE_APPROVED, ANALYSE_REVISED).
+
+/** Code d'erreur stable (traduit par `t.apiErrors`) quand le statut fige le contenu de l'analyse. */
+export type MotifVerrouStatut = 'ANALYSE_SOUMISE' | 'ANALYSE_APPROUVEE'
+
+/** Le statut fige-t-il le contenu (ateliers, nom, métadonnées) ? `roleInstance` = rôle de session. */
+export function verrouStatut(statut: string, roleInstance: string): MotifVerrouStatut | null {
+  if (statut === 'SOUMIS') return 'ANALYSE_SOUMISE'
+  if (statut === 'APPROUVE' && roleInstance !== 'ADMIN') return 'ANALYSE_APPROUVEE'
+  return null
+}
+
+/** Champs d'un PATCH qui restent permis sur une analyse figée : le statut (tableau de transitions) et des préférences d'affichage. */
+const CHAMPS_HORS_CONTENU = new Set(['statut', 'meteoProjet', 'demarcheFlash'])
+
+/** Un PATCH touche-t-il le contenu d'une analyse figée par son statut ? */
+export function patchBloqueParStatut(statut: string, roleInstance: string, body: Record<string, unknown>): MotifVerrouStatut | null {
+  const motif = verrouStatut(statut, roleInstance)
+  if (!motif) return null
+  return Object.keys(body).some(k => !CHAMPS_HORS_CONTENU.has(k)) ? motif : null
+}
+
+/** Nouvelle version d'une analyse approuvée : champs remis pour une version EN_COURS, modifiable ; null = statut inchangé. */
+export function reouvertureNouvelleVersion(statut: string, approuveLe: Date | string | null | undefined) {
+  if (!estApprouvee(statut, !!approuveLe)) return null
+  return { statut: 'EN_COURS' as const, approbateurId: null, approuveLe: null, commentaireApprobation: null, approbations: [] as never[] }
+}
+
+/**
+ * Peut-on ouvrir une nouvelle version (POST /revisions, bouton « Nouvelle révision ») ? Sur une analyse approuvée, elle
+ * remet l'analyse EN_COURS et efface l'approbation : réservé, comme l'annulation d'approbation, à qui peut approuver
+ * (`canApproveAnalyse`, ADMIN compris). Sinon (analyse en cours, rejetée, seulement gelée…) : ouvert aux éditeurs.
+ */
+export function nouvelleVersionPermise(
+  statut: string,
+  approuveLe: Date | string | null | undefined,
+  ctx: { editable: boolean; peutApprouver: boolean },
+): boolean {
+  return estApprouvee(statut, !!approuveLe) ? ctx.peutApprouver : ctx.editable
 }

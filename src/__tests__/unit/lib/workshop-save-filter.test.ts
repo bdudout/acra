@@ -235,3 +235,27 @@ describe('cleanCadrage', () => {
     expect(cleanCadrage({ valeursMetier: 'x', tailleAnalyse: 'GEANT', perimetre: 12 })).toEqual({ perimetre: '12' })
   })
 })
+
+// ── KO-9 (recette 2026-12-16) : une valeur hors énumération ne fait plus échouer Prisma (500) ──────────
+import { normaliserTypeMesure, normaliserStatutMesure } from '@/lib/workshop-sanitize'
+
+describe('énumérations des ateliers (KO-9)', () => {
+  it('catégorie de source inconnue → AUTRE ; connue conservée', () => {
+    expect(cleanSourceRisque({ nom: 'X', categorie: 'INTERNE' }, 'a1').categorie).toBe('AUTRE')
+    expect(cleanSourceRisque({ nom: 'X' }, 'a1').categorie).toBe('AUTRE')
+    expect(cleanSourceRisque({ nom: 'X', categorie: 'ETAT_NATION' }, 'a1').categorie).toBe('ETAT_NATION')
+  })
+  it('type de partie prenante absent ou inconnu → AUTRE', () => {
+    expect(cleanPartiePrenante({ nom: 'P' }, 'a1').type).toBe('AUTRE')
+    expect(cleanPartiePrenante({ nom: 'P', type: 'BIDON' }, 'a1').type).toBe('AUTRE')
+    expect(cleanPartiePrenante({ nom: 'P', type: 'FOURNISSEUR' }, 'a1').type).toBe('FOURNISSEUR')
+  })
+  it('mesures : type et statut hors énumération → valeurs par défaut du schéma', () => {
+    expect(normaliserTypeMesure('HUMAINE')).toBe('ORGANISATIONNELLE')
+    expect(normaliserTypeMesure('TECHNOLOGIQUE')).toBe('TECHNIQUE')
+    expect(normaliserTypeMesure('DETECTIVE')).toBe('DETECTIVE')
+    expect(normaliserTypeMesure('BIDON')).toBe('PREVENTIVE')
+    expect(normaliserStatutMesure('REALISE')).toBe('REALISE')
+    expect(normaliserStatutMesure('FINI')).toBe('A_FAIRE')
+  })
+})

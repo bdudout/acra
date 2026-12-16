@@ -3,7 +3,8 @@ import { prisma } from '@/lib/prisma'
 import { getAnalyseScope, roleSurRessource } from '@/lib/org-context.server'
 import { getOrgConfig } from '@/lib/org-config.server'
 import { withAccess } from '@/lib/with-access.server'
-import { validateExecutionInput, cleanExecutionInput, libelleActionAnomalie, cleanChecklistResultats, deduireResultatChecklist } from '@/lib/controle'
+import { validateExecutionInput, cleanExecutionInput, libelleActionAnomalie, cleanChecklistResultats, deduireResultatChecklist, controleVisible } from '@/lib/controle'
+import { accesResultats } from '@/lib/acces-resultats.server'
 import { sanitizePreuves } from '@/lib/preuves'
 import { createRiskLinkedPlanAction } from '@/lib/plan-action.server'
 import { auditLog, getClientIp } from '@/lib/logger'
@@ -15,7 +16,7 @@ export const dynamic = 'force-dynamic'
  * POST /api/controles/[id]/executions — ENREGISTRER une exécution de contrôle.
  *
  * L'exécution relève de la 1ʳᵉ ligne : peutExecuterControle (ni LECTEUR, qui consulte, ni AUDITEUR — 3ᵉ ligne —,
- * ni DIRECTION_METIER ; recette 2026-12-16). En cas d'ANOMALIE et si le
+ * ni DIRECTION_METIER ; recette 2026-12-16), et seulement sur un contrôle visible dans sa liste (`controleVisible`). En cas d'ANOMALIE et si le
  * contrôle est rattaché à un risque du registre, une action de traitement est
  * créée automatiquement — la boucle « anomalie → plan d'action » de la spec.
  * org: 'none' : le contrôle est cherché dans tout le périmètre visible (sans org active requise).
@@ -32,6 +33,9 @@ export const POST = withAccess({ org: 'none', rateLimit: { bucket: 'controle-exe
   // Rôle EFFECTIF dans l'organisation DE LA RESSOURCE, jamais celui de l'org active (CWE-863).
   const userRole = await roleSurRessource(userId, user.role, controle.organizationId)
   if (!peutExecuterControle(userRole)) return NextResponse.json({ error: 'forbidden' }, { status: 403 })
+  // Même règle de visibilité que la liste (GET /api/controles) : la 1re ligne n'exécute que les contrôles dont elle est
+  // responsable ; hors de son périmètre, le contrôle n'existe pas pour elle (404). Recette 2026-12-16, rejeu droits obs. 1.
+  if (!controleVisible(controle, await accesResultats(userId, userRole))) return NextResponse.json({ error: 'Introuvable' }, { status: 404 })
 
   const cfg = await getOrgConfig(controle.organizationId)
   if (!cfg.controlePermanentActive) return NextResponse.json({ error: 'Module non activé' }, { status: 403 })
