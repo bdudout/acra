@@ -86,21 +86,51 @@ export function membresEffectifs(path: string, appartenances: readonly Appartena
   return [...out].map(([userId, role]) => ({ userId, role }))
 }
 
-/** Existe-t-il, parmi les membres, une personne habilitée à trancher, distincte du demandeur et de l'auteur ? */
+/**
+ * Existe-t-il, parmi les membres, assez de personnes habilitées à trancher, distinctes du demandeur et de l'auteur ?
+ * `requis` = nombre de valideurs DISTINCTS nécessaires (2 quand le quatre yeux est exigé pour l'objet : le valideur de
+ * l'étape 1 ne compte pas à l'étape 2) ; 1 par défaut.
+ */
 export function valideurEligibleExiste(p: {
   cibleType: CibleQualite; membres: readonly { userId: string; role: string }[]; demandeurId: string; auteurId?: string | null; secondeLigneActive: boolean
+  requis?: number
 }): boolean {
-  return p.membres.some(m => m.userId !== p.demandeurId && m.userId !== p.auteurId && roleValideurQualite(p.cibleType, m.role, p.secondeLigneActive))
+  const eligibles = new Set(p.membres.filter(m => m.userId !== p.demandeurId && m.userId !== p.auteurId && roleValideurQualite(p.cibleType, m.role, p.secondeLigneActive)).map(m => m.userId))
+  return eligibles.size >= (p.requis ?? 1)
 }
 
-export type BlocageDemandeValidation = 'quatre_yeux_inactif' | 'aucun_valideur'
-/** Motif de masquage de « Demander la validation » (null = demande possible). */
-export function blocageDemandeValidation(p: { couvert: boolean; valideurEligible: boolean }): BlocageDemandeValidation | null {
+export type BlocageDemandeValidation = 'quatre_yeux_inactif' | 'aucun_valideur' | 'second_valideur_absent'
+/**
+ * Motif de refus de « Demander la validation » (null = demande possible) : quatre yeux ne couvrant pas l'objet, aucune
+ * personne habilitée, ou une seule alors que le quatre yeux exige deux valideurs distincts (recette 2026-12-16 B-K8).
+ */
+export function blocageDemandeValidation(p: { couvert: boolean; valideurEligible: boolean; secondValideurManquant?: boolean }): BlocageDemandeValidation | null {
   if (!p.couvert) return 'quatre_yeux_inactif'
-  return p.valideurEligible ? null : 'aucun_valideur'
+  if (!p.valideurEligible) return 'aucun_valideur'
+  return p.secondValideurManquant ? 'second_valideur_absent' : null
 }
 
-/** Nombre d'étapes d'une demande VALIDATION_4_YEUX : 2 dès l'étape 2, ou si le quatre yeux couvre l'objet ; 1 sinon. */
-export function etapesValidationQualite(p: { etape: 1 | 2; couvert: boolean }): 1 | 2 {
-  return p.etape === 2 || p.couvert ? 2 : 1
+/**
+ * Nombre d'étapes d'une demande VALIDATION_4_YEUX : 2 dès l'étape 2, ou si le quatre yeux est EXIGÉ pour cet objet
+ * (périmètre réel : exigeQuatreYeux, pas seulement la couverture de l'action — recette 2026-12-16 B-K6) ; 1 sinon.
+ */
+export function etapesValidationQualite(p: { etape: 1 | 2; quatreYeuxRequis: boolean }): 1 | 2 {
+  return p.etape === 2 || p.quatreYeuxRequis ? 2 : 1
+}
+
+/** État qualité d'un objet (ou d'un risque d'une analyse) pour le calcul du périmètre réel. */
+export type EtatObjetQualite = { statut: string; valideurs: readonly string[]; quatreYeuxRequis: boolean }
+/**
+ * Synthèse d'une cible (un objet, ou tous les risques d'une analyse) : quatre yeux requis si au moins un objet l'exige ;
+ * valideurs déjà comptés = ceux de l'étape 1 des objets VALIDE soumis au quatre yeux (ils ne peuvent pas trancher l'étape 2).
+ */
+export function syntheseCibleQualite(objets: readonly EtatObjetQualite[]): { quatreYeuxRequis: boolean; dejaComptes: string[] } {
+  const dejaComptes = new Set<string>()
+  for (const o of objets) if (o.statut === 'VALIDE' && o.quatreYeuxRequis) for (const v of o.valideurs) dejaComptes.add(v)
+  return { quatreYeuxRequis: objets.some(o => o.quatreYeuxRequis), dejaComptes: [...dejaComptes] }
+}
+
+/** Motif pour lequel « Approuver » n'est pas proposé à l'utilisateur (B-K6 / D-6) ; null = il peut trancher. */
+export function motifNonDecidable(p: { userId: string; dejaComptes: readonly string[] }): 'valideur_deja_compte' | null {
+  return p.dejaComptes.includes(p.userId) ? 'valideur_deja_compte' : null
 }

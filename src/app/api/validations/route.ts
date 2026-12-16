@@ -2,12 +2,12 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { withAccess } from '@/lib/with-access.server'
 import { getAnalyseScope, roleSurRessource } from '@/lib/org-context.server'
-import { peutTrancherLot } from '@/lib/double-validation.server'
-import { demandeVisible, estCibleQualite, MOTIFS_REVUE } from '@/lib/double-validation'
+import { etatsCiblesQualite, peutTrancherLot, type EtatCibleQualite } from '@/lib/double-validation.server'
+import { demandeVisible, estCibleQualite, MOTIFS_REVUE, type CibleQualite } from '@/lib/double-validation'
 import { demandesVisibles } from '@/lib/validations-a-faire.server'
 import { getOrgConfig } from '@/lib/org-config.server'
 import { actionQuatreYeuxDeCible, quatreYeuxCouvre } from '@/lib/quatre-yeux-config'
-import { etapesValidationQualite } from '@/lib/qualite-demande'
+import { etapesValidationQualite, motifNonDecidable } from '@/lib/qualite-demande'
 
 export const dynamic = 'force-dynamic'
 
@@ -56,22 +56,43 @@ export const GET = withAccess({ org: 'none' }, async (req, { user }) => {
   // demande (lue une fois par organisation, seulement pour les validations qualité).
   const orgsQualite = [...new Set(visibles.filter(x => x.d.type === 'VALIDATION_4_YEUX').map(x => x.d.organizationId))]
   const cfgs = new Map(await Promise.all(orgsQualite.map(async o => [o, await getOrgConfig(o)] as const)))
-  const perimetre = (d: { type: string; organizationId: string }, golden: ReturnType<typeof detailGolden>): { etapes: number | null; quatreYeux: boolean | null } => {
+  // Recette 2026-12-16 B-K6 / D-6 : périmètre RÉEL par objet (exigeQuatreYeux) et valideurs déjà comptés, chargés par
+  // (organisation, type de cible) en une requête chacun.
+  const groupes = new Map<string, { org: string; type: CibleQualite; ids: string[] }>()
+  for (const { d } of visibles) {
+    const g = detailGolden(d.type, d.payload)
+    if (d.type !== 'VALIDATION_4_YEUX' || d.statut !== 'EN_ATTENTE' || !g.cibleType || !estCibleQualite(g.cibleType) || !cfgs.has(d.organizationId)) continue
+    const cle = `${d.organizationId}|${g.cibleType}`
+    const gr = groupes.get(cle) ?? { org: d.organizationId, type: g.cibleType, ids: [] }
+    gr.ids.push(d.cibleId)
+    groupes.set(cle, gr)
+  }
+  const etats = new Map<string, EtatCibleQualite>()
+  await Promise.all([...groupes.values()].map(async gr => {
+    for (const [id, e] of await etatsCiblesQualite(gr.type, gr.ids, gr.org, cfgs.get(gr.org)!)) etats.set(`${gr.org}|${gr.type}|${id}`, e)
+  }))
+  const etatDe = (d: { organizationId: string; cibleId: string }, golden: ReturnType<typeof detailGolden>) => etats.get(`${d.organizationId}|${golden.cibleType}|${d.cibleId}`)
+  const perimetre = (d: { type: string; organizationId: string; cibleId: string }, golden: ReturnType<typeof detailGolden>): { etapes: number | null; quatreYeux: boolean | null } => {
     const cfg = cfgs.get(d.organizationId)
     if (d.type !== 'VALIDATION_4_YEUX' || !cfg || !golden.cibleType || !estCibleQualite(golden.cibleType)) return { etapes: null, quatreYeux: null }
     const quatreYeux = quatreYeuxCouvre(cfg, actionQuatreYeuxDeCible(golden.cibleType))
-    return { etapes: etapesValidationQualite({ etape: golden.etape === 2 ? 2 : 1, couvert: quatreYeux }), quatreYeux }
+    const quatreYeuxRequis = etatDe(d, golden)?.quatreYeuxRequis ?? false
+    return { etapes: etapesValidationQualite({ etape: golden.etape === 2 ? 2 : 1, quatreYeuxRequis }), quatreYeux }
   }
   const lignes = visibles.map(({ d, habilite }) => {
     const estDemandeur = d.demandeurId === user.id
-    const peutDecider = d.statut === 'EN_ATTENTE' && !estDemandeur && habilite
+    const golden = detailGolden(d.type, d.payload)
+    // Valideur déjà compté (étape 1) : « Approuver » n'est pas proposé, motif lisible (le serveur refuserait en 409).
+    const motif = d.type === 'VALIDATION_4_YEUX' && d.statut === 'EN_ATTENTE' && !estDemandeur && habilite
+      ? motifNonDecidable({ userId: user.id, dejaComptes: etatDe(d, golden)?.dejaComptes ?? [] }) : null
+    const peutDecider = d.statut === 'EN_ATTENTE' && !estDemandeur && habilite && !motif
     return {
       id: d.id, type: d.type, libelle: d.libelle, statut: d.statut, createdAt: d.createdAt, decideLe: d.decideLe, motifDecision: d.motifDecision,
       commentaire: typeof (d.payload as Record<string, unknown>)?.commentaire === 'string' ? (d.payload as Record<string, string>).commentaire : null,
-      ...detailGolden(d.type, d.payload),
-      ...perimetre(d, detailGolden(d.type, d.payload)),
+      ...golden,
+      ...perimetre(d, golden),
       demandeur: noms.get(d.demandeurId) ?? null, valideur: d.valideurId ? noms.get(d.valideurId) ?? null : null,
-      peutDecider, peutAnnuler: d.statut === 'EN_ATTENTE' && estDemandeur,
+      peutDecider, motifNonDecidable: motif, peutAnnuler: d.statut === 'EN_ATTENTE' && estDemandeur,
     }
   })
   return NextResponse.json({ demandes: lignes, enAttente: lignes.filter(l => l.peutDecider).length })

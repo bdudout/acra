@@ -55,6 +55,11 @@ export interface RawOrgConfig {
   doubleValidationActive?: boolean
   quatreYeuxNiveau?: string
   quatreYeuxActions?: unknown
+  /**
+   * Recette 2026-12-16 E-K5 : colonnes de la ligne recopiées du parent à sa création et jamais réglées ici — ignorées
+   * par la résolution (la filiale continue d'hériter). Absent ou vide = toutes les valeurs de la ligne sont propres.
+   */
+  clesHeritees?: unknown
   validationAnalyseSystematique?: boolean
   petiteStructure?: boolean
   derogationsActive: boolean
@@ -307,6 +312,9 @@ type IntKey = (typeof INT_KEYS)[number]
  * rows ordonnée du NŒUD vers la RACINE (self-first ; `null` = pas de row à ce niveau).
  */
 export function resolveOrgConfig(chainSelfFirst: (RawOrgConfig | null)[], defaults: OrgConfigResolved = DEFAULT_ORG_CONFIG): OrgConfigResolved {
+  // E-K5 : une valeur recopiée à la création (clé listée dans `clesHeritees`) n'est pas un réglage de cette ligne.
+  const propre = (row: RawOrgConfig | null, key: string): row is RawOrgConfig =>
+    !!row && !(Array.isArray(row.clesHeritees) && (row.clesHeritees as unknown[]).includes(key))
   const pickJson = <T,>(key: JsonKey, def: T): T => {
     for (const row of chainSelfFirst) {
       if (row && !isEmptyJson(row[key])) return row[key] as T
@@ -315,27 +323,27 @@ export function resolveOrgConfig(chainSelfFirst: (RawOrgConfig | null)[], defaul
   }
   const pickBool = (key: BoolKey, def: boolean): boolean => {
     for (const row of chainSelfFirst) {
-      if (row && typeof row[key] === 'boolean') return row[key]
+      if (propre(row, key) && typeof row[key] === 'boolean') return row[key]
     }
     return def
   }
   const pickStr = (key: StrKey, def: string): string => {
     for (const row of chainSelfFirst) {
-      const v = row?.[key]
+      const v = propre(row, key) ? row[key] : undefined
       if (typeof v === 'string' && v) return v
     }
     return def
   }
   const pickInt = (key: IntKey, def: number): number => {
     for (const row of chainSelfFirst) {
-      const v = (row as Record<string, unknown> | null)?.[key]
+      const v = propre(row, key) ? (row as unknown as Record<string, unknown>)[key] : undefined
       if (typeof v === 'number' && Number.isFinite(v)) return v
     }
     return def
   }
   // Quatre yeux : la 1ʳᵉ ligne portant un niveau VALIDE fixe le niveau ET ses actions, telles quelles ([] = aucune) ;
   // les actions ne s'héritent pas seules et un niveau hors liste est ignoré (on remonte au parent).
-  const ligneQuatreYeux = chainSelfFirst.find(r => r && estNiveauQuatreYeux(r.quatreYeuxNiveau))
+  const ligneQuatreYeux = chainSelfFirst.find(r => propre(r, 'quatreYeuxNiveau') && estNiveauQuatreYeux(r.quatreYeuxNiveau))
   const quatreYeux = ligneQuatreYeux
     ? resoudreQuatreYeux(ligneQuatreYeux.quatreYeuxNiveau, ligneQuatreYeux.quatreYeuxActions)
     : resoudreQuatreYeux(defaults.quatreYeuxNiveau, defaults.quatreYeuxActions)
@@ -448,3 +456,24 @@ export function valeursACopierALaCreation(herite: OrgConfigResolved): Record<str
   return v
 }
 
+// ─── Héritage partiel d'une filiale (recette 2026-12-16 E-K5) ───
+/** Le niveau et les actions du quatre yeux ne s'héritent qu'ensemble : écrire l'un détache les deux. */
+const CLES_QUATRE_YEUX = ['quatreYeuxNiveau', 'quatreYeuxActions'] as const
+/** Clés détachées de l'héritage par une écriture `data` (couplage du quatre yeux appliqué). */
+function clesEcrites(data: Record<string, unknown>): Set<string> {
+  const ecrites = new Set(Object.keys(data))
+  if (CLES_QUATRE_YEUX.some(k => ecrites.has(k))) CLES_QUATRE_YEUX.forEach(k => ecrites.add(k))
+  return ecrites
+}
+
+/** À la création d'une ligne : colonnes recopiées du parent (valeursACopierALaCreation) et non écrites → héritées. */
+export function clesHeriteesALaCreation(data: Record<string, unknown>): string[] {
+  const ecrites = clesEcrites(data)
+  return [...COLONNES_COPIEES_A_LA_CREATION, 'quatreYeuxActions'].filter(k => !ecrites.has(k))
+}
+
+/** Après une écriture sur une ligne existante : les clés écrites cessent d'être héritées. */
+export function clesHeriteesApresEcriture(actuelles: unknown, data: Record<string, unknown>): string[] {
+  const ecrites = clesEcrites(data)
+  return (Array.isArray(actuelles) ? actuelles : []).filter((k): k is string => typeof k === 'string' && !ecrites.has(k))
+}

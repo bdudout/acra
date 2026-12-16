@@ -3,33 +3,33 @@
 //  • validationEnAttente : une demande VALIDATION_4_YEUX EN_ATTENTE existe (étape 1 ou 2) → badge « En validation » ;
 //  • blocageDemande : motif de masquage de « Demander la validation » (quatre yeux ne couvrant pas l'objet, ou aucune
 //    personne habilitée à trancher dans l'organisation, demandeur et auteur exclus) ; null = demande possible.
-// Requêtes en nombre FIXE (demandes en attente, chemin de l'org, appartenances, super-admins), jamais par ligne.
+// Requêtes en nombre FIXE (demandes en attente, chemin de l'org, appartenances, objets si besoin), jamais par ligne.
 // La règle d'habilitation est celle du serveur (roleValideurQualite) : la matrice RBAC n'est pas modifiée ici.
+// Recette 2026-12-16 B-K8 : seuls les MEMBRES de l'organisation (appartenance directe ou SUBTREE) comptent comme
+// valideurs du circuit ; un SUPER_ADMIN d'instance sans appartenance n'en fait pas partie (sinon « aucun valideur » ne
+// se déclenchait jamais). Quand le quatre yeux est EXIGÉ pour l'objet, il faut deux valideurs distincts.
+// Le même calcul sert au refus serveur de POST /api/qualite/validations (B-K7).
 import { prisma } from '@/lib/prisma'
 import {
   blocageDemandeValidation, couvertureValidationQualite, membresEffectifs, valideurEligibleExiste,
   type BlocageDemandeValidation,
 } from '@/lib/qualite-demande'
 import type { CibleQualite } from '@/lib/double-validation'
+import { etatsCiblesQualite } from '@/lib/double-validation.server'
 
 export type EtatQualiteLigne = { validationEnAttente: boolean; blocageDemande: BlocageDemandeValidation | null }
 
 type CfgQualite = { quatreYeuxNiveau: string; quatreYeuxActions: readonly string[]; secondeLigneActive: boolean; validationAnalyseSystematique?: boolean }
 
-/** Membres actifs de l'organisation avec leur rôle effectif (directe, sinon SUBTREE d'un ancêtre ; super-admins). */
+/** Membres actifs de l'organisation avec leur rôle effectif (appartenance directe, sinon SUBTREE d'un ancêtre). */
 async function membresOrganisation(orgId: string): Promise<{ userId: string; role: string }[]> {
   const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { path: true } })
   if (!org) return []
-  const [rows, supers] = await Promise.all([
-    prisma.orgMembership.findMany({
-      where: { OR: [{ organizationId: orgId }, { scope: 'SUBTREE' }], user: { isActive: true } },
-      select: { userId: true, role: true, scope: true, organization: { select: { path: true } } },
-    }),
-    prisma.user.findMany({ where: { role: 'SUPER_ADMIN', isActive: true }, select: { id: true } }),
-  ])
-  const membres = membresEffectifs(org.path, rows.map(r => ({ userId: r.userId, role: r.role, scope: r.scope, path: r.organization.path })))
-  const deja = new Set(membres.map(m => m.userId))
-  return [...membres, ...supers.filter(s => !deja.has(s.id)).map(s => ({ userId: s.id, role: 'SUPER_ADMIN' }))]
+  const rows = await prisma.orgMembership.findMany({
+    where: { OR: [{ organizationId: orgId }, { scope: 'SUBTREE' }], user: { isActive: true } },
+    select: { userId: true, role: true, scope: true, organization: { select: { path: true } } },
+  })
+  return membresEffectifs(org.path, rows.map(r => ({ userId: r.userId, role: r.role, scope: r.scope, path: r.organization.path })))
 }
 
 /** État qualité de chaque ligne (clé = id), pour l'utilisateur `userId` (demandeur potentiel). */
@@ -44,9 +44,15 @@ export async function qualiteListe(p: {
   })).map(d => d.cibleId))
   const couvert = couvertureValidationQualite(p.cfg, p.cibleType)
   const membres = couvert ? await membresOrganisation(p.orgId) : []
+  const eligibles = (i: { auteurId?: string | null }, requis: number) =>
+    valideurEligibleExiste({ cibleType: p.cibleType, membres, demandeurId: p.userId, auteurId: i.auteurId, secondeLigneActive: p.cfg.secondeLigneActive, requis })
+  // Un seul valideur possible : le périmètre réel de l'objet décide (quatre yeux exigé → second valideur manquant).
+  const aVerifier = couvert ? p.items.filter(i => eligibles(i, 1) && !eligibles(i, 2)).map(i => i.id) : []
+  const etats = aVerifier.length ? await etatsCiblesQualite(p.cibleType, aVerifier, p.orgId, p.cfg) : new Map<string, { quatreYeuxRequis: boolean }>()
   for (const i of p.items) {
-    const valideurEligible = couvert && valideurEligibleExiste({ cibleType: p.cibleType, membres, demandeurId: p.userId, auteurId: i.auteurId, secondeLigneActive: p.cfg.secondeLigneActive })
-    out.set(i.id, { validationEnAttente: enAttente.has(i.id), blocageDemande: blocageDemandeValidation({ couvert, valideurEligible }) })
+    const valideurEligible = couvert && eligibles(i, 1)
+    const secondValideurManquant = etats.get(i.id)?.quatreYeuxRequis === true
+    out.set(i.id, { validationEnAttente: enAttente.has(i.id), blocageDemande: blocageDemandeValidation({ couvert, valideurEligible, secondValideurManquant }) })
   }
   return out
 }

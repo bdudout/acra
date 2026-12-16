@@ -2327,6 +2327,9 @@ model OrganizationConfig {
   quatreYeuxNiveau            String        @default("DESACTIVE")
   // Actions couvertes en mode LIMITE (ACTIONS_QUATRE_YEUX) ; null/[] = hérité.
   quatreYeuxActions           Json?
+  // Recette 2026-12-16 E-K5 : colonnes recopiées du parent à la création de la ligne et jamais réglées ici (elles
+  // continuent d'hériter). Vide = toutes les valeurs de la ligne sont propres (lignes existantes, racine).
+  clesHeritees                String[]      @default([])
   // D11 : validation RM/RSSI systématique de chaque analyse (contre la sous-déclaration des risques).
   validationAnalyseSystematique Boolean     @default(false)
   // Petite structure : un RSSI ou gestionnaire des risques cumule les rôles RSSI, gestionnaire des

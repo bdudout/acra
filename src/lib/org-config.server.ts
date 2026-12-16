@@ -8,7 +8,7 @@
  */
 
 import { prisma } from '@/lib/prisma'
-import { resolveOrgConfig, valeursACopierALaCreation, type RawOrgConfig, type OrgConfigResolved } from '@/lib/org-config'
+import { clesHeriteesALaCreation, clesHeriteesApresEcriture, resolveOrgConfig, valeursACopierALaCreation, type RawOrgConfig, type OrgConfigResolved } from '@/lib/org-config'
 import { resolveModuleActivation, sanitizeModulesPolicy } from '@/lib/module-policy'
 import { resoudreQuatreYeux } from '@/lib/quatre-yeux-config'
 
@@ -79,6 +79,7 @@ export const CONFIG_SELECT = {
   planificationConfig: true,
   relancesConfig: true,
   appetitRisque: true,
+  clesHeritees: true,
 } as const
 
 /**
@@ -121,11 +122,18 @@ async function getOrgConfigSansPolitique(orgId: string): Promise<OrgConfigResolv
  * enregistrer un seul réglage figerait tous les autres aux valeurs par défaut et la filiale perdrait ceux de son groupe.
  */
 export async function upsertOrgConfig(orgId: string, data: Record<string, unknown>) {
-  const existe = await prisma.organizationConfig.findUnique({ where: { id: orgId }, select: { id: true } })
-  if (existe) return prisma.organizationConfig.update({ where: { id: orgId }, data })
+  const existe = await prisma.organizationConfig.findUnique({ where: { id: orgId }, select: { id: true, clesHeritees: true } })
+  if (existe) return prisma.organizationConfig.update({ where: { id: orgId }, data: avecClesHeritees(existe.clesHeritees, data) })
   const herite = valeursACopierALaCreation(await getOrgConfigSansPolitique(orgId))
   // upsert : une création concurrente n'échoue pas (la ligne créée entre-temps est simplement mise à jour).
-  return prisma.organizationConfig.upsert({ where: { id: orgId }, create: { id: orgId, ...herite, ...data } as never, update: data })
+  // E-K5 : les valeurs recopiées restent HÉRITÉES (clesHeritees) ; seules les clés écrites sont propres à la filiale.
+  return prisma.organizationConfig.upsert({ where: { id: orgId }, create: { id: orgId, ...herite, ...data, clesHeritees: clesHeriteesALaCreation(data) } as never, update: data })
+}
+
+/** `data` complété de la nouvelle liste des clés héritées, seulement si l'écriture en détache (E-K5). */
+function avecClesHeritees(actuelles: unknown, data: Record<string, unknown>): Record<string, unknown> {
+  const apres = clesHeriteesApresEcriture(actuelles, data)
+  return Array.isArray(actuelles) && apres.length !== actuelles.length ? { ...data, clesHeritees: apres } : data
 }
 
 /**
@@ -139,13 +147,16 @@ export async function upsertOrgConfigSiInchange(orgId: string, data: Record<stri
     // l'écrase pas (un JSON recalculé depuis les défauts effacerait son réglage) → null, la route répond 409.
     const herite = valeursACopierALaCreation(await getOrgConfigSansPolitique(orgId))
     try {
-      return await prisma.organizationConfig.create({ data: { id: orgId, ...herite, ...data } as never })
+      return await prisma.organizationConfig.create({ data: { id: orgId, ...herite, ...data, clesHeritees: clesHeriteesALaCreation(data) } as never })
     } catch (e) {
       if ((e as { code?: string } | null)?.code === 'P2002') return null
       throw e
     }
   }
-  const n = await prisma.organizationConfig.updateMany({ where: { id: orgId, updatedAt: luUpdatedAt }, data })
+  // E-K5 : une écriture de colonne recopiée la détache de l'héritage (lecture seulement dans ce cas).
+  const detache = Object.keys(data).some(k => k !== 'clesHeritees' && clesHeriteesALaCreation({}).includes(k))
+  const ecrit = detache ? avecClesHeritees((await prisma.organizationConfig.findUnique({ where: { id: orgId }, select: { clesHeritees: true } }))?.clesHeritees, data) : data
+  const n = await prisma.organizationConfig.updateMany({ where: { id: orgId, updatedAt: luUpdatedAt }, data: ecrit })
   if (n.count === 0) return null
   return prisma.organizationConfig.findUnique({ where: { id: orgId } })
 }

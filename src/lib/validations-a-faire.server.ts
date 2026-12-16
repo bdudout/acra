@@ -7,7 +7,10 @@
 import type { DemandeValidation } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { roleSurRessource } from '@/lib/org-context.server'
-import { peutTrancher } from '@/lib/double-validation.server'
+import { etatsCiblesQualite, peutTrancher } from '@/lib/double-validation.server'
+import { getOrgConfig } from '@/lib/org-config.server'
+import { estCibleQualite } from '@/lib/double-validation'
+import { motifNonDecidable } from '@/lib/qualite-demande'
 import { canViewAnalyse, type UserRole } from '@/lib/permissions'
 import { doitTraiterDemande, LIEN_VALIDATIONS, type ValidationAFaire } from '@/lib/mes-actions'
 
@@ -80,13 +83,40 @@ export async function validationsAFaire(userId: string, instanceRole: UserRole, 
     lues += lot.length
     // Défense en profondeur : rien hors des organisations demandées, même si la requête était élargie.
     const visibles = await demandesVisibles(lot.filter(d => orgIds.includes(d.organizationId)), userId, instanceRole, roleDans)
+    const dejaComptes = await valideursDejaComptes(visibles)
     for (const d of visibles) {
       if (out.length >= VALIDATIONS_A_FAIRE_MAX) break
+      // Recette 2026-12-16 D-6 : le valideur de l'étape 1 ne peut pas trancher l'étape 2 (le serveur refuserait en 409).
+      if (motifNonDecidable({ userId, dejaComptes: dejaComptes.get(d.id) ?? [] })) continue
       const peut = await peutTrancher(d, await roleDans(d.organizationId), userId)
       if (doitTraiterDemande(d, userId, peut)) out.push({ id: d.id, type: d.type, libelle: d.libelle, createdAt: d.createdAt, lien: LIEN_VALIDATIONS })
     }
     if (lot.length < take) break
     curseur = lot[lot.length - 1].id
+  }
+  return out
+}
+
+/**
+ * Valideurs déjà comptés (étape 1) de chaque demande VALIDATION_4_YEUX du lot (clé = id de la demande) : une lecture de
+ * configuration par organisation et une requête par (organisation, type de cible).
+ */
+async function valideursDejaComptes(demandes: readonly DemandeValidation[]): Promise<Map<string, string[]>> {
+  const groupes = new Map<string, { org: string; type: Parameters<typeof etatsCiblesQualite>[0]; demandes: DemandeValidation[] }>()
+  for (const d of demandes) {
+    const cibleType = cibleTypeDe(d)
+    if (d.type !== 'VALIDATION_4_YEUX' || !estCibleQualite(cibleType)) continue
+    const cle = `${d.organizationId}|${cibleType}`
+    const g = groupes.get(cle) ?? { org: d.organizationId, type: cibleType, demandes: [] }
+    g.demandes.push(d)
+    groupes.set(cle, g)
+  }
+  const out = new Map<string, string[]>()
+  const cfgs = new Map<string, Awaited<ReturnType<typeof getOrgConfig>>>()
+  for (const g of groupes.values()) {
+    if (!cfgs.has(g.org)) cfgs.set(g.org, await getOrgConfig(g.org))
+    const etats = await etatsCiblesQualite(g.type, g.demandes.map(d => d.cibleId), g.org, cfgs.get(g.org)!)
+    for (const d of g.demandes) out.set(d.id, etats.get(d.cibleId)?.dejaComptes ?? [])
   }
   return out
 }

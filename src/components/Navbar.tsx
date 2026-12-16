@@ -14,7 +14,7 @@ import { usePathname } from 'next/navigation'
 import { useRef, useState, useEffect } from 'react'
 import { ROLE_LABELS, ROLE_COLORS, isAdminRole, type UserRole } from '@/lib/permissions'
 import { buildNav, activeNavHref, navPathFor, type NavKey, type NavGroupId, type NavModules } from '@/lib/navigation'
-import { peekNavModules, loadNavModules, setCachedNavModules } from '@/lib/nav-modules-cache'
+import { peekNavModules, loadNavModules, setCachedNavModules, clearNavModulesCache } from '@/lib/nav-modules-cache'
 import { useTranslation } from '@/lib/i18n/context'
 import { useBranding } from '@/components/BrandingProvider'
 import GlobalSearch from './GlobalSearch'
@@ -88,11 +88,13 @@ export default function Navbar() {
   )
   // Rechargement complet : réhydrater depuis localStorage AVANT le fetch, pour
   // afficher la bonne mise en page au plus tôt (sans attendre le réseau).
+  // Recette 2026-12-16 E-K2 : cache lié au compte connecté (jamais celui d'un autre compte du même navigateur).
+  const navUserId = (session?.user as { id?: string } | undefined)?.id ?? null
   useEffect(() => {
-    if (peekNavModules()) return
-    const cached = loadNavModules()
+    if (!navUserId) return
+    const cached = loadNavModules(navUserId)
     if (cached) setModules(cached)
-  }, [])
+  }, [navUserId])
   useEffect(() => {
     if (!session?.user) return
     fetch('/api/modules').then(r => r.ok ? r.json() : null)
@@ -116,7 +118,7 @@ export default function Navbar() {
           strategie: Boolean(d.strategieActive),
         }
         setModules(next)
-        setCachedNavModules(next)
+        setCachedNavModules(next, navUserId)
       } })
       .catch(() => {})
   }, [session?.user]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -442,7 +444,7 @@ export default function Navbar() {
 
                 <button
                   role="menuitem"
-                  onClick={() => { setMenuOpen(false); signOut({ callbackUrl: '/' }) }}
+                  onClick={() => { setMenuOpen(false); clearNavModulesCache(); signOut({ callbackUrl: '/' }) }}
                   className="w-full text-left flex items-center gap-2 px-3 py-2 text-sm
                              text-gray-700 hover:bg-gray-50 rounded-lg"
                 >

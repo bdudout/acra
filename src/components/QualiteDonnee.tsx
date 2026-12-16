@@ -50,8 +50,11 @@ export default function QualiteDonnee({ cibleType, cibleId, statut, contestee, p
   const ids = useId()
   const s = etatQualiteAffiche(statut, enValidation || demandeLocale)
   const demandable = peutDemander && s === 'BROUILLON' && !blocageDemande && !controlerCibleValidation(cibleType)
-  // Motif rendu accessible seulement pour l'impasse « aucun valideur » (le quatre yeux inactif n'appelle aucune action).
-  const motifBlocage = peutDemander && s === 'BROUILLON' && blocageDemande === 'aucun_valideur' ? q.motifAucunValideur : null
+  // Motif rendu accessible seulement pour les impasses « aucun valideur » / « second valideur absent » (le quatre yeux
+  // inactif n'appelle aucune action).
+  const motifBlocage = peutDemander && s === 'BROUILLON'
+    ? blocageDemande === 'aucun_valideur' ? q.motifAucunValideur : blocageDemande === 'second_valideur_absent' ? q.motifSecondValideurAbsent : null
+    : null
   const items: { cle: string; libelle: string; action: () => void }[] = [
     ...(demandable ? [{ cle: 'demander', libelle: q.demander, action: () => void demander() }] : []),
     ...(!ouvert ? [{ cle: 'signaler', libelle: q.signaler, action: () => { setOuvert(true); setMessage(null) } }] : []),

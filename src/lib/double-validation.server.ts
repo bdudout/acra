@@ -14,7 +14,7 @@ import { getOrgConfig } from '@/lib/org-config.server'
 import { roleSurRessource } from '@/lib/org-context.server'
 import { auditLog } from '@/lib/logger'
 import { canAcceptResidualRisks, peutGererRegistreTic, peutGouvernerAppetit, type UserRole } from '@/lib/permissions'
-import { roleValideurQualite } from '@/lib/qualite-demande'
+import { roleValideurQualite, syntheseCibleQualite, type EtatObjetQualite } from '@/lib/qualite-demande'
 import { getEffectiveScaleConfig } from '@/lib/configuration-server'
 import { exigeQuatreYeux, type ObjetQualite } from '@/lib/qualite-donnee'
 import { quatreYeuxCouvre, actionQuatreYeuxDeCible } from '@/lib/quatre-yeux-config'
@@ -164,13 +164,61 @@ async function chargerCible(db: Db, cibleType: CibleQualite, id: string, organiz
 }
 
 /**
- * Cible qualité cherchée par id ET organisation (routes /api/qualite, lot G2c-3) : id et libellé, plus statut et nombre
- * de risques pour une analyse ; absente → null.
+ * Cible qualité cherchée par id ET organisation (routes /api/qualite, lot G2c-3) : id, libellé et auteur (exclu des
+ * valideurs), plus statut et nombre de risques pour une analyse ; absente → null.
  */
-export async function chargerCibleQualite(cibleType: CibleQualite, id: string, organizationId: string): Promise<{ id: string; libelle: string; analyse?: { statut: string; nbRisques: number } } | null> {
+export async function chargerCibleQualite(cibleType: CibleQualite, id: string, organizationId: string): Promise<{ id: string; libelle: string; auteurId: string | null; analyse?: { statut: string; nbRisques: number } } | null> {
   const c = await chargerCible(prisma as unknown as Db, cibleType, id, organizationId)
   if (!c) return null
-  return c.kind === 'analyse' ? { id: c.id, libelle: c.libelle, analyse: { statut: c.statut, nbRisques: c.risques.length } } : { id: c.id, libelle: c.libelle }
+  return c.kind === 'analyse' ? { id: c.id, libelle: c.libelle, auteurId: c.auteurId, analyse: { statut: c.statut, nbRisques: c.risques.length } } : { id: c.id, libelle: c.libelle, auteurId: c.auteurId }
+}
+
+// ─── Périmètre RÉEL du quatre yeux par objet (recette 2026-12-16 B-K6, B-K8) ───
+type CfgQuatreYeux = { quatreYeuxNiveau: string; quatreYeuxActions: readonly string[] }
+export type EtatCibleQualite = { quatreYeuxRequis: boolean; dejaComptes: string[] }
+
+/**
+ * Pour des cibles d'un même type dans une même organisation : quatre yeux exigé pour CET objet (exigeQuatreYeux,
+ * cotation résiduelle, criticité DORA, incident majeur…) et valideurs déjà comptés (étape 1). Une requête par appel
+ * (jamais par ligne) ; quatre yeux ne couvrant pas l'action → aucune requête. Cible absente : absente de la Map.
+ */
+export async function etatsCiblesQualite(cibleType: CibleQualite, ids: readonly string[], organizationId: string, cfg: CfgQuatreYeux): Promise<Map<string, EtatCibleQualite>> {
+  const out = new Map<string, EtatCibleQualite>()
+  if (ids.length === 0) return out
+  const doubleValidationActive = quatreYeuxCouvre(cfg, actionQuatreYeuxDeCible(cibleType))
+  if (!doubleValidationActive) {
+    for (const id of ids) out.set(id, { quatreYeuxRequis: false, dejaComptes: [] })
+    return out
+  }
+  const scale = cibleType === 'RISQUE' || cibleType === 'RISK_ITEM' || cibleType === 'ANALYSE' ? await getEffectiveScaleConfig(organizationId) : null
+  const etat = (statut: string, valideurs: string[], objet: ObjetQualite): EtatObjetQualite =>
+    ({ statut, valideurs, quatreYeuxRequis: exigeQuatreYeux(objet, { doubleValidationActive, scale }) })
+  const parCible = new Map<string, EtatObjetQualite[]>()
+  const ajouter = (cle: string, e: EtatObjetQualite) => parCible.set(cle, [...(parCible.get(cle) ?? []), e])
+  const where = { id: { in: [...ids] }, organizationId }
+  switch (cibleType) {
+    case 'INCIDENT':
+      for (const x of await prisma.incident.findMany({ where, select: { ...SELECT_QUALITE, doraClasseMajeurLe: true } })) ajouter(x.id, etat(x.statutQualite, x.qualiteValideurIds, objetQualitePour(cibleType, x)))
+      break
+    case 'CONTRAT_TIC':
+      for (const x of await prisma.arrangementTic.findMany({ where, select: SELECT_QUALITE })) ajouter(x.id, etat(x.statutQualite, x.qualiteValideurIds, objetQualitePour(cibleType, {})))
+      break
+    case 'PROCESSUS':
+      for (const x of await prisma.processus.findMany({ where, select: { ...SELECT_QUALITE, criticiteDora: true } })) ajouter(x.id, etat(x.statutQualite, x.qualiteValideurIds, objetQualitePour(cibleType, x)))
+      break
+    case 'RISK_ITEM':
+      for (const x of await prisma.riskItem.findMany({ where, select: { ...SELECT_QUALITE, graviteResiduelle: true, vraisemblanceResiduelle: true, reporteRegulateur: true } })) ajouter(x.id, etat(x.statutQualite, x.qualiteValideurIds, objetQualitePour(cibleType, x)))
+      break
+    case 'RISQUE':
+      for (const x of await prisma.risque.findMany({ where: { id: { in: [...ids] }, analyse: { organizationId } }, select: { ...SELECT_QUALITE, gravite: true, vraisemblance: true, reporteRegulateur: true } })) ajouter(x.id, etat(x.statutQualite, x.qualiteValideurIds, objetQualitePour(cibleType, x)))
+      break
+    case 'ANALYSE':
+      // Analyse validée au global (D11) : l'ensemble de ses risques.
+      for (const x of await prisma.risque.findMany({ where: { analyseId: { in: [...ids] }, analyse: { organizationId } }, select: { ...SELECT_QUALITE, analyseId: true, gravite: true, vraisemblance: true, reporteRegulateur: true } })) ajouter(x.analyseId, etat(x.statutQualite, x.qualiteValideurIds, objetQualitePour('RISQUE', x)))
+      break
+  }
+  for (const [cle, objets] of parCible) out.set(cle, syntheseCibleQualite(objets))
+  return out
 }
 
 /**

@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from '@/lib/i18n/context'
 import OrgLogo from './OrgLogo'
+import { clearNavModulesCache } from '@/lib/nav-modules-cache'
 
 interface OrgOption { id: string; nom: string; path?: string; logo?: string | null }
 
@@ -65,7 +66,8 @@ export default function OrgSwitcher() {
       // client qui a chargé l'état des modules au montage — un simple refresh des
       // Server Components ne la mettrait pas à jour, la navigation resterait figée
       // sur l'organisation précédente. Le changement d'org est rare → reload OK.
-      if (res.ok) { setActiveId(id); setOpen(false); window.location.reload() }
+      // E-K2 : le menu mis en cache décrit l'organisation précédente → vidé avant le rechargement.
+      if (res.ok) { setActiveId(id); setOpen(false); clearNavModulesCache(); window.location.reload() }
     } finally {
       setBusy(false)
     }

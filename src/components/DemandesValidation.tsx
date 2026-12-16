@@ -13,6 +13,8 @@ type Demande = {
   cibleType?: string | null; etape?: number | null; motifSignalement?: string | null
   /** Audit UX B1 : nombre d'étapes calculé (1 ou 2) et objet dans le périmètre actif du quatre yeux. */
   etapes?: number | null; quatreYeux?: boolean | null
+  /** Recette 2026-12-16 D-6 : motif pour lequel « Approuver » n'est pas proposé (ex. valideur de l'étape 1). */
+  motifNonDecidable?: string | null
 }
 
 export default function DemandesValidation() {
@@ -88,7 +90,9 @@ export default function DemandesValidation() {
               </div>
             )}
             {d.peutAnnuler && <button type="button" className="btn-secondary mt-2 text-sm" disabled={busy === d.id} onClick={() => void trancher(d.id, 'ANNULER')}>{v.annuler}</button>}
-            {d.statut === 'EN_ATTENTE' && !d.peutDecider && !d.peutAnnuler && <p className="mt-1 text-xs text-gray-500">{v.attenteAutre}</p>}
+            {d.statut === 'EN_ATTENTE' && !d.peutDecider && !d.peutAnnuler && (
+              <p className="mt-1 text-xs text-gray-500">{(d.motifNonDecidable && (v.erreurs as Record<string, string>)[d.motifNonDecidable]) || v.attenteAutre}</p>
+            )}
           </li>
         ))}
       </ul>
