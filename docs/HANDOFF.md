@@ -6,6 +6,17 @@ vérifié l'est avec la commande et son résultat.
 
 ---
 
+## 2026-12-16 (125) — Claude (tâche planifiée issues, local) : suivi des issues #302, #298, #297
+
+- Issues ouvertes vues : #302 (bug export PDF standalone), #298 (sauvegarde atelier 1 + réimport JSON), #297 (description valeur métier).
+  Toutes trois ont déjà un correctif commité et poussé sur `claude/dazzling-edison-qzmwlg` (PR #291 ouverte, non fusionnée) :
+  `baf53f9a` (#302), `8c50bf9c` (#298, #297). Aucun nouveau correctif dans ce tour.
+- Commentaires postés (1 par issue) : accusé de réception + « correctif en cours de test » sur #302 ; réponse à la question de date de
+  sortie sur #298 (pas de date, publication après validation) ; point d'avancement sur #297. `traitees.json` mis à jour.
+- Préconditions de correction non remplies (fichiers suivis modifiés hors AGENTS.md : `.claude/agents/acra-eclaireur.md` et
+  `acra-verificateur.md`, ajout `omitClaudeMd: true`, non commités depuis le 03/11) — laissés intacts. Ni tsc ni npm test relancés
+  (aucun code modifié). **À faire** : référencer #297/#298/#302 dans la PR #291 ; vérifier l'export PDF dans l'image Docker (#302).
+
 ## 2026-12-15 (124) — Claude (🛠️ acra-dev, local) : fusion des deux lignées (local G2–G5 ⇄ cloud audit/Windows) + durcissements de build
 
 - **Correctifs commités avant la fusion** : `GET /api/mcp-proposals(req: Request)` (type-check Next 16) ; Next 16.4.6 (avis de sécurité
