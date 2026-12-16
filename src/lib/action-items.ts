@@ -337,11 +337,11 @@ export function normalizeOrphanPlanAction(row: OrphanPlanActionRow, opt: LienOpt
 }
 
 /**
- * Plan d'action rattaché à une origine qui n'a pas sa propre liste (test de
- * résilience, préconisation) : même forme que l'orpheline mais avec son origine
- * métier et son lien profond, pour qu'il apparaisse dans la vue unifiée.
+ * Plan d'action rattaché à une origine par un lien polymorphe sans liste propre (test de résilience, préconisation,
+ * incident, audit, contrôle, analyse) : même forme que l'orpheline mais avec son origine métier et son lien profond,
+ * pour qu'il apparaisse dans la vue unifiée.
  */
-export function normalizeLinkedPlanAction(row: OrphanPlanActionRow, origine: 'resilience' | 'preconisation', opt: LienOpt = {}): ActionItem {
+export function normalizeLinkedPlanAction(row: OrphanPlanActionRow, origine: Exclude<ActionOrigine, 'orpheline'>, opt: LienOpt = {}): ActionItem {
   return { ...normalizeOrphanPlanAction(row, opt), origine }
 }
 

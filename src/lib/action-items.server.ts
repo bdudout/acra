@@ -1,9 +1,11 @@
 // ─── Plans d'action unifiés — accès serveur ──────────────────────────────────
 // Charge, pour l'organisation active et ses modules ACTIFS, les actions des
 // quatre/cinq sources (mesures d'analyse, actions du registre, recommandations
-// d'audit, anomalies de contrôle, incidents ouverts), construit le lien profond
-// vers chaque fiche, puis normalise vers `ActionItem` (lib pure). Point unique
-// consommé par la page /plans-actions.
+// d'audit, anomalies de contrôle, incidents ouverts) et les plans d'action unifiés
+// de TOUS les types de lien (registre, risque d'analyse, conformité, résilience,
+// préconisation, incident, audit, contrôle, analyse, sans lien), construit le lien
+// profond vers chaque fiche, puis normalise vers `ActionItem` (lib pure). Point
+// unique consommé par /actions (plan unifié, « Mes actions ») et le récapitulatif.
 
 import { prisma } from './prisma'
 import {
@@ -255,11 +257,24 @@ export async function gatherActionItems(
     }))
   }
 
+  // Plans d'action déjà projetés via une source (registre, risque d'analyse, conformité, résilience, préconisation) :
+  // un plan porteur de plusieurs liens n'est compté qu'une fois.
+  const plansVus = new Set<string>([
+    ...riskActionRows.map(p => p.id), ...analyseRiskPlanRows.map(p => p.id), ...conformitePlanActions.map(p => p.id),
+    ...linkedRows.map(p => p.id),
+  ])
+  const porteurSeul = new Set<string>()
+
+  // Recette 2026-12-16 (balayage actions, KO-1) : plans liés à un incident, un audit, un contrôle ou une analyse.
+  const lies = await plansLiesAuxObjets(orgId, mod, access, analyseIds, acces, plansVus)
+  items.push(...lies.complets)
+  for (const it of lies.porteurSeul) { items.push(it); porteurSeul.add(it.id) }
+
   // Recette 2026-12-16 : actions dont l'utilisateur est PORTEUR mais dont la source ne lui est pas lisible (mesures et
   // plans des risques d'une analyse qu'il ne voit pas, conformité fermée à son rôle). Seule l'action est livrée
   // (actionPorteurSeul : ni description, ni lien, ni risque lié) — rien d'autre de l'analyse ou du module n'est ouvert.
-  const porteurSeul = new Set<string>()
   for (const it of await actionsDuPorteur(orgId, mod, access, analyseIds)) {
+    if (plansVus.has(it.sourceId)) continue
     items.push(it); porteurSeul.add(it.id)
   }
 
@@ -286,6 +301,86 @@ export async function gatherActionItems(
 
   // Recette n° 22 : pas de lien vers une source que le rôle ne peut pas ouvrir ; « Voir » pour la consultation.
   return enrichis.map(it => porteurSeul.has(it.id) ? actionPorteurSeul(it) : { ...it, ...lienSelonRole(it.lien, access.role) })
+}
+
+/** Types de lien d'un PlanAction vers un objet sans liste d'actions propre, et l'origine métier qu'ils donnent. */
+const ORIGINE_PAR_LIEN = { INCIDENT: 'incident', AUDIT: 'audit', CONTROLE: 'controle', ANALYSE: 'risque' } as const
+type LienObjet = keyof typeof ORIGINE_PAR_LIEN
+const LIENS_OBJET = Object.keys(ORIGINE_PAR_LIEN) as LienObjet[]
+
+/**
+ * Plans d'action liés (liens polymorphes INCIDENT, AUDIT, CONTROLE, ANALYSE — créés par l'API ou par l'acceptation
+ * d'une proposition MCP). Un plan est livré COMPLET si l'un de ses objets liés est lisible par l'utilisateur, avec la
+ * même règle que la liste de cet objet : incident (module actif), audit (mission ou constat : lecture globale,
+ * responsable de la mission ou du constat), contrôle (lecture globale ou responsable), analyse (périmètre
+ * analyseWhereClause). Sinon, il n'est livré qu'à son PORTEUR, réduit à l'action (actionPorteurSeul par l'appelant).
+ * Les objets liés sont lus par identifiant ET organisation (aucune fuite inter-organisations), sans N+1.
+ */
+async function plansLiesAuxObjets(
+  orgId: string, mod: ModulesLike,
+  access: { userId: string; correspondance?: CorrespondanceMesActions },
+  analyseIdsLisibles: string[],
+  acces: { tout: boolean; concerne: (r: string | null | undefined) => boolean },
+  plansVus: Set<string>,
+): Promise<{ complets: ActionItem[]; porteurSeul: ActionItem[] }> {
+  const rows = (await prisma.planAction.findMany({
+    where: { organizationId: orgId, liens: { some: { type: { in: LIENS_OBJET } } } },
+    select: {
+      id: true, titre: true, description: true, porteur: true, entite: true, entiteId: true, echeance: true, statut: true, priorite: true,
+      liens: { where: { type: { in: LIENS_OBJET } }, select: { type: true, targetId: true }, orderBy: { createdAt: 'asc' } },
+    },
+  })).filter(p => !plansVus.has(p.id) && p.liens.length > 0)
+  if (!rows.length) return { complets: [], porteurSeul: [] }
+
+  const cibles = (type: LienObjet) => [...new Set(rows.flatMap(p => p.liens.filter(l => l.type === type).map(l => l.targetId)))]
+  const enOrg = (ids: string[]) => ({ organizationId: orgId, id: { in: ids } })
+  const [incIds, auditIds, ctlIds] = [cibles('INCIDENT'), cibles('AUDIT'), cibles('CONTROLE')]
+  const [incidents, missions, constats, controles] = await Promise.all([
+    mod.incidentsActive && incIds.length ? prisma.incident.findMany({ where: enOrg(incIds), select: { id: true } }) : Promise.resolve([]),
+    mod.auditInterneActive && auditIds.length ? prisma.auditMission.findMany({ where: enOrg(auditIds), select: { id: true, responsable: true } }) : Promise.resolve([]),
+    mod.auditInterneActive && auditIds.length
+      ? prisma.auditConstat.findMany({ where: enOrg(auditIds), select: { id: true, missionId: true, responsableAction: true, mission: { select: { responsable: true } } } })
+      : Promise.resolve([]),
+    mod.controlePermanentActive && ctlIds.length ? prisma.controle.findMany({ where: enOrg(ctlIds), select: { id: true, responsable: true } }) : Promise.resolve([]),
+  ])
+
+  // Lien profond de chaque objet lisible (clé `${type}:${id}`).
+  const lisibles = new Map<string, string>()
+  for (const i of incidents) lisibles.set(`INCIDENT:${i.id}`, `/incidents?incident=${encodeURIComponent(i.id)}`)
+  for (const mi of missions) {
+    if (acces.tout || acces.concerne(mi.responsable)) lisibles.set(`AUDIT:${mi.id}`, `/audit?mission=${encodeURIComponent(mi.id)}`)
+  }
+  for (const c of constats) {
+    if (acces.tout || acces.concerne(c.mission?.responsable) || acces.concerne(c.responsableAction)) {
+      lisibles.set(`AUDIT:${c.id}`, `/audit?mission=${encodeURIComponent(c.missionId)}`)
+    }
+  }
+  for (const c of controles) {
+    if (acces.tout || acces.concerne(c.responsable)) lisibles.set(`CONTROLE:${c.id}`, `/controles?controle=${encodeURIComponent(c.id)}`)
+  }
+  for (const id of analyseIdsLisibles) lisibles.set(`ANALYSE:${id}`, `/analyses/${encodeURIComponent(id)}`)
+
+  const complets: ActionItem[] = []
+  const restants: typeof rows = []
+  for (const p of rows) {
+    const lien = p.liens.find(l => lisibles.has(`${l.type}:${l.targetId}`))
+    if (!lien) { restants.push(p); continue }
+    plansVus.add(p.id)
+    complets.push(normalizeLinkedPlanAction(p, ORIGINE_PAR_LIEN[lien.type as LienObjet], { lien: lisibles.get(`${lien.type}:${lien.targetId}`) }))
+  }
+  if (!restants.length) return { complets, porteurSeul: [] }
+
+  // Objet lié non lisible : l'action n'est livrée qu'à son porteur (rapprochement exact, option de l'organisation).
+  const moi = await prisma.user.findUnique({ where: { id: access.userId }, select: { name: true, email: true } })
+  const porteurSeul: ActionItem[] = []
+  if (moi) {
+    for (const p of restants) {
+      if (!estMonAction(p.porteur, moi, access.correspondance)) continue
+      plansVus.add(p.id)
+      porteurSeul.push(actionPorteurSeul(normalizeLinkedPlanAction(p, ORIGINE_PAR_LIEN[p.liens[0].type as LienObjet])))
+    }
+  }
+  return { complets, porteurSeul }
 }
 
 /**
