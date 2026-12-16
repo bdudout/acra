@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { updateGlobalConfiguration } from '@/lib/configuration-server'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { requireInstanceAdmin } from '@/lib/route-guard.server'
 
@@ -22,11 +23,8 @@ export async function PUT(req: NextRequest) {
   if (typeof body.publicSignupActive !== 'boolean') {
     return NextResponse.json({ error: 'publicSignupActive booléen requis' }, { status: 400 })
   }
-  // Le singleton Configuration 'global' existe dès l'amorçage → update simple.
-  await prisma.configuration.update({
-    where: { id: 'global' },
-    data: { publicSignupActive: body.publicSignupActive },
-  })
+  // Singleton créé à la volée s'il manque (installation neuve, E-K3).
+  await updateGlobalConfiguration({ publicSignupActive: body.publicSignupActive })
   await auditLog('ORGANIZATION_CONFIG_UPDATED', {
     userId: (session!.user as { id: string }).id, ip: getClientIp(req),
     targetType: 'configuration', details: { scope: 'public-signup', publicSignupActive: body.publicSignupActive },

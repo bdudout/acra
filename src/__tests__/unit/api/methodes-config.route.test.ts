@@ -10,12 +10,12 @@ vi.mock('@/lib/auth', () => ({ authOptions: {} }))
 const configUpdate = vi.fn(async (..._a: unknown[]) => ({}))
 const configFindUnique = vi.fn(async (..._a: unknown[]) => ({ methodesActives: ['EBIOS_RM', 'ISO_31000'] }))
 vi.mock('@/lib/prisma', () => ({
-  prisma: { configuration: { findUnique: (...a: unknown[]) => configFindUnique(...a), update: (...a: unknown[]) => configUpdate(...a) } },
+  prisma: { configuration: { findUnique: (...a: unknown[]) => configFindUnique(...a), upsert: (...a: unknown[]) => configUpdate(...a) } },
 }))
 vi.mock('@/lib/logger', () => ({ auditLog: vi.fn(), getClientIp: vi.fn(() => '') }))
 
 import { GET, PUT } from '@/app/api/admin/methodes-config/route'
-const argOf = (fn: { mock: { calls: unknown[][] } }) => fn.mock.calls[0][0] as { data: { methodesActives: string[] } }
+const argOf = (fn: { mock: { calls: unknown[][] } }) => fn.mock.calls[0][0] as { update: { methodesActives: string[] } }
 const req = (body: unknown) => ({ json: async () => body }) as never
 
 beforeEach(() => { vi.clearAllMocks(); role.value = 'SUPER_ADMIN' })
@@ -40,12 +40,12 @@ describe('methodes-config', () => {
     // 'garbage' n'est pas une méthode connue → écartée ; EBIOS RM imposé.
     const res = await PUT(req({ methodes: ['ISO_31000', 'garbage'] }))
     expect(res.status).toBe(200)
-    expect(argOf(configUpdate).data.methodesActives).toEqual(['ISO_31000', 'EBIOS_RM'])
+    expect(argOf(configUpdate).update.methodesActives).toEqual(['ISO_31000', 'EBIOS_RM'])
   })
 
   it('PUT conserve un classement avec EBIOS RM non premier (la 1re méthode devient le défaut)', async () => {
     await PUT(req({ methodes: ['ISO_27005', 'EBIOS_RM', 'ISO_31000'] }))
-    expect(argOf(configUpdate).data.methodesActives).toEqual(['ISO_27005', 'EBIOS_RM', 'ISO_31000'])
+    expect(argOf(configUpdate).update.methodesActives).toEqual(['ISO_27005', 'EBIOS_RM', 'ISO_31000'])
   })
 
   it('PUT sans tableau → 400', async () => {

@@ -9,6 +9,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { updateGlobalConfiguration } from '@/lib/configuration-server'
 import { z } from 'zod'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { resolveDemoConfig, orgExpiresAt, daysUntilPurge, type DemoConfig } from '@/lib/demo'
@@ -75,10 +76,7 @@ export async function PUT(req: NextRequest) {
   }
   // On persiste la config résolue (normalisée) pour éviter les valeurs partielles.
   const resolved = resolveDemoConfig(parsed.data)
-  await prisma.configuration.update({
-    where: { id: 'global' },
-    data: { demoConfig: resolved as unknown as object },
-  })
+  await updateGlobalConfiguration({ demoConfig: resolved as unknown as object })
   await auditLog('DEMO_CONFIG_UPDATED', {
     userId: (session!.user as { id: string }).id, ip: getClientIp(req),
     targetType: 'configuration', details: { ...resolved },

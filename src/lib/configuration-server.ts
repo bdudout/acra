@@ -8,11 +8,46 @@
  * par l'ADMIN et partagé par toutes les analyses. À défaut, valeurs par défaut.
  */
 
+import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { resolveScaleConfig, type ScaleConfig } from '@/lib/risk-scale'
 import { isDemoMode } from '@/lib/demo'
 
 export const ROOT_ORG_ID = 'global'
+
+// ─── Singleton d'instance : création à la volée (E-K3) ───────────────────────
+// Sur une installation neuve (base migrée, jamais seedée) la ligne « global »
+// n'existe pas : un `update` échouerait (P2025 → 500). Toute écriture de réglage
+// d'instance passe donc par `updateGlobalConfiguration`, qui crée la ligne avec
+// les échelles par défaut (`resolveScaleConfig(null)`, même source que la lecture)
+// puis applique le réglage. Les colonnes non fournies prennent leur défaut Prisma.
+
+/** Données de création du singleton : échelles par défaut + réglages fournis. */
+export function globalConfigurationCreate(data: Partial<Prisma.ConfigurationCreateInput> = {}): Prisma.ConfigurationCreateInput {
+  const sc = resolveScaleConfig(null)
+  return {
+    id: ROOT_ORG_ID,
+    nbNiveaux: sc.nbNiveaux,
+    echelleGravite: sc.echelleGravite as unknown as Prisma.InputJsonValue,
+    echelleVraisemblance: sc.echelleVraisemblance as unknown as Prisma.InputJsonValue,
+    seuilsMatrice: sc.seuilsMatrice as unknown as Prisma.InputJsonValue,
+    matriceMode: sc.matriceMode,
+    ...data,
+  }
+}
+
+/** Écrit un réglage d'instance sur le singleton « global », en le créant s'il manque. */
+export function updateGlobalConfiguration<S extends Prisma.ConfigurationSelect>(
+  data: Partial<Prisma.ConfigurationCreateInput>,
+  select?: S,
+) {
+  return prisma.configuration.upsert({
+    where: { id: ROOT_ORG_ID },
+    create: globalConfigurationCreate(data),
+    update: data,
+    ...(select ? { select } : {}),
+  }) as unknown as Promise<Prisma.ConfigurationGetPayload<{ select: S }>>
+}
 /** Portée des échelles de cotation : partagées par toute l'instance (SHARED) ou propres à chaque organisation (PER_ORG). */
 export type ScalesScope = 'SHARED' | 'PER_ORG'
 

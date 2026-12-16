@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { updateGlobalConfiguration } from '@/lib/configuration-server'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { requireInstanceAdmin } from '@/lib/route-guard.server'
 
@@ -40,11 +41,7 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ error: 'Aucun toggle fourni (apiEnabled / mcpEnabled)' }, { status: 400 })
   }
 
-  const updated = await prisma.configuration.update({
-    where: { id: 'global' },
-    data,
-    select: { apiEnabled: true, mcpEnabled: true },
-  })
+  const updated = await updateGlobalConfiguration(data, { apiEnabled: true, mcpEnabled: true })
   await auditLog('ORGANIZATION_CONFIG_UPDATED', {
     userId: (session!.user as { id: string }).id, ip: getClientIp(req),
     targetType: 'configuration', details: { scope: 'api-mcp-config', ...data },
