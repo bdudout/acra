@@ -29,7 +29,7 @@ import { useTranslation } from '@/lib/i18n/context'
 import { uid } from '@/lib/uid'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import BrouillonAtelier from '@/components/BrouillonAtelier'
-import ZoneEdition from '@/components/workshops/ZoneEdition'
+import ZoneEdition, { BoutonConsultation } from '@/components/workshops/ZoneEdition'
 import AutoSaveBadge from '@/components/AutoSaveBadge'
 import { enregistrerAtelier } from '@/lib/atelier-save'
 import { useAutoSave } from '@/lib/useAutoSave'
@@ -560,9 +560,16 @@ export default function Atelier4({ analyseId, initialData, analyse, flashMode, e
         </div>
       )}
 
-      <button onClick={save} disabled={saving} className="btn-primary w-full text-base py-3">
-        {saving ? t.workshop.saving : t.workshop.saveNext}
-      </button>
+      {editable ? (
+        <button onClick={save} disabled={saving} className="btn-primary w-full text-base py-3">
+          {saving ? t.workshop.saving : t.workshop.saveNext}
+        </button>
+      ) : (
+        // Lecture seule : navigation de consultation, sans sauvegarde ni avancement de l'analyse.
+        <BoutonConsultation onClick={() => router.push(`/analyses/${analyseId}/atelier/5${flashMode ? '?mode=flash' : ''}`)} className="btn-primary w-full text-base py-3">
+          {t.workshop.nextReadOnly}
+        </BoutonConsultation>
+      )}
 
       </ZoneEdition>
 

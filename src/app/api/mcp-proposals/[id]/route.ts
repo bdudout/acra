@@ -67,11 +67,16 @@ export const PATCH = withAccess({ org: 'none', rateLimit: { bucket: 'mcp-proposa
   }
 
   const proposal = await prisma.mcpProposal.findUnique({ where: { id } })
-  if (!proposal) return NextResponse.json({ error: 'Proposition introuvable' }, { status: 404 })
+  // KO-I1 (recette v2 2026-12-16) : une proposition d'une organisation hors périmètre répond EXACTEMENT comme un id
+  // inexistant (404, même corps), avant tout autre contrôle : ni son existence, ni son type, ni son état ne fuitent.
+  // Enfant d'analyse : périmètre = accès à l'analyse (un partage peut l'ouvrir hors appartenance), contrôlé par resolveGate.
+  const introuvable = () => NextResponse.json({ error: 'Proposition introuvable' }, { status: 404 })
+  if (!proposal) return introuvable()
+  if (!TYPES_ENFANT_ANALYSE.includes(proposal.type) && !(await getEffectiveRoleForOrg(userId, instanceRole, proposal.organizationId))) return introuvable()
 
   // Contrôle d'accès AVANT tout autre signal : le statut d'une proposition hors périmètre ne doit pas fuiter (409).
   const gate = await resolveGate(proposal, userId, instanceRole)
-  if (!gate.ok) return NextResponse.json({ error: gate.error }, { status: gate.status })
+  if (!gate.ok) return gate.status === 404 ? introuvable() : NextResponse.json({ error: gate.error }, { status: gate.status })
   // Réservation abandonnée par une acceptation interrompue (crash) : rendue à la file, puis décidée normalement.
   if (reservationEchue(proposal) && (await libererReservationsEchues(prisma, { id })) > 0) proposal.statut = STATUT_EN_ATTENTE
   // Échéance passée (le cron ne l'a peut-être pas encore marquée) : ni acceptation ni rejet.
@@ -163,7 +168,7 @@ async function resolveGate(proposal: ProposalRow, userId: string, instanceRole: 
       return { ok: false, status: 400, error: 'Type d\'ancre non supporté' }
     }
     const role = await getEffectiveRoleForOrg(userId, instanceRole, proposal.organizationId)
-    if (!role) return { ok: false, status: 403, error: 'Organisation hors périmètre' }
+    if (!role) return { ok: false, status: 404, error: 'Proposition introuvable' }
     if (!peutValiderPropositionOrg(proposal.type, role, userId, await optionsStructure(proposal.organizationId))) return { ok: false, status: 403, error: 'Validation non autorisée' }
     const cfg = await getOrgConfig(proposal.organizationId)
     if (!cfg.projets360Active) return { ok: false, status: 403, error: 'Module Projets 360 désactivé' }
@@ -178,7 +183,7 @@ async function resolveGate(proposal: ProposalRow, userId: string, instanceRole: 
       return { ok: false, status: 400, error: 'Type d\'ancre non supporté' }
     }
     const role = await getEffectiveRoleForOrg(userId, instanceRole, proposal.organizationId)
-    if (!role) return { ok: false, status: 403, error: 'Organisation hors périmètre' }
+    if (!role) return { ok: false, status: 404, error: 'Proposition introuvable' }
     if (!peutValiderPropositionOrg(proposal.type, role, userId, await optionsStructure(proposal.organizationId))) return { ok: false, status: 403, error: 'Validation non autorisée' }
     if (await plafondDemoAtteint(proposal.organizationId)) return { ok: true, validatorRole: role, apply: async () => ({ ok: false, status: 403, error: 'DEMO_CAP' }) }
     return { ok: true, validatorRole: role, apply: (uid, note, sel) => applyNouvelleAnalyse(proposal, sel, uid, note) }
@@ -190,7 +195,7 @@ async function resolveGate(proposal: ProposalRow, userId: string, instanceRole: 
       return { ok: false, status: 400, error: 'Type d\'ancre non supporté' }
     }
     const role = await getEffectiveRoleForOrg(userId, instanceRole, proposal.organizationId)
-    if (!role) return { ok: false, status: 403, error: 'Organisation hors périmètre' }
+    if (!role) return { ok: false, status: 404, error: 'Proposition introuvable' }
     if (!peutValiderPropositionOrg(proposal.type, role, userId, {})) return { ok: false, status: 403, error: 'Validation non autorisée' }
     const cfg = await getOrgConfig(proposal.organizationId)
     if (!cfg.conformiteActive) return { ok: false, status: 403, error: 'Module conformité désactivé' }
@@ -203,7 +208,7 @@ async function resolveGate(proposal: ProposalRow, userId: string, instanceRole: 
       return { ok: false, status: 404, error: 'Origine introuvable' }
     }
     const role = await getEffectiveRoleForOrg(userId, instanceRole, proposal.organizationId)
-    if (!role) return { ok: false, status: 403, error: 'Organisation hors périmètre' }
+    if (!role) return { ok: false, status: 404, error: 'Proposition introuvable' }
     if (!peutValiderPropositionOrg(proposal.type, role, userId, {})) return { ok: false, status: 403, error: 'Validation non autorisée' }
     return { ok: true, validatorRole: role, apply: (uid, note) => applyPlanAction(proposal, uid, note) }
   }
@@ -215,7 +220,7 @@ async function resolveGate(proposal: ProposalRow, userId: string, instanceRole: 
       return { ok: false, status: 404, error: 'Référentiel de conformité introuvable' }
     }
     const role = await getEffectiveRoleForOrg(userId, instanceRole, proposal.organizationId)
-    if (!role) return { ok: false, status: 403, error: 'Organisation hors périmètre' }
+    if (!role) return { ok: false, status: 404, error: 'Proposition introuvable' }
     if (!peutValiderPropositionOrg(proposal.type, role, userId, {})) return { ok: false, status: 403, error: 'Validation non autorisée' }
     return { ok: true, validatorRole: role, apply: (uid, note) => applyConformite(proposal, uid, note) }
   }

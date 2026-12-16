@@ -16,6 +16,7 @@ import { AlertTriangle, NotebookText, X } from 'lucide-react'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { FAMILLES_RISQUE_TIC } from '@/lib/famille-risque-tic'
 import { useTranslation } from '@/lib/i18n/context'
+import { useModalA11y } from '@/lib/use-modal-a11y'
 import { apiErrorMessage } from '@/lib/api-error'
 import { taxonomieLabel, type TaxonomieNode } from '@/lib/taxonomie'
 import { RISK_STATUTS } from '@/lib/risk-item'
@@ -64,7 +65,7 @@ type Form = {
 }
 const EMPTY: Form = { intitule: '', taxonomieCode: '', familleTic: '', processusId: '', entite: '', proprietaire: '', statut: 'IDENTIFIE', gi: '', vi: '', gr: '', vr: '' }
 
-export default function RegistreRisques({ canEdit, canCreateProcesses = false, scaleConfig }: { canEdit: boolean; canCreateProcesses?: boolean; scaleConfig?: Partial<ScaleConfig> | null }) {
+export default function RegistreRisques({ canEdit, canCreateProcesses = false, scaleConfig, peutVoirPropositionsTic = false }: { canEdit: boolean; canCreateProcesses?: boolean; scaleConfig?: Partial<ScaleConfig> | null; peutVoirPropositionsTic?: boolean }) {
   const { t } = useTranslation()
   const r = t.registre
   // Échelle configurée (mêmes niveaux/seuils que l'analyse) → cohérence des cotations.
@@ -85,6 +86,13 @@ export default function RegistreRisques({ canEdit, canCreateProcesses = false, s
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [info, setInfo] = useState<string | null>(null)
+  // Formulaire en ligne (panneau non modal) : Échap le ferme comme « Annuler », focus initial dans le premier champ.
+  // Le bouton d'ouverture est retiré pendant la saisie : à la fermeture, le focus revient sur le bouton ré-affiché.
+  const nouveauRef = useRef<HTMLButtonElement>(null)
+  const focusRetour = useRef(false)
+  function fermerFormulaire() { focusRetour.current = true; setShowForm(false); setEditId(null); setError(null) }
+  useEffect(() => { if (!showForm && focusRetour.current) { focusRetour.current = false; nouveauRef.current?.focus() } }, [showForm])
+  const { dialogProps: formDialogProps } = useModalA11y<HTMLDivElement>({ onClose: fermerFormulaire, active: canEdit && showForm, modal: false })
   // Valeur par défaut de l'entité : la plus fréquemment saisie dans le registre.
   const defaultEntite = synthese?.entiteFrequente ?? ''
   const [expandedId, setExpandedId] = useState<string | null>(null)
@@ -221,17 +229,17 @@ export default function RegistreRisques({ canEdit, canCreateProcesses = false, s
       <div className="flex items-center justify-between mb-1">
         <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100"><NotebookText size={22} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {r.title}</h1>
         <div className="flex items-center gap-2">
-          {canEdit && !showForm && <button onClick={() => { setForm({ ...EMPTY, entite: defaultEntite }); setEditId(null); setError(null); setShowForm(true) }} className="btn-primary text-sm">{r.newBtn}</button>}
+          {canEdit && !showForm && <button ref={nouveauRef} onClick={() => { setForm({ ...EMPTY, entite: defaultEntite }); setEditId(null); setError(null); setShowForm(true) }} className="btn-primary text-sm">{r.newBtn}</button>}
         </div>
       </div>
       <p className="text-sm text-gray-500 dark:text-gray-400 mb-5">{r.subtitle}</p>
       {canEdit && <SectorSuggestionsPanel canCreateProcesses={canCreateProcesses} kinds={['RISK']} associer onImported={() => { void reload() }} />}
-      {canEdit && <PropositionsRisquesTic onValidee={() => { void reload() }} />}
+      {canEdit && <PropositionsRisquesTic peutVoir={peutVoirPropositionsTic} onValidee={() => { void reload() }} />}
 
       {info && <p role="status" className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">{info} <a href="/validations" className="underline">{t.doubleValidation.menu}</a></p>}
       {error && !showForm && <p role="alert" className="mb-4 text-sm text-red-600">{error}</p>}
       {canEdit && showForm && (
-        <div className="card p-4 mb-5 space-y-3">
+        <div {...formDialogProps} aria-label={editId ? r.editTitle : r.addTitle} className="card p-4 mb-5 space-y-3">
           <p className="text-sm font-semibold text-gray-700 dark:text-gray-200">{editId ? r.editTitle : r.addTitle}</p>
           {error && <p className="text-xs text-red-600">{error}</p>}
           <input value={form.intitule} onChange={e => setForm(f => ({ ...f, intitule: e.target.value }))} placeholder={r.intitulePlaceholder} aria-label={r.intitulePlaceholder} className={`${sel} w-full`} />
@@ -264,7 +272,7 @@ export default function RegistreRisques({ canEdit, canCreateProcesses = false, s
           </div>
           <div className="flex gap-2">
             <button onClick={submit} disabled={busy} className="btn-primary text-sm disabled:opacity-50">{editId ? r.save : r.add}</button>
-            <button onClick={() => { setShowForm(false); setEditId(null); setError(null) }} className="text-sm text-gray-500 hover:text-gray-700">{r.cancel}</button>
+            <button onClick={fermerFormulaire} className="text-sm text-gray-500 hover:text-gray-700">{r.cancel}</button>
           </div>
         </div>
       )}

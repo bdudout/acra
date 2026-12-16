@@ -3,7 +3,7 @@ import { authOptions } from '@/lib/auth'
 import { Suspense } from 'react'
 import { redirect } from 'next/navigation'
 import Navbar from '@/components/Navbar'
-import { canCreateAnalyse, type UserRole } from '@/lib/permissions'
+import { canCreateAnalyse, peutLireConformite, type UserRole } from '@/lib/permissions'
 import { getAnalyseScope } from '@/lib/org-context.server'
 import { getOrgConfig } from '@/lib/org-config.server'
 import { isGrcActive } from '@/lib/projet360'
@@ -26,7 +26,7 @@ export default async function PilotagePage() {
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       <Navbar />
       <main className="max-w-6xl mx-auto px-4 py-8">
-        <Suspense fallback={null}><PilotageGrc canCreateAnalyse={canCreateAnalyse({ id: userId, role: scope.role ?? userRole }, { petiteStructure: orgConfig.petiteStructure })} projets360={orgConfig.projets360Active} /></Suspense>
+        <Suspense fallback={null}><PilotageGrc canCreateAnalyse={canCreateAnalyse({ id: userId, role: scope.role ?? userRole }, { petiteStructure: orgConfig.petiteStructure })} projets360={orgConfig.projets360Active} lireConformite={peutLireConformite(scope.role ?? userRole)} /></Suspense>
       </main>
     </div>
   )

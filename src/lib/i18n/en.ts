@@ -284,6 +284,9 @@ export const en: Translations = {
     idempotence_cle_consommee: 'Idempotency key already consumed (proposal rejected or expired): provide a new key.',
     conformite_org_indisponible: 'Organisation compliance unavailable: compliance is disabled or held by each analysis. Gap treatments are then managed in the analysis.',
     LAST_ORG_ADMIN: 'This account is the last administrator of its organisation: appoint another administrator first.',
+    statut_approuvee_reserve: 'Approved analysis: only someone authorised to approve it can archive it or open a new version.',
+    module_inactif: 'This module has just been disabled for your organisation: saving is not possible. Your entry is kept on screen; contact your administrator.',
+    ADMIN_AUTO_RETRAIT: 'You cannot remove your own administrator rights: ask another administrator.',
   },
   loading:    'Loading…',
   saving:     'Saving…',
@@ -1574,6 +1577,7 @@ export const en: Translations = {
     categoryPlaceholder: 'Category name',
     addCategory: 'Add a category',
     resetDefault: 'Reset (Basel)',
+    baleShort: 'Basel',
     bale: {
       '1': 'Internal fraud',
       '2': 'External fraud',
@@ -3998,6 +4002,7 @@ export const en: Translations = {
 
   workshop: {
     saveNext:     'Save & Continue →',
+    nextReadOnly: 'Next workshop →',
     saveDone:     'Save & Complete ✅',
     saving:       'Saving…',
     backBtn:      '← Back',

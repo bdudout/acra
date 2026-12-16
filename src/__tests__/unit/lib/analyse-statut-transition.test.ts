@@ -101,32 +101,59 @@ describe('peutSoumettreDepuis', () => {
 import { verrouStatut, patchBloqueParStatut, reouvertureNouvelleVersion, nouvelleVersionPermise } from '@/lib/analyse-statut-transition'
 
 describe('verrouStatut (contenu figé par le statut)', () => {
+  const non = { approuvee: false }
+  const oui = { approuvee: true }
   it('SOUMIS : figé pour tous (le retrait de la soumission rouvre l\'analyse)', () => {
-    expect(verrouStatut('SOUMIS', 'ANALYSTE')).toBe('ANALYSE_SOUMISE')
-    expect(verrouStatut('SOUMIS', 'ADMIN')).toBe('ANALYSE_SOUMISE')
+    expect(verrouStatut('SOUMIS', 'ANALYSTE', non)).toBe('ANALYSE_SOUMISE')
+    expect(verrouStatut('SOUMIS', 'ADMIN', non)).toBe('ANALYSE_SOUMISE')
   })
   it('APPROUVE : figé sauf pour l\'ADMIN d\'instance (règle existante)', () => {
-    expect(verrouStatut('APPROUVE', 'ANALYSTE')).toBe('ANALYSE_APPROUVEE')
-    expect(verrouStatut('APPROUVE', 'RSSI')).toBe('ANALYSE_APPROUVEE')
-    expect(verrouStatut('APPROUVE', 'ADMIN')).toBeNull()
+    expect(verrouStatut('APPROUVE', 'ANALYSTE', oui)).toBe('ANALYSE_APPROUVEE')
+    expect(verrouStatut('APPROUVE', 'RSSI', oui)).toBe('ANALYSE_APPROUVEE')
+    expect(verrouStatut('APPROUVE', 'ADMIN', oui)).toBeNull()
   })
-  it('EN_COURS, REJETE, TERMINE : modifiables', () => {
-    for (const s of ['EN_COURS', 'REJETE', 'TERMINE']) expect(verrouStatut(s, 'ANALYSTE')).toBeNull()
+  it('EN_COURS, REJETE, TERMINE ou ARCHIVE jamais approuvées : modifiables', () => {
+    for (const s of ['EN_COURS', 'REJETE', 'TERMINE', 'ARCHIVE']) expect(verrouStatut(s, 'ANALYSTE', non)).toBeNull()
+  })
+  // KO-A (recette v2 2026-12-16, bloquant) : TERMINE / ARCHIVE issues d'une approbation restent figées pour l'auteur.
+  it('KO-A : TERMINE ou ARCHIVE approuvée → ANALYSE_APPROUVEE (seule une nouvelle version rouvre)', () => {
+    for (const s of ['TERMINE', 'ARCHIVE']) {
+      for (const r of ['ANALYSTE', 'RISK_MANAGER', 'RSSI', 'METIER']) expect(verrouStatut(s, r, oui)).toBe('ANALYSE_APPROUVEE')
+      expect(verrouStatut(s, 'ADMIN', oui)).toBeNull()
+    }
+  })
+  it('tableau complet des statuts × approbation (rôle ANALYSTE)', () => {
+    const attendu: Record<string, [string | null, string | null]> = {
+      EN_COURS: [null, null], SOUMIS: ['ANALYSE_SOUMISE', 'ANALYSE_SOUMISE'], APPROUVE: ['ANALYSE_APPROUVEE', 'ANALYSE_APPROUVEE'],
+      REJETE: [null, null], TERMINE: [null, 'ANALYSE_APPROUVEE'], ARCHIVE: [null, 'ANALYSE_APPROUVEE'],
+    }
+    for (const [s, [sans, avec]] of Object.entries(attendu)) {
+      expect(verrouStatut(s, 'ANALYSTE', non)).toBe(s === 'APPROUVE' ? 'ANALYSE_APPROUVEE' : sans)
+      expect(verrouStatut(s, 'ANALYSTE', oui)).toBe(avec)
+    }
   })
 })
 
 describe('patchBloqueParStatut', () => {
+  const non = { approuvee: false }
+  const oui = { approuvee: true }
   it('SOUMIS ou APPROUVE : le nom et les métadonnées sont refusés', () => {
-    expect(patchBloqueParStatut('SOUMIS', 'ANALYSTE', { nom: 'x' })).toBe('ANALYSE_SOUMISE')
-    expect(patchBloqueParStatut('APPROUVE', 'ANALYSTE', { nom: 'x' })).toBe('ANALYSE_APPROUVEE')
-    expect(patchBloqueParStatut('APPROUVE', 'ANALYSTE', { statut: 'EN_COURS', description: 'x' })).toBe('ANALYSE_APPROUVEE')
+    expect(patchBloqueParStatut('SOUMIS', 'ANALYSTE', { nom: 'x' }, non)).toBe('ANALYSE_SOUMISE')
+    expect(patchBloqueParStatut('APPROUVE', 'ANALYSTE', { nom: 'x' }, oui)).toBe('ANALYSE_APPROUVEE')
+    expect(patchBloqueParStatut('APPROUVE', 'ANALYSTE', { statut: 'EN_COURS', description: 'x' }, oui)).toBe('ANALYSE_APPROUVEE')
+  })
+  it('KO-A : TERMINE approuvée, renommage refusé ; non approuvée, permis', () => {
+    expect(patchBloqueParStatut('TERMINE', 'ANALYSTE', { nom: 'x' }, oui)).toBe('ANALYSE_APPROUVEE')
+    expect(patchBloqueParStatut('ARCHIVE', 'ANALYSTE', { nom: 'x' }, oui)).toBe('ANALYSE_APPROUVEE')
+    expect(patchBloqueParStatut('TERMINE', 'ANALYSTE', { nom: 'x' }, non)).toBeNull()
   })
   it('le changement de statut seul (retrait, annulation, archivage) passe : il relève du tableau de transitions', () => {
-    expect(patchBloqueParStatut('SOUMIS', 'ANALYSTE', { statut: 'EN_COURS' })).toBeNull()
-    expect(patchBloqueParStatut('APPROUVE', 'RSSI', { statut: 'TERMINE' })).toBeNull()
+    expect(patchBloqueParStatut('SOUMIS', 'ANALYSTE', { statut: 'EN_COURS' }, non)).toBeNull()
+    expect(patchBloqueParStatut('APPROUVE', 'RSSI', { statut: 'TERMINE' }, oui)).toBeNull()
+    expect(patchBloqueParStatut('TERMINE', 'RSSI', { statut: 'ARCHIVE' }, oui)).toBeNull()
   })
   it('analyse modifiable : rien n\'est bloqué', () => {
-    expect(patchBloqueParStatut('EN_COURS', 'ANALYSTE', { nom: 'x' })).toBeNull()
+    expect(patchBloqueParStatut('EN_COURS', 'ANALYSTE', { nom: 'x' }, non)).toBeNull()
   })
 })
 
@@ -180,5 +207,25 @@ describe('peutRetirerSoumission', () => {
     for (const s of ['EN_COURS', 'APPROUVE', 'REJETE', 'TERMINE', 'ARCHIVE']) {
       expect(peutRetirerSoumission(s, { editable: true, peutApprouver: true, approuvee: false })).toBe(false)
     }
+  })
+})
+
+// KO-B (recette v2 2026-12-16) : « Rouvrir en nouvelle version » (panneau des risques résiduels) et « Nouvelle révision »
+// s'affichent selon la même règle que POST /revisions ; jamais pendant la soumission.
+import { peutOuvrirNouvelleVersion } from '@/lib/analyse-statut-transition'
+
+describe('peutOuvrirNouvelleVersion', () => {
+  it('auteur éditeur sur une analyse approuvée (APPROUVE, TERMINE / ARCHIVE approuvée) : bouton masqué', () => {
+    for (const s of ['APPROUVE', 'TERMINE', 'ARCHIVE']) {
+      expect(peutOuvrirNouvelleVersion(s, '2026-12-15', { editable: true, peutApprouver: false })).toBe(false)
+      expect(peutOuvrirNouvelleVersion(s, '2026-12-15', { editable: false, peutApprouver: true })).toBe(true)
+    }
+  })
+  it('analyse soumise : jamais', () => {
+    expect(peutOuvrirNouvelleVersion('SOUMIS', null, { editable: true, peutApprouver: true })).toBe(false)
+  })
+  it('analyse non approuvée (gelée seulement) : éditeur', () => {
+    expect(peutOuvrirNouvelleVersion('TERMINE', null, { editable: true, peutApprouver: false })).toBe(true)
+    expect(peutOuvrirNouvelleVersion('EN_COURS', null, { editable: false, peutApprouver: true })).toBe(false)
   })
 })

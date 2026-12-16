@@ -10,7 +10,7 @@
 import QualiteDonnee from '@/components/QualiteDonnee'
 import type { BlocageDemandeValidation } from '@/lib/qualite-demande'
 import { Plus, Download, Trash2, Pencil, AlertTriangle, ShieldAlert, ClipboardCheck, ChevronDown } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from '@/lib/i18n/context'
 import { apiErrorMessage } from '@/lib/api-error'
 import ConfirmDialog from '@/components/ConfirmDialog'
@@ -69,6 +69,10 @@ export default function RegistreTicManager({ canManage, peutDemanderQualite = fa
   const [editing, setEditing] = useState<string | null>(null)
   const [form, setForm] = useState({ ...emptyForm })
   const [err, setErr] = useState<string | null>(null)
+  // KO-D1 (recette v2) : l'échec d'enregistrement s'affiche près du bouton d'envoi (et reçoit le focus), saisie conservée.
+  const [formErr, setFormErr] = useState<string | null>(null)
+  const formErrRef = useRef<HTMLDivElement>(null)
+  useEffect(() => { if (formErr) formErrRef.current?.focus() }, [formErr])
   const [confirmDel, setConfirmDel] = useState<string | null>(null)
 
   async function reload() {
@@ -89,7 +93,7 @@ export default function RegistreTicManager({ canManage, peutDemanderQualite = fa
     document.getElementById(decodeURIComponent(h.slice(1)))?.scrollIntoView({ block: 'center' })
   }, [data])
 
-  function openCreate() { setEditing(null); setForm({ ...emptyForm }); setErr(null); setShowForm(true) }
+  function openCreate() { setEditing(null); setForm({ ...emptyForm }); setErr(null); setFormErr(null); setShowForm(true) }
   function openEdit(a: Arrangement) {
     setEditing(a.id)
     setForm({
@@ -99,16 +103,17 @@ export default function RegistreTicManager({ canManage, peutDemanderQualite = fa
       paysDonnees: a.paysDonnees ?? '', sousTraitance: a.sousTraitance, tierId: a.tierId ?? '',
       strategieSortie: a.strategieSortie ?? '', prestataireAlternatif: a.prestataireAlternatif ?? '', strategieSortieTesteeLe: a.strategieSortieTesteeLe ? a.strategieSortieTesteeLe.slice(0, 10) : '',
     })
-    setErr(null); setShowForm(true)
+    setErr(null); setFormErr(null); setShowForm(true)
   }
 
   async function save(e: React.FormEvent) {
     e.preventDefault()
+    setFormErr(null)
     const url = editing ? `/api/reglementaire/registre-tic/${editing}` : '/api/reglementaire/registre-tic'
     const res = await fetch(url, { method: editing ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...form, tierId: form.tierId || null }) })
     if (!res.ok) {
       const d = await res.json().catch(() => ({}))
-      setErr(d.error === 'reference_requise' || d.error === 'prestataire_requis' ? r.errorRequired : apiErrorMessage(d.error, t, r.erreurGenerique))
+      setFormErr(d.error === 'reference_requise' || d.error === 'prestataire_requis' ? r.errorRequired : apiErrorMessage(d.error, t, r.erreurGenerique))
       return
     }
     // Double validation : abaisser la criticité d'un contrat critique ou important attend une seconde personne habilitée.
@@ -270,6 +275,7 @@ export default function RegistreTicManager({ canManage, peutDemanderQualite = fa
             <label className="block"><span className="text-sm text-gray-700 dark:text-gray-300">{r.champ.strategieSortieTesteeLe}</span>
               <input type="date" className={`mt-1 ${inputCls}`} value={form.strategieSortieTesteeLe} onChange={e => setForm({ ...form, strategieSortieTesteeLe: e.target.value })} /></label>
           </div>
+          {formErr && <div ref={formErrRef} tabIndex={-1} role="alert" className="bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-red-700 dark:text-red-300 rounded-lg px-3 py-2 text-sm"><AlertTriangle size={14} className="inline align-[-0.15em] mr-1" aria-hidden="true" /> {formErr}</div>}
           <div className="flex gap-2">
             <button type="submit" className="bg-ebios-600 hover:bg-ebios-700 text-white text-sm font-medium py-2 px-4 rounded-lg">{t.save}</button>
             <button type="button" onClick={() => setShowForm(false)} className="btn-secondary text-sm py-2 px-4">{t.cancel}</button>

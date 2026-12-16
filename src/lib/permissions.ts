@@ -471,6 +471,14 @@ export function peutGererRegistreTic(role: UserRole): boolean {
 }
 
 /**
+ * Peut lire les dépendances des fonctions critiques ou importantes (DORA) : gestion du registre TIC ou lecture globale du
+ * dispositif. Partagé par GET /api/resilience/dependances et la page /reglementaire (KO-B3 : pas d'appel sans droit).
+ */
+export function peutLireDependancesCritiques(role: UserRole): boolean {
+  return peutGererRegistreTic(role) || hasGlobalReadDispositif(role)
+}
+
+/**
  * Peut consulter les risques proposés depuis le registre TIC et la résilience : rôles qui lisent déjà le registre TIC
  * et la cartographie des fonctions critiques (gouvernance et lecture globale du dispositif), sauf LECTEUR.
  */
@@ -588,11 +596,13 @@ export function peutExecuterControle(role: UserRole): boolean {
 }
 
 /**
- * Peut demander la validation qualité d'une donnée qu'il lit (lot G2c-3) : tout rôle sauf LECTEUR et AUDITEUR (3ᵉ ligne :
- * écriture réservée au module Audit interne, recette 2026-12-16). Signaler reste ouvert à tous (D7).
+ * Peut demander la validation qualité d'une donnée (lot G2c-3) : rôles qui écrivent la donnée opérationnelle
+ * (`ecritOperationnel`) — ni LECTEUR, ni AUDITEUR (3ᵉ ligne : écriture réservée au module Audit interne, recette
+ * 2026-12-16), ni DIRECTION_METIER (lecture seule + acceptation des risques résiduels, KO-B1 recette v2).
+ * Signaler reste ouvert à tous (D7).
  */
 export function peutDemanderValidationQualite(role: UserRole): boolean {
-  return role !== 'LECTEUR' && role !== 'AUDITEUR'
+  return ecritOperationnel(role)
 }
 
 /** Gouverne l'appétit au risque (décision de gouvernance) : administrateur d'org, gestionnaire des risques ou RSSI. */

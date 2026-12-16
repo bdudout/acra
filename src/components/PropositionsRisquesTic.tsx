@@ -10,7 +10,11 @@ import type { PropositionRisqueTic } from '@/lib/propositions-risques-tic'
 type Proposition = PropositionRisqueTic & { intitule: string; description: string }
 const URL_API = '/api/risk-items/propositions-tic'
 
-export default function PropositionsRisquesTic({ onValidee }: { onValidee?: () => void }) {
+/**
+ * `peutVoir` : droit de lecture des propositions (`peutVoirPropositionsRisquesTic`) ET modules actifs, décidé par la page.
+ * Faux → aucun appel (KO-B3 : plus de 403 en console pour ANALYSTE / METIER), rien d'affiché.
+ */
+export default function PropositionsRisquesTic({ onValidee, peutVoir }: { onValidee?: () => void; peutVoir: boolean }) {
   const { t } = useTranslation()
   const l = t.propositionsTic
   const [props, setProps] = useState<Proposition[] | null>(null)
@@ -31,6 +35,7 @@ export default function PropositionsRisquesTic({ onValidee }: { onValidee?: () =
   }, [props])
 
   useEffect(() => {
+    if (!peutVoir) return
     let annule = false
     // 401/403/404 : droit ou module absent → rien à afficher ; panne réseau ou serveur → ligne d'erreur.
     let panne = false
@@ -42,7 +47,7 @@ export default function PropositionsRisquesTic({ onValidee }: { onValidee?: () =
         setPeutTraiter(j?.peutTraiter !== false) // absent = ancien serveur : boutons affichés, la route reste juge
       })
     return () => { annule = true }
-  }, [])
+  }, [peutVoir])
 
   async function traiter(p: Proposition, action: 'VALIDER' | 'ECARTER') {
     setEnCours(p.cle); setMsg(null)
@@ -54,6 +59,7 @@ export default function PropositionsRisquesTic({ onValidee }: { onValidee?: () =
     if (action === 'VALIDER') onValidee?.()
   }
 
+  if (!peutVoir) return null
   if (erreurChargement) return <p role="alert" className="mb-5 text-sm text-red-700 dark:text-red-300">{l.erreurChargement}</p>
   if (!props || (props.length === 0 && !msg)) return null
   return (

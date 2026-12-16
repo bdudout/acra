@@ -92,7 +92,7 @@ export default function OrgSwitcher() {
       </button>
 
       {open && (
-        <div role="listbox" className="absolute right-0 z-50 mt-1 max-h-72 w-64 overflow-auto rounded-md border border-gray-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-800">
+        <div role="listbox" aria-label={t.nav.organization} className="absolute right-0 z-50 mt-1 max-h-72 w-64 overflow-auto rounded-md border border-gray-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-800">
           <div className="px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-gray-400">{t.nav.organization}</div>
           {displayOptions.map(o => (
             <button

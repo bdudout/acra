@@ -41,6 +41,8 @@ export interface AnalyseAccess {
   /** Propriétaire. */
   userId: string
   statut: string
+  /** Date d'approbation : une TERMINE / ARCHIVE qui en porte une reste figée (KO-A). */
+  approuveLe: Date | null
   methode: string
   risquesResiduelsStatut: string | null
   accesUtilisateurs: { userId: string; permission: AnalysePermission }[]
@@ -116,7 +118,7 @@ export function withAccess<O extends OrgTarget, B = undefined>(
       const row = id
         ? await prisma.analyse.findFirst({
             where: await analyseAccessWhere(user.id, user.role, id),
-            select: { id: true, organizationId: true, userId: true, statut: true, methode: true, risquesResiduelsStatut: true, deletedAt: true, accesUtilisateurs: { select: { userId: true, permission: true } } },
+            select: { id: true, organizationId: true, userId: true, statut: true, approuveLe: true, methode: true, risquesResiduelsStatut: true, deletedAt: true, accesUtilisateurs: { select: { userId: true, permission: true } } },
           })
         : null
       if (!row || row.deletedAt) return fail(404, 'not_found')

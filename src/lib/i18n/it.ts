@@ -284,6 +284,9 @@ export const it: Translations = {
     idempotence_cle_consommee: 'Chiave di idempotenza già consumata (proposta respinta o scaduta): fornite una nuova chiave.',
     conformite_org_indisponible: 'Conformità dell’organizzazione non disponibile: la conformità è disattivata o mantenuta da ogni analisi. I trattamenti degli scostamenti si gestiscono quindi nell’analisi.',
     LAST_ORG_ADMIN: 'Questo account è l’ultimo amministratore della sua organizzazione: nominate prima un altro amministratore.',
+    statut_approuvee_reserve: 'Analisi approvata: solo chi è abilitato ad approvarla può archiviarla o aprirne una nuova versione.',
+    module_inactif: 'Questo modulo è stato appena disattivato per la sua organizzazione: il salvataggio non è possibile. I dati inseriti restano sullo schermo; contatti l’amministratore.',
+    ADMIN_AUTO_RETRAIT: 'Non può revocare i propri diritti di amministratore: lo chieda a un altro amministratore.',
   },
   loading:    'Caricamento…',
   saving:     'Salvataggio…',
@@ -1574,6 +1577,7 @@ export const it: Translations = {
     categoryPlaceholder: 'Nome della categoria',
     addCategory: 'Aggiungi una categoria',
     resetDefault: 'Ripristina (Basilea)',
+    baleShort: 'Basilea',
     bale: {
       '1': 'Frode interna',
       '2': 'Frode esterna',
@@ -3998,6 +4002,7 @@ export const it: Translations = {
 
   workshop: {
     saveNext:     'Salva & Continua →',
+    nextReadOnly: 'Workshop successivo →',
     saveDone:     'Salva & Completa ✅',
     saving:       'Salvataggio…',
     backBtn:      '← Indietro',

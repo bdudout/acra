@@ -284,6 +284,9 @@ export const de: Translations = {
     idempotence_cle_consommee: 'Idempotenzschlüssel bereits verbraucht (Vorschlag abgelehnt oder abgelaufen): Geben Sie einen neuen Schlüssel an.',
     conformite_org_indisponible: 'Konformität der Organisation nicht verfügbar: Die Konformität ist deaktiviert oder wird von jeder Analyse geführt. Abweichungsbehandlungen werden dann in der Analyse verwaltet.',
     LAST_ORG_ADMIN: 'Dieses Konto ist der letzte Administrator seiner Organisation: Ernennen Sie zuerst einen anderen Administrator.',
+    statut_approuvee_reserve: 'Genehmigte Analyse: Nur wer sie genehmigen darf, kann sie archivieren oder eine neue Version öffnen.',
+    module_inactif: 'Dieses Modul wurde soeben für Ihre Organisation deaktiviert: Speichern ist nicht möglich. Ihre Eingabe bleibt auf dem Bildschirm erhalten; wenden Sie sich an Ihren Administrator.',
+    ADMIN_AUTO_RETRAIT: 'Sie können sich Ihre eigenen Administratorrechte nicht entziehen: Bitten Sie einen anderen Administrator darum.',
   },
   loading:    'Wird geladen…',
   saving:     'Speichern…',
@@ -1573,6 +1576,7 @@ export const de: Translations = {
     categoryPlaceholder: 'Kategoriename',
     addCategory: 'Kategorie hinzufügen',
     resetDefault: 'Zurücksetzen (Basel)',
+    baleShort: 'Basel',
     bale: {
       '1': 'Interner Betrug',
       '2': 'Externer Betrug',
@@ -3997,6 +4001,7 @@ export const de: Translations = {
 
   workshop: {
     saveNext:     'Speichern & Weiter →',
+    nextReadOnly: 'Nächster Workshop →',
     saveDone:     'Speichern & Abschließen ✅',
     saving:       'Speichern…',
     backBtn:      '← Zurück',

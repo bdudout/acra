@@ -13,6 +13,7 @@ import { usesDirectRiskEntry } from '@/lib/methodes'
 import { patternLabel, patternsOf } from '@/lib/patterns-archi'
 import { loadDirectReport } from '@/lib/rapport-methode-directe.server'
 import { buildDirectReportWorkbook } from '@/lib/rapport-methode-directe-xlsx'
+import { addAtelier1Sheets, type CadrageAtelier1 } from '@/lib/analyse-xlsx-atelier1'
 // Import side-effect uniquement : force Next à TRACER @react-pdf/renderer dans le
 // build standalone (le rendu réel passe par le CJS esbuild chargé au runtime).
 import '@react-pdf/renderer'
@@ -326,6 +327,12 @@ export async function GET(
     ])
     // Titre en gras sur la première ligne
     wsResume.getCell('A1').font = { bold: true, size: 13 }
+
+    // ── Atelier 1 : valeurs métier, biens supports, événements redoutés (KO-C,
+    // parité avec le PDF) — libellés dans la langue de l'export (?lang=, repli fr).
+    const xlsxLangParam = searchParams.get('lang')
+    const xlsxLocale = ['fr', 'en', 'de', 'es', 'it'].includes(xlsxLangParam ?? '') ? (xlsxLangParam as string) : 'fr'
+    addAtelier1Sheets(wb, analyse.cadrage as CadrageAtelier1 | null, xlsxLocale)
 
     // ── Feuille 2 : Sources de risque ──────────────────────────────────
     const wsSR = wb.addWorksheet('Sources de risque')

@@ -23,7 +23,7 @@ import EcosystemRadar from '@/components/EcosystemRadar'
 import { getEffectiveScaleConfig } from '@/lib/configuration-server'
 import { getOrgConfig, optionsStructure } from '@/lib/org-config.server'
 import { analyseGelee } from '@/lib/gel-analyse'
-import { verrouStatut, nouvelleVersionPermise } from '@/lib/analyse-statut-transition'
+import { verrouStatut, peutOuvrirNouvelleVersion } from '@/lib/analyse-statut-transition'
 import AccessPanel from '@/components/AccessPanel'
 import PDFExportButton from '@/components/PDFExportButton'
 import PptxExportButton from '@/components/PptxExportButton'
@@ -175,8 +175,10 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
   // Verrouillage si analyse approuvée (sauf ADMIN) OU gelée (risques résiduels acceptés)
   const gelee = analyseGelee((analyse as any).risquesResiduelsStatut, orgConfig.gelApresAcceptationActive)
   // Recette 2026-12-16 (KO-3, KO-8) : SOUMIS figé pour tous, APPROUVE sauf ADMIN d'instance — même règle que l'API.
-  const locked = verrouStatut(analyse.statut, userRole) !== null || gelee
+  const locked = verrouStatut(analyse.statut, userRole, { approuvee: !!analyse.approuveLe }) !== null || gelee
   const isOwner = analyse.userId === userId
+  // KO-B (recette v2) : « Nouvelle révision » et « Rouvrir en nouvelle version » suivent la règle de POST /revisions.
+  const nouvelleVersion = peutOuvrirNouvelleVersion(analyse.statut, analyse.approuveLe, { editable, peutApprouver: canApprove })
 
   // Projet 360 de rattachement (s'il reste accessible) : bascule de vue analyse ⇄ projet, et qualification complétée
   // par les réponses équivalentes de la qualification 360 (jamais à la place d'une réponse saisie).
@@ -289,7 +291,7 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
               <PDFExportButton analyseId={analyse.id} />
               <DocxExportButton analyseId={analyse.id} />
               <PptxExportButton analyseId={analyse.id} />
-              <a href={`/api/export/${analyse.id}?format=xlsx`} className="btn-secondary">
+              <a href={`/api/export/${analyse.id}?format=xlsx&lang=${locale}`} className="btn-secondary">
                 <BookOpen size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> Excel
               </a>
               <a href={`/api/export/${analyse.id}?format=csv`} className="btn-secondary">
@@ -309,7 +311,7 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
             initialVersion={formatVersion((analyse as any).versionMajeure ?? 1, (analyse as any).versionMineure ?? 0)}
             // KO-7 : la nouvelle version est le moyen de rouvrir une analyse approuvée ou gelée ; pas pendant la soumission.
             // Suite N-1 : sur une analyse approuvée, réservée à qui peut approuver (même règle que POST /revisions).
-            canRevise={analyse.statut !== 'SOUMIS' && nouvelleVersionPermise(analyse.statut, analyse.approuveLe, { editable, peutApprouver: canApprove })}
+            canRevise={nouvelleVersion}
           />
         </div>
 
@@ -572,7 +574,7 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
                 risquesHref={riskTreatmentHref(analyse.id, analyse.methode)}
                 canAct={canAcceptResidualRisks(userWorkflow, orgConfig.acceptationRisquesActive)}
                 gelActive={orgConfig.gelApresAcceptationActive}
-                canReopen={editable}
+                canReopen={nouvelleVersion}
                 locale={locale}
               />
             )}

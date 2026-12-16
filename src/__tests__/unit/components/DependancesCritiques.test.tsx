@@ -18,7 +18,7 @@ const donnees = analyserDependances([
 describe('DependancesCritiques', () => {
   it('synthèse, concentration et écarts', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => JSON.parse(JSON.stringify(donnees)) })))
-    render(<DependancesCritiques />)
+    render(<DependancesCritiques peutVoir />)
     expect(await screen.findByTestId('synthese-dependances')).toHaveTextContent('2 fonction(s) critique(s) ou importante(s) · 2 avec des écarts · 4 écart(s) majeur(s)')
     expect(screen.getByText('PSP soutient plusieurs fonctions : Paiements, Virements')).toBeInTheDocument()
     expect(within(screen.getByRole('list', { name: 'Écarts — Paiements' })).getByText('RTO au-delà de la tolérance')).toBeInTheDocument()
@@ -28,7 +28,7 @@ describe('DependancesCritiques', () => {
   it('scénarios, dernier test, et ajout d’un scénario (droit de modification)', async () => {
     const fetchMock = vi.fn(async (_u: string, init?: RequestInit) => ({ ok: true, json: async () => (init?.method === 'POST' ? {} : { ...JSON.parse(JSON.stringify(donnees)), peutModifier: true, scenariosDetail: { s1: { description: null, mesures: 'Sauvegardes immuables', dateEvaluation: null } } }) }))
     vi.stubGlobal('fetch', fetchMock)
-    render(<DependancesCritiques />)
+    render(<DependancesCritiques peutVoir />)
     const sc = await screen.findByRole('list', { name: 'Scénarios sévères mais plausibles — Paiements' })
     expect(within(sc).getByText('au-delà de la tolérance')).toBeInTheDocument()
     expect(screen.getByText(/Dernier test réalisé : 2026-09-01 \(reprise constatée : 10 h\)/)).toBeInTheDocument()
@@ -44,17 +44,17 @@ describe('DependancesCritiques', () => {
 describe('DependancesCritiques — erreur, chargement, suppression (UX-9, UX-18)', () => {
   it('chargement en role=status ; erreur serveur en role=alert (la section ne disparaît plus)', async () => {
     vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
-    const { unmount } = render(<DependancesCritiques />)
+    const { unmount } = render(<DependancesCritiques peutVoir />)
     expect(screen.getByRole('status')).toHaveTextContent('Chargement…')
     unmount()
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 500, json: async () => ({}) })))
-    render(<DependancesCritiques />)
+    render(<DependancesCritiques peutVoir />)
     expect(await screen.findByRole('alert')).toHaveTextContent('Chargement impossible')
   })
   it('supprimer un scénario demande confirmation', async () => {
     const fetchMock = vi.fn(async (_u: string, init?: RequestInit) => ({ ok: true, json: async () => (init?.method === 'DELETE' ? {} : { ...JSON.parse(JSON.stringify(donnees)), peutModifier: true }) }))
     vi.stubGlobal('fetch', fetchMock)
-    render(<DependancesCritiques />)
+    render(<DependancesCritiques peutVoir />)
     const sc = await screen.findByRole('list', { name: 'Scénarios sévères mais plausibles — Paiements' })
     fireEvent.click(within(sc).getAllByRole('button', { name: /Supprimer/ })[0])
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
@@ -64,5 +64,18 @@ describe('DependancesCritiques — erreur, chargement, suppression (UX-9, UX-18)
     fireEvent.click(within(sc).getAllByRole('button', { name: /Supprimer/ })[0])
     fireEvent.click(await screen.findByRole('button', { name: 'Supprimer' }))
     await waitFor(() => expect(fetchMock.mock.calls.some(c => c[1]?.method === 'DELETE')).toBe(true))
+  })
+})
+
+// KO-B3 (recette v2 2026-12-16) : ANALYSTE, METIER et LECTEUR ne déclenchent plus de GET /api/resilience/dependances
+// répondu 403 en console sur /reglementaire.
+describe('DependancesCritiques — garde de droit', () => {
+  it('sans droit (peutVoir=false) : aucun appel réseau, rien d’affiché', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    const { container } = render(<DependancesCritiques peutVoir={false} />)
+    await new Promise(r => setTimeout(r, 20))
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(container).toBeEmptyDOMElement()
   })
 })

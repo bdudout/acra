@@ -119,6 +119,10 @@ const DEFAUT_5: Config = {
 export default function ConfigurationPage() {
   const router = useRouter()
   const { t, locale } = useTranslation()
+  // Libellés d'échelle par défaut (« Limitée »…) et codes de traitement (REDUIRE…)
+  // traduits dans les noms accessibles ; un libellé personnalisé reste tel quel.
+  const trL = (l: string) => (t.scaleDefaults as Record<string, string>)[l] ?? l
+  const trStrat = (code: string) => (t.strategyLabels as Record<string, string>)[code] ?? code
   const { CATEGORIES_BIENS_SUPPORTS } = useEbiosData()
   const { data: session } = useSession()
   // Rôle effectif dans l'organisation active (celui des API) ; repli sur le rôle de session le temps du chargement.
@@ -1030,7 +1034,7 @@ export default function ConfigurationPage() {
                           <input
                             value={n.couleur}
                             onChange={e => updateGravite(i, 'couleur', e.target.value)}
-                            aria-label={`${t.a11y.colorHex} — ${n.label || `${t.config.levelCol} ${n.niveau}`}`}
+                            aria-label={`${t.a11y.colorHex} — ${n.label ? trL(n.label) : `${t.config.levelCol} ${n.niveau}`}`}
                             className="input text-xs w-24 font-mono"
                             placeholder="#000000"
                           />
@@ -1097,7 +1101,7 @@ export default function ConfigurationPage() {
                           <input
                             value={n.couleur}
                             onChange={e => updateVraisemblance(i, 'couleur', e.target.value)}
-                            aria-label={`${t.a11y.colorHex} — ${n.label || `${t.config.levelCol} ${n.niveau}`}`}
+                            aria-label={`${t.a11y.colorHex} — ${n.label ? trL(n.label) : `${t.config.levelCol} ${n.niveau}`}`}
                             className="input text-xs w-24 font-mono"
                             placeholder="#000000"
                           />
@@ -1244,7 +1248,7 @@ export default function ConfigurationPage() {
                                 disabled={!isAdmin}
                                 className="text-xs rounded-md border-2 px-1.5 py-1 font-medium cursor-pointer disabled:cursor-not-allowed"
                                 style={{ borderColor: couleur, backgroundColor: `${couleur}22`, color: couleur }}
-                                aria-label={`${v.label} / ${g.label}`}
+                                aria-label={`${trL(v.label)} / ${trL(g.label)}`}
                               >
                                 {config.seuilsMatrice.map((s, si) => (
                                   <option key={si} value={s.label}>{s.label}</option>
@@ -1482,7 +1486,7 @@ export default function ConfigurationPage() {
                 const locked = f.disabled           // toggle non actionnable (dépendance OU forçage instance)
                 const effValue = isForced ? f.value : (f.value && !off)
                 return (
-                <div key={f.field} className={`flex items-start justify-between gap-4 p-4 rounded-lg border border-gray-200 bg-gray-50 ${f.indent ? 'ml-6' : ''} ${off ? 'opacity-60' : ''}`}>
+                <div key={f.field} className={`flex items-start justify-between gap-4 p-4 rounded-lg border border-gray-200 bg-gray-50 ${f.indent ? 'ml-6' : ''}`}>
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-gray-800">{f.title}</p>
                     <p className="text-xs text-gray-500 mt-0.5">{f.desc}</p>
@@ -1803,7 +1807,7 @@ export default function ConfigurationPage() {
                       type="button"
                       onClick={() => removeEntite(idx)}
                       className="text-indigo-500 hover:text-red-600 transition-colors font-bold leading-none"
-                      aria-label={`Supprimer ${e}`}
+                      aria-label={`${t.delete} ${e}`}
                     >
                       ×
                     </button>
@@ -1944,13 +1948,13 @@ export default function ConfigurationPage() {
               {strategies.map((s, idx) => (
                 <div key={s.value} className="p-3 rounded-lg border border-gray-200 bg-gray-50/50">
                   <div className="flex items-center gap-2 mb-2">
-                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${s.color}`}>{s.value}</span>
+                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${s.color}`}>{trStrat(s.value)}</span>
                     <input
                       value={s.label}
                       onChange={e => updateStrat(idx, 'label', e.target.value)}
                       className="input flex-1 text-sm font-medium"
                       placeholder={t.config.strategiesLabelPh}
-                      aria-label={`${s.value} — ${t.config.strategiesLabelPh}`}
+                      aria-label={`${trStrat(s.value)} — ${t.config.strategiesLabelPh}`}
                     />
                   </div>
                   <input
@@ -1958,14 +1962,14 @@ export default function ConfigurationPage() {
                     onChange={e => updateStrat(idx, 'description', e.target.value)}
                     className="input w-full text-sm mb-2"
                     placeholder={t.config.strategiesDescPh}
-                    aria-label={`${s.value} — ${t.config.strategiesDescPh}`}
+                    aria-label={`${trStrat(s.value)} — ${t.config.strategiesDescPh}`}
                   />
                   <input
                     value={s.conseil}
                     onChange={e => updateStrat(idx, 'conseil', e.target.value)}
                     className="input w-full text-xs"
                     placeholder={t.config.strategiesAdvicePh}
-                    aria-label={`${s.value} — ${t.config.strategiesAdvicePh}`}
+                    aria-label={`${trStrat(s.value)} — ${t.config.strategiesAdvicePh}`}
                   />
                 </div>
               ))}

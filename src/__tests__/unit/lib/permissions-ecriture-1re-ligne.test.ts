@@ -28,3 +28,14 @@ describe('ce que leur rôle autorise reste ouvert', () => {
     expect(canAcceptResidualRisks({ id: 'u', role: 'DIRECTION_METIER' }, true)).toBe(true)
   })
 })
+
+// KO-B3 (recette v2 2026-12-16) : prédicat partagé par GET /api/resilience/dependances et la page /reglementaire
+// (l'encart n'appelle pas la route quand le rôle n'y a pas droit).
+import { peutLireDependancesCritiques } from '@/lib/permissions'
+
+describe('peutLireDependancesCritiques', () => {
+  it('gestion du registre TIC ou lecture globale du dispositif : oui ; ANALYSTE, METIER, LECTEUR : non', () => {
+    for (const r of ['ADMIN', 'RSSI', 'RISK_MANAGER', 'CONFORMITE', 'DPO', 'DIRECTION_METIER', 'CONTROLEUR', 'AUDITEUR'] as const) expect(peutLireDependancesCritiques(r)).toBe(true)
+    for (const r of ['ANALYSTE', 'METIER', 'LECTEUR'] as const) expect(peutLireDependancesCritiques(r)).toBe(false)
+  })
+})

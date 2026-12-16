@@ -12,7 +12,7 @@ vi.mock('@/lib/prisma', () => {
   return { prisma }
 })
 vi.mock('@/lib/org-config.server', () => ({ getOrgConfig: vi.fn(async () => ({ quatreYeuxNiveau: 'ACTIF', quatreYeuxActions: [], validationAnalyseSystematique: false })) }))
-vi.mock('@/lib/org-context.server', () => ({ roleSurRessource: vi.fn(async () => 'RISK_MANAGER') }))
+vi.mock('@/lib/org-context.server', () => ({ roleSurRessource: vi.fn(async () => 'RISK_MANAGER'), getEffectiveRoleForOrg: vi.fn(async () => 'RISK_MANAGER') }))
 vi.mock('@/lib/logger', () => ({ auditLog: vi.fn(async () => {}) }))
 vi.mock('@/lib/configuration-server', () => ({ getEffectiveScaleConfig: vi.fn(async () => null) }))
 

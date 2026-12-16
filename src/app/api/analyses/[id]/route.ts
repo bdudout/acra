@@ -60,9 +60,10 @@ export const PATCH = withAccess({ org: { analyse: 'id', write: true }, rateLimit
 
   const body = await req.json().catch(() => null)
   if (!body || typeof body !== 'object' || Array.isArray(body)) return NextResponse.json({ error: 'invalid_body' }, { status: 400 })
-  // Recette 2026-12-16 (KO-3, KO-8) : une analyse SOUMISE (ou APPROUVÉE, sauf ADMIN d'instance) a son contenu figé —
+  // Recette 2026-12-16 (KO-3, KO-8, KO-A) : une analyse SOUMISE (ou approuvée, y compris TERMINE / ARCHIVE après
+  // approbation, sauf ADMIN d'instance) a son contenu figé —
   // nom et métadonnées refusés ; seul le statut (retrait, annulation, archivage : tableau de transitions) passe.
-  const fige = patchBloqueParStatut(existing.statut, user.role, body as Record<string, unknown>)
+  const fige = patchBloqueParStatut(existing.statut, user.role, body as Record<string, unknown>, { approuvee: !!existing.approuveLe })
   if (fige) return NextResponse.json({ error: fige }, { status: 403 })
   const allowed = ['nom', 'description', 'organisation', 'secteur', 'sousSecteur', 'atelierCourant', 'dateEcheance', 'referentielMesures', 'isSocle']
   const data: Record<string, unknown> = {}

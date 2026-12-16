@@ -299,7 +299,7 @@ export default async function AtelierPage({
   // Recette 2026-12-16 (KO-3, KO-8) : analyse SOUMISE ou APPROUVÉE (sauf ADMIN d'instance) = même lecture seule que l'API,
   // annoncée par un bandeau (au lieu de champs saisissables qui échouent en 403 à chaque sauvegarde).
   const gelee = analyseGelee((analyse as any).risquesResiduelsStatut, orgConfig.gelApresAcceptationActive)
-  const motifStatut = verrouStatut(analyse.statut, userRole)
+  const motifStatut = verrouStatut(analyse.statut, userRole, { approuvee: !!analyse.approuveLe })
   const workshopsEditable = editable && !gelee && !motifStatut
   const motifLectureSeule = editable ? (motifStatut ?? (gelee ? 'ANALYSE_GELEE' as const : null)) : null
   const conseilsActive = orgConfig.conseilsAteliersActive

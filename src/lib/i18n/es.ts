@@ -284,6 +284,9 @@ export const es: Translations = {
     idempotence_cle_consommee: 'Clave de idempotencia ya consumida (propuesta rechazada o caducada): proporcione una nueva clave.',
     conformite_org_indisponible: 'Conformidad de la organización no disponible: la conformidad está desactivada o la mantiene cada análisis. Los tratamientos de brechas se gestionan entonces en el análisis.',
     LAST_ORG_ADMIN: 'Esta cuenta es el último administrador de su organización: designe primero a otro administrador.',
+    statut_approuvee_reserve: 'Análisis aprobado: solo una persona habilitada para aprobarlo puede archivarlo o abrir una nueva versión.',
+    module_inactif: 'Este módulo acaba de desactivarse para su organización: no es posible guardar. Sus datos se conservan en pantalla; contacte con su administrador.',
+    ADMIN_AUTO_RETRAIT: 'No puede retirarse sus propios derechos de administrador: pídaselo a otro administrador.',
   },
   loading:    'Cargando…',
   saving:     'Guardando…',
@@ -1574,6 +1577,7 @@ export const es: Translations = {
     categoryPlaceholder: 'Nombre de la categoría',
     addCategory: 'Añadir una categoría',
     resetDefault: 'Restablecer (Basilea)',
+    baleShort: 'Basilea',
     bale: {
       '1': 'Fraude interno',
       '2': 'Fraude externo',
@@ -3998,6 +4002,7 @@ export const es: Translations = {
 
   workshop: {
     saveNext:     'Guardar & Continuar →',
+    nextReadOnly: 'Siguiente taller →',
     saveDone:     'Guardar & Completar ✅',
     saving:       'Guardando…',
     backBtn:      '← Volver',

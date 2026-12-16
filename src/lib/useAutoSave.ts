@@ -16,11 +16,22 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 export type AutoSaveStatus = 'idle' | 'pending' | 'saving' | 'saved' | 'error'
 
 /** Options de useAutoSave (délai de debounce, activation…). */
-export interface AutoSaveOptions {
+export interface AutoSaveOptions<T = unknown> {
   /** Délai en ms avant déclenchement de la sauvegarde (default: 1500) */
   delay?: number
   /** Ne pas sauvegarder automatiquement — utile quand la donnée est en cours de chargement */
   disabled?: boolean
+  /**
+   * État initial « non saisi » (ex. pré-remplissage automatique d'une analyse neuve) : tant que l'utilisateur n'a
+   * rien modifié, une donnée de même contenu devient la référence SANS être envoyée (recette 2026-12-16, §2.1).
+   */
+  reference?: T
+}
+
+/** Même contenu (comparaison structurelle sérialisée) ; à défaut de sérialisation, même référence. */
+function memeContenu(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true
+  try { return JSON.stringify(a) === JSON.stringify(b) } catch { return false }
 }
 
 /** Valeur retournée par useAutoSave : statut courant + éventuels contrôles (sauvegarde forcée…). */
@@ -39,9 +50,9 @@ export const DELAIS_REPRISE_MS = [2_000, 5_000, 15_000, 30_000, 60_000]
 export function useAutoSave<T>(
   data: T,
   saveFn: (data: T, contexte?: { depart: true }) => Promise<void>,
-  options: AutoSaveOptions = {}
+  options: AutoSaveOptions<T> = {}
 ): AutoSaveResult {
-  const { delay = 1500, disabled = false } = options
+  const { delay = 1500, disabled = false, reference } = options
 
   const [status, setStatus] = useState<AutoSaveStatus>('idle')
   const [lastSaved, setLastSaved] = useState<Date | null>(null)
@@ -56,6 +67,8 @@ export function useAutoSave<T>(
   // Dernière donnée connue (chargée, ou déjà planifiée) : un simple changement d'option (`disabled`, `delay`)
   // ne doit pas envoyer une donnée que l'utilisateur n'a pas modifiée (FIN-KO-2 : PUT après « Retirer la soumission »).
   const baseRef = useRef(data)
+  // Vrai dès la première modification de l'utilisateur : la `reference` (état initial) ne s'applique plus.
+  const dejaModifieRef = useRef(false)
 
   // Toujours garder la référence à jour pour éviter les stale closures
   saveFnRef.current = saveFn
@@ -102,9 +115,12 @@ export function useAutoSave<T>(
     }
     // En lecture seule, la donnée affichée n'est pas une saisie : elle devient la référence.
     if (disabled) { if (!pendingRef.current) baseRef.current = data; return }
-    // Donnée inchangée et rien en attente : rien à envoyer.
-    if (Object.is(data, baseRef.current) && !pendingRef.current) return
+    // Donnée inchangée (même contenu) et rien en attente : rien à envoyer.
+    if (!pendingRef.current && memeContenu(data, baseRef.current)) { baseRef.current = data; return }
+    // État initial non saisi (pré-remplissage automatique) : nouvelle référence, aucun envoi.
+    if (!pendingRef.current && !dejaModifieRef.current && reference !== undefined && memeContenu(data, reference)) { baseRef.current = data; return }
     baseRef.current = data
+    dejaModifieRef.current = true
 
     if (timerRef.current) clearTimeout(timerRef.current)
     setStatus('pending')
@@ -119,7 +135,7 @@ export function useAutoSave<T>(
     }
     // On veut se re-déclencher à chaque changement de `data`
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, delay, disabled, save])
+  }, [data, delay, disabled, save, reference])
 
   // Flush du dernier edit si une sauvegarde est en attente au moment où l'on quitte :
   // démontage (navigation SPA, clic Navbar) ou fermeture d'onglet (beforeunload/pagehide).

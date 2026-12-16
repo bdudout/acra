@@ -10,7 +10,11 @@ import type { analyserDependances } from '@/lib/dependances-critiques'
 type Donnees = ReturnType<typeof analyserDependances> & { peutModifier?: boolean; scenariosDetail?: Record<string, { description: string | null; mesures: string | null; dateEvaluation: string | null }> }
 const TON: Record<string, string> = { ELEVEE: 'bg-red-100 text-red-900 dark:bg-red-900/40 dark:text-red-100', MOYENNE: 'bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-100', INFO: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-200' }
 
-export default function DependancesCritiques() {
+/**
+ * `peutVoir` : droit de lecture (`peutLireDependancesCritiques`) décidé par la page. Faux → aucun appel (KO-B3 : plus de
+ * 403 en console pour ANALYSTE, METIER et LECTEUR sur /reglementaire), rien d'affiché.
+ */
+export default function DependancesCritiques({ peutVoir }: { peutVoir: boolean }) {
   const { t } = useTranslation()
   const l = t.dependances
   const [d, setD] = useState<Donnees | null>(null)
@@ -21,6 +25,7 @@ export default function DependancesCritiques() {
   const [saisie, setSaisie] = useState<Record<string, { intitule: string; heures: string; mesures: string }>>({})
   const [msg, setMsg] = useState<string | null>(null)
   useEffect(() => {
+    if (!peutVoir) return
     let annule = false
     setErreur(false)
     // 401/403/404 : droit ou module absent, la section n'a pas lieu d'être ; toute autre panne est signalée.
@@ -30,7 +35,7 @@ export default function DependancesCritiques() {
         if (['401', '403', '404'].includes(String(e?.message))) setAbsent(true); else setErreur(true)
       })
     return () => { annule = true }
-  }, [tick])
+  }, [tick, peutVoir])
 
   async function ajouterScenario(processusId: string) {
     const f = saisie[processusId]
@@ -46,7 +51,7 @@ export default function DependancesCritiques() {
   }
   const duree = (m: number | null) => (m == null ? '—' : m >= 1440 && m % 1440 === 0 ? `${m / 1440} ${l.jours}` : m >= 60 ? `${Math.round((m / 60) * 10) / 10} ${l.heureAbr}` : `${m} ${l.minuteAbr}`)
 
-  if (absent) return null
+  if (!peutVoir || absent) return null
   if (erreur) return <p role="alert" className="mt-6 text-sm text-red-700 dark:text-red-300">{l.erreurChargement}</p>
   if (!d) return <p role="status" className="mt-6 text-sm text-gray-600 dark:text-gray-300">{t.pagination.chargement}</p>
   return (

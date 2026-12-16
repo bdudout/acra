@@ -69,7 +69,8 @@ function progressColor(s: ActionsSummary): string {
   return 'text-amber-600 dark:text-amber-400'
 }
 
-export default function PilotageGrc({ canCreateAnalyse = false, projets360 = false }: { canCreateAnalyse?: boolean; projets360?: boolean }) {
+// `lireConformite` (KO-D2, recette 2026-12-16) : sans droit de lecture (ex. DIRECTION_METIER), aucun lien vers /conformite.
+export default function PilotageGrc({ canCreateAnalyse = false, projets360 = false, lireConformite = true }: { canCreateAnalyse?: boolean; projets360?: boolean; lireConformite?: boolean }) {
   const { t, locale } = useTranslation()
   const p = t.pilotage
   const [data, setData] = useState<Rollup | null>(null)
@@ -194,11 +195,18 @@ export default function PilotageGrc({ canCreateAnalyse = false, projets360 = fal
           <ul className="mt-2 flex flex-wrap gap-2">
             {alertesActives.map(k => (
               <li key={k}>
+                {k === 'conformiteSousSeuil' && !lireConformite ? (
+                  <span className="inline-flex items-center gap-1.5 bg-white/15 text-white text-xs px-2.5 py-1 rounded-full">
+                    <AlertTriangle size={12} aria-hidden="true" />
+                    {(p.verdictSignaux as Record<string, string>)[k] ?? k}
+                  </span>
+                ) : (
                 <Link href={SIGNAL_HREF[k]}
                   className="inline-flex items-center gap-1.5 bg-white/15 hover:bg-white/25 text-white text-xs px-2.5 py-1 rounded-full">
                   <AlertTriangle size={12} aria-hidden="true" />
                   {(p.verdictSignaux as Record<string, string>)[k] ?? k}
                 </Link>
+                )}
               </li>
             ))}
           </ul>
@@ -432,8 +440,10 @@ export default function PilotageGrc({ canCreateAnalyse = false, projets360 = fal
       <p className="text-xs text-gray-400 mt-4">
         {p.links}{' '}
         <Link href="/cartographie" className="text-ebios-600 hover:underline">{t.nav.cartographie}</Link>
-        {' · '}
-        <Link href="/conformite" className="text-ebios-600 hover:underline">{t.nav.conformite}</Link>
+        {lireConformite && <>
+          {' · '}
+          <Link href="/conformite" className="text-ebios-600 hover:underline">{t.nav.conformite}</Link>
+        </>}
       </p>
     </div>
   )

@@ -29,4 +29,16 @@ describe('apiErrorMessage', () => {
   it('chaque code a un libellé non vide dans les 5 langues', () => {
     for (const t of [fr, en, de, es, itLocale]) for (const c of API_ERROR_CODES) expect(t.apiErrors[c]).toMatch(/\S/)
   })
+  // KO-B / KO-D1 / KO-I2 (recette v2 2026-12-16) : plus aucun code brut à l'écran.
+  it('statut_approuvee_reserve, module_inactif et ADMIN_AUTO_RETRAIT traduits dans les 5 langues', () => {
+    for (const c of ['statut_approuvee_reserve', 'module_inactif', 'ADMIN_AUTO_RETRAIT'] as const) {
+      expect(API_ERROR_CODES).toContain(c)
+      for (const t of [fr, en, de, es, itLocale]) {
+        const msg = apiErrorMessage(c, t, 'x')
+        expect(msg).not.toBe(c)
+        expect(msg).toMatch(/\S/)
+      }
+      expect(en.apiErrors[c]).not.toBe(fr.apiErrors[c])
+    }
+  })
 })

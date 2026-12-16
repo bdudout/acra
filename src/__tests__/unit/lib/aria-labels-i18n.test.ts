@@ -30,6 +30,18 @@ describe('aria-labels traduits (FIN-KO-5)', () => {
       .flatMap(f => ariaLabelsLitteraux(readFileSync(f, 'utf8')).map(l => `${relative(racine, f)} : ${l}`))
     expect(trouves).toEqual([])
   })
+  // Couloir 1, point 3 (recette 2026-12-16) : /configuration en en/de/es/it.
+  it('/configuration : aucun texte français ni code brut dans les aria-label en gabarit', () => {
+    const src = readFileSync(join(racine, 'src/app/configuration/page.tsx'), 'utf8')
+    const gabarits = [...src.matchAll(/aria-label=\{`([^`]*)`\}/g)].map(m => m[1])
+    // Texte littéral restant une fois les interpolations retirées (« Supprimer ${e}» interdit).
+    const litteraux = gabarits.filter(g => /\p{L}/u.test(g.replace(/\$\{[^}]*\}/g, '')))
+    expect(litteraux).toEqual([])
+    // Libellés d'échelle par défaut (« Limitée ») et codes de traitement (REDUIRE…) traduits.
+    expect(gabarits.filter(g => /\$\{(n|v|g)\.label\b/.test(g) || /\$\{s\.value\}/.test(g))).toEqual([])
+    // Code de traitement brut affiché en badge.
+    expect(src).not.toMatch(/>\{s\.value\}</)
+  })
   it('les nouveaux noms accessibles existent et diffèrent du français dans les 4 autres langues', () => {
     for (const k of ['globalSearch', 'adminNav', 'breadcrumb', 'clearSearch', 'colorHex', 'measurePriority'] as const) {
       for (const l of [en, de, es, itLang]) {

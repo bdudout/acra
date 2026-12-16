@@ -93,10 +93,17 @@ export function peutSoumettreDepuis(statut: string, approuveLe: Date | string | 
 /** Code d'erreur stable (traduit par `t.apiErrors`) quand le statut fige le contenu de l'analyse. */
 export type MotifVerrouStatut = 'ANALYSE_SOUMISE' | 'ANALYSE_APPROUVEE'
 
-/** Le statut fige-t-il le contenu (ateliers, nom, métadonnées) ? `roleInstance` = rôle de session. */
-export function verrouStatut(statut: string, roleInstance: string): MotifVerrouStatut | null {
+/** Approbation portée par l'analyse (`approuveLe` renseigné) : distingue une TERMINE / ARCHIVE issue d'une approbation. */
+export interface EtatApprobation { approuvee: boolean }
+
+/**
+ * Le statut fige-t-il le contenu (ateliers, nom, métadonnées, risques, mesures, imports) ? `roleInstance` = rôle de session.
+ * KO-A (recette v2 2026-12-16) : une analyse TERMINE ou ARCHIVE issue d'une approbation reste figée comme APPROUVE ;
+ * seule la nouvelle version (POST /revisions, réservée à qui peut approuver) la rouvre.
+ */
+export function verrouStatut(statut: string, roleInstance: string, etat: EtatApprobation): MotifVerrouStatut | null {
   if (statut === 'SOUMIS') return 'ANALYSE_SOUMISE'
-  if (statut === 'APPROUVE' && roleInstance !== 'ADMIN') return 'ANALYSE_APPROUVEE'
+  if (estApprouvee(statut, etat.approuvee) && roleInstance !== 'ADMIN') return 'ANALYSE_APPROUVEE'
   return null
 }
 
@@ -104,8 +111,8 @@ export function verrouStatut(statut: string, roleInstance: string): MotifVerrouS
 const CHAMPS_HORS_CONTENU = new Set(['statut', 'meteoProjet', 'demarcheFlash'])
 
 /** Un PATCH touche-t-il le contenu d'une analyse figée par son statut ? */
-export function patchBloqueParStatut(statut: string, roleInstance: string, body: Record<string, unknown>): MotifVerrouStatut | null {
-  const motif = verrouStatut(statut, roleInstance)
+export function patchBloqueParStatut(statut: string, roleInstance: string, body: Record<string, unknown>, etat: EtatApprobation): MotifVerrouStatut | null {
+  const motif = verrouStatut(statut, roleInstance, etat)
   if (!motif) return null
   return Object.keys(body).some(k => !CHAMPS_HORS_CONTENU.has(k)) ? motif : null
 }
@@ -127,4 +134,17 @@ export function nouvelleVersionPermise(
   ctx: { editable: boolean; peutApprouver: boolean },
 ): boolean {
   return estApprouvee(statut, !!approuveLe) ? ctx.peutApprouver : ctx.editable
+}
+
+/**
+ * Affichage des boutons « Nouvelle révision » et « Rouvrir en nouvelle version » (KO-B, recette v2 2026-12-16) : même
+ * règle que POST /revisions (`nouvelleVersionPermise`), jamais pendant la soumission. Un auteur non approbateur d'une
+ * analyse approuvée ne voit donc pas un bouton qui lui répondrait 403 `statut_approuvee_reserve`.
+ */
+export function peutOuvrirNouvelleVersion(
+  statut: string,
+  approuveLe: Date | string | null | undefined,
+  ctx: { editable: boolean; peutApprouver: boolean },
+): boolean {
+  return statut !== 'SOUMIS' && nouvelleVersionPermise(statut, approuveLe, ctx)
 }

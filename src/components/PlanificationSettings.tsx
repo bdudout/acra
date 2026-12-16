@@ -43,8 +43,8 @@ export default function PlanificationSettings() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap gap-6 items-end">
-        <label className="text-sm text-gray-700 dark:text-gray-200">{p.modeDefaut}
-          <select aria-label={p.modeDefaut} value={cfg.modeDefaut} onChange={e => setCfg(c => ({ ...c, modeDefaut: e.target.value as PlanificationConfig['modeDefaut'] }))} className={champ}>
+        <label className="min-w-0 max-w-full text-sm text-gray-700 dark:text-gray-200">{p.modeDefaut}
+          <select aria-label={p.modeDefaut} value={cfg.modeDefaut} onChange={e => setCfg(c => ({ ...c, modeDefaut: e.target.value as PlanificationConfig['modeDefaut'] }))} className={`${champ} max-w-full`}>
             <option value="FIGE">{p.modes.FIGE}</option>
             <option value="DYNAMIQUE">{p.modes.DYNAMIQUE}</option>
           </select>

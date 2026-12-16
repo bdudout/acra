@@ -21,7 +21,7 @@ afterEach(() => { vi.unstubAllGlobals() })
 describe('PropositionsRisquesTic', () => {
   it('lecture seule (peutTraiter=false) : liste visible, sans boutons Valider / Écarter', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ ...JSON.parse(JSON.stringify(LISTE)), peutTraiter: false }) })))
-    render(<PropositionsRisquesTic />)
+    render(<PropositionsRisquesTic peutVoir />)
     expect(await screen.findByText('2 risque(s) proposé(s)')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Valider/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /^Écarter/ })).toBeNull()
@@ -30,7 +30,7 @@ describe('PropositionsRisquesTic', () => {
     const onValidee = vi.fn()
     const fetchMock = vi.fn(async (_u: string, init?: RequestInit) => ({ ok: true, status: init?.method === 'POST' ? 201 : 200, json: async () => (init?.method === 'POST' ? { id: 'r1' } : JSON.parse(JSON.stringify(LISTE))) }))
     vi.stubGlobal('fetch', fetchMock)
-    render(<PropositionsRisquesTic onValidee={onValidee} />)
+    render(<PropositionsRisquesTic peutVoir onValidee={onValidee} />)
     expect(await screen.findByText('2 risque(s) proposé(s)')).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: 'CT-01 — PSP' })[0]).toHaveAttribute('href', '/registre-tic')
     expect(screen.getAllByText(/Risque lié aux prestataires tiers de services TIC · Cotation suggérée : gravité 4 · vraisemblance 2/)).toHaveLength(2)
@@ -46,7 +46,7 @@ describe('PropositionsRisquesTic', () => {
     const onValidee = vi.fn()
     const fetchMock = vi.fn(async (_u: string, init?: RequestInit) => ({ ok: true, status: 200, json: async () => (init?.method === 'POST' ? { cle: 'x' } : JSON.parse(JSON.stringify(LISTE))) }))
     vi.stubGlobal('fetch', fetchMock)
-    render(<PropositionsRisquesTic onValidee={onValidee} />)
+    render(<PropositionsRisquesTic peutVoir onValidee={onValidee} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Écarter — Absence de stratégie de sortie — CT-02' }))
     await waitFor(() => expect(screen.queryByText('Absence de stratégie de sortie — CT-02')).not.toBeInTheDocument())
     expect(JSON.parse(String(fetchMock.mock.calls.find(c => c[1]?.method === 'POST')![1]!.body))).toEqual({ cle: 'CONTRAT_SANS_SORTIE:a2', action: 'ECARTER' })
@@ -54,7 +54,7 @@ describe('PropositionsRisquesTic', () => {
   })
   it('échec de l’action : message d’erreur, proposition conservée', async () => {
     vi.stubGlobal('fetch', vi.fn(async (_u: string, init?: RequestInit) => (init?.method === 'POST' ? { ok: false, status: 404, json: async () => ({}) } : { ok: true, status: 200, json: async () => JSON.parse(JSON.stringify(LISTE)) })))
-    render(<PropositionsRisquesTic />)
+    render(<PropositionsRisquesTic peutVoir />)
     fireEvent.click(await screen.findByRole('button', { name: 'Valider — Absence de stratégie de sortie — CT-01' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Action impossible. Réessayez.')
     expect(screen.getByText('2 risque(s) proposé(s)')).toBeInTheDocument()
@@ -63,7 +63,7 @@ describe('PropositionsRisquesTic', () => {
     for (const rep of [{ ok: false, status: 403, json: async () => ({}) }, { ok: true, status: 200, json: async () => ({ propositions: [] }) }, { ok: true, status: 200, json: async () => ({ risks: [] }) }]) {
       const f = vi.fn(async () => rep)
       vi.stubGlobal('fetch', f)
-      const { container, unmount } = render(<PropositionsRisquesTic />)
+      const { container, unmount } = render(<PropositionsRisquesTic peutVoir />)
       await waitFor(() => expect(f).toHaveBeenCalled())
       await new Promise(r => setTimeout(r, 0))
       expect(container).toBeEmptyDOMElement()
@@ -78,7 +78,7 @@ describe('PropositionsRisquesTic — lien profond', () => {
     Element.prototype.scrollIntoView = scroll
     window.location.hash = '#propositions-tic'
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => JSON.parse(JSON.stringify(LISTE)) })))
-    render(<PropositionsRisquesTic />)
+    render(<PropositionsRisquesTic peutVoir />)
     await screen.findByText('2 risque(s) proposé(s)')
     await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1))
     fireEvent.click(screen.getByRole('button', { name: 'Écarter — Absence de stratégie de sortie — CT-01' }))
@@ -90,7 +90,7 @@ describe('PropositionsRisquesTic — lien profond', () => {
     Element.prototype.scrollIntoView = scroll
     window.location.hash = ''
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => JSON.parse(JSON.stringify(LISTE)) })))
-    render(<PropositionsRisquesTic />)
+    render(<PropositionsRisquesTic peutVoir />)
     await screen.findByText('2 risque(s) proposé(s)')
     expect(scroll).not.toHaveBeenCalled()
   })
@@ -99,10 +99,23 @@ describe('PropositionsRisquesTic — lien profond', () => {
 describe('PropositionsRisquesTic — erreur de chargement (UX-18)', () => {
   it('une erreur serveur ou réseau affiche une ligne d’alerte au lieu de masquer l’encart', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 500, json: async () => ({}) })))
-    render(<PropositionsRisquesTic />)
+    render(<PropositionsRisquesTic peutVoir />)
     expect(await screen.findByRole('alert')).toHaveTextContent('Chargement impossible')
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('réseau') }))
-    render(<PropositionsRisquesTic />)
+    render(<PropositionsRisquesTic peutVoir />)
     await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2))
+  })
+})
+
+// KO-B3 (recette v2 2026-12-16) : ANALYSTE et METIER (sans droit de lecture des propositions) ne déclenchent plus de
+// GET /api/risk-items/propositions-tic répondu 403 en console : le composant ne l'appelle pas sans droit.
+describe('PropositionsRisquesTic — garde de droit', () => {
+  it('sans droit (peutVoir=false) : aucun appel réseau, rien d’affiché', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    const { container } = render(<PropositionsRisquesTic peutVoir={false} />)
+    await new Promise(r => setTimeout(r, 20))
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(container).toBeEmptyDOMElement()
   })
 })

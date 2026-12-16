@@ -261,13 +261,15 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
   // VIERGE (analyse jamais enregistrée : initialData.referentiels absent). N'écrase
   // jamais un socle déjà saisi (même vide) ; l'utilisateur reste libre de décocher.
   const prefilledRef = useRef(false)
+  const [referentielsPrecoches, setReferentielsPrecoches] = useState<any[] | null>(null)
   useEffect(() => {
     if (prefilledRef.current) return
     if (initialData?.referentiels != null) { prefilledRef.current = true; return }
     if (!orgReferentiels) return // socle de l'org pas encore chargé
     const recommendedNoms = recommendedFw.map(fid => FRAMEWORK_META[fid]?.nom).filter(Boolean) as string[]
     const pre = precheckReferentiels(recommendedNoms, orgReferentiels)
-    if (pre.length) setReferentiels(pre)
+    // Pré-cochage = état initial proposé, pas une saisie : il ne déclenche aucun enregistrement (recette 2026-12-16).
+    if (pre.length) { setReferentiels(pre); setReferentielsPrecoches(pre) }
     prefilledRef.current = true
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orgReferentiels])
@@ -305,12 +307,19 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
     () => ({ perimetre, objectifsEtude: objectifs, missions, valeursMetier: vms, biensSupports: biens, evenementsRedoutes: ers, referentiels, referentielMesures, customControles, socleSecurite, tailleAnalyse }),
     [perimetre, objectifs, missions, vms, biens, ers, referentiels, referentielMesures, customControles, socleSecurite, tailleAnalyse]
   )
+  // Référence « non saisie » : données chargées + référentiels pré-cochés (useAutoSave ne l'envoie pas).
+  const referenceAutoSave = useMemo(
+    () => referentielsPrecoches ? { ...autoSaveData, referentiels: referentielsPrecoches } : undefined,
+    // Figée au pré-cochage : les saisies ultérieures ne la modifient pas.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [referentielsPrecoches]
+  )
   const revisionRef = useRef<number>(Number(analyse?.revisionAtelier1 ?? 0))
   const { status: autoStatus, lastSaved, error: autoError, saveNow } = useAutoSave(
     autoSaveData,
     // Verrou optimiste (T9) : un autre éditeur a enregistré cet atelier → 409, rien n'est écrasé.
     (data, depart) => enregistrerAtelier(analyseId, 1, data, revisionRef, { conflit: t.apiErrors.CONFLIT_EDITION, echec: t.brouillonAtelier.reprise }, depart),
-    { delay: 1500, disabled: !editable }
+    { delay: 1500, disabled: !editable, reference: referenceAutoSave }
   )
 
   // ── Valeurs métier ────────────────────────────────────────────────────────

@@ -118,4 +118,20 @@ describe('PATCH /api/admin/users — changement de rôle synchronisé avec l’a
     const call = logs.audit.mock.calls.find(c => c[0] === 'ROLE_CHANGED')!
     expect(call[1].details).toMatchObject({ oldRole: 'ANALYSTE', newRole: 'LECTEUR', organizationIds: ['A'] })
   })
+
+  // KO-I2 (recette v2) : compte multi-organisations, rôle d'instance CONTROLEUR, rôle LECTEUR dans l'organisation gérée.
+  it('KO-I2 : oldRole = rôle dans l’organisation modifiée ; la réponse porte le nouveau rôle d’organisation', async () => {
+    target.role = 'CONTROLEUR'; target.memberships = [{ organizationId: 'A', role: 'LECTEUR' }, { organizationId: 'B', role: 'CONTROLEUR' }]
+    const res = await PATCH(req({ userId: 'target1', role: 'METIER' }))
+    expect(res.status).toBe(200)
+    expect((await res.json()).user).toMatchObject({ orgRole: 'METIER' })
+    const call = logs.audit.mock.calls.find(c => c[0] === 'ROLE_CHANGED')!
+    expect(call[1].details).toMatchObject({ oldRole: 'LECTEUR', newRole: 'METIER', organizationIds: ['A'] })
+  })
+
+  it('ADMIN qui retire ses propres droits : code d’erreur traduisible (ADMIN_AUTO_RETRAIT), 400', async () => {
+    const res = await PATCH(req({ userId: 'admin1', role: 'ANALYSTE' }))
+    expect(res.status).toBe(400)
+    expect(await res.json()).toEqual(expect.objectContaining({ error: 'ADMIN_AUTO_RETRAIT' }))
+  })
 })

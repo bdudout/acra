@@ -12,7 +12,7 @@
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { getOrgConfig } from '@/lib/org-config.server'
-import { roleSurRessource } from '@/lib/org-context.server'
+import { getEffectiveRoleForOrg } from '@/lib/org-context.server'
 import { auditLog } from '@/lib/logger'
 import { canAcceptResidualRisks, isAdminRole, peutGererRegistreTic, peutGouvernerAppetit, type UserRole } from '@/lib/permissions'
 import { roleValideurQualite, syntheseCibleQualite, type EtatObjetQualite } from '@/lib/qualite-demande'
@@ -468,7 +468,10 @@ export async function trancherDemande(input: { demandeId: string; userId: string
   Promise<{ ok: true; statut: string } | { ok: false; status: number; error: string }> {
   const d = await prisma.demandeValidation.findUnique({ where: { id: input.demandeId } })
   if (!d) return { ok: false, status: 404, error: 'not_found' }
-  const role = await roleSurRessource(input.userId, input.instanceRole, d.organizationId)
+  // KO-I1 (recette v2 2026-12-16) : demande d'une organisation hors périmètre = introuvable, avant tout autre contrôle
+  // (ni droits, ni état : un 403 ou un 409 révélerait son existence et son état).
+  const role = await getEffectiveRoleForOrg(input.userId, input.instanceRole, d.organizationId)
+  if (!role) return { ok: false, status: 404, error: 'not_found' }
   const motif = input.motif?.trim().slice(0, MAX_MOTIF) || null
   const autorise = input.decision === 'ANNULER' ? true : await peutTrancher(d, role, input.userId)
   const err = controlerDecision({ statut: d.statut, demandeurId: d.demandeurId, valideurId: input.userId, decision: input.decision, autorise, motif })

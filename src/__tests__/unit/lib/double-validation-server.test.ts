@@ -16,7 +16,7 @@ vi.mock('@/lib/prisma', () => {
   return { prisma: p }
 })
 vi.mock('@/lib/org-config.server', () => ({ getOrgConfig: db.getOrgConfig }))
-vi.mock('@/lib/org-context.server', () => ({ roleSurRessource: db.role }))
+vi.mock('@/lib/org-context.server', () => ({ roleSurRessource: db.role, getEffectiveRoleForOrg: db.role }))
 vi.mock('@/lib/logger', () => ({ auditLog: vi.fn() }))
 
 import { peutTrancherLot, demanderAcceptationRegistre, annulerDemandesRegistreObsoletes, trancherDemande } from '@/lib/double-validation.server'

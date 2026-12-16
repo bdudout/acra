@@ -9,7 +9,7 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { withAccess } from '@/lib/with-access.server'
 import { auditLog, getClientIp } from '@/lib/logger'
-import { guardDirectRisk } from '@/lib/analyse-direct-risk.server'
+import { guardDirectRisk, HORS_CONTENU } from '@/lib/analyse-direct-risk.server'
 import { validatePlanActionInput, cleanPlanActionInput } from '@/lib/plan-action'
 import { createAnalyseRiskPlanAction, findAnalyseRiskPlanActions } from '@/lib/plan-action.server'
 
@@ -27,7 +27,7 @@ function toPlanRow(p: { id: string; titre: string; statut: string; priorite: str
 
 // GET /api/analyses/:id/risques/:riskId/plans
 export const GET = withAccess({ org: 'none' }, async (_req, { user, params: { id, riskId } }) => {
-  const g = await guardDirectRisk(id, user.id, user.role)
+  const g = await guardDirectRisk(id, user.id, user.role, HORS_CONTENU)
   if (!g.ok) return NextResponse.json({ error: g.error }, { status: g.status })
   const organizationId = g.analyse.organizationId
   if (!organizationId) return NextResponse.json({ error: 'org_requise' }, { status: 400 })
@@ -39,7 +39,7 @@ export const GET = withAccess({ org: 'none' }, async (_req, { user, params: { id
 
 // POST /api/analyses/:id/risques/:riskId/plans — rattache un plan d'action au risque.
 export const POST = withAccess({ org: 'none', rateLimit: { bucket: 'analyse-risques' } }, async (req, { user, params: { id, riskId } }) => {
-  const g = await guardDirectRisk(id, user.id, user.role)
+  const g = await guardDirectRisk(id, user.id, user.role, HORS_CONTENU)
   if (!g.ok) return NextResponse.json({ error: g.error }, { status: g.status })
   const organizationId = g.analyse.organizationId
   if (!organizationId) return NextResponse.json({ error: 'org_requise' }, { status: 400 })

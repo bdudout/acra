@@ -43,6 +43,14 @@ describe('peutDemanderValidationQualite', () => {
     expect(peutDemanderValidationQualite('ANALYSTE')).toBe(true)
     expect(peutDemanderValidationQualite('METIER')).toBe(true)
   })
+  // KO-B1 (recette v2 2026-12-16) : la DIRECTION_METIER lit sans écrire (registre, analyses en lecture seule) ; elle ne
+  // demande pas la validation qualité d'une donnée qu'elle ne produit pas. Mêmes règles que les rôles sans écriture.
+  it('KO-B1 : DIRECTION_METIER, AUDITEUR et LECTEUR refusés ; les rôles qui produisent la donnée admis', () => {
+    for (const r of ['DIRECTION_METIER', 'AUDITEUR', 'LECTEUR'] as const) expect(peutDemanderValidationQualite(r)).toBe(false)
+    for (const r of ['ANALYSTE', 'METIER', 'RISK_MANAGER', 'RSSI', 'CONTROLEUR', 'CONFORMITE', 'DPO', 'ADMIN', 'SUPER_ADMIN'] as const) {
+      expect(peutDemanderValidationQualite(r)).toBe(true)
+    }
+  })
 })
 
 describe('controlerAnalyseDemandable', () => {

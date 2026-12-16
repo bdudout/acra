@@ -69,9 +69,20 @@ export default function TaxonomieEditor({ initial, disabled = false }: { initial
               onChange={e => setLabel(r.code, e.target.value)}
               disabled={disabled}
               placeholder={t.taxonomie.categoryPlaceholder}
+              aria-label={`${t.taxonomie.categoryPlaceholder} ${i + 1}`}
               className="flex-1 px-2 py-1.5 rounded-sm border border-gray-300 text-sm"
             />
-            <span className="text-[10px] font-mono text-gray-400 w-16 truncate" title={r.code}>{r.code}</span>
+            {(() => {
+              // Catégories de Bâle : « Bâle n » + libellé de référence (t.taxonomie.bale.n),
+              // jamais le code technique BALE_n ; code conservé pour une catégorie personnalisée.
+              const n = /^BALE_([1-7])$/.exec(r.code)?.[1]
+              const baleLabel = n ? (t.taxonomie.bale as Record<string, string>)[n] : undefined
+              return (
+                <span className="text-[10px] font-mono text-gray-400 w-16 truncate" title={baleLabel ?? r.code}>
+                  {baleLabel ? `${t.taxonomie.baleShort} ${n}` : r.code}
+                </span>
+              )
+            })()}
             {!disabled && (
               <>
                 <button type="button" onClick={() => move(r.code, -1)} disabled={i === 0} className="text-gray-400 hover:text-gray-700 disabled:opacity-30 px-1" aria-label={t.a11y.moveUp}>↑</button>

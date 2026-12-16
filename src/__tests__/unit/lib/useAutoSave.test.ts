@@ -154,3 +154,44 @@ describe('useAutoSave — réactivation sans modification', () => {
     expect(saveFn).toHaveBeenCalledWith(2)
   })
 })
+
+// Recette 2026-12-16 (v2-couloir-1 §2.1) : analyse NEUVE — l'état initial n'est pas une saisie.
+describe('useAutoSave — état initial jamais enregistré', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  it('nouvel objet au contenu identique à la base : aucune sauvegarde', () => {
+    const saveFn = vi.fn().mockResolvedValue(undefined)
+    const { rerender, unmount } = renderHook(({ d }) => useAutoSave(d, saveFn, { delay: 1500 }), { initialProps: { d: { a: '', l: [] as number[] } } })
+    rerender({ d: { a: '', l: [] } })
+    act(() => { vi.advanceTimersByTime(5000) })
+    act(() => { unmount() })
+    expect(saveFn).not.toHaveBeenCalled()
+  })
+
+  it('donnée égale à la `reference` (pré-remplissage automatique) avant toute saisie : aucune sauvegarde, puis sauvegarde à la saisie', () => {
+    const saveFn = vi.fn().mockResolvedValue(undefined)
+    type D = { a: string; refs: string[] }
+    const { rerender } = renderHook(({ d, r }: { d: D; r?: D }) => useAutoSave(d, saveFn, { delay: 1500, reference: r }), { initialProps: { d: { a: '', refs: [] } as D, r: undefined as D | undefined } })
+    rerender({ d: { a: '', refs: ['ISO'] }, r: { a: '', refs: ['ISO'] } })
+    act(() => { vi.advanceTimersByTime(5000) })
+    expect(saveFn).not.toHaveBeenCalled()
+    rerender({ d: { a: 'x', refs: ['ISO'] }, r: { a: '', refs: ['ISO'] } })
+    act(() => { vi.advanceTimersByTime(1500) })
+    expect(saveFn).toHaveBeenCalledTimes(1)
+    expect(saveFn).toHaveBeenCalledWith({ a: 'x', refs: ['ISO'] })
+  })
+
+  it('après une saisie enregistrée, revenir à la `reference` est une modification à enregistrer', () => {
+    const saveFn = vi.fn().mockResolvedValue(undefined)
+    type D = { a: string }
+    const r: D = { a: '' }
+    const { rerender } = renderHook(({ d }: { d: D }) => useAutoSave(d, saveFn, { delay: 1500, reference: r }), { initialProps: { d: { a: '' } } })
+    rerender({ d: { a: 'x' } })
+    act(() => { vi.advanceTimersByTime(1500) })
+    rerender({ d: { a: '' } })
+    act(() => { vi.advanceTimersByTime(1500) })
+    expect(saveFn).toHaveBeenCalledTimes(2)
+    expect(saveFn).toHaveBeenLastCalledWith({ a: '' })
+  })
+})

@@ -283,6 +283,9 @@ export const fr = {
     idempotence_cle_consommee: 'Clé d’idempotence déjà consommée (proposition rejetée ou expirée) : fournissez une nouvelle clé.',
     conformite_org_indisponible: 'Conformité de l’organisation indisponible : la conformité est désactivée ou portée par chaque analyse. Les traitements d’écart se gèrent alors dans l’analyse.',
     LAST_ORG_ADMIN: 'Ce compte est le dernier administrateur de son organisation : nommez d’abord un autre administrateur.',
+    statut_approuvee_reserve: 'Analyse approuvée : seule une personne habilitée à l’approuver peut l’archiver ou en ouvrir une nouvelle version.',
+    module_inactif: 'Ce module vient d’être désactivé pour votre organisation : l’enregistrement est impossible. Votre saisie est conservée à l’écran ; contactez votre administrateur.',
+    ADMIN_AUTO_RETRAIT: 'Vous ne pouvez pas retirer vos propres droits d’administrateur : demandez-le à un autre administrateur.',
   },
   loading:    'Chargement…',
   saving:     'Sauvegarde…',
@@ -1597,6 +1600,7 @@ export const fr = {
     categoryPlaceholder: 'Nom de la catégorie',
     addCategory: 'Ajouter une catégorie',
     resetDefault: 'Réinitialiser (Bâle)',
+    baleShort: 'Bâle',
     bale: {
       '1': 'Fraude interne',
       '2': 'Fraude externe',
@@ -4044,6 +4048,7 @@ export const fr = {
   // ─── Ateliers (UI commune) ────────────────────────────────────────────────
   workshop: {
     saveNext:     'Sauvegarder & Continuer →',
+    nextReadOnly: 'Atelier suivant →',
     saveDone:     'Sauvegarder & Terminer ✅',
     saving:       'Sauvegarde…',
     backBtn:      '← Retour',

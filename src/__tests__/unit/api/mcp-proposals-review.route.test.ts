@@ -354,6 +354,24 @@ describe('aucune divulgation hors périmètre', () => {
     expect(res.status).not.toBe(409)
     expect([403, 404]).toContain(res.status)
   })
+  // KO-I1 (recette v2 2026-12-16) : proposition d'une AUTRE organisation → même 404 qu'un id inexistant, quel que soit
+  // son type ou son état (aucun 403 « Organisation hors périmètre », aucun 409).
+  it('KO-I1 : proposition d’une autre organisation → 404 identique à un id inexistant, avant tout autre contrôle', async () => {
+    proposalFindUnique.mockResolvedValue(null)
+    const inexistant = await PATCH(req({ action: 'accept' }), params)
+    const attendu = { status: inexistant.status, body: await inexistant.json() }
+    expect(attendu.status).toBe(404)
+    // Autre organisation : aucun rôle effectif, et l'analyse ancre est hors de `analyseAccessWhere`.
+    effRole.value = null; analyseFindFirst.mockResolvedValue(null)
+    for (const p of [{ ...PENDING }, { ...PENDING, statut: 'ACCEPTEE' }, { ...PENDING, type: 'projet360', targetType: 'ORGANISATION', targetId: 'orgA' }, { ...PENDING, type: 'plan_action', targetType: 'RISQUE', targetId: 'ri1' }, { ...PENDING, statut: 'EXPIREE' }]) {
+      proposalFindUnique.mockResolvedValue(p)
+      for (const action of ['accept', 'reject']) {
+        const res = await PATCH(req({ action }), params)
+        expect({ status: res.status, body: await res.json() }).toEqual(attendu)
+      }
+    }
+    expect(proposalUpdate).not.toHaveBeenCalled()
+  })
   it('dans le périmètre, une proposition déjà traitée reste signalée en 409', async () => {
     proposalFindUnique.mockResolvedValue({ ...PENDING, statut: 'ACCEPTEE' })
     expect((await PATCH(req({ action: 'accept' }), params)).status).toBe(409)

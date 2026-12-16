@@ -13,7 +13,7 @@ import { AlertTriangle, CheckCircle2, Download, FileText, KeyRound, UserPlus, Us
 import AdminNav from '@/components/AdminNav'
 import ReassignAnalysesDialog from '@/components/ReassignAnalysesDialog'
 import { ROLE_COLORS, ROLES_ATTRIBUABLES, type UserRole } from '@/lib/permissions'
-import { statistiquesRoles } from '@/lib/admin-users-stats'
+import { statistiquesRoles, roleAffiche, apresChangementRole } from '@/lib/admin-users-stats'
 
 interface UserItem {
   id: string
@@ -172,7 +172,8 @@ export default function AdminUsersPage() {
       })
       const data = await res.json()
       if (!res.ok) { setError(apiErrorMessage(data.error, t, t.networkError)); return }
-      setUsers(prev => prev.map(u => u.id === userId ? { ...u, role: data.user.role, orgRole: u.orgRole ? data.user.role : u.orgRole } : u))
+      // KO-I2 : rôle d'organisation renvoyé par l'API (pas le rôle d'instance, différent pour un compte multi-organisations).
+      setUsers(prev => prev.map(u => u.id === userId ? apresChangementRole(u, data.user) : u))
       showSuccess(`${t.admin.roleUpdatedMsg} ${data.user.name || data.user.email}`)
     } catch {
       setError(t.networkError)
@@ -603,7 +604,7 @@ export default function AdminUsersPage() {
                     <td className="py-3 px-4 text-center">
                       <select
                         aria-label={t.a11y.roleOf.replace('{name}', u.name || u.email)}
-                        value={u.role}
+                        value={roleAffiche(u)}
                         onChange={e => changeRole(u.id, e.target.value as UserRole)}
                         disabled={saving === u.id || !u.isActive || (!isSuperAdmin && u.role === 'SUPER_ADMIN')}
                         className="text-sm border border-gray-300 rounded-lg px-2 py-1.5 bg-white focus:ring-2 focus:ring-ebios-500 focus:border-transparent disabled:opacity-50"

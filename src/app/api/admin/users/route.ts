@@ -15,7 +15,7 @@ import { getAdminScope, getAccessibleOrgIds } from '@/lib/org-context.server'
 import { decideUserDeletion, decideUserManagement, planAnalysesReassignment } from '@/lib/user-deletion'
 import { withAccess } from '@/lib/with-access.server'
 import { ancetresDepuisChemin, planChangementRole, type AppartenanceRole } from '@/lib/changement-role'
-import { roleOrganisation } from '@/lib/admin-users-stats'
+import { roleOrganisation, rolesAvantApres } from '@/lib/admin-users-stats'
 import { isApiErrorCode } from '@/lib/api-error'
 
 // Gestion des comptes : réservée aux administrateurs (rôle d'instance, `canAdmin`).
@@ -330,8 +330,9 @@ export const PATCH = withAccess({ ...ADMIN, rateLimit: { bucket: 'admin-users' }
   }
 
   // Empêcher de se retirer ses propres droits administrateur (ADMIN ou SUPER_ADMIN)
+  // Code d'API stable, traduit par l'écran (`t.apiErrors.ADMIN_AUTO_RETRAIT`, KO-I2).
   if (targetId === currentUserId && !isAdminRole(role)) {
-    return NextResponse.json({ error: 'Vous ne pouvez pas retirer vos propres droits administrateur' }, { status: 400 })
+    return NextResponse.json({ error: 'ADMIN_AUTO_RETRAIT' }, { status: 400 })
   }
 
   // Récupérer l'ancien rôle pour l'audit + garde-fous
@@ -377,15 +378,18 @@ export const PATCH = withAccess({ ...ADMIN, rateLimit: { bucket: 'admin-users' }
     if (plan.majRoleGlobal) await tx.user.update({ where: { id: targetId }, data: { role: role as PrismaUserRole }, select })
   })
   const updated = await prisma.user.findUnique({ where: { id: targetId }, select })
+  // KO-I2 : rôle dans l'organisation gérée (même règle que la liste), avant et après — et non le rôle d'instance.
+  const perimetre = { activeOrgId: scope.activeOrgId, orgIds: scope.all ? null : scope.visibleOrgIds }
+  const roles = rolesAvantApres(appartenances, plan.orgIds, role, perimetre, target.role)
 
   await auditLog('ROLE_CHANGED', {
     userId: currentUserId, userRole,
     targetId, targetType: 'user',
     ip: getClientIp(req),
-    details: { targetEmail: target?.email, oldRole: target?.role, newRole: role, organizationIds: plan.orgIds, instanceRoleChanged: plan.majRoleGlobal },
+    details: { targetEmail: target?.email, oldRole: roles.ancien, newRole: role, organizationIds: plan.orgIds, instanceRoleChanged: plan.majRoleGlobal, oldInstanceRole: target.role },
   })
 
-  return NextResponse.json({ user: updated })
+  return NextResponse.json({ user: updated ? { ...updated, orgRole: roles.nouveau } : updated })
 })
 
 // DELETE /api/admin/users — supprimer définitivement un utilisateur

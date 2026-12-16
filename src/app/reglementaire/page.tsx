@@ -2,7 +2,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 import Navbar from '@/components/Navbar'
-import { isAdminRole, type UserRole } from '@/lib/permissions'
+import { isAdminRole, peutLireDependancesCritiques, type UserRole } from '@/lib/permissions'
 import { getAnalyseScope } from '@/lib/org-context.server'
 import { getOrgConfig } from '@/lib/org-config.server'
 import ReglementaireManager from '@/components/ReglementaireManager'
@@ -29,7 +29,8 @@ export default async function ReglementairePage() {
       <Navbar />
       <main className="max-w-6xl mx-auto px-4 py-8">
         <ReglementaireManager canAssess={canAssess} />
-        <DependancesCritiques />
+        {/* KO-B3 : rôle EFFECTIF dans l'organisation active, même prédicat que la route (aucun appel sans droit). */}
+        <DependancesCritiques peutVoir={!!scope.role && peutLireDependancesCritiques(scope.role)} />
       </main>
     </div>
   )

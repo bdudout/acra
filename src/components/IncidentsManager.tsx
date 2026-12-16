@@ -15,6 +15,7 @@ import { Siren, Info, X, Copy } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from '@/lib/i18n/context'
+import { useModalA11y } from '@/lib/use-modal-a11y'
 import { apiErrorMessage } from '@/lib/api-error'
 import { taxonomieLabel, type TaxonomieNode } from '@/lib/taxonomie'
 import { INCIDENT_STATUTS, transitionAutorisee, type IncidentStatut } from '@/lib/incident'
@@ -145,6 +146,13 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
   const [dedupBase, setDedupBase] = useState<IncidentDedupItem[]>([])
   const [decl, setDecl] = useState<DeclForm>(emptyDecl)
   const [showDecl, setShowDecl] = useState(false)
+  // Formulaire « Déclarer » (panneau non modal) : Échap le ferme comme « Annuler », focus initial dans le panneau.
+  // Le bouton « Déclarer » est retiré pendant la saisie : à la fermeture, le focus revient sur le bouton ré-affiché.
+  const declarerRef = useRef<HTMLButtonElement>(null)
+  const focusRetourDecl = useRef(false)
+  function fermerDeclaration() { focusRetourDecl.current = true; setShowDecl(false); setError(null) }
+  useEffect(() => { if (!showDecl && focusRetourDecl.current) { focusRetourDecl.current = false; declarerRef.current?.focus() } }, [showDecl])
+  const { dialogProps: declDialogProps } = useModalA11y<HTMLDivElement>({ onClose: fermerDeclaration, active: showDecl, modal: false })
   const [qualId, setQualId] = useState<string | null>(null)
   // Association d'un incident à des risques du registre (action dédiée, sans requalifier).
   const [assocId, setAssocId] = useState<string | null>(null)
@@ -462,7 +470,7 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
     <div>
       <div className="flex items-center justify-between mb-1 flex-wrap gap-2">
         <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100"><Siren size={22} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {n.title}</h1>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-xs text-gray-500 dark:text-gray-400">{n.exportLdc}</span>
           <button onClick={() => exportLdc('csv')} className="btn-secondary text-xs">{t.filtres.csv}</button>
           <button onClick={() => exportLdc('xlsx')} className="btn-secondary text-xs">{t.filtres.xlsx}</button>
@@ -470,7 +478,7 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
           {canQualify && <label className="btn-secondary text-xs cursor-pointer" title={n.l1b.importHint}>{n.l1b.importBtn}<input type="file" accept=".csv,text/csv" className="sr-only" aria-label={n.l1b.importBtn} onChange={e => { const f = e.target.files?.[0]; if (f) importerCsv(f); e.target.value = '' }} /></label>}
           {canQualify && <label className="btn-secondary text-xs cursor-pointer" title={n.l1b.rapproHint}>{n.l1b.rapproBtn}<input type="file" accept=".csv,text/csv" className="sr-only" aria-label={n.l1b.rapproBtn} onChange={e => { const f = e.target.files?.[0]; if (f) rapprocherCompta(f); e.target.value = '' }} /></label>}
           {canConfigure && <button onClick={() => { setShowConfig(v => !v); setConfigMsg(null) }} className="btn-secondary text-xs">{n.configBtn}</button>}
-          {!showDecl && <button onClick={() => { setDecl({ ...emptyDecl(), entite: defaultEntite }); setShowDecl(true) }} className="btn-primary text-sm ml-1.5">{n.declareBtn}</button>}
+          {!showDecl && <button ref={declarerRef} onClick={() => { setDecl({ ...emptyDecl(), entite: defaultEntite }); setShowDecl(true) }} className="btn-primary text-sm ml-1.5">{n.declareBtn}</button>}
         </div>
       </div>
       <p className="text-sm text-gray-500 dark:text-gray-400 mb-3">{n.subtitle}</p>
@@ -501,7 +509,7 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
 
       {/* Déclaration — ouverte à tous les rôles (1ʳᵉ ligne) */}
       {showDecl && (
-        <div className="card p-4 mb-5 space-y-3">
+        <div {...declDialogProps} aria-label={n.declareTitle} className="card p-4 mb-5 space-y-3">
           <p className="text-sm font-semibold text-gray-700 dark:text-gray-200">{n.declareTitle}</p>
           <p className="text-xs text-gray-500 dark:text-gray-400">{n.declareHint}</p>
           {error && <p className="text-xs text-red-600">{error}</p>}
@@ -546,7 +554,7 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
           <ChampsPersonnalisesFields defs={defsChamps} values={decl.champs} onChange={v => setDecl(f => ({ ...f, champs: v }))} />
           <div className="flex gap-2">
             <button onClick={declarer} disabled={busy} className="btn-primary text-sm disabled:opacity-50">{n.declare}</button>
-            <button onClick={() => { setShowDecl(false); setError(null) }} className="text-sm text-gray-500 hover:text-gray-700">{n.cancel}</button>
+            <button onClick={fermerDeclaration} className="text-sm text-gray-500 hover:text-gray-700">{n.cancel}</button>
           </div>
         </div>
       )}

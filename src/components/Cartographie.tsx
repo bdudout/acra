@@ -20,7 +20,7 @@ import { buildRiskMatrixModel, type ScaleConfig } from '@/lib/risk-scale'
 import { readableTextColor } from '@/lib/contrast-color'
 import { applyFilters, distinctEntites, filtersToQuery } from '@/lib/risk-filters'
 import { useReferentielEntites } from '@/lib/use-referentiel-entites'
-import { synthetiserAppetit, type AppetitConfig } from '@/lib/appetit'
+import { synthetiserAppetit, celluleHorsAppetit, type AppetitConfig } from '@/lib/appetit'
 import { publicationFailureMessage } from '@/lib/risk-publication'
 import { useFiltresUrl } from '@/lib/use-filtres-url'
 import RiskFiltersBar from '@/components/RiskFiltersBar'
@@ -133,6 +133,7 @@ export default function Cartographie({ canPublish, scaleConfig }: { canPublish: 
     return m
   }, [heat])
   const buckets = useMemo(() => aggregateByDimension(shown, dimension, mode), [shown, dimension, mode])
+  const shownById = useMemo(() => new Map(shown.map(r => [r.id, r])), [shown])
   // Dépassements d'appétit sur le périmètre affiché (l'appétit porte sur le RÉSIDUEL).
   const appetitSynthese = useMemo(
     () => (appetit ? synthetiserAppetit(shown.map(r => ({ taxonomieCode: r.taxonomieCode, niveauResiduel: r.niveauResiduel })), appetit) : null),
@@ -259,8 +260,8 @@ export default function Cartographie({ canPublish, scaleConfig }: { canPublish: 
                           const n = cell?.risqueIds.length ?? 0
                           // Couleur = palier de la matrice CONFIGURÉE (vide = tinté clair).
                           const couleur = cellColorAt.get(`${g}:${v}`) ?? '#9ca3af'
-                          // Cellule au-delà de l'appétit global (niveau produit > seuil).
-                          const horsAppetit = seuilGlobal != null && g * v > seuilGlobal
+                          // Cellule au-delà de l'appétit global, ou contenant un risque au-dessus du seuil de sa catégorie.
+                          const horsAppetit = celluleHorsAppetit(g, v, (cell?.risqueIds ?? []).flatMap(id => { const r = shownById.get(id); return r ? [{ taxonomieCode: r.taxonomieCode, niveauResiduel: r.niveauResiduel }] : [] }), appetit)
                           return (
                             <div key={v} title={`G${g} × V${v} — ${n}${horsAppetit ? ` · ${c.appetitHorsTile}` : ''}`}
                               style={{ backgroundColor: n === 0 ? withAlpha(couleur, '26') : couleur, color: n === 0 ? undefined : readableTextColor(couleur) }}

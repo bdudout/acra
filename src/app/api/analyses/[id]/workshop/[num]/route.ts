@@ -48,7 +48,8 @@ import { patchQualiteSurEdition } from '@/lib/double-validation'
  * Requires:
  *  - Valid session (401 otherwise)
  *  - EDITION or APPROBATION permission on the analyse (403 otherwise)
- *  - Analyse must not be SOUMIS (403 ANALYSE_SOUMISE) nor APPROUVE unless caller is ADMIN (403 ANALYSE_APPROUVEE)
+ *  - Analyse must not be SOUMIS (403 ANALYSE_SOUMISE) nor approved — APPROUVE, or TERMINE / ARCHIVE after approval (KO-A) —
+ *    unless caller is ADMIN (403 ANALYSE_APPROUVEE)
  */
 /**
  * Contrôles communs à la sauvegarde et à l'avancement. withAccess (write) : session (401), analyse dans le
@@ -63,7 +64,7 @@ const access = { org: { analyse: 'id', write: true }, rateLimit: { bucket: 'anal
  * sauf ADMIN (rôle d'INSTANCE, inchangé). Codes traduits côté interface (`t.apiErrors`).
  */
 function controleStatut({ user, analyse, params }: AccessContext<typeof access.org, undefined>) {
-  const motif = verrouStatut(analyse.statut, user.role)
+  const motif = verrouStatut(analyse.statut, user.role, { approuvee: !!analyse.approuveLe })
   if (motif) return { ok: false as const, error: NextResponse.json({ error: motif }, { status: 403 }) }
   return { ok: true as const, analyseId: analyse.id, atelierNum: parseInt(params.num), analyse }
 }
