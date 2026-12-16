@@ -12,7 +12,7 @@ import { useRouter } from 'next/navigation'
 import { useTranslation } from '@/lib/i18n/context'
 import { apiErrorMessage } from '@/lib/api-error'
 import { useFormatDate } from '@/lib/useFormatDate'
-import { peutSoumettreDepuis } from '@/lib/analyse-statut-transition'
+import { peutSoumettreDepuis, peutRetirerSoumission } from '@/lib/analyse-statut-transition'
 import RetirerSoumission from '@/components/workshops/RetirerSoumission'
 import {
   ROLE_LABELS, ROLE_COLORS, PERMISSION_LABELS, PERMISSION_DESCRIPTIONS,
@@ -37,6 +37,8 @@ interface Props {
   currentUserRole: UserRole
   canManage: boolean       // peut inviter/retirer
   canSubmit: boolean       // peut soumettre
+  /** Droit d'édition (`canEditAnalyse`) ; décide « Retirer la soumission » avec la règle du serveur. Défaut : canSubmit. */
+  canEdit?: boolean
   canApprove: boolean      // peut approuver/rejeter
   canAutoValidate?: boolean // org mono-utilisateur : valider directement (sans SOUMIS)
   commentaireApprobation?: string | null
@@ -50,7 +52,7 @@ interface Props {
 export default function AccessPanel({
   analyseId, statut: statutInit, ownerId, ownerName, ownerEmail,
   currentUserId, currentUserRole,
-  canManage, canSubmit, canApprove, canAutoValidate = false,
+  canManage, canSubmit, canEdit, canApprove, canAutoValidate = false,
   commentaireApprobation: commentaireInit, approuveLe, approbateurId, approbations: approbationsInit,
   onStatutChange,
 }: Props) {
@@ -62,6 +64,7 @@ export default function AccessPanel({
   const [commentaireApprobation, setCommentaireApprobation] = useState(commentaireInit ?? null)
   const [approbations, setApprobations] = useState(approbationsInit)
   const dual = approbationsInit !== undefined
+  const peutRetirer = peutRetirerSoumission(statut, { editable: canEdit ?? canSubmit, peutApprouver: canApprove, approuvee: !!approuveLe })
   const [accès, setAccès] = useState<AccessEntry[]>([])
   const [loadingAccès, setLoadingAccès] = useState(false)
 
@@ -283,16 +286,18 @@ export default function AccessPanel({
           </div>
         )}
 
-        {/* Analyse soumise — en attente (vue analyste) */}
-        {canSubmit && statut === 'SOUMIS' && (
+        {/* Analyse soumise — en attente (vue analyste, ou éditeur qui peut retirer la soumission : FIN-KO-2) */}
+        {(canSubmit || peutRetirer) && statut === 'SOUMIS' && (
           <div className="border-t border-gray-100 pt-4">
             <p className="text-sm text-blue-700 bg-blue-50 p-3 rounded-lg">
               {t.access.pendingMsg}
             </p>
-            {/* BAL-KO-3 : retrait de la soumission (le serveur l'ouvre à l'éditeur) */}
-            <div className="mt-3">
-              <RetirerSoumission analyseId={analyseId} onRetire={() => { setStatut('EN_COURS'); onStatutChange?.('EN_COURS'); router.refresh() }} />
-            </div>
+            {/* BAL-KO-3 / FIN-KO-2 : retrait de la soumission, selon la règle du serveur (éditeur + transition permise) */}
+            {peutRetirer && (
+              <div className="mt-3">
+                <RetirerSoumission analyseId={analyseId} onRetire={() => { setStatut('EN_COURS'); onStatutChange?.('EN_COURS'); router.refresh() }} />
+              </div>
+            )}
           </div>
         )}
 

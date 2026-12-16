@@ -8,6 +8,7 @@
 
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
+import { useTranslation } from '@/lib/i18n/context'
 import { Search, FolderKanban, AlertTriangle, Shield, CheckCircle2, Loader } from 'lucide-react'
 
 interface SearchResult {
@@ -30,6 +31,7 @@ function prioriteLabel(p: number) {
 }
 
 export default function GlobalSearch() {
+  const { t } = useTranslation()
   const router = useRouter()
   const [query, setQuery]     = useState('')
   const [results, setResults] = useState<SearchResult | null>(null)
@@ -137,8 +139,8 @@ export default function GlobalSearch() {
           onKeyDown={handleKeyDown}
           onFocus={() => { setFocused(true); if (results && totalCount > 0) setOpen(true) }}
           onBlur={() => setFocused(false)}
-          placeholder={expanded ? 'Rechercher… (⌘K)' : ''}
-          aria-label="Recherche globale"
+          placeholder={expanded ? t.a11y.globalSearchPh : ''}
+          aria-label={t.a11y.globalSearch}
           aria-expanded={open}
           aria-autocomplete="list"
           aria-controls="global-search-results"
@@ -189,7 +191,7 @@ export default function GlobalSearch() {
                         </div>
                         <span className={`text-xs px-1.5 py-0.5 rounded-full shrink-0 font-medium inline-flex items-center ${
                           a.statut === 'TERMINE' ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'
-                        }`} aria-label={a.statut === 'TERMINE' ? 'Terminée' : 'En cours'}>
+                        }`} aria-label={a.statut === 'TERMINE' ? t.statut.TERMINE : t.statut.EN_COURS}>
                           {a.statut === 'TERMINE' ? <CheckCircle2 size={13} aria-hidden="true" /> : <Loader size={13} aria-hidden="true" />}
                         </span>
                       </button>

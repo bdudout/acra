@@ -102,6 +102,7 @@ export default function EchellesEcosystemeEditor({ isAdmin }: { isAdmin: boolean
                       onChange={e => updateNiveau(crit, idx, 'nom', e.target.value)}
                       disabled={!isAdmin}
                       placeholder={c.ecoLevelName}
+                      aria-label={`${critereLabel[crit]} — ${c.ecoLevelName} ${n.valeur}`}
                       className="input text-sm w-full"
                     />
                     <input
@@ -109,6 +110,7 @@ export default function EchellesEcosystemeEditor({ isAdmin }: { isAdmin: boolean
                       onChange={e => updateNiveau(crit, idx, 'description', e.target.value)}
                       disabled={!isAdmin}
                       placeholder={c.ecoLevelDesc}
+                      aria-label={`${critereLabel[crit]} — ${c.ecoLevelDesc} ${n.valeur}`}
                       className="input text-xs w-full text-gray-600"
                     />
                   </div>

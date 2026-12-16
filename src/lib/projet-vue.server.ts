@@ -96,6 +96,7 @@ export async function chargerVueProjet(id: string, userId: string, instanceRole:
       currentUserId: userId, currentUserRole: instanceRole,
       canManage: canManageAccess(sessionUser, ownership),
       canSubmit: canSubmitAnalyse(userWorkflow, ownership, structure),
+      canEdit,
       canApprove: canApproveAnalyse(userWorkflow, ownership, structure),
       canAutoValidate: canAutoValidateAnalyse(userWorkflow, ownership, await countOrgMembers(analyse.organizationId), structure),
       commentaireApprobation: analyse.commentaireApprobation ?? null,

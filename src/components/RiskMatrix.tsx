@@ -72,7 +72,7 @@ export default function RiskMatrix({
 
   return (
     <div className="overflow-x-auto">
-      <table className="text-xs border-collapse w-full max-w-lg" role="grid" aria-label="Matrice des risques — vraisemblance par gravité">
+      <table className="text-xs border-collapse w-full max-w-lg" role="grid" aria-label={t.a11y.riskMatrix}>
         <caption className="sr-only">
           Matrice des risques : chaque cellule liste les risques positionnés selon leur vraisemblance (lignes) et leur gravité (colonnes).
         </caption>

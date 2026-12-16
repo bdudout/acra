@@ -29,7 +29,7 @@ import AutocompleteInput from '@/components/AutocompleteInput'
 import { uid } from '@/lib/uid'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import BrouillonAtelier from '@/components/BrouillonAtelier'
-import ZoneEdition from '@/components/workshops/ZoneEdition'
+import ZoneEdition, { BoutonConsultation } from '@/components/workshops/ZoneEdition'
 import AutoSaveBadge from '@/components/AutoSaveBadge'
 import { enregistrerAtelier } from '@/lib/atelier-save'
 import { useAutoSave } from '@/lib/useAutoSave'
@@ -715,14 +715,14 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
                         </label>
                       </div>
                     </div>
-                    <button aria-label="Supprimer" onClick={() => setPendingDelete({ msg: t.deleteDialog.pp, action: () => setParties(prev => prev.filter(x => x.id !== p.id)) })}
+                    <button aria-label={t.delete} onClick={() => setPendingDelete({ msg: t.deleteDialog.pp, action: () => setParties(prev => prev.filter(x => x.id !== p.id)) })}
                       className="text-gray-500 hover:text-red-500 mt-1"><span aria-hidden="true">✕</span></button>
                   </div>
                 )
               })}
             </div>
           </div>
-          <button onClick={() => setTab('scenarios')} className="btn-primary">{t.workshop.a3.ppNextBtn}</button>
+          <BoutonConsultation onClick={() => setTab('scenarios')} className="btn-primary">{t.workshop.a3.ppNextBtn}</BoutonConsultation>
         </div>
       )}
 
@@ -853,7 +853,7 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
                       {t.workshop.a3.scenRiskBadge} {s.niveauRisque}/16
                     </span>
                     <span className="text-gray-500" aria-hidden="true">{expanded === s.id ? '▲' : '▼'}</span>
-                    <button aria-label="Supprimer" onClick={e => { e.stopPropagation(); setPendingDelete({ msg: t.deleteDialog.scenStrat, action: () => setScenarios(prev => prev.filter(x => x.id !== s.id)) }) }}
+                    <button aria-label={t.delete} onClick={e => { e.stopPropagation(); setPendingDelete({ msg: t.deleteDialog.scenStrat, action: () => setScenarios(prev => prev.filter(x => x.id !== s.id)) }) }}
                       className="text-gray-500 hover:text-red-500"><span aria-hidden="true">✕</span></button>
                   </div>
 
@@ -1075,7 +1075,7 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
                                     <option value="EN_COURS">{t.workshop.a3.statutEnCours}</option>
                                     <option value="REALISE">{t.workshop.a3.statutRealise}</option>
                                   </select>
-                                  <button aria-label="Supprimer" onClick={() => setPendingDelete({ msg: t.deleteDialog.mesureEco, action: () => removeMesure(s.id, m.id) })} className="text-gray-500 hover:text-red-500"><span aria-hidden="true">✕</span></button>
+                                  <button aria-label={t.delete} onClick={() => setPendingDelete({ msg: t.deleteDialog.mesureEco, action: () => removeMesure(s.id, m.id) })} className="text-gray-500 hover:text-red-500"><span aria-hidden="true">✕</span></button>
                                 </div>
                                 <div className="flex gap-2 items-center">
                                   <input value={m.description || ''}
@@ -1133,9 +1133,9 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
             </p>
           </div>
 
-          <button onClick={goToMesures} className="btn-primary w-full text-base py-3">
+          <BoutonConsultation onClick={goToMesures} className="btn-primary w-full text-base py-3">
             {t.workshop.a3.nextMesures}
-          </button>
+          </BoutonConsultation>
         </div>
       )}
 

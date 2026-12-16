@@ -41,6 +41,27 @@ describe('AccessPanel — analyse SOUMISE (BAL-KO-3)', () => {
   })
 })
 
+// FIN-KO-2 (rejeu final 2026-12-16) : le bouton suit la règle du serveur (éditeur + transition SOUMIS → EN_COURS
+// permise par `transitionStatutPatch`), pas le seul droit de soumettre : un RSSI ou un RM avec un partage EDITION le voit.
+describe('AccessPanel — retrait par un éditeur sans droit de soumission (FIN-KO-2)', () => {
+  it('RSSI avec un partage EDITION : bouton présent', () => {
+    render(<AccessPanel {...base} currentUserId="rssi" currentUserRole="RSSI" canSubmit={false} canApprove canEdit statut="SOUMIS" />)
+    expect(screen.getByRole('button', { name: fr.access.withdrawBtn })).toBeTruthy()
+  })
+  it('RISK_MANAGER avec un partage EDITION : bouton présent', () => {
+    render(<AccessPanel {...base} currentUserId="rm" currentUserRole="RISK_MANAGER" canSubmit={false} canApprove canEdit statut="SOUMIS" />)
+    expect(screen.getByRole('button', { name: fr.access.withdrawBtn })).toBeTruthy()
+  })
+  it('RSSI sans partage (pas éditeur) : pas de bouton', () => {
+    render(<AccessPanel {...base} currentUserId="rssi" currentUserRole="RSSI" canSubmit={false} canApprove canEdit={false} statut="SOUMIS" />)
+    expect(screen.queryByRole('button', { name: fr.access.withdrawBtn })).toBeNull()
+  })
+  it('hors statut SOUMIS : pas de bouton', () => {
+    render(<AccessPanel {...base} canSubmit canEdit statut="EN_COURS" />)
+    expect(screen.queryByRole('button', { name: fr.access.withdrawBtn })).toBeNull()
+  })
+})
+
 describe('RetirerSoumission (bandeau des ateliers)', () => {
   it('refus du serveur : message d\'erreur, pas de rafraîchissement', async () => {
     fetchMock.mockResolvedValueOnce(new Response('{"error":"forbidden"}', { status: 403, headers: { 'content-type': 'application/json' } }))

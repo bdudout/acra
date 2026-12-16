@@ -3,16 +3,31 @@
 // ─── Sélecteur de langue ──────────────────────────────────────────────────────
 // Menu déroulant des 5 locales (fr/en/de/es/it) ; le choix est persisté via le
 // contexte i18n (useTranslation.setLocale). Variante `onDark` pour fond sombre.
+// FIN-KO-3 (rejeu final 2026-12-16) : le menu ouvert passe au-dessus du bandeau cookies (z-50) et s'ouvre vers le
+// haut quand la place manque sous le bouton ; sa hauteur est bornée (défilement) pour rester dans la fenêtre.
 
 import { useState, useRef, useEffect } from 'react'
 import { Globe, ChevronDown, Check } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n/context'
 import { LOCALES, LOCALE_LABELS, LOCALE_SHORT } from '@/lib/i18n'
 
+/** Hauteur utile du menu (5 langues) : en deçà, sous le bouton, il s'ouvre vers le haut. */
+const HAUTEUR_MENU = 220
+
 export default function LanguageSwitcher({ onDark = false }: { onDark?: boolean }) {
   const { locale, setLocale, t } = useTranslation()
   const [open, setOpen] = useState(false)
+  const [versLeHaut, setVersLeHaut] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
+
+  function basculer(bouton: HTMLButtonElement) {
+    if (!open) {
+      const r = bouton.getBoundingClientRect()
+      const dessous = window.innerHeight - r.bottom
+      setVersLeHaut(dessous < HAUTEUR_MENU && r.top > dessous)
+    }
+    setOpen(o => !o)
+  }
 
   useEffect(() => {
     function handleClick(e: MouseEvent) {
@@ -34,7 +49,7 @@ export default function LanguageSwitcher({ onDark = false }: { onDark?: boolean 
   return (
     <div ref={ref} className="relative">
       <button
-        onClick={() => setOpen(o => !o)}
+        onClick={e => basculer(e.currentTarget)}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={t.a11y.languageSelected.replace('{lang}', LOCALE_LABELS[locale])}
@@ -54,7 +69,7 @@ export default function LanguageSwitcher({ onDark = false }: { onDark?: boolean 
           role="listbox"
           aria-label={t.a11y.chooseLanguage}
           aria-activedescendant={`lang-${locale}`}
-          className="absolute right-0 top-full mt-1 bg-slate-50 border border-slate-200 dark:bg-slate-800 dark:border-slate-600 rounded-xl shadow-lg py-1 z-50 min-w-[160px] list-none p-0 m-0"
+          className={`absolute right-0 ${versLeHaut ? 'bottom-full mb-1' : 'top-full mt-1'} bg-slate-50 border border-slate-200 dark:bg-slate-800 dark:border-slate-600 rounded-xl shadow-lg py-1 z-[60] max-h-[60vh] overflow-y-auto min-w-[160px] list-none p-0 m-0`}
         >
           {LOCALES.map(l => (
             <li key={l} role="option" aria-selected={l === locale} id={`lang-${l}`}>

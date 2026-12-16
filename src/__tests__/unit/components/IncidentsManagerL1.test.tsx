@@ -74,7 +74,7 @@ describe('IncidentsManager — lot L1', () => {
     const ligne = (await screen.findByText('Rançongiciel sur le SI de paie')).closest('tr')!
     fireEvent.click(within(ligne).getByRole('button', { name: 'Actions' }))
     fireEvent.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Qualifier' }))
-    fireEvent.change(await screen.findByLabelText('Montant — perte 1'), { target: { value: '8000' } })
+    fireEvent.change(await screen.findByLabelText('Montant — Pertes (composantes) 1'), { target: { value: '8000' } })
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
     await waitFor(() => expect(fetchMock.mock.calls.some(c => c[1]?.method === 'PATCH')).toBe(true))
     const body = JSON.parse(fetchMock.mock.calls.find(c => c[1]?.method === 'PATCH')![1].body)

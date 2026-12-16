@@ -145,8 +145,9 @@ export default function AuditLogPage() {
       {/* Filters */}
       <div className="bg-white border border-gray-200 rounded-xl p-4 mb-5 flex flex-wrap gap-3 items-end">
         <div className="flex flex-col gap-1">
-          <label className="text-xs font-medium text-gray-600">{t.audit.filterAction}</label>
+          <label htmlFor="audit-filtre-action" className="text-xs font-medium text-gray-600">{t.audit.filterAction}</label>
           <select
+            id="audit-filtre-action"
             value={filterAction}
             onChange={e => { setFilterAction(e.target.value); setPage(1) }}
             className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-hidden focus:ring-2 focus:ring-blue-500"
@@ -159,8 +160,9 @@ export default function AuditLogPage() {
         </div>
 
         <div className="flex flex-col gap-1">
-          <label className="text-xs font-medium text-gray-600">{t.audit.filterFrom}</label>
+          <label htmlFor="audit-filtre-du" className="text-xs font-medium text-gray-600">{t.audit.filterFrom}</label>
           <input
+            id="audit-filtre-du"
             type="datetime-local"
             value={filterFrom}
             onChange={e => { setFilterFrom(e.target.value); setPage(1) }}
@@ -169,8 +171,9 @@ export default function AuditLogPage() {
         </div>
 
         <div className="flex flex-col gap-1">
-          <label className="text-xs font-medium text-gray-600">{t.audit.filterTo}</label>
+          <label htmlFor="audit-filtre-au" className="text-xs font-medium text-gray-600">{t.audit.filterTo}</label>
           <input
+            id="audit-filtre-au"
             type="datetime-local"
             value={filterTo}
             onChange={e => { setFilterTo(e.target.value); setPage(1) }}

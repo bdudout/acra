@@ -64,7 +64,7 @@ export default function ISO27001Panel({ onSelect, actionLabel = 'Ajouter' }: Pro
           onChange={e => setSearch(e.target.value)}
           placeholder={t.ph.isoSearch}
           className="input text-sm py-1.5"
-          aria-label="Rechercher dans les contrôles ISO 27001"
+          aria-label={t.a11y.searchIsoControls}
         />
         {search && (
           <p className="text-xs text-gray-400 mt-1">

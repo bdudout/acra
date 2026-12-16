@@ -74,9 +74,9 @@ export default function TaxonomieEditor({ initial, disabled = false }: { initial
             <span className="text-[10px] font-mono text-gray-400 w-16 truncate" title={r.code}>{r.code}</span>
             {!disabled && (
               <>
-                <button type="button" onClick={() => move(r.code, -1)} disabled={i === 0} className="text-gray-400 hover:text-gray-700 disabled:opacity-30 px-1" aria-label="Monter">↑</button>
-                <button type="button" onClick={() => move(r.code, 1)} disabled={i === rows.length - 1} className="text-gray-400 hover:text-gray-700 disabled:opacity-30 px-1" aria-label="Descendre">↓</button>
-                <button type="button" onClick={() => remove(r.code)} className="text-red-400 hover:text-red-600 px-1" aria-label="Supprimer">✕</button>
+                <button type="button" onClick={() => move(r.code, -1)} disabled={i === 0} className="text-gray-400 hover:text-gray-700 disabled:opacity-30 px-1" aria-label={t.a11y.moveUp}>↑</button>
+                <button type="button" onClick={() => move(r.code, 1)} disabled={i === rows.length - 1} className="text-gray-400 hover:text-gray-700 disabled:opacity-30 px-1" aria-label={t.a11y.moveDown}>↓</button>
+                <button type="button" onClick={() => remove(r.code)} className="text-red-400 hover:text-red-600 px-1" aria-label={t.delete}>✕</button>
               </>
             )}
           </div>

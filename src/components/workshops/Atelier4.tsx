@@ -338,7 +338,7 @@ export default function Atelier4({ analyseId, initialData, analyse, flashMode, e
                   {s.vraisemblance * s.gravite}/16
                 </span>
                 <span className="text-gray-500" aria-hidden="true">{expanded === s.id ? '▲' : '▼'}</span>
-                <button aria-label="Supprimer" onClick={e => { e.stopPropagation(); setPendingDelete({ msg: t.deleteDialog.scenOp, action: () => setScenarios(prev => prev.filter(x => x.id !== s.id)) }) }}
+                <button aria-label={t.delete} onClick={e => { e.stopPropagation(); setPendingDelete({ msg: t.deleteDialog.scenOp, action: () => setScenarios(prev => prev.filter(x => x.id !== s.id)) }) }}
                   className="text-gray-500 hover:text-red-500"><span aria-hidden="true">✕</span></button>
               </div>
 
@@ -439,7 +439,7 @@ export default function Atelier4({ analyseId, initialData, analyse, flashMode, e
                                 </div>
                                 <div className="flex-1 grid grid-cols-1 sm:grid-cols-4 gap-2">
                                   <select value={a.type}
-                                    aria-label="Type d'action élémentaire"
+                                    aria-label={t.a11y.actionType}
                                     onChange={e => updateAction(s.id, a.id, 'type', e.target.value)}
                                     className="input text-xs">
                                     {TYPES_ACTION_ELEMENTAIRE.map(tae => (
@@ -487,7 +487,7 @@ export default function Atelier4({ analyseId, initialData, analyse, flashMode, e
                                     </select>
                                   )}
                                 </div>
-                                <button aria-label="Supprimer" onClick={() => removeAction(s.id, a.id)}
+                                <button aria-label={t.delete} onClick={() => removeAction(s.id, a.id)}
                                   className="text-gray-500 hover:text-red-500 mt-2"><span aria-hidden="true">✕</span></button>
                               </div>
                             )

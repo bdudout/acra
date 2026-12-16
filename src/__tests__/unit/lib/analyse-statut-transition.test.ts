@@ -1,7 +1,7 @@
 // Recette 2026-12-16 (KO-2, KO-4) : cycle EN_COURS → SOUMIS → APPROUVE/REJETE → TERMINE.
 // La fin d'atelier ne contourne pas l'approbation ; l'annulation d'une approbation est réservée aux approbateurs.
 import { describe, it, expect } from 'vitest'
-import { transitionStatutPatch, peutSoumettreDepuis } from '@/lib/analyse-statut-transition'
+import { transitionStatutPatch, peutSoumettreDepuis, peutRetirerSoumission } from '@/lib/analyse-statut-transition'
 
 const editeur = { peutApprouver: false, approuvee: false }
 const approbateur = { peutApprouver: true, approuvee: false }
@@ -164,5 +164,21 @@ describe('nouvelleVersionPermise (recette 2026-12-16, suite N-1)', () => {
   it('analyse soumise : non approuvée, la règle d\'édition s\'applique (l\'écran masque le bouton pendant la soumission)', () => {
     expect(nouvelleVersionPermise('SOUMIS', null, ctx({}))).toBe(true)
     expect(nouvelleVersionPermise('SOUMIS', null, ctx({ editable: false, peutApprouver: true }))).toBe(false)
+  })
+})
+
+// FIN-KO-2 (rejeu final 2026-12-16) : l'interface décide l'affichage de « Retirer la soumission » avec la règle du PATCH.
+describe('peutRetirerSoumission', () => {
+  it('éditeur sur une analyse SOUMISE : oui, qu\'il puisse approuver ou non', () => {
+    expect(peutRetirerSoumission('SOUMIS', { editable: true, peutApprouver: false, approuvee: false })).toBe(true)
+    expect(peutRetirerSoumission('SOUMIS', { editable: true, peutApprouver: true, approuvee: false })).toBe(true)
+  })
+  it('non éditeur : non', () => {
+    expect(peutRetirerSoumission('SOUMIS', { editable: false, peutApprouver: true, approuvee: false })).toBe(false)
+  })
+  it('autre statut : non', () => {
+    for (const s of ['EN_COURS', 'APPROUVE', 'REJETE', 'TERMINE', 'ARCHIVE']) {
+      expect(peutRetirerSoumission(s, { editable: true, peutApprouver: true, approuvee: false })).toBe(false)
+    }
   })
 })

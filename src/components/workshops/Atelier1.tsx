@@ -29,7 +29,7 @@ import { useTranslation } from '@/lib/i18n/context'
 import { uid } from '@/lib/uid'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import BrouillonAtelier from '@/components/BrouillonAtelier'
-import ZoneEdition from '@/components/workshops/ZoneEdition'
+import ZoneEdition, { BoutonConsultation } from '@/components/workshops/ZoneEdition'
 import AutoSaveBadge from '@/components/AutoSaveBadge'
 import { enregistrerAtelier } from '@/lib/atelier-save'
 import { useAutoSave } from '@/lib/useAutoSave'
@@ -575,9 +575,9 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
               placeholder={t.workshop.a1.objectivesExPh}
             />
           </div>
-          <button onClick={() => setActiveTab('vm')} className="btn-primary">
+          <BoutonConsultation onClick={() => setActiveTab('vm')} className="btn-primary">
             {t.workshop.a1.nextScopeBtn}
-          </button>
+          </BoutonConsultation>
         </div>
       )}
 
@@ -797,7 +797,7 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
               ))}
             </div>
           </div>
-          <button onClick={() => setActiveTab('biens')} className="btn-primary">{t.workshop.a1.nextVMBtn}</button>
+          <BoutonConsultation onClick={() => setActiveTab('biens')} className="btn-primary">{t.workshop.a1.nextVMBtn}</BoutonConsultation>
         </div>
       )}
 
@@ -963,7 +963,7 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
               ))}
             </div>
           </div>
-          <button onClick={() => setActiveTab('er')} className="btn-primary">{t.workshop.a1.nextBSBtn}</button>
+          <BoutonConsultation onClick={() => setActiveTab('er')} className="btn-primary">{t.workshop.a1.nextBSBtn}</BoutonConsultation>
         </div>
       )}
 
@@ -1113,7 +1113,7 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
               ))}
             </div>
           </div>
-          <button onClick={() => setActiveTab('socle')} className="btn-primary">{t.workshop.a1.nextERBtn}</button>
+          <BoutonConsultation onClick={() => setActiveTab('socle')} className="btn-primary">{t.workshop.a1.nextERBtn}</BoutonConsultation>
         </div>
       )}
 

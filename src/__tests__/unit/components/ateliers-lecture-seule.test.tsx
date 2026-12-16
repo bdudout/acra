@@ -75,3 +75,47 @@ describe('Ateliers en lecture seule (BAL-KO-2)', () => {
     onglet(container, new RegExp(esc(fr.workshop.a5.tabMesures)))
   })
 })
+
+// FIN-KO-1 (rejeu final 2026-12-16) : en lecture seule, la NAVIGATION (« Suite → ») et le choix du référentiel à
+// CONSULTER (atelier 5) restent utilisables ; ils échappent au `<fieldset disabled>` de la zone d'édition.
+/** Contrôle réellement utilisable : un bouton natif non désactivé (y compris par un fieldset), ou un role=button hors formulaire. */
+const utilisable = (el: Element) => el.tagName === 'BUTTON' ? actif(el) : el.getAttribute('role') === 'button' && el.getAttribute('aria-disabled') !== 'true'
+describe('Navigation en lecture seule (FIN-KO-1)', () => {
+  it('Atelier 1 : « Suite → » reste actif et change d\'onglet, les champs restent désactivés', () => {
+    const { container } = render(<Atelier1 analyseId="an1" editable={false} analyse={{ revisionAtelier1: 0 }} initialData={{ perimetre: 'P', valeursMetier: [], biensSupports: [], evenementsRedoutes: [] }} />)
+    const suite = screen.getByRole('button', { name: new RegExp(esc(fr.workshop.a1.nextScopeBtn)) })
+    expect(utilisable(suite)).toBe(true)
+    fireEvent.click(suite)
+    expect(utilisable(screen.getByRole('button', { name: new RegExp(esc(fr.workshop.a1.nextVMBtn)) }))).toBe(true)
+    lectureSeule(container)
+  })
+  it('Atelier 1 : la navigation au clavier (Entrée) fonctionne aussi', () => {
+    render(<Atelier1 analyseId="an1" editable={false} analyse={{ revisionAtelier1: 0 }} initialData={{ perimetre: 'P', valeursMetier: [], biensSupports: [], evenementsRedoutes: [] }} />)
+    fireEvent.keyDown(screen.getByRole('button', { name: new RegExp(esc(fr.workshop.a1.nextScopeBtn)) }), { key: 'Enter' })
+    expect(screen.getByRole('button', { name: new RegExp(esc(fr.workshop.a1.nextVMBtn)) })).toBeTruthy()
+  })
+  it('Atelier 3 : « Suite » des parties prenantes reste actif', () => {
+    render(<Atelier3 analyseId="an1" editable={false} analyse={{ revisionAtelier3: 0, sourcesRisque: [], evenementsRedoutes: [] }} initialData={{ partiesPrenantes: [], scenariosStrategiques: [] }} />)
+    expect(utilisable(screen.getByRole('button', { name: new RegExp(esc(fr.workshop.a3.ppNextBtn)) }))).toBe(true)
+  })
+  it('Atelier 2 : « Suite » vers les couples reste actif', () => {
+    render(<Atelier2 analyseId="an1" editable={false} analyse={{ revisionAtelier2: 0 }} initialData={{ sourcesRisque: [] }} />)
+    expect(utilisable(screen.getByRole('button', { name: new RegExp(esc(fr.workshop.a2.nextCouples)) }))).toBe(true)
+  })
+  it('Atelier 5 : « Mesures → », puis le choix d\'un autre référentiel à consulter reste actif ; les ajouts restent désactivés', () => {
+    const { container } = render(<Atelier5 analyseId="an1" editable={false} analyse={{ nom: 'RCA', secteur: '', revisionAtelier5: 0 }} initialData={{ risques: [], mesures: [] }} />)
+    const suite = screen.getByRole('button', { name: new RegExp(esc(`${fr.workshop.a5.mesuresTitle} →`)) })
+    expect(utilisable(suite)).toBe(true)
+    fireEvent.click(suite)
+    const nist = screen.getAllByRole('button', { name: /NIST/ })[0]
+    expect(utilisable(nist)).toBe(true)
+    fireEvent.click(nist)
+    expect(screen.getByRole('button', { name: new RegExp(esc(fr.workshop.a5.measRefHide)) })).toBeTruthy()
+    lectureSeule(container)
+    expect(utilisable(screen.getByRole('button', { name: new RegExp(esc(`${fr.workshop.a5.planTitle} →`)) }))).toBe(true)
+  })
+  it('En édition, les boutons de navigation restent des <button> natifs', () => {
+    render(<Atelier1 analyseId="an1" editable={true} analyse={{ revisionAtelier1: 0 }} initialData={{ perimetre: 'P', valeursMetier: [], biensSupports: [], evenementsRedoutes: [] }} />)
+    expect(screen.getByRole('button', { name: new RegExp(esc(fr.workshop.a1.nextScopeBtn)) }).tagName).toBe('BUTTON')
+  })
+})

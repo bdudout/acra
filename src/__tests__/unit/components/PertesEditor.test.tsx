@@ -19,15 +19,15 @@ describe('PertesEditor', () => {
   })
   it('ne propose que les types actifs, y compris personnalisés', () => {
     render(<PertesEditor pertes={[{ type: 'PENALITE', montant: 10, devise: 'EUR', statut: 'ESTIME' }]} recups={[]} config={base} onChange={() => {}} />)
-    const sel = screen.getByLabelText('Type — perte 1') as HTMLSelectElement
+    const sel = screen.getByLabelText('Type — Pertes (composantes) 1') as HTMLSelectElement
     expect([...sel.options].map(o => o.text)).toEqual(['Perte directe', 'Pénalité / amende', 'Jours d’arrêt'])
   })
   it('modifie un montant, retire une ligne, ajoute une récupération', () => {
     const onChange = vi.fn()
     render(<PertesEditor pertes={[{ type: 'PENALITE', montant: 10, devise: 'EUR', statut: 'ESTIME' }]} recups={[]} config={base} onChange={onChange} />)
-    fireEvent.change(screen.getByLabelText('Montant — perte 1'), { target: { value: '250.5' } })
+    fireEvent.change(screen.getByLabelText('Montant — Pertes (composantes) 1'), { target: { value: '250.5' } })
     expect(onChange).toHaveBeenLastCalledWith({ pertes: [{ type: 'PENALITE', montant: 250.5, devise: 'EUR', statut: 'ESTIME' }], recups: [] })
-    fireEvent.click(screen.getByRole('button', { name: 'Retirer — perte 1' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Retirer — Pertes (composantes) 1' }))
     expect(onChange).toHaveBeenLastCalledWith({ pertes: [], recups: [] })
     fireEvent.click(screen.getByRole('button', { name: 'Ajouter une récupération' }))
     expect(onChange).toHaveBeenLastCalledWith({ pertes: [{ type: 'PENALITE', montant: 10, devise: 'EUR', statut: 'ESTIME' }], recups: [{ type: 'ASSURANCE', montant: 0, devise: 'EUR' }] })

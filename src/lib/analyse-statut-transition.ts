@@ -67,6 +67,15 @@ export function transitionStatutPatch(de: string, vers: string, ctx: ContexteTra
 }
 
 /**
+ * « Retirer la soumission » est-il permis (FIN-KO-2, rejeu final 2026-12-16) ? Même règle que le PATCH de l'analyse :
+ * droit d'édition (`canEditAnalyse`, ex. partage EDITION d'un RSSI ou d'un RM) ET transition SOUMIS → EN_COURS
+ * acceptée par `transitionStatutPatch`. L'interface l'utilise au lieu du seul droit de soumettre.
+ */
+export function peutRetirerSoumission(statut: string, ctx: ContexteTransition & { editable: boolean }): boolean {
+  return statut === 'SOUMIS' && ctx.editable && transitionStatutPatch(statut, 'EN_COURS', ctx).ok
+}
+
+/**
  * L'analyse peut-elle être soumise pour approbation ? EN_COURS ou REJETE ; TERMINE seulement si elle n'a
  * jamais été approuvée (analyses passées « Terminée » par l'ancien bouton de fin d'atelier, KO-2).
  */

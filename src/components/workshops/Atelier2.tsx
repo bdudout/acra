@@ -31,7 +31,7 @@ import { useTranslation } from '@/lib/i18n/context'
 import { uid } from '@/lib/uid'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import BrouillonAtelier from '@/components/BrouillonAtelier'
-import ZoneEdition from '@/components/workshops/ZoneEdition'
+import ZoneEdition, { BoutonConsultation } from '@/components/workshops/ZoneEdition'
 import AutoSaveBadge from '@/components/AutoSaveBadge'
 import { enregistrerAtelier } from '@/lib/atelier-save'
 import { useAutoSave } from '@/lib/useAutoSave'
@@ -423,7 +423,7 @@ export default function Atelier2({ analyseId, initialData, analyse, flashMode, e
                         </span>
                         <span className="text-gray-500" aria-hidden="true">{expanded ? '▲' : '▼'}</span>
                       </div>
-                      <button aria-label="Supprimer" onClick={e => { e.stopPropagation(); setPendingDelete({ msg: t.deleteDialog.source, action: () => removeSource(s.id) }) }} className="text-gray-500 hover:text-red-500"><span aria-hidden="true">✕</span></button>
+                      <button aria-label={t.delete} onClick={e => { e.stopPropagation(); setPendingDelete({ msg: t.deleteDialog.source, action: () => removeSource(s.id) }) }} className="text-gray-500 hover:text-red-500"><span aria-hidden="true">✕</span></button>
                     </div>
 
                     {expanded && (
@@ -544,7 +544,7 @@ export default function Atelier2({ analyseId, initialData, analyse, flashMode, e
                                       <option value="P1">{t.workshop.a2.ovP1Option}</option>
                                       <option value="P2">{t.workshop.a2.ovP2Option}</option>
                                     </select>
-                                    <button aria-label="Supprimer" onClick={() => setPendingDelete({ msg: t.deleteDialog.ov, action: () => removeOV(s.id, ov.id) })} className="text-gray-500 hover:text-red-500 px-1"><span aria-hidden="true">✕</span></button>
+                                    <button aria-label={t.delete} onClick={() => setPendingDelete({ msg: t.deleteDialog.ov, action: () => removeOV(s.id, ov.id) })} className="text-gray-500 hover:text-red-500 px-1"><span aria-hidden="true">✕</span></button>
                                   </div>
                                 </div>
                               </div>
@@ -681,9 +681,9 @@ export default function Atelier2({ analyseId, initialData, analyse, flashMode, e
       )}
 
       {activeTab === 'saisie' ? (
-        <button onClick={goToCouples} className="btn-primary w-full text-base py-3">
+        <BoutonConsultation onClick={goToCouples} className="btn-primary w-full text-base py-3">
           {t.workshop.a2.nextCouples}
-        </button>
+        </BoutonConsultation>
       ) : (
         <button onClick={save} disabled={saving} className="btn-primary w-full text-base py-3">
           {saving ? t.workshop.saving : t.workshop.saveNext}

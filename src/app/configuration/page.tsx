@@ -560,13 +560,16 @@ export default function ConfigurationPage() {
     if (f.kind === 'score') return 'basis-24'
     return 'basis-52 grow'
   }
+  /** Identifiant commun du champ d'exemple : relie le <label> visible au contrôle (FIN-KO-4). */
+  const exFieldId = (cat: string, idx: number, key: string) => `cfg-ex-${cat}-${idx}-${key}`
   function renderExField(cat: string, idx: number, row: Record<string, unknown>, f: FieldSchema) {
     const v = row[f.key]
+    const id = exFieldId(cat, idx, f.key)
     if (f.kind === 'enum') {
       const opts = f.options ?? []
       const cur = String(v ?? '')
       return (
-        <select value={cur} onChange={e => updateEx(cat, idx, f.key, e.target.value)} className={exInputCls}>
+        <select id={id} value={cur} onChange={e => updateEx(cat, idx, f.key, e.target.value)} className={exInputCls}>
           {!opts.includes(cur) && cur && <option value={cur}>{cur}</option>}
           {opts.map(o => <option key={o} value={o}>{enumLabel(cat, f.key, o)}</option>)}
         </select>
@@ -574,7 +577,7 @@ export default function ConfigurationPage() {
     }
     if (f.kind === 'score') {
       return (
-        <input type="number" min={1} max={5} value={Number(v ?? 3)}
+        <input id={id} type="number" min={1} max={5} value={Number(v ?? 3)}
           onChange={e => updateEx(cat, idx, f.key, Math.max(1, Math.min(5, parseInt(e.target.value) || 1)))}
           className={exInputCls} />
       )
@@ -582,15 +585,15 @@ export default function ConfigurationPage() {
     if (f.kind === 'stringList') {
       const arr = Array.isArray(v) ? (v as string[]) : []
       return (
-        <textarea rows={3} value={arr.join('\n')} placeholder={t.config.exEditor.impactsHint}
+        <textarea id={id} rows={3} value={arr.join('\n')} placeholder={t.config.exEditor.impactsHint}
           onChange={e => updateEx(cat, idx, f.key, e.target.value.split('\n'))}
           className={exInputCls} />
       )
     }
     if (f.kind === 'longtext') {
-      return <textarea rows={2} value={String(v ?? '')} onChange={e => updateEx(cat, idx, f.key, e.target.value)} className={exInputCls} />
+      return <textarea id={id} rows={2} value={String(v ?? '')} onChange={e => updateEx(cat, idx, f.key, e.target.value)} className={exInputCls} />
     }
-    return <input type="text" value={String(v ?? '')} onChange={e => updateEx(cat, idx, f.key, e.target.value)} className={exInputCls} />
+    return <input id={id} type="text" value={String(v ?? '')} onChange={e => updateEx(cat, idx, f.key, e.target.value)} className={exInputCls} />
   }
 
   // ── Helpers types d'impacts ──────────────────────────────────────────────
@@ -984,8 +987,9 @@ export default function ConfigurationPage() {
                   </div>
                   <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                      <label className="label">{t.config.labelField}</label>
+                      <label htmlFor={`cfg-grav-${i}-label`} className="label">{t.config.labelField}</label>
                       <input
+                        id={`cfg-grav-${i}-label`}
                         value={n.label}
                         onChange={e => updateGravite(i, 'label', e.target.value)}
                         className="input text-sm font-semibold"
@@ -993,8 +997,9 @@ export default function ConfigurationPage() {
                       />
                     </div>
                     <div className="sm:col-span-2">
-                      <label className="label">{t.config.descGravField}</label>
+                      <label htmlFor={`cfg-grav-${i}-description`} className="label">{t.config.descGravField}</label>
                       <textarea
+                        id={`cfg-grav-${i}-description`}
                         value={n.description}
                         onChange={e => updateGravite(i, 'description', e.target.value)}
                         className="input text-sm resize-none"
@@ -1004,9 +1009,10 @@ export default function ConfigurationPage() {
                     </div>
                     <div className="flex items-center gap-3">
                       <div>
-                        <label className="label">{t.config.colorField}</label>
+                        <label htmlFor={`cfg-grav-${i}-couleur`} className="label">{t.config.colorField}</label>
                         <div className="flex items-center gap-2">
                           <input
+                            id={`cfg-grav-${i}-couleur`}
                             type="color"
                             value={n.couleur}
                             onChange={e => updateGravite(i, 'couleur', e.target.value)}
@@ -1015,6 +1021,7 @@ export default function ConfigurationPage() {
                           <input
                             value={n.couleur}
                             onChange={e => updateGravite(i, 'couleur', e.target.value)}
+                            aria-label={`${t.a11y.colorHex} — ${n.label || `${t.config.levelCol} ${n.niveau}`}`}
                             className="input text-xs w-24 font-mono"
                             placeholder="#000000"
                           />
@@ -1047,8 +1054,9 @@ export default function ConfigurationPage() {
                   </div>
                   <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                      <label className="label">{t.config.labelField}</label>
+                      <label htmlFor={`cfg-vrai-${i}-label`} className="label">{t.config.labelField}</label>
                       <input
+                        id={`cfg-vrai-${i}-label`}
                         value={n.label}
                         onChange={e => updateVraisemblance(i, 'label', e.target.value)}
                         className="input text-sm font-semibold"
@@ -1056,8 +1064,9 @@ export default function ConfigurationPage() {
                       />
                     </div>
                     <div className="sm:col-span-2">
-                      <label className="label">{t.config.descField}</label>
+                      <label htmlFor={`cfg-vrai-${i}-description`} className="label">{t.config.descField}</label>
                       <textarea
+                        id={`cfg-vrai-${i}-description`}
                         value={n.description}
                         onChange={e => updateVraisemblance(i, 'description', e.target.value)}
                         className="input text-sm resize-none"
@@ -1067,9 +1076,10 @@ export default function ConfigurationPage() {
                     </div>
                     <div className="flex items-center gap-3">
                       <div>
-                        <label className="label">{t.config.colorField}</label>
+                        <label htmlFor={`cfg-vrai-${i}-couleur`} className="label">{t.config.colorField}</label>
                         <div className="flex items-center gap-2">
                           <input
+                            id={`cfg-vrai-${i}-couleur`}
                             type="color"
                             value={n.couleur}
                             onChange={e => updateVraisemblance(i, 'couleur', e.target.value)}
@@ -1078,6 +1088,7 @@ export default function ConfigurationPage() {
                           <input
                             value={n.couleur}
                             onChange={e => updateVraisemblance(i, 'couleur', e.target.value)}
+                            aria-label={`${t.a11y.colorHex} — ${n.label || `${t.config.levelCol} ${n.niveau}`}`}
                             className="input text-xs w-24 font-mono"
                             placeholder="#000000"
                           />
@@ -1148,17 +1159,20 @@ export default function ConfigurationPage() {
                     type="number" min={1} max={config.nbNiveaux * config.nbNiveaux}
                     value={s.scoreMin}
                     onChange={e => updateSeuil(i, 'scoreMin', parseInt(e.target.value))}
+                    aria-label={`${t.config.scoreMinCol} (${i + 1})`}
                     className="input text-sm"
                   />
                   <input
                     type="number" min={1} max={config.nbNiveaux * config.nbNiveaux}
                     value={s.scoreMax}
                     onChange={e => updateSeuil(i, 'scoreMax', parseInt(e.target.value))}
+                    aria-label={`${t.config.scoreMaxCol} (${i + 1})`}
                     className="input text-sm"
                   />
                   <input
                     value={s.label}
                     onChange={e => updateSeuil(i, 'label', e.target.value)}
+                    aria-label={`${t.config.labelCol} (${i + 1})`}
                     className="input text-sm"
                     placeholder={t.config.thresholdPh}
                   />
@@ -1167,6 +1181,7 @@ export default function ConfigurationPage() {
                       type="color"
                       value={s.couleur}
                       onChange={e => updateSeuil(i, 'couleur', e.target.value)}
+                      aria-label={`${t.config.colorCol} (${i + 1})`}
                       className="w-9 h-9 rounded-sm border border-gray-200 cursor-pointer p-0.5"
                     />
                     <span
@@ -1178,6 +1193,7 @@ export default function ConfigurationPage() {
                   </div>
                   <button
                     onClick={() => removeSeuil(i)}
+                    aria-label={t.workshop.deleteBtn}
                     className="text-gray-500 hover:text-red-500 text-sm"
                     disabled={config.seuilsMatrice.length <= 2}
                   >
@@ -1696,9 +1712,10 @@ export default function ConfigurationPage() {
             <div className="space-y-4">
               {/* Niveau de portage */}
               <div className="p-4 rounded-lg border border-gray-200 bg-gray-50">
-                <label className="block text-sm font-medium text-gray-800 mb-1">{t.confOptions.niveauLabel}</label>
+                <label htmlFor="cfg-conformite-niveau" className="block text-sm font-medium text-gray-800 mb-1">{t.confOptions.niveauLabel}</label>
                 <p className="text-xs text-gray-500 mb-2">{t.confOptions.niveauDesc}</p>
                 <select
+                  id="cfg-conformite-niveau"
                   value={conformiteNiveau}
                   disabled={savingConfOpt}
                   onChange={e => saveConformiteOption('conformiteNiveau', e.target.value)}
@@ -1710,9 +1727,10 @@ export default function ConfigurationPage() {
               </div>
               {/* Mode de snapshot */}
               <div className="p-4 rounded-lg border border-gray-200 bg-gray-50">
-                <label className="block text-sm font-medium text-gray-800 mb-1">{t.confOptions.snapshotLabel}</label>
+                <label htmlFor="cfg-conformite-snapshot" className="block text-sm font-medium text-gray-800 mb-1">{t.confOptions.snapshotLabel}</label>
                 <p className="text-xs text-gray-500 mb-2">{t.confOptions.snapshotDesc}</p>
                 <select
+                  id="cfg-conformite-snapshot"
                   value={conformiteSnapshotMode}
                   disabled={savingConfOpt}
                   onChange={e => saveConformiteOption('conformiteSnapshotMode', e.target.value)}
@@ -1725,9 +1743,9 @@ export default function ConfigurationPage() {
                 {/* Périodicité — seulement en mode AUTO */}
                 {conformiteSnapshotMode === 'AUTO' && (
                   <div className="mt-3">
-                    <label className="block text-sm font-medium text-gray-800 mb-1">{t.confOptions.periodeLabel}</label>
+                    <label htmlFor="cfg-conformite-periode" className="block text-sm font-medium text-gray-800 mb-1">{t.confOptions.periodeLabel}</label>
                     <p className="text-xs text-gray-500 mb-2">{t.confOptions.periodeDesc}</p>
-                    <select value={conformiteSnapshotPeriode} disabled={savingConfOpt}
+                    <select id="cfg-conformite-periode" value={conformiteSnapshotPeriode} disabled={savingConfOpt}
                       onChange={e => saveConformiteOption('conformiteSnapshotPeriode', e.target.value)} className="input max-w-md">
                       <option value="MENSUEL">{t.confOptions.periodeMensuel}</option>
                       <option value="TRIMESTRIEL">{t.confOptions.periodeTrimestriel}</option>
@@ -1791,6 +1809,7 @@ export default function ConfigurationPage() {
                 onChange={e => setNewEntite(e.target.value)}
                 onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addEntite() } }}
                 placeholder={t.config.entitesPh}
+                aria-label={t.config.entitesPh}
                 className="input flex-1 text-sm"
               />
               <button
@@ -1840,6 +1859,7 @@ export default function ConfigurationPage() {
                     value={it.label}
                     onChange={e => updateImpact(idx, 'label', e.target.value)}
                     placeholder={t.config.impactsLabelPh}
+                    aria-label={`${it.icon} ${t.config.impactsLabelPh}`.trim()}
                     className="input flex-1 text-sm"
                   />
                   <button type="button" onClick={() => removeImpact(idx)} className="text-gray-400 hover:text-red-600 px-2" aria-label={t.delete}>✕</button>
@@ -1889,6 +1909,7 @@ export default function ConfigurationPage() {
                 onChange={e => setNewRef(e.target.value)}
                 onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addRef() } }}
                 placeholder={t.config.refsPh}
+                aria-label={t.config.refsPh}
                 className="input flex-1 text-sm"
               />
               <button type="button" onClick={addRef} disabled={!newRef.trim()} className="btn-secondary text-sm px-4">{t.config.entitesAdd}</button>
@@ -1918,6 +1939,7 @@ export default function ConfigurationPage() {
                       onChange={e => updateStrat(idx, 'label', e.target.value)}
                       className="input flex-1 text-sm font-medium"
                       placeholder={t.config.strategiesLabelPh}
+                      aria-label={`${s.value} — ${t.config.strategiesLabelPh}`}
                     />
                   </div>
                   <input
@@ -1925,12 +1947,14 @@ export default function ConfigurationPage() {
                     onChange={e => updateStrat(idx, 'description', e.target.value)}
                     className="input w-full text-sm mb-2"
                     placeholder={t.config.strategiesDescPh}
+                    aria-label={`${s.value} — ${t.config.strategiesDescPh}`}
                   />
                   <input
                     value={s.conseil}
                     onChange={e => updateStrat(idx, 'conseil', e.target.value)}
                     className="input w-full text-xs"
                     placeholder={t.config.strategiesAdvicePh}
+                    aria-label={`${s.value} — ${t.config.strategiesAdvicePh}`}
                   />
                 </div>
               ))}
@@ -2027,7 +2051,7 @@ export default function ConfigurationPage() {
                         <div className="flex flex-wrap gap-3">
                           {def.fields.map(f => (
                             <div key={f.key} className={exFieldWidth(f)}>
-                              <label className="block text-[11px] font-medium text-gray-500 dark:text-gray-400 mb-1">{fieldLabel(f.key)}</label>
+                              <label htmlFor={exFieldId(def.key, idx, f.key)} className="block text-[11px] font-medium text-gray-500 dark:text-gray-400 mb-1">{fieldLabel(f.key)}</label>
                               {renderExField(def.key, idx, row, f)}
                             </div>
                           ))}

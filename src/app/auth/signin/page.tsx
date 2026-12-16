@@ -111,8 +111,9 @@ function SignInForm() {
 
         <form onSubmit={submitMfa} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">{t.auth.signIn.mfaCodeLabel}</label>
+            <label htmlFor="signin-mfa-code" className="block text-sm font-medium text-gray-700 mb-1">{t.auth.signIn.mfaCodeLabel}</label>
             <input
+              id="signin-mfa-code"
               type="text" inputMode="numeric" autoComplete="one-time-code" autoFocus required
               maxLength={6} value={mfaCode}
               onChange={e => setMfaCode(e.target.value.replace(/\D/g, ''))}
@@ -172,8 +173,10 @@ function SignInForm() {
 
       <form onSubmit={submitCredentials} className="space-y-4">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">{t.auth.email}</label>
+          <label htmlFor="signin-email" className="block text-sm font-medium text-gray-700 mb-1">{t.auth.email}</label>
           <input
+            id="signin-email"
+            autoComplete="email"
             type="email"
             required
             value={email}
@@ -184,8 +187,10 @@ function SignInForm() {
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">{t.auth.password}</label>
+          <label htmlFor="signin-password" className="block text-sm font-medium text-gray-700 mb-1">{t.auth.password}</label>
           <input
+            id="signin-password"
+            autoComplete="current-password"
             type="password"
             required
             value={password}

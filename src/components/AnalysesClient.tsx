@@ -244,7 +244,7 @@ export default function AnalysesClient({ demo = false, projets360 = false, canCr
               accept=".json,.csv"
               className="hidden"
               onChange={handleImport}
-              aria-label="Importer une analyse"
+              aria-label={t.a11y.importAnalysis}
             />
             <input ref={excelImportRef} type="file" accept=".xlsx,.csv,.json,.xls,.xlsm,.xlsb,.ods" className="hidden" onChange={handleExcelPreview} aria-label={t.analyses.importMenu.excelTitle} />
             <AnalyseImportMenu key={importMenuKey} defaultOpen={importMenuKey > 0 || searchParams.get('import') === '1'} disabled={importing} onAcraImport={() => importRef.current?.click()} onExcelImport={() => excelImportRef.current?.click()} labels={t.analyses.importMenu} />
@@ -477,7 +477,7 @@ export default function AnalysesClient({ demo = false, projets360 = false, canCr
                         disabled={deleting === a.id}
                         className="p-2 text-gray-500 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
                         title="Supprimer"
-                        aria-label="Supprimer l'analyse"
+                        aria-label={t.a11y.deleteAnalysis}
                       >
                         {deleting === a.id ? '…' : <Trash2 size={16} aria-hidden="true" />}
                       </button>

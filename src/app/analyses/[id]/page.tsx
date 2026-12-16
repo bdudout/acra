@@ -552,6 +552,7 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
               currentUserRole={userRole}
               canManage={canManage}
               canSubmit={canSubmit}
+              canEdit={editable}
               canApprove={canApprove}
               canAutoValidate={canAutoValidate}
               commentaireApprobation={analyse.commentaireApprobation ?? null}

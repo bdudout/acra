@@ -197,7 +197,7 @@ export default async function AtelierPage({
               ? <VueAnalyseProjet active="analyse" projet={projetLie} analyses={[{ id: analyse.id, nom: analyse.nom }]} />
               : !analyse.projetSourceId && editable && directOrgConfig.projets360Active && <div className="mb-4"><AssocierProjet analyseId={analyse.id} /></div>}
           <header className="mb-6">
-            <nav aria-label="Fil d'Ariane" className="flex items-center gap-2 text-sm text-gray-500 mb-2">
+            <nav aria-label={t.a11y.breadcrumb} className="flex items-center gap-2 text-sm text-gray-500 mb-2">
               <Link href={`/analyses/${analyse.id}`} className="hover:text-gray-600">
                 <span aria-hidden="true">← </span>{analyse.nom}
               </Link>
@@ -375,7 +375,7 @@ export default async function AtelierPage({
         {!projetLie && !analyse.projetSourceId && editable && projets360Actif && <div className="mb-4"><AssocierProjet analyseId={analyse.id} /></div>}
         {/* Header atelier */}
         <header className="mb-8">
-          <nav aria-label="Fil d'Ariane" className="flex items-center gap-2 text-sm text-gray-500 mb-2">
+          <nav aria-label={t.a11y.breadcrumb} className="flex items-center gap-2 text-sm text-gray-500 mb-2">
             <Link href={`/analyses/${analyse.id}`} className="hover:text-gray-600">
               <span aria-hidden="true">← </span>{analyse.nom}
             </Link>

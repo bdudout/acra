@@ -120,7 +120,7 @@ export default function RisquesClient({
             <button
               onClick={() => setSearch('')}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 text-xs"
-              aria-label="Effacer la recherche"
+              aria-label={t.a11y.clearSearch}
             >
               ✕
             </button>
