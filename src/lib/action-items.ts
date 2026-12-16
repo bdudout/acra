@@ -128,6 +128,16 @@ export function lienSelonRole(lien: string | null, role: UserRole): { lien: stri
   return { lien, lecture: lien !== null && lecteur }
 }
 
+// ─── Action vue par son seul porteur (recette 2026-12-16) ───
+/**
+ * Action dont la personne est porteuse mais dont la source ne lui est pas lisible (analyse non partagée, conformité
+ * fermée au rôle) : on ne livre que l'action elle-même (intitulé, porteur, échéance, statut, priorité), sans
+ * description, sans lien profond ni rattachement au risque, en consultation seule.
+ */
+export function actionPorteurSeul(it: ActionItem): ActionItem {
+  return { ...it, description: null, lien: null, riskItemId: null, lecture: true }
+}
+
 interface LienOpt { lien?: string | null }
 
 function str(v: unknown): string | null {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { classifyTierCoverage, cleanTierInput, findTierCandidates, normalizeLei, rootOrganizationIdOf } from '@/lib/tier-identity'
+import { classifyTierCoverage, cleanTierInput, comparableTierName, findTierCandidates, normalizeLei, rootOrganizationIdOf } from '@/lib/tier-identity'
 
 const tiers = [
   { id: 't1', nom: 'Amazon Web Services EMEA SARL', lei: '549300ABCDEFGHIJ1234', pays: 'LU', aliases: ['AWS'] },
@@ -78,5 +78,28 @@ describe('certainMatches — rapprochement en masse (LEI identique uniquement)',
       u('a5', [{ tierId: 't2', strength: 'STRONG' }, { tierId: 't3', strength: 'WEAK' }]),
     ])
     expect(r).toEqual([{ arrangementId: 'a1', tierId: 't1' }, { arrangementId: 'a5', tierId: 't2' }])
+  })
+})
+
+describe('comparableTierName — formes juridiques avec ou sans points (recette 2026-12-16, couloir D KO-5)', () => {
+  it('S.A.S., SAS, sas, « s. a. s. » donnent la même clé', () => {
+    const k = comparableTierName('Initech SAS')
+    expect(k).toBe('initech')
+    for (const v of ['Initech S.A.S.', 'initech s.a.s', 'Initech, S. A. S.', 'INITECH sas', 'Initéch SAS']) expect(comparableTierName(v)).toBe(k)
+  })
+  it('S.A., S.A.R.L., S.à r.l., S.p.A., S.R.L., L.L.C., Ltd., Inc., GmbH, AG : reconnus', () => {
+    expect(comparableTierName('HOOLI L08983 S.A.')).toBe(comparableTierName('Hooli L08983'))
+    for (const v of ['Acme S.A.R.L.', 'Acme S.à r.l.', 'Acme S.p.A.', 'Acme S.R.L.', 'Acme L.L.C.', 'Acme Ltd.', 'Acme, Inc.', 'Acme GmbH', 'Acme AG', 'Acme B.V.'])
+      expect(comparableTierName(v)).toBe('acme')
+  })
+  it('n’efface pas un nom réduit à une forme ni un sigle au milieu du nom', () => {
+    expect(comparableTierName('SA')).toBe('sa')
+    expect(comparableTierName('Banque SA Services')).toBe('banque sa services')
+    expect(comparableTierName('I.B.M. France')).toBe(comparableTierName('IBM France'))
+  })
+  it('doublon proposé pour « S.A.S. » ; deux noms différents restent distincts', () => {
+    const existants = [{ id: 'x', nom: 'Initech R76101 SAS', lei: null, aliases: [] }]
+    expect(findTierCandidates({ nom: 'Initech R76101 S.A.S.' }, existants)).toEqual([{ tierId: 'x', reason: 'NAME', strength: 'WEAK' }])
+    expect(findTierCandidates({ nom: 'Initrode R76101 S.A.S.' }, existants)).toEqual([])
   })
 })

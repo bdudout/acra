@@ -95,7 +95,7 @@ export async function envoyerRecapsMesActions(now: Date = new Date(), max: numbe
         const items = await gatherActionItems(orgId, {
           incidentsActive: cfg.incidentsActive, controlePermanentActive: cfg.controlePermanentActive, auditInterneActive: cfg.auditInterneActive,
           registreRisquesActive: cfg.registreRisquesActive, conformiteActive: cfg.conformiteActive, strategieActive: !!cfg.strategieActive,
-        }, { userId: u.id, role: roleOrg, scope: { visibleOrgIds: [orgId], isSuperAdmin: false } })
+        }, { userId: u.id, role: roleOrg, scope: { visibleOrgIds: [orgId], isSuperAdmin: false }, correspondance: cfg.optionsGolden.mesActions?.correspondance })
         const miennes = filtrerMesActions(items, { name: u.name, email: u.email }, cfg.optionsGolden.mesActions?.correspondance)
         const validations = await validationsAFaire(u.id, role, [orgId])
         const { plafond, horizonJours } = cfg.optionsGolden.recapActions

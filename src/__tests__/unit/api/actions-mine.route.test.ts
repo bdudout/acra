@@ -7,6 +7,7 @@ const h = vi.hoisted(() => ({
   gather: vi.fn(),
   scope: vi.fn(),
   peutTrancher: vi.fn(),
+  etatsCiblesQualite: vi.fn(async (_t: string, ids: string[]) => new Map(ids.map(id => [id, { quatreYeuxRequis: true, dejaComptes: id === 'cDeja' ? ['u1'] : [] }]))),
   correspondance: 'NOM_OU_EMAIL',
   demandes: [] as Record<string, unknown>[],
   prisma: {
@@ -23,7 +24,7 @@ vi.mock('@/lib/auth', () => ({ authOptions: {} }))
 vi.mock('@/lib/org-context.server', () => ({ getAnalyseScope: h.scope, roleSurRessource: vi.fn(async () => 'RISK_MANAGER') }))
 vi.mock('@/lib/org-config.server', () => ({ getOrgConfig: vi.fn(async () => ({ incidentsActive: true, controlePermanentActive: false, auditInterneActive: false, registreRisquesActive: true, conformiteActive: false, strategieActive: false, optionsGolden: { mesActions: { correspondance: h.correspondance } } })) }))
 vi.mock('@/lib/action-items.server', () => ({ gatherActionItems: h.gather, axesStrategiquesActifs: vi.fn(async () => []) }))
-vi.mock('@/lib/double-validation.server', () => ({ peutTrancher: h.peutTrancher }))
+vi.mock('@/lib/double-validation.server', () => ({ peutTrancher: h.peutTrancher, etatsCiblesQualite: h.etatsCiblesQualite }))
 
 import { GET } from '@/app/api/actions/route'
 
@@ -77,6 +78,12 @@ describe('GET /api/actions?mine=1', () => {
     expect(j.items.map((i: { id: string }) => i.id)).toEqual(['c'])
   })
 
+  it('correspondance de l’organisation transmise à gatherActionItems (actions du porteur hors périmètre lisible)', async () => {
+    h.correspondance = 'EMAIL_SEUL'
+    await appel('?mine=1')
+    expect(h.gather.mock.calls[0][2]).toMatchObject({ userId: 'u1', correspondance: 'EMAIL_SEUL' })
+  })
+
   it('validations : désignées à l’utilisateur ou non désignées qu’il peut trancher ; demandeur exclu ; lien vers /validations', async () => {
     const j = await (await appel('?page=1&mine=1')).json()
     expect(j.validations.map((v: { id: string }) => v.id)).toEqual(['d1', 'd2'])
@@ -127,5 +134,16 @@ describe('GET /api/actions?mine=1', () => {
     vi.mocked(roleSurRessource).mockResolvedValueOnce('LECTEUR')
     const j = await (await appel('?mine=1')).json()
     expect(j.validations).toEqual([])
+  })
+})
+
+describe('GET /api/actions?mine=1 — recette 2026-12-16 D-6', () => {
+  it('étape 2 d’une validation qualité : le valideur de l’étape 1 ne la voit pas « à faire »', async () => {
+    h.demandes = [
+      { ...base, id: 'q1', type: 'VALIDATION_4_YEUX', cibleId: 'cDeja', payload: { cibleType: 'INCIDENT', etape: 2 } },
+      { ...base, id: 'q2', type: 'VALIDATION_4_YEUX', cibleId: 'cAutre', payload: { cibleType: 'INCIDENT', etape: 2 } },
+    ]
+    const j = await (await appel('?mine=1')).json()
+    expect(j.validations.map((v: { id: string }) => v.id)).toEqual(['q2'])
   })
 })

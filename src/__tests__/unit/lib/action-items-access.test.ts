@@ -85,9 +85,10 @@ describe('gatherActionItems — facette conformité : même droit de lecture que
     ])
   })
 
-  it('LECTEUR : aucune action de conformité (la page /conformite lui est fermée)', async () => {
+  it('LECTEUR : aucune action de conformité (la page /conformite lui est fermée), hormis les siennes (recette 2026-12-16)', async () => {
     const items = await gatherActionItems('org', mods, { ...access, role: 'LECTEUR' })
-    expect(m.traitementFindMany).not.toHaveBeenCalled()
+    // Seule requête admise : celle des actions dont il est porteur (préfiltre sur son identité).
+    for (const [q] of m.traitementFindMany.mock.calls) expect(q.where.OR?.length).toBeGreaterThan(0)
     expect(items.filter(i => i.source === 'CONFORMITE')).toHaveLength(0)
   })
 

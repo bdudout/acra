@@ -21,10 +21,12 @@ import {
   enrichirActions,
   indexerAxes,
   SOURCES_RISQUE_REGISTRE,
+  actionPorteurSeul,
   type ActionItem,
 } from './action-items'
+import { estMonAction, prefiltresPorteur, type CorrespondanceMesActions } from './mes-actions'
 import { uid } from './uid'
-import { analyseWhereClause, peutLireConformite, peutVoirStrategie, type OrgScopeContext, type UserRole } from './permissions'
+import { analyseWhereClause, isAdminRole, peutLireConformite, peutVoirStrategie, type OrgScopeContext, type UserRole } from './permissions'
 import { accesResultats } from './acces-resultats.server'
 
 interface ModulesLike {
@@ -46,7 +48,11 @@ interface ModulesLike {
 export async function gatherActionItems(
   orgId: string,
   mod: ModulesLike,
-  access: { userId: string; role: UserRole; scope: OrgScopeContext },
+  access: {
+    userId: string; role: UserRole; scope: OrgScopeContext
+    /** Rapprochement du porteur (option golden `mesActions.correspondance` de l'organisation) ; défaut NOM_OU_EMAIL. */
+    correspondance?: CorrespondanceMesActions
+  },
 ): Promise<ActionItem[]> {
   const orgFilter = { organizationId: orgId }
   // Les analyses ont un contrôle d'accès plus fin que l'organisation : un
@@ -249,6 +255,14 @@ export async function gatherActionItems(
     }))
   }
 
+  // Recette 2026-12-16 : actions dont l'utilisateur est PORTEUR mais dont la source ne lui est pas lisible (mesures et
+  // plans des risques d'une analyse qu'il ne voit pas, conformité fermée à son rôle). Seule l'action est livrée
+  // (actionPorteurSeul : ni description, ni lien, ni risque lié) — rien d'autre de l'analyse ou du module n'est ouvert.
+  const porteurSeul = new Set<string>()
+  for (const it of await actionsDuPorteur(orgId, mod, access, analyseIds)) {
+    items.push(it); porteurSeul.add(it.id)
+  }
+
   // Lot S2 : famille TIC des risques du registre liés et axes des stratégies non archivées — une requête chacune
   // (aucun N+1), seulement si nécessaire. Les rattachements sont filtrés par clé d'item : seuls ceux des actions
   // déjà visibles ci-dessus sont projetés (aucun affaiblissement de la visibilité). Les titres de stratégie et d'axe
@@ -271,7 +285,77 @@ export async function gatherActionItems(
   const enrichis = enrichirActions(items, familles, indexerAxes(rattachementRows))
 
   // Recette n° 22 : pas de lien vers une source que le rôle ne peut pas ouvrir ; « Voir » pour la consultation.
-  return enrichis.map(it => ({ ...it, ...lienSelonRole(it.lien, access.role) }))
+  return enrichis.map(it => porteurSeul.has(it.id) ? actionPorteurSeul(it) : { ...it, ...lienSelonRole(it.lien, access.role) })
+}
+
+/**
+ * Actions désignant l'utilisateur comme porteur dans les sources qu'il ne lit pas : analyses non supprimées de
+ * l'organisation hors de son périmètre (`analyseIdsLisibles`) et, si son rôle ne lit pas la conformité, actions de
+ * conformité. Requêtes préfiltrées sur l'identité (contient, casse ignorée), puis rapprochement exact (estMonAction).
+ */
+async function actionsDuPorteur(
+  orgId: string, mod: ModulesLike,
+  access: { userId: string; role: UserRole; correspondance?: CorrespondanceMesActions },
+  analyseIdsLisibles: string[],
+): Promise<ActionItem[]> {
+  const conformiteFermee = mod.conformiteActive && !peutLireConformite(access.role)
+  const orgFilter = { organizationId: orgId }
+  // Un administrateur lit déjà toutes les analyses de l'organisation : rien à chercher hors de son périmètre.
+  const etrangeres = isAdminRole(access.role) ? [] : (await prisma.analyse.findMany({
+    where: { ...orgFilter, deletedAt: null, id: { notIn: analyseIdsLisibles } },
+    select: { id: true },
+  })).map(a => a.id)
+  if (!etrangeres.length && !conformiteFermee) return []
+
+  const moi = await prisma.user.findUnique({ where: { id: access.userId }, select: { name: true, email: true } })
+  const cles = moi ? prefiltresPorteur(moi, access.correspondance) : []
+  if (!moi || !cles.length) return []
+  const contient = (champ: string) => cles.map(c => ({ [champ]: { contains: c, mode: 'insensitive' as const } }))
+  const miens = (porteur: unknown) => estMonAction(typeof porteur === 'string' ? porteur : null, moi, access.correspondance)
+
+  const [mesures, plansRisque, traitements, plansConformite] = await Promise.all([
+    etrangeres.length
+      ? prisma.mesure.findMany({
+          where: { analyseId: { in: etrangeres }, OR: contient('responsable') },
+          select: { id: true, nom: true, statut: true, priorite: true, responsable: true, entite: true, entiteId: true, echeance: true, analyseId: true },
+        })
+      : Promise.resolve([]),
+    etrangeres.length
+      ? prisma.planAction.findMany({
+          where: { ...orgFilter, OR: contient('porteur'), liens: { some: { type: 'RISQUE_ANALYSE', ref: { in: etrangeres } } } },
+          select: {
+            id: true, titre: true, porteur: true, entite: true, entiteId: true, echeance: true, statut: true, priorite: true,
+            liens: { where: { type: 'RISQUE_ANALYSE', ref: { in: etrangeres } }, select: { targetId: true, ref: true }, take: 1 },
+          },
+        })
+      : Promise.resolve([]),
+    conformiteFermee
+      ? prisma.conformiteTraitement.findMany({
+          where: { ...orgFilter, type: 'PLAN_ACTION', OR: contient('responsable') },
+          select: { id: true, intitule: true, responsable: true, echeance: true, statut: true, referentiel: true, refs: true },
+        })
+      : Promise.resolve([]),
+    conformiteFermee
+      ? prisma.planAction.findMany({
+          where: { ...orgFilter, OR: contient('porteur'), liens: { some: { type: 'CONFORMITE' } } },
+          select: { id: true, titre: true, porteur: true, echeance: true, statut: true },
+        })
+      : Promise.resolve([]),
+  ])
+
+  const out: ActionItem[] = []
+  for (const m of mesures) if (miens(m.responsable)) out.push(normalizeMesure(m))
+  for (const p of plansRisque) {
+    const lien = p.liens[0]
+    if (!lien || !miens(p.porteur)) continue
+    out.push(normalizeAnalyseRiskPlanAction({ ...p, risqueId: lien.targetId }))
+  }
+  for (const t of traitements) if (miens(t.responsable)) out.push(normalizeConformiteTraitement(t))
+  for (const p of plansConformite) {
+    if (!miens(p.porteur)) continue
+    out.push(normalizeConformiteTraitement({ id: p.id, intitule: p.titre, responsable: p.porteur, echeance: p.echeance, statut: p.statut }))
+  }
+  return out.map(actionPorteurSeul)
 }
 
 /** Axe proposé au rattachement depuis /actions (stratégie non archivée de l'organisation). */

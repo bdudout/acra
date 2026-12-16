@@ -37,6 +37,23 @@ export function estMonAction(porteur: string | null | undefined, user: IdentiteU
   return (porteur ?? '').split(/[,;/|\n]/).some(p => { const n = normaliser(p); return !!n && cles.has(n) })
 }
 
+/**
+ * Fragments à rechercher (« contient », casse ignorée) pour PRÉFILTRER en base les actions susceptibles de désigner
+ * l'utilisateur ; le rapprochement exact reste estMonAction. Mêmes clés que estMonAction, en texte saisi.
+ */
+export function prefiltresPorteur(user: IdentiteUtilisateur, mode: CorrespondanceMesActions = 'NOM_OU_EMAIL'): string[] {
+  const email = (user.email ?? '').trim()
+  const out = new Set<string>()
+  if (email) out.add(email)
+  if (mode === 'NOM_OU_EMAIL') {
+    const nom = (user.name ?? '').replace(/\s+/g, ' ').trim()
+    if (nom) out.add(nom)
+    const local = email.includes('@') ? email.slice(0, email.indexOf('@')) : ''
+    if (/[._-]/.test(local)) out.add(local)
+  }
+  return [...out]
+}
+
 /** Actions dont le porteur désigne l'utilisateur. */
 export function filtrerMesActions<T extends { porteur: string | null }>(items: T[], user: IdentiteUtilisateur, mode: CorrespondanceMesActions = 'NOM_OU_EMAIL'): T[] {
   return items.filter(i => estMonAction(i.porteur, user, mode))

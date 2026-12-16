@@ -50,7 +50,7 @@ export const GET = withAccess({ org: 'none' }, async (req: NextRequest, { user }
       registreRisquesActive: c.registreRisquesActive,
       conformiteActive: c.conformiteActive,
       strategieActive: !!c.strategieActive,
-    }, { userId: user.id, role: scope.role, scope: scope.scope })
+    }, { userId: user.id, role: scope.role, scope: scope.scope, correspondance: c.optionsGolden?.mesActions?.correspondance })
     return moi ? filtrerMesActions(tous, moi, c.optionsGolden?.mesActions?.correspondance) : tous
   }))).flat()
   const validations = mine ? { validations: await validationsAFaire(user.id, user.role, orgIds) } : {}
