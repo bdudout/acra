@@ -37,7 +37,7 @@ test.describe('Incidents — régimes de notification et pertes', () => {
       await page.getByRole('menu').getByRole('menuitem', { name: 'Qualifier' }).click()
       await page.getByLabel('Catégorie').selectOption({ index: 1 })
       await page.getByRole('button', { name: 'Ajouter une perte' }).click()
-      await page.getByLabel('Montant — perte 1').fill('6000')
+      await page.getByLabel('Montant — Pertes (composantes) 1').fill('6000')
       await page.getByRole('button', { name: 'Enregistrer' }).click()
       await expect(page.getByText('Grande perte').first()).toBeVisible()
     } finally {
