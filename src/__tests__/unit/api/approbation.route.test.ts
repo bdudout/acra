@@ -164,3 +164,60 @@ describe('POST approbation SOUMETTRE — demande de validation globale (D11)', (
     expect(journaliserDemande).not.toHaveBeenCalled()
   })
 })
+
+// Recette 2026-12-16 (KO-2) : une analyse passée « Terminée » sans approbation (ancien « Sauvegarder & Terminer »)
+// reste soumissible ; une analyse terminée APRÈS approbation ne l'est pas.
+describe('POST approbation SOUMETTRE — analyse TERMINE (KO-2)', () => {
+  const soumettreDepuis = (o: Record<string, unknown>) => {
+    vi.mocked(getServerSession).mockResolvedValue({ user: { id: 'auteur', role: 'ANALYSTE' } } as never)
+    vi.mocked(getEffectiveRoleForOrg).mockResolvedValue('ANALYSTE')
+    vi.mocked(getOrgConfig).mockResolvedValue({ quatreYeuxNiveau: 'DESACTIVE', quatreYeuxActions: [], validationAnalyseSystematique: false } as never)
+    vi.mocked(prisma.analyse.findFirst).mockResolvedValue({ id: 'a1', nom: 'A', userId: 'auteur', organizationId: 'orgX', deletedAt: null, accesUtilisateurs: [], ...o } as never)
+    return POST(req({ action: 'SOUMETTRE' }), params)
+  }
+  it('TERMINE jamais approuvée : soumission acceptée (SOUMIS)', async () => {
+    const res = await soumettreDepuis({ statut: 'TERMINE', approuveLe: null, approbateurId: null })
+    expect(res.status).toBe(200)
+    expect(vi.mocked(prisma.analyse.update).mock.calls[0][0].data).toMatchObject({ statut: 'SOUMIS' })
+  })
+  it('TERMINE après approbation : 400', async () => {
+    const res = await soumettreDepuis({ statut: 'TERMINE', approuveLe: new Date('2026-12-01'), approbateurId: 'rssi' })
+    expect(res.status).toBe(400)
+    expect(prisma.analyse.update).not.toHaveBeenCalled()
+  })
+})
+
+// Recette 2026-12-16 (KO-4) : annulation d'une approbation — réservée à qui peut approuver, journalisée.
+import { auditLog } from '@/lib/logger'
+describe('POST approbation ANNULER (KO-4)', () => {
+  const annuler = (role: string, o: Record<string, unknown> = {}) => {
+    vi.mocked(getServerSession).mockResolvedValue({ user: { id: 'approbateur', role } } as never)
+    vi.mocked(getEffectiveRoleForOrg).mockResolvedValue(role as never)
+    vi.mocked(prisma.analyse.findFirst).mockResolvedValue({
+      id: 'a1', nom: 'A', statut: 'APPROUVE', userId: 'auteur', organizationId: 'orgX', deletedAt: null,
+      approbateurId: 'rssi0', approuveLe: new Date('2026-12-15'), accesUtilisateurs: [], ...o,
+    } as never)
+    return POST(req({ action: 'ANNULER', commentaire: 'erreur de périmètre' }), params)
+  }
+  it('RSSI : approbation effacée, analyse EN_COURS, journal ANALYSE_APPROVAL_REVOKED', async () => {
+    const res = await annuler('RSSI')
+    expect(res.status).toBe(200)
+    expect(vi.mocked(prisma.analyse.update).mock.calls[0][0].data).toMatchObject({ statut: 'EN_COURS', approbateurId: null, approuveLe: null, approbations: [] })
+    expect(auditLog).toHaveBeenCalledWith('ANALYSE_APPROVAL_REVOKED', expect.objectContaining({
+      userId: 'approbateur', targetId: 'a1', details: expect.objectContaining({ de: 'APPROUVE', approbateurPrecedent: 'rssi0', commentaire: 'erreur de périmètre' }),
+    }))
+  })
+  it('LECTEUR (même avec partage EDITION) ou ANALYSTE : 403, rien écrit ni journalisé', async () => {
+    expect((await annuler('LECTEUR', { accesUtilisateurs: [{ userId: 'approbateur', permission: 'EDITION' }] })).status).toBe(403)
+    expect((await annuler('ANALYSTE')).status).toBe(403)
+    expect(prisma.analyse.update).not.toHaveBeenCalled()
+    expect(auditLog).not.toHaveBeenCalled()
+  })
+  it('analyse non approuvée (SOUMIS) : 400', async () => {
+    expect((await annuler('RISK_MANAGER', { statut: 'SOUMIS', approuveLe: null, approbateurId: null })).status).toBe(400)
+    expect(prisma.analyse.update).not.toHaveBeenCalled()
+  })
+  it('analyse TERMINE après approbation : annulation permise', async () => {
+    expect((await annuler('ADMIN', { statut: 'TERMINE' })).status).toBe(200)
+  })
+})

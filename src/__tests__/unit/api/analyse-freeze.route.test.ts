@@ -5,10 +5,12 @@ vi.mock('@/lib/prisma', () => ({ prisma: { analyse: { findFirst: vi.fn(), update
 // F01 : les décisions RBAC utilisent le rôle EFFECTIF dans l'org de l'analyse.
 // Ici le propriétaire est ANALYSTE dans son org → peut éditer (on atteint le gel).
 vi.mock('@/lib/org-context.server', () => ({ analyseAccessWhere: vi.fn(async () => ({})), getEffectiveRoleForOrg: vi.fn(async () => 'ANALYSTE') }))
-vi.mock('@/lib/org-config.server', () => ({ getOrgConfig: vi.fn(async () => ({ gelApresAcceptationActive: true })) }))
+vi.mock('@/lib/org-config.server', () => ({ getOrgConfig: vi.fn(async () => ({ gelApresAcceptationActive: true })), optionsStructure: vi.fn(async () => ({ petiteStructure: false })) }))
 vi.mock('@/lib/logger', () => ({ auditLog: vi.fn(), getClientIp: vi.fn() }))
 import { PATCH } from '@/app/api/analyses/[id]/route'
 import { prisma } from '@/lib/prisma'
+import { getServerSession } from 'next-auth'
+import { getEffectiveRoleForOrg } from '@/lib/org-context.server'
 beforeEach(() => {
  vi.clearAllMocks()
  vi.mocked(prisma.analyse.findFirst).mockResolvedValue({ id: 'a', userId: 'owner', organizationId: 'org', risquesResiduelsStatut: 'ACCEPTES', accesUtilisateurs: [] } as never)
@@ -18,8 +20,17 @@ it.each([{ nom: 'Changed' }, { methodeVraisemblance: 'STANDARD' }, { statut: 'EN
  expect(res.status).toBe(403)
  expect(prisma.analyse.update).not.toHaveBeenCalled()
 })
-it('une réouverture retire la décision d’approbation devenue obsolète', async () => {
- vi.mocked(prisma.analyse.findFirst).mockResolvedValue({ id: 'a', userId: 'owner', organizationId: 'org', statut: 'APPROUVE', risquesResiduelsStatut: 'EN_ATTENTE', accesUtilisateurs: [] } as never)
+// Recette 2026-12-16 (KO-4) : rouvrir une analyse APPROUVÉE annule l'approbation, ce que seul un approbateur peut faire.
+it('le propriétaire ANALYSTE ne peut pas rouvrir une analyse approuvée (annulation réservée)', async () => {
+ vi.mocked(prisma.analyse.findFirst).mockResolvedValue({ id: 'a', userId: 'owner', organizationId: 'org', statut: 'APPROUVE', approuveLe: new Date(), risquesResiduelsStatut: 'EN_ATTENTE', accesUtilisateurs: [] } as never)
+ const result = await PATCH({ json: async () => ({ statut: 'EN_COURS' }) } as never, { params: Promise.resolve({ id: 'a' }) })
+ expect(result.status).toBe(403)
+ expect(prisma.analyse.update).not.toHaveBeenCalled()
+})
+it('une réouverture par un approbateur (ADMIN) retire la décision d’approbation devenue obsolète', async () => {
+ vi.mocked(getServerSession).mockResolvedValueOnce({ user: { id: 'adm', role: 'ADMIN' } } as never)
+ vi.mocked(getEffectiveRoleForOrg).mockResolvedValueOnce('ADMIN' as never)
+ vi.mocked(prisma.analyse.findFirst).mockResolvedValue({ id: 'a', userId: 'owner', organizationId: 'org', statut: 'APPROUVE', approuveLe: new Date(), risquesResiduelsStatut: 'EN_ATTENTE', accesUtilisateurs: [] } as never)
  const result = await PATCH({ json: async () => ({ statut: 'EN_COURS' }) } as never, { params: Promise.resolve({ id: 'a' }) })
  expect(result.status).toBe(200)
  expect(prisma.analyse.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ approbateurId: null, approuveLe: null, commentaireApprobation: null }) }))

@@ -12,6 +12,7 @@ import { useRouter } from 'next/navigation'
 import { useTranslation } from '@/lib/i18n/context'
 import { apiErrorMessage } from '@/lib/api-error'
 import { formatDate } from '@/lib/format'
+import { peutSoumettreDepuis } from '@/lib/analyse-statut-transition'
 import {
   ROLE_LABELS, ROLE_COLORS, PERMISSION_LABELS, PERMISSION_DESCRIPTIONS,
   STATUT_APPROBATION_LABELS,
@@ -213,7 +214,7 @@ export default function AccessPanel({
 
         {/* Organisation mono-utilisateur : validation directe (sans passer par SOUMIS,
             car aucun second compte ne peut approuver — quatre-yeux impossible). */}
-        {canAutoValidate && (statut === 'EN_COURS' || statut === 'REJETE') && (
+        {canAutoValidate && peutSoumettreDepuis(statut, approuveLe) && (
           <div className="border-t border-gray-100 pt-4">
             <p className="text-sm text-gray-600 mb-3">{t.access.autoValidateHint}</p>
             <button
@@ -227,7 +228,8 @@ export default function AccessPanel({
         )}
 
         {/* Actions analyste : soumettre (workflow standard multi-utilisateur) */}
-        {canSubmit && !canAutoValidate && (statut === 'EN_COURS' || statut === 'REJETE') && (
+        {/* TERMINE jamais approuvée (ancienne fin d'atelier, KO-2) : reste soumissible. */}
+        {canSubmit && !canAutoValidate && peutSoumettreDepuis(statut, approuveLe) && (
           <div className="border-t border-gray-100 pt-4">
             <p className="text-sm text-gray-600 mb-3">
               {statut === 'REJETE' ? t.access.submitRejected : t.access.submitHint}

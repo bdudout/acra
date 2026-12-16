@@ -46,6 +46,7 @@ const CATEGORY: Record<AuditAction, SiemCategory> = {
   MCP_TOOL_INVOKED: 'DONNEES', // accès machine (outil MCP) au plan de données, org-scopé
   // Gouvernance & GRC (piste d'audit décisionnelle)
   ANALYSE_APPROVED: 'GOUVERNANCE', ANALYSE_REJECTED: 'GOUVERNANCE', ANALYSE_SUBMITTED: 'GOUVERNANCE',
+  ANALYSE_APPROVAL_REVOKED: 'GOUVERNANCE', ANALYSE_STATUS_CHANGED: 'GOUVERNANCE', // annulation d'approbation / changement de statut hors circuit (KO-4)
   ANALYSE_REVISED: 'GOUVERNANCE', RESIDUAL_RISKS_DECISION: 'GOUVERNANCE',
   AUDIT_INTEGRITE_VERIFIEE: 'CONFIGURATION', AUDIT_RETENTION_MODIFIEE: 'CONFIGURATION', AUDIT_PURGE: 'CONFIGURATION', // vérification de la chaîne du journal d'audit
   DOUBLE_VALIDATION_DEMANDEE: 'GOUVERNANCE', DOUBLE_VALIDATION_DECIDEE: 'GOUVERNANCE', // quatre yeux : demande / décision

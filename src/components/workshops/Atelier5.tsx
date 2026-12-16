@@ -49,7 +49,7 @@ import FrameworkControlsPanel from '@/components/FrameworkControlsPanel'
 import { FRAMEWORK_META, recommendedFrameworksForSector, type FrameworkControl, type FrameworkId } from '@/lib/frameworks-data'
 import { CATEGORIES_MESURE_EBIOS, normalizeCategorieMesure } from '@/lib/mesure-categorie'
 import { taxonomieLabel, type TaxonomieNode } from '@/lib/taxonomie'
-import { nis2CoverageForFramework } from '@/lib/nis2-mapping'
+import { nis2CoverageForFramework, nis2LabelFor } from '@/lib/nis2-mapping'
 import { detectRgpdArt9 } from '@/lib/rgpd-sensitive'
 import { regulatoryObligations, reportUsageNotes } from '@/lib/regulatory-guidance'
 import { isClassified } from '@/lib/classification'
@@ -405,14 +405,11 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
     setMesures(prev => prev.map(m => m.id === id ? { ...m, [field]: value } : m))
   }
 
+  // Fin d'atelier (recette 2026-12-16, KO-2) : enregistre puis ramène sur la fiche, où l'analyste soumet
+  // pour approbation. Le statut ne change pas ici : « Terminée » ne s'obtient qu'après approbation.
   async function save(redirect = true) {
     setSaving(true)
     await saveNow()
-    await fetch(`/api/analyses/${analyseId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ statut: 'TERMINE' }),
-    })
     setSaving(false)
     if (redirect) router.push(`/analyses/${analyseId}`)
   }
@@ -907,7 +904,7 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
                             {m.covered ? '✓' : '○'}
                           </span>
                           <span className={m.covered ? 'text-gray-700' : 'text-gray-400'}>
-                            <span className="font-semibold uppercase">{m.id})</span> {m.label}
+                            <span className="font-semibold uppercase">{m.id})</span> {nis2LabelFor(m, locale)}
                           </span>
                         </li>
                       ))}

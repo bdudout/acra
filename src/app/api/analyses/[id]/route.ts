@@ -3,9 +3,10 @@ import { dateSaisie } from '@/lib/date-saisie'
 import { sanitizeMeteo } from '@/lib/projet-meteo'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { canViewAnalyse, canEditAnalyse, isAdminRole } from '@/lib/permissions'
+import { canViewAnalyse, canEditAnalyse, canApproveAnalyse, isAdminRole } from '@/lib/permissions'
 import { withAccess } from '@/lib/with-access.server'
-import { getOrgConfig } from '@/lib/org-config.server'
+import { getOrgConfig, optionsStructure } from '@/lib/org-config.server'
+import { transitionStatutPatch, type AuditTransition } from '@/lib/analyse-statut-transition'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { sanitizeQualification } from '@/lib/qualification'
 import { resolveSousSecteursUpdate } from '@/lib/sous-secteurs'
@@ -53,7 +54,7 @@ export const GET = withAccess({ org: { analyse: 'id' } }, async (_req, { user, r
 // PATCH /api/analyses/:id — modifier les infos générales ou le statut
 // withAccess (write) : analyse dans le périmètre (404), édition sur le rôle EFFECTIF dans l'organisation de
 // l'analyse (F01, CWE-863 ; 403) et analyse non gelée (403 ANALYSE_GELEE).
-export const PATCH = withAccess({ org: { analyse: 'id', write: true }, rateLimit: { bucket: 'analyses' } }, async (req, { analyse: acces, params: { id } }) => {
+export const PATCH = withAccess({ org: { analyse: 'id', write: true }, rateLimit: { bucket: 'analyses' } }, async (req, { user, role, analyse: acces, params: { id } }) => {
   const existing = await prisma.analyse.findFirst({ where: { id: acces.id } })
   if (!existing || existing.deletedAt) return NextResponse.json({ error: 'Analyse introuvable' }, { status: 404 })
 
@@ -105,14 +106,25 @@ export const PATCH = withAccess({ org: { analyse: 'id', write: true }, rateLimit
     try { data.patternsArchi = normalizePatterns(body.patternsArchi, { max: cfg?.patternsArchiMax, strict: true }) }
     catch { return NextResponse.json({ error: 'patterns_too_many' }, { status: 400 }) }
   }
-  // statut seulement si EN_COURS→TERMINE (pas les statuts d'approbation qui passent par /approbation)
-  if (body.statut === 'TERMINE' || body.statut === 'EN_COURS' || body.statut === 'ARCHIVE') {
-    data.statut = body.statut
-    if (body.statut === 'EN_COURS' && existing.statut !== 'EN_COURS') {
-      data.approbateurId = null
-      data.approuveLe = null
-      data.commentaireApprobation = null
-      data.approbations = []
+  // Statut (recette 2026-12-16, KO-2/KO-4) : tableau de transitions de lib/analyse-statut-transition —
+  // TERMINE seulement après approbation ; annuler une approbation est réservé à qui peut approuver
+  // (rôle EFFECTIF, `canApproveAnalyse`) ; tout changement est journalisé. SOUMIS/APPROUVE/REJETE : /approbation.
+  let transition: { de: string; vers: string; audit: AuditTransition } | null = null
+  if ('statut' in body && body.statut !== undefined) {
+    const vers = String(body.statut)
+    const structure = await optionsStructure(existing.organizationId)
+    const peutApprouver = canApproveAnalyse({ id: user.id, role }, { userId: acces.userId, accesUtilisateurs: acces.accesUtilisateurs }, structure)
+    const decision = transitionStatutPatch(existing.statut, vers, { peutApprouver, approuvee: existing.approuveLe != null })
+    if (!decision.ok) return NextResponse.json({ error: decision.code }, { status: decision.status })
+    if (decision.changement) {
+      data.statut = vers
+      if (decision.annuleApprobation) {
+        data.approbateurId = null
+        data.approuveLe = null
+        data.commentaireApprobation = null
+        data.approbations = []
+      }
+      if (decision.audit) transition = { de: existing.statut, vers, audit: decision.audit }
     }
   }
   // Questionnaire de qualification (optionnel) — filtré aux questions effectives
@@ -137,6 +149,13 @@ export const PATCH = withAccess({ org: { analyse: 'id', write: true }, rateLimit
   }
 
   const updated = await prisma.analyse.update({ where: { id }, data })
+  if (transition) {
+    await auditLog(transition.audit, {
+      userId: user.id, userRole: user.role, organizationId: existing.organizationId, targetId: id, targetType: 'analyse',
+      ip: getClientIp(req),
+      details: { nom: existing.nom, de: transition.de, vers: transition.vers, role, approbateurPrecedent: existing.approbateurId ?? null },
+    })
+  }
   return NextResponse.json({ analyse: updated })
 })
 
