@@ -53,6 +53,9 @@ export function useAutoSave<T>(
   const isFirstRender = useRef(true)
   // Vrai tant qu'une modification est en attente de sauvegarde (debounce en cours).
   const pendingRef = useRef(false)
+  // Dernière donnée connue (chargée, ou déjà planifiée) : un simple changement d'option (`disabled`, `delay`)
+  // ne doit pas envoyer une donnée que l'utilisateur n'a pas modifiée (FIN-KO-2 : PUT après « Retirer la soumission »).
+  const baseRef = useRef(data)
 
   // Toujours garder la référence à jour pour éviter les stale closures
   saveFnRef.current = saveFn
@@ -97,7 +100,11 @@ export function useAutoSave<T>(
       isFirstRender.current = false
       return
     }
-    if (disabled) return
+    // En lecture seule, la donnée affichée n'est pas une saisie : elle devient la référence.
+    if (disabled) { if (!pendingRef.current) baseRef.current = data; return }
+    // Donnée inchangée et rien en attente : rien à envoyer.
+    if (Object.is(data, baseRef.current) && !pendingRef.current) return
+    baseRef.current = data
 
     if (timerRef.current) clearTimeout(timerRef.current)
     setStatus('pending')

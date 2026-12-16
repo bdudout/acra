@@ -44,6 +44,8 @@ const h = vi.hoisted(() => {
       findFirst: vi.fn(async ({ where }: { where: Record<string, unknown> }) =>
         where.id === 'r1' ? { id: 'r1', analyseId: 'a1', statutQualite: 'VALIDE', qualiteValideurIds: ['u3'], nom: 'R1', gravite: 2, vraisemblance: 2, reporteRegulateur: false, analyse: { userId: 'u2' } } : null),
       updateMany: vi.fn(async () => ({ count: 1 })),
+      // Périmètre réel du quatre yeux (un seul valideur éligible) : risques de cotation basse, aucun n'exige deux valideurs.
+      findMany: vi.fn(async () => []),
     },
     analyse: {
       // analyseAccessWhere est mocké en { id, __acces: true } : seule l'analyse a1 est dans le périmètre.
@@ -96,7 +98,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   h.session.user.role = 'ANALYSTE'
   h.roles.orgA = 'ANALYSTE'
-  Object.assign(h.cfg, { incidentsActive: true, registreRisquesActive: true, reglementaireActive: true, quatreYeuxNiveau: 'ACTIF', quatreYeuxActions: [], secondeLigneActive: false })
+  Object.assign(h.cfg, { incidentsActive: true, registreRisquesActive: true, reglementaireActive: true, quatreYeuxNiveau: 'ACTIF', quatreYeuxActions: [], secondeLigneActive: false, adminValideurRisquesActive: false })
 })
 
 describe('POST /api/qualite/validations', () => {
@@ -156,6 +158,26 @@ describe('POST /api/qualite/validations', () => {
     const res = await post(demanderValidation, { cibleType: 'INCIDENT', cibleId: 'i1' })
     expect(res.status).toBe(403)
     expect(db.demandeValidation.createManyAndReturn).not.toHaveBeenCalled()
+  })
+  it('AUDITEUR (3ᵉ ligne) → 403, aucune demande', async () => {
+    h.roles.orgA = 'AUDITEUR'
+    const res = await post(demanderValidation, { cibleType: 'INCIDENT', cibleId: 'i1' })
+    expect(res.status).toBe(403)
+    expect(db.demandeValidation.createManyAndReturn).not.toHaveBeenCalled()
+  })
+  it('organisation sans RM ni autre RSSI : l’ADMIN n’est valideur qu’avec l’option adminValideurRisquesActive', async () => {
+    const membres = [
+      { userId: 'u1', role: 'RSSI', scope: 'NODE', organization: { path: '/orgA/' } },
+      { userId: 'adm', role: 'ADMIN', scope: 'NODE', organization: { path: '/orgA/' } },
+    ]
+    db.orgMembership.findMany.mockResolvedValueOnce(membres)
+    const sans = await post(demanderValidation, { cibleType: 'ANALYSE', cibleId: 'a1' })
+    expect(sans.status).toBe(409)
+    expect(await sans.json()).toEqual({ error: 'aucun_valideur' })
+    h.cfg.adminValideurRisquesActive = true
+    db.orgMembership.findMany.mockResolvedValueOnce(membres)
+    const avec = await post(demanderValidation, { cibleType: 'ANALYSE', cibleId: 'a1' })
+    expect(avec.status).toBe(200)
   })
   it('RISQUE isolé → 400 risque_analyse_valide_au_global', async () => {
     const res = await post(demanderValidation, { cibleType: 'RISQUE', cibleId: 'r1' })

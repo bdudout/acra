@@ -5,7 +5,8 @@
 // ouverte dans la même transaction) et REVUE_DONNEE (signalement : drapeau « contestée » posé à la création, levé à la
 // décision). L'objet est toujours cherché par id ET organisation de la demande ; droit = écriture sur le type d'objet.
 // Lot G2c-2 (D11-D13) : cible ANALYSE = validation au global de tous les risques de l'analyse ; risques d'analyse et du
-// registre tranchés par le RM ou le RSSI seulement (peutValiderQualiteRisques), le propriétaire de l'analyse exclu.
+// registre tranchés par le RM ou le RSSI (peutValiderQualiteRisques ; l'ADMIN aussi si adminValideurRisquesActive), le
+// propriétaire de l'analyse exclu.
 // Gel d'analyse (D13) : AUCUNE garde de gel sur ces chemins — la validation qualité et le signalement n'écrivent que des
 // champs neutres (statutQualite, qualiteValideurIds, qualiteValideLe, contestee), permis sur une analyse gelée.
 import type { Prisma } from '@prisma/client'
@@ -13,7 +14,7 @@ import { prisma } from '@/lib/prisma'
 import { getOrgConfig } from '@/lib/org-config.server'
 import { roleSurRessource } from '@/lib/org-context.server'
 import { auditLog } from '@/lib/logger'
-import { canAcceptResidualRisks, peutGererRegistreTic, peutGouvernerAppetit, type UserRole } from '@/lib/permissions'
+import { canAcceptResidualRisks, isAdminRole, peutGererRegistreTic, peutGouvernerAppetit, type UserRole } from '@/lib/permissions'
 import { roleValideurQualite, syntheseCibleQualite, type EtatObjetQualite } from '@/lib/qualite-demande'
 import { getEffectiveScaleConfig } from '@/lib/configuration-server'
 import { exigeQuatreYeux, type ObjetQualite } from '@/lib/qualite-donnee'
@@ -111,16 +112,19 @@ type CibleChargee =
  */
 async function peutEcrireCible(cibleType: CibleQualite, organizationId: string, cibleId: string, role: UserRole, userId: string): Promise<boolean> {
   // Habilitation par type d'objet : source unique roleValideurQualite (partagée avec le calcul d'éligibilité des listes).
+  // Option adminValideurRisquesActive (risques du registre et d'analyse) : lue seulement pour un administrateur.
+  const adminValideur = async () => isAdminRole(role) && (await getOrgConfig(organizationId)).adminValideurRisquesActive === true
   switch (cibleType) {
     case 'INCIDENT': return roleValideurQualite(cibleType, role, (await getOrgConfig(organizationId)).secondeLigneActive)
-    case 'CONTRAT_TIC': case 'PROCESSUS': case 'RISK_ITEM': return roleValideurQualite(cibleType, role, false)
+    case 'CONTRAT_TIC': case 'PROCESSUS': return roleValideurQualite(cibleType, role, false)
+    case 'RISK_ITEM': return roleValideurQualite(cibleType, role, false, await adminValideur())
     case 'RISQUE': {
-      if (!roleValideurQualite(cibleType, role, false)) return false
+      if (!roleValideurQualite(cibleType, role, false, await adminValideur())) return false
       const r = await prisma.risque.findFirst({ where: { id: cibleId, analyse: { organizationId } }, select: { analyse: { select: { userId: true } } } })
       return r != null && r.analyse.userId !== userId
     }
     case 'ANALYSE': {
-      if (!roleValideurQualite(cibleType, role, false)) return false
+      if (!roleValideurQualite(cibleType, role, false, await adminValideur())) return false
       const a = await prisma.analyse.findFirst({ where: { id: cibleId, organizationId }, select: { userId: true } })
       return a != null && a.userId !== userId
     }

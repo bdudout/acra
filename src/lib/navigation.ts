@@ -53,7 +53,8 @@ export type NavKey =
   | 'registre' | 'campagnes' | 'cartographie' | 'pilotage' | 'processus'
   | 'incidents' | 'controles' | 'campagnesControle' | 'questionnaires' | 'audit' | 'kri'
   | 'reglementaire' | 'registreTic' | 'suiviRegulateur' | 'ropa' | 'profilsOperationnels' | 'appetence' | 'testsResilience' | 'projets' | 'rapports' | 'programme' | 'strategie'
-  | 'homologations' | 'recertification' | 'registreIa'
+  | 'homologations' | 'registreIa'
+  // « recertification » (revues d'habilitations) : pas de clé de navigation tant que le module n'a pas d'écran (lot P5 hors périmètre).
 
 /** Identifiant d'un groupe déroulant (→ libellé i18n résolu par le composant). */
 export type NavGroupId = 'grc' | 'cyber' | 'controle' | 'registre' | 'reglementaire' | 'gouvernance'
@@ -109,7 +110,6 @@ export function buildNav(role: UserRole, modules: NavModules): NavModel {
   // Registre IA : dans « Gouvernance » en mode cyber, dans « Registres » en mode GRC.
   // Lecture aussi pour le contrôle permanent et l'audit interne (peutLireRegistreIa).
   const registreIa = !!modules.registreIa && peutLireRegistreIa(role)
-  // Recertification : chaque responsable revoit les droits qui lui sont confiés (tous rôles sauf lecture seule).
   // Revues d'habilitations (recertification) : masquées tant que le module n'a pas d'écran (lot P5 non livré).
   // Registre RoPA (RGPD art. 30) — réservé au DPO (+ ADMIN).
   if (canManageRopa(role)) gouvernance.push('ropa')

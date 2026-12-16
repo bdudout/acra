@@ -4,7 +4,7 @@ import { NextResponse } from 'next/server'
 import { sanitizeTaxonomie } from '@/lib/taxonomie'
 import { cleanActionDelais } from '@/lib/risk-action'
 import { sanitizeQualificationConfig } from '@/lib/qualification'
-import { sanitizeModulesPolicy } from '@/lib/module-policy'
+import { ecritureRefuseeParPolitique, sanitizeModulesPolicy } from '@/lib/module-policy'
 import { prisma } from '@/lib/prisma'
 import { LIMIT_SEARCH } from '@/lib/rate-limit'
 import { withAccess } from '@/lib/with-access.server'
@@ -108,6 +108,7 @@ export const GET = withAccess({ org: 'none', rateLimit: { bucket: 'org-config', 
     ropaSousTraitantActive: cfg.ropaSousTraitantActive,
     strategieActive: cfg.strategieActive,
     strategieCadreFige: cfg.strategieCadreFige,
+    adminValideurRisquesActive: cfg.adminValideurRisquesActive,
     planificationConfig: sanitizePlanificationConfig(cfg.planificationConfig),
     mcpActive: cfg.mcpActive,
     echellesEcosysteme: echellesOut(cfg.echellesEcosysteme),
@@ -135,6 +136,18 @@ export const PUT = withAccess({ org: 'none', rateLimit: { bucket: 'org-config-wr
   const orgId = scope.activeOrgId ?? 'global'
 
   const body = await req.json()
+
+  // Politique d'instance (recette 2026-12-16) : un toggle imposé ou interdit par le SUPER_ADMIN (FORCE_ON / FORCE_OFF)
+  // n'est pas modifiable par l'organisation — l'écran le verrouille, l'API refuse l'écriture contradictoire.
+  if (body && typeof body === 'object' && !Array.isArray(body)) {
+    let politique: ReturnType<typeof sanitizeModulesPolicy> = {}
+    try {
+      const inst = await prisma.configuration.findUnique({ where: { id: 'global' }, select: { modulesPolicy: true } })
+      politique = sanitizeModulesPolicy(inst?.modulesPolicy)
+    } catch { /* politique illisible : aucune contrainte (comme la lecture GET) */ }
+    const moduleImpose = ecritureRefuseeParPolitique(politique, body as Record<string, unknown>)
+    if (moduleImpose) return NextResponse.json({ error: 'module_impose_instance', module: moduleImpose }, { status: 409 })
+  }
 
   // Construit dynamiquement les champs fournis (mise à jour partielle)
   const data: Record<string, unknown> = {}
@@ -285,6 +298,7 @@ export const PUT = withAccess({ org: 'none', rateLimit: { bucket: 'org-config-wr
   if (typeof body.ropaSousTraitantActive === 'boolean') data.ropaSousTraitantActive = body.ropaSousTraitantActive
   if (typeof body.strategieActive === 'boolean') data.strategieActive = body.strategieActive
   if (typeof body.strategieCadreFige === 'boolean') data.strategieCadreFige = body.strategieCadreFige
+  if (typeof body.adminValideurRisquesActive === 'boolean') data.adminValideurRisquesActive = body.adminValideurRisquesActive
   if (typeof body.mcpActive === 'boolean') data.mcpActive = body.mcpActive
   // Taxonomie de risques : nettoyée avant stockage ([] ⇒ retour au défaut Bâle).
   // Programme d'audit et de contrôle : configuration assainie (rôles connus, bornes) avant stockage.

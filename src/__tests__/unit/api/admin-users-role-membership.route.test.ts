@@ -108,7 +108,8 @@ describe('PATCH /api/admin/users — changement de rôle synchronisé avec l’a
     target.role = 'ADMIN'; target.memberships = [{ organizationId: 'A', role: 'ADMIN' }]; target.autresAdmins = 0
     const res = await PATCH(req({ userId: 'target1', role: 'ANALYSTE' }))
     expect(res.status).toBe(400)
-    expect((await res.json()).code).toBe('LAST_ORG_ADMIN')
+    // `error` = code d'API (apiErrorMessage côté page → message traduit apiErrors.LAST_ORG_ADMIN).
+    expect(await res.json()).toEqual(expect.objectContaining({ error: 'LAST_ORG_ADMIN', code: 'LAST_ORG_ADMIN' }))
     expect(db.userUpdate).not.toHaveBeenCalled(); expect(db.membershipUpdateMany).not.toHaveBeenCalled()
   })
 

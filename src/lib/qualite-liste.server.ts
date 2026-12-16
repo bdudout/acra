@@ -8,6 +8,7 @@
 // Recette 2026-12-16 B-K8 : seuls les MEMBRES de l'organisation (appartenance directe ou SUBTREE) comptent comme
 // valideurs du circuit ; un SUPER_ADMIN d'instance sans appartenance n'en fait pas partie (sinon « aucun valideur » ne
 // se déclenchait jamais). Quand le quatre yeux est EXIGÉ pour l'objet, il faut deux valideurs distincts.
+// Option adminValideurRisquesActive : l'ADMIN de l'organisation compte parmi les valideurs des risques.
 // Le même calcul sert au refus serveur de POST /api/qualite/validations (B-K7).
 import { prisma } from '@/lib/prisma'
 import {
@@ -19,7 +20,7 @@ import { etatsCiblesQualite } from '@/lib/double-validation.server'
 
 export type EtatQualiteLigne = { validationEnAttente: boolean; blocageDemande: BlocageDemandeValidation | null }
 
-type CfgQualite = { quatreYeuxNiveau: string; quatreYeuxActions: readonly string[]; secondeLigneActive: boolean; validationAnalyseSystematique?: boolean }
+type CfgQualite = { quatreYeuxNiveau: string; quatreYeuxActions: readonly string[]; secondeLigneActive: boolean; validationAnalyseSystematique?: boolean; adminValideurRisquesActive?: boolean }
 
 /** Membres actifs de l'organisation avec leur rôle effectif (appartenance directe, sinon SUBTREE d'un ancêtre). */
 async function membresOrganisation(orgId: string): Promise<{ userId: string; role: string }[]> {
@@ -45,7 +46,7 @@ export async function qualiteListe(p: {
   const couvert = couvertureValidationQualite(p.cfg, p.cibleType)
   const membres = couvert ? await membresOrganisation(p.orgId) : []
   const eligibles = (i: { auteurId?: string | null }, requis: number) =>
-    valideurEligibleExiste({ cibleType: p.cibleType, membres, demandeurId: p.userId, auteurId: i.auteurId, secondeLigneActive: p.cfg.secondeLigneActive, requis })
+    valideurEligibleExiste({ cibleType: p.cibleType, membres, demandeurId: p.userId, auteurId: i.auteurId, secondeLigneActive: p.cfg.secondeLigneActive, requis, adminValideur: p.cfg.adminValideurRisquesActive === true })
   // Un seul valideur possible : le périmètre réel de l'objet décide (quatre yeux exigé → second valideur manquant).
   const aVerifier = couvert ? p.items.filter(i => eligibles(i, 1) && !eligibles(i, 2)).map(i => i.id) : []
   const etats = aVerifier.length ? await etatsCiblesQualite(p.cibleType, aVerifier, p.orgId, p.cfg) : new Map<string, { quatreYeuxRequis: boolean }>()

@@ -112,3 +112,45 @@ describe('useAutoSave — départ de la page', () => {
     expect(saveFn).toHaveBeenCalledTimes(1)
   })
 })
+
+// FIN-KO-2 (recette 2026-12-16) : après « Retirer la soumission », l'atelier repasse en édition (disabled → false) ;
+// aucun PUT ne doit partir tant que l'utilisateur n'a rien modifié.
+describe('useAutoSave — réactivation sans modification', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  it('lecture seule au chargement puis édition : aucune sauvegarde sans saisie', () => {
+    const saveFn = vi.fn().mockResolvedValue(undefined)
+    const data = { a: 1 }
+    const { rerender, unmount } = renderHook(({ d, off }) => useAutoSave(d, saveFn, { delay: 1500, disabled: off }), { initialProps: { d: data, off: true } })
+    rerender({ d: data, off: false })
+    act(() => { vi.advanceTimersByTime(5000) })
+    act(() => { unmount() })
+    expect(saveFn).not.toHaveBeenCalled()
+  })
+
+  it('soumission puis retrait de la soumission : aucune sauvegarde sans saisie, puis sauvegarde à la saisie suivante', () => {
+    const saveFn = vi.fn().mockResolvedValue(undefined)
+    const data = { a: 1 }
+    const { rerender } = renderHook(({ d, off }) => useAutoSave(d, saveFn, { delay: 1500, disabled: off }), { initialProps: { d: data, off: false } })
+    rerender({ d: data, off: true })   // soumission → lecture seule
+    rerender({ d: data, off: false })  // « Retirer la soumission »
+    act(() => { vi.advanceTimersByTime(5000) })
+    expect(saveFn).not.toHaveBeenCalled()
+    const modifiee = { a: 2 }
+    rerender({ d: modifiee, off: false })
+    act(() => { vi.advanceTimersByTime(1500) })
+    expect(saveFn).toHaveBeenCalledTimes(1)
+    expect(saveFn).toHaveBeenCalledWith(modifiee)
+  })
+
+  it('une saisie en attente interrompue par un changement d’option reste sauvegardée', () => {
+    const saveFn = vi.fn().mockResolvedValue(undefined)
+    const { rerender } = renderHook(({ d, delay }) => useAutoSave(d, saveFn, { delay }), { initialProps: { d: 1, delay: 1500 } })
+    rerender({ d: 2, delay: 1500 })
+    rerender({ d: 2, delay: 1000 })
+    act(() => { vi.advanceTimersByTime(1000) })
+    expect(saveFn).toHaveBeenCalledTimes(1)
+    expect(saveFn).toHaveBeenCalledWith(2)
+  })
+})

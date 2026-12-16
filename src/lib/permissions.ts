@@ -456,9 +456,12 @@ export function peutEvaluerDora(role: UserRole): boolean {
 
 /**
  * Peut trancher la validation qualité (quatre yeux) ou le signalement des risques : analyses validées au global (D11)
- * et registre des risques (D12) — choix de la direction des risques : RISK_MANAGER ou RSSI uniquement (ni ADMIN, ni autre).
+ * et registre des risques (D12) — choix de la direction des risques : RISK_MANAGER ou RSSI. L'ADMIN s'y ajoute quand
+ * l'option d'organisation « L'administrateur peut valider les risques du registre » est active (`adminValideur`,
+ * orgConfig.adminValideurRisquesActive, défaut faux) : organisation sans RM avec un seul RSSI.
  */
-export function peutValiderQualiteRisques(role: UserRole): boolean {
+export function peutValiderQualiteRisques(role: UserRole, opts?: { adminValideur?: boolean }): boolean {
+  if (opts?.adminValideur && isAdminRole(role)) return true
   return role === 'RISK_MANAGER' || role === 'RSSI'
 }
 
@@ -584,9 +587,12 @@ export function peutExecuterControle(role: UserRole): boolean {
   return ecritOperationnel(role)
 }
 
-/** Peut demander la validation qualité d'une donnée qu'il lit (lot G2c-3) : tout rôle sauf LECTEUR. Signaler reste ouvert à tous (D7). */
+/**
+ * Peut demander la validation qualité d'une donnée qu'il lit (lot G2c-3) : tout rôle sauf LECTEUR et AUDITEUR (3ᵉ ligne :
+ * écriture réservée au module Audit interne, recette 2026-12-16). Signaler reste ouvert à tous (D7).
+ */
 export function peutDemanderValidationQualite(role: UserRole): boolean {
-  return role !== 'LECTEUR'
+  return role !== 'LECTEUR' && role !== 'AUDITEUR'
 }
 
 /** Gouverne l'appétit au risque (décision de gouvernance) : administrateur d'org, gestionnaire des risques ou RSSI. */

@@ -15,6 +15,8 @@ import { getAdminScope, getAccessibleOrgIds } from '@/lib/org-context.server'
 import { decideUserDeletion, decideUserManagement, planAnalysesReassignment } from '@/lib/user-deletion'
 import { withAccess } from '@/lib/with-access.server'
 import { ancetresDepuisChemin, planChangementRole, type AppartenanceRole } from '@/lib/changement-role'
+import { roleOrganisation } from '@/lib/admin-users-stats'
+import { isApiErrorCode } from '@/lib/api-error'
 
 // Gestion des comptes : réservée aux administrateurs (rôle d'instance, `canAdmin`).
 const ADMIN = { org: 'none', allow: isAdminRole } as const
@@ -161,10 +163,14 @@ export const GET = withAccess(ADMIN, async (_req, { user: actor }) => {
       isActive: true,
       createdAt: true,
       _count: { select: { analyses: true } },
+      memberships: { select: { organizationId: true, role: true } },
     },
   })
 
-  return NextResponse.json({ users })
+  // Rôle d'ORGANISATION de chaque compte dans le périmètre géré (statistiques de l'écran, recette 2026-12-16) ; les
+  // appartenances elles-mêmes ne sont pas renvoyées (organisations hors périmètre comprises).
+  const perimetre = { activeOrgId: scope.activeOrgId, orgIds: scope.all ? null : scope.visibleOrgIds }
+  return NextResponse.json({ users: users.map(({ memberships, ...u }) => ({ ...u, orgRole: roleOrganisation(memberships, perimetre) })) })
 })
 
 // PATCH /api/admin/users — changer le rôle OU suspendre/réactiver un utilisateur
@@ -359,7 +365,8 @@ export const PATCH = withAccess({ ...ADMIN, rateLimit: { bucket: 'admin-users' }
       OUT_OF_SCOPE: 'Compte hors de votre périmètre',
       LAST_ORG_ADMIN: 'Ce compte est le dernier administrateur de son organisation : nommez d\'abord un autre administrateur',
     } as const
-    return NextResponse.json({ error: messages[plan.code], code: plan.code }, { status: plan.status })
+    // Code d'API connu (LAST_ORG_ADMIN) : renvoyé tel quel dans `error`, la page le traduit (apiErrorMessage).
+    return NextResponse.json({ error: isApiErrorCode(plan.code) ? plan.code : messages[plan.code], code: plan.code }, { status: plan.status })
   }
 
   const select = { id: true, name: true, email: true, role: true, isActive: true } as const

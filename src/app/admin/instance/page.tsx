@@ -139,6 +139,7 @@ export default function AdminInstancePage() {
     { key: 'ropaSousTraitant', label: t.features.ropaSousTraitantTitle },
     { key: 'strategie', label: t.features.strategieTitle },
     { key: 'quatreYeux', label: t.features.quatreYeuxTitle },
+    { key: 'adminValideurRisques', label: t.features.adminValideurRisquesTitle },
   ]
 
   if (status === 'loading' || !isAdmin) {

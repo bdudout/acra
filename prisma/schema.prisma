@@ -2403,6 +2403,9 @@ model OrganizationConfig {
   strategieActive             Boolean       @default(true)
   // Cadre (axes, objectifs) figé après validation (défaut) ; sinon modifiable avec justification historisée.
   strategieCadreFige          Boolean       @default(true)
+  // L'ADMIN de l'organisation compte comme valideur des risques (registre, analyses) en plus du RM et du RSSI
+  // (organisation sans RM avec un seul RSSI) : option à 3 niveaux, désactivée par défaut.
+  adminValideurRisquesActive  Boolean       @default(false)
   // Serveur MCP (agents/LLM) pour cette organisation : désactivé par défaut ; exige aussi l'interrupteur d'instance `mcpEnabled`.
   mcpActive                   Boolean       @default(false)
   // Personnalisation de l'échelle de maturité CMMI (niveaux 0–5) :

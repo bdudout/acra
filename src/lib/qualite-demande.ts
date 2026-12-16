@@ -60,15 +60,15 @@ export function couvertureValidationQualite(
 /**
  * Rôle habilité à trancher la validation qualité d'un type d'objet (source unique, utilisée aussi par
  * double-validation.server) : incident → peutQualifierIncident ; contrat TIC → registre TIC ; processus → ADMIN ;
- * risques (registre, analyse) → RM ou RSSI. Les exclusions de personne (demandeur, auteur) sont à part.
+ * risques (registre, analyse) → RM ou RSSI, plus l'ADMIN si `adminValideur` (orgConfig.adminValideurRisquesActive). Les exclusions de personne (demandeur, auteur) sont à part.
  */
-export function roleValideurQualite(cibleType: CibleQualite, role: string, secondeLigneActive: boolean): boolean {
+export function roleValideurQualite(cibleType: CibleQualite, role: string, secondeLigneActive: boolean, adminValideur = false): boolean {
   const r = role as UserRole
   switch (cibleType) {
     case 'INCIDENT': return peutQualifierIncident(r, secondeLigneActive)
     case 'CONTRAT_TIC': return peutGererRegistreTic(r)
     case 'PROCESSUS': return isAdminRole(r)
-    case 'RISK_ITEM': case 'RISQUE': case 'ANALYSE': return peutValiderQualiteRisques(r)
+    case 'RISK_ITEM': case 'RISQUE': case 'ANALYSE': return peutValiderQualiteRisques(r, { adminValideur })
   }
 }
 
@@ -93,9 +93,9 @@ export function membresEffectifs(path: string, appartenances: readonly Appartena
  */
 export function valideurEligibleExiste(p: {
   cibleType: CibleQualite; membres: readonly { userId: string; role: string }[]; demandeurId: string; auteurId?: string | null; secondeLigneActive: boolean
-  requis?: number
+  requis?: number; adminValideur?: boolean
 }): boolean {
-  const eligibles = new Set(p.membres.filter(m => m.userId !== p.demandeurId && m.userId !== p.auteurId && roleValideurQualite(p.cibleType, m.role, p.secondeLigneActive)).map(m => m.userId))
+  const eligibles = new Set(p.membres.filter(m => m.userId !== p.demandeurId && m.userId !== p.auteurId && roleValideurQualite(p.cibleType, m.role, p.secondeLigneActive, p.adminValideur === true)).map(m => m.userId))
   return eligibles.size >= (p.requis ?? 1)
 }
 

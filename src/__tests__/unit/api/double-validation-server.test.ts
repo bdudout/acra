@@ -18,6 +18,7 @@ vi.mock('@/lib/configuration-server', () => ({ getEffectiveScaleConfig: vi.fn(as
 
 import { peutTrancher, trancherDemande } from '@/lib/double-validation.server'
 import { prisma } from '@/lib/prisma'
+import { getOrgConfig } from '@/lib/org-config.server'
 
 type Mocked = { analyse: { findFirst: ReturnType<typeof vi.fn> }; risque: { findFirst: ReturnType<typeof vi.fn>; updateMany: ReturnType<typeof vi.fn> }; demandeValidation: { findUnique: ReturnType<typeof vi.fn> } }
 const db = prisma as unknown as Mocked
@@ -54,6 +55,14 @@ describe('peutTrancher — registre des risques (D12)', () => {
     expect(await peutTrancher(demande('RISK_ITEM', 'ri1'), 'RSSI', 'rssi')).toBe(true)
     expect(await peutTrancher(demande('RISK_ITEM', 'ri1'), 'ANALYSTE', 'an')).toBe(false)
     expect(await peutTrancher(demande('RISK_ITEM', 'ri1'), 'ADMIN', 'ad')).toBe(false)
+  })
+  it('option adminValideurRisquesActive : l’ADMIN tranche le registre et l’analyse (propriétaire toujours exclu)', async () => {
+    vi.mocked(getOrgConfig).mockResolvedValue({ quatreYeuxNiveau: 'ACTIF', quatreYeuxActions: [], validationAnalyseSystematique: false, adminValideurRisquesActive: true } as never)
+    expect(await peutTrancher(demande('RISK_ITEM', 'ri1'), 'ADMIN', 'ad')).toBe(true)
+    expect(await peutTrancher(demande('ANALYSE'), 'ADMIN', 'ad')).toBe(true)
+    expect(await peutTrancher(demande('ANALYSE'), 'ADMIN', 'auteur')).toBe(false)
+    expect(await peutTrancher(demande('RISK_ITEM', 'ri1'), 'ANALYSTE', 'an')).toBe(false)
+    vi.mocked(getOrgConfig).mockResolvedValue({ quatreYeuxNiveau: 'ACTIF', quatreYeuxActions: [], validationAnalyseSystematique: false } as never)
   })
 })
 

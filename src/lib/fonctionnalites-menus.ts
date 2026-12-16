@@ -16,7 +16,7 @@ const MENU_DU_CHAMP: Record<string, MenuFonctionnalite> = {
   // Politique d'instance du contrôle quatre yeux (module `quatreYeux`, sans champ booléen propre).
   quatreYeuxActive: 'analyses',
   // Registres : risques, campagnes RCSA, incidents, IA, registre du sous-traitant (RGPD).
-  registreRisquesActive: 'registre', campagnesRcsaActive: 'registre', incidentsActive: 'registre', registreIaActive: 'registre', ropaSousTraitantActive: 'registre',
+  registreRisquesActive: 'registre', adminValideurRisquesActive: 'registre', campagnesRcsaActive: 'registre', incidentsActive: 'registre', registreIaActive: 'registre', ropaSousTraitantActive: 'registre',
   // Contrôle & audit.
   controlePermanentActive: 'controleAudit', auditInterneActive: 'controleAudit',
   // Conformité : référentiels, dérogations, maturité, homologations, revues d'habilitations.

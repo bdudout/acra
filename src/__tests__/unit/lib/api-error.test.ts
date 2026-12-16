@@ -21,6 +21,11 @@ describe('apiErrorMessage', () => {
     expect(apiErrorMessage('selection_invalide', de, 'Fehler')).toBe(de.apiErrors.selection_invalide)
     for (const c of ['conflit_concurrent', 'idempotence_conflit', 'idempotence_cle_consommee']) expect(apiErrorMessage(c, en, 'x')).not.toBe(c)
   })
+  it('LAST_ORG_ADMIN (dernier administrateur de l’organisation) traduit dans les 5 langues', () => {
+    expect(API_ERROR_CODES).toContain('LAST_ORG_ADMIN')
+    for (const t of [fr, en, de, es, itLocale]) expect(apiErrorMessage('LAST_ORG_ADMIN', t, 'x')).toBe(t.apiErrors.LAST_ORG_ADMIN)
+    expect(en.apiErrors.LAST_ORG_ADMIN).not.toBe(fr.apiErrors.LAST_ORG_ADMIN)
+  })
   it('chaque code a un libellé non vide dans les 5 langues', () => {
     for (const t of [fr, en, de, es, itLocale]) for (const c of API_ERROR_CODES) expect(t.apiErrors[c]).toMatch(/\S/)
   })

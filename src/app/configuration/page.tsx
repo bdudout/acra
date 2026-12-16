@@ -213,6 +213,9 @@ export default function ConfigurationPage() {
   const [ropaSousTraitantActive, setRopaSousTraitantActive] = useState(false)
   const [strategieActive, setStrategieActive] = useState(true)
   const [strategieCadreFige, setStrategieCadreFige] = useState(true)
+  const [adminValideurRisquesActive, setAdminValideurRisquesActive] = useState(false)
+  // Écriture refusée (toggle imposé ou interdit par la politique d'instance, 409 module_impose_instance).
+  const [featureErreur, setFeatureErreur] = useState<string | null>(null)
   const [mcpActive, setMcpActive] = useState(false)
   // Politique d'instance (SUPER_ADMIN) : { <module>: 'PER_ORG'|'FORCE_ON'|'FORCE_OFF' }.
   const [modulesPolicy, setModulesPolicy] = useState<Record<string, string>>({})
@@ -296,6 +299,7 @@ export default function ConfigurationPage() {
         setRopaSousTraitantActive(data.ropaSousTraitantActive === true)
         setStrategieActive(data.strategieActive !== false)
         setStrategieCadreFige(data.strategieCadreFige !== false)
+        setAdminValideurRisquesActive(data.adminValideurRisquesActive === true)
         setMcpActive(data.mcpActive === true)
         if (data.modulesPolicy && typeof data.modulesPolicy === 'object') setModulesPolicy(data.modulesPolicy)
         setTaxonomieRisques(sanitizeTaxonomie(data.taxonomieRisques))
@@ -360,6 +364,7 @@ export default function ConfigurationPage() {
     ropaSousTraitantActive: setRopaSousTraitantActive,
     strategieActive: setStrategieActive,
     strategieCadreFige: setStrategieCadreFige,
+    adminValideurRisquesActive: setAdminValideurRisquesActive,
     mcpActive: setMcpActive,
   }
   // Intitulés des groupes d'activation : ceux de la barre de navigation (cf. lib/fonctionnalites-menus).
@@ -367,7 +372,7 @@ export default function ConfigurationPage() {
     pilotage: t.nav.grpPilotage, analyses: t.nav.grpAnalyses, registre: t.nav.grpRegistre, controleAudit: t.nav.grpControleAudit,
     conformite: t.nav.grpConformite, reglementaire: t.nav.grpReglementaire, general: t.features.groupeGeneral,
   })[menu]
-  async function saveFeature(field: 'mcpActive' | 'qualificationActive' | 'qualificationObligatoire' | 'conformiteActive' | 'conseilsAteliersActive' | 'acceptationRisquesActive' | 'gelApresAcceptationActive' | 'interdireAutoApprobation' | 'validationAnalyseSystematique' | 'petiteStructure' | 'derogationsActive' | 'derogationDoubleRegard' | 'derogationSortCatalogue' | 'registreRisquesActive' | 'incidentsActive' | 'controlePermanentActive' | 'auditInterneActive' | 'kriActive' | 'reglementaireActive' | 'secondeLigneActive' | 'auditeurHorsDefinition' | 'profilsOperationnelsActive' | 'projets360Active' | 'homologationsActive' | 'recertificationActive' | 'registreIaActive' | 'campagnesRcsaActive' | 'appetenceActive' | 'rapportsGrcActive' | 'ropaSousTraitantActive' | 'strategieActive' | 'strategieCadreFige', value: boolean) {
+  async function saveFeature(field: 'mcpActive' | 'qualificationActive' | 'qualificationObligatoire' | 'conformiteActive' | 'conseilsAteliersActive' | 'acceptationRisquesActive' | 'gelApresAcceptationActive' | 'interdireAutoApprobation' | 'validationAnalyseSystematique' | 'petiteStructure' | 'derogationsActive' | 'derogationDoubleRegard' | 'derogationSortCatalogue' | 'registreRisquesActive' | 'incidentsActive' | 'controlePermanentActive' | 'auditInterneActive' | 'kriActive' | 'reglementaireActive' | 'secondeLigneActive' | 'auditeurHorsDefinition' | 'profilsOperationnelsActive' | 'projets360Active' | 'homologationsActive' | 'recertificationActive' | 'registreIaActive' | 'campagnesRcsaActive' | 'appetenceActive' | 'rapportsGrcActive' | 'ropaSousTraitantActive' | 'strategieActive' | 'strategieCadreFige' | 'adminValideurRisquesActive', value: boolean) {
     FEATURE_SETTERS[field]?.(value) // mise à jour optimiste
     setSavingFeatures(true)
     const res = await fetch('/api/admin/organization-config', {
@@ -375,7 +380,11 @@ export default function ConfigurationPage() {
       body: JSON.stringify({ [field]: value }),
     })
     setSavingFeatures(false)
-    if (!res.ok) FEATURE_SETTERS[field]?.(!value) // rollback
+    if (!res.ok) {
+      FEATURE_SETTERS[field]?.(!value) // rollback
+      const err = await res.json().catch(() => null) as { error?: string } | null
+      setFeatureErreur(err?.error === 'module_impose_instance' ? t.features.moduleImposeInstance : t.features.featureSaveError)
+    } else setFeatureErreur(null)
   }
 
   // Contrôle quatre yeux : niveau ou actions couvertes (mise à jour optimiste, rollback en cas d'échec).
@@ -1427,6 +1436,7 @@ export default function ConfigurationPage() {
           <section className="mt-8 card p-6">
             <h2 className="text-base font-semibold text-gray-800 mb-1">{t.features.sectionTitle}</h2>
             <p className="text-sm text-gray-500 mb-4">{t.features.sectionDesc}</p>
+            {featureErreur && <p role="alert" className="mb-4 text-sm text-red-700">{featureErreur}</p>}
             {isAdmin && <p className="mb-4"><a href="/configuration/personnalisation" className="text-sm text-ebios-700 hover:underline">{t.personnalisation.configLink} →</a></p>}
             <div className="space-y-6">
               {grouperParMenu([
@@ -1444,6 +1454,7 @@ export default function ConfigurationPage() {
                 { field: 'interdireAutoApprobation' as const, value: interdireAutoApprobation, title: t.features.interdireAutoApprobationTitle, desc: t.features.interdireAutoApprobationDesc, href: 'https://club-ebios.org/site/', disabled: false, indent: false },
                 { field: 'petiteStructure' as const, value: petiteStructure, title: t.features.petiteStructureTitle, desc: t.features.petiteStructureDesc, href: '/configuration/entites', disabled: false, indent: false },
                 { field: 'registreRisquesActive' as const, value: registreRisquesActive, title: t.features.registreRisquesTitle, desc: t.features.registreRisquesDesc, href: 'https://www.acpr.banque-france.fr/', disabled: modulesPolicy.registreRisques === 'FORCE_ON' || modulesPolicy.registreRisques === 'FORCE_OFF', indent: false, forced: modulesPolicy.registreRisques },
+                { field: 'adminValideurRisquesActive' as const, value: adminValideurRisquesActive, title: t.features.adminValideurRisquesTitle, desc: t.features.adminValideurRisquesDesc, href: '/validations', disabled: modulesPolicy.adminValideurRisques === 'FORCE_ON' || modulesPolicy.adminValideurRisques === 'FORCE_OFF', indent: false, forced: modulesPolicy.adminValideurRisques },
                 { field: 'campagnesRcsaActive' as const, value: campagnesRcsaActive, title: t.features.campagnesRcsaTitle, desc: t.features.campagnesRcsaDesc, href: '/campagnes', disabled: modulesPolicy.campagnesRcsa === 'FORCE_ON' || modulesPolicy.campagnesRcsa === 'FORCE_OFF' || !registreRisquesActive, indent: true, forced: modulesPolicy.campagnesRcsa },
                 { field: 'incidentsActive' as const, value: incidentsActive, title: t.features.incidentsTitle, desc: t.features.incidentsDesc, href: 'https://www.acpr.banque-france.fr/', disabled: modulesPolicy.incidents === 'FORCE_ON' || modulesPolicy.incidents === 'FORCE_OFF', indent: false, forced: modulesPolicy.incidents },
                 { field: 'controlePermanentActive' as const, value: controlePermanentActive, title: t.features.controlePermanentTitle, desc: t.features.controlePermanentDesc, href: 'https://www.acpr.banque-france.fr/', disabled: modulesPolicy.controlePermanent === 'FORCE_ON' || modulesPolicy.controlePermanent === 'FORCE_OFF', indent: false, forced: modulesPolicy.controlePermanent },

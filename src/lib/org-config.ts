@@ -97,6 +97,7 @@ export interface RawOrgConfig {
   ropaSousTraitantActive?: boolean
   strategieActive?: boolean
   strategieCadreFige?: boolean
+  adminValideurRisquesActive?: boolean
   mcpActive?: boolean
   echelleMaturite?: unknown
   processusCartographie?: unknown
@@ -195,6 +196,8 @@ export interface OrgConfigResolved {
   strategieActive: boolean
   /** Cadre d'une stratégie figé après validation (défaut) ; sinon modifiable avec justification historisée. */
   strategieCadreFige: boolean
+  /** L'ADMIN de l'organisation compte comme valideur des risques (registre, analyses) en plus du RM et du RSSI ; désactivé par défaut. */
+  adminValideurRisquesActive: boolean
   /** Serveur MCP autorisé pour cette organisation (défaut : non). */
   mcpActive: boolean
   /** Personnalisation de l'échelle CMMI (0–5) ; [] ⇒ libellés par défaut (i18n). Cf. lib/maturity. */
@@ -276,6 +279,7 @@ export const DEFAULT_ORG_CONFIG: OrgConfigResolved = {
   ropaSousTraitantActive: false,
   strategieActive: true,
   strategieCadreFige: true,
+  adminValideurRisquesActive: false,
   mcpActive: false,
   echelleMaturite: [],
   processusCartographie: {},
@@ -300,7 +304,7 @@ function isEmptyJson(v: unknown): boolean {
 }
 
 type JsonKey = 'secteursMasques' | 'entitesMesures' | 'typesImpacts' | 'referentielsActifs' | 'referentielsDesactives' | 'qualificationQuestionnaire' | 'strategiesTraitement' | 'exemplesAteliers' | 'echellesEcosysteme' | 'taxonomieRisques' | 'appetitRisque' | 'actionDelaisMois' | 'echelleMaturite' | 'processusCartographie' | 'incidentsConfig' | 'vocabulaire' | 'champsPersonnalises' | 'auditConfig' | 'rapportsConfig' | 'planificationConfig' | 'relancesConfig' | 'patternsArchiMasques' | 'risquesProjetDefaut'
-export const BOOL_KEYS = ['mcpActive', 'qualificationActive', 'qualificationObligatoire', 'conformiteActive', 'conseilsAteliersActive', 'acceptationRisquesActive', 'gelApresAcceptationActive', 'interdireAutoApprobation', 'validationAnalyseSystematique', 'petiteStructure', 'derogationsActive', 'derogationDoubleRegard', 'derogationSortCatalogue', 'registreRisquesActive', 'incidentsActive', 'controlePermanentActive', 'auditInterneActive', 'kriActive', 'reglementaireActive', 'secondeLigneActive', 'auditeurHorsDefinition', 'profilsOperationnelsActive', 'projets360Active', 'homologationsActive', 'recertificationActive', 'registreIaActive', 'campagnesRcsaActive', 'appetenceActive', 'rapportsGrcActive', 'ropaSousTraitantActive', 'strategieActive', 'strategieCadreFige', 'projetSuppressionValidation'] as const
+export const BOOL_KEYS = ['mcpActive', 'qualificationActive', 'qualificationObligatoire', 'conformiteActive', 'conseilsAteliersActive', 'acceptationRisquesActive', 'gelApresAcceptationActive', 'interdireAutoApprobation', 'validationAnalyseSystematique', 'petiteStructure', 'derogationsActive', 'derogationDoubleRegard', 'derogationSortCatalogue', 'registreRisquesActive', 'incidentsActive', 'controlePermanentActive', 'auditInterneActive', 'kriActive', 'reglementaireActive', 'secondeLigneActive', 'auditeurHorsDefinition', 'profilsOperationnelsActive', 'projets360Active', 'homologationsActive', 'recertificationActive', 'registreIaActive', 'campagnesRcsaActive', 'appetenceActive', 'rapportsGrcActive', 'ropaSousTraitantActive', 'strategieActive', 'strategieCadreFige', 'projetSuppressionValidation', 'adminValideurRisquesActive'] as const
 type BoolKey = (typeof BOOL_KEYS)[number]
 export const STR_KEYS = ['conformiteNiveau', 'conformiteSnapshotMode', 'conformiteSnapshotPeriode', 'derogationWorkflow', 'quatreYeuxNiveau'] as const
 type StrKey = (typeof STR_KEYS)[number]
@@ -407,6 +411,7 @@ export function resolveOrgConfig(chainSelfFirst: (RawOrgConfig | null)[], defaul
     ropaSousTraitantActive: pickBool('ropaSousTraitantActive', defaults.ropaSousTraitantActive),
     strategieActive: pickBool('strategieActive', defaults.strategieActive),
     strategieCadreFige: pickBool('strategieCadreFige', defaults.strategieCadreFige),
+    adminValideurRisquesActive: pickBool('adminValideurRisquesActive', defaults.adminValideurRisquesActive),
     mcpActive: pickBool('mcpActive', defaults.mcpActive),
     echelleMaturite: pickJson('echelleMaturite', defaults.echelleMaturite),
     processusCartographie: pickJson('processusCartographie', defaults.processusCartographie),

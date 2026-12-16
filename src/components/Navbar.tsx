@@ -26,7 +26,7 @@ import {
   User, ChevronDown, Settings, KeyRound, LogOut, FileWarning, Workflow, BookMarked,
   Map, BarChart3, Siren, ClipboardCheck, ClipboardList, Search, TrendingUp, Landmark,
   LayoutGrid, Radar, ScrollText, FileText, ListChecks, Bot, CalendarRange, Menu, X, Gauge, Briefcase, type LucideIcon,
-  BadgeCheck, UserCheck, BrainCircuit, Target,
+  BadgeCheck, BrainCircuit, Target,
 } from 'lucide-react'
 
 export default function Navbar() {
@@ -219,7 +219,6 @@ export default function Navbar() {
     rapports:      { href: '/rapports',      Icon: FileText,        label: t.nav.rapports },
     testsResilience: { href: '/reglementaire/tests-resilience', Icon: ClipboardCheck, label: t.nav.testsResilience },
     homologations: { href: '/homologations', Icon: BadgeCheck, label: t.nav.homologations },
-    recertification: { href: '/recertification', Icon: UserCheck, label: t.nav.recertification },
     registreIa:    { href: '/registre-ia',   Icon: BrainCircuit,    label: t.nav.registreIa },
   }
 

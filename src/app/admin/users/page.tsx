@@ -13,12 +13,15 @@ import { AlertTriangle, CheckCircle2, Download, FileText, KeyRound, UserPlus, Us
 import AdminNav from '@/components/AdminNav'
 import ReassignAnalysesDialog from '@/components/ReassignAnalysesDialog'
 import { ROLE_COLORS, ROLES_ATTRIBUABLES, type UserRole } from '@/lib/permissions'
+import { statistiquesRoles } from '@/lib/admin-users-stats'
 
 interface UserItem {
   id: string
   name: string | null
   email: string
   role: UserRole
+  /** Rôle dans l'organisation gérée (OrgMembership.role) : base des statistiques ; null = aucune appartenance. */
+  orgRole?: UserRole | null
   isActive: boolean
   createdAt: string
   _count: { analyses: number }
@@ -169,7 +172,7 @@ export default function AdminUsersPage() {
       })
       const data = await res.json()
       if (!res.ok) { setError(apiErrorMessage(data.error, t, t.networkError)); return }
-      setUsers(prev => prev.map(u => u.id === userId ? { ...u, role: data.user.role } : u))
+      setUsers(prev => prev.map(u => u.id === userId ? { ...u, role: data.user.role, orgRole: u.orgRole ? data.user.role : u.orgRole } : u))
       showSuccess(`${t.admin.roleUpdatedMsg} ${data.user.name || data.user.email}`)
     } catch {
       setError(t.networkError)
@@ -300,10 +303,8 @@ export default function AdminUsersPage() {
 
   const inactiveCount = users.filter(u => !u.isActive).length
 
-  const roleStats = ([...ROLES_ATTRIBUABLES] as UserRole[]).map(r => ({
-    role: r,
-    count: users.filter(u => u.role === r).length,
-  }))
+  // Statistiques sur le rôle d'ORGANISATION (OrgMembership.role), pas le rôle d'instance (recette 2026-12-16).
+  const roleStats = statistiquesRoles(users.map(u => ({ orgRole: u.orgRole ?? null })), [...ROLES_ATTRIBUABLES] as UserRole[])
 
   if (status === 'loading' || loading) {
     return (
