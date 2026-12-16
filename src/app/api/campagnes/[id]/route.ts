@@ -7,7 +7,7 @@ import { getOrgConfig } from '@/lib/org-config.server'
 import { peutDefinir2eLigne, type UserRole, optionsDefinition, type OptionsDefinition } from '@/lib/permissions'
 import {
   validateCampagneInput, cleanCampagneInput, transitionCampagneAutorisee,
-  avancementCampagne, type CampagneStatut,
+  avancementCampagne, majRisqueCloture, type CampagneStatut,
 } from '@/lib/campagne'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { campagnesRcsaActives } from '@/lib/org-config'
@@ -140,29 +140,29 @@ export const PATCH = withAccess(ACCESS_ECRITURE, async (req, { user, params: { i
     if (!avancement.complete) return NextResponse.json({ error: 'evaluations_incompletes' }, { status: 400 })
 
     const campagne = await prisma.$transaction(async tx => {
-      // Donnée golden (G2d) : un risque validé dont la cotation ou le statut change redescend en BROUILLON.
+      // Seule une cotation réellement modifiée est reportée (K4) : un risque inchangé n'est pas touché, une décision
+      // (ACCEPTE, TRAITE…) n'est jamais dégradée. Donnée golden (G2d) : un risque validé recoté redescend en BROUILLON.
       const avants = new Map((await tx.riskItem.findMany({ where: { id: { in: evaluations.map(e => e.riskItemId) }, organizationId: orgId } })).map(r => [r.id, r]))
+      let n = 0
       for (const e of evaluations) {
-        const data = {
-          graviteInherente: e.graviteInherente,
-          vraisemblanceInherente: e.vraisemblanceInherente,
-          graviteResiduelle: e.graviteResiduelle,
-          vraisemblanceResiduelle: e.vraisemblanceResiduelle,
-          statut: 'EVALUE',
-        }
         const avant = avants.get(e.riskItemId)
+        if (!avant) continue
+        const data = majRisqueCloture(avant, e)
+        if (!data) continue
         await tx.riskItem.update({
           where: { id: e.riskItemId },
-          data: { ...data, ...(avant ? patchQualiteSurEdition(avant.statutQualite, avant, data) : {}) },
+          data: { ...data, ...patchQualiteSurEdition(avant.statutQualite, avant, data) },
         })
+        n++
       }
-      return tx.campagne.update({ where: { id }, data: { statut: 'CLOTUREE', clotureePar: c.userId, clotureeLe: now } })
+      const cloturee = await tx.campagne.update({ where: { id }, data: { statut: 'CLOTUREE', clotureePar: c.userId, clotureeLe: now } })
+      return { cloturee, n }
     })
     await auditLog('ORGANIZATION_CONFIG_UPDATED', {
       userId: c.userId, userRole: c.userRole, organizationId: orgId, ip: getClientIp(req),
-      details: { scope: 'campagne', action: 'cloturer', id, risquesMisAJour: evaluations.length },
+      details: { scope: 'campagne', action: 'cloturer', id, evaluations: evaluations.length, risquesMisAJour: campagne.n },
     })
-    return NextResponse.json(campagne)
+    return NextResponse.json(campagne.cloturee)
   }
 
   // ── Édition simple (entête) ────────────────────────────────────────────────

@@ -48,8 +48,22 @@ describe('PATCH /api/campagnes/[id] — clôture et donnée golden', () => {
     const res = await PATCH(new NextRequest('http://x/api/campagnes/c1', { method: 'PATCH', body: JSON.stringify({ statut: 'CLOTUREE' }) }), { params: Promise.resolve({ id: 'c1' }) })
     expect(res!.status).toBe(200)
     const parId = Object.fromEntries(m.riskUpdate.mock.calls.map(([a]) => [a.where.id, a.data]))
-    expect(parId.r1).not.toHaveProperty('statutQualite')
+    // K4 (recette 2026-12-16) : un risque à cotation inchangée n'est plus réécrit du tout.
+    expect(parId.r1).toBeUndefined()
     expect(parId.r2).toMatchObject({ vraisemblanceResiduelle: 3, statutQualite: 'BROUILLON', qualiteValideurIds: [] })
     expect(m.riskMany).toHaveBeenCalledWith({ where: { id: { in: ['r1', 'r2'] }, organizationId: 'org1' } })
+  })
+  it('K4 : un risque ACCEPTE (quatre yeux) à cotation inchangée garde statut et qualité ; un risque TRAITE recoté garde son statut', async () => {
+    m.riskMany.mockResolvedValue([
+      { id: 'r1', organizationId: 'org1', statut: 'ACCEPTE', ...cot, ...qualite },
+      { id: 'r2', organizationId: 'org1', statut: 'TRAITE', ...cot, ...qualite },
+    ])
+    const res = await PATCH(new NextRequest('http://x/api/campagnes/c1', { method: 'PATCH', body: JSON.stringify({ statut: 'CLOTUREE' }) }), { params: Promise.resolve({ id: 'c1' }) })
+    expect(res!.status).toBe(200)
+    const parId = Object.fromEntries(m.riskUpdate.mock.calls.map(([a]) => [a.where.id, a.data]))
+    expect(parId.r1).toBeUndefined()
+    expect(parId.r2).not.toHaveProperty('statut')
+    expect(parId.r2).toMatchObject({ vraisemblanceResiduelle: 3 })
+    expect(m.campUpdate).toHaveBeenCalled()
   })
 })

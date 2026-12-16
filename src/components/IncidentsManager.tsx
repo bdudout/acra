@@ -12,7 +12,8 @@
 import QualiteDonnee from '@/components/QualiteDonnee'
 import type { BlocageDemandeValidation } from '@/lib/qualite-demande'
 import { Siren, Info, X, Copy } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from '@/lib/i18n/context'
 import { apiErrorMessage } from '@/lib/api-error'
 import { taxonomieLabel, type TaxonomieNode } from '@/lib/taxonomie'
@@ -292,7 +293,8 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
         typeEvenement: qual.typeEvenement || null, quasiIncident: qual.quasiIncident, dateReglement: qual.dateReglement || null, champs: qual.champs,
         causeRacine: analyse.causeRacine || null, causeDetail: analyse.causeDetail || null, leconsApprises: analyse.leconsApprises || null,
         chronologie: analyse.chronologie.map(e => ({ ...e, date: e.date.length === 16 ? `${e.date}:00Z` : e.date })), impactsNonFinanciers: analyse.impactsNonFinanciers, allocations: analyse.allocations.filter(a => a.entite.trim()),
-        attributs: { significatif: qual.significatif, donneesPersonnelles: qual.donneesPersonnelles, contractuel: qual.contractuel },
+        // Les régimes ajoutés à la main (modale « Déclaration ») ne sont pas édités ici : on les renvoie tels quels (K2).
+        attributs: { ...(i.attributs?.regimes ? { regimes: i.attributs.regimes } : {}), significatif: qual.significatif, donneesPersonnelles: qual.donneesPersonnelles, contractuel: qual.contractuel },
         riskItemIds: qual.riskItemIds, statut: qual.statut,
         clotureCommentaire: qual.clotureCommentaire || null,
       }),
@@ -635,19 +637,13 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
                       {qualId === i.id ? (
                         <span className="text-xs text-gray-400">…</span>
                       ) : (
-                        <details className="relative inline-block text-left">
-                          <summary className="cursor-pointer list-none rounded-sm border border-gray-200 px-2 py-1 text-xs font-medium text-ebios-700 hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">{n.actionsMenu}</summary>
-                        <div className="absolute right-0 z-20 mt-1 flex min-w-48 flex-col items-start gap-1.5 rounded-lg border border-gray-200 bg-white p-2 shadow-lg dark:border-gray-700 dark:bg-gray-900">
-                          <button onClick={() => startQual(i)} className="text-xs text-ebios-600 hover:underline">{n.qualify}</button>
-                          <button onClick={() => { setAssocId(i.id); setAssocIds((i.risques ?? []).map(r => r.id)); setError(null) }} className="text-xs text-ebios-600 hover:underline">{n.associer}</button>
-                          {!i.riskItemId && (i.risques ?? []).length === 0 && (
-                            <button onClick={() => promouvoir(i.id)} disabled={busy} title={n.promoteHint}
-                              className="text-xs text-ebios-600 hover:underline disabled:opacity-50">{n.promote}</button>
-                          )}
-                          <button onClick={() => setDeclId(i.id)} className="text-xs text-ebios-600 hover:underline">{n.decl.button}</button>
-                          <button onClick={() => supprimer(i.id)} className="text-xs text-red-500 hover:underline">{n.delete}</button>
-                        </div>
-                        </details>
+                        <MenuActionsLigne label={n.actionsMenu} actions={[
+                          { label: n.qualify, onClick: () => startQual(i) },
+                          { label: n.associer, onClick: () => { setAssocId(i.id); setAssocIds((i.risques ?? []).map(r => r.id)); setError(null) } },
+                          ...(!i.riskItemId && (i.risques ?? []).length === 0 ? [{ label: n.promote, title: n.promoteHint, disabled: busy, onClick: () => { void promouvoir(i.id) } }] : []),
+                          { label: n.decl.button, onClick: () => setDeclId(i.id) },
+                          { label: n.delete, danger: true, onClick: () => { void supprimer(i.id) } },
+                        ]} />
                       )}
                     </td>
                   )}
@@ -824,6 +820,69 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
         )
       })()}
     </div>
+  )
+}
+
+// ─── Menu « Actions » d'une ligne (recette 2026-12-16, K1) ────────────────────
+// Rendu dans un portail en position FIXE, calée sur le bouton : le conteneur `overflow-x-auto` du tableau ne le
+// coupe plus. Clavier : focus sur la 1ʳᵉ action à l'ouverture, flèches/Début/Fin pour parcourir, Échap ou Tab ferme
+// et rend le focus au bouton ; un clic extérieur, un défilement ou un redimensionnement ferme aussi le menu.
+type ActionLigne = { label: string; onClick: () => void; title?: string; disabled?: boolean; danger?: boolean }
+function MenuActionsLigne({ label, actions }: { label: string; actions: ActionLigne[] }) {
+  const [ouvert, setOuvert] = useState(false)
+  const [pos, setPos] = useState<{ top?: number; bottom?: number; right: number } | null>(null)
+  const bouton = useRef<HTMLButtonElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
+  const fermer = (rendreFocus: boolean) => { setOuvert(false); if (rendreFocus) bouton.current?.focus() }
+
+  useLayoutEffect(() => {
+    if (!ouvert || !bouton.current) return
+    const r = bouton.current.getBoundingClientRect()
+    const right = Math.max(8, window.innerWidth - r.right)
+    // Ouverture vers le haut si la place manque sous le bouton.
+    setPos(window.innerHeight - r.bottom < 220 && r.top > 220 ? { bottom: window.innerHeight - r.top + 4, right } : { top: r.bottom + 4, right })
+  }, [ouvert])
+  useEffect(() => {
+    if (!ouvert) return
+    menu.current?.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')?.focus()
+    const dehors = (e: MouseEvent) => {
+      const c = e.target as Node
+      if (!menu.current?.contains(c) && !bouton.current?.contains(c)) fermer(false)
+    }
+    const quitter = () => fermer(false)
+    document.addEventListener('mousedown', dehors)
+    window.addEventListener('resize', quitter)
+    window.addEventListener('scroll', quitter, true)
+    return () => { document.removeEventListener('mousedown', dehors); window.removeEventListener('resize', quitter); window.removeEventListener('scroll', quitter, true) }
+  }, [ouvert])
+
+  function clavier(e: ReactKeyboardEvent) {
+    const items = [...(menu.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? [])]
+    const idx = items.indexOf(document.activeElement as HTMLButtonElement)
+    if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); fermer(true) }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); items[(idx + 1) % items.length]?.focus() }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); items[(idx - 1 + items.length) % items.length]?.focus() }
+    else if (e.key === 'Home') { e.preventDefault(); items[0]?.focus() }
+    else if (e.key === 'End') { e.preventDefault(); items[items.length - 1]?.focus() }
+  }
+
+  return (
+    <>
+      <button ref={bouton} type="button" aria-haspopup="menu" aria-expanded={ouvert} onClick={() => setOuvert(o => !o)}
+        className="cursor-pointer rounded-sm border border-gray-200 px-2 py-1 text-xs font-medium text-ebios-700 hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">{label}</button>
+      {ouvert && typeof document !== 'undefined' && createPortal(
+        <div ref={menu} role="menu" aria-label={label} onKeyDown={clavier}
+          style={{ position: 'fixed', top: pos?.top, bottom: pos?.bottom, right: pos?.right ?? 8, visibility: pos ? 'visible' : 'hidden' }}
+          className="z-50 flex min-w-48 flex-col items-start gap-1.5 rounded-lg border border-gray-200 bg-white p-2 text-left shadow-lg dark:border-gray-700 dark:bg-gray-900">
+          {actions.map(a => (
+            <button key={a.label} type="button" role="menuitem" tabIndex={-1} title={a.title} disabled={a.disabled}
+              onClick={() => { fermer(false); a.onClick() }}
+              className={`text-xs hover:underline focus:underline disabled:opacity-50 ${a.danger ? 'text-red-500' : 'text-ebios-600'}`}>{a.label}</button>
+          ))}
+        </div>,
+        document.body,
+      )}
+    </>
   )
 }
 

@@ -72,7 +72,8 @@ describe('IncidentsManager — lot L1', () => {
   it('la qualification envoie les lignes de perte et de récupération', async () => {
     render(<IncidentsManager canQualify />)
     const ligne = (await screen.findByText('Rançongiciel sur le SI de paie')).closest('tr')!
-    fireEvent.click(within(ligne).getByRole('button', { name: 'Qualifier' }))
+    fireEvent.click(within(ligne).getByRole('button', { name: 'Actions' }))
+    fireEvent.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Qualifier' }))
     fireEvent.change(await screen.findByLabelText('Montant — perte 1'), { target: { value: '8000' } })
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
     await waitFor(() => expect(fetchMock.mock.calls.some(c => c[1]?.method === 'PATCH')).toBe(true))

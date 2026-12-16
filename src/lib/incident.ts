@@ -362,3 +362,44 @@ export function peutQualifierIncident(role: string, secondeLigneActive: boolean)
   return role === 'RISK_MANAGER' || role === 'RSSI' || role === 'ADMIN' || role === 'SUPER_ADMIN'
 }
 
+
+// ─── Déclarant et attributs (recette 2026-12-16, K2 / K3) ─────────────────────
+
+/**
+ * Champs que le DÉCLARANT (sans droit de qualification) peut corriger sur son incident encore DECLARE : ceux du
+ * formulaire de déclaration. Tout le reste (horodatages DORA, montants et lignes de perte, taxonomie, risques liés,
+ * analyse, régimes de notification, clôture) relève de la 2ᵉ ligne. `statut` est admis ici pour une valeur
+ * inchangée : un changement d'état exige déjà la qualification.
+ */
+export const CHAMPS_DECLARANT = [
+  'intitule', 'description', 'dateSurvenance', 'dateDetection', 'processusId', 'entite', 'impactEstime',
+  'typeEvenement', 'quasiIncident', 'catalogueKey', 'champs', 'attributs', 'statut',
+] as const
+
+/** Clés du corps refusées au déclarant (liste blanche `CHAMPS_DECLARANT` ; `attributs.regimes` réservé à la 2ᵉ ligne). */
+export function champsInterditsDeclarant(body: Record<string, unknown>): string[] {
+  const permis = new Set<string>(CHAMPS_DECLARANT)
+  const interdits = Object.keys(body).filter(k => !permis.has(k))
+  const a = body.attributs
+  if (a && typeof a === 'object' && !Array.isArray(a) && 'regimes' in a) interdits.push('attributs.regimes')
+  return interdits
+}
+
+const CLES_ATTRIBUTS = ['significatif', 'donneesPersonnelles', 'contractuel', 'regimes'] as const
+
+/**
+ * Attributs à enregistrer : une clé ENVOYÉE remplace la valeur enregistrée (y compris pour la retirer : `false`,
+ * `regimes: []`) ; une clé absente du corps garde la valeur enregistrée. Ainsi la qualification, qui n'envoie pas
+ * `regimes`, ne supprime plus un régulateur ajouté à la main dans la déclaration.
+ */
+export function fusionnerAttributs(enregistres: unknown, recus: unknown): IncidentAttributs {
+  const avant = sanitizeAttributs(enregistres)
+  const nouveaux = sanitizeAttributs(recus)
+  const envoyes = recus && typeof recus === 'object' && !Array.isArray(recus) ? recus as Record<string, unknown> : {}
+  const out: Record<string, unknown> = {}
+  for (const k of CLES_ATTRIBUTS) {
+    const v = k in envoyes ? nouveaux[k] : avant[k]
+    if (v !== undefined) out[k] = v
+  }
+  return out as IncidentAttributs
+}
