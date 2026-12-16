@@ -34,6 +34,13 @@ describe('POST /api/projets/[id]/analyses', () => {
     expect(m.analyse.update).toHaveBeenCalledWith({ where: { id: 'a1' }, data: { projetSourceId: 'p' } })
     expect(m.audit).toHaveBeenCalled()
   })
+  // KO-R1 (revue des routes annexes) : lier une analyse cyber APPROUVÉE à un projet n'écrit que la métadonnée de
+  // rattachement `projetSourceId`, aucun contenu (ateliers, risques, mesures) → non bloqué par le statut figé.
+  it('analyse cyber approuvée : lien permis, seul projetSourceId est écrit', async () => {
+    m.analyse.findFirst.mockResolvedValue({ id: 'a1', nom: 'Cyber', userId: 'u', accesUtilisateurs: [], statut: 'TERMINE', approuveLe: new Date('2026-12-15') })
+    expect((await POST(req({ analyseId: 'a1' }), params)).status).toBe(200)
+    expect(m.analyse.update).toHaveBeenCalledWith({ where: { id: 'a1' }, data: { projetSourceId: 'p' } })
+  })
   it('projet non éditable : refus ; analyse introuvable : 404 ; analyse non éditable : 403', async () => {
     m.guard.mockResolvedValueOnce({ ok: false, status: 403, error: 'x' })
     expect((await POST(req({ analyseId: 'a1' }), params)).status).toBe(403)

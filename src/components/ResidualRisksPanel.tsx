@@ -8,6 +8,7 @@ import { useFormatDate } from '@/lib/useFormatDate'
 import { apiErrorMessage } from '@/lib/api-error'
 import { motifBlocageAcceptation, type ResumeRisquesResiduels } from '@/lib/acceptation-residuels'
 import type { RiskTier } from '@/lib/risk-scale'
+import { destinationApresNouvelleVersion } from '@/lib/version-analyse'
 
 type Statut = 'EN_ATTENTE' | 'ACCEPTES' | 'REFUSES' | string
 
@@ -69,8 +70,12 @@ export default function ResidualRisksPanel({
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) { setError(apiErrorMessage(data.error, t, 'Erreur')); return }
-      // La nouvelle version a remis le statut à « en attente » et déverrouillé l'analyse.
-      if (typeof window !== 'undefined') window.location.reload()
+      // La nouvelle version a remis le statut à « en attente » et déverrouillé l'analyse. A1 (rejeu v2) : si l'auteur de
+      // la réouverture ne voit plus la version EN_COURS, il est renvoyé vers la liste avec un message (droits inchangés).
+      if (typeof window === 'undefined') return
+      const destination = destinationApresNouvelleVersion(data.visibleApres, String(data.version ?? ''))
+      if (destination) window.location.assign(destination)
+      else window.location.reload()
     } finally { setBusy(false) }
   }
 

@@ -5,7 +5,10 @@
 // motif obligatoire, commentaire facultatif). « Demander la validation » est masqué si une demande est en attente, si le
 // quatre yeux ne couvre pas l'objet ou si aucune autre personne n'est habilitée à valider (`blocageDemande`, calculé par
 // l'API de liste). i18n ×5 (t.qualiteDonnee, t.doubleValidation). Le serveur revérifie tout.
-import { useEffect, useId, useRef, useState } from 'react'
+// Le menu est porté dans document.body en position fixe, mesurée puis bornée au viewport (O4, rejeu v2 2026-12-16 : dans
+// le `card overflow-x-auto` du registre, un menu absolu ancré à droite était rogné à gauche), comme MenuActionsLigne.
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
 import { MoreHorizontal } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n/context'
@@ -39,6 +42,7 @@ export default function QualiteDonnee({ cibleType, cibleId, statut, contestee, p
   const router = useRouter()
   const [ouvert, setOuvert] = useState(false)
   const [menu, setMenu] = useState(false)
+  const [pos, setPos] = useState<{ top?: number; bottom?: number; left: number } | null>(null)
   const [demandeLocale, setDemandeLocale] = useState(false)
   const [motif, setMotif] = useState('')
   const [commentaire, setCommentaire] = useState('')
@@ -60,20 +64,36 @@ export default function QualiteDonnee({ cibleType, cibleId, statut, contestee, p
     ...(!ouvert ? [{ cle: 'signaler', libelle: q.signaler, action: () => { setOuvert(true); setMessage(null) } }] : []),
   ]
 
-  // Menu ouvert : focus sur la 1re action ; clic hors du menu → fermeture.
+  // Menu ouvert : position mesurée (sous le déclencheur, au-dessus si la place manque), aligné à droite du déclencheur
+  // puis borné aux deux bords du viewport (marge 8 px).
+  useLayoutEffect(() => {
+    if (!menu || !declencheur.current) return
+    const r = declencheur.current.getBoundingClientRect()
+    const largeur = menuRef.current?.offsetWidth || 192
+    const left = Math.max(8, Math.min(r.right - largeur, window.innerWidth - largeur - 8))
+    setPos(window.innerHeight - r.bottom < 160 && r.top > 160 ? { bottom: window.innerHeight - r.top + 4, left } : { top: r.bottom + 4, left })
+  }, [menu])
+  // Focus sur la 1re action une fois le menu positionné (un élément en `visibility: hidden` ne prend pas le focus) ;
+  // clic hors du menu, défilement ou redimensionnement → fermeture.
+  useEffect(() => {
+    if (!menu || !pos) return
+    if (!menuRef.current?.contains(document.activeElement)) menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
+  }, [menu, pos])
   useEffect(() => {
     if (!menu) return
-    menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
     const dehors = (e: MouseEvent) => {
-      if (!menuRef.current?.contains(e.target as Node) && !declencheur.current?.contains(e.target as Node)) setMenu(false)
+      if (!menuRef.current?.contains(e.target as Node) && !declencheur.current?.contains(e.target as Node)) fermerMenu(false)
     }
+    const quitter = () => fermerMenu(false)
     document.addEventListener('mousedown', dehors)
-    return () => document.removeEventListener('mousedown', dehors)
+    window.addEventListener('resize', quitter)
+    window.addEventListener('scroll', quitter, true)
+    return () => { document.removeEventListener('mousedown', dehors); window.removeEventListener('resize', quitter); window.removeEventListener('scroll', quitter, true) }
   }, [menu])
   useEffect(() => { if (ouvert) selectRef.current?.focus() }, [ouvert])
 
   function fermerMenu(rendreFocus: boolean) {
-    setMenu(false)
+    setMenu(false); setPos(null)
     if (rendreFocus) declencheur.current?.focus()
   }
   function clavierMenu(e: React.KeyboardEvent) {
@@ -126,20 +146,22 @@ export default function QualiteDonnee({ cibleType, cibleId, statut, contestee, p
             aria-haspopup="menu" aria-expanded={menu} aria-controls={menu ? `${ids}-menu` : undefined}
             aria-describedby={motifBlocage ? `${ids}-motif` : undefined}
             className="rounded p-0.5 text-gray-600 hover:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 dark:text-gray-300 dark:hover:bg-gray-700"
-            onClick={() => setMenu(m => !m)}
+            onClick={() => { if (menu) fermerMenu(false); else setMenu(true) }}
             onKeyDown={e => { if (e.key === 'ArrowDown' && !menu) { e.preventDefault(); setMenu(true) } }}>
             <MoreHorizontal size={16} aria-hidden="true" />
           </button>
           {motifBlocage && <span id={`${ids}-motif`} className="sr-only">{motifBlocage}</span>}
-          {menu && (
+          {menu && typeof document !== 'undefined' && createPortal(
             <div ref={menuRef} id={`${ids}-menu`} role="menu" aria-label={q.actions} onKeyDown={clavierMenu}
-              className="absolute right-0 top-full z-20 mt-1 min-w-[12rem] rounded-md border border-gray-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-800">
+              style={{ position: 'fixed', top: pos?.top, bottom: pos?.bottom, left: pos?.left ?? 8, visibility: pos ? 'visible' : 'hidden' }}
+              className="z-50 min-w-[12rem] max-w-[calc(100vw-1rem)] rounded-md border border-gray-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-800">
               {items.map(it => (
                 <button key={it.cle} type="button" role="menuitem" tabIndex={-1}
                   className="block w-full px-3 py-1.5 text-left text-xs text-gray-800 hover:bg-gray-100 focus:bg-gray-100 focus:outline-none dark:text-gray-100 dark:hover:bg-gray-700 dark:focus:bg-gray-700"
                   onClick={() => { fermerMenu(true); it.action() }}>{it.libelle}</button>
               ))}
-            </div>
+            </div>,
+            document.body,
           )}
         </span>
       )}

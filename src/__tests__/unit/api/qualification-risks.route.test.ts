@@ -38,6 +38,7 @@ vi.mock('@/lib/i18n', () => ({
   getServerT: vi.fn(async () => ({ qualification: { riskCatalog: { personalData: { title: 'Atteinte aux données personnelles', description: 'Divulgation…' } } } })),
 }))
 
+import { getServerSession } from 'next-auth'
 import { GET, POST } from '@/app/api/analyses/[id]/qualification-risks/route'
 
 const ISO = {
@@ -116,6 +117,44 @@ describe('POST qualification-risks', () => {
     analyseFindFirst.mockResolvedValue({ ...ISO, userId: 'autre' })
     expect((await POST(req({ ruleIds: ['expo'] }), P)).status).toBe(403)
     expect(createMany).not.toHaveBeenCalled()
+  })
+})
+
+// KO-R1 (rejeu v2 2026-12-16) : l'import des risques de qualification contournait le gel d'une analyse approuvée.
+// Même règle que les autres écritures de contenu (verrouStatut) : SOUMIS → 403 ANALYSE_SOUMISE ; APPROUVE, ou
+// TERMINE / ARCHIVE issue d'une approbation → 403 ANALYSE_APPROUVEE ; l'ADMIN d'instance reste exempté (approuvée).
+describe('POST qualification-risks — statut figé (KO-R1)', () => {
+  const P360 = { ...ISO, methode: 'PROJET_360', qualification: { donneesPersonnelles: true, expositionInternet: true } }
+  for (const statut of ['APPROUVE', 'TERMINE', 'ARCHIVE']) {
+    it(`${statut} approuvée (projet 360) : 403 ANALYSE_APPROUVEE, aucun risque créé`, async () => {
+      analyseFindFirst.mockResolvedValue({ ...P360, statut, approuveLe: new Date('2026-12-15'), risques: [] })
+      const res = await POST(req({ ruleIds: ['cyber-personal-data', 'expo'] }), P)
+      expect(res.status).toBe(403)
+      expect((await res.json()).error).toBe('ANALYSE_APPROUVEE')
+      expect(createMany).not.toHaveBeenCalled()
+      expect(auditLog).not.toHaveBeenCalled()
+    })
+  }
+  it('SOUMIS : 403 ANALYSE_SOUMISE, aucun risque créé', async () => {
+    analyseFindFirst.mockResolvedValue({ ...ISO, statut: 'SOUMIS', approuveLe: null, risques: [] })
+    const res = await POST(req({ ruleIds: ['expo'] }), P)
+    expect(res.status).toBe(403)
+    expect((await res.json()).error).toBe('ANALYSE_SOUMISE')
+    expect(createMany).not.toHaveBeenCalled()
+  })
+  it('TERMINE jamais approuvée (données antérieures) : création permise', async () => {
+    analyseFindFirst.mockResolvedValue({ ...ISO, statut: 'TERMINE', approuveLe: null, risques: [] })
+    expect((await POST(req({ ruleIds: ['expo'] }), P)).status).toBe(201)
+  })
+  it('ADMIN d\'instance : exempté sur une analyse approuvée (règle de la route d\'atelier)', async () => {
+    vi.mocked(getServerSession).mockResolvedValueOnce({ user: { id: 'adm', role: 'ADMIN' } } as never)
+    effRole.value = 'ADMIN'
+    analyseFindFirst.mockResolvedValue({ ...ISO, statut: 'TERMINE', approuveLe: new Date('2026-12-15'), risques: [] })
+    expect((await POST(req({ ruleIds: ['expo'] }), P)).status).toBe(201)
+  })
+  it('GET (lecture) reste permis sur une analyse approuvée', async () => {
+    analyseFindFirst.mockResolvedValue({ ...ISO, statut: 'ARCHIVE', approuveLe: new Date('2026-12-15'), risques: [] })
+    expect((await GET(req(), P)).status).toBe(200)
   })
 })
 

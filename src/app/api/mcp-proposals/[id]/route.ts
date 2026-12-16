@@ -20,6 +20,7 @@ import { isProjet360ProposalValid, sanitizeProjet360Proposal } from '@/lib/mcp/p
 import { creerProjet360, PROJET360_TX_OPTIONS } from '@/lib/projet360-creation.server'
 import { plafondDemoAtteint } from '@/lib/analyse-create-guard.server'
 import { analyseGelee } from '@/lib/gel-analyse'
+import { verrouStatut } from '@/lib/analyse-statut-transition'
 import { anchorExistsInOrg } from '@/lib/mcp/anchors.server'
 import {
   sanitizeRiskProposal, isRiskProposalValid, riskProposalToCreate,
@@ -159,6 +160,10 @@ async function resolveGate(proposal: ProposalRow, userId: string, instanceRole: 
     if (analyseGelee(analyse.risquesResiduelsStatut, gelActive)) {
       return { ok: true, validatorRole: effRole, apply: async () => ({ ok: false, status: 403, error: 'ANALYSE_GELEE' }) }
     }
+    // Statut figé (SOUMIS ; approuvée : APPROUVE, TERMINE / ARCHIVE issue d'une approbation — KO-R1) : même règle que
+    // les routes de l'analyse (ADMIN d'instance exempté sur une analyse approuvée) ; le rejet reste possible.
+    const motif = verrouStatut(analyse.statut, instanceRole, { approuvee: !!analyse.approuveLe })
+    if (motif) return { ok: true, validatorRole: effRole, apply: async () => ({ ok: false, status: 403, error: motif }) }
     return { ok: true, validatorRole: effRole, apply: (uid, note, sel) => proposal.type === 'analysis_import' ? applyAnalysisImportProposal(proposal, sel, analyse.id, gelActive, uid, note) : applyAnalyseChild(proposal, analyse.id, gelActive, uid, note) }
   }
 

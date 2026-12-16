@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { lockCadrageOfAnalyse } from '@/lib/row-lock.server'
-import { isAdminRole } from '@/lib/permissions'
 import { withAccess } from '@/lib/with-access.server'
 import {
   sanitizeConformite,
@@ -23,15 +22,16 @@ import { getOrgConfig } from '@/lib/org-config.server'
  * conformité). Body : { ref: string, statut: 'conforme'|'partiel'|'non_conforme'|'na' }.
  *
  * Requiert : session valide (401), accès à l'analyse (404), droit d'ÉDITION sur le rôle
- * EFFECTIF de l'org de l'analyse (F01, 403) et analyse non gelée (403) — `withAccess`
- * en mode écriture —, sous rate-limit écriture (429), conformité activée pour l'org
- * (403), analyse non approuvée sauf ADMIN (403), et un cadrage existant (400). Ne
+ * EFFECTIF de l'org de l'analyse (F01, 403), analyse non gelée (403) et statut qui ne fige
+ * pas le contenu (SOUMIS → 403 ANALYSE_SOUMISE ; APPROUVE, ou TERMINE / ARCHIVE approuvée →
+ * 403 ANALYSE_APPROUVEE sauf ADMIN d'instance, KO-R1) — `withAccess` (`write`, `contenu`) —,
+ * sous rate-limit écriture (429), conformité activée pour l'org (403) et un cadrage existant (400). Ne
  * touche que le champ socleSecurite (fusion par ref). Renvoie les statistiques de
  * conformité à jour.
  */
 export const PATCH = withAccess(
-  { org: { analyse: 'id', write: true }, rateLimit: { bucket: 'conformite' } },
-  async (req, { role: effRole, analyse: acces }) => {
+  { org: { analyse: 'id', write: true, contenu: true }, rateLimit: { bucket: 'conformite' } },
+  async (req, { analyse: acces }) => {
     const analyseId = acces.id
     const analyse = await prisma.analyse.findFirst({
       where: { id: analyseId },
@@ -43,9 +43,6 @@ export const PATCH = withAccess(
     const orgConfig = await getOrgConfig(acces.organizationId)
     if (!orgConfig.conformiteActive) {
       return NextResponse.json({ error: 'Fonctionnalité de conformité désactivée' }, { status: 403 })
-    }
-    if (acces.statut === 'APPROUVE' && !isAdminRole(effRole)) {
-      return NextResponse.json({ error: 'L\'analyse est approuvée et ne peut plus être modifiée' }, { status: 403 })
     }
     if (!analyse.cadrage) return NextResponse.json({ error: 'Cadrage inexistant' }, { status: 400 })
 

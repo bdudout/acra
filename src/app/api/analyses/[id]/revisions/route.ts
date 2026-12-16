@@ -98,5 +98,8 @@ export const POST = withAccess({ org: { analyse: 'id' }, rateLimit: { bucket: 'r
     },
   })
 
-  return NextResponse.json({ version, revision })
+  // A1 (rejeu v2 2026-12-16) : droits inchangés ; l'interface renvoie vers la liste si l'auteur de la nouvelle version
+  // ne la voit plus (version EN_COURS non publiée, ni propriétaire ni partage : ex. RISK_MANAGER qui l'a rouverte).
+  const visibleApres = canViewAnalyse(sessionEff, { userId: analyse.userId, accesUtilisateurs: analyse.accesUtilisateurs, statut: reouverture?.statut ?? v.statut })
+  return NextResponse.json({ version, revision, visibleApres })
 })

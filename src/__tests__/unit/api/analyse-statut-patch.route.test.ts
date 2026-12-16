@@ -163,6 +163,19 @@ describe('POST /revisions — nouvelle version d\'une analyse approuvée réserv
     expect(res.status).toBe(200)
     expect(vi.mocked(prisma.analyse.update).mock.calls[0][0].data).toMatchObject({ statut: 'EN_COURS', approbateurId: null, approuveLe: null })
   })
+  it('A1 (rejeu v2) : RISK_MANAGER sans partage rouvre → 200, visibleApres false, aucun partage créé (droits inchangés)', async () => {
+    as('rm', 'RISK_MANAGER')
+    const res = await reviser()
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ version: '1.1', visibleApres: false })
+    expect(vi.mocked(prisma.$transaction).mock.calls[0][0]).toHaveLength(2)
+  })
+  it('A1 : qui voit encore la version (partage APPROBATION, ADMIN) → visibleApres true', async () => {
+    as('rssi1', 'RSSI')
+    expect(await (await reviser()).json()).toMatchObject({ visibleApres: true })
+    as('adm', 'ADMIN')
+    expect(await (await reviser()).json()).toMatchObject({ visibleApres: true })
+  })
   it('analyse non approuvée : l\'éditeur (LECTEUR avec partage EDITION) ouvre une version comme avant', async () => {
     vi.mocked(prisma.analyse.findFirst).mockResolvedValue({ ...APPROUVEE, statut: 'EN_COURS', approbateurId: null, approuveLe: null } as never)
     as('lecteur', 'LECTEUR')

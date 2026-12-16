@@ -4,6 +4,7 @@ import VueListeToggle, { useModeVue } from '@/components/VueListeToggle'
 import { useState, useRef } from 'react'
 import { ATELIER_ICONS } from '@/lib/atelier-icons'
 import { useRouter, useSearchParams } from 'next/navigation'
+import NouvelleVersionRendue from '@/components/NouvelleVersionRendue'
 import Link from 'next/link'
 import { ATELIERS_META } from '@/lib/ebios-data'
 import { getRiskTier } from '@/lib/risk-scale'
@@ -231,6 +232,7 @@ export default function AnalysesClient({ demo = false, projets360 = false, canCr
   return (
     <>
       <main id="main-content" className="max-w-5xl mx-auto px-4 py-8">
+        <NouvelleVersionRendue />
         <div className="flex items-center justify-between mb-6 flex-wrap gap-4">
           <div>
             <h1 className="text-2xl font-bold text-gray-900">{t.analyses.title}</h1>

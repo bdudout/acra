@@ -1039,6 +1039,7 @@ export const fr = {
 
   // ─── Analyses list ────────────────────────────────────────────────────────
   analyses: { "colNom": "Analyse", "colStatut": "Statut", "colOrganisation": "Organisation · secteur",
+    nouvelleVersionRendue: 'Nouvelle version v{version} créée, rendue à l’auteur pour modification.',
     title:        'Mes analyses ACRA',
     totalLabel:   'analyses au total',
     totalLabelSg: 'analyse au total',

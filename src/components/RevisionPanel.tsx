@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useTranslation } from '@/lib/i18n/context'
-import { CYCLES_REVISION, type CycleRevision } from '@/lib/version-analyse'
+import { CYCLES_REVISION, destinationApresNouvelleVersion, type CycleRevision } from '@/lib/version-analyse'
 import { formatDate } from '@/lib/format'
 
 interface Revision {
@@ -57,6 +57,9 @@ export default function RevisionPanel({ analyseId, initialVersion, canRevise }: 
       })
       if (res.ok) {
         const d = await res.json()
+        // A1 (rejeu v2) : qui ne voit plus la version créée (EN_COURS non publiée) est renvoyé vers la liste, droits inchangés.
+        const destination = destinationApresNouvelleVersion(d.visibleApres, String(d.version ?? ''))
+        if (destination) { router.push(destination); return }
         setVersion(d.version)
         setRevisions(prev => [d.revision, ...prev])
         setOpen(false)

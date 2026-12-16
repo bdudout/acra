@@ -1026,6 +1026,7 @@ export const en: Translations = {
   },
 
   analyses: { "colNom": "Analysis", "colStatut": "Status", "colOrganisation": "Organisation · sector",
+    nouvelleVersionRendue: 'New version v{version} created and returned to its author for editing.',
     title:        'My ACRA analyses',
     totalLabel:   'analyses total',
     totalLabelSg: 'analysis total',

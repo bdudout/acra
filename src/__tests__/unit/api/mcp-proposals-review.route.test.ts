@@ -159,6 +159,39 @@ describe('PATCH /api/mcp-proposals/[id]', () => {
     expect(decision('REJETEE')).toMatchObject({ statut: 'REJETEE' })
   })
 
+  // KO-R1 (rejeu v2 2026-12-16) : accepter une proposition ancrée à une analyse écrit son CONTENU (risque, mesure,
+  // paquet d'import) → même règle de statut figé que les routes de l'analyse ; le rejet reste possible.
+  for (const statut of ['APPROUVE', 'TERMINE', 'ARCHIVE']) {
+    it(`analyse ${statut} approuvée, auteur ANALYSTE → acceptation 403 ANALYSE_APPROUVEE, aucune écriture`, async () => {
+      sessionRole.value = 'ANALYSTE'; effRole.value = 'ANALYSTE'
+      analyseFindFirst.mockResolvedValue({ ...ANALYSE, userId: 'reviewer', statut, approuveLe: new Date('2026-12-15') })
+      for (const type of ['risk', 'measure', 'analysis_import']) {
+        proposalFindUnique.mockResolvedValue({ ...PENDING, type })
+        const res = await PATCH(req({ action: 'accept' }), params)
+        expect(res.status).toBe(403)
+        expect(await res.json()).toEqual({ error: 'ANALYSE_APPROUVEE' })
+      }
+      expect(risqueCreate).not.toHaveBeenCalled()
+      expect(mesureCreate).not.toHaveBeenCalled()
+      expect(applyAnalysisImportContent).not.toHaveBeenCalled()
+      expect(proposalUpdate).not.toHaveBeenCalled()
+    })
+  }
+  it('analyse SOUMIS → acceptation 403 ANALYSE_SOUMISE ; le rejet reste possible', async () => {
+    sessionRole.value = 'ANALYSTE'; effRole.value = 'ANALYSTE'
+    analyseFindFirst.mockResolvedValue({ ...ANALYSE, userId: 'reviewer', statut: 'SOUMIS', approuveLe: null })
+    const res = await PATCH(req({ action: 'accept' }), params)
+    expect(res.status).toBe(403)
+    expect(await res.json()).toEqual({ error: 'ANALYSE_SOUMISE' })
+    expect(risqueCreate).not.toHaveBeenCalled()
+    expect((await PATCH(req({ action: 'reject' }), params)).status).toBe(200)
+  })
+  it('analyse approuvée : ADMIN d\'instance exempté (acceptation 200)', async () => {
+    analyseFindFirst.mockResolvedValue({ ...ANALYSE, statut: 'TERMINE', approuveLe: new Date('2026-12-15') })
+    expect((await PATCH(req({ action: 'accept' }), params)).status).toBe(200)
+    expect(risqueCreate).toHaveBeenCalledTimes(1)
+  })
+
   it('action invalide → 400', async () => {
     const res = await PATCH(req({ action: 'delete' }), params)
     expect(res.status).toBe(400)
