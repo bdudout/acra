@@ -85,7 +85,8 @@ describe('IncidentsManager — menu « Actions », clavier dès la 1ʳᵉ ouvert
   const focusOrigine = HTMLElement.prototype.focus
   beforeEach(() => {
     HTMLElement.prototype.focus = function (this: HTMLElement, opts?: FocusOptions) {
-      for (let el: HTMLElement | null = this; el; el = el.parentElement) if (el.style.visibility === 'hidden') return
+      const masque = (el: HTMLElement | null): boolean => (el ? el.style.visibility === 'hidden' || masque(el.parentElement) : false)
+      if (masque(this)) return
       focusOrigine.call(this, opts)
     }
   })
