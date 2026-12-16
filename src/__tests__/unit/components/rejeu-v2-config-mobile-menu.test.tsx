@@ -76,3 +76,11 @@ describe('O4 — menu « … » de qualité rendu hors du conteneur défilant', 
     expect(document.activeElement).toBe(declencheur)
   })
 })
+
+describe('KO-R4bis : SectorSettings (onglet Référentiels et options, allemand) ne déborde pas à 375 px', () => {
+  const src = readFileSync(join(process.cwd(), 'src/components/SectorSettings.tsx'), 'utf8')
+  it('la grille est à une colonne en mobile et ses éléments sont réductibles (min-w-0)', () => {
+    expect(src).toMatch(/grid-cols-1[^"]*sm:grid-cols-2/)
+    expect(src).toMatch(/flex min-w-0 items-center justify-between gap-2 rounded-lg border/)
+  })
+})

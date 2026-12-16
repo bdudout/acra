@@ -43,11 +43,11 @@ export default function SectorSettings() {
     <section className="card p-5 mb-6" aria-labelledby="sector-settings-title">
       <h2 id="sector-settings-title" className="text-base font-semibold text-gray-800 dark:text-gray-100">{c.title}</h2>
       <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">{c.desc}</p>
-      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+      <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
         {available.map(code => {
           const rank = selected.indexOf(code)
           return (
-            <div key={code} className="flex items-center justify-between gap-2 rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700">
+            <div key={code} className="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700">
               <label className="flex min-w-0 items-center gap-2 text-sm text-gray-800 dark:text-gray-100">
                 <input type="checkbox" checked={rank >= 0} disabled={rank < 0 && full} onChange={() => { setSelected(toggleSector(selected, code)); setMessage(null) }} aria-label={names[code] ?? code} />
                 <span className="truncate">{names[code] ?? code}</span>
