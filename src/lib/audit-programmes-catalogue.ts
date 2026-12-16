@@ -27,18 +27,18 @@ const ISO27001: ProgrammeAuditType = {
 }
 
 const DORA: ProgrammeAuditType = {
-  id: 'DORA', nom: 'DORA (UE 2022/2554) — programme type',
+  id: 'DORA', nom: 'DORA — règlement (UE) 2022/2554 — programme type',
   points: [
-    'Cadre de gestion du risque ICT approuvé et revu par l\'organe de direction (art. 5)',
-    'Cartographie des fonctions critiques, actifs ICT et interdépendances (art. 8)',
-    'Mesures de protection et de prévention ICT : accès, chiffrement, segmentation (art. 9)',
-    'Dispositifs de détection des anomalies et incidents ICT (art. 10)',
-    'Politique de continuité ICT, RTO/RPO et plans de rétablissement testés (art. 11-12)',
-    'Processus de gestion et de classification des incidents ICT (art. 17-18)',
+    'Cadre de gestion du risque lié aux TIC approuvé et revu par l\'organe de direction (art. 5)',
+    'Cartographie des fonctions critiques ou importantes, actifs de TIC et interdépendances (art. 8)',
+    'Mesures de protection et de prévention des systèmes de TIC : accès, chiffrement, segmentation (art. 9)',
+    'Dispositifs de détection des activités anormales et des incidents liés aux TIC (art. 10)',
+    'Politique de continuité des activités de TIC, RTO/RPO et plans de rétablissement testés (art. 11-12)',
+    'Processus de gestion et de classification des incidents liés aux TIC (art. 17-18)',
     'Notification des incidents majeurs dans les délais réglementaires (art. 19)',
     'Programme de tests de résilience opérationnelle numérique (art. 24-25)',
     'Tests de pénétration fondés sur la menace (TLPT) le cas échéant (art. 26-27)',
-    'Registre d\'information des prestataires tiers ICT tenu à jour (art. 28)',
+    'Registre d’informations relatif aux accords avec les prestataires tiers de services TIC tenu à jour (art. 28, § 3)',
     'Clauses contractuelles obligatoires et stratégies de sortie des prestataires critiques (art. 30)',
     'Suivi des recommandations et lettres de suite du régulateur',
   ],
