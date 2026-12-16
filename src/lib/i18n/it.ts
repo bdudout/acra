@@ -281,6 +281,7 @@ export const it: Translations = {
     conflit_concurrent: 'Questa proposta è appena stata trattata altrove (accettata, respinta o scaduta): ricaricate la coda.',
     idempotence_conflit: 'Chiave di idempotenza già utilizzata per un invio diverso: fornite una nuova chiave.',
     idempotence_cle_consommee: 'Chiave di idempotenza già consumata (proposta respinta o scaduta): fornite una nuova chiave.',
+    conformite_org_indisponible: 'Conformità dell’organizzazione non disponibile: la conformità è disattivata o mantenuta da ogni analisi. I trattamenti degli scostamenti si gestiscono quindi nell’analisi.',
   },
   loading:    'Caricamento…',
   saving:     'Salvataggio…',

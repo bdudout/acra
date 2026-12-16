@@ -7,6 +7,7 @@
  * l'entrée de conformité (ConformiteEntry.traitement) via `entryTagForType`.
  */
 import type { ConformiteTraitement as EntryTag } from './conformite'
+import { usesConformiteEntity } from './conformite-config'
 
 /** Type de traitement d'un écart de conformité : plan d'action, dérogation ou acceptation du risque. */
 export type TraitementType = 'PLAN_ACTION' | 'DEROGATION' | 'ACCEPTATION_RISQUE'
@@ -80,6 +81,16 @@ export function statutEffectifTraitement(t: { type: string; statut: string; dero
   }
   if (d.statut === 'REJETEE' || d.statut === 'RETIREE') return 'REJETE'
   return 'CLOTURE' // CLOTUREE, REVOQUEE
+}
+
+/**
+ * Rejeu recette 2026-12-16, C-5 : les traitements d'écart vivent dans le suivi de conformité de l'ORGANISATION
+ * (niveaux ORGANISATION et ENTITE). En niveau ANALYSE (conformité portée par chaque analyse), ou conformité
+ * désactivée, l'écran est fermé : l'API refuse aussi la création et la modification (code traduit `t.apiErrors`).
+ */
+export function traitementsConformiteIndisponibles(cfg: { conformiteActive?: boolean; conformiteNiveau?: string }): 'conformite_org_indisponible' | null {
+  if (cfg.conformiteActive === false || !usesConformiteEntity(cfg.conformiteNiveau)) return 'conformite_org_indisponible'
+  return null
 }
 
 /** Erreur d'échéance d'une dérogation d'écart : obligatoire, future, au plus `dureeMaxJours` jours (tolérance 1 j). */

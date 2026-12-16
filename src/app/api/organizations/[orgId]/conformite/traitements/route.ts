@@ -15,7 +15,7 @@ import { getAnalyseScope } from '@/lib/org-context.server'
 import { canReadOrgResource, peutGererConformite } from '@/lib/permissions'
 import { requireSession } from '@/lib/route-guard.server'
 import { withAccess } from '@/lib/with-access.server'
-import { controlerEcheanceDerogation, isTraitementType, sanitizeRefs, statutCreationTraitement, statutEffectifTraitement } from '@/lib/conformite-traitement'
+import { controlerEcheanceDerogation, isTraitementType, traitementsConformiteIndisponibles, sanitizeRefs, statutCreationTraitement, statutEffectifTraitement } from '@/lib/conformite-traitement'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { getOrgConfig } from '@/lib/org-config.server'
 import { quatreYeuxCouvre } from '@/lib/quatre-yeux-config'
@@ -61,6 +61,10 @@ export async function GET(req: NextRequest, { params }: Params) {
 // POST /api/organizations/[orgId]/conformite/traitements — crée un traitement d'écart (plan d'action / dérogation / acceptation) sur un contrôle.
 // Gestion de la conformité : gouvernance, dont CONFORMITE et DPO (lib/permissions).
 export const POST = withAccess({ org: { param: 'orgId' }, allow: peutGererConformite, rateLimit: { bucket: 'conf-traitements' } }, async (req, { user, role, orgId }) => {
+  const cfg = await getOrgConfig(orgId)
+  // Rejeu C-5 : niveau ANALYSE (ou conformité désactivée) → pas de suivi d'organisation, donc pas de traitement d'écart.
+  const indispo = traitementsConformiteIndisponibles(cfg)
+  if (indispo) return NextResponse.json({ error: indispo }, { status: 409 })
   const body = await req.json().catch(() => ({}))
   const referentiel = typeof body?.referentiel === 'string' ? body.referentiel.trim() : ''
   const entite = cleanEntite(body?.entite)
@@ -74,7 +78,6 @@ export const POST = withAccess({ org: { param: 'orgId' }, allow: peutGererConfor
   const echeance = echeanceBrute && !isNaN(echeanceBrute.getTime()) ? echeanceBrute : null
   const description = typeof body?.description === 'string' ? body.description.trim().slice(0, 4000) || null : null
   const now = new Date()
-  const cfg = await getOrgConfig(orgId)
 
   // ── Dérogation : vraie demande de dérogation (workflow configuré), jamais active d'office ──
   let derogationData: Record<string, unknown> | null = null

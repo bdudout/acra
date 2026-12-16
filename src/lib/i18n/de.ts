@@ -281,6 +281,7 @@ export const de: Translations = {
     conflit_concurrent: 'Dieser Vorschlag wurde soeben anderweitig bearbeitet (angenommen, abgelehnt oder abgelaufen): Laden Sie die Liste neu.',
     idempotence_conflit: 'Idempotenzschlüssel bereits für eine andere Einreichung verwendet: Geben Sie einen neuen Schlüssel an.',
     idempotence_cle_consommee: 'Idempotenzschlüssel bereits verbraucht (Vorschlag abgelehnt oder abgelaufen): Geben Sie einen neuen Schlüssel an.',
+    conformite_org_indisponible: 'Konformität der Organisation nicht verfügbar: Die Konformität ist deaktiviert oder wird von jeder Analyse geführt. Abweichungsbehandlungen werden dann in der Analyse verwaltet.',
   },
   loading:    'Wird geladen…',
   saving:     'Speichern…',

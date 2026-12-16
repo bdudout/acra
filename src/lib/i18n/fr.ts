@@ -280,6 +280,7 @@ export const fr = {
     conflit_concurrent: 'Cette proposition vient d’être traitée par ailleurs (acceptée, rejetée ou expirée) : rechargez la file.',
     idempotence_conflit: 'Clé d’idempotence déjà utilisée pour un dépôt différent : fournissez une nouvelle clé.',
     idempotence_cle_consommee: 'Clé d’idempotence déjà consommée (proposition rejetée ou expirée) : fournissez une nouvelle clé.',
+    conformite_org_indisponible: 'Conformité de l’organisation indisponible : la conformité est désactivée ou portée par chaque analyse. Les traitements d’écart se gèrent alors dans l’analyse.',
   },
   loading:    'Chargement…',
   saving:     'Sauvegarde…',

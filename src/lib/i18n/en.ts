@@ -281,6 +281,7 @@ export const en: Translations = {
     conflit_concurrent: 'This proposal has just been handled elsewhere (accepted, rejected or expired): reload the queue.',
     idempotence_conflit: 'Idempotency key already used for a different submission: provide a new key.',
     idempotence_cle_consommee: 'Idempotency key already consumed (proposal rejected or expired): provide a new key.',
+    conformite_org_indisponible: 'Organisation compliance unavailable: compliance is disabled or held by each analysis. Gap treatments are then managed in the analysis.',
   },
   loading:    'Loading…',
   saving:     'Saving…',

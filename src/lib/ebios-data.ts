@@ -940,11 +940,12 @@ export const ATELIERS_META = [
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const DORA_CATEGORIES: Record<string, FrameworkCategory> = {
-  ICT:  { label: 'Gestion du risque lié aux TIC',        icon: '🏛️', color: 'text-indigo-700', bg: 'bg-indigo-50' },
-  INC:  { label: 'Incidents & notification',     icon: '🚨', color: 'text-orange-700', bg: 'bg-orange-50' },
-  TEST: { label: 'Tests de résilience',          icon: '🔬', color: 'text-red-700',    bg: 'bg-red-50'    },
-  TPP:  { label: 'Risque prestataires TIC',      icon: '🤝', color: 'text-teal-700',   bg: 'bg-teal-50'   },
-  INFO: { label: 'Partage d\'informations',      icon: '📡', color: 'text-blue-700',   bg: 'bg-blue-50'   },
+  // Intitulés officiels des chapitres II à VI du règlement (UE) 2022/2554 (EUR-Lex, CELEX 32022R2554).
+  ICT:  { label: 'Gestion du risque lié aux TIC', icon: '🏛️', color: 'text-indigo-700', bg: 'bg-indigo-50' },
+  INC:  { label: 'Gestion, classification et notification des incidents liés aux TIC', icon: '🚨', color: 'text-orange-700', bg: 'bg-orange-50' },
+  TEST: { label: 'Tests de résilience opérationnelle numérique', icon: '🔬', color: 'text-red-700', bg: 'bg-red-50' },
+  TPP:  { label: 'Gestion des risques liés aux prestataires tiers de services TIC', icon: '🤝', color: 'text-teal-700', bg: 'bg-teal-50' },
+  INFO: { label: 'Dispositifs de partage d’informations', icon: '📡', color: 'text-blue-700', bg: 'bg-blue-50' },
 }
 
 export const DORA_CONTROLES: FrameworkControl[] = [

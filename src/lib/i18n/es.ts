@@ -281,6 +281,7 @@ export const es: Translations = {
     conflit_concurrent: 'Esta propuesta acaba de ser tratada en otro lugar (aceptada, rechazada o caducada): recargue la cola.',
     idempotence_conflit: 'Clave de idempotencia ya utilizada para un envío diferente: proporcione una nueva clave.',
     idempotence_cle_consommee: 'Clave de idempotencia ya consumida (propuesta rechazada o caducada): proporcione una nueva clave.',
+    conformite_org_indisponible: 'Conformidad de la organización no disponible: la conformidad está desactivada o la mantiene cada análisis. Los tratamientos de brechas se gestionan entonces en el análisis.',
   },
   loading:    'Cargando…',
   saving:     'Guardando…',

@@ -9,7 +9,8 @@ import { sanitizeConformite, conformiteStats } from '@/lib/conformite'
 import { getExigencesFor, listReferentiels } from '@/lib/referentiel.server'
 import { getServerT, getServerLocale } from '@/lib/i18n'
 import { toCsvCell } from '@/lib/spreadsheet-safe'
-import { buildSoaExport, type SoaControleLite } from '@/lib/soa-export'
+import { buildSoaExport, libellerCategoriesSoa, type SoaControleLite } from '@/lib/soa-export'
+import { getFrameworkCategories } from '@/lib/frameworks-data'
 import { renderSoaPptx } from '@/lib/soa-pptx'
 import { loadPdfRuntime } from '@/lib/pdf-runtime'
 
@@ -56,6 +57,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ orgI
   // Contrôles résolus par le résolveur unifié (cyber livré + GRC + custom).
   const controles = await getExigencesFor(referentiel, orgId, locale)
   const stats = conformiteStats(entries, controles.length)
+  // Catégorie affichée = libellé localisé (ex. DORA : intitulé officiel du chapitre), pas le code (« ICT »).
+  const categories = getFrameworkCategories(referentiel, locale)
+  const libelleCategorie = (code: string | null | undefined) => (code ? categories[code]?.label ?? code : null)
 
   const orgNom = conf?.organization?.nom ?? orgId
   // Nom versionné (ex. « ISO/IEC 27001 (2022) », « PCI-DSS (v4.0.1) ») pour un
@@ -71,7 +75,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ orgI
       const soaControles: SoaControleLite[] = controles.map(c => ({
         ref: c.ref, nom: c.nom, categorie: (c as { categorie?: string | null }).categorie ?? null,
       }))
-      const soaData = buildSoaExport(soaControles, entries)
+      const soaData = buildSoaExport(libellerCategoriesSoa(soaControles, categories), entries)
       const buffer = await renderSoaPptx(
         soaData,
         { tauxConformite: stats.tauxConformite, evalues: stats.evalues, total: stats.total },
@@ -102,7 +106,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ orgI
       const soaControles: SoaControleLite[] = controles.map(c => ({
         ref: c.ref, nom: c.nom, categorie: (c as { categorie?: string | null }).categorie ?? null,
       }))
-      const soaData = buildSoaExport(soaControles, entries)
+      const soaData = buildSoaExport(libellerCategoriesSoa(soaControles, categories), entries)
 
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const { renderSoaPDF } = loadPdfRuntime('soa-pdf-template')
@@ -138,7 +142,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ orgI
     lines.push([
       toCsvCell(c.ref),
       toCsvCell(c.nom),
-      toCsvCell((c as any).categorie ?? ''),
+      toCsvCell(libelleCategorie((c as { categorie?: string | null }).categorie) ?? ''),
       toCsvCell((c as any).type ?? ''),
       toCsvCell(e ? (statutLabels[e.statut] ?? e.statut) : soa.notEvaluated),
       toCsvCell(e?.commentaire ?? ''),

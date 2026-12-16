@@ -827,13 +827,15 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
 // Rendu dans un portail en position FIXE, calée sur le bouton : le conteneur `overflow-x-auto` du tableau ne le
 // coupe plus. Clavier : focus sur la 1ʳᵉ action à l'ouverture, flèches/Début/Fin pour parcourir, Échap ou Tab ferme
 // et rend le focus au bouton ; un clic extérieur, un défilement ou un redimensionnement ferme aussi le menu.
+// Choisir une action rend aussi le focus au bouton AVANT de l'exécuter : une modale ouverte par l'action (ex.
+// « Déclaration ») mémorise ainsi ce bouton comme déclencheur et lui rend le focus à sa fermeture (rejeu B-K1).
 type ActionLigne = { label: string; onClick: () => void; title?: string; disabled?: boolean; danger?: boolean }
 function MenuActionsLigne({ label, actions }: { label: string; actions: ActionLigne[] }) {
   const [ouvert, setOuvert] = useState(false)
   const [pos, setPos] = useState<{ top?: number; bottom?: number; right: number } | null>(null)
   const bouton = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)
-  const fermer = (rendreFocus: boolean) => { setOuvert(false); if (rendreFocus) bouton.current?.focus() }
+  const fermer = (rendreFocus: boolean) => { setOuvert(false); setPos(null); if (rendreFocus) bouton.current?.focus() }
 
   useLayoutEffect(() => {
     if (!ouvert || !bouton.current) return
@@ -842,9 +844,15 @@ function MenuActionsLigne({ label, actions }: { label: string; actions: ActionLi
     // Ouverture vers le haut si la place manque sous le bouton.
     setPos(window.innerHeight - r.bottom < 220 && r.top > 220 ? { bottom: window.innerHeight - r.top + 4, right } : { top: r.bottom + 4, right })
   }, [ouvert])
+  // Focus sur la 1ʳᵉ action seulement une fois le menu positionné (donc visible) : un navigateur refuse le focus
+  // d'un élément en `visibility: hidden` (rejeu B-K1 : clavier inopérant à la 1ʳᵉ ouverture).
+  useEffect(() => {
+    if (!ouvert || !pos) return
+    if (menu.current?.contains(document.activeElement)) return
+    menu.current?.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')?.focus()
+  }, [ouvert, pos])
   useEffect(() => {
     if (!ouvert) return
-    menu.current?.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')?.focus()
     const dehors = (e: MouseEvent) => {
       const c = e.target as Node
       if (!menu.current?.contains(c) && !bouton.current?.contains(c)) fermer(false)
@@ -868,7 +876,7 @@ function MenuActionsLigne({ label, actions }: { label: string; actions: ActionLi
 
   return (
     <>
-      <button ref={bouton} type="button" aria-haspopup="menu" aria-expanded={ouvert} onClick={() => setOuvert(o => !o)}
+      <button ref={bouton} type="button" aria-haspopup="menu" aria-expanded={ouvert} onClick={() => { if (ouvert) fermer(false); else setOuvert(true) }}
         className="cursor-pointer rounded-sm border border-gray-200 px-2 py-1 text-xs font-medium text-ebios-700 hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">{label}</button>
       {ouvert && typeof document !== 'undefined' && createPortal(
         <div ref={menu} role="menu" aria-label={label} onKeyDown={clavier}
@@ -876,7 +884,7 @@ function MenuActionsLigne({ label, actions }: { label: string; actions: ActionLi
           className="z-50 flex min-w-48 flex-col items-start gap-1.5 rounded-lg border border-gray-200 bg-white p-2 text-left shadow-lg dark:border-gray-700 dark:bg-gray-900">
           {actions.map(a => (
             <button key={a.label} type="button" role="menuitem" tabIndex={-1} title={a.title} disabled={a.disabled}
-              onClick={() => { fermer(false); a.onClick() }}
+              onClick={() => { fermer(true); a.onClick() }}
               className={`text-xs hover:underline focus:underline disabled:opacity-50 ${a.danger ? 'text-red-500' : 'text-ebios-600'}`}>{a.label}</button>
           ))}
         </div>,

@@ -1,7 +1,7 @@
 // Recette 2026-12-16 — K1 : le menu « Actions » d'une ligne sort du conteneur défilant (portail, position fixe) et reste
 // utilisable au clavier ; K2 : la qualification renvoie les régimes ajoutés à la main.
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import IncidentsManager from '@/components/IncidentsManager'
 
 vi.mock('@/lib/i18n/context', async () => {
@@ -76,6 +76,46 @@ describe('IncidentsManager — menu « Actions » (K1)', () => {
     fireEvent.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Déclaration' }))
     expect(screen.queryByRole('menu')).toBeNull()
     expect(await screen.findByText('Déclaration réglementaire')).toBeTruthy()
+  })
+})
+
+// Rejeu 2026-12-16 (B-K1, KO 1-a et 1-b) : un navigateur refuse le focus d'un élément masqué (`visibility: hidden`),
+// ce que jsdom ne fait pas. On reproduit ce refus pour attraper le focus donné avant le positionnement du menu.
+describe('IncidentsManager — menu « Actions », clavier dès la 1ʳᵉ ouverture (rejeu B-K1)', () => {
+  const focusOrigine = HTMLElement.prototype.focus
+  beforeEach(() => {
+    HTMLElement.prototype.focus = function (this: HTMLElement, opts?: FocusOptions) {
+      for (let el: HTMLElement | null = this; el; el = el.parentElement) if (el.style.visibility === 'hidden') return
+      focusOrigine.call(this, opts)
+    }
+  })
+  afterEach(() => { HTMLElement.prototype.focus = focusOrigine })
+
+  it('1ʳᵉ ouverture : focus sur la 1ʳᵉ action, ↓/↑/Début/Fin déplacent le focus, Échap le rend au bouton', async () => {
+    const { bouton, menu } = await ouvrirMenu()
+    const item = (name: string) => within(menu).getByRole('menuitem', { name })
+    await waitFor(() => expect(document.activeElement).toBe(item('Qualifier')))
+    fireEvent.keyDown(menu, { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(item('Associer des risques'))
+    fireEvent.keyDown(menu, { key: 'ArrowUp' })
+    expect(document.activeElement).toBe(item('Qualifier'))
+    fireEvent.keyDown(menu, { key: 'End' })
+    expect(document.activeElement).toBe(item('Suppr.'))
+    fireEvent.keyDown(menu, { key: 'Home' })
+    expect(document.activeElement).toBe(item('Qualifier'))
+    fireEvent.keyDown(menu, { key: 'Escape' })
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(document.activeElement).toBe(bouton)
+  })
+
+  it('« Déclaration » puis Échap dans la modale : le focus revient sur le bouton « Actions » de la ligne', async () => {
+    const { bouton, menu } = await ouvrirMenu()
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Déclaration' }))
+    const dialogue = await screen.findByRole('dialog')
+    await waitFor(() => expect(dialogue.contains(document.activeElement)).toBe(true))
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(document.activeElement).toBe(bouton)
   })
 })
 

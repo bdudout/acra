@@ -7,7 +7,8 @@ import { prisma } from '@/lib/prisma'
 import { Prisma } from '@prisma/client'
 import { peutGererConformite } from '@/lib/permissions'
 import { withAccess } from '@/lib/with-access.server'
-import { sanitizeRefs, statutPatchAutorise } from '@/lib/conformite-traitement'
+import { sanitizeRefs, statutPatchAutorise, traitementsConformiteIndisponibles } from '@/lib/conformite-traitement'
+import { getOrgConfig } from '@/lib/org-config.server'
 import { auditLog, getClientIp } from '@/lib/logger'
 
 export const dynamic = 'force-dynamic'
@@ -20,6 +21,9 @@ const introuvable = () => NextResponse.json({ error: 'Traitement introuvable' },
 
 // PATCH /api/organizations/[orgId]/conformite/traitements/[id] — met à jour un traitement d'écart de conformité (plan d'action / dérogation / acceptation).
 export const PATCH = withAccess(access, async (req, { user, role, orgId, params: { id } }) => {
+  // Rejeu C-5 : niveau ANALYSE (ou conformité désactivée) → modification refusée comme la création.
+  const indispo = traitementsConformiteIndisponibles(await getOrgConfig(orgId))
+  if (indispo) return NextResponse.json({ error: indispo }, { status: 409 })
   const row = await charger(orgId, id)
   if (!row) return introuvable()
   const body = await req.json().catch(() => ({}))
