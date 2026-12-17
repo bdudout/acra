@@ -8,7 +8,7 @@ import Link from 'next/link'
 import Navbar from '@/components/Navbar'
 import AdminNav from '@/components/AdminNav'
 import VersionCard from '@/components/VersionCard'
-import { ROLE_LABELS, ROLE_COLORS, type UserRole, isAdminRole, ROLES_ATTRIBUABLES } from '@/lib/permissions'
+import { ROLE_COLORS, type UserRole, isAdminRole, ROLES_ATTRIBUABLES } from '@/lib/permissions'
 import { useTranslation } from '@/lib/i18n/context'
 import { formatDateTime } from '@/lib/format'
 
@@ -146,7 +146,7 @@ export default function AdminDashboardPage() {
                 return (
                   <div key={role} className="flex items-center gap-3">
                     <span className={`text-xs px-2 py-0.5 rounded-full font-medium w-28 text-center ${ROLE_COLORS[role]}`}>
-                      {ROLE_LABELS[role]}
+                      {t.roles[role]}
                     </span>
                     <div className="flex-1 bg-gray-100 rounded-full h-2">
                       <div

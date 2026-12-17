@@ -723,7 +723,7 @@ export default function AdminSecurityPage() {
                           placeholder={policy.smsProvider === 'TWILIO' ? '+33600000000' : 'ACRA'}
                           className="input text-sm"
                         />
-                        <p className="mt-1 text-xs text-gray-400">{t.mfa.smsSenderIdHint}</p>
+                        <p className="mt-1 text-xs text-gray-600">{t.mfa.smsSenderIdHint}</p>
                       </div>
                     </div>
                   )}
@@ -784,16 +784,21 @@ export default function AdminSecurityPage() {
 
               {/* Toggle SSO activé */}
               <label className="flex items-center gap-3 cursor-pointer select-none group">
-                <div
+                {/* Vrai bouton role="switch" : focusable, activable par Espace et Entrée (WCAG 2.1.1). */}
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={sso.enabled}
+                  aria-label={t.sso.enableLabel}
                   onClick={() => setSso(s => ({ ...s, enabled: !s.enabled }))}
-                  className={`relative w-10 h-6 rounded-full transition-colors shrink-0 ${
+                  className={`relative w-10 h-6 rounded-full transition-colors shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-ebios-500 focus-visible:ring-offset-2 ${
                     sso.enabled ? 'bg-ebios-500' : 'bg-gray-500 dark:bg-gray-400'
                   }`}
                 >
-                  <span className={`absolute top-1 w-4 h-4 bg-white rounded-full shadow transition-transform ${
+                  <span aria-hidden="true" className={`absolute top-1 left-0 w-4 h-4 bg-white rounded-full shadow transition-transform ${
                     sso.enabled ? 'translate-x-5' : 'translate-x-1'
                   }`} />
-                </div>
+                </button>
                 <span className="text-sm font-medium text-gray-700 group-hover:text-gray-900">{t.sso.enableLabel}</span>
               </label>
 
@@ -847,7 +852,7 @@ export default function AdminSecurityPage() {
                         <input type="text" value={sso.samlEntityId ?? ''} placeholder={t.sso.samlEntityIdPh}
                           onChange={e => setSso(s => ({ ...s, samlEntityId: e.target.value || null }))}
                           className="input text-sm" />
-                        <p className="mt-1 text-xs text-gray-400">{t.sso.samlEntityIdHint}</p>
+                        <p className="mt-1 text-xs text-gray-600">{t.sso.samlEntityIdHint}</p>
                       </div>
 
                       {/* IdP SSO URL */}
@@ -856,7 +861,7 @@ export default function AdminSecurityPage() {
                         <input type="url" value={sso.samlSsoUrl ?? ''} placeholder={t.sso.samlSsoUrlPh}
                           onChange={e => setSso(s => ({ ...s, samlSsoUrl: e.target.value || null }))}
                           className="input text-sm" />
-                        <p className="mt-1 text-xs text-gray-400">{t.sso.samlSsoUrlHint}</p>
+                        <p className="mt-1 text-xs text-gray-600">{t.sso.samlSsoUrlHint}</p>
                       </div>
 
                       {/* Certificat */}
@@ -865,7 +870,7 @@ export default function AdminSecurityPage() {
                         <textarea rows={5} value={sso.samlCertificate ?? ''} placeholder={t.sso.samlCertPh}
                           onChange={e => setSso(s => ({ ...s, samlCertificate: e.target.value || null }))}
                           className="input text-xs font-mono resize-y" />
-                        <p className="mt-1 text-xs text-gray-400">{t.sso.samlCertHint}</p>
+                        <p className="mt-1 text-xs text-gray-600">{t.sso.samlCertHint}</p>
                       </div>
 
                       {/* Algorithme de signature */}
@@ -892,7 +897,7 @@ export default function AdminSecurityPage() {
                         <input type="url" value={sso.oidcIssuerUrl ?? ''} placeholder={t.sso.oidcIssuerUrlPh}
                           onChange={e => setSso(s => ({ ...s, oidcIssuerUrl: e.target.value || null }))}
                           className="input text-sm" />
-                        <p className="mt-1 text-xs text-gray-400">{t.sso.oidcIssuerUrlHint}</p>
+                        <p className="mt-1 text-xs text-gray-600">{t.sso.oidcIssuerUrlHint}</p>
                       </div>
 
                       {/* Client ID */}
@@ -917,7 +922,7 @@ export default function AdminSecurityPage() {
                         <input type="text" value={sso.oidcScopes}
                           onChange={e => setSso(s => ({ ...s, oidcScopes: e.target.value }))}
                           className="input text-sm" />
-                        <p className="mt-1 text-xs text-gray-400">{t.sso.oidcScopesHint}</p>
+                        <p className="mt-1 text-xs text-gray-600">{t.sso.oidcScopesHint}</p>
                       </div>
 
                       {/* Redirect URI (read-only) */}
@@ -926,7 +931,7 @@ export default function AdminSecurityPage() {
                         <input type="text" readOnly
                           value={typeof window !== 'undefined' ? `${window.location.origin}/api/auth/callback/sso` : '/api/auth/callback/sso'}
                           className="input text-sm bg-gray-100 text-gray-500 cursor-default select-all" />
-                        <p className="mt-1 text-xs text-gray-400">{t.sso.oidcRedirectUriHint}</p>
+                        <p className="mt-1 text-xs text-gray-600">{t.sso.oidcRedirectUriHint}</p>
                       </div>
                     </div>
                   )}
@@ -949,7 +954,7 @@ export default function AdminSecurityPage() {
                       </div>
                       <div>
                         <span className="text-sm font-medium text-gray-700 group-hover:text-gray-900">{t.sso.autoProvision}</span>
-                        <p className="text-xs text-gray-400 mt-0.5">{t.sso.autoProvisionDesc}</p>
+                        <p className="text-xs text-gray-600 mt-0.5">{t.sso.autoProvisionDesc}</p>
                       </div>
                     </label>
 
@@ -966,7 +971,7 @@ export default function AdminSecurityPage() {
                           <option value="RSSI">RSSI</option>
                           <option value="ADMIN">ADMIN</option>
                         </select>
-                        <p className="mt-1 text-xs text-gray-400">{t.sso.defaultRoleHint}</p>
+                        <p className="mt-1 text-xs text-gray-600">{t.sso.defaultRoleHint}</p>
                       </div>
                     )}
 
@@ -976,7 +981,7 @@ export default function AdminSecurityPage() {
                       <input type="text" value={sso.allowedDomains ?? ''} placeholder={t.sso.allowedDomainsPh}
                         onChange={e => setSso(s => ({ ...s, allowedDomains: e.target.value || null }))}
                         className="input text-sm" />
-                      <p className="mt-1 text-xs text-gray-400">{t.sso.allowedDomainsHint}</p>
+                      <p className="mt-1 text-xs text-gray-600">{t.sso.allowedDomainsHint}</p>
                     </div>
 
                     {/* RBAC piloté par l'IdP : groupes → rôles */}
@@ -988,14 +993,14 @@ export default function AdminSecurityPage() {
                           <input type="text" value={sso.oidcGroupsClaim ?? ''} placeholder="groups"
                             onChange={e => setSso(s => ({ ...s, oidcGroupsClaim: e.target.value || null }))}
                             className="input text-sm" />
-                          <p className="mt-1 text-xs text-gray-400">{t.sso.groupsClaimHint}</p>
+                          <p className="mt-1 text-xs text-gray-600">{t.sso.groupsClaimHint}</p>
                         </div>
                         <div className="md:col-span-2">
                           <label className="block text-xs font-medium text-gray-700 mb-1">{t.sso.roleMapping}</label>
                           <textarea value={roleMappingText} rows={4} placeholder={t.sso.roleMappingPh}
                             onChange={e => setRoleMappingText(e.target.value)}
                             className="input text-sm font-mono" />
-                          <p className="mt-1 text-xs text-gray-400">{t.sso.roleMappingHint}</p>
+                          <p className="mt-1 text-xs text-gray-600">{t.sso.roleMappingHint}</p>
                         </div>
                       </div>
                     </div>

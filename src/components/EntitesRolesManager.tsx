@@ -9,7 +9,7 @@ import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { Building2, UserPlus, Trash2, Plus, CornerDownRight } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n/context'
-import { ROLE_LABELS, ROLES_ATTRIBUABLES } from '@/lib/permissions'
+import { ROLES_ATTRIBUABLES } from '@/lib/permissions'
 
 const ASSIGNABLE_ROLES = ROLES_ATTRIBUABLES
 type AssignableRole = typeof ASSIGNABLE_ROLES[number]
@@ -161,7 +161,7 @@ export default function EntitesRolesManager({ orgId }: { orgId: string }) {
                     <div className="min-w-0">
                       <div className="text-gray-800 truncate">{m.user.name || m.user.email}</div>
                       <div className="text-[11px] text-gray-400 truncate">
-                        {m.user.email} · {ROLE_LABELS[m.role as keyof typeof ROLE_LABELS] ?? m.role} · {m.scope === 'SUBTREE' ? e.scopeSubtree : e.scopeNode}
+                        {m.user.email} · {(t.roles as Record<string, string>)[m.role] ?? m.role} · {m.scope === 'SUBTREE' ? e.scopeSubtree : e.scopeNode}
                       </div>
                     </div>
                     <button onClick={() => retirerMembre(m.id)} title={e.remove}
@@ -181,7 +181,7 @@ export default function EntitesRolesManager({ orgId }: { orgId: string }) {
                     <span className="block font-medium mb-1">{e.roleLabel}</span>
                     <select value={mRole} onChange={ev => setMRole(ev.target.value as AssignableRole)}
                       className="w-full border border-gray-300 rounded-md px-2 py-1.5 text-sm bg-white text-gray-800">
-                      {ASSIGNABLE_ROLES.map(r => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
+                      {ASSIGNABLE_ROLES.map(r => <option key={r} value={r}>{t.roles[r]}</option>)}
                     </select>
                   </label>
                   <label className="text-xs text-gray-500 flex-1 min-w-36">

@@ -12,7 +12,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useRef, useState, useEffect } from 'react'
-import { ROLE_LABELS, ROLE_COLORS, isAdminRole, type UserRole } from '@/lib/permissions'
+import { ROLE_COLORS, isAdminRole, type UserRole } from '@/lib/permissions'
 import { buildNav, activeNavHref, navPathFor, type NavKey, type NavGroupId, type NavModules } from '@/lib/navigation'
 import { peekNavModules, loadNavModules, setCachedNavModules, clearNavModulesCache } from '@/lib/nav-modules-cache'
 import { useTranslation } from '@/lib/i18n/context'
@@ -336,7 +336,7 @@ export default function Navbar() {
                   <div className="text-sm font-medium text-gray-800">{session?.user?.name || t.a11y.account}</div>
                   <div className="text-xs text-gray-500 truncate">{session?.user?.email}</div>
                   <span className={`inline-block mt-1.5 text-xs px-2 py-0.5 rounded-full font-medium ${ROLE_COLORS[userRole]}`}>
-                    {t.roles[userRole] ?? ROLE_LABELS[userRole]}
+                    {t.roles[userRole] ?? userRole}
                   </span>
                 </div>
 

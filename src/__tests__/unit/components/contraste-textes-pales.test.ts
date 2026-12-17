@@ -118,6 +118,29 @@ describe('textes pâles (KO-R6-4)', () => {
     expect(ligne).not.toMatch(/(?<![\w:/-])text-gray-(?:300|400|500)(?![\w/-])/)
   })
 
+  // KO-R7-1 : en-têtes de groupe de la palette ⌘K ouverte (texte sur la ligne suivante, invisible pour lignesPales).
+  it('⌘K ouvert : en-têtes de groupe (bg-gray-50, uppercase) en text-gray-600, ≥ 4,5:1 en clair et en sombre', () => {
+    const entetes = lire('src/components/GlobalSearch.tsx').split('\n').filter(l => l.includes('uppercase') && l.includes('bg-gray-50'))
+    expect(entetes.length).toBe(3)
+    for (const l of entetes) {
+      expect(l).not.toMatch(/(?<![\w:/-])text-gray-(?:300|400|500)(?![\w/-])/)
+      expect(l).toMatch(/(?<![\w:/-])text-gray-600(?![\w/-])/)
+    }
+    expect(contrastRatio(HEX.gray400, HEX.gray50)).toBeLessThan(4.5) // 2,48:1 mesuré par axe
+    expect(contrastRatio(HEX.gray600, HEX.gray50)).toBeGreaterThanOrEqual(4.5)
+    // Sombre : bg-gray-50 → #111827, text-gray-600 → #d1d5db (globals.css).
+    expect(contrastRatio(HEX.darkGray600, '#111827')).toBeGreaterThanOrEqual(4.5)
+  })
+
+  // v2-rejeu-7 §4 : « ▾ » des en-têtes de colonnes (/actions…) en text-gray-300, 1,47:1 sur blanc.
+  it('ColumnMenu : le bouton « ▾ » n’est pas en gris pâle', () => {
+    const ligne = lire('src/components/ColumnMenu.tsx').split('\n').find(l => l.includes("isFiltered ? 'text-ebios-600"))
+    expect(ligne).toBeDefined()
+    expect(ligne).not.toMatch(/(?<![\w:/-])text-gray-(?:300|400)(?![\w/-])/)
+    expect(contrastRatio(HEX.gray600, HEX.white)).toBeGreaterThanOrEqual(4.5)
+    expect(contrastRatio(HEX.darkGray600, HEX.gray800)).toBeGreaterThanOrEqual(4.5)
+  })
+
   // Cliquet : le reste du code ne doit pas ajouter de texte gris clair (dette historique, à réduire).
   it('cliquet global : le nombre de textes pâles ne doit pas augmenter', () => {
     let total = 0

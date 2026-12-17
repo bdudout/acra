@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import Navbar from '@/components/Navbar'
 import AdminNav from '@/components/AdminNav'
 import { useTranslation } from '@/lib/i18n/context'
-import { ROLE_LABELS, ROLES_ATTRIBUABLES } from '@/lib/permissions'
+import { ROLES_ATTRIBUABLES } from '@/lib/permissions'
 import OrgLogo from '@/components/OrgLogo'
 import { Building2, Download, Plus, Save, Trash2, X, Users } from 'lucide-react'
 
@@ -305,7 +305,7 @@ export default function OrganizationsAdminPage() {
                   />
                   <div className="flex gap-2">
                     <select value={mRole} onChange={e => setMRole(e.target.value as typeof mRole)} className="flex-1 rounded-md border border-gray-300 px-2 py-1.5 text-sm">
-                      {ASSIGNABLE_ROLES.map(r => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
+                      {ASSIGNABLE_ROLES.map(r => <option key={r} value={r}>{t.roles[r]}</option>)}
                     </select>
                     <select value={mScope} onChange={e => setMScope(e.target.value as typeof mScope)} className="flex-1 rounded-md border border-gray-300 px-2 py-1.5 text-sm">
                       <option value="NODE">{o.scopeNode}</option>
@@ -323,7 +323,7 @@ export default function OrganizationsAdminPage() {
                       <span className="min-w-0">
                         <span className="block truncate font-medium text-gray-700">{m.user.name || m.user.email}</span>
                         <span className="block truncate text-xs text-gray-400">
-                          {m.user.email} · {ROLE_LABELS[m.role as keyof typeof ROLE_LABELS] ?? m.role} · {m.scope === 'SUBTREE' ? o.scopeSubtree : o.scopeNode}
+                          {m.user.email} · {(t.roles as Record<string, string>)[m.role] ?? m.role} · {m.scope === 'SUBTREE' ? o.scopeSubtree : o.scopeNode}
                         </span>
                       </span>
                       <button onClick={() => removeMember(m.id)} title={o.remove} aria-label={o.remove} className="shrink-0 rounded-sm p-1 text-gray-400 hover:bg-red-50 hover:text-red-600"><X size={15} /></button>

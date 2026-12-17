@@ -16,7 +16,7 @@ import { peutSoumettreDepuis, peutRetirerSoumission } from '@/lib/analyse-statut
 import RetirerSoumission from '@/components/workshops/RetirerSoumission'
 import MarquerTerminee from '@/components/MarquerTerminee'
 import {
-  ROLE_LABELS, ROLE_COLORS, PERMISSION_LABELS, PERMISSION_DESCRIPTIONS,
+  ROLE_COLORS, PERMISSION_LABELS, PERMISSION_DESCRIPTIONS,
   STATUT_APPROBATION_LABELS,
   type UserRole, type AnalysePermission,
 } from '@/lib/permissions'
@@ -358,12 +358,13 @@ export default function AccessPanel({
                   <div className="w-8 h-8 rounded-full bg-gray-200 text-gray-600 flex items-center justify-center text-sm font-bold shrink-0">
                     {(a.user.name ?? a.user.email)[0].toUpperCase()}
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="text-sm font-medium text-gray-800 truncate">{a.user.name || a.user.email}</div>
-                    <div className="text-xs text-gray-500 truncate">{a.user.email}</div>
+                  {/* Sous 640 px, le nom et l'e-mail occupent la ligne à côté de l'avatar ; rôle et permission passent dessous. */}
+                  <div className="flex-1 min-w-[8rem] basis-[calc(100%-2.75rem)] sm:basis-0">
+                    <div className="text-sm font-medium text-gray-800 break-words">{a.user.name || a.user.email}</div>
+                    <div className="text-xs text-gray-600 break-words">{a.user.email}</div>
                   </div>
                   <span className={`text-xs px-2 py-0.5 rounded-full font-medium shrink-0 ${ROLE_COLORS[a.user.role]}`}>
-                    {ROLE_LABELS[a.user.role]}
+                    {t.roles[a.user.role] ?? a.user.role}
                   </span>
                   <span className="text-xs text-gray-500 shrink-0">
                     {permLabel(a.permission)}

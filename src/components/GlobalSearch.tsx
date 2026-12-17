@@ -182,7 +182,7 @@ export default function GlobalSearch() {
               {/* Analyses */}
               {results.analyses.length > 0 && (
                 <div>
-                  <div className="px-3 py-1.5 text-xs font-semibold text-gray-400 uppercase tracking-wide bg-gray-50 border-b border-gray-100 flex items-center gap-1.5">
+                  <div className="px-3 py-1.5 text-xs font-semibold text-gray-600 uppercase tracking-wide bg-gray-50 border-b border-gray-100 flex items-center gap-1.5">
                     <FolderKanban size={13} aria-hidden="true" /> {t.a11y.globalSearchGroupAnalyses}
                   </div>
                   {results.analyses.map(a => {
@@ -214,7 +214,7 @@ export default function GlobalSearch() {
               {/* Risques */}
               {results.risques.length > 0 && (
                 <div>
-                  <div className="px-3 py-1.5 text-xs font-semibold text-gray-400 uppercase tracking-wide bg-gray-50 border-b border-gray-100 border-t border-t-gray-100 flex items-center gap-1.5">
+                  <div className="px-3 py-1.5 text-xs font-semibold text-gray-600 uppercase tracking-wide bg-gray-50 border-b border-gray-100 border-t border-t-gray-100 flex items-center gap-1.5">
                     <AlertTriangle size={13} aria-hidden="true" /> {t.a11y.globalSearchGroupRisks}
                   </div>
                   {results.risques.map(r => {
@@ -245,7 +245,7 @@ export default function GlobalSearch() {
               {/* Actions */}
               {results.actions.length > 0 && (
                 <div>
-                  <div className="px-3 py-1.5 text-xs font-semibold text-gray-400 uppercase tracking-wide bg-gray-50 border-b border-gray-100 border-t border-t-gray-100 flex items-center gap-1.5">
+                  <div className="px-3 py-1.5 text-xs font-semibold text-gray-600 uppercase tracking-wide bg-gray-50 border-b border-gray-100 border-t border-t-gray-100 flex items-center gap-1.5">
                     <Shield size={13} aria-hidden="true" /> {t.a11y.globalSearchGroupActions}
                   </div>
                   {results.actions.map(m => {

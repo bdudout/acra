@@ -7,6 +7,7 @@ vi.mock('next/link', () => ({ default: ({ children, href }: { children: React.Re
 vi.mock('@/lib/i18n/context', () => ({
   useTranslation: () => ({
     t: {
+      roles: { LECTEUR: 'Lecteur', ANALYSTE: 'Analyste Risque', RISK_MANAGER: 'Risk Manager', RSSI: 'RSSI', ADMIN: 'Administrateur', SUPER_ADMIN: 'Super-administrateur', DIRECTION_METIER: 'Direction métier', AUDITEUR: 'Auditeur', CONTROLEUR: 'Contrôleur', METIER: 'Métier', CONFORMITE: 'Conformité', DPO: 'DPO' },
       entites: {
         title: 'Entités', subtitle: 'sub', addTitle: 'Ajouter', nomLabel: 'Nom', nomPh: 'ph',
         parentLabel: 'Parent', addBtn: 'Créer', adding: '…', treeTitle: 'Arbre', rootBadge: 'Org',
