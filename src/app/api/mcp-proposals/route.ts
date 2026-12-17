@@ -1,9 +1,11 @@
 // ─── File de propositions MCP (lecture) ──────────────────────────────────────
 // Liste les propositions de l'organisation active (par défaut EN_ATTENTE non échues ;
 // filtres nature/type/ancre/emetteur/statut), pour la file d'entrée UI. Org-scopé : un utilisateur ne voit que les propositions de son
-// organisation active, ET seulement celles qu'il peut valider (MCP-4) : même règle
+// organisation active, ET seulement celles qu'il peut décider (MCP-4) : même règle
 // que PATCH /api/mcp-proposals/[id] (édition de l'analyse cible, ou rôle de
 // l'organisation selon le type — `peutValiderPropositionOrg`).
+// A6 (recette 2026-12-17) : un valideur (RM / RSSI / ADMIN) qui LIT seulement l'analyse cible voit aussi les propositions
+// qu'il peut REJETER (`decisionPropositionAnalysePermise`), avec `peutAccepter: false` ; aucun droit d'écriture élargi.
 
 import { NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
@@ -11,9 +13,9 @@ import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { getAnalyseScope, roleSurRessource } from '@/lib/org-context.server'
 import { optionsStructure } from '@/lib/org-config.server'
-import { canEditAnalyse, type UserRole } from '@/lib/permissions'
+import { canEditAnalyse, canViewAnalyse, type UserRole } from '@/lib/permissions'
 import type { Prisma } from '@prisma/client'
-import { libererReservationsEchues, peutValiderPropositionOrg, TYPES_ENFANT_ANALYSE } from '@/lib/mcp-proposal-review.server'
+import { decisionPropositionAnalysePermise, libererReservationsEchues, peutValiderPropositionOrg, TYPES_ENFANT_ANALYSE } from '@/lib/mcp-proposal-review.server'
 import { PROPOSAL_TYPES } from '@/lib/mcp/proposals'
 import { NATURES_PROPOSITION, STATUTS_PROPOSITION } from '@/lib/mcp/tampon'
 
@@ -72,6 +74,8 @@ export async function GET(req: Request) {
 
   const visibles: Row[] = []
   const nomById = new Map<string, string>()
+  /** Analyses cibles que le relecteur peut éditer (acceptation permise) ; les autres listées ne sont que rejetables. */
+  const editables = new Set<string>()
   let curseur: string | undefined
   for (let lot = 0; lot < LOTS_MAX && visibles.length < FILE_MAX; lot++) {
     const rows: Row[] = await prisma.mcpProposal.findMany({
@@ -83,13 +87,20 @@ export async function GET(req: Request) {
     const analyses = analyseIds.length
       ? await prisma.analyse.findMany({
           where: { id: { in: analyseIds }, organizationId: orgId, deletedAt: null },
-          select: { id: true, nom: true, userId: true, accesUtilisateurs: { select: { userId: true, permission: true } } },
+          select: { id: true, nom: true, userId: true, statut: true, accesUtilisateurs: { select: { userId: true, permission: true } } },
         })
       : []
-    for (const a of analyses) nomById.set(a.id, a.nom)
-    const editables = new Set(analyses.filter(a => canEditAnalyse({ id: userId, role }, a)).map(a => a.id))
+    // Décidables (même règle que PATCH /api/mcp-proposals/[id]) : rejet permis = édition, ou valideur qui lit l'analyse.
+    const rejetables = new Set<string>()
+    for (const a of analyses) {
+      nomById.set(a.id, a.nom)
+      const editable = canEditAnalyse({ id: userId, role }, a)
+      const lisible = canViewAnalyse({ id: userId, role }, a)
+      if (editable) editables.add(a.id)
+      if (decisionPropositionAnalysePermise('reject', role, { editable, lisible })) rejetables.add(a.id)
+    }
     const validable = (r: Row) => TYPES_ENFANT_ANALYSE.includes(r.type)
-      ? r.targetType === 'ANALYSE' && editables.has(r.targetId)
+      ? r.targetType === 'ANALYSE' && rejetables.has(r.targetId)
       : peutValiderPropositionOrg(r.type, role, userId, opts)
     visibles.push(...rows.filter(validable).slice(0, FILE_MAX - visibles.length))
     if (rows.length < TAILLE_LOT) break
@@ -102,6 +113,8 @@ export async function GET(req: Request) {
     id: r.id, type: r.type, nature: r.nature, statut: r.statut, apiKeyId: r.apiKeyId, targetType: r.targetType, targetId: r.targetId, expiresAt: r.expiresAt,
     ancreNom: r.targetType === 'ANALYSE' ? (nomById.get(r.targetId) ?? null) : r.targetType === 'ORGANISATION' && r.targetId === orgId ? orgNom : null,
     payload: r.payload, createdAt: r.createdAt,
+    // A6 : false = le relecteur peut seulement rejeter (analyse lisible, non éditable).
+    peutAccepter: TYPES_ENFANT_ANALYSE.includes(r.type) ? editables.has(r.targetId) : true,
   }))
   return NextResponse.json({ proposals })
 }

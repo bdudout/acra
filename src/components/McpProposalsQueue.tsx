@@ -35,6 +35,8 @@ interface Proposal {
   id: string; type: string; targetType: string; targetId: string; ancreNom: string | null
   payload: Payload; createdAt: string
   nature?: string; statut?: string; expiresAt?: string | null; apiKeyId?: string | null
+  /** A6 : false = le relecteur lit l'analyse sans l'éditer, il peut seulement rejeter (absent = acceptable). */
+  peutAccepter?: boolean
 }
 interface Filtres { nature: string; type: string; ancre: string; emetteur: string; statut: string }
 const FILTRES_VIDES: Filtres = { nature: '', type: '', ancre: '', emetteur: '', statut: '' }
@@ -109,6 +111,7 @@ export default function McpProposalsQueue() {
         const lignes = lignesDuLot(p.type, p.payload)
         const statut = estExpiree({ statut: p.statut ?? 'EN_ATTENTE', expiresAt: p.expiresAt }, new Date()) ? 'EXPIREE' : (p.statut ?? 'EN_ATTENTE')
         const decidable = statut === 'EN_ATTENTE'
+        const acceptable = p.peutAccepter !== false
         const off = new Set(decochees[p.id] ?? [])
         const cochees = lignes.map(l => l.index).filter(i => !off.has(i))
         const basculer = (i: number) => setDecochees(prev => {
@@ -150,7 +153,7 @@ export default function McpProposalsQueue() {
                     {p.expiresAt && <>{m.echeance} {new Date(p.expiresAt).toLocaleDateString(locale)}</>}
                   </p>
                 )}
-                {lignes.length > 0 && decidable && (
+                {lignes.length > 0 && decidable && acceptable && (
                   <fieldset className="mt-2">
                     <legend className="text-xs text-gray-500 dark:text-gray-400">{m.lignesLot} — {m.lignesSur.replace('{n}', String(cochees.length)).replace('{m}', String(lignes.length))}</legend>
                     <ul className="max-h-48 overflow-y-auto mt-1 space-y-0.5">
@@ -168,11 +171,13 @@ export default function McpProposalsQueue() {
                 {erreurs[p.id] && <p role="alert" className="text-sm text-red-600 dark:text-red-400 mt-2">{erreurs[p.id]}</p>}
               </div>
               {decidable && <div className="flex items-center gap-2 shrink-0">
-                <button onClick={() => decide(p.id, 'accept', lignes.length > 0 && cochees.length < lignes.length ? cochees : undefined)}
-                  disabled={busy === p.id || (lignes.length > 0 && cochees.length === 0)}
-                  className="btn-primary text-xs inline-flex items-center gap-1 disabled:opacity-50">
-                  <Check size={14} aria-hidden="true" /> {lignes.length > 0 ? m.acceptSelection : m.accept}
-                </button>
+                {acceptable ? (
+                  <button onClick={() => decide(p.id, 'accept', lignes.length > 0 && cochees.length < lignes.length ? cochees : undefined)}
+                    disabled={busy === p.id || (lignes.length > 0 && cochees.length === 0)}
+                    className="btn-primary text-xs inline-flex items-center gap-1 disabled:opacity-50">
+                    <Check size={14} aria-hidden="true" /> {lignes.length > 0 ? m.acceptSelection : m.accept}
+                  </button>
+                ) : <span className="text-xs text-gray-500 dark:text-gray-400">{m.acceptRequiresEdit}</span>}
                 <button onClick={() => decide(p.id, 'reject')} disabled={busy === p.id}
                   className="btn-secondary text-xs inline-flex items-center gap-1 disabled:opacity-50">
                   <X size={14} aria-hidden="true" /> {m.reject}

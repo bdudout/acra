@@ -108,3 +108,22 @@ describe('McpProposalsQueue — file d’entrée', () => {
     expect(screen.queryAllByRole('checkbox')).toHaveLength(0)
   })
 })
+
+describe('McpProposalsQueue — valideur lecteur (A6)', () => {
+  const prop = (peutAccepter?: boolean) => ({ id: 'r1', type: 'risk', statut: 'EN_ATTENTE', targetType: 'ANALYSE', targetId: 'a1', ancreNom: 'Ana', createdAt: '2026-10-07T10:00:00Z',
+    payload: { nom: 'Risque proposé', gravite: 3 }, ...(peutAccepter === undefined ? {} : { peutAccepter }) })
+  it('peutAccepter=false : seul « Rejeter », « Accepter » masqué avec le motif', async () => {
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ proposals: [prop(false)] }) })
+    render(<McpProposalsQueue />)
+    expect(await screen.findByRole('button', { name: /Rejeter/ })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Accepter/ })).toBeNull()
+    expect(screen.getByText('Droit d’édition requis')).toBeTruthy()
+  })
+  it('peutAccepter absent ou vrai : « Accepter » et « Rejeter », sans motif', async () => {
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ proposals: [prop()] }) })
+    render(<McpProposalsQueue />)
+    expect(await screen.findByRole('button', { name: /Accepter/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Rejeter/ })).toBeTruthy()
+    expect(screen.queryByText('Droit d’édition requis')).toBeNull()
+  })
+})

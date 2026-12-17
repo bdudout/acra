@@ -23,7 +23,7 @@ import EcosystemRadar from '@/components/EcosystemRadar'
 import { getEffectiveScaleConfig } from '@/lib/configuration-server'
 import { getOrgConfig, optionsStructure } from '@/lib/org-config.server'
 import { analyseGelee } from '@/lib/gel-analyse'
-import { verrouStatut, peutOuvrirNouvelleVersion, peutMarquerTerminee } from '@/lib/analyse-statut-transition'
+import { verrouStatut, peutOuvrirNouvelleVersion, peutMarquerTerminee, termineeBloqueeParGel } from '@/lib/analyse-statut-transition'
 import AccessPanel from '@/components/AccessPanel'
 import PDFExportButton from '@/components/PDFExportButton'
 import PptxExportButton from '@/components/PptxExportButton'
@@ -182,6 +182,8 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
   // A3 (rejeu v2-2) : « Marquer comme terminée » suit PATCH {statut:'TERMINE'} — édition sur le rôle EFFECTIF (withAccess
   // write), analyse non gelée, transition réservée à qui peut approuver.
   const peutTerminer = peutMarquerTerminee(analyse.statut, { editable: canEditAnalyse(userWorkflow, ownership), peutApprouver: canApprove, gelee })
+  // A5 : absence du bouton due au seul gel → note explicative (seulement pour qui le verrait sans le gel).
+  const terminaisonGelee = termineeBloqueeParGel(analyse.statut, { editable: canEditAnalyse(userWorkflow, ownership), peutApprouver: canApprove, gelee })
 
   // Projet 360 de rattachement (s'il reste accessible) : bascule de vue analyse ⇄ projet, et qualification complétée
   // par les réponses équivalentes de la qualification 360 (jamais à la place d'une réponse saisie).
@@ -562,6 +564,7 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
               canApprove={canApprove}
               canAutoValidate={canAutoValidate}
               canTerminate={peutTerminer}
+              terminateFrozen={terminaisonGelee}
               commentaireApprobation={analyse.commentaireApprobation ?? null}
               approuveLe={analyse.approuveLe ? analyse.approuveLe.toISOString() : null}
               approbateurId={analyse.approbateurId ?? null}

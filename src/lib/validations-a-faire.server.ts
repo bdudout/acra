@@ -3,7 +3,8 @@
 // analyse ou un de ses risques — listée seulement si l'utilisateur peut voir l'analyse (canViewAnalyse, rôle effectif
 // dans son organisation) ou en est le demandeur. Partagée par GET /api/validations et GET /api/actions?mine=1.
 // `validationsAFaire` : demandes EN_ATTENTE des organisations données qui reviennent à l'utilisateur (lib/mes-actions,
-// doitTraiterDemande + peutTrancher, rôle effectif dans l'organisation de la demande).
+// doitTraiterDemande + peutTrancher, rôle effectif dans l'organisation de la demande), hors demandes non décidables
+// (`motifNonDecidable` : valideur déjà compté, analyse non validable).
 import type { DemandeValidation } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { roleSurRessource } from '@/lib/org-context.server'
@@ -28,8 +29,11 @@ function analyseVisee(d: DemandeLue, analyseDuRisque: Map<string, string>): stri
   return null
 }
 
-/** Filtre de visibilité des demandes qualité sur une analyse (risques et analyses chargés en une requête chacun). */
-export async function demandesVisibles<D extends DemandeLue>(demandes: D[], userId: string, instanceRole: UserRole, roleDans: (orgId: string) => Promise<UserRole>): Promise<D[]> {
+/**
+ * Filtre de visibilité des demandes qualité sur une analyse (risques et analyses chargés en une requête chacun).
+ * `statutsAnalyse` (facultatif) reçoit le statut des analyses lues (demandes d'autrui), pour ne pas les relire.
+ */
+export async function demandesVisibles<D extends DemandeLue>(demandes: D[], userId: string, instanceRole: UserRole, roleDans: (orgId: string) => Promise<UserRole>, statutsAnalyse?: Map<string, string>): Promise<D[]> {
   const risqueIds = [...new Set(demandes.filter(d => estQualite(d) && cibleTypeDe(d) === 'RISQUE' && d.demandeurId !== userId).map(d => d.cibleId))]
   const analyseDuRisque = new Map(risqueIds.length ? (await prisma.risque.findMany({ where: { id: { in: risqueIds } }, select: { id: true, analyseId: true } })).map(r => [r.id, r.analyseId]) : [])
   const aControler = demandes.filter(d => d.demandeurId !== userId && analyseVisee(d, analyseDuRisque) !== null)
@@ -42,6 +46,7 @@ export async function demandesVisibles<D extends DemandeLue>(demandes: D[], user
   const vues = new Set<string>()
   for (const a of analyses) {
     if (a.deletedAt) continue
+    statutsAnalyse?.set(a.id, a.statut)
     const role = a.organizationId ? await roleDans(a.organizationId) : instanceRole
     if (canViewAnalyse({ id: userId, role }, { userId: a.userId, accesUtilisateurs: a.accesUtilisateurs, statut: a.statut })) vues.add(a.id)
   }
@@ -71,6 +76,8 @@ export async function validationsAFaire(userId: string, instanceRole: UserRole, 
     return roles.get(orgId)!
   }
   const out: ValidationAFaire[] = []
+  // Statut des analyses visées, lu par `demandesVisibles` (KO-O7a) : une analyse non validable rend la demande non décidable.
+  const statutsAnalyse = new Map<string, string>()
   let lues = 0
   let curseur: string | null = null
   while (out.length < VALIDATIONS_A_FAIRE_MAX && lues < VALIDATIONS_LUES_MAX) {
@@ -82,12 +89,15 @@ export async function validationsAFaire(userId: string, instanceRole: UserRole, 
     })
     lues += lot.length
     // Défense en profondeur : rien hors des organisations demandées, même si la requête était élargie.
-    const visibles = await demandesVisibles(lot.filter(d => orgIds.includes(d.organizationId)), userId, instanceRole, roleDans)
+    const visibles = await demandesVisibles(lot.filter(d => orgIds.includes(d.organizationId)), userId, instanceRole, roleDans, statutsAnalyse)
     const dejaComptes = await valideursDejaComptes(visibles)
     for (const d of visibles) {
       if (out.length >= VALIDATIONS_A_FAIRE_MAX) break
-      // Recette 2026-12-16 D-6 : le valideur de l'étape 1 ne peut pas trancher l'étape 2 (le serveur refuserait en 409).
-      if (motifNonDecidable({ userId, dejaComptes: dejaComptes.get(d.id) ?? [] })) continue
+      // Recette 2026-12-16 D-6 : le valideur de l'étape 1 ne peut pas trancher l'étape 2 (le serveur refuserait en 409) ;
+      // KO-O7a : ni une demande quatre yeux sur une analyse non validable (EN_COURS, REJETE, ARCHIVE…), même règle que
+      // GET /api/validations.
+      const statutAnalyse = d.type === 'VALIDATION_4_YEUX' && cibleTypeDe(d) === 'ANALYSE' ? statutsAnalyse.get(d.cibleId) ?? null : null
+      if (motifNonDecidable({ userId, dejaComptes: dejaComptes.get(d.id) ?? [], statutAnalyse })) continue
       const peut = await peutTrancher(d, await roleDans(d.organizationId), userId)
       if (doitTraiterDemande(d, userId, peut)) out.push({ id: d.id, type: d.type, libelle: d.libelle, createdAt: d.createdAt, lien: LIEN_VALIDATIONS })
     }

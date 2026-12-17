@@ -139,7 +139,12 @@ export function syntheseCibleQualite(objets: readonly EtatObjetQualite[]): { qua
   return { quatreYeuxRequis: objets.some(o => o.quatreYeuxRequis), dejaComptes: [...dejaComptes] }
 }
 
-/** Motif pour lequel « Approuver » n'est pas proposé à l'utilisateur (B-K6 / D-6) ; null = il peut trancher. */
-export function motifNonDecidable(p: { userId: string; dejaComptes: readonly string[] }): 'valideur_deja_compte' | null {
+/**
+ * Motif pour lequel « Approuver » n'est pas proposé à l'utilisateur (B-K6 / D-6) ; null = il peut trancher.
+ * `statutAnalyse` (cible ANALYSE seulement) : une analyse non validable (EN_COURS, REJETE, ARCHIVE…) donne
+ * ANALYSE_NON_SOUMISE, comme la décision côté serveur (recette 2026-12-16 KO-O7a).
+ */
+export function motifNonDecidable(p: { userId: string; dejaComptes: readonly string[]; statutAnalyse?: string | null }): 'ANALYSE_NON_SOUMISE' | 'valideur_deja_compte' | null {
+  if (typeof p.statutAnalyse === 'string' && !analyseValidableQualite(p.statutAnalyse)) return 'ANALYSE_NON_SOUMISE'
   return p.dejaComptes.includes(p.userId) ? 'valideur_deja_compte' : null
 }

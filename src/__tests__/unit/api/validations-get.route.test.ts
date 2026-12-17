@@ -18,7 +18,7 @@ const h = vi.hoisted(() => {
     user: { findMany: vi.fn(async () => []) },
     risque: { findMany: vi.fn(async () => [{ id: 'rCache', analyseId: 'aCachee' }]) },
     analyse: { findMany: vi.fn(async () => [
-      { id: 'aVisible', organizationId: 'orgA', userId: 'u1', statut: 'EN_COURS', accesUtilisateurs: [] },
+      { id: 'aVisible', organizationId: 'orgA', userId: 'u1', statut: 'SOUMIS', accesUtilisateurs: [] },
       { id: 'aCachee', organizationId: 'orgA', userId: 'u2', statut: 'EN_COURS', accesUtilisateurs: [] },
     ]) },
   }
@@ -85,5 +85,28 @@ describe('GET /api/validations — recette 2026-12-16 B-K6 / D-6', () => {
     const d6 = (json.demandes as { id: string; peutDecider: boolean; motifNonDecidable: string | null }[]).find(l => l.id === 'd6')
     expect(d6).toMatchObject({ peutDecider: false, motifNonDecidable: 'valideur_deja_compte' })
     expect((json.demandes as { id: string; peutDecider: boolean }[]).find(l => l.id === 'd1')?.peutDecider).toBe(true)
+  })
+})
+
+describe('GET /api/validations — recette 2026-12-16 KO-O7a : analyse non validable', () => {
+  it.each([
+    ['EN_COURS', false, 'ANALYSE_NON_SOUMISE'],
+    ['SOUMIS', true, null],
+    ['APPROUVE', true, null],
+    ['TERMINE', true, null],
+    ['REJETE', false, 'ANALYSE_NON_SOUMISE'],
+    ['ARCHIVE', false, 'ANALYSE_NON_SOUMISE'],
+  ])('analyse %s : peutDecider=%s, motif %s', async (statut, peut, motif) => {
+    h.etatsCiblesQualite.mockImplementation(async (_t: string, ids: string[]) => new Map(ids.map(id => [id, { quatreYeuxRequis: false, dejaComptes: [] }])))
+    h.prisma.analyse.findMany.mockImplementation(async () => [
+      { id: 'aVisible', organizationId: 'orgA', userId: 'u1', statut, accesUtilisateurs: [] },
+      { id: 'aCachee', organizationId: 'orgA', userId: 'u2', statut: 'EN_COURS', accesUtilisateurs: [] },
+    ])
+    const json = await (await GET()).json()
+    const lignes = json.demandes as { id: string; peutDecider: boolean; motifNonDecidable: string | null }[]
+    expect(lignes.find(l => l.id === 'd1')).toMatchObject({ peutDecider: peut, motifNonDecidable: motif })
+    // Une demande hors analyse (incident) n'est pas touchée.
+    expect(lignes.find(l => l.id === 'd6')).toMatchObject({ peutDecider: true, motifNonDecidable: null })
+    expect(json.enAttente).toBe(lignes.filter(l => l.peutDecider).length)
   })
 })

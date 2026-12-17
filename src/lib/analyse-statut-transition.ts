@@ -159,3 +159,11 @@ export function peutMarquerTerminee(statut: string, ctx: { editable: boolean; pe
   if (statut !== 'APPROUVE' || !ctx.editable || ctx.gelee) return false
   return transitionStatutPatch(statut, 'TERMINE', { peutApprouver: ctx.peutApprouver, approuvee: true }).ok
 }
+
+/**
+ * A5 (recette 2026-12-17) : le bouton « Marquer comme terminée » est-il absent du seul fait du gel (risques résiduels
+ * acceptés) ? Vrai seulement pour qui le verrait sans le gel : l'interface affiche alors une note explicative à sa place.
+ */
+export function termineeBloqueeParGel(statut: string, ctx: { editable: boolean; peutApprouver: boolean; gelee: boolean }): boolean {
+  return ctx.gelee && peutMarquerTerminee(statut, { ...ctx, gelee: false })
+}

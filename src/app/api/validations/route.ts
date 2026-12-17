@@ -46,7 +46,9 @@ export const GET = withAccess({ org: 'none' }, async (req, { user }) => {
     return roles.get(orgId)!
   }
   // Visibilité qualité (analyse visible), puis droits : émise, tranchée ou tranchable par l'utilisateur.
-  const lisibles = await demandesVisibles(demandes, user.id, user.role, roleDans)
+  // Statut des analyses lues au passage (recette 2026-12-16 KO-O7a), sans seconde requête.
+  const statutsAnalyse = new Map<string, string>()
+  const lisibles = await demandesVisibles(demandes, user.id, user.role, roleDans, statutsAnalyse)
   const habilites = await peutTrancherLot(lisibles, roleDans, user.id)
   const evaluees = lisibles.map((d, i) => ({ d, habilite: habilites[i] }))
   const visibles = evaluees.filter(x => demandeVisible(x.d, user.id, x.habilite)).slice(0, 100)
@@ -82,9 +84,10 @@ export const GET = withAccess({ org: 'none' }, async (req, { user }) => {
   const lignes = visibles.map(({ d, habilite }) => {
     const estDemandeur = d.demandeurId === user.id
     const golden = detailGolden(d.type, d.payload)
-    // Valideur déjà compté (étape 1) : « Approuver » n'est pas proposé, motif lisible (le serveur refuserait en 409).
+    // Valideur déjà compté (étape 1) ou analyse non validable : « Approuver » n'est pas proposé, motif lisible (le serveur
+    // refuserait en 409).
     const motif = d.type === 'VALIDATION_4_YEUX' && d.statut === 'EN_ATTENTE' && !estDemandeur && habilite
-      ? motifNonDecidable({ userId: user.id, dejaComptes: etatDe(d, golden)?.dejaComptes ?? [] }) : null
+      ? motifNonDecidable({ userId: user.id, dejaComptes: etatDe(d, golden)?.dejaComptes ?? [], statutAnalyse: golden.cibleType === 'ANALYSE' ? statutsAnalyse.get(d.cibleId) ?? null : null }) : null
     const peutDecider = d.statut === 'EN_ATTENTE' && !estDemandeur && habilite && !motif
     return {
       id: d.id, type: d.type, libelle: d.libelle, statut: d.statut, createdAt: d.createdAt, decideLe: d.decideLe, motifDecision: d.motifDecision,

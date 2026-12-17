@@ -119,6 +119,21 @@ describe('motifNonDecidable (B-K6 / D-6)', () => {
     expect(motifNonDecidable({ userId: 'rm', dejaComptes: ['rm'] })).toBe('valideur_deja_compte')
     expect(motifNonDecidable({ userId: 'rssi', dejaComptes: ['rm'] })).toBeNull()
   })
+  // Recette 2026-12-16 KO-O7a : une demande sur une analyse non validable (le serveur répondrait 409) n'est pas décidable.
+  it.each([
+    ['EN_COURS', 'ANALYSE_NON_SOUMISE'],
+    ['SOUMIS', null],
+    ['APPROUVE', null],
+    ['TERMINE', null],
+    ['REJETE', 'ANALYSE_NON_SOUMISE'],
+    ['ARCHIVE', 'ANALYSE_NON_SOUMISE'],
+  ])('analyse %s : motif %s', (statut, attendu) => {
+    expect(motifNonDecidable({ userId: 'rm', dejaComptes: [], statutAnalyse: statut })).toBe(attendu)
+  })
+  it('sans analyse (autre cible) : statut ignoré ; le statut non validable prime sur le valideur déjà compté', () => {
+    expect(motifNonDecidable({ userId: 'rm', dejaComptes: [], statutAnalyse: null })).toBeNull()
+    expect(motifNonDecidable({ userId: 'rm', dejaComptes: ['rm'], statutAnalyse: 'REJETE' })).toBe('ANALYSE_NON_SOUMISE')
+  })
 })
 
 describe('valideurEligibleExiste : nombre de valideurs requis (B-K8)', () => {

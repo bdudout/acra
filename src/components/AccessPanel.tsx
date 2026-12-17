@@ -44,6 +44,8 @@ interface Props {
   canAutoValidate?: boolean // org mono-utilisateur : valider directement (sans SOUMIS)
   /** « Marquer comme terminée » (A3) : calculé par la page avec `peutMarquerTerminee` (même règle que le PATCH). */
   canTerminate?: boolean
+  /** A5 : bouton absent du seul fait du gel (`termineeBloqueeParGel`) → note explicative à sa place. */
+  terminateFrozen?: boolean
   commentaireApprobation?: string | null
   approuveLe?: string | null
   approbateurId?: string | null
@@ -55,7 +57,7 @@ interface Props {
 export default function AccessPanel({
   analyseId, statut: statutInit, ownerId, ownerName, ownerEmail,
   currentUserId, currentUserRole,
-  canManage, canSubmit, canEdit, canApprove, canAutoValidate = false, canTerminate = false,
+  canManage, canSubmit, canEdit, canApprove, canAutoValidate = false, canTerminate = false, terminateFrozen = false,
   commentaireApprobation: commentaireInit, approuveLe, approbateurId, approbations: approbationsInit,
   onStatutChange,
 }: Props) {
@@ -315,6 +317,9 @@ export default function AccessPanel({
               <div className="mt-3">
                 <MarquerTerminee analyseId={analyseId} onTermine={() => { setStatut('TERMINE'); onStatutChange?.('TERMINE'); router.refresh() }} />
               </div>
+            )}
+            {!canTerminate && terminateFrozen && (
+              <p className="mt-3 text-xs text-gray-600">{t.access.terminateFrozen}</p>
             )}
           </div>
         )}

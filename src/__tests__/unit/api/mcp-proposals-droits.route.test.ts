@@ -94,3 +94,42 @@ describe('GET /api/mcp-proposals — file jamais vidée par le filtre de droits'
     expect(proposalUpdateMany.mock.calls[0][0]).toMatchObject({ where: { organizationId: 'orgA', statut: 'EN_COURS' }, data: { statut: 'EN_ATTENTE' } })
   })
 })
+
+describe('GET /api/mcp-proposals — valideur lecteur (A6) : propositions qu’il peut seulement REJETER', () => {
+  type P = { id: string; peutAccepter: boolean }
+  const liste = async () => ((await (await GET(new Request('http://x/api/mcp-proposals'))).json()) as { proposals: P[] }).proposals
+  beforeEach(() => {
+    proposalFindMany.mockResolvedValue([
+      row('r-soumise', 'risk', 'ANALYSE', 'an-soumise'),
+      row('r-encours', 'measure', 'ANALYSE', 'an-encours'),
+      row('r-own', 'risk', 'ANALYSE', 'an-own'),
+    ])
+    analyseFindMany.mockResolvedValue([
+      { id: 'an-soumise', nom: 'Soumise', organizationId: 'orgA', userId: 'u2', statut: 'SOUMIS', accesUtilisateurs: [] },
+      { id: 'an-encours', nom: 'Brouillon', organizationId: 'orgA', userId: 'u2', statut: 'EN_COURS', accesUtilisateurs: [] },
+      { id: 'an-own', nom: 'Partagée en édition', organizationId: 'orgA', userId: 'u2', statut: 'EN_COURS', accesUtilisateurs: [{ userId: 'u1', permission: 'EDITION' }] },
+    ])
+  })
+  for (const r of ['RISK_MANAGER', 'RSSI']) {
+    it(`${r} : analyse publiée lisible → listée avec peutAccepter=false ; brouillon d’autrui masqué ; celle partagée en édition acceptable`, async () => {
+      role.value = r
+      const ps = await liste()
+      expect(ps.map(p => p.id).sort()).toEqual(['r-own', 'r-soumise'])
+      expect(ps.find(p => p.id === 'r-soumise')?.peutAccepter).toBe(false)
+      expect(ps.find(p => p.id === 'r-own')?.peutAccepter).toBe(true)
+    })
+  }
+  it('AUDITEUR (lecteur non valideur) : rien de ce qu’il ne peut pas éditer', async () => {
+    role.value = 'AUDITEUR'
+    expect((await liste()).map(p => p.id)).toEqual(['r-own'])
+  })
+  it('ADMIN : peutAccepter=true (édition)', async () => {
+    role.value = 'ADMIN'
+    expect((await liste()).every(p => p.peutAccepter)).toBe(true)
+  })
+  it('lecture de l’analyse bornée à l’organisation active, statut chargé', async () => {
+    role.value = 'RISK_MANAGER'
+    await liste()
+    expect(analyseFindMany.mock.calls[0][0]).toMatchObject({ where: { organizationId: 'orgA', deletedAt: null }, select: { statut: true } })
+  })
+})

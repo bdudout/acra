@@ -256,3 +256,21 @@ describe('peutMarquerTerminee (A3)', () => {
     expect(transitionStatutPatch('APPROUVE', 'TERMINE', { peutApprouver: false, approuvee: true }).ok).toBe(false)
   })
 })
+
+import { termineeBloqueeParGel } from '@/lib/analyse-statut-transition'
+describe('termineeBloqueeParGel (A5)', () => {
+  const ok = { editable: true, peutApprouver: true, gelee: true }
+  it('qui verrait le bouton sans le gel : note affichée', () => {
+    expect(termineeBloqueeParGel('APPROUVE', ok)).toBe(true)
+  })
+  it('analyse non gelée : pas de note (le bouton est là)', () => {
+    expect(termineeBloqueeParGel('APPROUVE', { ...ok, gelee: false })).toBe(false)
+  })
+  it('gelée mais sans droit (non approbateur ou sans édition) : pas de note', () => {
+    expect(termineeBloqueeParGel('APPROUVE', { ...ok, peutApprouver: false })).toBe(false)
+    expect(termineeBloqueeParGel('APPROUVE', { ...ok, editable: false })).toBe(false)
+  })
+  it('autres statuts : pas de note', () => {
+    for (const s of ['EN_COURS', 'SOUMIS', 'REJETE', 'TERMINE', 'ARCHIVE']) expect(termineeBloqueeParGel(s, ok)).toBe(false)
+  })
+})
