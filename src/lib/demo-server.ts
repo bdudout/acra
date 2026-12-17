@@ -7,8 +7,8 @@
  */
 import { prisma } from '@/lib/prisma'
 import { rootPath } from '@/lib/org-context'
-import { DEMO_DEFAULTS, isDemoMode, isOrgExpired, decideInstanceMode, resolveDemoConfig, needsPurgeWarning, daysUntilPurge, type DemoConfig, type InstanceMode } from '@/lib/demo'
-import { auditLog } from '@/lib/logger'
+import { DEMO_DEFAULTS, isDemoMode, selectPurgeUnits, decideInstanceMode, resolveDemoConfig, needsPurgeWarning, daysUntilPurge, type DemoConfig, type InstanceMode } from '@/lib/demo'
+import { auditLog, logger } from '@/lib/logger'
 import { sendEmail } from '@/lib/email'
 import { emailLayout } from '@/lib/email-html'
 import { resolveScaleConfig } from '@/lib/risk-scale'
@@ -277,39 +277,80 @@ export async function warnExpiringDemoOrgs(now: Date = new Date()): Promise<{ wa
   return { warned: orgIds.length, orgIds }
 }
 
+/** Résultat d'une purge : organisations supprimées, et racines de sous-arbre en échec. */
+export interface DemoPurgeResult {
+  purged: number
+  orgIds: string[]
+  failed: string[]
+}
+
 /**
- * Purge les organisations démo expirées (inactivité ou cap dur — cf. isOrgExpired).
- * Ordre : analyses (cascade leurs enfants) → organisation (cascade memberships/
- * config/conformités) → comptes de démo devenus orphelins. Ne touche jamais `global`.
+ * Supprime un sous-arbre d'organisations démo (`orgIds`, les plus profondes d'abord) en une
+ * transaction. Les clés étrangères non en cascade sont traitées explicitement, dans l'ordre
+ * (cf. DEMO_PURGE_FK_GEREES, vérifiée contre le schéma par un test de garde). Rien n'est
+ * supprimé pour une AUTRE organisation : si l'une utilise un service d'un tiers du sous-arbre,
+ * la clé TierServiceUsage → TierService bloque et toute la transaction est annulée.
  */
-export async function purgeExpiredDemoOrgs(now: Date = new Date()): Promise<{ purged: number; orgIds: string[] }> {
+async function purgeOrgSubtree(orgIds: string[]): Promise<void> {
+  const dans = { in: orgIds }
+  await prisma.$transaction([
+    // Analyse.organizationId sans cascade (leurs enfants cascadent).
+    prisma.analyse.deleteMany({ where: { organizationId: dans } }),
+    // Tiers, services TIC, registre d'informations (FK Restrict, PR #291).
+    prisma.tierServiceUsage.deleteMany({ where: { organizationId: dans } }),
+    prisma.tierContractBeneficiary.deleteMany({ where: { organizationId: dans } }),
+    // Contrats TIC du sous-arbre : cascade vers leurs offres (TierContractService) et bénéficiaires.
+    prisma.arrangementTic.deleteMany({ where: { organizationId: dans } }),
+    prisma.tierService.deleteMany({ where: { tier: { rootOrganizationId: dans } } }),
+    prisma.tier.deleteMany({ where: { rootOrganizationId: dans } }),
+    // Arbre (parentId en SetNull) : une à une, les plus profondes d'abord.
+    ...orgIds.map(id => prisma.organization.delete({ where: { id } })),
+  ])
+}
+
+/**
+ * Purge les organisations démo expirées (inactivité ou cap dur — cf. selectPurgeUnits) :
+ * chaque sous-arbre expiré est supprimé d'un bloc (purgeOrgSubtree), puis les comptes de
+ * démo devenus orphelins. Une organisation en échec est journalisée et renvoyée dans
+ * `failed` sans empêcher les suivantes ; ses comptes sont conservés. Ne touche jamais `global`.
+ */
+export async function purgeExpiredDemoOrgs(now: Date = new Date()): Promise<DemoPurgeResult> {
   // Garde-fou DUR (défense en profondeur) : ne JAMAIS purger si l'instance n'est pas
   // une démo prouvée (env + marqueur figé). Protège même un appelant qui oublierait
   // de vérifier en amont — une instance de prod flippée en démo ne détruit rien.
-  if (!(await isDemoInstance())) return { purged: 0, orgIds: [] }
+  if (!(await isDemoInstance())) return { purged: 0, orgIds: [], failed: [] }
 
   const cfg = await getDemoConfig()
   const orgs = await prisma.organization.findMany({
-    where: { actif: true, id: { not: 'global' } },
-    select: { id: true, createdAt: true, lastActivityAt: true },
+    // Toutes les organisations (désactivées comprises) pour suivre l'arbre complet ;
+    // seules les actives peuvent être racines de purge (selectPurgeUnits).
+    where: { id: { not: 'global' } },
+    select: { id: true, parentId: true, actif: true, createdAt: true, lastActivityAt: true },
   })
-  const expired = orgs.filter(o => isOrgExpired(o, cfg, now))
   const orgIds: string[] = []
-  for (const org of expired) {
-    const members = await prisma.orgMembership.findMany({ where: { organizationId: org.id }, select: { userId: true } })
-    const memberIds = members.map(m => m.userId)
-    await prisma.$transaction([
-      // Analyse.organizationId est optionnel SANS cascade → suppression explicite
-      // (leurs enfants cadrage/sources/scénarios/risques/mesures/révisions cascadent).
-      prisma.analyse.deleteMany({ where: { organizationId: org.id } }),
-      prisma.organization.delete({ where: { id: org.id } }),
-    ])
+  const failed: string[] = []
+  for (const unit of selectPurgeUnits(orgs, cfg, now)) {
+    const members = await prisma.orgMembership.findMany({ where: { organizationId: { in: unit.orgIds } }, select: { userId: true } })
+    const memberIds = Array.from(new Set(members.map(m => m.userId)))
+    try {
+      await purgeOrgSubtree(unit.orgIds)
+    } catch (e) {
+      // Identifiant d'organisation et code d'erreur seulement : aucune donnée personnelle.
+      const code = (e as { code?: unknown })?.code
+      logger.error('Purge démo : échec de suppression d\'une organisation', {
+        organizationId: unit.rootId, orgCount: unit.orgIds.length,
+        code: typeof code === 'string' ? code : undefined,
+        error: e instanceof Error ? e.name : 'Error',
+      })
+      failed.push(unit.rootId)
+      continue
+    }
     // Comptes de démo jetables : supprimer ceux qui n'ont plus aucune organisation.
     for (const uid of memberIds) {
       const remaining = await prisma.orgMembership.count({ where: { userId: uid } })
       if (remaining === 0) await prisma.user.delete({ where: { id: uid } }).catch(() => {})
     }
-    orgIds.push(org.id)
+    orgIds.push(...unit.orgIds)
   }
-  return { purged: orgIds.length, orgIds }
+  return { purged: orgIds.length, orgIds, failed }
 }

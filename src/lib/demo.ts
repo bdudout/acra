@@ -173,6 +173,85 @@ export function needsPurgeWarning(
   return !org.warnedAt && shouldWarn(org, cfg, now)
 }
 
+// ─── Purge des organisations démo : sous-arbres et clés étrangères ────────────
+
+/**
+ * Clés étrangères NON en cascade que `purgeExpiredDemoOrgs` traite explicitement
+ * (« Modèle.champ » → traitement). Un test de garde (demo-purge.test.ts) lit le schéma
+ * Prisma : toute clé vers Organization qui n'est pas en cascade, et toute clé bloquante
+ * (Restrict) quelle que soit sa cible, doit figurer ici — un nouveau modèle oublié fait
+ * donc échouer la CI au lieu de faire planter la purge en production.
+ */
+export const DEMO_PURGE_FK_GEREES: Readonly<Record<string, string>> = {
+  'Organization.parent': 'sous-arbre purgé d\'un bloc, sous-organisations les plus profondes d\'abord',
+  'Analyse.organization': 'analyses supprimées explicitement (leurs enfants cascadent)',
+  'Analyse.user': 'compte supprimé seulement s\'il est orphelin ; conservé s\'il est auteur ailleurs',
+  'TierServiceUsage.organization': 'usages de services des organisations purgées supprimés',
+  'TierServiceUsage.tierService': 'usages supprimés avant les services ; un usage d\'une autre organisation fait échouer la purge de l\'org (rien de détruit)',
+  'TierContractBeneficiary.organization': 'bénéficiaires de contrats TIC des organisations purgées supprimés',
+  'TierContractService.tierService': 'contrats TIC des organisations purgées supprimés (cascade vers leurs offres) avant les services',
+  'TierService.tier': 'services des tiers racines supprimés avant les tiers',
+  'Tier.rootOrganization': 'tiers dont l\'organisation purgée est la racine supprimés',
+  'Entite.organisationLiee': 'SetNull : l\'entité appartient à une autre organisation, seul le lien est effacé',
+}
+
+/** Organisation candidate à la purge (arbre suivi par `parentId`). */
+export interface PurgeCandidate {
+  id: string
+  parentId: string | null
+  createdAt: Date
+  lastActivityAt?: Date | null
+  /** Organisation désactivée : jamais racine de purge, mais supprimée avec son parent. */
+  actif?: boolean
+}
+
+/** Unité de purge : une organisation et tous ses descendants, les plus profonds d'abord. */
+export interface PurgeUnit {
+  rootId: string
+  orgIds: string[]
+}
+
+/**
+ * Choisit les sous-arbres à purger. Une organisation n'est purgée qu'AVEC ses descendants
+ * (la clé parent → enfant n'étant pas en cascade, supprimer le parent seul laisserait des
+ * enfants détachés au chemin périmé). Son expiration se calcule sur sa propre date de
+ * création (plafond dur) et la DERNIÈRE activité du sous-arbre : une sous-organisation
+ * encore utilisée retient sa racine. Un sous-arbre inclus dans un autre déjà retenu n'est
+ * pas répété. L'arbre est suivi par `parentId` (le `path` peut être transitoirement « / »).
+ * Une organisation désactivée n'est jamais racine (elle part avec son parent).
+ * Ne retient jamais « global ». Pur → testé.
+ */
+export function selectPurgeUnits(orgs: PurgeCandidate[], cfg: DemoConfig = DEMO_DEFAULTS, now: Date = new Date()): PurgeUnit[] {
+  const pool = orgs.filter(o => o.id !== 'global')
+  const enfants = new Map<string, PurgeCandidate[]>()
+  for (const o of pool) if (o.parentId) enfants.set(o.parentId, [...(enfants.get(o.parentId) ?? []), o])
+  /** Descendants en largeur (garde anti-cycle), donc triés du moins au plus profond. */
+  const descendants = (o: PurgeCandidate): PurgeCandidate[] => {
+    const vus = new Set([o.id]); const res: PurgeCandidate[] = []; let niveau = [o]
+    while (niveau.length) {
+      niveau = niveau.flatMap(n => enfants.get(n.id) ?? []).filter(d => !vus.has(d.id) && vus.add(d.id))
+      res.push(...niveau)
+    }
+    return res
+  }
+  const expirees = new Set(pool.filter(o => o.actif !== false).filter(o => {
+    const activites = [o, ...descendants(o)].map(d => (d.lastActivityAt ?? d.createdAt).getTime())
+    return isOrgExpired({ createdAt: o.createdAt, lastActivityAt: new Date(Math.max(...activites)) }, cfg, now)
+  }).map(o => o.id))
+  const parDId = new Map(pool.map(o => [o.id, o]))
+  const ancetreExpire = (o: PurgeCandidate) => {
+    const vus = new Set<string>()
+    for (let p = o.parentId; p && !vus.has(p); p = parDId.get(p)?.parentId ?? null) {
+      vus.add(p)
+      if (expirees.has(p)) return true
+    }
+    return false
+  }
+  return pool
+    .filter(o => expirees.has(o.id) && !ancetreExpire(o))
+    .map(o => ({ rootId: o.id, orgIds: [...descendants(o).reverse().map(d => d.id), o.id] }))
+}
+
 // ─── Inscription publique en self-service (configurable, #Valider) ───────────
 // Décide du sort d'une inscription selon : est-ce le TOUT PREMIER compte,
 // l'inscription publique est-elle ouverte. Dans tous les modes, l'admin initial
