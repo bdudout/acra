@@ -357,7 +357,7 @@ export default function RegistreRisques({ canEdit, canCreateProcesses = false, s
                   </td>
                   {canEdit && <td className="px-4 py-3 whitespace-nowrap text-right">
                     <button onClick={() => startEdit(x)} className="text-xs text-ebios-600 hover:underline mr-2">{r.edit}</button>
-                    <button onClick={() => remove(x.id)} className="text-xs text-red-500 hover:underline">{r.delete}</button>
+                    <button onClick={() => remove(x.id)} className="text-xs text-red-700 hover:underline">{r.delete}</button>
                   </td>}
                 </tr>
                 {expandedId === x.id && (

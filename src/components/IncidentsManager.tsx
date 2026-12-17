@@ -605,7 +605,7 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
                     {i.typeEvenement && <span className="ml-1.5 inline-block rounded-full bg-gray-100 dark:bg-gray-700 px-1.5 py-px text-[10px] font-medium text-gray-600 dark:text-gray-300 align-middle">{cfg?.typesEvenement.find(x => x.code === i.typeEvenement)?.label ?? (n.typesEvenement as Record<string, string>)[i.typeEvenement] ?? i.typeEvenement}</span>}
                     {i.quasiIncident && <span className="ml-1.5 inline-block rounded-full bg-sky-100 dark:bg-sky-500/15 px-1.5 py-px text-[10px] font-medium text-sky-800 dark:text-sky-300 align-middle">{n.quasiIncident.split(' (')[0]}</span>}
                     {i.l1?.seuils.grandePerte && <span className="ml-1.5 inline-block rounded-full bg-red-100 dark:bg-red-500/20 px-1.5 py-px text-[10px] font-medium text-red-700 dark:text-red-300 align-middle">{n.grandePerte}</span>}
-                    <span className="block text-xs text-gray-400">
+                    <span className="block text-xs text-gray-600">
                       {i.dateSurvenance ? new Date(i.dateSurvenance).toLocaleDateString(locale) : '—'}
                       {i.delaiDetection != null && ` · ${n.detectedIn.replace('{n}', String(i.delaiDetection))}`}
                       {i.entite && ` · ${i.entite}`}

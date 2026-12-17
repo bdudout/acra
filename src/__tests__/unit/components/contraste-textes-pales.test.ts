@@ -187,5 +187,5 @@ describe('textes pâles (KO-R6-4)', () => {
   })
 })
 
-// Relevé du 17/12/2026 après v2-rejeu-8 (/actions, /configuration/entites, /admin/security) ; à abaisser quand on en corrige d’autres.
-const CLIQUET = 311
+// Relevé du 17/12/2026 après v2-rejeu-9 (radar d’écosystème : légende, aide au zoom, notes) ; à abaisser quand on en corrige d’autres.
+const CLIQUET = 307

@@ -27,6 +27,13 @@ describe('écrans principaux : aucun libellé français en dur', () => {
     expect(lire('src/components/ConformiteTrackingCard.tsx')).not.toContain('title="Analyse socle"')
   })
 
+  // v2-rejeu-9 (KO-R9-1) : infobulle de ligne du graphique d'analyses.
+  it('graphique d’analyses : infobulle « Ouvrir l’analyse : {nom} » traduite', () => {
+    expect(lire('src/components/AnalysesChart.tsx')).not.toContain("Ouvrir l'analyse")
+    for (const l of [fr, ...autres]) expect(l.dashboard.chart.openAnalysis).toContain('{nom}')
+    for (const l of autres) expect(l.dashboard.chart.openAnalysis).not.toBe(fr.dashboard.chart.openAnalysis)
+  })
+
   it('nouvelle analyse et page d’analyse : héritage du socle traduit', () => {
     const nouvelle = lire('src/app/analyses/new/page.tsx')
     for (const s of ["Hériter d'une analyse socle", 'Aucun socle', 'seront copiés', '(optionnel)']) expect(nouvelle).not.toContain(s)

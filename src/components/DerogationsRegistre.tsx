@@ -21,7 +21,7 @@ import Pagination from '@/components/Pagination'
 import { useListePaginee } from '@/lib/use-liste-paginee'
 import type { MetaPagination } from '@/lib/pagination'
 import {
-  FILTRE_REGISTRE_DEFAUT, ajusterCompteurs, etatLigne, lireFiltreRegistre,
+  FILTRE_REGISTRE_DEFAUT, ajusterCompteurs, etatLigne, filtreApresCreation, lireFiltreRegistre,
   type CompteursRegistre, type FiltreRegistre, type RegistreRow,
 } from '@/lib/derogations-registre'
 import {
@@ -169,6 +169,9 @@ export default function DerogationsRegistre({ locale, canCreate = false, dureeDe
     setBusy(false)
     if (!res.ok) { setError((d.errors as Record<string, string>)[data.error] ?? apiErrorMessage(data.error, t, 'Erreur')); return }
     setCreating(false); setForm({ referentiel: '', ref: '', intitule: '', motif: '', mesures: '', dureeJours: '' })
+    // La demande envoyée doit être visible : bascule sur l'onglet qui la contient (« En revue »), KO-R9-7.
+    const cible = filtreApresCreation(filtre, { statut: typeof data.statut === 'string' ? data.statut : '', dateFin: data.dateFin ?? null })
+    if (cible !== filtre) { setOpenId(null); setDetail(null); liste.definir({ filtre: cible }) }
     liste.recharger()
     router.refresh()
   }

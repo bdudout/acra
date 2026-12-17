@@ -186,8 +186,8 @@ export default async function DashboardPage() {
         {/* Welcome */}
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="text-2xl font-bold text-gray-900">
-              {t.dashboard.greeting}, {session.user.name?.split(' ')[0] || 'Analyste'} <Hand size={20} className="inline align-[-0.2em] text-amber-500" aria-hidden="true" />
+            <h1 className="text-2xl font-bold text-gray-900 wrap-anywhere">
+              {t.dashboard.greeting}, {session.user.name?.split(' ')[0] || t.roles.ANALYSTE} <Hand size={20} className="inline align-[-0.2em] text-amber-500" aria-hidden="true" />
             </h1>
             <div className="flex flex-wrap items-center gap-2 mt-1">
               <p className="text-gray-500">{t.dashboard.subtitle}</p>
@@ -391,11 +391,11 @@ export default async function DashboardPage() {
                         className="flex items-center gap-3 p-3 bg-red-50 border border-red-200 rounded-lg hover:bg-red-100 transition-colors">
                         <div className="flex-1">
                           <span className="text-sm font-medium text-red-900">{a.nom}</span>
-                          <div className="text-xs text-red-600 mt-0.5">
+                          <div className="text-xs text-red-700 mt-0.5">
                             {critiques.length} {critiques.length === 1 ? t.dashboard.criticalScoreSg : t.dashboard.criticalScore}
                           </div>
                         </div>
-                        <span className="text-xs text-red-500">{t.dashboard.treat}</span>
+                        <span className="text-xs text-red-700">{t.dashboard.treat}</span>
                       </Link>
                     )
                   })}

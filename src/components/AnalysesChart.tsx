@@ -85,7 +85,7 @@ export default function AnalysesChart({ analyses }: Props) {
                   key={a.id}
                   className="hover:bg-gray-50 cursor-pointer transition-colors"
                   onClick={() => router.push(`/analyses/${a.id}`)}
-                  title={`Ouvrir l'analyse : ${a.nom}`}
+                  title={c.openAnalysis.replace('{nom}', a.nom)}
                 >
                   <td className="py-3 pr-4">
                     <div className="flex items-center gap-1.5">

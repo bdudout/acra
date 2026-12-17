@@ -853,6 +853,7 @@ export const fr = {
       colRisks:       'Risques',
       colCritical:    'Critiques',
       colProfile:     'Profil risques',
+      openAnalysis:   "Ouvrir l'analyse : {nom}",
       statusDone:     'Terminée',
       statusAtelier:  'Atelier',
       noRisk:         'Aucun risque',

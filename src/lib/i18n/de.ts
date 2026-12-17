@@ -843,6 +843,7 @@ export const de: Translations = {
       colRisks:       'Risiken',
       colCritical:    'Kritisch',
       colProfile:     'Risikoprofil',
+      openAnalysis:   'Analyse öffnen: {nom}',
       statusDone:     'Abgeschlossen',
       statusAtelier:  'Workshop',
       noRisk:         'Kein Risiko',
