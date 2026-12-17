@@ -946,7 +946,7 @@ export default function ConfigurationPage() {
                 <div className={`text-2xl font-bold mb-1 ${config.nbNiveaux === n ? 'text-ebios-700' : 'text-gray-700'}`}>
                   {n === 4 ? t.config.level4label : t.config.level5label}
                 </div>
-                <div className="text-xs text-gray-500">
+                <div className="text-xs text-gray-600">
                   {n === 4 ? t.config.level4desc : t.config.level5desc}
                 </div>
                 {config.nbNiveaux === n && (
@@ -955,7 +955,7 @@ export default function ConfigurationPage() {
               </button>
             ))}
           </div>
-          <p className="text-xs text-orange-600 mt-3">{t.config.levelWarning}</p>
+          <p className="text-xs text-orange-700 mt-3">{t.config.levelWarning}</p>
         </div>
 
         {/* Onglets */}
@@ -1228,7 +1228,7 @@ export default function ConfigurationPage() {
                 <table className="text-xs border-collapse">
                   <thead>
                     <tr>
-                      <th className="p-2 text-gray-400 text-left">{t.config.vraiGravLabel}</th>
+                      <th className="p-2 text-gray-500 text-left">{t.config.vraiGravLabel}</th>
                       {[...config.echelleGravite].sort((a, b) => a.niveau - b.niveau).map(g => (
                         <th key={g.niveau} className="p-2 text-center text-gray-600 font-medium">{g.label}</th>
                       ))}
@@ -1261,7 +1261,7 @@ export default function ConfigurationPage() {
                     ))}
                   </tbody>
                 </table>
-                <p className="text-xs text-gray-400 mt-3">{t.config.qualitativeGridHint}</p>
+                <p className="text-xs text-gray-500 mt-3">{t.config.qualitativeGridHint}</p>
               </div>
             )}
 
@@ -1287,7 +1287,7 @@ export default function ConfigurationPage() {
                         <input type="number" min={1} max={600} defaultValue={actionDelais[k]}
                           onBlur={e => saveActionDelai(k, Math.max(1, Math.min(600, Number(e.target.value) || actionDelais[k])))}
                           className="px-2 py-1.5 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm w-20" />
-                        <span className="text-xs text-gray-400">{t.actionDelais.monthsUnit}</span>
+                        <span className="text-xs text-gray-500">{t.actionDelais.monthsUnit}</span>
                       </span>
                     </label>
                   ))}
@@ -1794,7 +1794,7 @@ export default function ConfigurationPage() {
 
             {/* Liste des entités existantes */}
             {entites.length === 0 ? (
-              <p className="text-sm text-gray-400 italic mb-4">{t.config.entitesEmpty}</p>
+              <p className="text-sm text-gray-500 italic mb-4">{t.config.entitesEmpty}</p>
             ) : (
               <div className="flex flex-wrap gap-2 mb-4">
                 {entites.map((e, idx) => (
@@ -1840,7 +1840,7 @@ export default function ConfigurationPage() {
             {/* Bouton sauvegarde entités */}
             <div className="flex items-center gap-3 mt-4">
               {savedEntites && (
-                <span className="text-sm text-green-600 font-medium">{t.config.entitesSaved}</span>
+                <span className="text-sm text-green-700 font-medium">{t.config.entitesSaved}</span>
               )}
               <button
                 type="button"
@@ -1884,7 +1884,7 @@ export default function ConfigurationPage() {
             <button type="button" onClick={addImpact} className="btn-secondary text-sm">{t.config.impactsAdd}</button>
 
             <div className="flex items-center gap-3 mt-4">
-              {savedImpacts && <span className="text-sm text-green-600 font-medium">{t.config.sectionSaved}</span>}
+              {savedImpacts && <span className="text-sm text-green-700 font-medium">{t.config.sectionSaved}</span>}
               <button type="button" onClick={saveImpacts} disabled={savingImpacts} className="btn-primary text-sm">
                 {savingImpacts ? t.config.entitesSaving : t.config.sectionSave}
               </button>
@@ -1931,7 +1931,7 @@ export default function ConfigurationPage() {
             </div>
 
             <div className="flex items-center gap-3 mt-4">
-              {savedRef && <span className="text-sm text-green-600 font-medium">{t.config.sectionSaved}</span>}
+              {savedRef && <span className="text-sm text-green-700 font-medium">{t.config.sectionSaved}</span>}
               <button type="button" onClick={saveReferentiels} disabled={savingRef} className="btn-primary text-sm">
                 {savingRef ? t.config.entitesSaving : t.config.sectionSave}
               </button>
@@ -1975,7 +1975,7 @@ export default function ConfigurationPage() {
               ))}
             </div>
             <div className="flex items-center gap-3">
-              {savedStrat && <span className="text-sm text-green-600 font-medium">{t.config.strategiesSaved}</span>}
+              {savedStrat && <span className="text-sm text-green-700 font-medium">{t.config.strategiesSaved}</span>}
               <button type="button" onClick={saveStrategies} disabled={savingStrat} className="btn-primary text-sm">
                 {savingStrat ? t.config.strategiesSaving : t.config.strategiesSave}
               </button>
@@ -2016,7 +2016,7 @@ export default function ConfigurationPage() {
                               <span className="text-ebios-500 group-hover:translate-x-0.5 transition-transform" aria-hidden="true">→</span>
                             </div>
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="text-xs text-gray-400">{rows.length} {t.config.exEditor.count}</span>
+                              <span className="text-xs text-gray-500">{rows.length} {t.config.exEditor.count}</span>
                               {exOverride[def.key] && (
                                 <span className="text-xs px-2 py-0.5 rounded-full bg-ebios-100 text-ebios-700 dark:bg-ebios-900/40 dark:text-ebios-200 font-medium">
                                   {t.config.exEditor.customized}
@@ -2047,7 +2047,7 @@ export default function ConfigurationPage() {
                   <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
                     <div className="flex items-center gap-2">
                       <h4 className="font-semibold text-gray-800 dark:text-gray-100">{catLabel}</h4>
-                      <span className="text-xs text-gray-400">{rows.length} {t.config.exEditor.count}</span>
+                      <span className="text-xs text-gray-500">{rows.length} {t.config.exEditor.count}</span>
                       {exOverride[def.key] && (
                         <span className="text-xs px-2 py-0.5 rounded-full bg-ebios-100 text-ebios-700 dark:bg-ebios-900/40 dark:text-ebios-200 font-medium">
                           {t.config.exEditor.customized}
@@ -2081,7 +2081,7 @@ export default function ConfigurationPage() {
                       {t.config.exEditor.add}
                     </button>
                     <div className="flex items-center gap-3">
-                      {savedEx === def.key && <span className="text-sm text-green-600 font-medium">{t.config.exEditor.saved}</span>}
+                      {savedEx === def.key && <span className="text-sm text-green-700 font-medium">{t.config.exEditor.saved}</span>}
                       <button type="button" onClick={() => resetEx(def.key)}
                         className="text-sm text-gray-500 hover:text-gray-700 dark:text-gray-400">
                         {t.config.exEditor.reset}
@@ -2100,7 +2100,7 @@ export default function ConfigurationPage() {
         {/* Bouton sauvegarde bas de page (échelles) */}
         {isAdmin && section === 'echelles' && (
           <div className="flex items-center justify-end gap-3 mt-8 pt-6 border-t border-gray-200">
-            {saved && <span className="text-sm text-green-600 font-medium">{t.config.savedFull}</span>}
+            {saved && <span className="text-sm text-green-700 font-medium">{t.config.savedFull}</span>}
             <button onClick={save} disabled={saving} className="btn-primary">
               {saving ? t.config.savingLabel : t.config.saveLong}
             </button>

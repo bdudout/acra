@@ -307,14 +307,14 @@ export default function RegistreRisques({ canEdit, canCreateProcesses = false, s
           </thead>
           <tbody>
             {loading ? <tr><td colSpan={8} className="px-4 py-6 text-gray-400">…</td></tr>
-              : shown.length === 0 ? <tr><td colSpan={8} className="px-4 py-6 text-center text-gray-400 italic">{r.empty}</td></tr>
+              : shown.length === 0 ? <tr><td colSpan={8} className="px-4 py-6 text-center text-gray-500 italic">{r.empty}</td></tr>
               : shown.map(x => (
                 <Fragment key={x.id}>
                 <tr className="border-b border-gray-100 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800/40">
                   <td className="px-4 py-3 font-medium text-gray-800 dark:text-gray-100">
                     {x.intitule}
                     {x.provenance !== 'MANUEL' && <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded-sm bg-ebios-100 text-ebios-700">{x.provenance}</span>}
-                    {x.entite && <span className="block text-xs text-gray-400">{x.entite}</span>}
+                    {x.entite && <span className="block text-xs text-gray-500">{x.entite}</span>}
                     <div className="mt-1 font-normal"><QualiteDonnee cibleType="RISK_ITEM" cibleId={x.id} statut={x.statutQualite} contestee={x.contestee} enValidation={x.validationEnAttente} blocageDemande={x.blocageDemande} peutDemander={canEdit} onChange={reload} /></div>
                   </td>
                   <td className="px-4 py-3 text-gray-500 dark:text-gray-400">{taxoLabel(x.taxonomieCode)}</td>
@@ -352,7 +352,7 @@ export default function RegistreRisques({ canEdit, canCreateProcesses = false, s
                   <td className="px-4 py-3">
                     <button onClick={() => setExpandedId(id => id === x.id ? null : x.id)} className="inline-flex items-center gap-1.5 text-xs">
                       <ProgressBadge s={x.actionsSummary} labels={r.plan} />
-                      <span className="text-gray-400">{expandedId === x.id ? '▾' : '▸'}</span>
+                      <span className="text-gray-500">{expandedId === x.id ? '▾' : '▸'}</span>
                     </button>
                   </td>
                   {canEdit && <td className="px-4 py-3 whitespace-nowrap text-right">
@@ -380,7 +380,7 @@ export default function RegistreRisques({ canEdit, canCreateProcesses = false, s
 
 // Pastille de synthèse du plan d'action : taux d'avancement + alerte de retard.
 function ProgressBadge({ s, labels }: { s: ActionsSummary; labels: Record<string, string> }) {
-  if (s.total === 0) return <span className="text-[11px] px-2 py-0.5 rounded-full bg-gray-100 text-gray-400 dark:bg-gray-700 dark:text-gray-400">{labels.none}</span>
+  if (s.total === 0) return <span className="text-[11px] px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 dark:bg-gray-700">{labels.none}</span>
   const cls = s.enRetard > 0 ? 'bg-red-100 text-red-800 dark:bg-red-500/20 dark:text-red-300'
     : s.tauxAvancement === 100 ? 'bg-green-100 text-green-800 dark:bg-green-500/15 dark:text-green-300'
     : 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300'

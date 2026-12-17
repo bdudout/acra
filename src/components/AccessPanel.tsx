@@ -331,18 +331,19 @@ export default function AccessPanel({
           <h3 className="font-semibold text-gray-800 mb-4"><Users size={18} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {t.access.collaboTitle}</h3>
 
           {/* Propriétaire */}
-          <div className="flex items-center gap-3 p-3 bg-ebios-50 rounded-lg border border-ebios-100 mb-3">
+          {/* KO-R6-2 : à 375 px, la ligne passe à la ligne et le texte se coupe (sinon débordement de 5 à 40 px) */}
+          <div className="flex flex-wrap items-center gap-3 p-3 bg-ebios-50 rounded-lg border border-ebios-100 mb-3 min-w-0">
             <div className="w-8 h-8 rounded-full bg-ebios-500 text-white flex items-center justify-center text-sm font-bold shrink-0">
               {(ownerName ?? ownerEmail ?? '?')[0].toUpperCase()}
             </div>
-            <div className="flex-1">
-              <div className="text-sm font-medium text-gray-800">
+            <div className="flex-1 min-w-0">
+              <div className="text-sm font-medium text-gray-800 break-all">
                 {ownerName || ownerEmail}
-                {ownerId === currentUserId && <span className="ml-2 text-xs text-ebios-600">{t.access.youLabel}</span>}
+                {ownerId === currentUserId && <span className="ml-2 text-xs text-ebios-600 whitespace-nowrap">{t.access.youLabel}</span>}
               </div>
-              <div className="text-xs text-gray-500">{ownerEmail}</div>
+              <div className="text-xs text-gray-600 break-all">{ownerEmail}</div>
             </div>
-            <span className="text-xs px-2 py-1 rounded-full bg-ebios-100 text-ebios-700 font-medium">
+            <span className="text-xs px-2 py-1 rounded-full bg-ebios-100 text-ebios-700 font-medium shrink-0 whitespace-nowrap">
               {t.access.ownerLabel}
             </span>
           </div>
@@ -353,7 +354,7 @@ export default function AccessPanel({
           ) : (
             <div className="space-y-2 mb-4">
               {accès.map(a => (
-                <div key={a.id} className="flex items-center gap-3 p-3 border border-gray-100 rounded-lg hover:bg-gray-50">
+                <div key={a.id} className="flex flex-wrap items-center gap-3 p-3 border border-gray-100 rounded-lg hover:bg-gray-50 min-w-0">
                   <div className="w-8 h-8 rounded-full bg-gray-200 text-gray-600 flex items-center justify-center text-sm font-bold shrink-0">
                     {(a.user.name ?? a.user.email)[0].toUpperCase()}
                   </div>
@@ -439,7 +440,7 @@ export default function AccessPanel({
               </div>
             </div>
             {inviteError && <p className="text-sm text-red-600 mt-2"><AlertTriangle size={15} className="inline align-[-0.15em] mr-1 text-amber-600" aria-hidden="true" /> {inviteError}</p>}
-            {inviteSuccess && <p className="text-sm text-green-600 mt-2"><CheckCircle2 size={15} className="inline align-[-0.15em] mr-1 text-green-600" aria-hidden="true" /> {inviteSuccess}</p>}
+            {inviteSuccess && <p className="text-sm text-green-700 mt-2"><CheckCircle2 size={15} className="inline align-[-0.15em] mr-1 text-green-700" aria-hidden="true" /> {inviteSuccess}</p>}
             <div className="mt-2 grid grid-cols-1 gap-1">
               {(['LECTURE', 'EDITION', 'APPROBATION'] as AnalysePermission[]).map(p => (
                 <div key={p} className="text-xs text-gray-500">

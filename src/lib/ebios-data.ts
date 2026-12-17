@@ -874,9 +874,21 @@ const RISK_TIER_STYLE: Record<RiskTier, { label: string; color: string; bg: stri
   faible:   { label: 'Faible',   color: 'text-green-700',  bg: 'bg-green-100' },
 }
 
-/** Libellé et styles (texte/fond) d'un niveau de risque, dérivés du palier du score. */
-export function getNiveauRisqueLabel(score: number): { label: string; color: string; bg: string } {
-  return RISK_TIER_STYLE[getRiskTier(score)]
+/** Libellés traduits des paliers (KO-R6-1), lus dans `t.dashboard.chart` : le palier stocké reste la clé. */
+export type RiskTierLabels = Record<RiskTier, string>
+export function riskTierLabels(t: { dashboard: { chart: { labelCritique: string; labelEleve: string; labelModere: string; labelFaible: string } } }): RiskTierLabels {
+  const c = t.dashboard.chart
+  return { critique: c.labelCritique, eleve: c.labelEleve, modere: c.labelModere, faible: c.labelFaible }
+}
+
+/**
+ * Libellé et styles (texte/fond) d'un niveau de risque, dérivés du palier du score.
+ * `labels` : libellés de la langue courante (`riskTierLabels(t)`) ; à défaut, libellés français historiques.
+ */
+export function getNiveauRisqueLabel(score: number, labels?: RiskTierLabels): { label: string; color: string; bg: string } {
+  const tier = getRiskTier(score)
+  const style = RISK_TIER_STYLE[tier]
+  return labels ? { ...style, label: labels[tier] } : style
 }
 
 export const ATELIERS_META = [

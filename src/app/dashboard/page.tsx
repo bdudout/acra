@@ -249,7 +249,7 @@ export default async function DashboardPage() {
             <Link key={i} href={s.href} className={`card p-4 text-center ${s.bg} hover:shadow-md transition-shadow cursor-pointer`}>
               <s.Icon className={`mx-auto mb-1 ${s.color}`} size={24} aria-hidden="true" />
               <div className={`text-3xl font-bold ${s.color}`}>{s.value}</div>
-              <div className="text-xs text-gray-500 mt-1">{s.label}</div>
+              <div className="text-xs text-gray-600 mt-1">{s.label}</div>
             </Link>
           ))}
         </div>}
@@ -283,7 +283,7 @@ export default async function DashboardPage() {
                 </div>
                 <p className="text-xs text-gray-500 mb-3">
                   {t.dashboard.ecosystemSubtitle}
-                  {allTiers.length > ECOSYSTEM_DASHBOARD_MAX && <> · <span className="text-gray-400">{t.dashboard.ecosystemLimited.replace('{max}', String(ECOSYSTEM_DASHBOARD_MAX))}</span></>}
+                  {allTiers.length > ECOSYSTEM_DASHBOARD_MAX && <> · <span className="text-gray-500">{t.dashboard.ecosystemLimited.replace('{max}', String(ECOSYSTEM_DASHBOARD_MAX))}</span></>}
                 </p>
                 <EcosystemRadar parties={rankEcosystemTiers(allTiers, ECOSYSTEM_DASHBOARD_MAX)} hideHeader aggregated manageTiersHref="/ecosysteme" />
               </div>

@@ -135,7 +135,7 @@ export default function EntitesRolesManager({ orgId }: { orgId: string }) {
                 <li key={x.id}>
                   <button onClick={() => setSelId(x.id)}
                     style={{ paddingLeft: `${8 + x.depth * 18}px` }}
-                    className={`w-full text-left rounded-md px-2 py-1.5 text-sm flex items-center gap-1.5 transition ${selId === x.id ? 'bg-ebios-50 ring-1 ring-ebios-300 text-ebios-900' : 'hover:bg-gray-50 text-gray-800'}`}>
+                    className={`w-full text-left rounded-md px-2 py-1.5 text-sm flex items-center gap-1.5 transition ${selId === x.id ? 'bg-ebios-50 ring-1 ring-ebios-300 text-ebios-900 dark:text-ebios-100' : 'hover:bg-gray-50 text-gray-800'}`}>
                     {x.depth > 0 && <CornerDownRight size={13} className="text-gray-300 shrink-0" aria-hidden="true" />}
                     <span className="font-medium truncate">{x.nom}</span>
                     {x.isRoot && <span className="rounded-sm bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-gray-500 shrink-0">{e.rootBadge}</span>}

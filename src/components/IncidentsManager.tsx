@@ -522,7 +522,7 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
               <p className="font-semibold flex items-center gap-1.5"><Copy size={13} aria-hidden="true" /> {n.dedup.warnTitle}</p>
               <ul className="mt-1 space-y-0.5">
                 {declDoublons.map(d => (
-                  <li key={d.id}>• {d.intitule} <span className="text-amber-600 dark:text-amber-300">({(n.statuts as Record<string, string>)[d.statut] ?? d.statut})</span></li>
+                  <li key={d.id}>• {d.intitule} <span className="text-amber-700 dark:text-amber-300">({(n.statuts as Record<string, string>)[d.statut] ?? d.statut})</span></li>
                 ))}
               </ul>
               <p className="mt-1 text-amber-700 dark:text-amber-300/80">{n.dedup.warnHint}</p>
@@ -570,7 +570,7 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
         </div>
       )}
       <div className="card overflow-x-auto">
-        {liste.loading && liste.data && <p role="status" className="px-4 pt-2 text-xs text-gray-400">{t.pagination.miseAJour}</p>}
+        {liste.loading && liste.data && <p role="status" className="px-4 pt-2 text-xs text-gray-500">{t.pagination.miseAJour}</p>}
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-xs uppercase text-gray-500 dark:text-gray-400 border-b border-gray-200 dark:border-gray-700">
@@ -591,7 +591,7 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
           </thead>
           <tbody>
             {loading ? <tr><td colSpan={9} className="px-4 py-6 text-gray-400">…</td></tr>
-              : visibleIncidents.length === 0 ? <tr><td colSpan={9} className="px-4 py-6 text-center text-gray-400 italic">{n.empty}</td></tr>
+              : visibleIncidents.length === 0 ? <tr><td colSpan={9} className="px-4 py-6 text-center text-gray-500 italic">{n.empty}</td></tr>
               : visibleIncidents.map(i => (
                 <tr key={i.id} className="border-b border-gray-100 dark:border-gray-800 align-top">
                   <td className="min-w-56 max-w-[24rem] px-4 py-3 font-medium text-gray-800 dark:text-gray-100">
@@ -611,7 +611,7 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
                       {i.entite && ` · ${i.entite}`}
                     </span>
                     {/* Catégorie et processus sous l'intitulé tant que leurs colonnes sont masquées (écrans < 2xl). */}
-                    {(i.taxonomieCode || i.processusNom) && <span className="block text-xs text-gray-400 2xl:hidden">{[i.taxonomieCode ? taxoLabel(i.taxonomieCode) : null, i.processusNom].filter(Boolean).join(' · ')}</span>}
+                    {(i.taxonomieCode || i.processusNom) && <span className="block text-xs text-gray-500 2xl:hidden">{[i.taxonomieCode ? taxoLabel(i.taxonomieCode) : null, i.processusNom].filter(Boolean).join(' · ')}</span>}
                     <div className="mt-1 font-normal"><QualiteDonnee cibleType="INCIDENT" cibleId={i.id} statut={i.statutQualite} contestee={i.contestee} enValidation={i.validationEnAttente} blocageDemande={i.blocageDemande} peutDemander={peutDemanderQualite} onChange={reload} /></div>
                   </td>
                   <td className="hidden px-3 py-3 text-gray-500 dark:text-gray-400 2xl:table-cell">{taxoLabel(i.taxonomieCode)}</td>
@@ -693,7 +693,7 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
               <div className="rounded-lg border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
                 <p className="font-semibold flex items-center gap-1.5"><Copy size={13} aria-hidden="true" /> {n.dedup.qualTitle}</p>
                 <ul className="mt-1 space-y-0.5">
-                  {i.doublons.map(d => <li key={d.id}>• {d.intitule} <span className="text-amber-600 dark:text-amber-300">({(n.statuts as Record<string, string>)[d.statut] ?? d.statut})</span></li>)}
+                  {i.doublons.map(d => <li key={d.id}>• {d.intitule} <span className="text-amber-700 dark:text-amber-300">({(n.statuts as Record<string, string>)[d.statut] ?? d.statut})</span></li>)}
                 </ul>
                 {transitionAutorisee(depuis, 'REJETE') && (
                   <button type="button"
@@ -820,7 +820,7 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
                 <div className="pt-1 border-t border-gray-100 dark:border-gray-700">
                   <button onClick={() => setDoraTimestamp(i.id, 'doraClasseMajeurLe')} disabled={busy}
                     className="btn-secondary text-xs disabled:opacity-50">{n.doraClasserMajeur}</button>
-                  <p className="text-[11px] text-gray-400 mt-1">{n.doraClasserMajeurHint}</p>
+                  <p className="text-[11px] text-gray-500 mt-1">{n.doraClasserMajeurHint}</p>
                 </div>
               )}
             </div>

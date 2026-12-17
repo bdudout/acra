@@ -17,11 +17,12 @@ interface SearchResult {
   actions:  { id: string; nom: string; priorite: number; statut: string; analyseId: string; analyse: { nom: string } }[]
 }
 
+// Couleur du badge de score (le libellé du palier n'est pas affiché ici : seul le score n/16 l'est).
 function niveauLabel(n: number) {
-  if (n >= 12) return { label: 'Critique', cls: 'bg-red-100 text-red-700' }
-  if (n >= 8)  return { label: 'Élevé',    cls: 'bg-orange-100 text-orange-700' }
-  if (n >= 4)  return { label: 'Modéré',   cls: 'bg-yellow-100 text-yellow-700' }
-  return              { label: 'Faible',   cls: 'bg-green-100 text-green-700' }
+  if (n >= 12) return { cls: 'bg-red-100 text-red-700' }
+  if (n >= 8)  return { cls: 'bg-orange-100 text-orange-700' }
+  if (n >= 4)  return { cls: 'bg-yellow-100 text-yellow-700' }
+  return              { cls: 'bg-green-100 text-green-700' }
 }
 
 function prioriteLabel(p: number) {
@@ -161,7 +162,7 @@ export default function GlobalSearch() {
           <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-500 text-xs">…</span>
         )}
         {!expanded && !loading && (
-          <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-500 text-xs hidden sm:inline">⌘K</span>
+          <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-600 text-xs hidden sm:inline">⌘K</span>
         )}
       </div>
 

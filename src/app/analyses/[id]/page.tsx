@@ -13,7 +13,7 @@ import { analyseAccessWhere, countOrgMembers, getEffectiveRoleForOrg } from '@/l
 import Link from 'next/link'
 import Navbar from '@/components/Navbar'
 import AccesAnalyseRefuse from '@/components/AccesAnalyseRefuse'
-import { ATELIERS_META, getNiveauRisqueLabel } from '@/lib/ebios-data'
+import { ATELIERS_META, getNiveauRisqueLabel, riskTierLabels } from '@/lib/ebios-data'
 
 // Désactiver le cache Next.js pour toujours afficher les données fraîches
 export const dynamic = 'force-dynamic'
@@ -477,7 +477,7 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
                     .sort((a, b) => b.niveauRisque - a.niveauRisque)
                     .slice(0, 5)
                     .map(r => {
-                      const niveau = getNiveauRisqueLabel(r.niveauRisque)
+                      const niveau = getNiveauRisqueLabel(r.niveauRisque, riskTierLabels(t))
                       return (
                         <Link
                           key={r.id}

@@ -42,7 +42,7 @@ import AutoSaveBadge from '@/components/AutoSaveBadge'
 import { enregistrerAtelier } from '@/lib/atelier-save'
 import { nouveauRisqueA5 } from '@/lib/atelier5-nouveau-risque'
 import { useAutoSave } from '@/lib/useAutoSave'
-import { getNiveauRisqueLabel } from '@/lib/ebios-data'
+import { getNiveauRisqueLabel, riskTierLabels } from '@/lib/ebios-data'
 import { useEbiosData } from '@/lib/i18n/use-ebios-data'
 import RiskMatrix from '@/components/RiskMatrix'
 import { getRiskTier, type ScaleConfig } from '@/lib/risk-scale'
@@ -494,8 +494,8 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
 
             <div className="space-y-3">
               {risques.map(r => {
-                const niveau = getNiveauRisqueLabel(r.niveauRisque)
-                const niveauResiduel = r.niveauResiduel ? getNiveauRisqueLabel(r.niveauResiduel) : null
+                const niveau = getNiveauRisqueLabel(r.niveauRisque, riskTierLabels(t))
+                const niveauResiduel = r.niveauResiduel ? getNiveauRisqueLabel(r.niveauResiduel, riskTierLabels(t)) : null
                 const reduction = r.niveauResiduel ? Math.round(((r.niveauRisque - r.niveauResiduel) / r.niveauRisque) * 100) : 0
 
                 return (
@@ -1047,8 +1047,8 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
               <h3 className="font-semibold text-gray-800 mb-3">{t.workshop.a5.reductionTitle}</h3>
               <div className="space-y-2">
                 {risques.map(r => {
-                  const initial = getNiveauRisqueLabel(r.niveauRisque)
-                  const residuel = r.niveauResiduel ? getNiveauRisqueLabel(r.niveauResiduel) : null
+                  const initial = getNiveauRisqueLabel(r.niveauRisque, riskTierLabels(t))
+                  const residuel = r.niveauResiduel ? getNiveauRisqueLabel(r.niveauResiduel, riskTierLabels(t)) : null
                   const reduction = r.niveauResiduel ? Math.round(((r.niveauRisque - r.niveauResiduel) / r.niveauRisque) * 100) : 0
                   return (
                     <div key={r.id} className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">

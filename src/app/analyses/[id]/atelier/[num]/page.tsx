@@ -412,7 +412,7 @@ export default async function AtelierPage({
 
         {/* Lecture seule imposée par le statut ou le gel (l'utilisateur a pourtant le droit d'édition) */}
         {motifLectureSeule && (
-          <div role="status" className="mb-6 bg-blue-50 border border-blue-200 rounded-xl px-5 py-3 flex items-start gap-3 text-sm text-blue-900">
+          <div role="status" className="mb-6 bg-blue-50 border border-blue-200 rounded-xl px-5 py-3 flex items-start gap-3 text-sm text-blue-900 dark:text-blue-100">
             <Lock size={18} className="shrink-0 mt-0.5" aria-hidden="true" />
             <span className="flex-1">{t.apiErrors[motifLectureSeule]}</span>
             {/* BAL-KO-3 : le bandeau invite à retirer la soumission → bouton (éditeur seulement : motifLectureSeule l'exige) */}

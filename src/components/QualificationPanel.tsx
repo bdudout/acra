@@ -150,7 +150,7 @@ export default function QualificationPanel({ analyseId, initial, canEdit = true,
           )}
         </div>
         {complete && orientations.length > 0 && (
-          <p className="text-xs text-gray-400 mt-2">{orientations.length} {t.qualification.orientationsTitle.toLowerCase()}</p>
+          <p className="text-xs text-gray-500 mt-2">{orientations.length} {t.qualification.orientationsTitle.toLowerCase()}</p>
         )}
         {proposalSummary && <p role="status" className="mt-2 text-xs text-green-700 dark:text-green-300">{proposalSummary}</p>}
         {pending.length > 0 && channel === 'DIRECT' && canEdit && (
@@ -267,7 +267,7 @@ export default function QualificationPanel({ analyseId, initial, canEdit = true,
       <div className="mt-6 p-4 rounded-lg bg-ebios-50 border border-ebios-100">
         <p className="text-sm font-semibold text-ebios-800 mb-2">{t.qualification.orientationsTitle}</p>
         {orientations.length === 0 ? (
-          <p className="text-sm text-gray-500">{t.qualification.noOrientation}</p>
+          <p className="text-sm text-gray-600">{t.qualification.noOrientation}</p>
         ) : (
           <>
             <p className="text-xs text-gray-500 mb-2">{t.qualification.orientationsIntro}</p>
@@ -288,7 +288,7 @@ export default function QualificationPanel({ analyseId, initial, canEdit = true,
           <button onClick={save} disabled={saving} className="btn-primary text-sm">
             {saving ? '…' : t.qualification.save}
           </button>
-          {saved && <span className="text-sm text-green-600">✓ {t.qualification.saved}</span>}
+          {saved && <span className="text-sm text-green-700">✓ {t.qualification.saved}</span>}
         </div>
       )}
     </div>

@@ -96,7 +96,7 @@ export default function AnalysesChart({ analyses }: Props) {
                         <span className="text-xs shrink-0" title="Analyse socle"><Landmark size={18} aria-hidden="true" /></span>
                       )}
                     </div>
-                    <div className={`text-xs mt-0.5 ${fini ? 'text-green-600' : 'text-orange-500'}`}>
+                    <div className={`text-xs mt-0.5 ${fini ? 'text-green-700' : 'text-orange-700'}`}>
                       {fini ? <><CheckCircle2 size={12} className="inline align-[-0.15em] mr-1" aria-hidden="true" />{t.statusLabels[a.statut] ?? c.statusDone}</> : <><Settings size={12} className="inline align-[-0.15em] mr-1" aria-hidden="true" />{`${c.statusAtelier} ${a.atelierCourant}/5`}</>}
                     </div>
                   </td>

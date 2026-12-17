@@ -191,7 +191,7 @@ export default function PlansActionsView({ orgId }: Props) {
 
       {validations.length > 0 && (
         <section className="mb-4 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm">
-          <h2 className="font-medium text-blue-900">{m.validations.replace('{n}', String(validations.length))}</h2>
+          <h2 className="font-medium text-blue-900 dark:text-blue-100">{m.validations.replace('{n}', String(validations.length))}</h2>
           <ul className="mt-1 space-y-0.5">
             {validations.map((v) => (
               <li key={v.id} className="flex flex-wrap items-baseline gap-2">
