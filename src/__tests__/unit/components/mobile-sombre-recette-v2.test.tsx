@@ -66,3 +66,78 @@ describe('Mobile 375 px — retour à la ligne et largeur bornée', () => {
     expect(mode.closest('label')!.className).toContain('max-w-full')
   })
 })
+
+// ─── Recette v2-rejeu-4 (2026-12-16) : K1, K2, K3 sur /analyses/[id] ─────────
+// Couleurs Tailwind v4 (sRGB) utilisées par les classes vérifiées ci-dessous.
+const TW: Record<string, string> = {
+  'gray-400': '#99a1af', 'gray-500': '#6a7282', 'gray-800': '#1e2939',
+  'green-600': '#00a63e', 'green-700': '#008236', 'green-800': '#016630',
+  'amber-500': '#fe9a00', 'amber-600': '#e17100', 'amber-700': '#bb4d00', 'amber-800': '#973c00',
+  'red-600': '#e7000b', 'red-700': '#c10007',
+}
+const source = (rel: string) => readFileSync(join(racine, rel), 'utf8')
+const PANNEAUX_FICHE = ['components/DerogationsPanel.tsx', 'components/ResidualRisksPanel.tsx', 'components/AccessPanel.tsx', 'components/RevisionPanel.tsx', 'components/DerogationsRegistre.tsx']
+
+describe('K1 — thème sombre : textes informatifs des panneaux ≥ 4,5:1', () => {
+  it('dark:text-gray-500 sur la carte sombre est sous le seuil (cause mesurée 3,03:1)', () => {
+    expect(contrastRatio(TW['gray-500'], TW['gray-800'])).toBeLessThan(4.5)
+  })
+  it('aucun panneau de la fiche ne force dark:text-gray-500 ni dark:text-gray-600', () => {
+    for (const f of PANNEAUX_FICHE) expect(source(f), f).not.toMatch(/dark:text-gray-(500|600)\b/)
+  })
+  it('« Aucune dérogation » et « Seule la Direction métier… » : gris lisible en clair et en sombre', () => {
+    const vide = source('components/DerogationsPanel.tsx').match(/<p className="([^"]*)"[^>]*>\{d\.empty\}/)
+    const lecture = source('components/ResidualRisksPanel.tsx').match(/<p className="([^"]*)"[^>]*>\{r\.readOnlyHint\}/)
+    for (const m of [vide, lecture]) {
+      expect(m).not.toBeNull()
+      const cls = m![1].split(/\s+/)
+      expect(cls).toContain('text-gray-500')
+      expect(cls).not.toContain('text-gray-400')
+      // clair : gray-500 sur blanc ; sombre : remappage .dark .text-gray-500 sur la carte sombre
+      expect(contrastRatio(TW['gray-500'], '#ffffff')).toBeGreaterThanOrEqual(4.5)
+      expect(contrastRatio(couleurSombre('text-gray-500')!, TW['gray-800'])).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+})
+
+describe('K2 — mobile 375 px en allemand : en-têtes et boutons des panneaux reviennent à la ligne', () => {
+  it('DerogationsPanel : l’en-tête passe à la ligne et « + Ausnahmegenehmigung beantragen » se coupe', () => {
+    const src = source('components/DerogationsPanel.tsx')
+    const entete = src.match(/<div className="([^"]*)">\s*<h3[^>]*>[\s\S]*?\{d\.title\}/)
+    expect(entete).not.toBeNull()
+    expect(entete![1]).toContain('flex-wrap')
+    const bouton = src.match(/<button onClick=\{\(\) => setCreating\(v => !v\)\} className="([^"]*)"/)
+    expect(bouton).not.toBeNull()
+    expect(bouton![1]).toContain('whitespace-normal')
+    expect(bouton![1]).toContain('break-words')
+    expect(bouton![1]).toContain('min-w-0')
+  })
+  it('ResidualRisksPanel, AccessPanel : rangées de titre et de boutons en flex-wrap', () => {
+    const res = source('components/ResidualRisksPanel.tsx')
+    expect(res).toMatch(/<div className="flex flex-wrap items-center justify-between[^"]*">\s*<h2/)
+    expect(res).toMatch(/<div className="flex flex-wrap items-center justify-between[^"]*">\s*<span[^>]*>\{r\.summaryTitle\}/)
+    const acc = source('components/AccessPanel.tsx')
+    expect(acc).toMatch(/<div className="flex flex-wrap items-center gap-3 mb-4">/)
+    expect(acc).toMatch(/<div className="flex flex-wrap gap-2">\s*<button\s+onClick=\{\(\) => handleApprobation\('APPROUVER'\)\}/)
+    const rev = source('components/RevisionPanel.tsx')
+    expect(rev).not.toMatch(/whitespace-nowrap/)
+  })
+})
+
+describe('K3 — boutons colorés à texte blanc ≥ 4,5:1 (clair et sombre : ni le fond ni le blanc ne sont remappés)', () => {
+  it('les fonds incriminés sont sous le seuil, les fonds retenus au-dessus', () => {
+    expect(contrastRatio('#ffffff', TW['green-600'])).toBeLessThan(4.5)
+    expect(contrastRatio('#ffffff', TW['amber-500'])).toBeLessThan(4.5)
+    for (const c of ['green-700', 'green-800', 'amber-700', 'amber-800', 'red-600', 'red-700']) {
+      expect(contrastRatio('#ffffff', TW[c]), c).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+  it('« Approuver », « Accepter » et les avis de dérogation n’utilisent plus blanc sur green-600', () => {
+    for (const f of ['components/AccessPanel.tsx', 'components/ResidualRisksPanel.tsx', 'components/DerogationsPanel.tsx']) {
+      const src = source(f)
+      expect(src, f).not.toMatch(/bg-green-600[^"`]*text-white|text-white[^"`]*bg-green-600/)
+      expect(src, f).not.toMatch(/bg-amber-500[^"`]*text-white|text-white[^"`]*bg-amber-500/)
+    }
+    expect(css).not.toMatch(/\.dark \.bg-green-700|\.dark \.bg-amber-700|\.dark \.text-white/)
+  })
+})

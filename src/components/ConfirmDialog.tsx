@@ -31,9 +31,10 @@ interface Props {
 
 const VARIANT_BTN: Record<ConfirmVariant, string> = {
   danger:  'bg-red-600 hover:bg-red-700 focus-visible:ring-red-600',
-  warning: 'bg-amber-500 hover:bg-amber-600 focus-visible:ring-amber-500',
+  // amber-700 / green-700 : blanc ≥ 4,5:1 (amber-500 = 2,13:1, green-600 = 3,21:1 ; recette v2-rejeu-4 K3)
+  warning: 'bg-amber-700 hover:bg-amber-800 focus-visible:ring-amber-700',
   primary: 'bg-ebios-600 hover:bg-ebios-700 focus-visible:ring-ebios-600',
-  success: 'bg-green-600 hover:bg-green-700 focus-visible:ring-green-600',
+  success: 'bg-green-700 hover:bg-green-800 focus-visible:ring-green-700',
 }
 
 /**

@@ -110,8 +110,8 @@ export default function ResidualRisksPanel({
 
   return (
     <div className="card p-5">
-      <div className="flex items-center justify-between gap-3 mb-1">
-        <h2 className="font-semibold text-gray-900 dark:text-gray-100">{r.title}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 mb-1">
+        <h2 className="min-w-0 break-words font-semibold text-gray-900 dark:text-gray-100">{r.title}</h2>
         <span className={`text-xs px-2.5 py-0.5 rounded-full font-medium ${badge.cls}`}>{badge.label}</span>
       </div>
       <p className="text-sm text-gray-500 dark:text-gray-400 mb-3">{r.subtitle}</p>
@@ -124,7 +124,7 @@ export default function ResidualRisksPanel({
       )}
 
       <div className="mb-3 text-sm">
-        <div className="flex items-center justify-between gap-2 mb-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-1.5">
           <span className="text-xs font-medium text-gray-600 dark:text-gray-300">{r.summaryTitle} ({resume.total})</span>
           <Link href={risquesHref} className="text-xs font-medium text-ebios-700 dark:text-ebios-300 hover:underline">{r.seeRisks}</Link>
         </div>
@@ -175,7 +175,7 @@ export default function ResidualRisksPanel({
           )}
           <div className="flex flex-wrap gap-2">
             <button onClick={() => decide('ACCEPTER')} disabled={busy || !!motif} aria-describedby={motif ? `residuels-motif-${analyseId}` : undefined}
-              className="px-4 py-2 rounded-lg bg-green-600 hover:bg-green-700 disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-medium">
+              className="px-4 py-2 rounded-lg bg-green-700 hover:bg-green-800 disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-medium">
               {r.accept}
             </button>
             <button onClick={() => decide('REFUSER')} disabled={busy || !!motif} aria-describedby={motif ? `residuels-motif-${analyseId}` : undefined}
@@ -191,7 +191,7 @@ export default function ResidualRisksPanel({
           </div>
         </div>
       ) : (
-        <p className="text-xs text-gray-400 dark:text-gray-500">{r.readOnlyHint}</p>
+        <p className="text-xs text-gray-500 dark:text-gray-400">{r.readOnlyHint}</p>
       )}
     </div>
   )

@@ -1309,6 +1309,10 @@ export const it: Translations = {
     // FIN-KO-4 / FIN-KO-5 (rejeu final 2026-12-16) : noms accessibles traduits
     globalSearch: "Ricerca globale",
     globalSearchPh: "Cerca… (⌘K)",
+    globalSearchNoResults: "Nessun risultato per «{q}»",
+    globalSearchGroupAnalyses: "Analisi",
+    globalSearchGroupRisks: "Rischi",
+    globalSearchGroupActions: "Azioni",
     adminNav: "Navigazione amministrazione",
     clearSearch: "Cancella la ricerca",
     riskMatrix: "Matrice dei rischi — verosimiglianza per gravità",

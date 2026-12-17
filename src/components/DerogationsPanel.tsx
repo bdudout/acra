@@ -155,10 +155,10 @@ export default function DerogationsPanel({
 
   return (
     <div className="card p-5">
-      <div className="flex items-center justify-between mb-1">
-        <h3 className="font-semibold text-gray-800 dark:text-gray-100"><IdCard size={22} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {d.title}</h3>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 mb-1">
+        <h3 className="min-w-0 break-words font-semibold text-gray-800 dark:text-gray-100"><IdCard size={22} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {d.title}</h3>
         {canEdit && (
-          <button onClick={() => setCreating(v => !v)} className="text-sm text-ebios-600 hover:text-ebios-800 dark:text-ebios-300 font-medium">
+          <button onClick={() => setCreating(v => !v)} className="min-w-0 max-w-full whitespace-normal break-words text-left text-sm text-ebios-600 hover:text-ebios-800 dark:text-ebios-300 font-medium">
             {creating ? d.cancel : `+ ${d.newBtn}`}
           </button>
         )}
@@ -231,7 +231,7 @@ export default function DerogationsPanel({
 
       {/* Liste */}
       {list.length === 0 ? (
-        <p className="text-xs text-gray-400 dark:text-gray-500 italic">{d.empty}</p>
+        <p className="text-xs text-gray-500 dark:text-gray-400 italic">{d.empty}</p>
       ) : (
         <ul className="space-y-2">
           {list.map(x => {
@@ -341,16 +341,16 @@ function ActionRow({ d, busy, show, doubleRegardActif, onAvis, onAvisReserves, o
       <div className="flex flex-wrap gap-2">
         {show.canAvis && <>
           {doubleRegardActif && <label className="text-xs flex items-center gap-1"><input type="checkbox" checked={dbl} onChange={e => setDbl(e.target.checked)} />{s.demanderDoubleRegard}</label>}
-          <button disabled={busy} onClick={() => onAvis(true, dbl, c)} className={`${btn} bg-green-600 text-white`}>{s.avisFavorable}</button>
-          <button disabled={busy || !c.trim()} onClick={() => onAvisReserves(dbl, c)} className={`${btn} bg-amber-500 text-white`}>{s.avisFavorableReserves}</button>
+          <button disabled={busy} onClick={() => onAvis(true, dbl, c)} className={`${btn} bg-green-700 text-white`}>{s.avisFavorable}</button>
+          <button disabled={busy || !c.trim()} onClick={() => onAvisReserves(dbl, c)} className={`${btn} bg-amber-700 text-white`}>{s.avisFavorableReserves}</button>
           <button disabled={busy} onClick={() => onAvis(false, false, c)} className={`${btn} bg-red-600 text-white`}>{s.avisDefavorable}</button>
         </>}
         {show.canDouble && <>
-          <button disabled={busy} onClick={() => onDouble(true, c)} className={`${btn} bg-green-600 text-white`}>{s.doubleRegardFavorable}</button>
+          <button disabled={busy} onClick={() => onDouble(true, c)} className={`${btn} bg-green-700 text-white`}>{s.doubleRegardFavorable}</button>
           <button disabled={busy} onClick={() => onDouble(false, c)} className={`${btn} bg-red-600 text-white`}>{s.doubleRegardDefavorable}</button>
         </>}
         {show.canVal && <>
-          <button disabled={busy} onClick={onValider} className={`${btn} bg-green-600 text-white`}>{s.valider}</button>
+          <button disabled={busy} onClick={onValider} className={`${btn} bg-green-700 text-white`}>{s.valider}</button>
           <button disabled={busy} onClick={() => onRejeter(c)} className={`${btn} bg-red-600 text-white`}>{s.rejeter}</button>
         </>}
         {show.canProlong && <>

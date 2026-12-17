@@ -183,7 +183,7 @@ export default function AccessPanel({
       {/* Statut d'approbation */}
       <div className="card p-5">
         <h3 className="font-semibold text-gray-800 mb-3"><ClipboardList size={22} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {t.access.statusTitle}</h3>
-        <div className="flex items-center gap-3 mb-4">
+        <div className="flex flex-wrap items-center gap-3 mb-4">
           <span className={`text-sm px-3 py-1 rounded-full font-medium ${statutInfo.color}`}>
             {statutInfo.icon} {statusLabel(statut)}
           </span>
@@ -272,11 +272,11 @@ export default function AccessPanel({
             {approvalError && (
               <p className="text-sm text-red-600"><AlertTriangle size={15} className="inline align-[-0.15em] mr-1 text-amber-600" aria-hidden="true" /> {approvalError}</p>
             )}
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <button
                 onClick={() => handleApprobation('APPROUVER')}
                 disabled={submitting}
-                className="px-4 py-2 bg-green-600 text-white rounded-lg text-sm font-medium hover:bg-green-700 disabled:opacity-50 transition-colors"
+                className="px-4 py-2 bg-green-700 text-white rounded-lg text-sm font-medium hover:bg-green-800 disabled:opacity-50 transition-colors"
               >
                 {t.access.approveBtn}
               </button>
