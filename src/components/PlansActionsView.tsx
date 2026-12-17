@@ -196,7 +196,7 @@ export default function PlansActionsView({ orgId }: Props) {
             {validations.map((v) => (
               <li key={v.id} className="flex flex-wrap items-baseline gap-2">
                 <span className="text-gray-800">{typesValidation[v.type] ?? v.type} — {v.libelle}</span>
-                <span className="text-xs text-gray-500">{fmtDate(new Date(v.createdAt))}</span>
+                <span className="text-xs text-gray-600">{fmtDate(new Date(v.createdAt))}</span>
                 <Link href={v.lien} className="text-xs font-medium text-blue-600 hover:underline">{m.traiter}</Link>
               </li>
             ))}
@@ -317,7 +317,7 @@ export default function PlansActionsView({ orgId }: Props) {
       {/* Lecture compacte : les informations déterminantes restent visibles sans
           défilement horizontal sur téléphone. */}
       <div data-testid="actions-mobile-list" className="space-y-2 md:hidden">
-        {!chargementInitial && visibles.length === 0 && <div className="rounded-lg border border-gray-200 bg-white px-3 py-8 text-center text-gray-400">{t.plansActions.empty}</div>}
+        {!chargementInitial && visibles.length === 0 && <div className="rounded-lg border border-gray-200 bg-white px-3 py-8 text-center text-gray-600">{t.plansActions.empty}</div>}
         {visibles.map(it => {
           const eff = effectiveStatut(it, now)
           const isOrphan = it.origine === 'orpheline'
@@ -365,7 +365,7 @@ export default function PlansActionsView({ orgId }: Props) {
           </thead>
           <tbody>
             {!chargementInitial && visibles.length === 0 && (
-              <tr><td colSpan={7} className="px-3 py-8 text-center text-gray-400">{t.plansActions.empty}</td></tr>
+              <tr><td colSpan={7} className="px-3 py-8 text-center text-gray-600">{t.plansActions.empty}</td></tr>
             )}
             {visibles.map((it) => {
               const eff = effectiveStatut(it, now)
@@ -386,7 +386,7 @@ export default function PlansActionsView({ orgId }: Props) {
                     </span>
                     <div className="mt-0.5 text-xs text-gray-500">{libelleCategorie(it.categorie ?? categorieAction(it))}</div>
                   </td>
-                  <td className="px-3 py-2 text-gray-700">{it.porteur ?? <span className="text-gray-400">{t.plansActions.sansPorteur}</span>}</td>
+                  <td className="px-3 py-2 text-gray-700">{it.porteur ?? <span className="text-gray-600">{t.plansActions.sansPorteur}</span>}</td>
                   <td className="px-3 py-2">
                     <span className={`inline-block text-xs px-2 py-0.5 rounded-full ${PRIORITE_STYLE[it.priorite]}`}>
                       {t.plansActions.priorites[it.priorite]}

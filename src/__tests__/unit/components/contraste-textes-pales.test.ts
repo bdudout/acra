@@ -94,6 +94,9 @@ const ECRANS_MESURES = [
   'src/components/AnalysesChart.tsx', 'src/components/RevisionPanel.tsx', 'src/components/ConformitePie.tsx',
   'src/components/QualificationPanel.tsx', 'src/components/AccessPanel.tsx', 'src/app/dashboard/page.tsx',
   'src/app/configuration/page.tsx', 'src/components/GlobalSearch.tsx',
+  // v2-rejeu-8 §2 : /actions, /configuration/entites et /admin/security.
+  'src/components/PlansActionsView.tsx', 'src/components/EntitesRolesManager.tsx', 'src/components/ReferentielEntites.tsx',
+  'src/components/HistoriqueEntites.tsx', 'src/components/EntitySyncManager.tsx', 'src/app/admin/security/page.tsx',
 ]
 
 describe('textes pâles (KO-R6-4)', () => {
@@ -141,6 +144,41 @@ describe('textes pâles (KO-R6-4)', () => {
     expect(contrastRatio(HEX.darkGray600, HEX.gray800)).toBeGreaterThanOrEqual(4.5)
   })
 
+  // v2-rejeu-8 §2 : gris 500 sur fond teinté (4,39 à 4,44:1) et survol sombre à 1,85:1.
+  it('/actions : date du bandeau « Validations à faire » (bg-blue-50) en text-gray-600', () => {
+    const ligne = lire('src/components/PlansActionsView.tsx').split('\n').find(l => l.includes('fmtDate(new Date(v.createdAt))'))
+    expect(ligne).toBeDefined()
+    expect(ligne).toMatch(/(?<![\w:/-])text-gray-600(?![\w/-])/)
+    expect(contrastRatio(HEX.gray500, '#eff6ff')).toBeLessThan(4.5) // 4,44:1 mesuré par axe
+    expect(contrastRatio(HEX.gray600, '#eff6ff')).toBeGreaterThanOrEqual(4.5)
+    expect(contrastRatio(HEX.darkGray600, HEX.blue950)).toBeGreaterThanOrEqual(4.5) // sombre : bg-blue-50 → blue-950
+  })
+
+  it('/configuration/entites : badge « Organisation » (bg-gray-100) en text-gray-600, ≥ 4,5:1 en clair et en sombre', () => {
+    const ligne = lire('src/components/EntitesRolesManager.tsx').split('\n').find(l => l.includes('{e.rootBadge}') && l.includes('rounded-sm'))
+    expect(ligne).toBeDefined()
+    expect(ligne).not.toMatch(/(?<![\w:/-])text-gray-(?:300|400|500)(?![\w/-])/)
+    expect(ligne).toMatch(/(?<![\w:/-])text-gray-600(?![\w/-])/)
+    expect(contrastRatio(HEX.gray500, '#f3f4f6')).toBeLessThan(4.5) // 4,39:1 mesuré par axe
+    expect(contrastRatio(HEX.gray600, '#f3f4f6')).toBeGreaterThanOrEqual(4.5)
+    expect(contrastRatio(HEX.darkGray600, HEX.gray800)).toBeGreaterThanOrEqual(4.5) // sombre : bg-gray-100 → gray-800
+  })
+
+  it('/configuration/entites : « n membre(s) » lisible aussi sur l’entité sélectionnée (bg-ebios-50)', () => {
+    const ligne = lire('src/components/EntitesRolesManager.tsx').split('\n').find(l => l.includes('e.membresN'))
+    expect(ligne).toMatch(/(?<![\w:/-])text-gray-600(?![\w/-])/)
+    expect(contrastRatio(HEX.gray600, HEX.ebios50)).toBeGreaterThanOrEqual(4.5)
+    expect(contrastRatio(HEX.darkGray600, '#1e1b4b')).toBeGreaterThanOrEqual(4.5) // sombre : bg-ebios-50 → ebios-950
+  })
+
+  it('« Petite structure » : le survol sombre reste lisible (dark:hover:text-ebios-300)', () => {
+    const ligne = lire('src/components/PetiteStructureGuide.tsx').split('\n').find(l => l.includes('aria-controls="petite-structure-detail"'))
+    expect(ligne).toMatch(/hover:text-ebios-700/)
+    expect(ligne).toMatch(/dark:hover:text-ebios-300/)
+    expect(contrastRatio('#4338ca', '#1e2939')).toBeLessThan(4.5) // 1,85:1 mesuré par axe
+    expect(contrastRatio('#a5b8fc', '#1e2939')).toBeGreaterThanOrEqual(4.5)
+  })
+
   // Cliquet : le reste du code ne doit pas ajouter de texte gris clair (dette historique, à réduire).
   it('cliquet global : le nombre de textes pâles ne doit pas augmenter', () => {
     let total = 0
@@ -149,5 +187,5 @@ describe('textes pâles (KO-R6-4)', () => {
   })
 })
 
-// Relevé du 17/12/2026 après correction des écrans mesurés ; à abaisser quand on en corrige d’autres.
-const CLIQUET = 333
+// Relevé du 17/12/2026 après v2-rejeu-8 (/actions, /configuration/entites, /admin/security) ; à abaisser quand on en corrige d’autres.
+const CLIQUET = 311

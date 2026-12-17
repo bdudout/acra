@@ -129,7 +129,7 @@ export default function EntitesRolesManager({ orgId }: { orgId: string }) {
         {/* Arborescence */}
         <div className="card p-4">
           <h2 className="text-sm font-semibold text-gray-800 mb-3">{e.treeTitle}</h2>
-          {loading ? <p className="text-gray-400 text-sm py-6 text-center">{e.loading}</p> : (
+          {loading ? <p className="text-gray-600 text-sm py-6 text-center">{e.loading}</p> : (
             <ul className="space-y-1">
               {entites.map(x => (
                 <li key={x.id}>
@@ -138,8 +138,8 @@ export default function EntitesRolesManager({ orgId }: { orgId: string }) {
                     className={`w-full text-left rounded-md px-2 py-1.5 text-sm flex items-center gap-1.5 transition ${selId === x.id ? 'bg-ebios-50 ring-1 ring-ebios-300 text-ebios-900 dark:text-ebios-100' : 'hover:bg-gray-50 text-gray-800'}`}>
                     {x.depth > 0 && <CornerDownRight size={13} className="text-gray-300 shrink-0" aria-hidden="true" />}
                     <span className="font-medium truncate">{x.nom}</span>
-                    {x.isRoot && <span className="rounded-sm bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-gray-500 shrink-0">{e.rootBadge}</span>}
-                    <span className="ml-auto text-[11px] text-gray-400 shrink-0">{e.membresN.replace('{n}', String(x.membres))}</span>
+                    {x.isRoot && <span className="rounded-sm bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-gray-600 shrink-0">{e.rootBadge}</span>}
+                    <span className="ml-auto text-[11px] text-gray-600 shrink-0">{e.membresN.replace('{n}', String(x.membres))}</span>
                   </button>
                 </li>
               ))}
@@ -150,22 +150,22 @@ export default function EntitesRolesManager({ orgId }: { orgId: string }) {
         {/* Membres de l'entité sélectionnée */}
         <div className="card p-4">
           {!selected ? (
-            <p className="text-gray-400 text-sm py-6 text-center">{e.selectEntite}</p>
+            <p className="text-gray-600 text-sm py-6 text-center">{e.selectEntite}</p>
           ) : (
             <>
               <h2 className="text-sm font-semibold text-gray-800 mb-3">{e.membresTitle.replace('{nom}', selected.nom)}</h2>
               <ul className="divide-y divide-gray-100 mb-4">
-                {members.length === 0 && <li className="text-gray-400 text-sm py-3">{e.noMembers}</li>}
+                {members.length === 0 && <li className="text-gray-600 text-sm py-3">{e.noMembers}</li>}
                 {members.map(m => (
                   <li key={m.id} className="flex items-center gap-2 py-2 text-sm">
                     <div className="min-w-0">
                       <div className="text-gray-800 truncate">{m.user.name || m.user.email}</div>
-                      <div className="text-[11px] text-gray-400 truncate">
+                      <div className="text-[11px] text-gray-600 truncate">
                         {m.user.email} · {(t.roles as Record<string, string>)[m.role] ?? m.role} · {m.scope === 'SUBTREE' ? e.scopeSubtree : e.scopeNode}
                       </div>
                     </div>
                     <button onClick={() => retirerMembre(m.id)} title={e.remove}
-                      className="ml-auto text-gray-400 hover:text-red-600 shrink-0"><Trash2 size={15} aria-hidden="true" /></button>
+                      className="ml-auto text-gray-500 hover:text-red-600 shrink-0"><Trash2 size={15} aria-hidden="true" /></button>
                   </li>
                 ))}
               </ul>

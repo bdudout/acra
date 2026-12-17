@@ -336,12 +336,13 @@ export default function AccessPanel({
             <div className="w-8 h-8 rounded-full bg-ebios-500 text-white flex items-center justify-center text-sm font-bold shrink-0">
               {(ownerName ?? ownerEmail ?? '?')[0].toUpperCase()}
             </div>
-            <div className="flex-1 min-w-0">
-              <div className="text-sm font-medium text-gray-800 break-all">
+            {/* v2-rejeu-8 : comme les autres collaborateurs, sous 640 px le nom et l'e-mail occupent la ligne et le badge passe dessous. */}
+            <div className="flex-1 min-w-[8rem] basis-[calc(100%-2.75rem)] sm:basis-0">
+              <div className="text-sm font-medium text-gray-800 break-words">
                 {ownerName || ownerEmail}
                 {ownerId === currentUserId && <span className="ml-2 text-xs text-ebios-600 whitespace-nowrap">{t.access.youLabel}</span>}
               </div>
-              <div className="text-xs text-gray-600 break-all">{ownerEmail}</div>
+              <div className="text-xs text-gray-600 break-words">{ownerEmail}</div>
             </div>
             <span className="text-xs px-2 py-1 rounded-full bg-ebios-100 text-ebios-700 font-medium shrink-0 whitespace-nowrap">
               {t.access.ownerLabel}

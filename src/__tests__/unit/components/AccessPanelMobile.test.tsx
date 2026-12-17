@@ -29,11 +29,16 @@ describe('AccessPanel — ligne du propriétaire sans débordement mobile (KO-R6
     const ligne = badge.parentElement
     expect(classes(ligne)).toEqual(expect.arrayContaining(['flex-wrap', 'min-w-0']))
     const texte = ligne?.children[1] ?? null
-    expect(classes(texte)).toEqual(expect.arrayContaining(['flex-1', 'min-w-0']))
+    // v2-rejeu-8 §5 : comme pour les autres collaborateurs, le bloc nom/e-mail occupe la ligne à côté de l'avatar
+    // sous 640 px et le badge passe dessous, au lieu de couper l'e-mail en plein mot.
+    expect(classes(texte)).toEqual(expect.arrayContaining(['flex-1', 'min-w-[8rem]', 'basis-[calc(100%-2.75rem)]', 'sm:basis-0']))
     expect(classes(badge)).toEqual(expect.arrayContaining(['shrink-0']))
-    // Le nom (repli sur l'e-mail) et l'e-mail sont coupables n'importe où.
+    // Le nom (repli sur l'e-mail) et l'e-mail se coupent aux limites de mots, et en dernier recours seulement dans un mot.
     const emails = screen.getAllByText(EMAIL, { exact: false })
-    for (const e of emails) expect(classes(e)).toEqual(expect.arrayContaining(['break-all']))
+    for (const e of emails) {
+      expect(classes(e)).toEqual(expect.arrayContaining(['break-words']))
+      expect(classes(e)).not.toContain('break-all')
+    }
     // e-mail du propriétaire sur bg-ebios-50 : gray-500 = 4,33:1 → gray-600 (KO-R6-4)
     expect(classes(emails[emails.length - 1])).toContain('text-gray-600')
   })
