@@ -35,7 +35,8 @@ test.describe('Incidents — régimes de notification et pertes', () => {
       // Tableau compact : « Qualifier » est dans le menu « Actions » de la ligne.
       await ligne.getByText('Actions', { exact: true }).click()
       await page.getByRole('menu').getByRole('menuitem', { name: 'Qualifier' }).click()
-      await page.getByLabel('Catégorie').selectOption({ index: 1 })
+      // « Trier et filtrer : Catégorie » (bouton d'en-tête) porte aussi ce nom : on vise la liste déroulante.
+      await page.getByRole('combobox', { name: /^Catégorie/ }).selectOption({ index: 1 })
       await page.getByRole('button', { name: 'Ajouter une perte' }).click()
       await page.getByLabel('Montant — Pertes (composantes) 1').fill('6000')
       await page.getByRole('button', { name: 'Enregistrer' }).click()
