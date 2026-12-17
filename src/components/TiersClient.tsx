@@ -291,7 +291,7 @@ export default function TiersClient({ tiers, canMerge = false }: { tiers: TierRo
 
       {/* Aucun doublon visible mais des groupes ignorés : accès à la restauration */}
       {visibleDups.length === 0 && ignoredDups.length > 0 && (
-        <div className="mb-4 text-xs text-gray-400">
+        <div className="mb-4 text-xs text-gray-600">
           <button type="button" onClick={() => setShowIgnored(v => !v)} className="underline hover:text-gray-600">
             {ignoredDups.length} {t.tiers.dupIgnoredCount} — {showIgnored ? t.tiers.dupHideIgnored : t.tiers.dupShowIgnored}
           </button>
@@ -333,7 +333,7 @@ export default function TiersClient({ tiers, canMerge = false }: { tiers: TierRo
       ) : (
         <>
           <p className="text-xs text-gray-500 mb-1">{filtered.length} / {tiers.length} {t.tiers.countLabel}</p>
-          <p className="text-xs text-gray-400 italic mb-3">{t.workshop.a3.radar.multiLegend}</p>
+          <p className="text-xs text-gray-600 italic mb-3">{t.workshop.a3.radar.multiLegend}</p>
           <div data-testid="tiers-mobile-list" className="space-y-2 sm:hidden">
             {shown.map(x => (
               <div key={x.key} className="rounded-xl border border-gray-200 bg-white p-3 shadow-xs">
@@ -380,7 +380,7 @@ export default function TiersClient({ tiers, canMerge = false }: { tiers: TierRo
                         )}
                       </div>
                       {x.occurrences > 1 && (
-                        <div className="text-[10px] text-gray-400 mt-0.5">{x.occurrences} {t.tiers.occurrences}</div>
+                        <div className="text-[10px] text-gray-600 mt-0.5">{x.occurrences} {t.tiers.occurrences}</div>
                       )}
                     </td>
                     <td className="px-4 py-3 hidden sm:table-cell">
@@ -408,7 +408,7 @@ export default function TiersClient({ tiers, canMerge = false }: { tiers: TierRo
                     </td>
                     <td className="px-4 py-3 text-center hidden md:table-cell">
                       <span className="text-sm font-bold text-gray-800">{x.menace.toFixed(2)}</span>
-                      <div className="text-[10px] text-gray-400">{t.workshop.a3.ppExpLabel} {x.exposition} · {t.workshop.a3.ppFiabLabel} {x.fiabilite}</div>
+                      <div className="text-[10px] text-gray-600">{t.workshop.a3.ppExpLabel} {x.exposition} · {t.workshop.a3.ppFiabLabel} {x.fiabilite}</div>
                     </td>
                     <td className="px-4 py-3 text-center">
                       <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${ZONE_STYLE[x.zone].badge}`}>

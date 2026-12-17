@@ -21,4 +21,9 @@ describe('KO-R10-2 — compteurs des filtres de /tiers', () => {
     const src = lire('src/components/TiersClient.tsx')
     expect(src).not.toMatch(/className="opacity-70"/)
   })
+
+  it('n\'utilise plus text-gray-400 (2,6:1 en clair) dans la liste des tiers (rejeu 11)', () => {
+    const src = lire('src/components/TiersClient.tsx')
+    expect(src).not.toMatch(/text-gray-400/)
+  })
 })
