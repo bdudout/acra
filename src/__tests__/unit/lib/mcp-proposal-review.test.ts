@@ -4,8 +4,7 @@
  */
 import { describe, it, expect, vi } from 'vitest'
 import {
-  DELAI_RESERVATION_MS, ERREUR_DEJA_TRAITEE, PropositionDejaTraitee, STATUT_EN_COURS,
-  avecReservation, libererReservationsEchues, marquerAccepteeDansTx, marquerRejetee, peutValiderPropositionOrg, reservationEchue,
+  DELAI_RESERVATION_MS, libererReservationsEchues, peutValiderPropositionOrg, reservationEchue,
 } from '@/lib/mcp-proposal-review.server'
 
 const db = (count: number) => {
@@ -14,59 +13,13 @@ const db = (count: number) => {
 }
 const arg = (fn: { mock: { calls: unknown[][] } }, i = 0) => fn.mock.calls[i][0] as { where: Record<string, unknown>; data: Record<string, unknown> }
 
-describe('marquerAccepteeDansTx', () => {
-  it('ne marque que si la proposition est encore EN_ATTENTE (mise à jour conditionnelle)', async () => {
-    const { updateMany, client } = db(1)
-    await marquerAccepteeDansTx(client, 'p1', 'obj1', 'u1', 'ok')
-    expect(arg(updateMany)).toMatchObject({ where: { id: 'p1', statut: 'EN_ATTENTE' }, data: { statut: 'ACCEPTEE', appliedId: 'obj1', reviewedById: 'u1', reviewNote: 'ok' } })
-  })
-  it('déjà traitée (count = 0) → lève PropositionDejaTraitee (la transaction est annulée)', async () => {
-    const { client } = db(0)
-    await expect(marquerAccepteeDansTx(client, 'p1', 'obj1', 'u1')).rejects.toBeInstanceOf(PropositionDejaTraitee)
-  })
-})
-
-describe('marquerRejetee', () => {
-  it('conditionnelle : vrai si rejetée, faux si déjà traitée', async () => {
-    const ok = db(1)
-    expect(await marquerRejetee(ok.client, 'p1', 'u1', 'hors périmètre')).toBe(true)
-    expect(arg(ok.updateMany)).toMatchObject({ where: { id: 'p1', statut: 'EN_ATTENTE' }, data: { statut: 'REJETEE', reviewNote: 'hors périmètre' } })
-    expect(await marquerRejetee(db(0).client, 'p1', 'u1')).toBe(false)
-  })
-})
-
-describe('avecReservation (application hors transaction de la route)', () => {
-  it('réserve EN_ATTENTE → EN_COURS, applique, puis finalise ACCEPTEE depuis EN_COURS', async () => {
-    const { updateMany, client } = db(1)
-    const apply = vi.fn(async () => ({ ok: true as const, appliedId: 'obj1' }))
-    const res = await avecReservation(client, 'p1', 'u1', 'n', apply)
-    expect(res).toEqual({ ok: true, appliedId: 'obj1' })
-    expect(arg(updateMany, 0)).toMatchObject({ where: { id: 'p1', statut: 'EN_ATTENTE' }, data: { statut: STATUT_EN_COURS } })
-    expect(arg(updateMany, 1)).toMatchObject({ where: { id: 'p1', statut: STATUT_EN_COURS }, data: { statut: 'ACCEPTEE', appliedId: 'obj1' } })
-  })
-  it('réservation impossible (déjà prise ou traitée) → 409 sans appliquer', async () => {
-    const { client } = db(0)
-    const apply = vi.fn()
-    expect(await avecReservation(client, 'p1', 'u1', undefined, apply)).toEqual({ ok: false, status: 409, error: ERREUR_DEJA_TRAITEE })
-    expect(apply).not.toHaveBeenCalled()
-  })
-  it('échec ou exception de l\'application → la proposition revient EN_ATTENTE', async () => {
-    const { updateMany, client } = db(1)
-    expect(await avecReservation(client, 'p1', 'u1', undefined, async () => ({ ok: false as const, error: 'x', status: 422 }))).toEqual({ ok: false, error: 'x', status: 422 })
-    expect(arg(updateMany, 1)).toMatchObject({ where: { id: 'p1', statut: STATUT_EN_COURS }, data: { statut: 'EN_ATTENTE' } })
-    updateMany.mockClear()
-    await expect(avecReservation(client, 'p1', 'u1', undefined, async () => { throw new Error('boom') })).rejects.toThrow('boom')
-    expect(arg(updateMany, 1)).toMatchObject({ data: { statut: 'EN_ATTENTE' } })
-  })
-  it('exception de l\'application et libération en échec → l\'erreur d\'origine est relancée', async () => {
-    const updateMany = vi.fn(async (..._a: unknown[]) => ({ count: 1 }))
-    updateMany.mockResolvedValueOnce({ count: 1 }).mockRejectedValueOnce(new Error('base perdue'))
-    await expect(avecReservation({ mcpProposal: { updateMany } } as never, 'p1', 'u1', undefined, async () => { throw new Error('boom') })).rejects.toThrow('boom')
-  })
-  it('finalise sans réécrire si l\'application a déjà marqué la proposition (finaliser: false)', async () => {
-    const { updateMany, client } = db(1)
-    await avecReservation(client, 'p1', 'u1', undefined, async () => ({ ok: true as const, appliedId: 'r' }), { finaliser: false })
-    expect(updateMany).toHaveBeenCalledTimes(1)
+// Limites connues 1.0.6 : code mort retiré (référencé seulement par ses tests) — la route d'acceptation tient sa
+// propre réservation et réutilise `enregistrerObjetApplique`, `libererReservationsEchues` et `ERREUR_DEJA_TRAITEE`.
+describe('code mort retiré', () => {
+  it('marquerAccepteeDansTx, marquerRejetee, avecReservation et PropositionDejaTraitee ne sont plus exportés', async () => {
+    const mod = await import('@/lib/mcp-proposal-review.server') as Record<string, unknown>
+    for (const nom of ['marquerAccepteeDansTx', 'marquerRejetee', 'avecReservation', 'PropositionDejaTraitee']) expect(mod[nom]).toBeUndefined()
+    expect(mod.ERREUR_DEJA_TRAITEE).toBe('Proposition déjà traitée')
   })
 })
 

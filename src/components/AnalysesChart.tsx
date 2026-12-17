@@ -93,7 +93,7 @@ export default function AnalysesChart({ analyses }: Props) {
                         {a.nom}
                       </div>
                       {a.isSocle && (
-                        <span className="text-xs shrink-0" title="Analyse socle"><Landmark size={18} aria-hidden="true" /></span>
+                        <span className="text-xs shrink-0" title={t.a11y.baselineAnalysis}><Landmark size={18} aria-hidden="true" /></span>
                       )}
                     </div>
                     <div className={`text-xs mt-0.5 ${fini ? 'text-green-700' : 'text-orange-700'}`}>

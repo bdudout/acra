@@ -46,8 +46,10 @@ export default function OrganizationsAdminPage() {
 
   // Garde : réservé au SUPER_ADMIN.
   useEffect(() => {
-    if (status === 'authenticated' && (session?.user as any)?.role !== 'SUPER_ADMIN') router.replace('/dashboard')
+    if (status === 'authenticated' && (session?.user as { role?: string } | undefined)?.role !== 'SUPER_ADMIN') router.replace('/dashboard')
   }, [status, session, router])
+  // API réservées au SUPER_ADMIN : un ADMIN d'organisation renvoyé ci-dessus ne les appelle pas (pas de 403 en console).
+  const autorise = status === 'authenticated' && (session?.user as { role?: string } | undefined)?.role === 'SUPER_ADMIN'
 
   const loadOrgs = useCallback(async () => {
     setLoading(true)
@@ -61,7 +63,7 @@ export default function OrganizationsAdminPage() {
     if (res.ok) setMembers((await res.json()).members ?? [])
   }, [])
 
-  useEffect(() => { loadOrgs() }, [loadOrgs])
+  useEffect(() => { if (autorise) loadOrgs() }, [loadOrgs, autorise])
   useEffect(() => { if (selected) loadMembers(selected) }, [selected, loadMembers])
   useEffect(() => {
     const org = orgs.find(candidate => candidate.id === selected)
@@ -71,11 +73,12 @@ export default function OrganizationsAdminPage() {
     }
   }, [selected, orgs])
   useEffect(() => {
+    if (!autorise) return
     fetch('/api/admin/scales-scope', { cache: 'no-store' })
       .then(r => (r.ok ? r.json() : null))
       .then(d => { if (d?.scalesScope) setScalesScope(d.scalesScope) })
       .catch(() => {})
-  }, [])
+  }, [autorise])
 
   async function changeScalesScope(mode: 'SHARED' | 'PER_ORG') {
     setScalesScope(mode)

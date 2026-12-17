@@ -6,14 +6,14 @@ import { analyseAccessWhere } from '@/lib/org-context.server'
 import { canViewAnalyse } from '@/lib/permissions'
 import { rateLimit, rateLimitHeaders, LIMIT_EXPORT } from '@/lib/rate-limit'
 import { sanitizeForSpreadsheet } from '@/lib/spreadsheet-safe'
-import ExcelJS from 'exceljs'
 import { loadPdfRuntime } from '@/lib/pdf-runtime'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { usesDirectRiskEntry } from '@/lib/methodes'
 import { patternLabel, patternsOf } from '@/lib/patterns-archi'
 import { loadDirectReport } from '@/lib/rapport-methode-directe.server'
 import { buildDirectReportWorkbook } from '@/lib/rapport-methode-directe-xlsx'
-import { addAtelier1Sheets, type CadrageAtelier1 } from '@/lib/analyse-xlsx-atelier1'
+import { buildAnalyseWorkbook, resolveExportLocale, type AnalyseXlsx } from '@/lib/analyse-xlsx'
+import { getServerLocale } from '@/lib/i18n'
 // Import side-effect uniquement : force Next à TRACER @react-pdf/renderer dans le
 // build standalone (le rendu réel passe par le CJS esbuild chargé au runtime).
 import '@react-pdf/renderer'
@@ -280,213 +280,9 @@ export async function GET(
   }
 
   if (format === 'xlsx') {
-    // Alias court pour neutraliser l'injection de formules sur les champs texte libres
-    const S = sanitizeForSpreadsheet
-    const wb = new ExcelJS.Workbook()
-    wb.creator  = 'ACRA — Augmented Cyber (& Business) Risk Analysis'
-    wb.created  = new Date()
-    wb.modified = new Date()
-
-    // Style partagé pour les lignes d'en-tête
-    const headerFill: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF4338CA' } }
-    const headerFont: Partial<ExcelJS.Font> = { bold: true, color: { argb: 'FFFFFFFF' }, size: 11 }
-    function styleHeaderRow(ws: ExcelJS.Worksheet) {
-      ws.getRow(1).eachCell((cell: ExcelJS.Cell) => {
-        cell.fill = headerFill
-        cell.font = headerFont
-        cell.alignment = { vertical: 'middle', wrapText: false }
-      })
-      ws.getRow(1).height = 20
-    }
-
-    // ── Feuille 1 : Résumé ─────────────────────────────────────────────
-    const wsResume = wb.addWorksheet('Résumé')
-    wsResume.columns = [
-      { key: 'champ', width: 32 },
-      { key: 'valeur', width: 52 },
-    ]
-    const cadrage = analyse.cadrage as { perimetre?: string } | null
-    wsResume.addRows([
-      ['ACRA — Analyse de risques EBIOS RM', ''],
-      ['', ''],
-      ['Nom de l\'analyse', S(analyse.nom)],
-      ['Organisation', S(analyse.organisation ?? '')],
-      ['Secteur', S(analyse.secteur ?? '')],
-      ['Patterns d\'architecture', S(patternsOf(analyse).map(c => patternLabel(c, 'fr')).join(' ; '))],
-      ['Périmètre', S(cadrage?.perimetre ?? '')],
-      ['Statut', analyse.statut],
-      ['Date de création', new Date(analyse.createdAt).toLocaleDateString('fr-FR')],
-      ['Dernière mise à jour', new Date(analyse.updatedAt).toLocaleDateString('fr-FR')],
-      ['', ''],
-      ['Statistiques', ''],
-      ['Sources de risque retenues', analyse.sourcesRisque.filter((s: { retenu: boolean }) => s.retenu).length],
-      ['Scénarios stratégiques retenus', analyse.scenariosStrategiques.filter((s: { retenu: boolean }) => s.retenu).length],
-      ['Scénarios opérationnels', analyse.scenariosOperationnels.length],
-      ['Risques identifiés', analyse.risques.length],
-      ['Mesures de sécurité', analyse.mesures.length],
-    ])
-    // Titre en gras sur la première ligne
-    wsResume.getCell('A1').font = { bold: true, size: 13 }
-
-    // ── Atelier 1 : valeurs métier, biens supports, événements redoutés (KO-C,
-    // parité avec le PDF) — libellés dans la langue de l'export (?lang=, repli fr).
-    const xlsxLangParam = searchParams.get('lang')
-    const xlsxLocale = ['fr', 'en', 'de', 'es', 'it'].includes(xlsxLangParam ?? '') ? (xlsxLangParam as string) : 'fr'
-    addAtelier1Sheets(wb, analyse.cadrage as CadrageAtelier1 | null, xlsxLocale)
-
-    // ── Feuille 2 : Sources de risque ──────────────────────────────────
-    const wsSR = wb.addWorksheet('Sources de risque')
-    wsSR.columns = [
-      { header: 'Nom',           key: 'nom',    width: 42 },
-      { header: 'Catégorie',     key: 'cat',    width: 22 },
-      { header: 'Pertinence',    key: 'pert',   width: 13 },
-      { header: 'Retenu',        key: 'ret',    width: 11 },
-      { header: 'Objectifs visés', key: 'ovs',  width: 62 },
-    ]
-    analyse.sourcesRisque.forEach((sr: {
-      nom: string; categorie: string | null; pertinence: number; retenu: boolean; objectifsVises: unknown
-    }) => wsSR.addRow({
-      nom:  S(sr.nom),
-      cat:  S(sr.categorie ?? ''),
-      pert: sr.pertinence,
-      ret:  sr.retenu ? 'Oui' : 'Non',
-      ovs:  S((sr.objectifsVises as { nom: string }[] || []).map(o => o.nom).join(', ')),
-    }))
-    styleHeaderRow(wsSR)
-
-    // ── Feuille 3 : Scénarios stratégiques ────────────────────────────
-    const wsSS = wb.addWorksheet('Scénarios stratégiques')
-    wsSS.columns = [
-      { header: 'Nom',            key: 'nom',   width: 42 },
-      { header: 'Vraisemblance',  key: 'vrai',  width: 15 },
-      { header: 'Gravité',        key: 'grav',  width: 11 },
-      { header: 'Niveau risque',  key: 'niv',   width: 14 },
-      { header: 'Retenu',         key: 'ret',   width: 11 },
-      { header: 'Description',    key: 'desc',  width: 62 },
-    ]
-    analyse.scenariosStrategiques.forEach((ss: {
-      nom: string; vraisemblance: number; gravite: number; niveauRisque: number;
-      retenu: boolean; description: string | null
-    }) => wsSS.addRow({
-      nom: S(ss.nom), vrai: ss.vraisemblance, grav: ss.gravite,
-      niv: ss.niveauRisque, ret: ss.retenu ? 'Oui' : 'Non', desc: S(ss.description ?? ''),
-    }))
-    styleHeaderRow(wsSS)
-
-    // ── Feuille 4 : Scénarios opérationnels ──────────────────────────
-    const wsSO = wb.addWorksheet('Scénarios opérationnels')
-    wsSO.columns = [
-      { header: 'Nom',           key: 'nom',  width: 42 },
-      { header: 'Vraisemblance', key: 'vrai', width: 15 },
-      { header: 'Gravité',       key: 'grav', width: 11 },
-      { header: 'Description',   key: 'desc', width: 62 },
-    ]
-    analyse.scenariosOperationnels.forEach((so: {
-      nom: string; vraisemblance: number; gravite: number; description: string | null
-    }) => wsSO.addRow({
-      nom: S(so.nom), vrai: so.vraisemblance, grav: so.gravite, desc: S(so.description ?? ''),
-    }))
-    styleHeaderRow(wsSO)
-
-    // ── Feuille 5 : Risques ───────────────────────────────────────────
-    const wsR = wb.addWorksheet('Risques')
-    wsR.columns = [
-      { header: 'Nom',            key: 'nom',    width: 42 },
-      { header: 'Gravité',        key: 'grav',   width: 11 },
-      { header: 'Vraisemblance',  key: 'vrai',   width: 15 },
-      { header: 'Niveau risque',  key: 'niv',    width: 14 },
-      { header: 'Stratégie',      key: 'strat',  width: 15 },
-      { header: 'Niveau résiduel',key: 'resid',  width: 16 },
-      { header: 'Description',    key: 'desc',   width: 62 },
-    ]
-    analyse.risques.forEach((r: {
-      nom: string; gravite: number; vraisemblance: number; niveauRisque: number;
-      strategie: string | null; niveauResiduel: number | null; description: string | null
-    }) => wsR.addRow({
-      nom: S(r.nom), grav: r.gravite, vrai: r.vraisemblance, niv: r.niveauRisque,
-      strat: S(r.strategie ?? ''), resid: r.niveauResiduel ?? '', desc: S(r.description ?? ''),
-    }))
-    styleHeaderRow(wsR)
-
-    // ── Feuille 6 : Mesures de sécurité ──────────────────────────────
-    const wsM = wb.addWorksheet('Mesures de sécurité')
-    wsM.columns = [
-      { header: 'Nom',         key: 'nom',   width: 42 },
-      { header: 'Type',        key: 'type',  width: 18 },
-      { header: 'Priorité',    key: 'prio',  width: 11 },
-      { header: 'Statut',      key: 'stat',  width: 14 },
-      { header: 'Responsable', key: 'resp',  width: 22 },
-      { header: 'Entité',      key: 'ent',   width: 18 },
-      { header: 'Échéance',    key: 'ech',   width: 14 },
-      { header: 'Description', key: 'desc',  width: 62 },
-    ]
-    analyse.mesures.forEach((m: {
-      nom: string; type: string | null; priorite: number; statut: string;
-      responsable: string | null; entite?: string | null; echeance: Date | null; description: string | null
-    }) => wsM.addRow({
-      nom: S(m.nom), type: S(m.type ?? ''), prio: `P${m.priorite}`, stat: S(m.statut),
-      resp: S(m.responsable ?? ''),
-      ent: S(m.entite ?? ''),
-      ech: m.echeance ? new Date(m.echeance).toLocaleDateString('fr-FR') : '',
-      desc: S(m.description ?? ''),
-    }))
-    styleHeaderRow(wsM)
-
-    // ── Feuille 7 : Parties prenantes ─────────────────────────────────
-    if (analyse.partiesPrenantes.length > 0) {
-      const wsPP = wb.addWorksheet('Parties prenantes')
-      wsPP.columns = [
-        { header: 'Nom',          key: 'nom',  width: 42 },
-        { header: 'Type',         key: 'type', width: 18 },
-        { header: 'Dépendance',   key: 'dep',  width: 12 },
-        { header: 'Pénétration',  key: 'pen',  width: 12 },
-        { header: 'Maturité',     key: 'mat',  width: 12 },
-        { header: 'Confiance',    key: 'conf', width: 12 },
-        { header: 'Exposition',   key: 'exp',  width: 12 },
-        { header: 'Fiabilité',    key: 'fid',  width: 12 },
-        { header: 'Menace',       key: 'men',  width: 10 },
-      ]
-      analyse.partiesPrenantes.forEach((pp: {
-        nom: string; type: string; exposition: number; fiabilite: number
-        dependance: number; penetration: number; maturite: number; confiance: number
-      }) => wsPP.addRow({
-        nom: S(pp.nom), type: S(pp.type),
-        dep: pp.dependance, pen: pp.penetration, mat: pp.maturite, conf: pp.confiance,
-        exp: pp.exposition, fid: pp.fiabilite,
-        men: Number((pp.exposition / pp.fiabilite).toFixed(2)),
-      }))
-      styleHeaderRow(wsPP)
-    }
-
-    // ── Feuille 8 : Conformité au socle (cohérence avec PDF/CSV) ───────
-    const socleXlsx = (analyse.cadrage as { socleSecurite?: { ref?: string; nom?: string; statut?: string }[] } | null)?.socleSecurite ?? []
-    if (socleXlsx.length > 0) {
-      const wsSocle = wb.addWorksheet('Conformité socle')
-      wsSocle.columns = [
-        { header: 'Référence', key: 'ref', width: 24 },
-        { header: 'Statut', key: 'statut', width: 18 },
-      ]
-      socleXlsx.forEach(e => wsSocle.addRow({ ref: S(e.ref ?? e.nom ?? ''), statut: S(e.statut ?? '') }))
-      styleHeaderRow(wsSocle)
-    }
-
-    // ── Feuille 9 : Révisions ─────────────────────────────────────────
-    if (analyse.revisions.length > 0) {
-      const wsRev = wb.addWorksheet('Révisions')
-      wsRev.columns = [
-        { header: 'Version', key: 'version', width: 12 },
-        { header: 'Date',    key: 'date',    width: 14 },
-        { header: 'Cycle',   key: 'cycle',   width: 16 },
-        { header: 'Note',    key: 'note',    width: 62 },
-      ]
-      analyse.revisions.forEach((rev: { version: string; createdAt: Date; cycle?: string; note: string | null }) => wsRev.addRow({
-        version: S(rev.version),
-        date: rev.createdAt ? new Date(rev.createdAt).toLocaleDateString('fr-FR') : '',
-        cycle: S(rev.cycle ?? ''),
-        note: S(rev.note ?? ''),
-      }))
-      styleHeaderRow(wsRev)
-    }
+    // Classeur complet libellé dans la langue de l'utilisateur (?lang= prioritaire, sinon cookie de langue).
+    const xlsxLocale = resolveExportLocale(searchParams.get('lang'), await getServerLocale())
+    const wb = buildAnalyseWorkbook(analyse as unknown as AnalyseXlsx, xlsxLocale)
 
     const buf = await wb.xlsx.writeBuffer()
     const safeName = analyse.nom.replace(/[^a-zA-Z0-9\-_]/g, '-').slice(0, 64)

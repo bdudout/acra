@@ -123,7 +123,7 @@ export default function ConfigurationPage() {
   // traduits dans les noms accessibles ; un libellé personnalisé reste tel quel.
   const trL = (l: string) => (t.scaleDefaults as Record<string, string>)[l] ?? l
   const trStrat = (code: string) => (t.strategyLabels as Record<string, string>)[code] ?? code
-  const { CATEGORIES_BIENS_SUPPORTS } = useEbiosData()
+  const { CATEGORIES_BIENS_SUPPORTS, TYPES_ACTION_ELEMENTAIRE } = useEbiosData()
   const { data: session } = useSession()
   // Rôle effectif dans l'organisation active (celui des API) ; repli sur le rôle de session le temps du chargement.
   const [activeRole, setActiveRole] = useState<string | null | undefined>(undefined)
@@ -541,19 +541,14 @@ export default function ConfigurationPage() {
       },
     })
   }
-  // Libellés des valeurs enum (par catégorie+champ)
-  // Libellés (FR) des valeurs enum des ateliers 2 à 5 — affichage dans les menus de l'éditeur
+  // Libellés des valeurs enum des ateliers 2 à 5 (menus de l'éditeur d'exemples), issus de l'i18n :
+  // catégories de sources de risque, types de parties prenantes, critères DICT, phases d'attaque, types de mesure.
   const ENUM_LABELS: Record<string, string> = {
-    CYBERCRIMINEL: 'Cybercriminel', ETAT_NATION: 'État / groupe étatique', CONCURRENT: 'Concurrent',
-    ACTIVISTE: 'Hacktiviste', EMPLOYE_MALVEILLANT: 'Employé malveillant', PRESTATAIRE: 'Prestataire',
-    AMATEUR: 'Amateur', TERRORISTE: 'Terroriste', AUTRE: 'Autre',
-    D: 'Disponibilité (D)', I: 'Intégrité (I)', C: 'Confidentialité (C)', T: 'Traçabilité (T)',
-    FOURNISSEUR: 'Fournisseur', CLIENT: 'Client', PARTENAIRE: 'Partenaire',
-    ORGANISME_REGULATION: 'Organisme de régulation',
-    RECONNAISSANCE: 'Reconnaissance', ACCES_INITIAL: 'Accès initial', PERSISTANCE: 'Persistance',
-    ESCALADE_PRIVILEGES: 'Escalade de privilèges', MOUVEMENT_LATERAL: 'Mouvement latéral',
-    EXFILTRATION: 'Exfiltration', IMPACT: 'Impact / Destruction',
-    ORGANISATIONNELLE: 'Organisationnelle', TECHNIQUE: 'Technique', DETECTIVE: 'Détective', PHYSIQUE: 'Physique',
+    ...(t.workshop.a3.ppTypes as Record<string, string>),
+    ...Object.fromEntries(Object.entries(t.workshop.a2.cats as Record<string, { label: string }>).map(([k, v]) => [k, v.label])),
+    D: `${t.workshop.a1.vmDictD} (D)`, I: `${t.workshop.a1.vmDictI} (I)`, C: `${t.workshop.a1.vmDictC} (C)`, T: `${t.workshop.a1.vmDictT} (T)`,
+    ...Object.fromEntries(TYPES_ACTION_ELEMENTAIRE.map(x => [x.value, x.label])),
+    ...(t.actions.type as Record<string, string>),
   }
   const enumLabel = (cat: string, key: string, value: string): string => {
     if (cat === 'biensSupports' && key === 'type') {

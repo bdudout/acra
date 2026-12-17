@@ -478,7 +478,7 @@ export default function AnalysesClient({ demo = false, projets360 = false, canCr
                         onClick={() => setPendingDelete(a.id)}
                         disabled={deleting === a.id}
                         className="p-2 text-gray-500 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
-                        title="Supprimer"
+                        title={t.delete}
                         aria-label={t.a11y.deleteAnalysis}
                       >
                         {deleting === a.id ? '…' : <Trash2 size={16} aria-hidden="true" />}

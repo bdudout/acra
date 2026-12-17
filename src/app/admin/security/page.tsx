@@ -141,6 +141,8 @@ export default function AdminSecurityPage() {
     if (status === 'unauthenticated') router.push('/auth/signin')
     if (status === 'authenticated' && !isSuperAdmin) router.push('/dashboard')
   }, [status, isSuperAdmin, router])
+  // API réservées au SUPER_ADMIN : un ADMIN d'organisation renvoyé ci-dessus ne les appelle pas (pas de 403 en console).
+  const autorise = status === 'authenticated' && isSuperAdmin
   const [policy, setPolicy]           = useState<Policy>(DEFAULT)
   const [loading, setLoading]         = useState(true)
   const [saving, setSaving]           = useState(false)
@@ -171,23 +173,25 @@ export default function AdminSecurityPage() {
       })
   }, [])
 
-  useEffect(() => { loadPolicy() }, [loadPolicy])
+  useEffect(() => { if (autorise) loadPolicy() }, [loadPolicy, autorise])
 
   // Statut SMTP (activé + dernier test réussi) — garde-fou MFA / vérification d'e-mail
   useEffect(() => {
+    if (!autorise) return
     fetch('/api/admin/smtp-config')
       .then(r => r.ok ? r.json() : null)
       .then(d => setSmtpReady(!!(d && d.enabled && d.lastTestOk)))
       .catch(() => {})
-  }, [])
+  }, [autorise])
 
   // Chargement de la config SSO
   useEffect(() => {
+    if (!autorise) return
     fetch('/api/admin/sso-config')
       .then(r => r.json())
       .then(d => { if (d.id) { setSso(d); setRoleMappingText(mappingToText(d.roleMapping)) } setSsoLoading(false) })
       .catch(() => setSsoLoading(false))
-  }, [])
+  }, [autorise])
 
   // Compte à rebours — se rafraîchit chaque seconde quand la fenêtre est active
   useEffect(() => {

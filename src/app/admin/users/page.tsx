@@ -14,6 +14,7 @@ import AdminNav from '@/components/AdminNav'
 import ReassignAnalysesDialog from '@/components/ReassignAnalysesDialog'
 import { ROLE_COLORS, ROLES_ATTRIBUABLES, type UserRole } from '@/lib/permissions'
 import { statistiquesRoles, roleAffiche, apresChangementRole } from '@/lib/admin-users-stats'
+import { useModalA11y } from '@/lib/use-modal-a11y'
 
 interface UserItem {
   id: string
@@ -57,6 +58,8 @@ export default function AdminUsersPage() {
   const [creating, setCreating] = useState(false)
   const [newUser, setNewUser] = useState({ name: '', email: '', role: 'ANALYSTE' as UserRole })
   const [createError, setCreateError] = useState<string | null>(null)
+  // Panneau en ligne non modal : focus dans le premier champ, Échap le ferme et rend le focus au bouton « Créer un compte ».
+  const { dialogProps: createDialogProps } = useModalA11y<HTMLDivElement>({ onClose: () => { setShowCreate(false); setCreateError(null) }, active: showCreate, modal: false })
   // Identifiants temporaires affichés une seule fois après création (#10)
   const [createdCreds, setCreatedCreds] = useState<{ email: string; password: string } | null>(null)
   const [copied, setCopied] = useState(false)
@@ -405,7 +408,7 @@ export default function AdminUsersPage() {
           </div>
 
           {showCreate && (
-            <div className="mt-4 card p-5">
+            <div {...createDialogProps} aria-label={t.admin.createTitle} className="mt-4 card p-5">
               <h2 className="font-semibold text-gray-800 mb-4">{t.admin.createTitle}</h2>
               {createError && (
                 <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">

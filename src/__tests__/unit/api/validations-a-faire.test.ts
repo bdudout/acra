@@ -34,6 +34,14 @@ describe('validationsAFaire — demandes non décidables (statut de l’analyse)
     const ids = (await validationsAFaire('u1', 'RISK_MANAGER', ['orgA'])).map(v => v.id).sort()
     expect(ids).toEqual(['d-approuve', 'd-soumis', 'd-tic'])
   })
+  // Limites connues 1.0.6 : une demande REVUE_DONNEE sur une analyse non validable suit la même règle.
+  it('REVUE_DONNEE sur une analyse EN_COURS, REJETE ou ARCHIVE : absente ; sur SOUMIS ou APPROUVE : présente', async () => {
+    const base = { organizationId: 'orgA', statut: 'EN_ATTENTE', libelle: 'L', createdAt: new Date('2026-11-01'), decideLe: null, motifDecision: null, valideurId: null, demandeurId: 'u9' }
+    const r = (id: string, cibleId: string) => ({ ...base, id, type: 'REVUE_DONNEE', cibleId, payload: { cibleType: 'ANALYSE', motif: 'AUTRE' } })
+    h.prisma.demandeValidation.findMany.mockImplementationOnce(async () => [r('r-encours', 'aEnCours'), r('r-rejete', 'aRejete'), r('r-archive', 'aArchive'), r('r-soumis', 'aSoumis'), r('r-approuve', 'aApprouve')] as never)
+    const ids = (await validationsAFaire('u1', 'RISK_MANAGER', ['orgA'])).map(v => v.id).sort()
+    expect(ids).toEqual(['r-approuve', 'r-soumis'])
+  })
   it('analyses lues en une seule requête (statut repris de la lecture de visibilité)', async () => {
     await validationsAFaire('u1', 'RISK_MANAGER', ['orgA'])
     expect(h.prisma.analyse.findMany).toHaveBeenCalledTimes(1)

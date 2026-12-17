@@ -99,7 +99,7 @@ export default function ConformiteTrackingCard({ rows, locale }: { rows: Conform
                 <div className="flex items-center gap-2 min-w-0">
                   {r.source === 'org'
                     ? <span className="text-xs px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700 font-medium shrink-0" title={t.dashboard.conformiteOrgBadge}><Building2 size={18} aria-hidden="true" /></span>
-                    : r.isSocle && <span className="text-xs px-1.5 py-0.5 rounded-full bg-purple-100 text-purple-700 font-medium shrink-0" title="Analyse socle"><Landmark size={18} aria-hidden="true" /></span>}
+                    : r.isSocle && <span className="text-xs px-1.5 py-0.5 rounded-full bg-purple-100 text-purple-700 font-medium shrink-0" title={t.a11y.baselineAnalysis}><Landmark size={18} aria-hidden="true" /></span>}
                   <span className="text-sm font-medium text-gray-800 truncate">{r.nom}</span>
                   <span className="text-xs text-gray-500 shrink-0">· {r.frameworkNom}</span>
                 </div>

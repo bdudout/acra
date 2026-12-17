@@ -260,12 +260,12 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
               )}
               {(analyse as any).isSocle && (
                 <span className="text-xs px-2 py-1 rounded-full bg-purple-100 text-purple-700 font-medium">
-                  <Landmark size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> Analyse socle
+                  <Landmark size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.a11y.baselineAnalysis}
                 </span>
               )}
               {(analyse as any).socle && (
                 <span className="text-xs px-2 py-1 rounded-full bg-indigo-100 text-indigo-700">
-                  <Link2 size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> Hérite de : <Link href={`/analyses/${(analyse as any).socle.id}`} className="underline hover:text-indigo-900">{(analyse as any).socle.nom}</Link>
+                  <Link2 size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.socleHeritage.inheritsFrom} <Link href={`/analyses/${(analyse as any).socle.id}`} className="underline hover:text-indigo-900">{(analyse as any).socle.nom}</Link>
                 </span>
               )}
               <span className="text-xs px-2 py-1 rounded-full bg-gray-100 text-gray-600 font-mono">

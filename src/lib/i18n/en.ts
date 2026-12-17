@@ -17,6 +17,8 @@ export const en: Translations = {
   // Codes d'erreur stables des gardes d'API (lib/with-access.server) — cf. lib/api-error.ts
   // Analyse socle (components/SocleToggle)
   socleToggle: {"activeTitle": "Baseline analysis active", "markTitle": "Mark as baseline analysis", "activeDesc": "This analysis is used as a reference baseline.", "activeDescHeritiers": "This analysis is used as a reference baseline by {n} inheriting analysis(es).", "markDesc": "Allow other analyses to inherit the business values, supporting assets and risk sources of this analysis.", "activate": "Enable", "deactivate": "Disable"},
+  // Héritage d'une analyse socle (analyses/new, analyses/[id])
+  socleHeritage: {"inheritLabel": "Inherit from a baseline analysis", "optional": "(optional)", "none": "— No baseline —", "inheritHint": "The business values, supporting assets and risk sources of the baseline will be copied as a starting point.", "inheritSelected": "The elements of the selected baseline will be copied into this analysis. You can change them freely.", "inheritsFrom": "Inherits from:"},
   // Barre de pagination des grandes listes (components/Pagination)
   pagination: {
     chargement: 'Loading…',
@@ -866,6 +868,7 @@ export const en: Translations = {
     filterFaible:   '🟢 Low (<4)',
     filterMesures:  '⚠️ P1 measures pending',
     noRisks:        'No risks match this filter.',
+    noMatch:        "No risk matching “{q}”",
     levelLabel:     'Level:',
     searchPh:       'Search a risk…',
     countShown:     '{shown} risk(s) shown{ctx} out of {total} total',

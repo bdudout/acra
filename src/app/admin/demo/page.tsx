@@ -7,6 +7,7 @@ import { useSession } from 'next-auth/react'
 import Navbar from '@/components/Navbar'
 import AdminNav from '@/components/AdminNav'
 import ConfirmDialog from '@/components/ConfirmDialog'
+import Switch from '@/components/Switch'
 import { useTranslation } from '@/lib/i18n/context'
 import { apiErrorMessage } from '@/lib/api-error'
 
@@ -158,16 +159,13 @@ export default function DemoAdminPage() {
                 <h2 className="font-semibold text-gray-900">{t.demo.publicSignupTitle}</h2>
                 <p className="text-sm text-gray-500 mt-1">{t.demo.publicSignupDesc}</p>
               </div>
-              <button
-                type="button"
+              <Switch
+                checked={!!publicSignup}
+                onToggle={() => savePublicSignup(!publicSignup)}
+                label={t.demo.publicSignupTitle}
                 disabled={publicSignup === null || savingPS}
-                onClick={() => savePublicSignup(!publicSignup)}
-                aria-pressed={!!publicSignup}
-                aria-label={t.demo.publicSignupTitle}
-                className={`shrink-0 relative inline-flex h-6 w-11 items-center rounded-full transition-colors disabled:opacity-50 ${publicSignup ? 'bg-ebios-600' : 'bg-gray-500 dark:bg-gray-400'}`}
-              >
-                <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${publicSignup ? 'translate-x-6' : 'translate-x-1'}`} />
-              </button>
+                size="lg"
+              />
             </div>
           </div>
         )}

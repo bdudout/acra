@@ -110,3 +110,26 @@ describe('GET /api/validations — recette 2026-12-16 KO-O7a : analyse non valid
     expect(json.enAttente).toBe(lignes.filter(l => l.peutDecider).length)
   })
 })
+
+// Limites connues 1.0.6 : « Mes actions » et /validations comptent pareil — une REVUE_DONNEE sur une analyse non
+// validable n'est pas proposée à la décision (même règle que VALIDATION_4_YEUX).
+describe('GET /api/validations — REVUE_DONNEE sur une analyse non validable', () => {
+  it.each([
+    ['EN_COURS', false, 'ANALYSE_NON_SOUMISE'],
+    ['SOUMIS', true, null],
+    ['APPROUVE', true, null],
+    ['REJETE', false, 'ANALYSE_NON_SOUMISE'],
+    ['ARCHIVE', false, 'ANALYSE_NON_SOUMISE'],
+  ])('analyse %s : peutDecider=%s, motif %s', async (statut, peut, motif) => {
+    const base = { organizationId: 'orgA', statut: 'EN_ATTENTE', libelle: 'L', createdAt: new Date('2026-11-01'), decideLe: null, motifDecision: null, valideurId: null, demandeurId: 'u9' }
+    h.prisma.demandeValidation.findMany.mockImplementationOnce(async () => [
+      { ...base, id: 'rv', type: 'REVUE_DONNEE', cibleId: 'aVisible', payload: { cibleType: 'ANALYSE', motif: 'AUTRE' } },
+      { ...base, id: 'd6', type: 'VALIDATION_4_YEUX', cibleId: 'i1', payload: { cibleType: 'INCIDENT', etape: 1 } },
+    ] as never)
+    h.prisma.analyse.findMany.mockImplementation(async () => [{ id: 'aVisible', organizationId: 'orgA', userId: 'u1', statut, accesUtilisateurs: [] }] as never)
+    const json = await (await GET()).json()
+    const lignes = json.demandes as { id: string; peutDecider: boolean; motifNonDecidable: string | null }[]
+    expect(lignes.find(l => l.id === 'rv')).toMatchObject({ peutDecider: peut, motifNonDecidable: motif })
+    expect(json.enAttente).toBe(lignes.filter(l => l.peutDecider).length)
+  })
+})

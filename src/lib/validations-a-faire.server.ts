@@ -4,7 +4,7 @@
 // dans son organisation) ou en est le demandeur. Partagée par GET /api/validations et GET /api/actions?mine=1.
 // `validationsAFaire` : demandes EN_ATTENTE des organisations données qui reviennent à l'utilisateur (lib/mes-actions,
 // doitTraiterDemande + peutTrancher, rôle effectif dans l'organisation de la demande), hors demandes non décidables
-// (`motifNonDecidable` : valideur déjà compté, analyse non validable).
+// (`motifNonDecidable` : valideur déjà compté, analyse non validable — VALIDATION_4_YEUX comme REVUE_DONNEE).
 import type { DemandeValidation } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { roleSurRessource } from '@/lib/org-context.server'
@@ -95,8 +95,8 @@ export async function validationsAFaire(userId: string, instanceRole: UserRole, 
       if (out.length >= VALIDATIONS_A_FAIRE_MAX) break
       // Recette 2026-12-16 D-6 : le valideur de l'étape 1 ne peut pas trancher l'étape 2 (le serveur refuserait en 409) ;
       // KO-O7a : ni une demande quatre yeux sur une analyse non validable (EN_COURS, REJETE, ARCHIVE…), même règle que
-      // GET /api/validations.
-      const statutAnalyse = d.type === 'VALIDATION_4_YEUX' && cibleTypeDe(d) === 'ANALYSE' ? statutsAnalyse.get(d.cibleId) ?? null : null
+      // GET /api/validations. Limites connues 1.0.6 : même règle pour une REVUE_DONNEE sur une analyse non validable.
+      const statutAnalyse = estQualite(d) && cibleTypeDe(d) === 'ANALYSE' ? statutsAnalyse.get(d.cibleId) ?? null : null
       if (motifNonDecidable({ userId, dejaComptes: dejaComptes.get(d.id) ?? [], statutAnalyse })) continue
       const peut = await peutTrancher(d, await roleDans(d.organizationId), userId)
       if (doitTraiterDemande(d, userId, peut)) out.push({ id: d.id, type: d.type, libelle: d.libelle, createdAt: d.createdAt, lien: LIEN_VALIDATIONS })

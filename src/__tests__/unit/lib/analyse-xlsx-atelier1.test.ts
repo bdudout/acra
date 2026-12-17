@@ -72,8 +72,11 @@ describe('addAtelier1Sheets', () => {
   it('la route d’export Excel branche l’atelier 1 avec la langue ?lang=', () => {
     const src = readFileSync(resolve(__dirname, '../../../app/api/export/[id]/route.ts'), 'utf8')
     const xlsx = src.slice(src.indexOf("if (format === 'xlsx')"))
-    expect(xlsx).toMatch(/addAtelier1Sheets\(wb, analyse\.cadrage[^)]*, xlsxLocale\)/)
     expect(xlsx).toContain("searchParams.get('lang')")
+    // Le classeur est construit par lib/analyse-xlsx, qui branche l'atelier 1 dans la même langue.
+    expect(xlsx).toMatch(/buildAnalyseWorkbook\([^)]*xlsxLocale\)/)
+    const lib = readFileSync(resolve(__dirname, '../../../lib/analyse-xlsx.ts'), 'utf8')
+    expect(lib).toMatch(/addAtelier1Sheets\(wb, analyse\.cadrage[^)]*, locale\)/)
   })
 
   it('n’ajoute aucune feuille quand l’atelier 1 est vide ou absent', () => {

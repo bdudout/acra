@@ -17,6 +17,8 @@ export const it: Translations = {
   // Codes d'erreur stables des gardes d'API (lib/with-access.server) — cf. lib/api-error.ts
   // Analyse socle (components/SocleToggle)
   socleToggle: {"activeTitle": "Analisi di base attiva", "markTitle": "Contrassegna come analisi di base", "activeDesc": "Questa analisi è utilizzata come base di riferimento.", "activeDescHeritiers": "Questa analisi è utilizzata come base di riferimento da {n} analisi ereditaria/e.", "markDesc": "Consenti ad altre analisi di ereditare i valori aziendali, i beni di supporto e le fonti di rischio di questa analisi.", "activate": "Attiva", "deactivate": "Disattiva"},
+  // Héritage d'une analyse socle (analyses/new, analyses/[id])
+  socleHeritage: {"inheritLabel": "Eredita da un'analisi di base", "optional": "(facoltativo)", "none": "— Nessuna base —", "inheritHint": "I valori aziendali, i beni di supporto e le fonti di rischio della base saranno copiati come punto di partenza.", "inheritSelected": "Gli elementi della base selezionata saranno copiati in questa analisi. Potrà modificarli liberamente.", "inheritsFrom": "Eredita da:"},
   // Barre de pagination des grandes listes (components/Pagination)
   pagination: {
     chargement: 'Caricamento…',
@@ -866,6 +868,7 @@ export const it: Translations = {
     filterFaible:   '🟢 Bassi (<4)',
     filterMesures:  '⚠️ Misure P1 in attesa',
     noRisks:        'Nessun rischio corrisponde a questo filtro.',
+    noMatch:        "Nessun rischio corrispondente a «{q}»",
     levelLabel:     'Livello:',
     searchPh:       'Cerca un rischio…',
     countShown:     '{shown} rischio/i mostrato/i{ctx} su {total} totali',

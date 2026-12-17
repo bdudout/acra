@@ -85,8 +85,9 @@ export const GET = withAccess({ org: 'none' }, async (req, { user }) => {
     const estDemandeur = d.demandeurId === user.id
     const golden = detailGolden(d.type, d.payload)
     // Valideur déjà compté (étape 1) ou analyse non validable : « Approuver » n'est pas proposé, motif lisible (le serveur
-    // refuserait en 409).
-    const motif = d.type === 'VALIDATION_4_YEUX' && d.statut === 'EN_ATTENTE' && !estDemandeur && habilite
+    // refuserait en 409). Une REVUE_DONNEE sur une analyse non validable suit la même règle que « Mes actions »
+    // (validationsAFaire) : non proposée, pour que les deux écrans comptent pareil.
+    const motif = (d.type === 'VALIDATION_4_YEUX' || d.type === 'REVUE_DONNEE') && d.statut === 'EN_ATTENTE' && !estDemandeur && habilite
       ? motifNonDecidable({ userId: user.id, dejaComptes: etatDe(d, golden)?.dejaComptes ?? [], statutAnalyse: golden.cibleType === 'ANALYSE' ? statutsAnalyse.get(d.cibleId) ?? null : null }) : null
     const peutDecider = d.statut === 'EN_ATTENTE' && !estDemandeur && habilite && !motif
     return {
