@@ -10,7 +10,7 @@ export interface RisqueNiveauImporte { externalId?: string; title: string; gravi
 
 const normaliser = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase()
 /** Les « : » séparent les arguments du code d'avertissement. */
-const neutraliser = (s: string) => s.replace(/\s*:\s*/g, ' – ').trim()
+const neutraliser = (s: string) => s.split(':').map(part => part.trim()).join(' – ').trim()
 
 export function divergencesNiveauRisque(risques: RisqueNiveauImporte[], echelles?: Partial<ScaleConfig> | null): string[] {
   const cfg = resolveScaleConfig(echelles)

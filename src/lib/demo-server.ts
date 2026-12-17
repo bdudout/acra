@@ -142,11 +142,15 @@ export async function isSignupOpen(): Promise<boolean> {
 }
 
 function slugify(s: string): string {
-  const base = s
+  const dashed = s
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
-    .slice(0, 32) || 'org'
-  return base
+    .toLowerCase().replace(/[^a-z0-9]+/g, '-')
+  // Retrait des tirets de bord sans expression régulière (évite un ReDoS polynomial, CodeQL).
+  let debut = 0
+  let fin = dashed.length
+  while (debut < fin && dashed[debut] === '-') debut++
+  while (fin > debut && dashed[fin - 1] === '-') fin--
+  return dashed.slice(debut, fin).slice(0, 32) || 'org'
 }
 
 /** Nombre d'organisations démo actives (hors organisation racine « global »). */
