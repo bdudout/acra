@@ -141,3 +141,47 @@ describe('K3 — boutons colorés à texte blanc ≥ 4,5:1 (clair et sombre : ni
     expect(css).not.toMatch(/\.dark \.bg-green-700|\.dark \.bg-amber-700|\.dark \.text-white/)
   })
 })
+
+// ─── Recette v2-rejeu-5 (2026-12-16) : KO-R5-2 et KO-R5-4 ─────────────────────
+describe('KO-R5-2 — axe color-contrast : sous-titre du logo et « ⌘K » ≥ 4,5:1 en clair et en sombre', () => {
+  // Fonds : barre de navigation (bg-white → gray-800 en sombre), champ de recherche (bg-gray-50 → gray-900).
+  const cas = [
+    { fichier: 'components/Navbar.tsx', motif: /<span className="([^"]*)">\{branding\.baseline\}/, clair: '#ffffff', sombre: '#1f2937' },
+    { fichier: 'components/GlobalSearch.tsx', motif: /<span className="([^"]*)">⌘K<\/span>/, clair: '#f9fafb', sombre: '#111827' },
+  ]
+  for (const { fichier, motif, clair, sombre } of cas) {
+    it(fichier, () => {
+      const m = source(fichier).match(motif)
+      expect(m, fichier).not.toBeNull()
+      const cls = m![1].split(/\s+/)
+      const texte = cls.find(c => /^text-gray-\d00$/.test(c))
+      expect(texte, fichier).toBeDefined()
+      const tw: Record<string, string> = { ...TW, 'gray-600': '#4a5565', 'gray-700': '#364153' }
+      const couleurClair = tw[texte!.replace('text-', '')]
+      expect(couleurClair, texte).toBeDefined()
+      expect(contrastRatio(couleurClair, clair), `${texte} en clair`).toBeGreaterThanOrEqual(4.5)
+      // Sombre : une variante dark:text-* explicite l'emporte, sinon le remappage de globals.css.
+      const dark = cls.find(c => c.startsWith('dark:text-'))
+      const couleurSombreEff = dark ? tw[dark.replace('dark:text-', '')] : couleurSombre(texte!)
+      expect(couleurSombreEff, `${texte} en sombre`).toBeTruthy()
+      expect(contrastRatio(couleurSombreEff!, sombre), `${texte} en sombre`).toBeGreaterThanOrEqual(4.5)
+    })
+  }
+})
+
+describe('KO-R5-4 — mobile 375 px : la matrice des risques défile au lieu d’élargir /analyses/[id]', () => {
+  it('RiskMatrix : la table est dans un conteneur à défilement horizontal borné', () => {
+    const m = source('components/RiskMatrix.tsx').match(/<div className="([^"]*)">\s*<table[^>]*aria-label=\{t\.a11y\.riskMatrix\}/)
+    expect(m).not.toBeNull()
+    for (const c of ['overflow-x-auto', 'max-w-full', 'min-w-0']) expect(m![1].split(/\s+/)).toContain(c)
+  })
+  it('RiskMatrixTabs : la carte ne s’élargit pas (min-w-0)', () => {
+    expect(source('components/RiskMatrixTabs.tsx')).toMatch(/<div className="card p-5 min-w-0[^"]*">/)
+  })
+  it('/analyses/[id] : les colonnes de la grille principale ont min-w-0', () => {
+    const page = source('app/analyses/[id]/page.tsx')
+    expect(page).toMatch(/<div className="grid grid-cols-1 lg:grid-cols-3 gap-6 min-w-0">/)
+    expect(page).toMatch(/<div className="lg:col-span-2 space-y-6 min-w-0">/)
+    expect(page).toMatch(/<div className="space-y-4 min-w-0">\s*\{\/\* Socle toggle/)
+  })
+})

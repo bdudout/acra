@@ -138,7 +138,7 @@ export default function ExpressAnalyseButton({ variant = 'button' }: Props) {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="btn-primary flex-1 bg-amber-600 hover:bg-amber-700 disabled:opacity-50"
+                  className="btn-primary flex-1 bg-amber-700 hover:bg-amber-800 disabled:opacity-50"
                 >
                   {loading ? e.expressStarting : e.expressStart}
                 </button>

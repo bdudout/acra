@@ -275,7 +275,7 @@ export default function Navbar() {
           <Image src="/logo-head.png" alt="" width={365} height={384} priority className="h-10 w-auto" />
           <span className="hidden sm:inline leading-none">
             <span className="block font-bold text-ebios-700 dark:text-ebios-300">{branding.nom}</span>
-            <span className="block text-[10px] font-normal text-gray-400 tracking-wide lowercase">{branding.baseline}</span>
+            <span className="block text-[10px] font-normal text-gray-500 tracking-wide lowercase">{branding.baseline}</span>
           </span>
         </Link>
 

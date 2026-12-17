@@ -15,6 +15,8 @@ export const en: Translations = {
     genericError: 'Unable to change the password.',
   },
   // Codes d'erreur stables des gardes d'API (lib/with-access.server) — cf. lib/api-error.ts
+  // Analyse socle (components/SocleToggle)
+  socleToggle: {"activeTitle": "Baseline analysis active", "markTitle": "Mark as baseline analysis", "activeDesc": "This analysis is used as a reference baseline.", "activeDescHeritiers": "This analysis is used as a reference baseline by {n} inheriting analysis(es).", "markDesc": "Allow other analyses to inherit the business values, supporting assets and risk sources of this analysis.", "activate": "Enable", "deactivate": "Disable"},
   // Barre de pagination des grandes listes (components/Pagination)
   pagination: {
     chargement: 'Loading…',

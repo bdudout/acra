@@ -358,7 +358,7 @@ function ActionRow({ d, busy, show, doubleRegardActif, onAvis, onAvisReserves, o
           <button disabled={busy} onClick={() => onProlonger(dt, c)} className={`${btn} bg-blue-600 text-white`}>{s.prolonger}</button>
         </>}
         {show.canRev && <button disabled={busy} onClick={() => onRevoquer(c)} className={`${btn} bg-gray-600 text-white`}>{s.revoquer}</button>}
-        {show.canRetirer && <button disabled={busy} onClick={() => onRetirer(c)} className={`${btn} bg-gray-500 text-white`}>{s.retirer}</button>}
+        {show.canRetirer && <button disabled={busy} onClick={() => onRetirer(c)} className={`${btn} bg-gray-700 text-white`}>{s.retirer}</button>}
       </div>
       {show.canClo && (
         <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-gray-200 dark:border-gray-700">

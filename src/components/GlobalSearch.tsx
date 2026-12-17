@@ -158,10 +158,10 @@ export default function GlobalSearch() {
                      transition-all duration-200 placeholder-gray-400"
         />
         {loading && (
-          <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs">…</span>
+          <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-500 text-xs">…</span>
         )}
         {!expanded && !loading && (
-          <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs hidden sm:inline">⌘K</span>
+          <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-500 text-xs hidden sm:inline">⌘K</span>
         )}
       </div>
 

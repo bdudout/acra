@@ -399,9 +399,9 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 min-w-0">
           {/* Colonne principale */}
-          <div className="lg:col-span-2 space-y-6">
+          <div className="lg:col-span-2 space-y-6 min-w-0">
             {/* Résumé en chiffres */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
               {[
@@ -541,7 +541,7 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
           </div>
 
           {/* Colonne latérale — Accès & Approbation */}
-          <div className="space-y-4">
+          <div className="space-y-4 min-w-0">
             {/* Socle toggle — visible pour le propriétaire et l'admin */}
             {isOwner && (
               <SocleToggle

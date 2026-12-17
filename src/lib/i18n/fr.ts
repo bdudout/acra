@@ -14,6 +14,8 @@ export const fr = {
   },
   // ─── Commun ──────────────────────────────────────────────────────────────
   // Codes d'erreur stables des gardes d'API (lib/with-access.server) — cf. lib/api-error.ts
+  // Analyse socle (components/SocleToggle)
+  socleToggle: {"activeTitle": "Analyse socle active", "markTitle": "Marquer comme analyse socle", "activeDesc": "Cette analyse est utilisée comme socle de référence.", "activeDescHeritiers": "Cette analyse est utilisée comme socle de référence par {n} analyse(s) héritière(s).", "markDesc": "Permettre à d'autres analyses d'hériter des valeurs métier, biens supports et sources de risque de cette analyse.", "activate": "Activer", "deactivate": "Désactiver"},
   // Barre de pagination des grandes listes (components/Pagination)
   pagination: {
     chargement: 'Chargement…',

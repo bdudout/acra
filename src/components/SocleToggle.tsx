@@ -19,6 +19,7 @@
 import { Landmark } from 'lucide-react'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { useTranslation } from '@/lib/i18n/context'
 
 interface Props {
   analyseId: string
@@ -27,6 +28,8 @@ interface Props {
 }
 
 export default function SocleToggle({ analyseId, isSocle, heritiersCount = 0 }: Props) {
+  const { t } = useTranslation()
+  const s = t.socleToggle
   const [loading, setLoading] = useState(false)
   const router = useRouter()
 
@@ -45,12 +48,12 @@ export default function SocleToggle({ analyseId, isSocle, heritiersCount = 0 }: 
     <div className="flex items-center gap-3 p-4 bg-purple-50 border border-purple-200 rounded-xl">
       <div className="flex-1">
         <p className="text-sm font-semibold text-purple-900">
-          <Landmark size={15} className="inline align-[-0.15em] mr-1" aria-hidden="true" />{isSocle ? 'Analyse socle active' : 'Marquer comme analyse socle'}
+          <Landmark size={15} className="inline align-[-0.15em] mr-1" aria-hidden="true" />{isSocle ? s.activeTitle : s.markTitle}
         </p>
         <p className="text-xs text-purple-700 mt-0.5">
           {isSocle
-            ? `Cette analyse est utilisée comme socle de référence${heritiersCount > 0 ? ` par ${heritiersCount} analyse(s) héritière(s)` : ''}.`
-            : `Permettre à d'autres analyses d'hériter des valeurs métier, biens supports et sources de risque de cette analyse.`}
+            ? (heritiersCount > 0 ? s.activeDescHeritiers.replace('{n}', String(heritiersCount)) : s.activeDesc)
+            : s.markDesc}
         </p>
       </div>
       <button
@@ -62,7 +65,7 @@ export default function SocleToggle({ analyseId, isSocle, heritiersCount = 0 }: 
             : 'bg-purple-600 text-white hover:bg-purple-700'
         }`}
       >
-        {loading ? '…' : isSocle ? 'Désactiver' : 'Activer'}
+        {loading ? '…' : isSocle ? s.deactivate : s.activate}
       </button>
     </div>
   )

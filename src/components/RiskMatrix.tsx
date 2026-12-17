@@ -71,7 +71,7 @@ export default function RiskMatrix({
     .map(s => ({ label: s.label, couleur: s.couleur }))
 
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto max-w-full min-w-0">
       <table className="text-xs border-collapse w-full max-w-lg" role="grid" aria-label={t.a11y.riskMatrix}>
         <caption className="sr-only">{t.matrix.caption}</caption>
         <thead>
