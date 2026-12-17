@@ -25,7 +25,7 @@ describe('PartyTierLink — identité du tiers d’une partie prenante', () => {
     const onChange = vi.fn()
     render(<PartyTierLink name="ACME SAS" tierId={null} tiers={tiers} onChange={onChange} />)
     expect(onChange).not.toHaveBeenCalled()
-    expect(screen.getByText(/alias identique/)).toBeInTheDocument()
+    expect(screen.getByText(/alias équivalent/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Rapprocher avec « Acme Logiciels »/ }))
     expect(onChange).toHaveBeenCalledWith('t1')
   })

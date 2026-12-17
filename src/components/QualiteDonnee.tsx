@@ -166,18 +166,21 @@ export default function QualiteDonnee({ cibleType, cibleId, statut, contestee, p
         </span>
       )}
       {ouvert && (
-        <form onSubmit={e => void signaler(e)} className="flex w-full flex-wrap items-end gap-2">
+        // Audit UX C9 : largeur minimale et champs empilés, pour rester lisible dans une colonne étroite de tableau.
+        <form onSubmit={e => void signaler(e)} className="flex w-full min-w-[16rem] max-w-md flex-col gap-2 rounded-md border border-gray-200 bg-white p-2 dark:border-gray-700 dark:bg-gray-800">
           <label className="text-gray-700 dark:text-gray-200">{q.motif}
-            <select ref={selectRef} className="input mt-1 block text-xs" required value={motif} onChange={e => setMotif(e.target.value)}>
+            <select ref={selectRef} className="input mt-1 block w-full text-xs" required value={motif} onChange={e => setMotif(e.target.value)}>
               <option value="">{q.choisirMotif}</option>
               {MOTIFS_REVUE.map(m => <option key={m} value={m}>{(v.motifsSignalement as Record<string, string>)[m]}</option>)}
             </select>
           </label>
-          <label className="grow text-gray-700 dark:text-gray-200">{q.commentaire}
+          <label className="text-gray-700 dark:text-gray-200">{q.commentaire}
             <input className="input mt-1 block w-full text-xs" maxLength={MAX_MOTIF} value={commentaire} onChange={e => setCommentaire(e.target.value)} />
           </label>
-          <button type="submit" className="btn-primary text-xs" disabled={busy || !motif}>{q.envoyer}</button>
-          <button type="button" className="btn-secondary text-xs" disabled={busy} onClick={() => { setOuvert(false); setMotif(''); setCommentaire('') }}>{q.annuler}</button>
+          <div className="flex gap-2">
+            <button type="submit" className="btn-primary text-xs" disabled={busy || !motif}>{q.envoyer}</button>
+            <button type="button" className="btn-secondary text-xs" disabled={busy} onClick={() => { setOuvert(false); setMotif(''); setCommentaire('') }}>{q.annuler}</button>
+          </div>
         </form>
       )}
       {message && <p role={message.ok ? 'status' : 'alert'} className={`w-full ${message.ok ? 'text-green-800 dark:text-green-300' : 'text-red-700 dark:text-red-300'}`}>{message.texte}</p>}

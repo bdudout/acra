@@ -163,6 +163,8 @@ export default function PlansActionsView({ orgId }: Props) {
   const hasFilter = !!(origine || categorie || axe || priorite || statut || echeance || porteurSaisi.trim() || liste.recherche.trim() || Object.keys(colFilters).length)
   const clearAll = () => { if (minuterie.current) clearTimeout(minuterie.current); if (liste.recherche) liste.setRecherche(''); setPorteurSaisi(''); liste.definir({ origine: null, categorie: null, axe: null, priorite: null, statut: null, echeance: null, filtre: null, porteur: null, q: null, col: null }) }
   const chargementInitial = liste.loading && !liste.data
+  // Audit UX C5 : aucune action du tout (synthèse calculée avant les filtres) → message dédié, sans KPI ni filtres.
+  const aucuneAction = !chargementInitial && summary?.total === 0
 
   const fmtDate = (d: Date | null) =>
     d ? new Intl.DateTimeFormat(locale, { day: '2-digit', month: '2-digit', year: 'numeric' }).format(d) : t.plansActions.sansEcheance
@@ -204,6 +206,13 @@ export default function PlansActionsView({ orgId }: Props) {
         </section>
       )}
 
+      {aucuneAction && (
+        <p role="status" className="rounded-lg border border-gray-200 bg-white px-3 py-8 text-center text-gray-600">
+          {mine ? m.aucuneAttribuee : t.plansActions.aucuneAction}
+        </p>
+      )}
+
+      {!aucuneAction && <>
       {/* KPI */}
       <div className="grid grid-cols-3 gap-3 mb-6 max-w-lg">
         <div className="bg-white rounded-lg border border-gray-200 p-3 text-center">
@@ -426,6 +435,7 @@ export default function PlansActionsView({ orgId }: Props) {
         </table>
       </div>
       <Pagination pagination={liste.pagination} onPage={(page) => liste.definir({ page })} onTaille={(taille) => liste.definir({ taille })} />
+      </>}
     </div>
   )
 }

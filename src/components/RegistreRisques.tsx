@@ -12,7 +12,7 @@
 import QualiteDonnee from '@/components/QualiteDonnee'
 import type { BlocageDemandeValidation } from '@/lib/qualite-demande'
 import RisquesViewTabs from '@/components/RisquesViewTabs'
-import { AlertTriangle, NotebookText, X } from 'lucide-react'
+import { AlertTriangle, Info, NotebookText, X } from 'lucide-react'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { FAMILLES_RISQUE_TIC } from '@/lib/famille-risque-tic'
 import { useTranslation } from '@/lib/i18n/context'
@@ -185,14 +185,18 @@ export default function RegistreRisques({ canEdit, canCreateProcesses = false, s
   }
 
   const sel = 'px-2 py-1.5 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
+  const lbl = 'flex flex-col gap-1 text-xs font-medium text-gray-700 dark:text-gray-200'
   // Sélecteur de cotation : niveaux et libellés de l'ÉCHELLE CONFIGURÉE (pas 1-5 codé en dur).
-  // `nom` : nom accessible explicite (« Gravité (Inhérent) »…) — le placeholder « G »/« V » ne suffit pas (E-K8).
-  const cote = (v: string, set: (s: string) => void, ph: string, levels: EchelleNiveau[], nom: string) => (
-    <select value={v} onChange={e => set(e.target.value)} aria-label={nom} className={sel}>
-      <option value="">{ph}</option>
-      {levels.map(l => <option key={l.niveau} value={l.niveau}>{l.niveau} — {l.label}</option>)}
-    </select>
+  // Libellé visible associé (« Gravité (inhérent) »…) : plus de « G »/« V » seuls (audit UX C2).
+  const cote = (id: string, v: string, set: (s: string) => void, levels: EchelleNiveau[], nom: string) => (
+    <label htmlFor={id} className={lbl}>{nom}
+      <select id={id} value={v} onChange={e => set(e.target.value)} className={`${sel} font-normal`}>
+        <option value="">—</option>
+        {levels.map(l => <option key={l.niveau} value={l.niveau}>{l.niveau} — {l.label}</option>)}
+      </select>
+    </label>
   )
+  const [infoFamille, setInfoFamille] = useState(false)
 
   // Filtres de colonnes « façon tableur » : le serveur fournit les clés distinctes (code, nom, statut), l'écran
   // en affiche les libellés et place les clés autorisées dans l'URL (col_<colonne>).
@@ -242,33 +246,52 @@ export default function RegistreRisques({ canEdit, canCreateProcesses = false, s
         <div {...formDialogProps} aria-label={editId ? r.editTitle : r.addTitle} className="card p-4 mb-5 space-y-3">
           <p className="text-sm font-semibold text-gray-700 dark:text-gray-200">{editId ? r.editTitle : r.addTitle}</p>
           {error && <p className="text-xs text-red-600">{error}</p>}
-          <input value={form.intitule} onChange={e => setForm(f => ({ ...f, intitule: e.target.value }))} placeholder={r.intitulePlaceholder} aria-label={r.intitulePlaceholder} className={`${sel} w-full`} />
+          <label htmlFor="registre-intitule" className={lbl}>{r.labelIntitule}
+            <input id="registre-intitule" value={form.intitule} onChange={e => setForm(f => ({ ...f, intitule: e.target.value }))} placeholder={r.intitulePlaceholder} className={`${sel} w-full font-normal`} />
+          </label>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <select value={form.taxonomieCode} onChange={e => setForm(f => ({ ...f, taxonomieCode: e.target.value }))} aria-label={t.a11y.category} className={sel}>
-              <option value="">{r.categoryNone}</option>
-              {taxo.filter(n => n.actif !== false).map(n => <option key={n.code} value={n.code}>{taxonomieLabel(n, tr)}</option>)}
-            </select>
-            <select value={form.processusId} onChange={e => setForm(f => ({ ...f, processusId: e.target.value }))} aria-label={t.a11y.process} className={sel}>
-              <option value="">{r.processNone}</option>
-              {procs.map(p => <option key={p.id} value={p.id}>{p.nom}</option>)}
-            </select>
-            <AutocompleteInput field="entite" value={form.entite} onChange={v => setForm(f => ({ ...f, entite: v }))} placeholder={r.entityPlaceholder} aria-label={t.a11y.entity} className={sel} />
+            <label htmlFor="registre-categorie" className={lbl}>{t.a11y.category}
+              <select id="registre-categorie" value={form.taxonomieCode} onChange={e => setForm(f => ({ ...f, taxonomieCode: e.target.value }))} className={`${sel} font-normal`}>
+                <option value="">{r.categoryNone}</option>
+                {taxo.filter(n => n.actif !== false).map(n => <option key={n.code} value={n.code}>{taxonomieLabel(n, tr)}</option>)}
+              </select>
+            </label>
+            <label htmlFor="registre-processus" className={lbl}>{t.a11y.process}
+              <select id="registre-processus" value={form.processusId} onChange={e => setForm(f => ({ ...f, processusId: e.target.value }))} className={`${sel} font-normal`}>
+                <option value="">{r.processNone}</option>
+                {procs.map(p => <option key={p.id} value={p.id}>{p.nom}</option>)}
+              </select>
+            </label>
+            <div className={lbl}>
+              <label htmlFor="registre-entite">{t.a11y.entity}</label>
+              <AutocompleteInput id="registre-entite" field="entite" value={form.entite} onChange={v => setForm(f => ({ ...f, entite: v }))} placeholder={r.entityPlaceholder} className={`${sel} font-normal`} />
+            </div>
           </div>
-          {/* Famille de risque TIC : axe distinct de la catégorie (lib/famille-risque-tic), facultatif. */}
-          <div className="flex flex-wrap items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
+          {/* Famille de risque TIC : axe distinct de la catégorie (lib/famille-risque-tic), facultatif. Les références
+              réglementaires (texte inchangé) restent derrière l'infobulle (i) pour ne pas alourdir le formulaire (C2). */}
+          <div className="flex flex-wrap items-center gap-2 text-xs text-gray-700 dark:text-gray-200">
             <label htmlFor="registre-famille-tic" className="font-medium">{r.familleTic.label}</label>
-            <select id="registre-famille-tic" value={form.familleTic} onChange={e => setForm(f => ({ ...f, familleTic: e.target.value }))} aria-describedby="registre-famille-tic-hint" className={sel}>
+            <select id="registre-famille-tic" value={form.familleTic} onChange={e => setForm(f => ({ ...f, familleTic: e.target.value }))} className={sel}>
               <option value="">{r.familleTic.none}</option>
               {FAMILLES_RISQUE_TIC.map(c => <option key={c} value={c}>{r.familleTic.codes[c]}</option>)}
             </select>
-            <p id="registre-famille-tic-hint" className="w-full text-[11px] text-gray-500 dark:text-gray-400">{r.familleTic.hint}</p>
+            <button type="button" onClick={() => setInfoFamille(v => !v)} aria-expanded={infoFamille} aria-controls="registre-famille-tic-hint"
+              aria-label={r.familleTic.infoBtn} title={r.familleTic.infoBtn}
+              className="rounded-full p-0.5 text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-100">
+              <Info size={15} aria-hidden="true" />
+            </button>
+            {infoFamille && <p id="registre-famille-tic-hint" className="w-full text-[11px] text-gray-600 dark:text-gray-300">{r.familleTic.hint}</p>}
           </div>
-          <div className="flex flex-wrap gap-4 items-center text-xs text-gray-600 dark:text-gray-300">
-            <span className="font-medium">{r.inherent}:</span> {cote(form.gi, v => setForm(f => ({ ...f, gi: v })), r.gravity, graviteLevels, t.a11y.gravityOf.replace('{phase}', r.inherent))} {cote(form.vi, v => setForm(f => ({ ...f, vi: v })), r.likelihood, vraisLevels, t.a11y.likelihoodOf.replace('{phase}', r.inherent))}
-            <span className="font-medium">{r.residual}:</span> {cote(form.gr, v => setForm(f => ({ ...f, gr: v })), r.gravity, graviteLevels, t.a11y.gravityOf.replace('{phase}', r.residual))} {cote(form.vr, v => setForm(f => ({ ...f, vr: v })), r.likelihood, vraisLevels, t.a11y.likelihoodOf.replace('{phase}', r.residual))}
-            <select value={form.statut} onChange={e => setForm(f => ({ ...f, statut: e.target.value }))} aria-label={r.colStatut} className={sel}>
-              {RISK_STATUTS.map(s => <option key={s} value={s}>{(r.statuts as Record<string, string>)[s] ?? s}</option>)}
-            </select>
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 items-end">
+            {cote('registre-gi', form.gi, v => setForm(f => ({ ...f, gi: v })), graviteLevels, r.cotation.gi)}
+            {cote('registre-vi', form.vi, v => setForm(f => ({ ...f, vi: v })), vraisLevels, r.cotation.vi)}
+            {cote('registre-gr', form.gr, v => setForm(f => ({ ...f, gr: v })), graviteLevels, r.cotation.gr)}
+            {cote('registre-vr', form.vr, v => setForm(f => ({ ...f, vr: v })), vraisLevels, r.cotation.vr)}
+            <label htmlFor="registre-statut" className={lbl}>{r.colStatut}
+              <select id="registre-statut" value={form.statut} onChange={e => setForm(f => ({ ...f, statut: e.target.value }))} className={`${sel} font-normal`}>
+                {RISK_STATUTS.map(s => <option key={s} value={s}>{(r.statuts as Record<string, string>)[s] ?? s}</option>)}
+              </select>
+            </label>
           </div>
           <div className="flex gap-2">
             <button onClick={submit} disabled={busy} className="btn-primary text-sm disabled:opacity-50">{editId ? r.save : r.add}</button>

@@ -140,11 +140,13 @@ describe('E-K8 — noms accessibles', () => {
 
   it('registre : listes de cotation nommées (gravité/vraisemblance, inhérent/résiduel) et champs nommés', () => {
     const s = src('src/components/RegistreRisques.tsx')
-    expect(s).toMatch(/t\.a11y\.gravityOf/)
-    expect(s).toMatch(/t\.a11y\.likelihoodOf/)
-    expect(s).toMatch(/aria-label=\{r\.intitulePlaceholder\}/)
-    expect(s).toMatch(/aria-label=\{t\.a11y\.category\}/)
-    expect(s).toMatch(/aria-label=\{t\.a11y\.process\}/)
+    // Audit UX 2026-12-15 (C2) : libellés visibles associés (htmlFor/id) plutôt que des noms accessibles seuls.
+    expect(s).toMatch(/r\.cotation\.gi/)
+    expect(s).toMatch(/r\.cotation\.vr/)
+    for (const id of ['registre-intitule', 'registre-categorie', 'registre-processus', 'registre-entite']) {
+      expect(s, id).toMatch(new RegExp(`htmlFor="${id}"`))
+      expect(s, id).toMatch(new RegExp(`id="${id}"`))
+    }
   })
 
   it('/configuration : choix du nombre de niveaux avec aria-pressed', () => {

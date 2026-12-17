@@ -80,28 +80,38 @@ export default function McpProposalsQueue() {
   const kindOf = (type: string) => type === 'analysis_create' ? m.typeAnalysisCreate : type === 'pssi' ? m.typePssi : type === 'projet360' ? m.typeProjet360 : type === 'analysis_import' ? m.typeAnalysisImport : type === 'measure' ? m.typeMesure : type === 'plan_action' ? m.typePlanAction : type === 'conformite' ? m.typeConformite : m.typeRisk
   const maj = (k: keyof Filtres, v: string) => { setLoading(true); setFiltres(f => ({ ...f, [k]: v })) }
   const selectCls = 'text-xs border border-gray-300 dark:border-gray-600 rounded px-2 py-1 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200'
-  const champ = (k: keyof Filtres, label: string, options: [string, string][]) => (
+  // `vide` : libellé de l'option sans filtre (pour le statut, le serveur renvoie alors les propositions EN ATTENTE).
+  const champ = (k: keyof Filtres, label: string, options: [string, string][], vide: string = m.tous) => (
     <label className="text-xs text-gray-500 dark:text-gray-400 inline-flex flex-col gap-0.5">
       {label}
       <select aria-label={label} className={selectCls} value={filtres[k]} onChange={e => maj(k, e.target.value)}>
-        <option value="">{m.tous}</option>
+        <option value="">{vide}</option>
         {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select>
     </label>
   )
   const statutLabel: Record<string, string> = { EN_ATTENTE: m.statutEnAttente, ACCEPTEE: m.statutAcceptee, REJETEE: m.statutRejetee, EXPIREE: m.statutExpiree }
+  // Audit UX C6 : sans filtre (hors statut) et file vide, seul le statut reste proposé (accès à l'historique).
+  const autresFiltres = !!(filtres.nature || filtres.type || filtres.ancre || filtres.emetteur)
+  const barreReduite = !loading && items.length === 0 && !autresFiltres
   const barre = (
     <div className="flex flex-wrap gap-3 mb-4">
-      {champ('nature', m.filtreNature, NATURES_PROPOSITION.map(n => [n, n === 'LOT' ? m.natureLot : m.natureUnitaire]))}
-      {champ('type', m.filtreType, TOUS_TYPES.map(x => [x, kindOf(x)]))}
-      {champ('ancre', m.filtreAncre, ANCRES.map(a => [a, (m.ancreTypes as Record<string, string>)[a] ?? a]))}
-      {champ('emetteur', m.filtreEmetteur, emetteurs.map(k => [k, m.cleEmetteur.replace('{id}', k.slice(0, 8))]))}
-      {champ('statut', m.filtreStatut, STATUTS_PROPOSITION.map(x => [x, statutLabel[x]]))}
+      {!barreReduite && <>
+        {champ('nature', m.filtreNature, NATURES_PROPOSITION.map(n => [n, n === 'LOT' ? m.natureLot : m.natureUnitaire]))}
+        {champ('type', m.filtreType, TOUS_TYPES.map(x => [x, kindOf(x)]))}
+        {champ('ancre', m.filtreAncre, ANCRES.map(a => [a, (m.ancreTypes as Record<string, string>)[a] ?? a]))}
+        {champ('emetteur', m.filtreEmetteur, emetteurs.map(k => [k, m.cleEmetteur.replace('{id}', k.slice(0, 8))]))}
+      </>}
+      {champ('statut', m.filtreStatut, STATUTS_PROPOSITION.filter(x => x !== 'EN_ATTENTE').map(x => [x, statutLabel[x]]), m.statutEnAttente)}
     </div>
   )
+  // Message de file vide juste : autres filtres → « aucune ne correspond » ; statut choisi → nommé ; sinon « en attente ».
+  const messageVide = autresFiltres ? m.emptyFiltres
+    : filtres.statut && filtres.statut !== 'EN_ATTENTE' ? m.emptyStatut.replace('{statut}', statutLabel[filtres.statut] ?? filtres.statut)
+    : m.empty
 
-  if (loading) return <div>{barre}<p className="text-sm text-gray-400">…</p></div>
-  if (items.length === 0) return <div>{barre}<p className="text-sm text-gray-400 italic">{m.empty}</p></div>
+  if (loading) return <div>{barre}<p className="text-sm text-gray-600 dark:text-gray-300">…</p></div>
+  if (items.length === 0) return <div>{barre}<p role="status" className="text-sm text-gray-600 dark:text-gray-300 italic">{messageVide}</p></div>
 
   return (
     <div>{barre}

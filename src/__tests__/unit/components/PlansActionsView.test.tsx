@@ -33,7 +33,7 @@ vi.mock('@/lib/i18n/context', () => ({
     t: {
       entites: { filtre: { label: 'Entité', toutes: 'Toutes les entités', sousEntites: 'avec les sous-entités' } },
       pagination: { navigation: 'Pagination', resultats: '{debut} à {fin} sur {total}', parPage: 'Par page', precedente: 'Précédente', suivante: 'Suivante', page: 'Page {page} sur {pages}' },
-      table: { sortAsc: 'A→Z', sortDesc: 'Z→A', sortNone: 'Sans tri', filterTitle: 'Filtrer', search: 'Rechercher', selectAll: 'Tout', selectNone: 'Aucun', onlyThis: 'Uniquement', clear: 'Effacer', menu: 'Trier et filtrer' },
+      table: { sortAsc: 'A→Z', sortDesc: 'Z→A', sortNone: 'Sans tri', filterTitle: 'Filtrer', search: 'Rechercher', selectAll: 'Tout', selectNone: 'Aucun', onlyThis: 'Uniquement', clear: 'Effacer', menu: 'Trier et filtrer', menuFor: 'Trier et filtrer : {col}' },
       plansActions: {
         title: 'Plans d\'action', subtitle: 'sous-titre',
         kpiTotal: 'Actions', kpiRetard: 'En retard', kpiAvancement: 'Avancement',
@@ -183,7 +183,7 @@ describe('PlansActionsView', () => {
     rendre()
     await pret()
     // Porteurs : DSI / Audit / RSSI → asc alpha = Audit en tête
-    fireEvent.click(screen.getByRole('button', { name: /Porteur/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Porteur/ }))
     expect(nav.replace).toHaveBeenLastCalledWith('/actions?tri=porteur&ordre=asc', { scroll: false })
     await waitFor(() => expect(within(screen.getAllByRole('row')[1]).getByText('Revue trimestrielle')).toBeInTheDocument()) // porteur Audit
   })
@@ -192,7 +192,7 @@ describe('PlansActionsView', () => {
     rendre()
     await pret()
     // Ouvre le menu de la colonne Origine (2ᵉ colonne)
-    fireEvent.click(screen.getAllByRole('button', { name: 'Trier et filtrer' })[1])
+    fireEvent.click(screen.getAllByRole('button', { name: /^Trier et filtrer/ })[1])
     // Valeurs distinctes triées : Audit(0), Incident(1), Risque(2) → décocher Risque
     const checks = screen.getAllByRole('checkbox')
     fireEvent.click(checks[2])

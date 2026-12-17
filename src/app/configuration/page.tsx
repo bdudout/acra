@@ -887,7 +887,8 @@ export default function ConfigurationPage() {
             <span className="text-amber-500 text-xl shrink-0"><Lock size={20} aria-hidden="true" /></span>
             <div>
               <p className="text-sm font-medium text-amber-800">{t.config.readOnlyTitle}</p>
-              <p className="text-xs text-amber-700 mt-0.5">{t.config.readOnlyDesc}</p>
+              {/* Sans organisation active (activeRole null), le motif n'est pas le rôle (audit UX C7). */}
+              <p className="text-xs text-amber-700 mt-0.5">{activeRole === null ? t.config.noActiveOrgDesc : t.config.readOnlyDesc}</p>
             </div>
           </div>
         )}
@@ -1485,7 +1486,9 @@ export default function ConfigurationPage() {
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-gray-800">{f.title}</p>
                     <p className="text-xs text-gray-500 mt-0.5">{f.desc}</p>
-                    {off && <p className="text-xs text-amber-700 mt-0.5">{t.features.qualificationObligRequires}</p>}
+                    {/* Prérequis explicite seulement pour la qualification obligatoire : les autres options dépendantes
+                        (appétence, RCSA, gel…) l'énoncent déjà dans leur description (audit UX C7). */}
+                    {off && f.field === 'qualificationObligatoire' && <p className="text-xs text-amber-700 mt-0.5">{t.features.qualificationObligRequires}</p>}
                     {isForced && <p className="text-xs text-ebios-700 mt-0.5"><Lock size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {forced === 'FORCE_ON' ? t.features.moduleForcedOn : t.features.moduleForcedOff}</p>}
                     <a href={f.href} target="_blank" rel="noopener noreferrer" className="text-xs text-ebios-600 hover:text-ebios-800 hover:underline mt-1 inline-block">
                       {t.features.learnMore}

@@ -49,7 +49,8 @@ export default function DemandesValidation() {
   // « quatre yeux » n'est affiché que si l'objet est dans le périmètre actif (champ quatreYeux renvoyé par l'API).
   const libelleType = (d: Demande) => d.type === 'VALIDATION_4_YEUX' && d.quatreYeux === false ? v.validationQualite : (v.types as Record<string, string>)[d.type] ?? d.type
   if (!demandes) return <p role="status" className="text-sm text-gray-600 dark:text-gray-300">{t.pagination.chargement}</p>
-  const date = (s: string) => new Date(s).toLocaleString(locale)
+  // Date et heure à la minute (audit UX A9 : les secondes n'apportent rien ici).
+  const date = (s: string) => new Date(s).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' })
   return (
     <div className="space-y-3">
       <label className="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200">

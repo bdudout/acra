@@ -126,6 +126,8 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
   const incidents = useMemo(() => (liste.data?.incidents ?? []).map(i => (majLocales[i.id] ? { ...i, ...majLocales[i.id] } : i)), [liste.data, majLocales])
   const synthese = liste.data?.synthese ?? null
   const loading = liste.loading && !liste.data
+  // Aucun incident dans l'organisation (tous filtres confondus) : barre d'outils allégée (A4).
+  const aucunIncident = synthese?.total === 0
   // Filtre par statut piloté par l'URL (deep-link pilotage : ?statut=DECLARE), appliqué par le serveur.
   const filtreStatut = lireStatut(liste.param('statut'))
   const setFiltreStatut = (v: string) => liste.definir({ statut: v || null })
@@ -471,12 +473,15 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
       <div className="flex items-center justify-between mb-1 flex-wrap gap-2">
         <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100"><Siren size={22} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {n.title}</h1>
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-xs text-gray-500 dark:text-gray-400">{n.exportLdc}</span>
-          <button onClick={() => exportLdc('csv')} className="btn-secondary text-xs">{t.filtres.csv}</button>
-          <button onClick={() => exportLdc('xlsx')} className="btn-secondary text-xs">{t.filtres.xlsx}</button>
-          <button onClick={exportIts} className="btn-secondary text-xs" title={n.doraItsHint}>{n.doraExportIts}</button>
+          {/* A4 (audit UX) : sans aucun incident, rien à exporter ni à rapprocher ; l'import reste proposé pour démarrer. */}
+          {!aucunIncident && <>
+            <span className="text-xs text-gray-500 dark:text-gray-400">{n.exportLdc}</span>
+            <button onClick={() => exportLdc('csv')} className="btn-secondary text-xs">{t.filtres.csv}</button>
+            <button onClick={() => exportLdc('xlsx')} className="btn-secondary text-xs">{t.filtres.xlsx}</button>
+            <button onClick={exportIts} className="btn-secondary text-xs" title={n.doraItsHint}>{n.doraExportIts}</button>
+          </>}
           {canQualify && <label className="btn-secondary text-xs cursor-pointer" title={n.l1b.importHint}>{n.l1b.importBtn}<input type="file" accept=".csv,text/csv" className="sr-only" aria-label={n.l1b.importBtn} onChange={e => { const f = e.target.files?.[0]; if (f) importerCsv(f); e.target.value = '' }} /></label>}
-          {canQualify && <label className="btn-secondary text-xs cursor-pointer" title={n.l1b.rapproHint}>{n.l1b.rapproBtn}<input type="file" accept=".csv,text/csv" className="sr-only" aria-label={n.l1b.rapproBtn} onChange={e => { const f = e.target.files?.[0]; if (f) rapprocherCompta(f); e.target.value = '' }} /></label>}
+          {canQualify && !aucunIncident && <label className="btn-secondary text-xs cursor-pointer" title={n.l1b.rapproHint}>{n.l1b.rapproBtn}<input type="file" accept=".csv,text/csv" className="sr-only" aria-label={n.l1b.rapproBtn} onChange={e => { const f = e.target.files?.[0]; if (f) rapprocherCompta(f); e.target.value = '' }} /></label>}
           {canConfigure && <button onClick={() => { setShowConfig(v => !v); setConfigMsg(null) }} className="btn-secondary text-xs">{n.configBtn}</button>}
           {!showDecl && <button ref={declarerRef} onClick={() => { setDecl({ ...emptyDecl(), entite: defaultEntite }); setShowDecl(true) }} className="btn-primary text-sm ml-1.5">{n.declareBtn}</button>}
         </div>
@@ -516,7 +521,9 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
           <IncidentTypePicker selectedKey={decl.catalogueKey || null}
             onPick={tpl => setDecl(f => ({ ...f, catalogueKey: tpl.catalogueKey, intitule: tpl.intitule, description: tpl.description, typeEvenement: tpl.typeEvenement, donneesPersonnelles: tpl.donneesPersonnelles || f.donneesPersonnelles }))}
             onClear={() => setDecl(f => ({ ...f, catalogueKey: '' }))} />
-          <input value={decl.intitule} onChange={e => setDecl(f => ({ ...f, intitule: e.target.value }))} placeholder={n.intitulePlaceholder} className={`${inp} w-full`} />
+          <label htmlFor="incident-decl-intitule" className="block text-xs font-medium text-gray-700 dark:text-gray-200">{n.intitulePlaceholder}
+            <input id="incident-decl-intitule" value={decl.intitule} onChange={e => setDecl(f => ({ ...f, intitule: e.target.value }))} className={`${inp} w-full mt-1 font-normal`} />
+          </label>
           {declDoublons.length > 0 && (
             <div className="rounded-lg border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
               <p className="font-semibold flex items-center gap-1.5"><Copy size={13} aria-hidden="true" /> {n.dedup.warnTitle}</p>
@@ -528,7 +535,9 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
               <p className="mt-1 text-amber-700 dark:text-amber-300/80">{n.dedup.warnHint}</p>
             </div>
           )}
-          <textarea value={decl.description} onChange={e => setDecl(f => ({ ...f, description: e.target.value }))} placeholder={n.descriptionPlaceholder} rows={2} className={`${inp} w-full`} />
+          <label htmlFor="incident-decl-description" className="block text-xs font-medium text-gray-700 dark:text-gray-200">{n.descriptionPlaceholder}
+            <textarea id="incident-decl-description" value={decl.description} onChange={e => setDecl(f => ({ ...f, description: e.target.value }))} rows={2} className={`${inp} w-full mt-1 font-normal`} />
+          </label>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <label className="text-xs text-gray-500 dark:text-gray-400">{n.dateSurvenance}
               <input type="date" value={decl.dateSurvenance} onChange={e => setDecl(f => ({ ...f, dateSurvenance: e.target.value }))} className={`${inp} w-full mt-1`} />
@@ -544,11 +553,16 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
             </label>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <select value={decl.processusId} onChange={e => setDecl(f => ({ ...f, processusId: e.target.value }))} className={inp}>
-              <option value="">{n.processNone}</option>
-              {procs.map(p => <option key={p.id} value={p.id}>{p.nom}</option>)}
-            </select>
-            <AutocompleteInput field="entite" lang={locale} value={decl.entite} onChange={v => setDecl(f => ({ ...f, entite: v }))} placeholder={n.entityPlaceholder} className={inp} />
+            <label htmlFor="incident-decl-processus" className="text-xs text-gray-500 dark:text-gray-400">{t.a11y.process}
+              <select id="incident-decl-processus" value={decl.processusId} onChange={e => setDecl(f => ({ ...f, processusId: e.target.value }))} className={`${inp} w-full mt-1`}>
+                <option value="">{n.processNone}</option>
+                {procs.map(p => <option key={p.id} value={p.id}>{p.nom}</option>)}
+              </select>
+            </label>
+            <div className="text-xs text-gray-500 dark:text-gray-400">
+              <label htmlFor="incident-decl-entite">{t.a11y.entity}</label>
+              <AutocompleteInput id="incident-decl-entite" field="entite" lang={locale} value={decl.entite} onChange={v => setDecl(f => ({ ...f, entite: v }))} placeholder={n.entityPlaceholder} className={`${inp} w-full mt-1`} />
+            </div>
           </div>
           <L1FieldsBlock v={decl} set={patch => setDecl(f => ({ ...f, ...patch }))} cfg={cfg} n={n} inp={inp} />
           <ChampsPersonnalisesFields defs={defsChamps} values={decl.champs} onChange={v => setDecl(f => ({ ...f, champs: v }))} />
@@ -584,8 +598,8 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
                 values={distinctInc('risque')} allowed={colFilters.risque} onToggle={onColToggle} onOnly={onColOnly} onClearFilter={onColClear} />
               <ColumnMenu label={n.colStatut} sortKey="statut" sort={sort} onSortCycle={onSort} onSortDir={onSortDir} onSortClear={() => setSort(null)} className="px-4 py-3"
                 values={distinctInc('statut')} allowed={colFilters.statut} onToggle={onColToggle} onOnly={onColOnly} onClearFilter={onColClear} />
-              <th className="hidden px-3 py-3 lg:table-cell">{n.colDora}</th>
-              <th className="hidden px-3 py-3 lg:table-cell">{n.colNotifs}</th>
+              <th className="hidden px-3 py-3 font-medium normal-case lg:table-cell">{n.colDora}</th>
+              <th className="hidden px-3 py-3 font-medium normal-case lg:table-cell">{n.colNotifs}</th>
               {canQualify && <th className="px-4 py-3" />}
             </tr>
           </thead>

@@ -328,9 +328,9 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
             <div className="flex items-start gap-3 mb-3">
               <span aria-hidden="true">{qualificationObligatoire ? <AlertTriangle size={18} className="text-amber-600" /> : <Compass size={18} className="text-gray-500" />}</span>
               <div>
-                <p className={`text-sm font-semibold ${qualificationObligatoire ? 'text-amber-900' : 'text-ebios-800'}`}>
+                <h2 className={`text-sm font-semibold ${qualificationObligatoire ? 'text-amber-900' : 'text-ebios-800'}`}>
                   {qualificationObligatoire ? t.qualification.promptRequiredTitle : t.qualification.promptOptionalTitle}
-                </p>
+                </h2>
                 <p className={`text-xs mt-0.5 ${qualificationObligatoire ? 'text-amber-800' : 'text-ebios-700'}`}>
                   {qualificationObligatoire ? t.qualification.promptRequiredText : t.qualification.promptOptionalText}
                 </p>
@@ -345,6 +345,7 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
               methode={analyse.methode}
               config={orgConfig.qualificationQuestionnaire}
               defaultOpen
+              sansEnTete
             />
           </div>
         )}

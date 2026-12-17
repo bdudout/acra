@@ -176,7 +176,7 @@ function SignInForm() {
           <label htmlFor="signin-email" className="block text-sm font-medium text-gray-700 mb-1">{t.auth.email}</label>
           <input
             id="signin-email"
-            autoComplete="email"
+            autoComplete="username"
             type="email"
             required
             value={email}

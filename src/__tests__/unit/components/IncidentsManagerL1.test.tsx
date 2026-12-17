@@ -60,7 +60,7 @@ describe('IncidentsManager — lot L1', () => {
     render(<IncidentsManager canQualify />)
     await screen.findByText('Rançongiciel sur le SI de paie')
     fireEvent.click(screen.getByRole('button', { name: '+ Déclarer un incident' }))
-    fireEvent.change(screen.getByPlaceholderText('Que s\'est-il passé ?'), { target: { value: 'Clé USB trouvée' } })
+    fireEvent.change(screen.getByLabelText('Que s\'est-il passé ?'), { target: { value: 'Clé USB trouvée' } })
     fireEvent.change(screen.getByLabelText('Type d’événement'), { target: { value: 'CYBER' } })
     fireEvent.click(screen.getByLabelText('Données personnelles concernées'))
     fireEvent.click(screen.getByLabelText('Quasi-incident (aucune perte réalisée)'))

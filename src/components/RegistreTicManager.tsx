@@ -218,7 +218,9 @@ export default function RegistreTicManager({ canManage, peutDemanderQualite = fa
         {kpi(r.kpi.critiques, synthese.critiques, synthese.critiques > 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-900 dark:text-gray-100')}
         {kpi(r.kpi.concentration, synthese.concentrationTop ? `${Math.round(synthese.concentrationTop.part * 100)}%` : '—')}
         {kpi(r.kpi.expirent, synthese.expirentBientot, synthese.expirentBientot > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-gray-900 dark:text-gray-100')}
-        {kpi(r.kpi.completude, `${Math.round(completude.taux * 100)}%`, completude.incomplets > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-green-600 dark:text-green-400')}
+        {/* Registre vide : pas de « 100 % » trompeur (audit UX C8). */}
+        {completude.total === 0 ? kpi(r.kpi.completude, '—')
+          : kpi(r.kpi.completude, `${Math.round(completude.taux * 100)}%`, completude.incomplets > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-green-600 dark:text-green-400')}
       </div>
       {synthese.concentrationTop && (
         <p className="text-xs text-gray-500 dark:text-gray-400 -mt-3 flex items-center gap-1">
@@ -231,10 +233,11 @@ export default function RegistreTicManager({ canManage, peutDemanderQualite = fa
       {/* Formulaire */}
       {showForm && canManage && (
         <form onSubmit={save} className="card p-5 space-y-4">
+          <p className="text-xs text-gray-600 dark:text-gray-300"><span aria-hidden="true" className="text-red-700 dark:text-red-300">*</span> {r.champObligatoire}</p>
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block"><span className="text-sm text-gray-700 dark:text-gray-300">{r.champ.reference}</span>
+            <label className="block"><span className="text-sm text-gray-700 dark:text-gray-300">{r.champ.reference}<span aria-hidden="true" className="ml-0.5 text-red-700 dark:text-red-300">*</span></span>
               <input className={`mt-1 ${inputCls}`} value={form.reference} onChange={e => setForm({ ...form, reference: e.target.value })} required /></label>
-            <label className="block"><span className="text-sm text-gray-700 dark:text-gray-300">{r.champ.prestataire}</span>
+            <label className="block"><span className="text-sm text-gray-700 dark:text-gray-300">{r.champ.prestataire}<span aria-hidden="true" className="ml-0.5 text-red-700 dark:text-red-300">*</span></span>
               <input className={`mt-1 ${inputCls}`} value={form.prestataireNom} onChange={e => setForm({ ...form, prestataireNom: e.target.value })} required /></label>
             <label className="block sm:col-span-2"><span className="text-sm text-gray-700 dark:text-gray-300">{r.tierChamp}</span>
               <select aria-label={r.tierChamp} className={`mt-1 ${inputCls}`} value={form.tierId} onChange={e => {
@@ -248,7 +251,7 @@ export default function RegistreTicManager({ canManage, peutDemanderQualite = fa
             <label className="block"><span className="text-sm text-gray-700 dark:text-gray-300">{r.champ.identifiant}</span>
               <input className={`mt-1 ${inputCls}`} value={form.identifiant} onChange={e => setForm({ ...form, identifiant: e.target.value })} placeholder="LEI" /></label>
             <label className="block"><span className="text-sm text-gray-700 dark:text-gray-300">{r.champ.pays}</span>
-              <input className={`mt-1 ${inputCls}`} value={form.pays} onChange={e => setForm({ ...form, pays: e.target.value })} placeholder="FR" maxLength={2} /></label>
+              <input className={`mt-1 ${inputCls}`} value={form.pays} onChange={e => setForm({ ...form, pays: e.target.value })} placeholder={t.tierIdentity.formCountryPh} maxLength={2} /></label>
             <label className="block"><span className="text-sm text-gray-700 dark:text-gray-300">{r.champ.typeService}</span>
               <select className={`mt-1 ${inputCls}`} value={form.typeService} onChange={e => setForm({ ...form, typeService: e.target.value })}>
                 {TYPES.map(ty => <option key={ty} value={ty}>{r.typeOpt[ty]}</option>)}
@@ -264,7 +267,7 @@ export default function RegistreTicManager({ canManage, peutDemanderQualite = fa
             <label className="block"><span className="text-sm text-gray-700 dark:text-gray-300">{r.champ.dateFin}</span>
               <input type="date" className={`mt-1 ${inputCls}`} value={form.dateFin} onChange={e => setForm({ ...form, dateFin: e.target.value })} /></label>
             <label className="block"><span className="text-sm text-gray-700 dark:text-gray-300">{r.champ.paysDonnees}</span>
-              <input className={`mt-1 ${inputCls}`} value={form.paysDonnees} onChange={e => setForm({ ...form, paysDonnees: e.target.value })} placeholder="FR" maxLength={2} /></label>
+              <input className={`mt-1 ${inputCls}`} value={form.paysDonnees} onChange={e => setForm({ ...form, paysDonnees: e.target.value })} placeholder={t.tierIdentity.formCountryPh} maxLength={2} /></label>
             <label className="flex items-center gap-2 mt-6"><input type="checkbox" checked={form.sousTraitance} onChange={e => setForm({ ...form, sousTraitance: e.target.checked })} />
               <span className="text-sm text-gray-700 dark:text-gray-300">{r.champ.sousTraitance}</span></label>
             {/* Stratégie de sortie (DORA art. 28 § 8) : exigée pour une fonction critique ou importante. */}

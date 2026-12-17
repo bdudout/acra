@@ -22,6 +22,8 @@ interface Props {
   canEdit?: boolean
   /** Ouvrir le panneau déplié (ex. mise en avant tant que la qualification est incomplète). */
   defaultOpen?: boolean
+  /** Panneau déplié sous le bloc de mise en avant, qui porte déjà titre et explication : ne pas les répéter (audit UX C4). */
+  sansEnTete?: boolean
   /** Secteur de l'analyse — conditionne l'affichage de champs sectoriels (ex. finance/DORA). */
   secteur?: string | null
   /** Personnalisation du questionnaire (overrides natifs + questions custom) — config org. */
@@ -37,7 +39,7 @@ interface Props {
  * Affiché en début d'analyse uniquement si la fonctionnalité est activée
  * (OrganizationConfig.qualificationActive). Sauvegarde via PATCH /api/analyses/[id].
  */
-export default function QualificationPanel({ analyseId, initial, canEdit = true, defaultOpen = false, secteur = null, config = null, reprisesProjet = [] }: Props) {
+export default function QualificationPanel({ analyseId, initial, canEdit = true, defaultOpen = false, sansEnTete = false, secteur = null, config = null, reprisesProjet = [] }: Props) {
   const isFinance = /banqu|financ|bancaire|assur|fintech/i.test(secteur ?? '')
   const { t } = useTranslation()
   const [answers, setAnswers] = useState<QualificationAnswers>(initial ?? {})
@@ -167,11 +169,13 @@ export default function QualificationPanel({ analyseId, initial, canEdit = true,
 
   return (
     <div className="card p-6">
-      <div className="flex items-start gap-2 mb-1">
-        <span className="text-lg"><Compass size={18} aria-hidden="true" /></span>
-        <h2 className="text-base font-semibold text-gray-800">{t.qualification.title}</h2>
-      </div>
-      <p className="text-sm text-gray-500 mb-5">{t.qualification.intro}</p>
+      {!sansEnTete && <>
+        <div className="flex items-start gap-2 mb-1">
+          <span className="text-lg"><Compass size={18} aria-hidden="true" /></span>
+          <h2 className="text-base font-semibold text-gray-800">{t.qualification.title}</h2>
+        </div>
+        <p className="text-sm text-gray-500 mb-5">{t.qualification.intro}</p>
+      </>}
       {canEdit && reprisesProjet.length > 0 && <p className="mb-4 rounded-md bg-ebios-50 px-3 py-2 text-xs text-ebios-800 dark:bg-ebios-900/20 dark:text-ebios-200">{t.qualification.reprisesProjet.replace('{n}', String(reprisesProjet.length))}</p>}
 
       <div className="space-y-4">

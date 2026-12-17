@@ -9,7 +9,7 @@
 import { Fragment, useCallback, useEffect, useState } from 'react'
 import TierUsageImportPanel from '@/components/TierUsageImportPanel'
 import { useTranslation } from '@/lib/i18n/context'
-import { certainMatches } from '@/lib/tier-identity'
+import { certainMatches, findTierCandidates } from '@/lib/tier-identity'
 import TierDetailPanel from '@/components/TierDetailPanel'
 import ImportServicesTiers from '@/components/tiers/ImportServicesTiers'
 import EntiteLiens from '@/components/tiers/EntiteLiens'
@@ -94,6 +94,16 @@ export default function TierIdentityPanel({ sansTitre = false, ouvrir }: { sansT
       if (!res.ok) { setError(errorText(body.error)); return }
       setMergePreview(body as MergePreview)
     } catch { setError(c.errors.failed) }
+  }
+  // Audit UX A1 : à l'ouverture de « Fusionner », le doublon détecté (même LEI, nom ou alias équivalent) est pré-sélectionné
+  // comme cible et son aperçu chargé ; l'utilisateur confirme ou choisit une autre entité.
+  function ouvrirFusion(tier: TierRow) {
+    setMergeTarget(''); setMergePreview(null)
+    if (mergeFrom === tier.id) { setMergeFrom(null); return }
+    setMergeFrom(tier.id)
+    const autres = (data?.tiers ?? []).filter(x => x.id !== tier.id).map(x => ({ id: x.id, nom: x.nom, lei: x.lei, aliases: [] }))
+    const doublon = findTierCandidates({ nom: tier.nom, lei: tier.lei }, autres)[0]
+    if (doublon) void previewMerge(tier.id, doublon.tierId)
   }
   async function confirmMerge() {
     if (!mergeFrom || !mergeTarget) return
@@ -196,7 +206,7 @@ export default function TierIdentityPanel({ sansTitre = false, ouvrir }: { sansT
             <input aria-label={c.formLei} className="input mt-1 block w-full text-sm" value={form.lei} onChange={e => setForm(f => ({ ...f, lei: e.target.value }))} maxLength={24} />
           </label>
           <label className="text-xs font-medium text-gray-700 dark:text-gray-200">{c.formCountry}
-            <input aria-label={c.formCountry} className="input mt-1 block w-full text-sm" value={form.pays} onChange={e => setForm(f => ({ ...f, pays: e.target.value.toUpperCase() }))} maxLength={2} placeholder="FR" />
+            <input aria-label={c.formCountry} className="input mt-1 block w-full text-sm" value={form.pays} onChange={e => setForm(f => ({ ...f, pays: e.target.value.toUpperCase() }))} maxLength={2} placeholder={c.formCountryPh} />
           </label>
           <button type="submit" className="btn-primary text-sm" disabled={busy || !form.nom.trim()}>{c.create}</button>
         </form>
@@ -237,7 +247,7 @@ export default function TierIdentityPanel({ sansTitre = false, ouvrir }: { sansT
                       )}
                     </td>
                     <td className="px-2 py-1 text-xs text-gray-700 dark:text-gray-200">{tier.evaluation ? t.tierEval.concentration.replace('{u}', String(tier.evaluation.concentration.usagesCritiques)).replace('{p}', String(tier.evaluation.concentration.processusCritiques)) + ((tier.evaluation.concentration.exposesCritiques ?? 0) > 0 ? t.tierEval.concentrationExposes.replace('{e}', String(tier.evaluation.concentration.exposesCritiques)) : '') : '—'}</td>
-                    <td className="px-2 py-1 text-right whitespace-nowrap">{canManage && data.tiers.length > 1 && <button type="button" className="btn-secondary mr-1 text-xs" aria-expanded={mergeFrom === tier.id} aria-label={`${c.merge} — ${tier.nom}`} onClick={() => { setMergeFrom(m => m === tier.id ? null : tier.id); setMergeTarget(''); setMergePreview(null) }}>{c.merge}</button>}<button type="button" className="btn-secondary text-xs" aria-expanded={open === tier.id} aria-label={`${c.offersAndUsages} — ${tier.nom}`} onClick={() => setOpen(o => o === tier.id ? null : tier.id)}>{c.offersAndUsages}</button></td>
+                    <td className="px-2 py-1 text-right whitespace-nowrap">{canManage && data.tiers.length > 1 && <button type="button" className="btn-secondary mr-1 text-xs" aria-expanded={mergeFrom === tier.id} aria-label={`${c.merge} — ${tier.nom}`} onClick={() => ouvrirFusion(tier)}>{c.merge}</button>}<button type="button" className="btn-secondary text-xs" aria-expanded={open === tier.id} aria-label={`${c.offersAndUsages} — ${tier.nom}`} onClick={() => setOpen(o => o === tier.id ? null : tier.id)}>{c.offersAndUsages}</button></td>
                   </tr>
                   {mergeFrom === tier.id && (
                     <tr><td colSpan={8} className="px-2 pb-3">
