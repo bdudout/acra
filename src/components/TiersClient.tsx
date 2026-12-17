@@ -187,7 +187,7 @@ export default function TiersClient({ tiers, canMerge = false }: { tiers: TierRo
             onClick={() => setZone(f.key)}
             className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${zone === f.key ? f.active : 'bg-white text-gray-600 border border-gray-200 hover:border-gray-300'}`}
           >
-            {f.label} <span className="opacity-70">({f.count})</span>
+            {f.label} <span className="text-gray-600">({f.count})</span>
           </button>
         ))}
         {/* Filtre indépendant : uniquement les tiers critiques */}
@@ -196,7 +196,7 @@ export default function TiersClient({ tiers, canMerge = false }: { tiers: TierRo
           aria-pressed={onlyCritique}
           className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors border ${onlyCritique ? 'bg-amber-100 text-amber-800 border-amber-200' : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300'}`}
         >
-          <span className="text-amber-500">★</span> {t.tiers.filterCritique} <span className="opacity-70">({critiqueCount})</span>
+          <span className="text-amber-500">★</span> {t.tiers.filterCritique} <span className="text-gray-600">({critiqueCount})</span>
         </button>
       </div>
 

@@ -374,6 +374,10 @@ export default function EcosystemRadar({ parties, onSelect, showRefs = true, hid
                 onFocus={() => enter(p)}
                 onBlur={leave}
                 onClick={() => handlePointClick(p)}
+                onKeyDown={e => {
+                  // Entrée / Espace activent le point comme un clic (WCAG 2.1.1, rejeu 10 KO-R10-1).
+                  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handlePointClick(p) }
+                }}
                 onDoubleClick={editable ? (e => { e.stopPropagation(); setEditing(p.id) }) : undefined}
               >
                 <circle
