@@ -182,7 +182,7 @@ export default function RegistreTicManager({ canManage, peutDemanderQualite = fa
           <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">{r.title}</h1>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-1 max-w-2xl">{r.subtitle}</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- téléchargement servi par une route API, pas une page */}
           <a href="/api/reglementaire/registre-tic?format=csv"
             className="inline-flex items-center gap-1.5 px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800">
@@ -288,7 +288,7 @@ export default function RegistreTicManager({ canManage, peutDemanderQualite = fa
 
       {/* Tableau */}
       {arrangements.length === 0 ? (
-        <div className="card p-10 text-center text-gray-400 dark:text-gray-500 text-sm">{r.empty}</div>
+        <div className="card p-10 text-center text-gray-600 dark:text-gray-400 text-sm">{r.empty}</div>
       ) : (
         <div className="card overflow-x-auto">
           <table className="w-full text-sm">
@@ -314,7 +314,7 @@ export default function RegistreTicManager({ canManage, peutDemanderQualite = fa
                   <td className="px-3 py-2 text-gray-700 dark:text-gray-200">
                     {a.prestataireNom}
                     {a.tierId && <span className="ml-1.5 text-xs text-green-700 dark:text-green-400" role="img" aria-label={r.tierLinked} title={r.tierLinked}>✓</span>}
-                    {a.sousTraitance && <span className="ml-1.5 text-[10px] text-gray-400" title={r.champ.sousTraitance}>⛓</span>}
+                    {a.sousTraitance && <span className="ml-1.5 text-[10px] text-gray-600" title={r.champ.sousTraitance}>⛓</span>}
                   </td>
                   <td className="px-3 py-2 text-gray-500 dark:text-gray-400">{r.typeOpt[a.typeService as keyof typeof r.typeOpt] ?? a.typeService}</td>
                   <td className="px-3 py-2"><span className={`text-xs px-2 py-0.5 rounded-full font-medium ${CRIT_BADGE[a.criticite] ?? CRIT_BADGE.NON_CRITIQUE}`}>{r.criticiteOpt[a.criticite as keyof typeof r.criticiteOpt] ?? a.criticite}</span></td>
@@ -324,15 +324,15 @@ export default function RegistreTicManager({ canManage, peutDemanderQualite = fa
                         title={`${r.qualif.ecoMenace} : ${a.ecosysteme.menace.toFixed(1)}${a.ecosysteme.critique ? ' · ' + r.qualif.ecoCritique : ''}`}>
                         {a.ecosysteme.critique && '★ '}{(r.qualif.ecoZones as Record<string, string>)[a.ecosysteme.zone] ?? a.ecosysteme.zone}
                       </span>
-                    ) : <span className="text-[11px] text-gray-400" title={r.qualif.ecoAbsentHint}>{r.qualif.ecoAbsent}</span>}
+                    ) : <span className="text-[11px] text-gray-600" title={r.qualif.ecoAbsentHint}>{r.qualif.ecoAbsent}</span>}
                   </td>
                   <td className="px-3 py-2">
                     <button onClick={() => toggleQ(a)} className="inline-flex items-center gap-1 text-xs hover:underline" aria-expanded={openQ === a.id}>
-                      <ClipboardCheck size={13} aria-hidden="true" className="text-gray-400" />
+                      <ClipboardCheck size={13} aria-hidden="true" className="text-gray-600" />
                       {a.qualification && a.qualification.repondu > 0
-                        ? <span className={`font-semibold ${scoreTone(a.qualification.score)}`}>{a.qualification.score}%<span className="text-gray-400 font-normal"> · {a.qualification.repondu}/{a.qualification.total}</span></span>
+                        ? <span className={`font-semibold ${scoreTone(a.qualification.score)}`}>{a.qualification.score}%<span className="text-gray-600 font-normal"> · {a.qualification.repondu}/{a.qualification.total}</span></span>
                         : <span className="text-ebios-600 dark:text-ebios-300">{r.qualif.evaluer}</span>}
-                      <ChevronDown size={12} aria-hidden="true" className={`text-gray-400 transition-transform ${openQ === a.id ? 'rotate-180' : ''}`} />
+                      <ChevronDown size={12} aria-hidden="true" className={`text-gray-600 transition-transform ${openQ === a.id ? 'rotate-180' : ''}`} />
                     </button>
                   </td>
                   <td className="px-3 py-2 text-gray-500 dark:text-gray-400 tabular-nums">{a.dateFin ? a.dateFin.slice(0, 10) : '—'}</td>
@@ -343,7 +343,7 @@ export default function RegistreTicManager({ canManage, peutDemanderQualite = fa
                   </td>
                   {canManage && (
                     <td className="px-3 py-2 text-right whitespace-nowrap">
-                      <button onClick={() => openEdit(a)} className="text-gray-400 hover:text-ebios-600 p-1" aria-label={t.save}><Pencil size={15} aria-hidden="true" /></button>
+                      <button onClick={() => openEdit(a)} className="text-gray-600 hover:text-ebios-600 p-1" aria-label={t.save}><Pencil size={15} aria-hidden="true" /></button>
                       <button onClick={() => setConfirmDel(a.id)} className="text-gray-600 hover:text-red-600 dark:text-gray-300 p-1" aria-label={t.delete}><Trash2 size={15} aria-hidden="true" /></button>
                     </td>
                   )}

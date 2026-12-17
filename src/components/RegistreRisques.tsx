@@ -271,7 +271,7 @@ export default function RegistreRisques({ canEdit, canCreateProcesses = false, s
               réglementaires (texte inchangé) restent derrière l'infobulle (i) pour ne pas alourdir le formulaire (C2). */}
           <div className="flex flex-wrap items-center gap-2 text-xs text-gray-700 dark:text-gray-200">
             <label htmlFor="registre-famille-tic" className="font-medium">{r.familleTic.label}</label>
-            <select id="registre-famille-tic" value={form.familleTic} onChange={e => setForm(f => ({ ...f, familleTic: e.target.value }))} className={sel}>
+            <select id="registre-famille-tic" value={form.familleTic} onChange={e => setForm(f => ({ ...f, familleTic: e.target.value }))} className={`${sel} w-full max-w-full`}>
               <option value="">{r.familleTic.none}</option>
               {FAMILLES_RISQUE_TIC.map(c => <option key={c} value={c}>{r.familleTic.codes[c]}</option>)}
             </select>

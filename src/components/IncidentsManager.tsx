@@ -604,7 +604,7 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
             </tr>
           </thead>
           <tbody>
-            {loading ? <tr><td colSpan={9} className="px-4 py-6 text-gray-400">…</td></tr>
+            {loading ? <tr><td colSpan={9} className="px-4 py-6 text-gray-600">…</td></tr>
               : visibleIncidents.length === 0 ? <tr><td colSpan={9} className="px-4 py-6 text-center text-gray-500 italic">{n.empty}</td></tr>
               : visibleIncidents.map(i => (
                 <tr key={i.id} className="border-b border-gray-100 dark:border-gray-800 align-top">
@@ -657,7 +657,7 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
                   {canQualify && (
                     <td className="px-3 py-3 whitespace-nowrap text-right">
                       {qualId === i.id ? (
-                        <span className="text-xs text-gray-400">…</span>
+                        <span className="text-xs text-gray-600">…</span>
                       ) : (
                         <MenuActionsLigne label={n.actionsMenu} actions={[
                           { label: n.qualify, onClick: () => startQual(i) },
@@ -765,7 +765,7 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
             <div className="bg-white dark:bg-gray-800 rounded-xl shadow-xl max-w-2xl w-full max-h-[85vh] overflow-y-auto p-5 space-y-3" onClick={e => e.stopPropagation()}>
               <div className="flex items-start justify-between gap-3">
                 <div><p className="text-sm font-semibold text-gray-800 dark:text-gray-100">{n.notifTitle}</p><p className="text-xs text-gray-500 dark:text-gray-400">{i.intitule}</p></div>
-                <button onClick={() => setNotifId(null)} className="text-gray-400 hover:text-gray-600 text-lg leading-none" aria-label={n.cancel}>×</button>
+                <button onClick={() => setNotifId(null)} className="text-gray-600 hover:text-gray-600 text-lg leading-none" aria-label={n.cancel}>×</button>
               </div>
               {error && <p className="text-xs text-red-600">{error}</p>}
               <NotificationsPanel horloges={i.l1.horloges} canQualify={canQualify} busy={busy}
@@ -799,7 +799,7 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
                   <p className="text-sm font-semibold text-gray-800 dark:text-gray-100">{n.doraDetailTitle}</p>
                   <p className="text-xs text-gray-500 dark:text-gray-400">{i.intitule} — {n.doraClasse} : {(n.doraClasses as Record<string, string>)[d.classe] ?? d.classe}</p>
                 </div>
-                <button onClick={() => setDoraDetailId(null)} className="text-gray-400 hover:text-gray-600 text-lg leading-none" aria-label={n.cancel}>×</button>
+                <button onClick={() => setDoraDetailId(null)} className="text-gray-600 hover:text-gray-600 text-lg leading-none" aria-label={n.cancel}>×</button>
               </div>
               {error && <p className="text-xs text-red-600">{error}</p>}
 
@@ -812,7 +812,7 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
                   <div key={e.phase} className="flex items-center justify-between gap-2 border border-gray-100 dark:border-gray-700 rounded-lg px-3 py-2">
                     <div>
                       <p className="text-sm text-gray-700 dark:text-gray-200">{DORA_PHASE_LABEL[e.phase] ?? e.phase}</p>
-                      <p className="text-[11px] text-gray-400">
+                      <p className="text-[11px] text-gray-600">
                         {e.echeance ? `${n.doraEcheance} : ${new Date(e.echeance).toLocaleString(locale)}` : '—'}
                         {e.soumiseLe && ` · ${n.doraSoumisLe} ${new Date(e.soumiseLe).toLocaleDateString(locale)}`}
                       </p>
