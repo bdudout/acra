@@ -238,7 +238,7 @@ export default function TiersClient({ tiers, canMerge = false }: { tiers: TierRo
                         type="button"
                         onClick={() => setConfirmSig(sig)}
                         disabled={busy}
-                        className="rounded-sm bg-amber-500 px-2 py-0.5 text-[11px] font-medium text-white hover:bg-amber-600 disabled:opacity-50"
+                        className="rounded-sm bg-amber-700 px-2 py-0.5 text-[11px] font-medium text-white hover:bg-amber-800 disabled:opacity-50"
                       >
                         {t.tiers.mergeBtn}
                       </button>

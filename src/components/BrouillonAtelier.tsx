@@ -77,8 +77,8 @@ export default function BrouillonAtelier({ analyseId, num, actuel, revision, onR
       <p className="mt-1 text-xs">{message ?? b.explication}</p>
       <div className="mt-2 flex flex-wrap gap-2">
         {conflit
-          ? <button type="button" disabled={busy} onClick={() => { void renvoyer(true) }} className={`${btn} bg-amber-600 text-white border-amber-600 disabled:opacity-50`}>{b.remplacer}</button>
-          : <button type="button" disabled={busy} onClick={() => { void renvoyer() }} className={`${btn} bg-amber-600 text-white border-amber-600 disabled:opacity-50`}>{b.renvoyer}</button>}
+          ? <button type="button" disabled={busy} onClick={() => { void renvoyer(true) }} className={`${btn} bg-amber-700 text-white border-amber-700 disabled:opacity-50`}>{b.remplacer}</button>
+          : <button type="button" disabled={busy} onClick={() => { void renvoyer() }} className={`${btn} bg-amber-700 text-white border-amber-700 disabled:opacity-50`}>{b.renvoyer}</button>}
         <button type="button" onClick={telecharger} className={`${btn} border-amber-400`}>{b.telecharger}</button>
         <button type="button" onClick={ignorer} className={`${btn} border-amber-400`}>{b.ignorer}</button>
       </div>

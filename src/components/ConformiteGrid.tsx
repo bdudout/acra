@@ -62,8 +62,8 @@ interface Props {
 type DerogEtat = 'ACTIVE' | 'EN_REVUE' | null
 
 const STATUT_STYLE: Record<ConformiteStatut, { on: string; dot: string }> = {
-  conforme:     { on: 'bg-green-600 text-white border-green-600',   dot: 'bg-green-500' },
-  partiel:      { on: 'bg-amber-500 text-white border-amber-500',   dot: 'bg-amber-500' },
+  conforme:     { on: 'bg-green-700 text-white border-green-700',   dot: 'bg-green-500' },
+  partiel:      { on: 'bg-amber-700 text-white border-amber-700',   dot: 'bg-amber-500' },
   non_conforme: { on: 'bg-red-600 text-white border-red-600',       dot: 'bg-red-500' },
   na:           { on: 'bg-gray-400 text-white border-gray-400',     dot: 'bg-gray-300' },
 }

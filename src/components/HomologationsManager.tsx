@@ -252,8 +252,8 @@ function Fiche({ h, membres, userId, role, busy, onClose, onUpdate, onTransition
           )}
           {decideur && (
             <>
-              <button type="button" disabled={busy} className={`${BTN} bg-green-600 text-white hover:bg-green-700`} onClick={() => decide('HOMOLOGUE')}>{th.actions.HOMOLOGUE}</button>
-              <button type="button" disabled={busy || !reserves.some(r => r.texte.trim())} className={`${BTN} bg-amber-600 text-white hover:bg-amber-700`} onClick={() => decide('HOMOLOGUE_RESERVES')}>{th.actions.HOMOLOGUE_RESERVES}</button>
+              <button type="button" disabled={busy} className={`${BTN} bg-green-700 text-white hover:bg-green-800`} onClick={() => decide('HOMOLOGUE')}>{th.actions.HOMOLOGUE}</button>
+              <button type="button" disabled={busy || !reserves.some(r => r.texte.trim())} className={`${BTN} bg-amber-700 text-white hover:bg-amber-800`} onClick={() => decide('HOMOLOGUE_RESERVES')}>{th.actions.HOMOLOGUE_RESERVES}</button>
               <button type="button" disabled={busy} className={`${BTN} bg-red-600 text-white hover:bg-red-700`} onClick={() => decide('REFUSE')}>{th.actions.REFUSE}</button>
             </>
           )}

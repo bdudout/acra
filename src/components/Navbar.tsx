@@ -241,7 +241,7 @@ export default function Navbar() {
 
   const badge = (n: number, label: string) => (
     <span
-      className="ml-1 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-amber-500 text-white text-[10px] font-bold"
+      className="ml-1 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-amber-700 text-white text-[10px] font-bold"
       aria-label={label}
     >{n}</span>
   )
