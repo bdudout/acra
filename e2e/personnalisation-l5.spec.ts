@@ -24,7 +24,7 @@ test.describe('Personnalisation — L5', () => {
       await expect(page.getByRole('heading', { name: 'Événements de sécurité' })).toBeVisible()
 
       await page.getByRole('button', { name: '+ Déclarer un incident' }).click()
-      await page.getByPlaceholder('Que s\'est-il passé ?').fill('e2e_Incident champs personnalisés')
+      await page.getByLabel('Que s\'est-il passé ?').fill('e2e_Incident champs personnalisés')
       // Champ réservé à l'ADMIN : absent pour le RSSI ; champ requis : présent.
       await expect(page.getByLabel('Ticket ITSM *')).toBeVisible()
       await expect(page.getByLabel('Note réservée administrateur')).toHaveCount(0)

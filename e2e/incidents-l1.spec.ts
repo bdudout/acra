@@ -14,7 +14,7 @@ test.describe('Incidents — régimes de notification et pertes', () => {
       await login(page, E2E.users.rssi.email)
       await page.goto('/incidents')
       await page.getByRole('button', { name: '+ Déclarer un incident' }).click()
-      await page.getByPlaceholder('Que s\'est-il passé ?').fill('e2e_Rançongiciel SI de paie')
+      await page.getByLabel('Que s\'est-il passé ?').fill('e2e_Rançongiciel SI de paie')
       await page.getByLabel('Type d’événement').selectOption('CYBER')
       await page.getByLabel('Incident significatif / important').check()
       await page.getByRole('button', { name: 'Déclarer', exact: true }).click()
