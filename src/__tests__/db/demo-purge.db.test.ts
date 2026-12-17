@@ -9,10 +9,10 @@ import { prisma } from '@/lib/prisma'
 import { resolveScaleConfig } from '@/lib/risk-scale'
 import { makeOrg, makeUser } from './helpers'
 
-const mails = vi.hoisted(() => ({ envois: [] as { to: string }[] }))
-vi.mock('@/lib/email', () => ({ sendEmail: vi.fn(async (m: { to: string }) => { mails.envois.push(m); return { ok: true } }) }))
+const mails = vi.hoisted(() => ({ envois: [] as { to: string; text?: string }[] }))
+vi.mock('@/lib/email', () => ({ sendEmail: vi.fn(async (m: { to: string; text?: string }) => { mails.envois.push(m); return { ok: true } }) }))
 
-import { purgeExpiredDemoOrgs, warnExpiringDemoOrgs, __resetInstanceModeCache } from '@/lib/demo-server'
+import { purgeExpiredDemoOrgs, warnExpiringDemoOrgs, touchOrgActivity, __resetInstanceModeCache } from '@/lib/demo-server'
 
 const JOUR = 24 * 3600 * 1000
 const ilYa = (j: number) => new Date(Date.now() - j * JOUR)
@@ -202,5 +202,59 @@ describe('warnExpiringDemoOrgs — base réelle', () => {
     const second = await warnExpiringDemoOrgs()
     expect(second.orgIds).not.toContain(proche.id)
     expect(mails.envois.map(m => m.to)).not.toContain(u1.email)
+  })
+
+  it('une sous-organisation active retient sa racine : aucun préavis pour une org qui ne sera pas purgée', async () => {
+    // Seule, la racine (inactive depuis 25 j) serait dans la fenêtre ; sa fille active la retient.
+    const racine = await makeOrg('Racine retenue')
+    await prisma.organization.update({ where: { id: racine.id }, data: { createdAt: ilYa(60), lastActivityAt: ilYa(25) } })
+    const filleId = `${racine.id}-f`
+    await prisma.organization.create({ data: { id: filleId, nom: 'Fille active', slug: filleId, parentId: racine.id, path: `/${racine.id}/${filleId}/`, createdAt: ilYa(60), lastActivityAt: new Date() } })
+    const admin = await makeUser('ADMIN', [racine])
+    mails.envois.length = 0
+
+    const res = await warnExpiringDemoOrgs()
+    expect(res.orgIds).not.toContain(racine.id)
+    expect(res.orgIds).not.toContain(filleId)
+    expect(mails.envois.map(m => m.to)).not.toContain(admin.email)
+    expect((await prisma.organization.findUniqueOrThrow({ where: { id: racine.id } })).warnedAt).toBeNull()
+  })
+
+  it('une racine expirante prévient une seule fois, l\'ADMIN de la racine seulement', async () => {
+    const racine = await makeOrg('Racine expirante')
+    await prisma.organization.update({ where: { id: racine.id }, data: { createdAt: ilYa(25), lastActivityAt: ilYa(25) } })
+    const filleId = `${racine.id}-f`
+    await prisma.organization.create({ data: { id: filleId, nom: 'Fille', slug: filleId, parentId: racine.id, path: `/${racine.id}/${filleId}/`, createdAt: ilYa(25), lastActivityAt: ilYa(25) } })
+    const admin = await makeUser('ADMIN', [racine])
+    const analyste = await makeUser('ANALYSTE', [racine])
+    const adminFille = await makeUser('ADMIN', [{ id: filleId }])
+    mails.envois.length = 0
+
+    const res = await warnExpiringDemoOrgs()
+    expect(res.orgIds).toContain(racine.id)
+    expect(res.orgIds).not.toContain(filleId)
+    const destinataires = mails.envois.map(m => m.to)
+    expect(destinataires.filter(d => d === admin.email)).toHaveLength(1)
+    expect(destinataires).not.toContain(analyste.email)
+    expect(destinataires).not.toContain(adminFille.email)
+  })
+
+  it('PLAFOND DUR : une organisation active de 87 jours sur 90 est prévenue, sans promettre qu\'une reconnexion la prolonge', async () => {
+    const vieille = await makeOrg('Plafond')
+    await prisma.organization.update({ where: { id: vieille.id }, data: { createdAt: ilYa(87), lastActivityAt: new Date() } })
+    const admin = await makeUser('ADMIN', [vieille])
+    mails.envois.length = 0
+
+    const res = await warnExpiringDemoOrgs()
+    expect(res.orgIds).toContain(vieille.id)
+    const mail = mails.envois.find(m => m.to === admin.email) as { to: string; text: string } | undefined
+    expect(mail).toBeDefined()
+    expect(mail!.text).not.toMatch(/compte à rebours repart/)
+
+    // Le testeur se reconnecte : l'échéance (plafond) ne recule pas → pas de second préavis.
+    await touchOrgActivity(vieille.id)
+    mails.envois.length = 0
+    expect((await warnExpiringDemoOrgs()).orgIds).not.toContain(vieille.id)
+    expect(mails.envois.map(m => m.to)).not.toContain(admin.email)
   })
 })

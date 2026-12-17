@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 // Import relatif volontaire : sous Node 26 l'alias @/ casse vitest sur l'hôte.
-import { DEMO_DEFAULTS, DEMO_PURGE_FK_GEREES, selectPurgeUnits } from '../../../lib/demo'
+import { DEMO_DEFAULTS, DEMO_PURGE_FK_GEREES, selectPurgeUnits, selectWarningUnits, needsPurgeWarning, purgeReason, demoWarningContent } from '../../../lib/demo'
 
 const DAY = 24 * 60 * 60 * 1000
 const now = new Date('2026-12-17T12:00:00Z')
@@ -108,5 +108,83 @@ describe('selectPurgeUnits', () => {
       org('b', '/b/', ilYa(100), ilYa(40)),
     ], DEMO_DEFAULTS, now)
     expect(units).toEqual([{ rootId: 'b', orgIds: ['b'] }])
+  })
+})
+
+// ─── Préavis de purge : mêmes sous-arbres que la purge ───────────────────────
+describe('selectWarningUnits', () => {
+  const org = (id: string, createdAt: Date, lastActivityAt: Date, parentId: string | null = null, warnedAt: Date | null = null) =>
+    ({ id, parentId, createdAt, lastActivityAt, warnedAt })
+
+  it('une sous-organisation active retient sa racine : pas de préavis pour une org qui ne sera pas purgée', () => {
+    // Seule, « a » (inactive depuis 25 j) serait dans la fenêtre ; sa fille active la retient.
+    expect(selectWarningUnits([org('a', ilYa(60), ilYa(25)), org('a1', ilYa(60), ilYa(1), 'a')], DEMO_DEFAULTS, now)).toEqual([])
+    // Cohérent avec la purge : à l'échéance supposée de « a », rien n'est purgé.
+    expect(selectPurgeUnits([org('a', ilYa(60), ilYa(25)), org('a1', ilYa(60), ilYa(1), 'a')], DEMO_DEFAULTS, new Date(now.getTime() + 6 * DAY))).toEqual([])
+  })
+
+  it('une racine expirante prévient une seule fois pour tout son sous-arbre', () => {
+    const units = selectWarningUnits([
+      org('a', ilYa(25), ilYa(25)),
+      org('a1', ilYa(25), ilYa(25), 'a'),
+      org('a11', ilYa(25), ilYa(25), 'a1'),
+    ], DEMO_DEFAULTS, now)
+    expect(units.map(u => u.rootId)).toEqual(['a'])
+    expect(units[0]).toMatchObject({ daysUntilPurge: 5, reason: 'INACTIVITY' })
+  })
+
+  it('PLAFOND DUR : une organisation active de 87 jours sur 90 est prévenue (3 jours restants)', () => {
+    const units = selectWarningUnits([org('a', ilYa(87), new Date(now.getTime() - 3600_000))], DEMO_DEFAULTS, now)
+    expect(units).toEqual([expect.objectContaining({ rootId: 'a', daysUntilPurge: 3, reason: 'HARD_CAP' })])
+  })
+
+  it('plafond dur : la racine est prévenue même si une descendante est active', () => {
+    const units = selectWarningUnits([org('a', ilYa(87), ilYa(40 - 15)), org('a1', ilYa(87), ilYa(1), 'a')], DEMO_DEFAULTS, now)
+    expect(units.map(u => u.rootId)).toEqual(['a'])
+  })
+
+  it('une sous-organisation qui expire seule (racine active) est prévenue elle-même', () => {
+    const units = selectWarningUnits([org('a', ilYa(10), ilYa(1)), org('a1', ilYa(25), ilYa(25), 'a')], DEMO_DEFAULTS, now)
+    expect(units.map(u => u.rootId)).toEqual(['a1'])
+  })
+
+  it('une descendante qui expire APRÈS sa racine n\'est pas prévenue (elle part avec la racine)', () => {
+    const units = selectWarningUnits([org('a', ilYa(86), ilYa(25)), org('a1', ilYa(25), ilYa(25), 'a')], DEMO_DEFAULTS, now)
+    expect(units.map(u => u.rootId)).toEqual(['a'])
+  })
+
+  it('déjà prévenue dans la fenêtre courante → rien ; jamais « global » ni une org désactivée', () => {
+    expect(selectWarningUnits([org('a', ilYa(25), ilYa(25), null, ilYa(1))], DEMO_DEFAULTS, now)).toEqual([])
+    expect(selectWarningUnits([org('global', ilYa(25), ilYa(25))], DEMO_DEFAULTS, now)).toEqual([])
+    expect(selectWarningUnits([{ ...org('a', ilYa(25), ilYa(25)), actif: false }], DEMO_DEFAULTS, now)).toEqual([])
+  })
+})
+
+describe('needsPurgeWarning — fenêtre courante', () => {
+  it('plafond dur : déjà prévenue dans la fenêtre, puis active → pas de second préavis (l\'échéance ne recule pas)', () => {
+    expect(needsPurgeWarning({ createdAt: ilYa(87), lastActivityAt: ilYa(0), warnedAt: ilYa(2) }, DEMO_DEFAULTS, now)).toBe(false)
+  })
+  it('inactivité : un préavis d\'une fenêtre PASSÉE n\'empêche pas le préavis de la nouvelle échéance', () => {
+    // Prévenue il y a 30 j (ancienne échéance), redevenue active, de nouveau proche de l'expiration.
+    expect(needsPurgeWarning({ createdAt: ilYa(60), lastActivityAt: ilYa(25), warnedAt: ilYa(30) }, DEMO_DEFAULTS, now)).toBe(true)
+  })
+})
+
+describe('purgeReason et contenu du préavis', () => {
+  it('distingue le plafond dur de l\'inactivité', () => {
+    expect(purgeReason({ createdAt: ilYa(87), lastActivityAt: ilYa(0) }, DEMO_DEFAULTS)).toBe('HARD_CAP')
+    expect(purgeReason({ createdAt: ilYa(25), lastActivityAt: ilYa(25) }, DEMO_DEFAULTS)).toBe('INACTIVITY')
+  })
+  it('plafond dur : le message ne promet pas qu\'une reconnexion prolonge l\'espace', () => {
+    const c = demoWarningContent('Acme', 3, 'HARD_CAP', 90)
+    const tout = [c.subject, c.heading, ...c.paragraphs].join(' ')
+    expect(tout).toContain('3 jours')
+    expect(tout).toContain('90 jours')
+    expect(tout).not.toMatch(/compte à rebours repart|faute d'activité/)
+  })
+  it('inactivité : le message invite à se reconnecter', () => {
+    const c = demoWarningContent('Acme', 1, 'INACTIVITY', 90)
+    expect(c.paragraphs.join(' ')).toMatch(/1 jour .*faute d'activité/)
+    expect(c.paragraphs.join(' ')).toContain('reconnectez-vous')
   })
 })

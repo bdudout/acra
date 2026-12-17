@@ -3872,6 +3872,7 @@ export const es: Translations = {
       purgeConfirmTitle: 'Purgar organizaciones demo',
       purgeConfirmHint:  'Esta acción elimina permanentemente las organizaciones demo caducadas. Para confirmar, escriba {word} a continuación.',
       purgeConfirmWord:  'PURGAR',
+      purgeFailed:       '{n} organización(es) no se han podido purgar. Se mantienen y se reintentarán en la próxima ejecución; el detalle figura en el registro de auditoría.',
     },
     org: {
       title: 'Organizaciones',

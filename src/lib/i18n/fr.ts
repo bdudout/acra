@@ -3916,6 +3916,7 @@ export const fr = {
       purgeConfirmTitle: 'Purger les organisations démo',
       purgeConfirmHint:  'Cette action supprime définitivement les organisations démo expirées. Pour confirmer, saisissez {word} ci-dessous.',
       purgeConfirmWord:  'PURGER',
+      purgeFailed:       'Purge impossible pour {n} organisation(s) : elles restent en place et seront retentées au prochain passage ; le détail figure dans le journal d\'audit.',
     },
     org: {
       title: 'Organisations',

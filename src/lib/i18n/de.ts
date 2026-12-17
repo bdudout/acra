@@ -3871,6 +3871,7 @@ export const de: Translations = {
       purgeConfirmTitle: 'Demo-Organisationen löschen',
       purgeConfirmHint:  'Diese Aktion löscht abgelaufene Demo-Organisationen dauerhaft. Geben Sie zur Bestätigung {word} ein.',
       purgeConfirmWord:  'LÖSCHEN',
+      purgeFailed:       '{n} Organisation(en) konnten nicht bereinigt werden. Sie bleiben bestehen und werden beim nächsten Durchlauf erneut versucht; Einzelheiten stehen im Audit-Protokoll.',
     },
     org: {
       title: 'Organisationen',

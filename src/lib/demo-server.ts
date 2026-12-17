@@ -7,7 +7,7 @@
  */
 import { prisma } from '@/lib/prisma'
 import { rootPath } from '@/lib/org-context'
-import { DEMO_DEFAULTS, isDemoMode, selectPurgeUnits, decideInstanceMode, resolveDemoConfig, needsPurgeWarning, daysUntilPurge, type DemoConfig, type InstanceMode } from '@/lib/demo'
+import { DEMO_DEFAULTS, isDemoMode, selectPurgeUnits, selectWarningUnits, demoWarningContent, decideInstanceMode, resolveDemoConfig, type DemoConfig, type InstanceMode, type PurgeReason } from '@/lib/demo'
 import { auditLog, logger } from '@/lib/logger'
 import { sendEmail } from '@/lib/email'
 import { emailLayout } from '@/lib/email-html'
@@ -203,9 +203,9 @@ export async function createDemoOrgForUser(userId: string, displayName: string):
  */
 export async function touchOrgActivity(orgId: string | null | undefined): Promise<void> {
   if (!orgId || orgId === 'global' || !isDemoMode()) return
-  // Réinitialise aussi `warnedAt` : l'org repoussant son expiration pourra être
-  // prévenue à nouveau à la prochaine approche de purge.
-  await prisma.organization.updateMany({ where: { id: orgId }, data: { lastActivityAt: new Date(), warnedAt: null } }).catch(() => {})
+  // `warnedAt` est conservé : un préavis antérieur à la nouvelle fenêtre n'empêche pas le
+  // suivant (needsPurgeWarning), et une échéance fixe (plafond dur) n'est pas re-prévenue.
+  await prisma.organization.updateMany({ where: { id: orgId }, data: { lastActivityAt: new Date() } }).catch(() => {})
 }
 
 /** Rafraîchit l'activité des organisations d'un utilisateur (à la connexion). */
@@ -214,68 +214,57 @@ export async function touchOrgActivityForUser(userId: string): Promise<void> {
   const memberships = await prisma.orgMembership.findMany({ where: { userId }, select: { organizationId: true } })
   const ids = memberships.map(m => m.organizationId).filter(id => id !== 'global')
   if (ids.length) {
-    await prisma.organization.updateMany({ where: { id: { in: ids } }, data: { lastActivityAt: new Date(), warnedAt: null } }).catch(() => {})
+    await prisma.organization.updateMany({ where: { id: { in: ids } }, data: { lastActivityAt: new Date() } }).catch(() => {})
   }
 }
 
-/** Contenu (FR) de l'e-mail de préavis de purge. */
-function buildWarningEmail(to: string, orgName: string, days: number): { to: string; subject: string; text: string; html: string } {
-  const j = days <= 1 ? '1 jour' : `${days} jours`
-  const subject = 'ACRA (démo) — vos données de test seront bientôt supprimées'
-  const text =
-    `Bonjour,\n\nVotre espace de démonstration « ${orgName} » sera automatiquement supprimé dans ${j} ` +
-    `faute d'activité récente.\n\nPour le conserver, il vous suffit de vous reconnecter (le compte à rebours ` +
-    `repart). Vous pouvez aussi exporter vos données de test depuis le bandeau de démonstration.\n\n` +
-    `— L'équipe ACRA`
-  const html = emailLayout({
-    heading: 'Votre espace de démonstration expire bientôt',
-    tone: 'warning',
-    paragraphs: [
-      `Votre espace « ${orgName} » sera automatiquement supprimé dans ${j} faute d'activité récente.`,
-      'Pour le conserver, reconnectez-vous (le compte à rebours repart). Vous pouvez aussi exporter vos données de test depuis le bandeau de démonstration.',
-    ],
-    footer: "— L'équipe ACRA",
-  })
-  return { to, subject, text, html }
+/** E-mail (FR) de préavis de purge, selon la cause de l'échéance (cf. demoWarningContent). */
+function buildWarningEmail(to: string, orgName: string, days: number, reason: PurgeReason, hardCapDays: number): { to: string; subject: string; text: string; html: string } {
+  const c = demoWarningContent(orgName, days, reason, hardCapDays)
+  const text = `Bonjour,\n\n${c.paragraphs.join('\n\n')}\n\n— L'équipe ACRA`
+  const html = emailLayout({ heading: c.heading, tone: 'warning', paragraphs: c.paragraphs, footer: "— L'équipe ACRA" })
+  return { to, subject: c.subject, text, html }
 }
 
 /**
- * Envoie le préavis de purge aux organisations démo proches de l'expiration (fenêtre
- * `warningDays`) qui n'ont pas encore été prévenues. Marque `warnedAt` pour ne prévenir
- * qu'une fois (réinitialisé si l'org redevient active). Ne prévient jamais `global`.
- * Marque `warnedAt` uniquement si au moins un e-mail est parti (ou s'il n'y a aucun
- * destinataire) — un SMTP indisponible n'engloutit donc pas le préavis.
+ * Envoie le préavis de purge, sur les mêmes sous-arbres que la purge (cf. selectWarningUnits) :
+ * une sous-organisation active retient sa racine (pas de préavis pour une org qui ne sera pas
+ * purgée), une racine expirante prévient UNE fois les ADMIN de la racine, que l'échéance vienne
+ * de l'inactivité ou du plafond dur. Marque `warnedAt` pour ne prévenir qu'une fois par
+ * échéance. Ne prévient jamais `global`. Marque `warnedAt` uniquement si au moins un e-mail
+ * est parti (ou s'il n'y a aucun destinataire) — un SMTP indisponible n'engloutit donc pas le
+ * préavis.
  */
 export async function warnExpiringDemoOrgs(now: Date = new Date()): Promise<{ warned: number; orgIds: string[] }> {
   if (!(await isDemoInstance())) return { warned: 0, orgIds: [] }
 
   const cfg = await getDemoConfig()
   const orgs = await prisma.organization.findMany({
-    where: { actif: true, id: { not: 'global' } },
-    select: { id: true, nom: true, createdAt: true, lastActivityAt: true, warnedAt: true },
+    // Toutes les organisations (désactivées comprises) pour suivre l'arbre complet, comme la purge.
+    where: { id: { not: 'global' } },
+    select: { id: true, nom: true, parentId: true, actif: true, createdAt: true, lastActivityAt: true, warnedAt: true },
   })
-  const toWarn = orgs.filter(o => needsPurgeWarning(o, cfg, now))
+  const noms = new Map(orgs.map(o => [o.id, o.nom]))
   const orgIds: string[] = []
-  for (const org of toWarn) {
-    const days = daysUntilPurge(org, cfg, now)
+  for (const unit of selectWarningUnits(orgs, cfg, now)) {
     const members = await prisma.orgMembership.findMany({
-      where: { organizationId: org.id },
+      where: { organizationId: unit.rootId, role: 'ADMIN' },
       select: { user: { select: { email: true } } },
     })
     const emails = Array.from(new Set(members.map(m => m.user?.email).filter((e): e is string => !!e)))
     let sent = false
     for (const to of emails) {
-      const r = await sendEmail(buildWarningEmail(to, org.nom, days))
+      const r = await sendEmail(buildWarningEmail(to, noms.get(unit.rootId) ?? '', unit.daysUntilPurge, unit.reason, cfg.hardCapDays))
       if (r.ok) sent = true
     }
     // Ne consomme le préavis que si l'envoi a abouti (ou s'il n'y a personne à prévenir).
     if (sent || emails.length === 0) {
-      await prisma.organization.update({ where: { id: org.id }, data: { warnedAt: new Date() } }).catch(() => {})
+      await prisma.organization.update({ where: { id: unit.rootId }, data: { warnedAt: new Date() } }).catch(() => {})
       await auditLog('DEMO_ORG_WARNED', {
-        targetType: 'organization', targetId: org.id,
-        details: { days, recipients: emails.length },
+        targetType: 'organization', targetId: unit.rootId,
+        details: { days: unit.daysUntilPurge, reason: unit.reason, recipients: emails.length },
       })
-      orgIds.push(org.id)
+      orgIds.push(unit.rootId)
     }
   }
   return { warned: orgIds.length, orgIds }

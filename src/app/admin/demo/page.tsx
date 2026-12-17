@@ -128,6 +128,9 @@ export default function DemoAdminPage() {
       const data = await res.json().catch(() => ({}))
       if (!res.ok) { setError(apiErrorMessage(data.error, t, 'Erreur')); return }
       applyData({ config: cfg!, activeOrgs: data.activeOrgs, upcoming: data.upcoming })
+      // Organisations non purgées (retentées au prochain passage, détail dans l'audit).
+      const failed = Number(data.failed) || 0
+      if (failed > 0) setError(d.purgeFailed.replace('{n}', String(failed)))
     } finally { setPurging(false) }
   }
 

@@ -3872,6 +3872,7 @@ export const en: Translations = {
       purgeConfirmTitle: 'Purge demo organizations',
       purgeConfirmHint:  'This permanently deletes expired demo organizations. To confirm, type {word} below.',
       purgeConfirmWord:  'PURGE',
+      purgeFailed:       '{n} organisation(s) could not be purged. They remain in place and will be retried on the next run; details are in the audit log.',
     },
     org: {
       title: 'Organizations',
