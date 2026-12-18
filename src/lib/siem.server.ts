@@ -81,7 +81,9 @@ export async function deliverSiemEvent(
   // Allowlist réseau (ops) : si SIEM_ALLOWED_HOSTS est défini, la destination DOIT
   // en faire partie (hôte exact ou CIDR IPv4). Défense SSRF : un endpoint mal
   // configuré/altéré ne peut plus pivoter vers un service interne arbitraire.
-  // Vide ⇒ non restreint (rétrocompatible) — l'allowlist est recommandée (runbook).
+  // Vide ⇒ client anti-SSRF ci-dessous : HTTPS public uniquement (IP privées, littéraux IP
+  // et HTTP refusés). Un SIEM interne ou en HTTP doit donc être déclaré dans SIEM_ALLOWED_HOSTS
+  // (transmise par docker-compose.yml ; voir docs/runbook-exploitation.md).
   const allowlist = parseSiemAllowlist(process.env.SIEM_ALLOWED_HOSTS)
   if (!isSiemDestinationAllowed(endpoint, allowlist)) {
     return { ok: false, error: 'siem_refuse' }

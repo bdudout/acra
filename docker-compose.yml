@@ -99,6 +99,19 @@ services:
       # Ne JAMAIS la changer (les entrées déjà scellées deviendraient invérifiables) ; à conserver dans un coffre.
       # Vide : chaînage SHA-256 sans clé (avertissement au démarrage en production).
       AUDIT_CHAIN_KEY: ${AUDIT_CHAIN_KEY:-}
+      # Destinations SIEM autorisées (hôtes exacts ou CIDR IPv4, séparés par des virgules ou des espaces).
+      # Vide : seules les destinations HTTPS publiques sont acceptées (client anti-SSRF) ; un SIEM interne
+      # ou en HTTP DOIT y figurer, sinon les événements sont refusés (siem_refuse). Voir le runbook.
+      SIEM_ALLOWED_HOSTS: ${SIEM_ALLOWED_HOSTS:-}
+      # Réglages facultatifs (vide = défaut de l'application, cf. .env.example) :
+      # verrou d'IP après N échecs de connexion, pool PostgreSQL, rétention des bases en échec, âge max. de la copie hors site.
+      LOGIN_IP_MAX_FAILURES: ${LOGIN_IP_MAX_FAILURES:-}
+      DB_POOL_MAX: ${DB_POOL_MAX:-}
+      DB_POOL_TIMEOUT_MS: ${DB_POOL_TIMEOUT_MS:-}
+      DB_POOL_IDLE_MS: ${DB_POOL_IDLE_MS:-}
+      DB_STATEMENT_TIMEOUT_MS: ${DB_STATEMENT_TIMEOUT_MS:-}
+      ACRA_FAILED_DB_RETENTION_DAYS: ${ACRA_FAILED_DB_RETENTION_DAYS:-}
+      ACRA_OFFSITE_MAX_AGE_HOURS: ${ACRA_OFFSITE_MAX_AGE_HOURS:-}
     ports:
       - "3000:3000"
     depends_on:

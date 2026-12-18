@@ -118,10 +118,17 @@ faire de la publication publique le premier essai du système.
 2. Actions → **Prepare versioned release** → saisir la version.
 3. Recetter l'image exacte du manifeste en privé ; remplir la fiche de release.
    Pour une stable, publier le brouillon seulement si les critères sont satisfaits.
-4. Actions → **Deploy stable demo release** → saisir `v1.0.1`, par exemple.
-5. Publier la release : le workflow « Align stable branch » avance la branche
+4. **Sur le serveur, avant le déploiement** (runbook § 6 quater) : synchroniser les fichiers lus hors de l'image
+   sur la révision du manifeste, sans `git pull` :
+   `cd /home/debian/acra && git fetch origin && git checkout <révision> -- scripts 'docker-compose*.yml' Caddyfile`,
+   puis vérifier que `git diff --name-only <révision> -- scripts 'docker-compose*.yml' Caddyfile` est **vide**.
+   Vérifier aussi que `.env` contient `AUDIT_CHAIN_KEY` (`grep -c '^AUDIT_CHAIN_KEY=.' .env` → 1 ; sinon la générer :
+   `openssl rand -base64 32`, au coffre, avant le premier scellement) et `SIEM_ALLOWED_HOSTS` si le SIEM est interne.
+   Depuis la 1.0.6, `deploy-release.sh stage` refuse de continuer si l'un de ces contrôles échoue.
+5. Actions → **Deploy stable demo release** → saisir `v1.0.1`, par exemple.
+6. Publier la release : le workflow « Align stable branch » avance la branche
    `stable` (canal des instances auto-hébergées, `scripts/update.sh stable`).
-6. Lire le résultat. La recette vérifie HTTPS, DB, version/SHA, connexion, lecture
+7. Lire le résultat. La recette vérifie HTTPS, DB, version/SHA, connexion, lecture
    d'une analyse et génération d'un vrai PDF. Aucun seed n'est exécuté en public.
 
 Les releases immuables sont recommandées : [documentation GitHub](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases).
@@ -136,12 +143,16 @@ horodatés dans `.release-state/backups/`. La base et les documents sont sauvega
 avant migration. **Copier ces sauvegardes hors VPS et tester leur restauration** ;
 un fichier gzip valide ne prouve pas à lui seul une restauration correcte.
 
-Si la recette échoue, le job reste rouge. Le script ne réutilise l'image précédente
-que lorsque l'empreinte des migrations est identique. Sinon, ou à la première
-installation sans précédente stable, il arrête l'application et demande une
-restauration maîtrisée. Il ne restaure jamais automatiquement la base : cela
-pourrait écraser des données. Garder l'application arrêtée, restaurer le dump et
-les documents dans un environnement séparé, vérifier puis basculer sous maintenance.
+Si la recette échoue, le job reste rouge et `deploy-release.sh rollback` s'exécute : il
+réutilise l'image précédente quand l'empreinte des migrations est identique ; sinon il
+restaure le point de restauration pré-mise à jour (base + documents) puis relance l'image
+précédente. Sans point valide, ou à la première installation sans précédente stable, il
+arrête l'application et demande une restauration maîtrisée.
+
+**Après `finalize`**, un défaut découvert plus tard se traite par
+`deploy-release.sh rollback-image [--migrations-additives]` : retour par l'image seule,
+base et documents conservés, sans migrator (runbook § 6 ter, avec les limites et la reprise
+SQL). La restauration du point reste le dernier recours : elle perd les écritures postérieures.
 
 Ne pas utiliser `docker compose down -v`, ni réinitialiser la base, pour corriger
 un déploiement. Prévoir une fenêtre de maintenance : l'application est arrêtée

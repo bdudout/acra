@@ -26,13 +26,14 @@ const asAliases = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x 
  */
 export const POST = withAccess({ org: 'active', allow: peutGererRegistreTic }, async (req, { user, role, orgId }) => {
   if (!(await getOrgConfig(orgId)).reglementaireActive) return NextResponse.json({ error: 'module_inactive' }, { status: 403 })
+  // Limite de débit AVANT la lecture du corps (jusqu'à 14 Mo) : un appelant au-delà du quota ne fait rien lire.
+  const rl = await rateLimit(`excel-parse:${user.id}`, LIMIT_EXCEL_PARSE.limit, LIMIT_EXCEL_PARSE.windowMs)
+  if (!rl.allowed) return NextResponse.json({ error: 'excel_rate_limited' }, { status: 429, headers: rateLimitHeaders(rl.remaining, rl.resetAt) })
   let body: z.infer<typeof schema>
   try { body = schema.parse(await req.json()) } catch { return NextResponse.json({ error: 'excel_file_invalid' }, { status: 400 }) }
   const buffer = Buffer.from(body.data, 'base64')
   const formatError = checkTabularUpload(body.filename, buffer.subarray(0, 16))
   if (formatError) return NextResponse.json({ error: formatError }, { status: importErrorStatus(formatError) })
-  const rl = await rateLimit(`excel-parse:${user.id}`, LIMIT_EXCEL_PARSE.limit, LIMIT_EXCEL_PARSE.windowMs)
-  if (!rl.allowed) return NextResponse.json({ error: 'excel_rate_limited' }, { status: 429, headers: rateLimitHeaders(rl.remaining, rl.resetAt) })
 
   let lignes: LigneUsageImport[]; let columns: ReturnType<typeof mapUsageImportColumns>; let sheetName: string
   try {
