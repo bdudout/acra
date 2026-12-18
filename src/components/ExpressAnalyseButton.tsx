@@ -15,10 +15,30 @@ import { Zap } from 'lucide-react'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useTranslation } from '@/lib/i18n/context'
+import { useModalA11y } from '@/lib/use-modal-a11y'
 
 interface Props {
   /** Variante visuelle : 'button' pour le header, 'link' pour la liste d'accès rapide */
   variant?: 'button' | 'link'
+}
+
+function ExpressDialog({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
+  const { dialogProps } = useModalA11y({ onClose })
+  return (
+    <div
+      className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4"
+      onClick={onClose}
+    >
+      <div
+        {...dialogProps}
+        aria-labelledby="express-analyse-title"
+        className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6"
+        onClick={ev => ev.stopPropagation()}
+      >
+        {children}
+      </div>
+    </div>
+  )
 }
 
 export default function ExpressAnalyseButton({ variant = 'button' }: Props) {
@@ -51,7 +71,11 @@ export default function ExpressAnalyseButton({ variant = 'button' }: Props) {
         body: JSON.stringify({ nom: nom.trim(), demarcheFlash: true }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Erreur création')
+      if (!res.ok) {
+        // Jamais de code technique brut : message traduit connu, sinon libellé d'erreur générique.
+        const known = typeof data.error === 'string' ? (t.apiErrors as Record<string, string>)[data.error] : undefined
+        throw new Error(known ?? t.error)
+      }
       const id = data.analyse.id
       // Débloquer tous les ateliers pour le mode express
       await fetch(`/api/analyses/${id}`, {
@@ -61,7 +85,7 @@ export default function ExpressAnalyseButton({ variant = 'button' }: Props) {
       })
       router.push(`/analyses/${id}/atelier/1?mode=flash`)
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Erreur')
+      setError(err instanceof Error ? err.message : t.error)
       setLoading(false)
     }
   }
@@ -86,18 +110,11 @@ export default function ExpressAnalyseButton({ variant = 'button' }: Props) {
       )}
 
       {showModal && (
-        <div
-          className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4"
-          onClick={() => setShowModal(false)}
-        >
-          <div
-            className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6"
-            onClick={ev => ev.stopPropagation()}
-          >
+        <ExpressDialog onClose={() => setShowModal(false)}>
             <div className="flex items-center gap-3 mb-4">
               <span className="text-3xl"><Zap size={28} aria-hidden="true" /></span>
               <div>
-                <h2 className="text-lg font-bold text-gray-900">{e.expressTitle}</h2>
+                <h2 id="express-analyse-title" className="text-lg font-bold text-gray-900">{e.expressTitle}</h2>
                 <p className="text-sm text-gray-500">{e.expressSubtitle}</p>
               </div>
             </div>
@@ -119,7 +136,6 @@ export default function ExpressAnalyseButton({ variant = 'button' }: Props) {
                 </label>
                 <input
                   type="text"
-                  autoFocus
                   required
                   value={nom}
                   onChange={ev => setNom(ev.target.value)}
@@ -144,8 +160,7 @@ export default function ExpressAnalyseButton({ variant = 'button' }: Props) {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </ExpressDialog>
       )}
     </>
   )

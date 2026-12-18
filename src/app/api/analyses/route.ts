@@ -179,7 +179,10 @@ export const POST = withAccess({ org: 'none', rateLimit: { bucket: 'analyses' } 
     let patternsArchi: string[]
     try { patternsArchi = normalizePatterns(data.patternsArchi, { max: orgConfig.patternsArchiMax, strict: true }) }
     catch { return NextResponse.json({ error: 'patterns_too_many' }, { status: 400 }) }
-    const initialContextError = validateInitialAnalysisContext({ secteur: data.secteur, patterns: patternsArchi })
+    // Démarche Flash (analyse express) : secteur et patterns se renseignent ensuite ; sinon ils sont exigés.
+    // Jamais pour un socle ni un projet 360 : les analyses dérivées héritent de leur contexte.
+    const flashSansContexte = data.demarcheFlash === true && !data.isSocle && methode !== 'PROJET_360'
+    const initialContextError = flashSansContexte ? null : validateInitialAnalysisContext({ secteur: data.secteur, patterns: patternsArchi })
     if (initialContextError) return NextResponse.json({ error: initialContextError }, { status: 400 })
 
     const analyse = await prisma.analyse.create({
