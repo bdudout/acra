@@ -398,7 +398,8 @@ export interface ProjetSuivi {
 }
 export interface ProjetsSynthese { total: number; enCours: number; termines: number; enRetard: number; valides: number; projets: ProjetSuivi[] }
 
-const STATUTS_CLOS = ['TERMINE', 'ARCHIVE']
+// Fusion visuelle (2026-12-18) : un projet approuvé est terminé pour l'utilisateur (compteurs alignés sur le tableau de bord).
+const STATUTS_CLOS = ['APPROUVE', 'TERMINE', 'ARCHIVE']
 
 /**
  * Synthèse de suivi des projets 360 : avancement, retard d'échéance, validation

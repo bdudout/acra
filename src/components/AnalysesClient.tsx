@@ -13,6 +13,7 @@ import { useModalA11y } from '@/lib/use-modal-a11y'
 import { formatDate } from '@/lib/format'
 import { AlertCircle, AlertTriangle, ArrowDown, Calendar, CheckCircle2, Circle, ClipboardList, Clock, Download, FileJson, FileSpreadsheet, FileText, FolderOpen, Landmark, Link2, Pencil, Presentation, Search, Settings, ShieldCheck, Sparkles, Trash2, Trophy, Upload, VenetianMask } from 'lucide-react'
 import { statutDepuisParam, type FiltreStatutAnalyse } from '@/lib/analyses-liste'
+import { cleLibelleStatut, clotureeApresApprobation, statutAffiche } from '@/lib/analyse-statut-affichage'
 import { useListePaginee } from '@/lib/use-liste-paginee'
 import type { MetaPagination } from '@/lib/pagination'
 import Pagination from '@/components/Pagination'
@@ -29,7 +30,7 @@ import type { HistoricImportDecision, HistoricSheetType } from '@/lib/historic-i
 
 type FilterValue = FiltreStatutAnalyse
 /** Réponse paginée de GET /api/analyses?page=… (compteurs sur toutes les analyses visibles). */
-interface AnalysesPage { analyses: any[]; pagination?: MetaPagination; synthese?: { total: number; tags: string[] } }
+interface AnalysesPage { analyses: any[]; pagination?: MetaPagination; synthese?: { total: number; tags: string[]; termineesSansApprobation?: number } }
 
 type ExcelImportErrorLabels = Record<string, { title: string; likelyCauses: string; solution: string }>
 type ImportErrorDetails = string | { line?: number; column?: number; snippet?: string; hint?: string }
@@ -286,7 +287,11 @@ export default function AnalysesClient({ demo = false, projets360 = false, canCr
               { value: 'ALL',      label: t.analyses.filterAll       },
               { value: 'EN_COURS', label: t.analyses.filterActive    },
               { value: 'SOUMIS',   label: t.analyses.filterSubmitted },
-              { value: 'TERMINE',  label: t.analyses.filterDone      },
+              // Fusion visuelle (2026-12-18) : « Approuvées » = APPROUVE + TERMINE approuvée.
+              { value: 'APPROUVE', label: t.analyses.filterApproved  },
+              // TERMINE jamais approuvées (ancienne fin d'atelier) : proposé seulement s'il en existe (ou en lien profond).
+              ...((liste.data?.synthese?.termineesSansApprobation ?? 0) > 0 || filter === 'TERMINE'
+                ? [{ value: 'TERMINE', label: t.analyses.filterDoneUnapproved }] : []),
             ].map(f => (
               <button
                 key={f.value}
@@ -336,7 +341,7 @@ export default function AnalysesClient({ demo = false, projets360 = false, canCr
                 {filtered.map(a => (
                   <tr key={a.id} className="border-b border-gray-100 hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-gray-800/50">
                     <td className="px-4 py-2 font-medium"><Link href={`/analyses/${a.id}`} className="text-ebios-700 hover:underline">{a.nom}</Link></td>
-                    <td className="px-3 py-2 text-xs">{(t.statusLabels as Record<string, string>)[a.statut] ?? a.statut}</td>
+                    <td className="px-3 py-2 text-xs">{(t.statusLabels as Record<string, string>)[cleLibelleStatut(a.statut, !!a.approuveLe)] ?? a.statut}</td>
                     <td className="hidden px-3 py-2 text-xs text-gray-500 md:table-cell">{[a.organisation, a.secteur].filter(Boolean).join(' · ') || '—'}</td>
                     <td className="px-3 py-2 text-xs tabular-nums">{a.atelierCourant}/5</td>
                     <td className="px-3 py-2 text-right tabular-nums">{a._count?.risques ?? 0}</td>
@@ -370,12 +375,15 @@ export default function AnalysesClient({ demo = false, projets360 = false, canCr
               // Risques avec stratégie "à réduire" non encore traités
               const risquesReduire = a.riskSummary?.reduire ?? 0
 
+              // Fusion visuelle (2026-12-18) : APPROUVE et TERMINE approuvée → un seul badge « Approuvée » ;
+              // TERMINE jamais approuvée (ancienne fin d'atelier) garde « Terminée ».
               const statutBadge = {
-                TERMINE:  { label: <><CheckCircle2 size={12} className="inline align-[-0.15em] mr-1" aria-hidden="true" />{t.analyses.doneStatus}</>,           cls: 'bg-green-100 text-green-700'   },
-                APPROUVE: { label: <><Trophy size={12} className="inline align-[-0.15em] mr-1" aria-hidden="true" />{t.statut.APPROUVE}</>,               cls: 'bg-teal-100 text-teal-700'    },
-                SOUMIS:   { label: <><Upload size={12} className="inline align-[-0.15em] mr-1" aria-hidden="true" />{t.statut.SOUMIS}</>,                 cls: 'bg-blue-100 text-blue-700'    },
-                EN_COURS: { label: <><Settings size={12} className="inline align-[-0.15em] mr-1" aria-hidden="true" />{t.analyses.inProgStatus}</>,         cls: 'bg-orange-100 text-orange-700' },
-              }[a.statut as string] ?? { label: a.statut, cls: 'bg-gray-100 text-gray-700' }
+                TERMINE:   { label: <><CheckCircle2 size={12} className="inline align-[-0.15em] mr-1" aria-hidden="true" />{t.analyses.doneStatus}</>,           cls: 'bg-green-100 text-green-700'   },
+                APPROUVEE: { label: <><Trophy size={12} className="inline align-[-0.15em] mr-1" aria-hidden="true" />{t.statut.APPROUVE}</>,               cls: 'bg-teal-100 text-teal-700'    },
+                SOUMIS:    { label: <><Upload size={12} className="inline align-[-0.15em] mr-1" aria-hidden="true" />{t.statut.SOUMIS}</>,                 cls: 'bg-blue-100 text-blue-700'    },
+                EN_COURS:  { label: <><Settings size={12} className="inline align-[-0.15em] mr-1" aria-hidden="true" />{t.analyses.inProgStatus}</>,         cls: 'bg-orange-100 text-orange-700' },
+              }[statutAffiche(a.statut, !!a.approuveLe)] ?? { label: a.statut, cls: 'bg-gray-100 text-gray-700' }
+              const cloturee = clotureeApresApprobation(a.statut, !!a.approuveLe)
 
               return (
                 <div
@@ -390,6 +398,7 @@ export default function AnalysesClient({ demo = false, projets360 = false, canCr
                         <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${statutBadge.cls}`}>
                           {statutBadge.label}
                         </span>
+                        {cloturee && <span className="text-xs text-gray-500">{t.analyses.closedNote}</span>}
                         {riskBadge && (
                           <Link
                             href={riskBadge.href}

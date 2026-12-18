@@ -83,4 +83,25 @@ describe('GlobalSearch — modèle ARIA combobox', () => {
     expect(screen.getByText(de.a11y.globalSearchNoResults.replace('{q}', 'zz'))).toBeInTheDocument()
     expect(screen.queryByText(/Aucun résultat/)).toBeNull()
   })
+
+  // Fusion visuelle (2026-12-18) : une analyse approuvée n'apparaît plus « En cours ».
+  it('statut affiché : APPROUVE et TERMINE approuvée → « Approuvée », TERMINE jamais approuvée → « Terminée », SOUMIS → « Soumis »', async () => {
+    render(<GlobalSearch />)
+    await saisir('an', {
+      analyses: [
+        { id: 'a1', nom: 'A1', statut: 'APPROUVE', approuveLe: '2026-12-01T00:00:00.000Z', organisation: null },
+        { id: 'a2', nom: 'A2', statut: 'TERMINE', approuveLe: '2026-12-02T00:00:00.000Z', organisation: null },
+        { id: 'a3', nom: 'A3', statut: 'TERMINE', approuveLe: null, organisation: null },
+        { id: 'a4', nom: 'A4', statut: 'SOUMIS', approuveLe: null, organisation: null },
+        { id: 'a5', nom: 'A5', statut: 'EN_COURS', approuveLe: null, organisation: null },
+      ],
+      risques: [], actions: [],
+    })
+    const etiquette = (nom: string) => screen.getByText(nom).closest('[role="option"]')!.querySelector('[aria-label]')!.getAttribute('aria-label')
+    expect(etiquette('A1')).toBe(de.statut.APPROUVE)
+    expect(etiquette('A2')).toBe(de.statut.APPROUVE)
+    expect(etiquette('A3')).toBe(de.statut.TERMINE)
+    expect(etiquette('A4')).toBe(de.statut.SOUMIS)
+    expect(etiquette('A5')).toBe(de.statut.EN_COURS)
+  })
 })

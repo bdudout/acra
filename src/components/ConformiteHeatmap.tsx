@@ -93,9 +93,9 @@ export default function ConformiteHeatmap({ rows, refs, orgCol, emptyLabel, empt
                         )}
                         {pdfHrefFor && !soaRefusFor?.(row.orgId) && (
                           <span className="text-[9px] flex gap-2 text-gray-400">
-                            <Link href={hrefFor ? hrefFor(row.orgId, r.id) : '/analyses'} className="underline hover:text-gray-600">CSV</Link>
-                            <Link href={pdfHrefFor(row.orgId, r.id)} className="underline hover:text-gray-600">PDF</Link>
-                            {pptxHrefFor && <Link href={pptxHrefFor(row.orgId, r.id)} className="underline hover:text-gray-600">PPTX</Link>}
+                            <Link prefetch={false} href={hrefFor ? hrefFor(row.orgId, r.id) : '/analyses'} className="underline hover:text-gray-600">CSV</Link>
+                            <Link prefetch={false} href={pdfHrefFor(row.orgId, r.id)} className="underline hover:text-gray-600">PDF</Link>
+                            {pptxHrefFor && <Link prefetch={false} href={pptxHrefFor(row.orgId, r.id)} className="underline hover:text-gray-600">PPTX</Link>}
                           </span>
                         )}
                       </div>

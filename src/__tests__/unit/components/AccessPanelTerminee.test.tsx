@@ -1,6 +1,11 @@
+// Fusion VISUELLE « Approuvée » / « Terminée » (décision du propriétaire, 2026-12-18) : une analyse approuvée est
+// une analyse terminée. Le bouton « Marquer comme terminée » n'est plus proposé (le PATCH {statut:'TERMINE'} reste
+// accepté par le serveur, cf. analyse-statut-transition) ; la carte de statut affiche « Approuvée » pour APPROUVE
+// et pour TERMINE approuvée (mention « clôturée »), « Terminée » pour une TERMINE jamais approuvée.
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import AccessPanel from '@/components/AccessPanel'
+import { fr } from '@/lib/i18n/fr'
 
 vi.mock('@/lib/i18n/context', async () => {
   const { fr } = await import('@/lib/i18n/fr')
@@ -10,24 +15,31 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), push: 
 
 const base = {
   analyseId: 'a1', statut: 'APPROUVE', ownerId: 'auteur', currentUserId: 'rm1', currentUserRole: 'RISK_MANAGER' as const,
-  canManage: false, canSubmit: false, canApprove: true,
+  canManage: false, canSubmit: false, canApprove: true, canEdit: true, approuveLe: '2026-12-15T10:00:00.000Z',
 }
-const NOTE = /gelée après l’acceptation des risques/
+const BOUTON = /Marquer comme terminée/
+const GEL = /gelée après l’acceptation des risques/
 
-describe('AccessPanel — « Marquer comme terminée » et gel (A5)', () => {
-  it('analyse gelée : note explicative à la place du bouton', () => {
-    render(<AccessPanel {...base} canTerminate={false} terminateFrozen />)
-    expect(screen.getByText(NOTE)).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Marquer comme terminée' })).toBeNull()
-  })
-  it('analyse non gelée : bouton, pas de note', () => {
-    render(<AccessPanel {...base} canTerminate />)
-    expect(screen.getByRole('button', { name: 'Marquer comme terminée' })).toBeTruthy()
-    expect(screen.queryByText(NOTE)).toBeNull()
-  })
-  it('sans droit : ni bouton ni note', () => {
+describe('AccessPanel — fusion « Approuvée » / « Terminée »', () => {
+  it('APPROUVE, approbateur habilité : pas de bouton « Marquer comme terminée » ni de note de gel', () => {
     render(<AccessPanel {...base} />)
-    expect(screen.queryByText(NOTE)).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Marquer comme terminée' })).toBeNull()
+    expect(screen.queryByRole('button', { name: BOUTON })).toBeNull()
+    expect(screen.queryByText(GEL)).toBeNull()
+    expect(screen.getByText(fr.access.approvedMsg)).toBeInTheDocument()
+    expect(screen.getByText(new RegExp(fr.statusLabels.APPROUVE))).toBeInTheDocument()
+  })
+  it('TERMINE approuvée : badge « Approuvée », mention « clôturée », message d’analyse approuvée', () => {
+    render(<AccessPanel {...base} statut="TERMINE" />)
+    expect(screen.getByText(new RegExp(fr.statusLabels.APPROUVE))).toBeInTheDocument()
+    expect(screen.queryByText(new RegExp(fr.statusLabels.TERMINE))).toBeNull()
+    expect(screen.getByText(fr.analyses.closedNote)).toBeInTheDocument()
+    expect(screen.getByText(fr.access.approvedMsg)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: BOUTON })).toBeNull()
+  })
+  it('TERMINE jamais approuvée (ancienne fin d’atelier) : garde « Terminée », sans message d’approbation', () => {
+    render(<AccessPanel {...base} statut="TERMINE" approuveLe={null} />)
+    expect(screen.getByText(new RegExp(fr.statusLabels.TERMINE))).toBeInTheDocument()
+    expect(screen.queryByText(fr.analyses.closedNote)).toBeNull()
+    expect(screen.queryByText(fr.access.approvedMsg)).toBeNull()
   })
 })

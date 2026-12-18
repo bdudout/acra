@@ -23,7 +23,8 @@ import EcosystemRadar from '@/components/EcosystemRadar'
 import { getEffectiveScaleConfig } from '@/lib/configuration-server'
 import { getOrgConfig, optionsStructure } from '@/lib/org-config.server'
 import { analyseGelee } from '@/lib/gel-analyse'
-import { verrouStatut, peutOuvrirNouvelleVersion, peutMarquerTerminee, termineeBloqueeParGel, peutApprouverAnalyse } from '@/lib/analyse-statut-transition'
+import { verrouStatut, peutOuvrirNouvelleVersion, peutApprouverAnalyse } from '@/lib/analyse-statut-transition'
+import { avancementAnalyse, cleLibelleStatut, clotureeApresApprobation, estCloturee, etatAtelier } from '@/lib/analyse-statut-affichage'
 import AccessPanel from '@/components/AccessPanel'
 import PDFExportButton from '@/components/PDFExportButton'
 import PptxExportButton from '@/components/PptxExportButton'
@@ -180,11 +181,8 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
   const isOwner = analyse.userId === userId
   // KO-B (recette v2) : « Nouvelle révision » et « Rouvrir en nouvelle version » suivent la règle de POST /revisions.
   const nouvelleVersion = peutOuvrirNouvelleVersion(analyse.statut, analyse.approuveLe, { editable, peutApprouver: canApprove })
-  // A3 / A7 : « Marquer comme terminée » suit PATCH {statut:'TERMINE'} — analyse non gelée, transition réservée à qui
-  // peut approuver (sans exiger de partage d'édition depuis A7).
-  const peutTerminer = peutMarquerTerminee(analyse.statut, { editable: canEditAnalyse(userWorkflow, ownership), peutApprouver: canApprove, gelee })
-  // A5 : absence du bouton due au seul gel → note explicative (seulement pour qui le verrait sans le gel).
-  const terminaisonGelee = termineeBloqueeParGel(analyse.statut, { editable: canEditAnalyse(userWorkflow, ownership), peutApprouver: canApprove, gelee })
+  // Fusion visuelle (2026-12-18) : plus de bouton « Marquer comme terminée » — une analyse approuvée est terminée
+  // (le PATCH {statut:'TERMINE'} reste accepté par le serveur).
 
   // Projet 360 de rattachement (s'il reste accessible) : bascule de vue analyse ⇄ projet, et qualification complétée
   // par les réponses équivalentes de la qualification 360 (jamais à la place d'une réponse saisie).
@@ -197,11 +195,13 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
   // Mettre la qualification en avant (avant les ateliers) tant qu'elle est incomplète.
   const qualificationPrompt = qualificationActive && editable && !locked && !qualificationComplete
 
-  const pct = analyse.statut === 'TERMINE' ? 100 : Math.round(((analyse.atelierCourant - 1) / 5) * 100)
+  // Une analyse APPROUVE compte comme terminée (fusion visuelle) : 100 %, tous les ateliers consultables.
+  const pct = avancementAnalyse(analyse.statut, analyse.atelierCourant)
   // Ateliers localisés : structure (num, icône, couleur) de ATELIERS_META + texte traduit (t.ateliersMeta)
   const ateliersL = ATELIERS_META.map((a, i) => ({ ...a, ...(t.ateliersMeta[i] ?? {}) }))
   const currentAtelier = ateliersL[analyse.atelierCourant - 1]
-  const statutInfo = STATUT_APPROBATION_LABELS[analyse.statut] ?? STATUT_APPROBATION_LABELS.EN_COURS
+  const statutVu = cleLibelleStatut(analyse.statut, !!analyse.approuveLe)
+  const statutInfo = STATUT_APPROBATION_LABELS[statutVu] ?? STATUT_APPROBATION_LABELS.EN_COURS
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -233,8 +233,9 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
             </p>
             <div className="flex items-center gap-3 mt-2 flex-wrap">
               <span className={`text-xs px-2.5 py-1 rounded-full font-medium ${statutInfo.color}`}>
-                {statutInfo.icon} {(t.statusLabels as Record<string, string>)[analyse.statut] ?? statutInfo.label}
+                {statutInfo.icon} {(t.statusLabels as Record<string, string>)[statutVu] ?? statutInfo.label}
               </span>
+              {clotureeApresApprobation(analyse.statut, !!analyse.approuveLe) && <span className="text-xs text-gray-500">{t.analyses.closedNote}</span>}
               {isProtectedMention((analyse as any).mentionProtection) && (
                 <span className="text-xs px-2.5 py-1 rounded-full font-medium bg-red-100 text-red-700">
                   <ShieldCheck size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.mentionProtection.levels[normalizeMentionProtection((analyse as any).mentionProtection)]}
@@ -281,7 +282,7 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
                 href={`/analyses/${analyse.id}/atelier/${analyse.atelierCourant}`}
                 className="btn-primary"
               >
-                {analyse.statut === 'TERMINE' ? t.analysis.editBtn : `${t.analysis.resumePrefix} ${analyse.atelierCourant})`}
+                {estCloturee(analyse.statut) ? t.analysis.editBtn : `${t.analysis.resumePrefix} ${analyse.atelierCourant})`}
               </Link>
             )}
             {/* Lecture seule (droit absent, ou analyse soumise / approuvée / gelée) : consultation des ateliers. */}
@@ -362,9 +363,7 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
           </div>
           <div className="grid grid-cols-5 gap-2">
             {ateliersL.map(a => {
-              const done = analyse.atelierCourant > a.num || analyse.statut === 'TERMINE'
-              const active = analyse.atelierCourant === a.num && analyse.statut !== 'TERMINE'
-              const accessible = analyse.atelierCourant >= a.num || analyse.statut === 'TERMINE'
+              const { fait: done, actif: active, accessible } = etatAtelier(a.num, analyse.statut, analyse.atelierCourant)
               return (
                 <Link
                   key={a.num}
@@ -565,8 +564,6 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
               canEdit={editable}
               canApprove={canApprove}
               canAutoValidate={canAutoValidate}
-              canTerminate={peutTerminer}
-              terminateFrozen={terminaisonGelee}
               commentaireApprobation={analyse.commentaireApprobation ?? null}
               approuveLe={analyse.approuveLe ? analyse.approuveLe.toISOString() : null}
               approbateurId={analyse.approbateurId ?? null}

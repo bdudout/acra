@@ -11,11 +11,14 @@ import { useRouter } from 'next/navigation'
 import { useTranslation } from '@/lib/i18n/context'
 import { getRiskTier } from '@/lib/risk-scale'
 import { estFinalisee } from '@/lib/dashboard-statut'
+import { cleLibelleStatut } from '@/lib/analyse-statut-affichage'
 
 interface Analyse {
   id: string
   nom: string
   statut: string
+  /** Date d'approbation : une TERMINE approuvée s'affiche « Approuvée » (fusion visuelle). */
+  approuveLe?: Date | string | null
   atelierCourant: number
   updatedAt: Date | string
   isSocle?: boolean
@@ -97,7 +100,7 @@ export default function AnalysesChart({ analyses }: Props) {
                       )}
                     </div>
                     <div className={`text-xs mt-0.5 ${fini ? 'text-green-700' : 'text-orange-700'}`}>
-                      {fini ? <><CheckCircle2 size={12} className="inline align-[-0.15em] mr-1" aria-hidden="true" />{t.statusLabels[a.statut] ?? c.statusDone}</> : <><Settings size={12} className="inline align-[-0.15em] mr-1" aria-hidden="true" />{`${c.statusAtelier} ${a.atelierCourant}/5`}</>}
+                      {fini ? <><CheckCircle2 size={12} className="inline align-[-0.15em] mr-1" aria-hidden="true" />{t.statusLabels[cleLibelleStatut(a.statut, !!a.approuveLe)] ?? c.statusDone}</> : <><Settings size={12} className="inline align-[-0.15em] mr-1" aria-hidden="true" />{`${c.statusAtelier} ${a.atelierCourant}/5`}</>}
                     </div>
                   </td>
                   <td className="py-3 px-2">

@@ -36,7 +36,7 @@ export async function GET(req: NextRequest) {
     // Analyses
     prisma.analyse.findMany({
       where: { ...where, nom: { contains: q, mode: 'insensitive' } },
-      select: { id: true, nom: true, statut: true, organisation: true },
+      select: { id: true, nom: true, statut: true, approuveLe: true, organisation: true },
       take: 5,
       orderBy: { updatedAt: 'desc' },
     }),

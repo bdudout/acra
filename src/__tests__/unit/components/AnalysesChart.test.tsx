@@ -11,8 +11,8 @@ vi.mock('@/lib/i18n/context', async () => {
 })
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))
 
-const analyse = (statut: string) => ({
-  id: statut, nom: `Analyse ${statut}`, statut, atelierCourant: 5, updatedAt: '2026-10-02',
+const analyse = (statut: string, approuveLe: string | null = null) => ({
+  id: statut, nom: `Analyse ${statut}`, statut, approuveLe, atelierCourant: 5, updatedAt: '2026-10-02',
   risques: [], mesures: [], _count: { sourcesRisque: 0, scenariosStrategiques: 0, risques: 0, mesures: 0 },
 })
 
@@ -21,6 +21,14 @@ describe('AnalysesChart — statut finalisé (n° 62)', () => {
     render(<AnalysesChart analyses={[analyse('APPROUVE')]} />)
     expect(screen.getByText('100%')).toBeInTheDocument()
     expect(screen.getByText(fr.statusLabels.APPROUVE)).toBeInTheDocument()
+  })
+  it('fusion visuelle : TERMINE approuvée → « Approuvée » ; TERMINE jamais approuvée → « Terminée »', () => {
+    const { unmount } = render(<AnalysesChart analyses={[analyse('TERMINE', '2026-12-01')]} />)
+    expect(screen.getByText(fr.statusLabels.APPROUVE)).toBeInTheDocument()
+    expect(screen.queryByText(fr.statusLabels.TERMINE)).toBeNull()
+    unmount()
+    render(<AnalysesChart analyses={[analyse('TERMINE')]} />)
+    expect(screen.getByText(fr.statusLabels.TERMINE)).toBeInTheDocument()
   })
   it('analyse en cours à l’atelier 5 : 80 %', () => {
     render(<AnalysesChart analyses={[analyse('EN_COURS')]} />)

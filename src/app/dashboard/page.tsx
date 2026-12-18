@@ -317,7 +317,7 @@ export default async function DashboardPage() {
                     const atelier = { ...ATELIERS_META[_ai], ...((t.ateliersMeta as any)[_ai] ?? {}) }
                     const critiques = a.risques.filter((r: any) => getRiskTier(r.niveauRisque) === 'critique').length
                     const mesuresP1 = a.mesures.filter((m: any) => m.priorite === 1 && m.statut !== 'REALISE').length
-                    const statutAff = statutAnalyseAffiche(a.statut)
+                    const statutAff = statutAnalyseAffiche(a.statut, !!a.approuveLe)
                     return (
                       <Link key={a.id} href={`/analyses/${a.id}`}
                         className="card p-4 flex items-center gap-4 hover:shadow-md transition-shadow block">

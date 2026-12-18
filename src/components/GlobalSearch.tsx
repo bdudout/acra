@@ -10,9 +10,10 @@ import { useState, useRef, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { useTranslation } from '@/lib/i18n/context'
 import { Search, FolderKanban, AlertTriangle, Shield, CheckCircle2, Loader } from 'lucide-react'
+import { cleLibelleStatut, estCloturee } from '@/lib/analyse-statut-affichage'
 
 interface SearchResult {
-  analyses: { id: string; nom: string; statut: string; organisation: string | null }[]
+  analyses: { id: string; nom: string; statut: string; approuveLe?: string | null; organisation: string | null }[]
   risques:  { id: string; nom: string; niveauRisque: number; analyseId: string; analyse: { nom: string } }[]
   actions:  { id: string; nom: string; priorite: number; statut: string; analyseId: string; analyse: { nom: string } }[]
 }
@@ -200,10 +201,11 @@ export default function GlobalSearch() {
                           <div className="text-sm font-medium text-gray-800 truncate">{a.nom}</div>
                           {a.organisation && <div className="text-xs text-gray-500">{a.organisation}</div>}
                         </div>
+                        {/* Fusion visuelle (2026-12-18) : APPROUVE / TERMINE approuvée → « Approuvée » ; sinon statut réel. */}
                         <span className={`text-xs px-1.5 py-0.5 rounded-full shrink-0 font-medium inline-flex items-center ${
-                          a.statut === 'TERMINE' ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'
-                        }`} aria-label={a.statut === 'TERMINE' ? t.statut.TERMINE : t.statut.EN_COURS}>
-                          {a.statut === 'TERMINE' ? <CheckCircle2 size={13} aria-hidden="true" /> : <Loader size={13} aria-hidden="true" />}
+                          estCloturee(a.statut) ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'
+                        }`} aria-label={(t.statut as Record<string, string>)[cleLibelleStatut(a.statut, !!a.approuveLe)] ?? t.statut.EN_COURS}>
+                          {estCloturee(a.statut) ? <CheckCircle2 size={13} aria-hidden="true" /> : <Loader size={13} aria-hidden="true" />}
                         </span>
                       </button>
                     )

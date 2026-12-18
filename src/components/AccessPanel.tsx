@@ -14,7 +14,7 @@ import { apiErrorMessage } from '@/lib/api-error'
 import { useFormatDate } from '@/lib/useFormatDate'
 import { peutSoumettreDepuis, peutRetirerSoumission } from '@/lib/analyse-statut-transition'
 import RetirerSoumission from '@/components/workshops/RetirerSoumission'
-import MarquerTerminee from '@/components/MarquerTerminee'
+import { cleLibelleStatut, clotureeApresApprobation, statutAffiche } from '@/lib/analyse-statut-affichage'
 import {
   ROLE_COLORS, PERMISSION_LABELS, PERMISSION_DESCRIPTIONS,
   STATUT_APPROBATION_LABELS,
@@ -42,10 +42,6 @@ interface Props {
   canEdit?: boolean
   canApprove: boolean      // peut approuver/rejeter
   canAutoValidate?: boolean // org mono-utilisateur : valider directement (sans SOUMIS)
-  /** « Marquer comme terminée » (A3) : calculé par la page avec `peutMarquerTerminee` (même règle que le PATCH). */
-  canTerminate?: boolean
-  /** A5 : bouton absent du seul fait du gel (`termineeBloqueeParGel`) → note explicative à sa place. */
-  terminateFrozen?: boolean
   commentaireApprobation?: string | null
   approuveLe?: string | null
   approbateurId?: string | null
@@ -57,7 +53,7 @@ interface Props {
 export default function AccessPanel({
   analyseId, statut: statutInit, ownerId, ownerName, ownerEmail,
   currentUserId, currentUserRole,
-  canManage, canSubmit, canEdit, canApprove, canAutoValidate = false, canTerminate = false, terminateFrozen = false,
+  canManage, canSubmit, canEdit, canApprove, canAutoValidate = false,
   commentaireApprobation: commentaireInit, approuveLe, approbateurId, approbations: approbationsInit,
   onStatutChange,
 }: Props) {
@@ -171,7 +167,10 @@ export default function AccessPanel({
     } catch { setApprovalError(t.networkError) } finally { setSubmitting(false) }
   }
 
-  const statutInfo = STATUT_APPROBATION_LABELS[statut] ?? STATUT_APPROBATION_LABELS.EN_COURS
+  // Fusion visuelle (2026-12-18) : APPROUVE et TERMINE approuvée s'affichent « Approuvée » (TERMINE : mention « clôturée »).
+  const approuvee = !!approuveLe
+  const statutVu = cleLibelleStatut(statut, approuvee)
+  const statutInfo = STATUT_APPROBATION_LABELS[statutVu] ?? STATUT_APPROBATION_LABELS.EN_COURS
   // Libellés localisés (repli sur les constantes FR de permissions.ts)
   const statusLabel = (s: string) => (t.statusLabels as Record<string, string>)[s] ?? (STATUT_APPROBATION_LABELS[s]?.label ?? s)
   const permLabel = (p: string) => (t.access.permLabels as Record<string, string>)[p] ?? (PERMISSION_LABELS as Record<string, string>)[p]
@@ -185,8 +184,9 @@ export default function AccessPanel({
         <h3 className="font-semibold text-gray-800 mb-3"><ClipboardList size={22} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {t.access.statusTitle}</h3>
         <div className="flex flex-wrap items-center gap-3 mb-4">
           <span className={`text-sm px-3 py-1 rounded-full font-medium ${statutInfo.color}`}>
-            {statutInfo.icon} {statusLabel(statut)}
+            {statutInfo.icon} {statusLabel(statutVu)}
           </span>
+          {clotureeApresApprobation(statut, approuvee) && <span className="text-xs text-gray-500">{t.analyses.closedNote}</span>}
           {approuveLe && (
             <span className="text-xs text-gray-500">
               {formatDate(approuveLe)}
@@ -208,7 +208,7 @@ export default function AccessPanel({
             <p className="text-xs text-gray-500 mt-0.5">{t.projet360.approvalsIntro}</p>
             <ul className="mt-2 space-y-1 text-xs">
               {(['RSSI', 'RISK_MANAGER'] as const).map(role => {
-                const a = (approbations ?? []).find(x => x.role === role) ?? (statut === 'APPROUVE' ? (approbations ?? []).find(x => x.role === 'ADMIN') : undefined)
+                const a = (approbations ?? []).find(x => x.role === role) ?? (statutAffiche(statut, approuvee) === 'APPROUVEE' ? (approbations ?? []).find(x => x.role === 'ADMIN') : undefined)
                 const roleLabel = (t.projet360.roles as Record<string, string>)[role]
                 return (
                   <li key={role} className={a ? 'text-green-700' : 'text-amber-700'}>
@@ -306,21 +306,13 @@ export default function AccessPanel({
           </div>
         )}
 
-        {/* Analyse approuvée */}
-        {statut === 'APPROUVE' && (
+        {/* Analyse approuvée (APPROUVE ou TERMINE approuvée). Fusion visuelle (2026-12-18) : plus de bouton
+            « Marquer comme terminée » — une analyse approuvée est terminée ; le serveur accepte toujours la transition. */}
+        {statutAffiche(statut, approuvee) === 'APPROUVEE' && (
           <div className="border-t border-gray-100 pt-4">
             <p className="text-sm text-green-700 bg-green-50 p-3 rounded-lg">
               {t.access.approvedMsg}
             </p>
-            {/* A3 : passage à TERMINE, seulement pour qui le serveur l'autorise */}
-            {canTerminate && (
-              <div className="mt-3">
-                <MarquerTerminee analyseId={analyseId} onTermine={() => { setStatut('TERMINE'); onStatutChange?.('TERMINE'); router.refresh() }} />
-              </div>
-            )}
-            {!canTerminate && terminateFrozen && (
-              <p className="mt-3 text-xs text-gray-600">{t.access.terminateFrozen}</p>
-            )}
           </div>
         )}
       </div>
