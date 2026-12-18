@@ -20,7 +20,7 @@ import { etatsCiblesQualite } from '@/lib/double-validation.server'
 
 export type EtatQualiteLigne = { validationEnAttente: boolean; blocageDemande: BlocageDemandeValidation | null }
 
-type CfgQualite = { quatreYeuxNiveau: string; quatreYeuxActions: readonly string[]; secondeLigneActive: boolean; validationAnalyseSystematique?: boolean; adminValideurRisquesActive?: boolean }
+type CfgQualite = { quatreYeuxNiveau: string; quatreYeuxActions: readonly string[]; secondeLigneActive: boolean; validationAnalyseSystematique?: boolean; adminValideurRisquesActive?: boolean; memeValideurDeuxNiveauxActive?: boolean }
 
 /** Membres actifs de l'organisation avec leur rôle effectif (appartenance directe, sinon SUBTREE d'un ancêtre). */
 async function membresOrganisation(orgId: string): Promise<{ userId: string; role: string }[]> {
@@ -52,7 +52,8 @@ export async function qualiteListe(p: {
   const etats = aVerifier.length ? await etatsCiblesQualite(p.cibleType, aVerifier, p.orgId, p.cfg) : new Map<string, { quatreYeuxRequis: boolean }>()
   for (const i of p.items) {
     const valideurEligible = couvert && eligibles(i, 1)
-    const secondValideurManquant = etats.get(i.id)?.quatreYeuxRequis === true
+    // Option « même personne aux deux niveaux » : un seul valideur suffit (arbitrage 1.0.6).
+    const secondValideurManquant = etats.get(i.id)?.quatreYeuxRequis === true && p.cfg.memeValideurDeuxNiveauxActive !== true
     out.set(i.id, { validationEnAttente: enAttente.has(i.id), blocageDemande: blocageDemandeValidation({ couvert, valideurEligible, secondValideurManquant }) })
   }
   return out

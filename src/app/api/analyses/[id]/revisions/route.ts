@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { canViewAnalyse, canEditAnalyse, canApproveAnalyse } from '@/lib/permissions'
+import { canViewAnalyse, canEditAnalyse } from '@/lib/permissions'
 import { withAccess } from '@/lib/with-access.server'
 import { getOrgConfig, optionsStructure } from '@/lib/org-config.server'
 import { analyseGelee } from '@/lib/gel-analyse'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { normalizeCycle, nextVersion, formatVersion } from '@/lib/version-analyse'
-import { reouvertureNouvelleVersion, nouvelleVersionPermise, estApprouvee, STATUT_APPROUVEE_RESERVE } from '@/lib/analyse-statut-transition'
+import { reouvertureNouvelleVersion, nouvelleVersionPermise, estApprouvee, STATUT_APPROUVEE_RESERVE, peutApprouverAnalyse } from '@/lib/analyse-statut-transition'
 
 // Accès à l'analyse (404 hors périmètre ou en corbeille) : `withAccess` (mode analyse, sans `write` :
 // ouvrir une révision doit rester possible sur une analyse gelée — c'est ce qui la rouvre).
@@ -40,11 +40,11 @@ export const POST = withAccess({ org: { analyse: 'id' }, rateLimit: { bucket: 'r
   const v = await lireVersion(id)
   if (!v) return NextResponse.json({ error: 'Analyse introuvable' }, { status: 404 })
   // Suite N-1 (recette 2026-12-16) : sur une analyse approuvée, la nouvelle version annule l'approbation → réservée,
-  // comme l'annulation, à qui peut approuver (`canApproveAnalyse`, ADMIN compris) ; sinon, droit d'édition comme avant.
+  // comme l'annulation, à qui peut approuver (`peutApprouverAnalyse`, A7, ADMIN compris) ; sinon, droit d'édition comme avant.
   const sessionEff = { id: userId, role: effRole }
   const editable = canEditAnalyse(sessionEff, analyse)
   const approuvee = estApprouvee(v.statut, !!v.approuveLe)
-  const peutApprouver = approuvee && canApproveAnalyse(sessionEff, analyse, await optionsStructure(analyse.organizationId))
+  const peutApprouver = approuvee && peutApprouverAnalyse(sessionEff, analyse, await optionsStructure(analyse.organizationId))
   if (!nouvelleVersionPermise(v.statut, v.approuveLe, { editable, peutApprouver })) {
     return approuvee
       ? NextResponse.json({ error: STATUT_APPROUVEE_RESERVE }, { status: 403 })

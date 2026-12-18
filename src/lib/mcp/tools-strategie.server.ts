@@ -93,6 +93,7 @@ export const readStrategieTool = outil({
         ? gatherActionItems(ctx.organizationId, {
             incidentsActive: !!cfg.incidentsActive, controlePermanentActive: !!cfg.controlePermanentActive, auditInterneActive: !!cfg.auditInterneActive,
             registreRisquesActive: !!cfg.registreRisquesActive, conformiteActive: !!cfg.conformiteActive,
+            plansPrivesSecondeLigneActive: !!cfg.plansPrivesSecondeLigneActive,
           }, { userId: acteur.userId, role: acteur.role, scope: { visibleOrgIds: [ctx.organizationId] } })
         : Promise.resolve([]),
     ])

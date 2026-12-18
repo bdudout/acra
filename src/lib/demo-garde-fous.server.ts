@@ -8,7 +8,7 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { isDemoInstance } from '@/lib/demo-server'
 import { rootPath } from '@/lib/org-context'
-import { racineOrg, refusFonctionDemo, refusInvitationDemo, refusSousOrgsDemo, type DemoFonction, type DemoRefus } from '@/lib/demo-garde-fous'
+import { racineOrg, refusFonctionDemo, refusInvitationDemo, refusSousOrgsDemo, VIA_RATTACHEMENT_DIRECT, type DemoFonction, type DemoRefus } from '@/lib/demo-garde-fous'
 
 const reponse = (refus: DemoRefus | null): NextResponse | null =>
   refus ? NextResponse.json({ error: refus.code }, { status: refus.status }) : null
@@ -28,13 +28,22 @@ export async function gardeFonctionDemo(fonction: DemoFonction): Promise<NextRes
 /**
  * 403 DEMO_LIMITE_INVITATIONS si l'organisation de démo qui contient `orgId` a déjà émis
  * le plafond d'invitations (toutes ses entités comprises, acceptées ou non), sinon null.
+ * Arbitrage 1.0.6 : les rattachements DIRECTS d'un compte existant (e-mail d'information, journalisés
+ * ORG_MEMBER_ADDED avec `via: 'direct'`) comptent dans le même plafond.
  */
 export async function gardeInvitationDemo(orgId: string): Promise<NextResponse | null> {
   if (!(await isDemoInstance())) return null
   const racine = await racineDe(orgId)
   if (!racine) return null
-  const emises = await prisma.orgInvitation.count({ where: { organization: { path: { startsWith: rootPath(racine) } } } })
-  return reponse(refusInvitationDemo(true, emises))
+  const arbre = { startsWith: rootPath(racine) }
+  const [invitations, ids] = await Promise.all([
+    prisma.orgInvitation.count({ where: { organization: { path: arbre } } }),
+    prisma.organization.findMany({ where: { path: arbre }, select: { id: true } }),
+  ])
+  const directs = ids.length
+    ? await prisma.auditLog.count({ where: { action: 'ORG_MEMBER_ADDED', targetType: 'organization', targetId: { in: ids.map(o => o.id) }, details: { contains: `"via":"${VIA_RATTACHEMENT_DIRECT}"` } } })
+    : 0
+  return reponse(refusInvitationDemo(true, invitations + directs))
 }
 
 /** 403 DEMO_LIMITE_SOUS_ORGS si créer `aCreer` sous-organisations sous `orgId` dépasserait le plafond, sinon null. */

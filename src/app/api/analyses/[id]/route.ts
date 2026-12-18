@@ -3,10 +3,11 @@ import { dateSaisie } from '@/lib/date-saisie'
 import { sanitizeMeteo } from '@/lib/projet-meteo'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { canViewAnalyse, canEditAnalyse, canApproveAnalyse, isAdminRole } from '@/lib/permissions'
+import { canViewAnalyse, canEditAnalyse, isAdminRole } from '@/lib/permissions'
+import { analyseGelee, STATUT_GEL } from '@/lib/gel-analyse'
 import { withAccess } from '@/lib/with-access.server'
 import { getOrgConfig, optionsStructure } from '@/lib/org-config.server'
-import { transitionStatutPatch, patchBloqueParStatut, type AuditTransition } from '@/lib/analyse-statut-transition'
+import { decisionStatutPatch, peutApprouverAnalyse, patchBloqueParStatut, type AuditTransition } from '@/lib/analyse-statut-transition'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { sanitizeQualification } from '@/lib/qualification'
 import { resolveSousSecteursUpdate } from '@/lib/sous-secteurs'
@@ -52,14 +53,24 @@ export const GET = withAccess({ org: { analyse: 'id' } }, async (_req, { user, r
 })
 
 // PATCH /api/analyses/:id — modifier les infos générales ou le statut
-// withAccess (write) : analyse dans le périmètre (404), édition sur le rôle EFFECTIF dans l'organisation de
-// l'analyse (F01, CWE-863 ; 403) et analyse non gelée (403 ANALYSE_GELEE).
-export const PATCH = withAccess({ org: { analyse: 'id', write: true }, rateLimit: { bucket: 'analyses' } }, async (req, { user, role, analyse: acces, params: { id } }) => {
+// withAccess : analyse dans le périmètre (404), rôle EFFECTIF dans l'organisation de l'analyse (F01, CWE-863).
+// A7 (arbitrage 1.0.6) : le droit d'édition (403 forbidden) n'est plus exigé d'office — un changement de statut qui
+// relève de l'approbateur (terminer, archiver ou annuler une analyse approuvée) se décide sur `peutApprouverAnalyse`,
+// même règle que /approbation ; tout autre champ, et toute autre transition, exige toujours `canEditAnalyse`.
+// Analyse gelée : 403 ANALYSE_GELEE pour tout PATCH, comme avant.
+export const PATCH = withAccess({ org: { analyse: 'id' }, rateLimit: { bucket: 'analyses' } }, async (req, { user, role, analyse: acces, params: { id } }) => {
   const existing = await prisma.analyse.findFirst({ where: { id: acces.id } })
   if (!existing || existing.deletedAt) return NextResponse.json({ error: 'Analyse introuvable' }, { status: 404 })
 
   const body = await req.json().catch(() => null)
   if (!body || typeof body !== 'object' || Array.isArray(body)) return NextResponse.json({ error: 'invalid_body' }, { status: 400 })
+  const ownership = { userId: acces.userId, accesUtilisateurs: acces.accesUtilisateurs }
+  const editable = canEditAnalyse({ id: user.id, role }, ownership)
+  const statutSeul = 'statut' in body && body.statut !== undefined && Object.keys(body).every(k => k === 'statut')
+  if (!statutSeul && !editable) return NextResponse.json({ error: 'forbidden' }, { status: 403 })
+  if (acces.risquesResiduelsStatut === STATUT_GEL && analyseGelee(acces.risquesResiduelsStatut, (await getOrgConfig(acces.organizationId)).gelApresAcceptationActive)) {
+    return NextResponse.json({ error: 'ANALYSE_GELEE' }, { status: 403 })
+  }
   // Recette 2026-12-16 (KO-3, KO-8, KO-A) : une analyse SOUMISE (ou approuvée, y compris TERMINE / ARCHIVE après
   // approbation, sauf ADMIN d'instance) a son contenu figé —
   // nom et métadonnées refusés ; seul le statut (retrait, annulation, archivage : tableau de transitions) passe.
@@ -119,8 +130,8 @@ export const PATCH = withAccess({ org: { analyse: 'id', write: true }, rateLimit
   if ('statut' in body && body.statut !== undefined) {
     const vers = String(body.statut)
     const structure = await optionsStructure(existing.organizationId)
-    const peutApprouver = canApproveAnalyse({ id: user.id, role }, { userId: acces.userId, accesUtilisateurs: acces.accesUtilisateurs }, structure)
-    const decision = transitionStatutPatch(existing.statut, vers, { peutApprouver, approuvee: existing.approuveLe != null })
+    const peutApprouver = peutApprouverAnalyse({ id: user.id, role }, ownership, structure)
+    const decision = decisionStatutPatch(existing.statut, vers, { peutApprouver, editable, approuvee: existing.approuveLe != null })
     if (!decision.ok) return NextResponse.json({ error: decision.code }, { status: decision.status })
     if (decision.changement) {
       data.statut = vers

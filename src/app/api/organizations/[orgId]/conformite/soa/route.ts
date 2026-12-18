@@ -3,7 +3,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { getAnalyseScope } from '@/lib/org-context.server'
+import { getAnalyseScope, getEffectiveRoleForOrg } from '@/lib/org-context.server'
+import { getOrgConfig } from '@/lib/org-config.server'
+import { motifRefusSoa } from '@/lib/soa-acces'
 import { type UserRole } from '@/lib/permissions'
 import { sanitizeConformite, conformiteStats } from '@/lib/conformite'
 import { getExigencesFor, listReferentiels } from '@/lib/referentiel.server'
@@ -18,7 +20,8 @@ import { loadPdfRuntime } from '@/lib/pdf-runtime'
  * GET /api/organizations/[orgId]/conformite/soa?referentiel=ISO27001
  * Exporte la déclaration d'applicabilité (SoA) : TOUS les contrôles du référentiel
  * avec leur statut de conformité et commentaire. CSV durci (anti-injection).
- * Lecture : utilisateur authentifié dont le périmètre couvre l'organisation.
+ * Lecture : utilisateur authentifié dont le périmètre couvre l'organisation ; rôles en lecture seule (Lecteur,
+ * Métier) seulement si l'ADMIN de l'organisation l'autorise (lib/soa-acces, arbitrage 1.0.6).
  */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ orgId: string }> }) {
   const { orgId } = await params
@@ -31,6 +34,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ orgI
   if (!canReadOrgResource(orgId, scope.scope)) {
     return NextResponse.json({ error: 'Organisation hors périmètre' }, { status: 403 })
   }
+  // Arbitrage 1.0.6 : rôles en lecture seule (Lecteur, Métier) seulement si l'organisation l'autorise
+  // (`soaLectureSeuleActive`) ; règle unique `motifRefusSoa`, sur le rôle EFFECTIF dans l'organisation de la SoA.
+  const roleEffectif = (await getEffectiveRoleForOrg(userId, userRole, orgId)) ?? scope.role
+  const refusSoa = motifRefusSoa(roleEffectif, await getOrgConfig(orgId))
+  if (refusSoa) return NextResponse.json({ error: refusSoa }, { status: 403 })
 
   const referentiel = new URL(req.url).searchParams.get('referentiel') ?? ''
   // Suivi ciblé : "" (socle org-wide, défaut) ou un libellé d'entité/socle.

@@ -20,6 +20,7 @@ import { auditLog, getClientIp } from '@/lib/logger'
 import { rateLimit } from '@/lib/rate-limit'
 import { getMembershipMode, inviteToOrganization, notifyMemberAdded } from '@/lib/org-invitation.server'
 import { gardeInvitationDemo } from '@/lib/demo-garde-fous.server'
+import { VIA_RATTACHEMENT_DIRECT } from '@/lib/demo-garde-fous'
 
 export const dynamic = 'force-dynamic'
 /** ADMIN effectif de orgId (withAccess) ; l'entité doit appartenir au sous-arbre de orgId (anti-escalade). */
@@ -82,6 +83,12 @@ export const POST = withAccess({ ...ADMIN_ORG, rateLimit: { bucket: 'entite-memb
   if (!user) return NextResponse.json({ error: 'Aucun compte avec cet e-mail' }, { status: 404 })
 
   const existing = await prisma.orgMembership.findUnique({ where: { userId_organizationId: { userId: user.id, organizationId: entiteId } }, select: { id: true } })
+  // Site de démonstration (arbitrage 1.0.6) : un NOUVEAU rattachement direct (e-mail d'information) compte dans le
+  // même plafond que les invitations ; la mise à jour d'un membre déjà rattaché n'envoie rien et n'est pas comptée.
+  if (!existing) {
+    const refusDemo = await gardeInvitationDemo(orgId)
+    if (refusDemo) return refusDemo
+  }
   const membership = await prisma.orgMembership.upsert({
     where: { userId_organizationId: { userId: user.id, organizationId: entiteId } },
     create: { userId: user.id, organizationId: entiteId, role: data.role, scope: data.scope },
@@ -89,8 +96,8 @@ export const POST = withAccess({ ...ADMIN_ORG, rateLimit: { bucket: 'entite-memb
     select: { id: true, role: true, scope: true, user: { select: { id: true, name: true, email: true } } },
   })
   await auditLog('ORG_MEMBER_ADDED', {
-    userId: acteur.id, targetId: entiteId, targetType: 'organization',
-    ip: getClientIp(req), details: { memberEmail: data.email, role: data.role, scope: data.scope, viaOrgAdmin: orgId },
+    userId: acteur.id, targetId: entiteId, targetType: 'organization', organizationId: entiteId,
+    ip: getClientIp(req), details: { memberEmail: data.email, role: data.role, scope: data.scope, viaOrgAdmin: orgId, ...(existing ? {} : { via: VIA_RATTACHEMENT_DIRECT }) },
   })
   if (!existing && notify) await notifyMemberAdded(user.id, entiteId)
   return NextResponse.json({ membership }, { status: 201 })

@@ -23,7 +23,7 @@ import EcosystemRadar from '@/components/EcosystemRadar'
 import { getEffectiveScaleConfig } from '@/lib/configuration-server'
 import { getOrgConfig, optionsStructure } from '@/lib/org-config.server'
 import { analyseGelee } from '@/lib/gel-analyse'
-import { verrouStatut, peutOuvrirNouvelleVersion, peutMarquerTerminee, termineeBloqueeParGel } from '@/lib/analyse-statut-transition'
+import { verrouStatut, peutOuvrirNouvelleVersion, peutMarquerTerminee, termineeBloqueeParGel, peutApprouverAnalyse } from '@/lib/analyse-statut-transition'
 import AccessPanel from '@/components/AccessPanel'
 import PDFExportButton from '@/components/PDFExportButton'
 import PptxExportButton from '@/components/PptxExportButton'
@@ -49,7 +49,7 @@ import { qualiteListe } from '@/lib/qualite-liste.server'
 import { formatDate } from '@/lib/format'
 import {
   canViewAnalyse, canEditAnalyse, canSubmitAnalyse, peutDemanderValidationQualite,
-  canApproveAnalyse, canAutoValidateAnalyse, canManageAccess, canAcceptResidualRisks, STATUT_APPROBATION_LABELS, resolveAnalyseRole,
+  canAutoValidateAnalyse, canManageAccess, canAcceptResidualRisks, STATUT_APPROBATION_LABELS, resolveAnalyseRole,
   type UserRole,
 } from '@/lib/permissions'
 import ResidualRisksPanel from '@/components/ResidualRisksPanel'
@@ -112,7 +112,8 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
   const userWorkflow = { id: userId, role: roleWorkflow }
   const structure = await optionsStructure(orgAnalyse)
   const canSubmit = canSubmitAnalyse(userWorkflow, ownership, structure)
-  const canApprove = canApproveAnalyse(userWorkflow, ownership, structure)
+  // A7 : même règle que /approbation et le PATCH {statut} (auto-approbation de l'org comprise).
+  const canApprove = peutApprouverAnalyse(userWorkflow, ownership, structure)
   const canManage = canManageAccess(sessionUser, ownership)
   // Organisation mono-utilisateur (cabinet libéral) ou petite structure → auto-validation directe.
   const orgMemberCount = await countOrgMembers(orgAnalyse)
@@ -179,8 +180,8 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
   const isOwner = analyse.userId === userId
   // KO-B (recette v2) : « Nouvelle révision » et « Rouvrir en nouvelle version » suivent la règle de POST /revisions.
   const nouvelleVersion = peutOuvrirNouvelleVersion(analyse.statut, analyse.approuveLe, { editable, peutApprouver: canApprove })
-  // A3 (rejeu v2-2) : « Marquer comme terminée » suit PATCH {statut:'TERMINE'} — édition sur le rôle EFFECTIF (withAccess
-  // write), analyse non gelée, transition réservée à qui peut approuver.
+  // A3 / A7 : « Marquer comme terminée » suit PATCH {statut:'TERMINE'} — analyse non gelée, transition réservée à qui
+  // peut approuver (sans exiger de partage d'édition depuis A7).
   const peutTerminer = peutMarquerTerminee(analyse.statut, { editable: canEditAnalyse(userWorkflow, ownership), peutApprouver: canApprove, gelee })
   // A5 : absence du bouton due au seul gel → note explicative (seulement pour qui le verrait sans le gel).
   const terminaisonGelee = termineeBloqueeParGel(analyse.statut, { editable: canEditAnalyse(userWorkflow, ownership), peutApprouver: canApprove, gelee })

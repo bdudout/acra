@@ -293,6 +293,8 @@ export const fr = {
     DEMO_FONCTION_DESACTIVEE: 'Fonction désactivée sur le site de démonstration : elle enverrait des données vers un service extérieur.',
     DEMO_LIMITE_INVITATIONS: 'Limite du site de démonstration atteinte : 3 invitations par e-mail au plus par organisation.',
     DEMO_LIMITE_SOUS_ORGS: 'Limite du site de démonstration atteinte : 5 sous-organisations au plus par organisation.',
+    SOA_LECTURE_SEULE: "Le téléchargement de la SoA n'est pas ouvert à votre rôle. Votre administrateur peut l'autoriser pour les rôles en lecture seule.",
+    valideur_deja_compte: "Vous avez déjà validé le 1er niveau : une autre personne doit valider le 2e.",
   },
   // Garde-fous sortants du site de démonstration (lib/demo-garde-fous) : écrans concernés.
   demoGardes: {
@@ -5038,6 +5040,14 @@ export const fr = {
     strategieCadreFigeDesc: "Une fois la stratégie validée, ses axes et objectifs ne sont plus modifiables (nouvelle version nécessaire). Désactivé : modifications autorisées avec justification, historisées.",
     adminValideurRisquesTitle: "L'administrateur peut valider les risques du registre",
     adminValideurRisquesDesc: "L'administrateur de l'organisation compte parmi les valideurs des risques (registre et analyses), en plus du gestionnaire des risques et du RSSI. Utile quand l'organisation n'a qu'un RSSI et aucun gestionnaire des risques. Désactivé par défaut.",
+    soaLectureSeuleTitle: "Autoriser les rôles en lecture seule (Lecteur, Métier) à télécharger la SoA",
+    soaLectureSeuleDesc: "Par défaut, la déclaration d'applicabilité (SoA) se télécharge par le RSSI, le gestionnaire des risques, l'administrateur, l'analyste et les fonctions de contrôle (conformité, DPO, contrôleur, auditeur). Activez cette option pour l'ouvrir aussi aux lecteurs et aux métiers.",
+    plansPrivesSecondeLigneTitle: "Plans d'action des analyses privées",
+    plansPrivesSecondeLigneDesc: "Qui voit les plans d'action d'une analyse qui n'est ni partagée ni soumise ? Personne ne peut les modifier en dehors de l'analyse.",
+    plansPrivesSecondeLigneNon: "Privés : seuls le propriétaire et les personnes avec qui l'analyse est partagée les voient (recommandé)",
+    plansPrivesSecondeLigneOui: "Visibles en lecture seule par la 2ᵉ ligne de défense de l'organisation (contrôleur, conformité, DPO)",
+    memeValideurDeuxNiveauxTitle: "Autoriser la même personne aux deux niveaux — organisations d'une seule personne",
+    memeValideurDeuxNiveauxDesc: "Par défaut, la double validation exige deux personnes différentes : qui valide le 1er niveau ne valide pas le 2e. N'activez cette option que si une seule personne peut valider dans l'organisation.",
     moduleImposeInstance: "Ce réglage est imposé au niveau de l'instance : il ne peut pas être modifié pour l'organisation.",
     featureSaveError: "Enregistrement impossible : réessayez.",
     rapportsGrcTitle: "Rapports GRC",

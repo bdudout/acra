@@ -14,7 +14,7 @@ import { quatreYeuxCouvre } from '@/lib/quatre-yeux-config'
 import { exigeQuatreYeux } from '@/lib/qualite-donnee'
 import { getEffectiveScaleConfig } from '@/lib/configuration-server'
 import { approbationBloqueeParValidationGlobale } from '@/lib/options-golden'
-import { peutSoumettreDepuis, transitionStatutPatch } from '@/lib/analyse-statut-transition'
+import { peutApprouverAnalyse, peutSoumettreDepuis, transitionStatutPatch } from '@/lib/analyse-statut-transition'
 
 // POST /api/analyses/[id]/approbation
 // body: { action: 'SOUMETTRE' | 'APPROUVER' | 'REJETER' | 'VALIDER' | 'ANNULER', commentaire?: string }
@@ -95,16 +95,14 @@ export const POST = withAccess({ org: { analyse: 'id' }, rateLimit: { bucket: 'a
   }
 
   if (action === 'APPROUVER') {
-    if (!canApproveAnalyse(sessionUser, ownership, structure)) {
-      return NextResponse.json({ error: 'Seul un Risk Manager ou un RSSI disposant de ce droit peut approuver l\'analyse' }, { status: 403 })
-    }
-    // Four-eyes (config org, activé par défaut) : l'auteur ne peut pas approuver
-    // sa propre analyse, même s'il en a le rôle/les droits (ex. ADMIN).
-    if (analyse.userId === userId) {
-      const orgConfig = await getOrgConfig(analyse.organizationId).catch(() => null)
-      if (orgConfig?.interdireAutoApprobation && !orgConfig.petiteStructure) {
-        return NextResponse.json({ error: 'Séparation des tâches : vous ne pouvez pas approuver votre propre analyse. Un second valideur est requis.' }, { status: 403 })
-      }
+    // A7 : règle unique `peutApprouverAnalyse` (aussi lue par le PATCH {statut} et l'interface) — `canApproveAnalyse`,
+    // puis four-eyes de l'org (activé par défaut) : l'auteur ne peut pas approuver sa propre analyse, même ADMIN.
+    if (!peutApprouverAnalyse(sessionUser, ownership, structure)) {
+      return NextResponse.json({
+        error: canApproveAnalyse(sessionUser, ownership, structure)
+          ? 'Séparation des tâches : vous ne pouvez pas approuver votre propre analyse. Un second valideur est requis.'
+          : 'Seul un Risk Manager ou un RSSI disposant de ce droit peut approuver l\'analyse',
+      }, { status: 403 })
     }
     if (analyse.statut !== 'SOUMIS') {
       return NextResponse.json({ error: 'L\'analyse doit être soumise pour être approuvée' }, { status: 400 })
@@ -200,7 +198,7 @@ export const POST = withAccess({ org: { analyse: 'id' }, rateLimit: { bucket: 'a
   // Annulation d'une approbation (recette 2026-12-16, KO-4) : réservée à qui peut approuver (rôle effectif),
   // depuis APPROUVE (ou TERMINE / ARCHIVE approuvée) ; l'analyse repart EN_COURS ; journalisée comme l'approbation.
   if (action === 'ANNULER') {
-    if (!canApproveAnalyse(sessionUser, ownership, structure)) {
+    if (!peutApprouverAnalyse(sessionUser, ownership, structure)) {
       return NextResponse.json({ error: 'annulation_approbation_reservee' }, { status: 403 })
     }
     const decision = transitionStatutPatch(analyse.statut, 'EN_COURS', { peutApprouver: true, approuvee: lue?.approuveLe != null })

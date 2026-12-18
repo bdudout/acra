@@ -218,6 +218,9 @@ export default function ConfigurationPage() {
   const [strategieActive, setStrategieActive] = useState(true)
   const [strategieCadreFige, setStrategieCadreFige] = useState(true)
   const [adminValideurRisquesActive, setAdminValideurRisquesActive] = useState(false)
+  const [soaLectureSeuleActive, setSoaLectureSeuleActive] = useState(false)
+  const [plansPrivesSecondeLigneActive, setPlansPrivesSecondeLigneActive] = useState(false)
+  const [memeValideurDeuxNiveauxActive, setMemeValideurDeuxNiveauxActive] = useState(false)
   // Écriture refusée (toggle imposé ou interdit par la politique d'instance, 409 module_impose_instance).
   const [featureErreur, setFeatureErreur] = useState<string | null>(null)
   const [mcpActive, setMcpActive] = useState(false)
@@ -304,6 +307,9 @@ export default function ConfigurationPage() {
         setStrategieActive(data.strategieActive !== false)
         setStrategieCadreFige(data.strategieCadreFige !== false)
         setAdminValideurRisquesActive(data.adminValideurRisquesActive === true)
+        setSoaLectureSeuleActive(data.soaLectureSeuleActive === true)
+        setPlansPrivesSecondeLigneActive(data.plansPrivesSecondeLigneActive === true)
+        setMemeValideurDeuxNiveauxActive(data.memeValideurDeuxNiveauxActive === true)
         setMcpActive(data.mcpActive === true)
         if (data.modulesPolicy && typeof data.modulesPolicy === 'object') setModulesPolicy(data.modulesPolicy)
         setTaxonomieRisques(sanitizeTaxonomie(data.taxonomieRisques))
@@ -369,6 +375,9 @@ export default function ConfigurationPage() {
     strategieActive: setStrategieActive,
     strategieCadreFige: setStrategieCadreFige,
     adminValideurRisquesActive: setAdminValideurRisquesActive,
+    soaLectureSeuleActive: setSoaLectureSeuleActive,
+    plansPrivesSecondeLigneActive: setPlansPrivesSecondeLigneActive,
+    memeValideurDeuxNiveauxActive: setMemeValideurDeuxNiveauxActive,
     mcpActive: setMcpActive,
   }
   // Intitulés des groupes d'activation : ceux de la barre de navigation (cf. lib/fonctionnalites-menus).
@@ -376,7 +385,7 @@ export default function ConfigurationPage() {
     pilotage: t.nav.grpPilotage, analyses: t.nav.grpAnalyses, registre: t.nav.grpRegistre, controleAudit: t.nav.grpControleAudit,
     conformite: t.nav.grpConformite, reglementaire: t.nav.grpReglementaire, general: t.features.groupeGeneral,
   })[menu]
-  async function saveFeature(field: 'mcpActive' | 'qualificationActive' | 'qualificationObligatoire' | 'conformiteActive' | 'conseilsAteliersActive' | 'acceptationRisquesActive' | 'gelApresAcceptationActive' | 'interdireAutoApprobation' | 'validationAnalyseSystematique' | 'petiteStructure' | 'derogationsActive' | 'derogationDoubleRegard' | 'derogationSortCatalogue' | 'registreRisquesActive' | 'incidentsActive' | 'controlePermanentActive' | 'auditInterneActive' | 'kriActive' | 'reglementaireActive' | 'secondeLigneActive' | 'auditeurHorsDefinition' | 'profilsOperationnelsActive' | 'projets360Active' | 'homologationsActive' | 'recertificationActive' | 'registreIaActive' | 'campagnesRcsaActive' | 'appetenceActive' | 'rapportsGrcActive' | 'ropaSousTraitantActive' | 'strategieActive' | 'strategieCadreFige' | 'adminValideurRisquesActive', value: boolean) {
+  async function saveFeature(field: 'mcpActive' | 'qualificationActive' | 'qualificationObligatoire' | 'conformiteActive' | 'conseilsAteliersActive' | 'acceptationRisquesActive' | 'gelApresAcceptationActive' | 'interdireAutoApprobation' | 'validationAnalyseSystematique' | 'petiteStructure' | 'derogationsActive' | 'derogationDoubleRegard' | 'derogationSortCatalogue' | 'registreRisquesActive' | 'incidentsActive' | 'controlePermanentActive' | 'auditInterneActive' | 'kriActive' | 'reglementaireActive' | 'secondeLigneActive' | 'auditeurHorsDefinition' | 'profilsOperationnelsActive' | 'projets360Active' | 'homologationsActive' | 'recertificationActive' | 'registreIaActive' | 'campagnesRcsaActive' | 'appetenceActive' | 'rapportsGrcActive' | 'ropaSousTraitantActive' | 'strategieActive' | 'strategieCadreFige' | 'adminValideurRisquesActive' | 'soaLectureSeuleActive' | 'plansPrivesSecondeLigneActive' | 'memeValideurDeuxNiveauxActive', value: boolean) {
     FEATURE_SETTERS[field]?.(value) // mise à jour optimiste
     setSavingFeatures(true)
     const res = await fetch('/api/admin/organization-config', {
@@ -1470,6 +1479,9 @@ export default function ConfigurationPage() {
                 { field: 'projets360Active' as const, value: projets360Active, title: t.features.projets360Title, desc: t.features.projets360Desc, href: '/projets', disabled: modulesPolicy.projets360 === 'FORCE_ON' || modulesPolicy.projets360 === 'FORCE_OFF', indent: false, forced: modulesPolicy.projets360 },
                 { field: 'homologationsActive' as const, value: homologationsActive, title: t.features.homologationsTitle, desc: t.features.homologationsDesc, href: '/homologations', disabled: modulesPolicy.homologations === 'FORCE_ON' || modulesPolicy.homologations === 'FORCE_OFF', indent: false, forced: modulesPolicy.homologations },
                 { field: 'registreIaActive' as const, value: registreIaActive, title: t.features.registreIaTitle, desc: t.features.registreIaDesc, href: '/registre-ia', disabled: modulesPolicy.registreIa === 'FORCE_ON' || modulesPolicy.registreIa === 'FORCE_OFF', indent: false, forced: modulesPolicy.registreIa },
+                { field: 'soaLectureSeuleActive' as const, value: soaLectureSeuleActive, title: t.features.soaLectureSeuleTitle, desc: t.features.soaLectureSeuleDesc, href: '/conformite', disabled: modulesPolicy.soaLectureSeule === 'FORCE_ON' || modulesPolicy.soaLectureSeule === 'FORCE_OFF', indent: false, forced: modulesPolicy.soaLectureSeule },
+                { field: 'plansPrivesSecondeLigneActive' as const, value: plansPrivesSecondeLigneActive, title: t.features.plansPrivesSecondeLigneTitle, desc: t.features.plansPrivesSecondeLigneDesc, href: '/actions', disabled: modulesPolicy.plansPrivesSecondeLigne === 'FORCE_ON' || modulesPolicy.plansPrivesSecondeLigne === 'FORCE_OFF', indent: false, forced: modulesPolicy.plansPrivesSecondeLigne, choix: { non: t.features.plansPrivesSecondeLigneNon, oui: t.features.plansPrivesSecondeLigneOui } },
+                { field: 'memeValideurDeuxNiveauxActive' as const, value: memeValideurDeuxNiveauxActive, title: t.features.memeValideurDeuxNiveauxTitle, desc: t.features.memeValideurDeuxNiveauxDesc, href: '/validations', disabled: modulesPolicy.memeValideurDeuxNiveaux === 'FORCE_ON' || modulesPolicy.memeValideurDeuxNiveaux === 'FORCE_OFF', indent: false, forced: modulesPolicy.memeValideurDeuxNiveaux },
                 { field: 'mcpActive' as const, value: mcpActive, title: t.features.mcpTitle, desc: t.features.mcpDesc, href: '/mcp-activite', disabled: false },
               ], f => menuDuChamp(f.field)).map(g => (
                 <div key={g.menu}>
@@ -1494,6 +1506,21 @@ export default function ConfigurationPage() {
                       {t.features.learnMore}
                     </a>
                   </div>
+                  {/* Option à deux choix (arbitrage 1.0.6) : deux boutons radio aux libellés explicites plutôt qu'un interrupteur. */}
+                  {(f as { choix?: { non: string; oui: string } }).choix ? (() => {
+                    const choix = (f as { choix: { non: string; oui: string } }).choix
+                    return (
+                      <div role="radiogroup" aria-label={f.title} className="flex flex-col gap-1.5 shrink-0 max-w-md">
+                        {([[false, choix.non], [true, choix.oui]] as const).map(([v, label]) => (
+                          <label key={String(v)} className={`flex items-start gap-2 text-sm text-gray-700 ${(savingFeatures || locked) ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}>
+                            <input type="radio" name={f.field} className="mt-0.5" checked={effValue === v} disabled={savingFeatures || locked}
+                              onChange={() => { if (f.value !== v) void saveFeature(f.field, v) }} />
+                            <span>{label}</span>
+                          </label>
+                        ))}
+                      </div>
+                    )
+                  })() : (
                   <button
                     type="button"
                     role="switch"
@@ -1505,6 +1532,7 @@ export default function ConfigurationPage() {
                   >
                     <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${effValue ? 'translate-x-6' : 'translate-x-1'}`} />
                   </button>
+                  )}
                 </div>
                 )
               })}

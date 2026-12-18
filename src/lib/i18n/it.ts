@@ -294,6 +294,8 @@ export const it: Translations = {
     DEMO_FONCTION_DESACTIVEE: 'Funzione disattivata sul sito dimostrativo: invierebbe dati a un servizio esterno.',
     DEMO_LIMITE_INVITATIONS: 'Limite del sito dimostrativo raggiunto: al massimo 3 inviti via e-mail per organizzazione.',
     DEMO_LIMITE_SOUS_ORGS: 'Limite del sito dimostrativo raggiunto: al massimo 5 sotto-organizzazioni per organizzazione.',
+    SOA_LECTURE_SEULE: "Il download della SoA non è aperto al suo ruolo. L'amministratore può consentirlo ai ruoli in sola lettura.",
+    valideur_deja_compte: "Ha già convalidato il livello 1: un'altra persona deve convalidare il livello 2.",
   },
   // Garde-fous sortants du site de démonstration (lib/demo-garde-fous) : écrans concernés.
   demoGardes: {
@@ -4985,6 +4987,14 @@ export const it: Translations = {
     strategieCadreFigeDesc: "Una volta validata la strategia, assi e obiettivi non sono più modificabili (serve una nuova versione). Disattivato: modifiche consentite con giustificazione, registrate nello storico.",
     adminValideurRisquesTitle: "L'amministratore può convalidare i rischi del registro",
     adminValideurRisquesDesc: "L'amministratore dell'organizzazione rientra tra i validatori dei rischi (registro e analisi), oltre al risk manager e al CISO. Utile quando l'organizzazione ha un solo CISO e nessun risk manager. Disattivato per impostazione predefinita.",
+    soaLectureSeuleTitle: "Consentire ai ruoli in sola lettura (Lettore, Business) di scaricare la SoA",
+    soaLectureSeuleDesc: "Per impostazione predefinita, la dichiarazione di applicabilità (SoA) può essere scaricata dal CISO, dal risk manager, dall'amministratore, dall'analista e dalle funzioni di controllo (conformità, DPO, controllore, auditor). Attivi questa opzione per aprirla anche ai lettori e al business.",
+    plansPrivesSecondeLigneTitle: "Piani d'azione delle analisi private",
+    plansPrivesSecondeLigneDesc: "Chi vede i piani d'azione di un'analisi né condivisa né inviata? Nessuno può modificarli al di fuori dell'analisi.",
+    plansPrivesSecondeLigneNon: "Privati: li vedono solo il proprietario e le persone con cui l'analisi è condivisa (consigliato)",
+    plansPrivesSecondeLigneOui: "Visibili in sola lettura alla seconda linea di difesa dell'organizzazione (controllore, conformità, DPO)",
+    memeValideurDeuxNiveauxTitle: "Consentire la stessa persona ai due livelli — organizzazioni di una sola persona",
+    memeValideurDeuxNiveauxDesc: "Per impostazione predefinita, la doppia convalida richiede due persone diverse: chi convalida il livello 1 non convalida il livello 2. Attivi questa opzione solo se una sola persona può convalidare nell'organizzazione.",
     moduleImposeInstance: "Questa impostazione è imposta a livello di istanza: non può essere modificata per l'organizzazione.",
     featureSaveError: "Salvataggio non riuscito: riprovare.",
     rapportsGrcTitle: "Report GRC",

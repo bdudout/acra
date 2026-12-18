@@ -47,13 +47,16 @@ export function appliquerValidation(p: {
   valideurId: string
   valideursPrecedents: readonly string[]
   quatreYeuxRequis: boolean
+  /** Arbitrage 1.0.6 : option d'organisation `memeValideurDeuxNiveauxActive` (organisations d'une personne). */
+  memeValideurAutorise?: boolean
 }): { statut: StatutQualite } | { erreur: ErreurValidation } {
   if (p.auteurId != null && p.auteurId === p.valideurId) return { erreur: 'auteur_exclu' }
   // BROUILLON, ou VALIDE sans valideur enregistré (existant repris par la migration) soumis au quatre yeux : cette
   // validation est la 1re (pas de VALIDE_4_YEUX en une seule étape).
   if (p.statut === 'BROUILLON' || (p.statut === 'VALIDE' && p.quatreYeuxRequis && p.valideursPrecedents.length === 0)) return { statut: 'VALIDE' }
   if (p.statut === 'VALIDE_4_YEUX' || !p.quatreYeuxRequis) return { erreur: 'deja_valide' }
-  if (p.valideursPrecedents.includes(p.valideurId)) return { erreur: 'valideur_deja_compte' }
+  // N1 ≠ N2 : qui a validé le 1er niveau ne valide pas le 2e, sauf option de l'organisation (arbitrage 1.0.6).
+  if (p.valideursPrecedents.includes(p.valideurId) && !p.memeValideurAutorise) return { erreur: 'valideur_deja_compte' }
   return { statut: 'VALIDE_4_YEUX' }
 }
 

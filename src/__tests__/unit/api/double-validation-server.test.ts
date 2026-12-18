@@ -94,3 +94,29 @@ describe('trancherDemande VALIDATION_4_YEUX — garde-fous d’exécution', () =
       .toEqual({ ok: false, status: 409, error: 'conflit_concurrent' })
   })
 })
+
+// ─── Arbitrage 1.0.6 (LOT 4) : N1 ≠ N2 côté serveur, option « même personne aux deux niveaux » ───
+describe('trancherDemande VALIDATION_4_YEUX — étape 2 par la personne de l’étape 1 (appel direct à l’API)', () => {
+  const base = { id: 'd2', organizationId: 'orgX', type: 'VALIDATION_4_YEUX', libelle: 'L', statut: 'EN_ATTENTE', demandeurId: 'auteur' }
+  const analyseEtape1ParRm = () => db.analyse.findFirst.mockImplementation(async (a: { select: Record<string, unknown> }) => a.select.risques
+    ? { id: 'a1', nom: 'A', userId: 'auteur', statut: 'SOUMIS', risques: [{ id: 'r1', statutQualite: 'VALIDE', qualiteValideurIds: ['rm'], gravite: 4, vraisemblance: 4, reporteRegulateur: false }] } : { userId: 'auteur' })
+  beforeEach(() => { db.demandeValidation.findUnique.mockResolvedValue({ ...base, cibleId: 'a1', payload: { cibleType: 'ANALYSE', etape: 2 } }) })
+  it('par défaut : 403 valideur_deja_compte, rien n’est écrit, la demande reste en attente', async () => {
+    analyseEtape1ParRm()
+    expect(await trancherDemande({ demandeId: 'd2', userId: 'rm', instanceRole: 'RISK_MANAGER', decision: 'APPROUVER' }))
+      .toEqual({ ok: false, status: 403, error: 'valideur_deja_compte' })
+    expect(db.risque.updateMany).not.toHaveBeenCalled()
+  })
+  it('option memeValideurDeuxNiveauxActive (organisation d’une personne) : l’étape 2 passe', async () => {
+    vi.mocked(getOrgConfig).mockResolvedValue({ quatreYeuxNiveau: 'ACTIF', quatreYeuxActions: [], validationAnalyseSystematique: false, memeValideurDeuxNiveauxActive: true } as never)
+    analyseEtape1ParRm()
+    expect(await trancherDemande({ demandeId: 'd2', userId: 'rm', instanceRole: 'RISK_MANAGER', decision: 'APPROUVER' })).toEqual({ ok: true, statut: 'APPROUVEE' })
+    expect(db.risque.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ statutQualite: 'VALIDE_4_YEUX', qualiteValideurIds: ['rm', 'rm'] }) }))
+    vi.mocked(getOrgConfig).mockResolvedValue({ quatreYeuxNiveau: 'ACTIF', quatreYeuxActions: [], validationAnalyseSystematique: false } as never)
+  })
+  it('une autre personne valide l’étape 2 sans option : inchangé', async () => {
+    analyseEtape1ParRm()
+    vi.mocked((await import('@/lib/org-context.server')).getEffectiveRoleForOrg).mockResolvedValue('RSSI')
+    expect(await trancherDemande({ demandeId: 'd2', userId: 'rssi', instanceRole: 'RSSI', decision: 'APPROUVER' })).toEqual({ ok: true, statut: 'APPROUVEE' })
+  })
+})

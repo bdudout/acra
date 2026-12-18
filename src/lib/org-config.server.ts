@@ -69,6 +69,9 @@ export const CONFIG_SELECT = {
   strategieActive: true,
   strategieCadreFige: true,
   adminValideurRisquesActive: true,
+  soaLectureSeuleActive: true,
+  plansPrivesSecondeLigneActive: true,
+  memeValideurDeuxNiveauxActive: true,
   mcpActive: true,
   echelleMaturite: true,
   processusCartographie: true,
@@ -195,6 +198,9 @@ async function applyInstancePolicy(cfg: OrgConfigResolved): Promise<OrgConfigRes
       ropaSousTraitantActive: resolveModuleActivation(policy.ropaSousTraitant, cfg.ropaSousTraitantActive),
       strategieActive: resolveModuleActivation(policy.strategie, cfg.strategieActive),
       adminValideurRisquesActive: resolveModuleActivation(policy.adminValideurRisques, cfg.adminValideurRisquesActive),
+      soaLectureSeuleActive: resolveModuleActivation(policy.soaLectureSeule, cfg.soaLectureSeuleActive),
+      plansPrivesSecondeLigneActive: resolveModuleActivation(policy.plansPrivesSecondeLigne, cfg.plansPrivesSecondeLigneActive),
+      memeValideurDeuxNiveauxActive: resolveModuleActivation(policy.memeValideurDeuxNiveaux, cfg.memeValideurDeuxNiveauxActive),
       quatreYeuxNiveau: quatreYeux.niveau,
       quatreYeuxActions: quatreYeux.actions,
       doubleValidationActive: quatreYeux.niveau !== 'DESACTIVE',
@@ -205,6 +211,9 @@ async function applyInstancePolicy(cfg: OrgConfigResolved): Promise<OrgConfigRes
 }
 
 /** Options de structure d'une organisation pour les règles de droits (cumul des rôles en petite structure). */
-export async function optionsStructure(orgId: string | null | undefined): Promise<{ petiteStructure: boolean }> {
-  return { petiteStructure: orgId ? (await getOrgConfig(orgId)).petiteStructure : false }
+export async function optionsStructure(orgId: string | null | undefined): Promise<{ petiteStructure: boolean; interdireAutoApprobation: boolean }> {
+  if (!orgId) return { petiteStructure: false, interdireAutoApprobation: false }
+  const cfg = await getOrgConfig(orgId)
+  // A7 : `interdireAutoApprobation` accompagne la petite structure pour `peutApprouverAnalyse` (règle d'approbation unique).
+  return { petiteStructure: cfg.petiteStructure, interdireAutoApprobation: cfg.interdireAutoApprobation }
 }

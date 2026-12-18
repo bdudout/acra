@@ -2,7 +2,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const findMany = vi.hoisted(() => vi.fn())
-vi.mock('@/lib/prisma', () => ({ prisma: { planAction: { findMany } } }))
+const analyses = vi.hoisted(() => vi.fn(async (_q: { where: { AND?: unknown[] } }) => [] as { id: string }[]))
+const cfg = vi.hoisted(() => vi.fn(async () => ({ plansPrivesSecondeLigneActive: false })))
+vi.mock('@/lib/prisma', () => ({ prisma: { planAction: { findMany }, analyse: { findMany: analyses } } }))
+vi.mock('@/lib/org-config.server', () => ({ getOrgConfig: cfg }))
 vi.mock('@/lib/route-guard.server', () => ({ requireSession: vi.fn(async () => ({ error: null, user: { id: 'u', role: 'RSSI' } })) }))
 vi.mock('@/lib/org-context.server', () => ({ getAnalyseScope: vi.fn(async () => ({ scope: { visibleOrgIds: ['o1'], isSuperAdmin: false }, role: 'RSSI', activeOrgId: 'o1' })) }))
 vi.mock('@/lib/with-access.server', () => ({ withAccess: (_o: unknown, h: unknown) => h }))
@@ -15,7 +18,7 @@ const ctx = { params: Promise.resolve({ orgId: 'o1' }) }
 const appel = (q: string) => GET(new Request(`http://localhost/api/organizations/o1/plans-actions${q}`) as never, ctx)
 const leger = (id: string, o: Record<string, unknown> = {}) => ({ id, titre: `Plan ${id}`, porteur: null, entite: null, statut: 'A_FAIRE', priorite: 'MAJEUR', echeance: null, createdAt: new Date('2026-01-01'), ...o })
 
-beforeEach(() => { findMany.mockReset() })
+beforeEach(() => { findMany.mockReset(); analyses.mockReset(); analyses.mockResolvedValue([]); cfg.mockResolvedValue({ plansPrivesSecondeLigneActive: false }) })
 
 describe('GET plans-actions (lot V1)', () => {
   it('sans `page` : forme historique { plans } complète, filtres type/targetId/statut conservés', async () => {
@@ -54,5 +57,30 @@ describe('GET plans-actions (lot V1)', () => {
       arg.select ? [leger('m', { priorite: 'MODERE' }), leger('c', { priorite: 'CRITIQUE' }), leger('j')] : arg.where.id!.in.map(id => ({ id, liens: [] })))
     const j = await (await appel('?page=1&tri=priorite&ordre=asc')).json()
     expect(j.plans.map((p: { id: string }) => p.id)).toEqual(['c', 'j', 'm'])
+  })
+})
+
+// ─── Arbitrage 1.0.6 (LOT 3) : plans d'une analyse privée masqués, comme dans /actions ───
+describe('GET plans-actions — plans des analyses privées', () => {
+  const sc = async (role: string) => {
+    const { getAnalyseScope } = await import('@/lib/org-context.server')
+    vi.mocked(getAnalyseScope).mockResolvedValue({ scope: { visibleOrgIds: ['o1'], isSuperAdmin: false }, role, activeOrgId: 'o1' } as never)
+  }
+  // 1er appel : toutes les analyses de l'organisation ; 2e : celles dont l'utilisateur voit les plans.
+  const base = () => analyses.mockImplementation(async (q: { where: { AND?: unknown[] } }) => (q.where.AND ? (JSON.stringify(q.where).includes('"OR"') ? [{ id: 'pub' }] : [{ id: 'pub' }, { id: 'priv' }]) : [{ id: 'pub' }, { id: 'priv' }]))
+  it('CONTROLEUR, option éteinte : plans rattachés à l’analyse privée exclus', async () => {
+    await sc('CONTROLEUR'); base(); findMany.mockResolvedValue([])
+    await appel('')
+    expect(findMany.mock.calls[0][0].where.NOT).toEqual({ liens: { some: { OR: [{ type: 'RISQUE_ANALYSE', ref: { in: ['priv'] } }, { type: 'ANALYSE', targetId: { in: ['priv'] } }] } } })
+  })
+  it('CONTROLEUR, option activée : rien n’est exclu (lecture seule de la 2ᵉ ligne)', async () => {
+    await sc('CONTROLEUR'); base(); cfg.mockResolvedValue({ plansPrivesSecondeLigneActive: true }); findMany.mockResolvedValue([])
+    await appel('')
+    expect(findMany.mock.calls[0][0].where.NOT).toBeUndefined()
+  })
+  it('ANALYSTE, option activée : toujours exclus', async () => {
+    await sc('ANALYSTE'); base(); cfg.mockResolvedValue({ plansPrivesSecondeLigneActive: true }); findMany.mockResolvedValue([])
+    await appel('')
+    expect(findMany.mock.calls[0][0].where.NOT).toBeTruthy()
   })
 })

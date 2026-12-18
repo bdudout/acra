@@ -142,6 +142,7 @@ export const readPlansActionsTool = outil({
     const items = await gatherActionItems(ctx.organizationId, {
       incidentsActive: !!cfg.incidentsActive, controlePermanentActive: !!cfg.controlePermanentActive, auditInterneActive: !!cfg.auditInterneActive,
       registreRisquesActive: !!cfg.registreRisquesActive, conformiteActive: !!cfg.conformiteActive,
+      plansPrivesSecondeLigneActive: !!cfg.plansPrivesSecondeLigneActive,
     }, { userId: acteur.userId, role: acteur.role, scope: { visibleOrgIds: [ctx.organizationId] } })
       // Même refus que read_conformite : un rôle qui ne lit pas la conformité n'en voit pas les actions.
       .then(l => (peutLireConformite(acteur.role) ? l : l.filter(i => i.origine !== 'conformite')))

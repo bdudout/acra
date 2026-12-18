@@ -395,3 +395,20 @@ describe('fusion qualité + durcissement', () => {
     expect(codeErreurPublic('cible_modifiee')).toBe('cible_modifiee')
   })
 })
+
+// ─── Arbitrage 1.0.6 (LOT 4) : même personne aux deux niveaux seulement avec l'option ───
+import { appliquerValidation } from '@/lib/qualite-donnee'
+import { API_ERROR_CODES } from '@/lib/api-error'
+describe('N1 ≠ N2 (option memeValideurDeuxNiveauxActive)', () => {
+  const p = { statut: 'VALIDE' as const, auteurId: 'auteur', valideurId: 'bob', valideursPrecedents: ['bob'], quatreYeuxRequis: true }
+  it('par défaut : valideur_deja_compte', () => {
+    expect(appliquerValidation(p)).toEqual({ erreur: 'valideur_deja_compte' })
+  })
+  it('option : la même personne valide le 2ᵉ niveau ; l’auteur reste exclu', () => {
+    expect(appliquerValidation({ ...p, memeValideurAutorise: true })).toEqual({ statut: 'VALIDE_4_YEUX' })
+    expect(appliquerValidation({ ...p, valideurId: 'auteur', memeValideurAutorise: true })).toEqual({ erreur: 'auteur_exclu' })
+  })
+  it('code d’erreur stable, traduit côté interface', () => {
+    expect(API_ERROR_CODES as readonly string[]).toContain('valideur_deja_compte')
+  })
+})

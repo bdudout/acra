@@ -14,6 +14,8 @@
 //  - archivage d'une analyse approuvée (APPROUVE, ou TERMINE approuvée) : réservé à qui peut approuver (ADMIN compris),
 //    sinon un simple éditeur la soustrait aux approbateurs (ARCHIVE n'est pas un statut publié ; recette N-1).
 
+import { canApproveAnalyse, type AnalyseOwnership, type OptionsStructure, type SessionUser } from './permissions'
+
 /** Statuts qu'un PATCH de l'analyse peut demander. */
 export const STATUTS_PATCH = ['EN_COURS', 'TERMINE', 'ARCHIVE'] as const
 
@@ -21,7 +23,7 @@ export type AuditTransition = 'ANALYSE_APPROVAL_REVOKED' | 'ANALYSE_STATUS_CHANG
 
 export type TransitionStatut =
   | { ok: true; changement: boolean; annuleApprobation: boolean; audit: AuditTransition | null }
-  | { ok: false; status: 400 | 403; code: 'statut_transition_interdite' | 'annulation_approbation_reservee' | 'statut_approuvee_reserve' }
+  | { ok: false; status: 400 | 403; code: 'statut_transition_interdite' | 'annulation_approbation_reservee' | 'statut_approuvee_reserve' | 'forbidden' }
 
 export interface ContexteTransition {
   /** L'utilisateur peut approuver l'analyse (`canApproveAnalyse` sur son rôle effectif). */
@@ -64,6 +66,47 @@ export function transitionStatutPatch(de: string, vers: string, ctx: ContexteTra
     return ctx.peutApprouver ? { ok: true, changement: true, annuleApprobation: true, audit: 'ANALYSE_APPROVAL_REVOKED' } : RESERVEE
   }
   return { ok: true, changement: true, annuleApprobation: true, audit: 'ANALYSE_STATUS_CHANGED' }
+}
+
+// ─── A7 (arbitrage 1.0.6) : une seule règle « qui a pu approuver » ──────────────────────────────────────
+// Avant, la route /approbation décidait sur le rôle (RISK_MANAGER / RSSI sans partage restrictif, ADMIN, plus le
+// refus de l'auto-approbation de l'org) mais le PATCH {statut} passait d'abord par `withAccess` en écriture : un
+// RISK_MANAGER ou un RSSI sans partage EDITION approuvait, puis recevait 403 `forbidden` pour « Marquer comme
+// terminée ». Désormais la route d'approbation, le PATCH, POST /revisions et l'interface lisent `peutApprouverAnalyse`,
+// et le PATCH ne réclame le droit d'édition que pour les transitions qui ne relèvent pas de l'approbateur.
+
+/** Options d'organisation utiles à la décision d'approbation (cf. `optionsStructure`). */
+export interface OptionsApprobation extends OptionsStructure {
+  /** `OrganizationConfig.interdireAutoApprobation` : l'auteur ne peut pas approuver sa propre analyse (hors petite structure). */
+  interdireAutoApprobation?: boolean
+}
+
+/**
+ * L'utilisateur peut-il approuver cette analyse (même règle que POST /approbation {APPROUVER}) ? `canApproveAnalyse`
+ * (rôle EFFECTIF), puis refus de l'auto-approbation quand l'organisation l'interdit (hors petite structure). Un ADMIN
+ * auteur qui peut s'auto-approuver (option éteinte) est compris : son approbation est journalisée `selfApproval`.
+ */
+export function peutApprouverAnalyse(user: SessionUser, analyse: AnalyseOwnership, opts: OptionsApprobation = {}): boolean {
+  if (!canApproveAnalyse(user, analyse, opts)) return false
+  if (analyse.userId === user.id && opts.interdireAutoApprobation && !opts.petiteStructure) return false
+  return true
+}
+
+/** La transition relève-t-elle de l'approbateur (TERMINE, ou archivage / retour EN_COURS d'une analyse approuvée) ? */
+export function transitionDApprobateur(de: string, vers: string, approuvee: boolean): boolean {
+  if (de === vers) return false
+  if (vers === 'TERMINE') return true
+  return (vers === 'ARCHIVE' || vers === 'EN_COURS') && estApprouvee(de, approuvee)
+}
+
+/**
+ * Décision complète d'un PATCH {statut} (A7). Les transitions d'approbateur se décident sur `peutApprouver` seul
+ * (`transitionStatutPatch`) ; les autres (retrait d'une soumission, archivage d'une analyse non approuvée, statut
+ * inchangé) exigent en plus le droit d'édition (`canEditAnalyse`), sinon 403 `forbidden` comme avant. Fonction pure.
+ */
+export function decisionStatutPatch(de: string, vers: string, ctx: ContexteTransition & { editable: boolean }): TransitionStatut {
+  if (!transitionDApprobateur(de, vers, ctx.approuvee) && !ctx.editable) return { ok: false, status: 403, code: 'forbidden' }
+  return transitionStatutPatch(de, vers, ctx)
 }
 
 /**
@@ -150,14 +193,13 @@ export function peutOuvrirNouvelleVersion(
 }
 
 /**
- * Affichage du bouton « Marquer comme terminée » (A3, rejeu v2-2 2026-12-16) : même règle que PATCH
- * /api/analyses/:id {statut:'TERMINE'} — droit d'édition sur le rôle effectif (`withAccess` write, sinon 403),
- * analyse non gelée (sinon 403 ANALYSE_GELEE) et transition APPROUVE → TERMINE acceptée par `transitionStatutPatch`
- * (réservée à qui peut approuver, sinon 403 statut_approuvee_reserve). Aucun droit n'est élargi.
+ * Affichage du bouton « Marquer comme terminée » (A3, A7) : même règle que PATCH /api/analyses/:id {statut:'TERMINE'}
+ * — analyse non gelée (sinon 403 ANALYSE_GELEE) et `decisionStatutPatch` (réservée à qui peut approuver, sans exiger
+ * de partage d'édition depuis A7 ; sinon 403 statut_approuvee_reserve).
  */
 export function peutMarquerTerminee(statut: string, ctx: { editable: boolean; peutApprouver: boolean; gelee: boolean }): boolean {
-  if (statut !== 'APPROUVE' || !ctx.editable || ctx.gelee) return false
-  return transitionStatutPatch(statut, 'TERMINE', { peutApprouver: ctx.peutApprouver, approuvee: true }).ok
+  if (statut !== 'APPROUVE' || ctx.gelee) return false
+  return decisionStatutPatch(statut, 'TERMINE', { peutApprouver: ctx.peutApprouver, editable: ctx.editable, approuvee: true }).ok
 }
 
 /**

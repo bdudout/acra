@@ -294,6 +294,8 @@ export const de: Translations = {
     DEMO_FONCTION_DESACTIVEE: 'Diese Funktion ist auf der Demo-Website deaktiviert: Sie würde Daten an einen externen Dienst senden.',
     DEMO_LIMITE_INVITATIONS: 'Grenze der Demo-Website erreicht: höchstens 3 E-Mail-Einladungen pro Organisation.',
     DEMO_LIMITE_SOUS_ORGS: 'Grenze der Demo-Website erreicht: höchstens 5 Unterorganisationen pro Organisation.',
+    SOA_LECTURE_SEULE: "Das Herunterladen der SoA ist für Ihre Rolle nicht freigegeben. Ihr Administrator kann es für Rollen mit Lesezugriff erlauben.",
+    valideur_deja_compte: "Sie haben Stufe 1 bereits freigegeben: Eine andere Person muss Stufe 2 freigeben.",
   },
   // Garde-fous sortants du site de démonstration (lib/demo-garde-fous) : écrans concernés.
   demoGardes: {
@@ -4984,6 +4986,14 @@ export const de: Translations = {
     strategieCadreFigeDesc: "Nach der Freigabe der Strategie sind Handlungsfelder und Ziele nicht mehr änderbar (neue Version erforderlich). Deaktiviert: Änderungen mit Begründung erlaubt und protokolliert.",
     adminValideurRisquesTitle: "Der Administrator kann Risiken des Registers freigeben",
     adminValideurRisquesDesc: "Der Administrator der Organisation zählt neben dem Risikomanager und dem CISO zu den Freigebenden der Risiken (Register und Analysen). Nützlich, wenn die Organisation nur einen CISO und keinen Risikomanager hat. Standardmäßig deaktiviert.",
+    soaLectureSeuleTitle: "Rollen mit Lesezugriff (Leser, Fachbereich) das Herunterladen der SoA erlauben",
+    soaLectureSeuleDesc: "Standardmäßig können der CISO, der Risikomanager, der Administrator, der Analyst und die Kontrollfunktionen (Compliance, DSB, Kontrolleur, Auditor) die Erklärung zur Anwendbarkeit (SoA) herunterladen. Aktivieren Sie diese Option, um sie auch Lesern und Fachbereichen zu öffnen.",
+    plansPrivesSecondeLigneTitle: "Maßnahmenpläne privater Analysen",
+    plansPrivesSecondeLigneDesc: "Wer sieht die Maßnahmenpläne einer Analyse, die weder geteilt noch eingereicht ist? Außerhalb der Analyse kann niemand sie ändern.",
+    plansPrivesSecondeLigneNon: "Privat: nur der Eigentümer und die Personen, mit denen die Analyse geteilt ist, sehen sie (empfohlen)",
+    plansPrivesSecondeLigneOui: "Für die zweite Verteidigungslinie der Organisation schreibgeschützt sichtbar (Kontrolleur, Compliance, DSB)",
+    memeValideurDeuxNiveauxTitle: "Dieselbe Person auf beiden Stufen erlauben — Ein-Personen-Organisationen",
+    memeValideurDeuxNiveauxDesc: "Standardmäßig erfordert die doppelte Freigabe zwei verschiedene Personen: Wer Stufe 1 freigibt, gibt Stufe 2 nicht frei. Aktivieren Sie diese Option nur, wenn in der Organisation nur eine Person freigeben kann.",
     moduleImposeInstance: "Diese Einstellung wird auf Instanzebene vorgegeben: Sie kann für die Organisation nicht geändert werden.",
     featureSaveError: "Speichern nicht möglich: Bitte erneut versuchen.",
     rapportsGrcTitle: "GRC-Berichte",

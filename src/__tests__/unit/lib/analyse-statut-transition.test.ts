@@ -242,9 +242,6 @@ describe('peutMarquerTerminee (A3)', () => {
   it('non approbateur (auteur ANALYSTE) : non', () => {
     expect(peutMarquerTerminee('APPROUVE', { ...ok, peutApprouver: false })).toBe(false)
   })
-  it('approbateur sans droit d\'édition (RM sans partage) : non, comme le serveur (403 forbidden)', () => {
-    expect(peutMarquerTerminee('APPROUVE', { ...ok, editable: false })).toBe(false)
-  })
   it('analyse gelée : non (le serveur répond ANALYSE_GELEE)', () => {
     expect(peutMarquerTerminee('APPROUVE', { ...ok, gelee: true })).toBe(false)
   })
@@ -266,11 +263,74 @@ describe('termineeBloqueeParGel (A5)', () => {
   it('analyse non gelée : pas de note (le bouton est là)', () => {
     expect(termineeBloqueeParGel('APPROUVE', { ...ok, gelee: false })).toBe(false)
   })
-  it('gelée mais sans droit (non approbateur ou sans édition) : pas de note', () => {
+  it('gelée mais sans droit (non approbateur) : pas de note', () => {
     expect(termineeBloqueeParGel('APPROUVE', { ...ok, peutApprouver: false })).toBe(false)
-    expect(termineeBloqueeParGel('APPROUVE', { ...ok, editable: false })).toBe(false)
   })
   it('autres statuts : pas de note', () => {
     for (const s of ['EN_COURS', 'SOUMIS', 'REJETE', 'TERMINE', 'ARCHIVE']) expect(termineeBloqueeParGel(s, ok)).toBe(false)
+  })
+})
+
+// ─── A7 (arbitrage 1.0.6) : l'approbateur peut aussi marquer terminée, annuler ou archiver ─────────────
+import { peutApprouverAnalyse, decisionStatutPatch } from '@/lib/analyse-statut-transition'
+describe('peutApprouverAnalyse (règle unique de la route d\'approbation)', () => {
+  const analyse = { userId: 'auteur', accesUtilisateurs: [] as { userId: string; permission: 'LECTURE' | 'EDITION' | 'APPROBATION' }[] }
+  it('RISK_MANAGER et RSSI sans partage : oui', () => {
+    expect(peutApprouverAnalyse({ id: 'rm', role: 'RISK_MANAGER' }, analyse, {})).toBe(true)
+    expect(peutApprouverAnalyse({ id: 'rssi', role: 'RSSI' }, analyse, {})).toBe(true)
+  })
+  it('RSSI avec un partage restrictif (LECTURE) : non', () => {
+    expect(peutApprouverAnalyse({ id: 'rssi', role: 'RSSI' }, { ...analyse, accesUtilisateurs: [{ userId: 'rssi', permission: 'LECTURE' }] }, {})).toBe(false)
+  })
+  it('LECTEUR, ANALYSTE, AUDITEUR, CONTROLEUR, DPO : non', () => {
+    for (const role of ['LECTEUR', 'ANALYSTE', 'AUDITEUR', 'CONTROLEUR', 'DPO', 'CONFORMITE'] as const) {
+      expect(peutApprouverAnalyse({ id: 'x', role }, { ...analyse, accesUtilisateurs: [{ userId: 'x', permission: 'APPROBATION' }] }, {})).toBe(false)
+    }
+  })
+  it('ADMIN auteur : non si l\'auto-approbation est interdite (défaut), oui sinon ou en petite structure', () => {
+    const adm = { id: 'auteur', role: 'ADMIN' as const }
+    expect(peutApprouverAnalyse(adm, analyse, { interdireAutoApprobation: true })).toBe(false)
+    expect(peutApprouverAnalyse(adm, analyse, { interdireAutoApprobation: false })).toBe(true)
+    expect(peutApprouverAnalyse(adm, analyse, { interdireAutoApprobation: true, petiteStructure: true })).toBe(true)
+  })
+  it('ADMIN non auteur : oui', () => {
+    expect(peutApprouverAnalyse({ id: 'adm', role: 'ADMIN' }, analyse, { interdireAutoApprobation: true })).toBe(true)
+  })
+})
+
+describe('decisionStatutPatch (A7 : droit d\'approbation OU droit d\'édition selon la transition)', () => {
+  const rmSansPartage = { peutApprouver: true, editable: false, approuvee: true }
+  it('approbateur sans droit d\'édition : TERMINE, ARCHIVE et annulation permises sur une analyse approuvée', () => {
+    expect(decisionStatutPatch('APPROUVE', 'TERMINE', rmSansPartage)).toMatchObject({ ok: true, audit: 'ANALYSE_STATUS_CHANGED' })
+    expect(decisionStatutPatch('APPROUVE', 'ARCHIVE', rmSansPartage)).toMatchObject({ ok: true })
+    expect(decisionStatutPatch('TERMINE', 'ARCHIVE', rmSansPartage)).toMatchObject({ ok: true })
+    expect(decisionStatutPatch('APPROUVE', 'EN_COURS', rmSansPartage)).toMatchObject({ ok: true, audit: 'ANALYSE_APPROVAL_REVOKED' })
+  })
+  it('approbateur sans droit d\'édition : rien sur une analyse non approuvée (retrait, archivage) → 403 forbidden', () => {
+    const ctx = { ...rmSansPartage, approuvee: false }
+    expect(decisionStatutPatch('EN_COURS', 'ARCHIVE', ctx)).toMatchObject({ ok: false, status: 403, code: 'forbidden' })
+    expect(decisionStatutPatch('SOUMIS', 'EN_COURS', ctx)).toMatchObject({ ok: false, status: 403, code: 'forbidden' })
+    expect(decisionStatutPatch('EN_COURS', 'EN_COURS', ctx)).toMatchObject({ ok: false, status: 403, code: 'forbidden' })
+  })
+  it('éditeur non approbateur : inchangé (réservé sur une analyse approuvée, ouvert sinon)', () => {
+    const ed = { peutApprouver: false, editable: true, approuvee: true }
+    expect(decisionStatutPatch('APPROUVE', 'TERMINE', ed)).toMatchObject({ ok: false, code: 'statut_approuvee_reserve' })
+    expect(decisionStatutPatch('APPROUVE', 'EN_COURS', ed)).toMatchObject({ ok: false, code: 'annulation_approbation_reservee' })
+    expect(decisionStatutPatch('EN_COURS', 'ARCHIVE', { ...ed, approuvee: false })).toMatchObject({ ok: true })
+  })
+  it('ni éditeur ni approbateur : refus partout', () => {
+    const rien = { peutApprouver: false, editable: false, approuvee: true }
+    for (const [de, vers] of [['APPROUVE', 'TERMINE'], ['APPROUVE', 'ARCHIVE'], ['APPROUVE', 'EN_COURS'], ['EN_COURS', 'ARCHIVE']]) {
+      expect(decisionStatutPatch(de, vers, rien).ok).toBe(false)
+    }
+  })
+  it('EN_COURS → TERMINE reste interdit (400) même pour un approbateur', () => {
+    expect(decisionStatutPatch('EN_COURS', 'TERMINE', { peutApprouver: true, editable: true, approuvee: false })).toMatchObject({ ok: false, status: 400 })
+  })
+})
+
+describe('peutMarquerTerminee (A7) : le droit d\'approbation suffit', () => {
+  it('approbateur sans droit d\'édition (RM sans partage) : oui, comme le serveur', () => {
+    expect(peutMarquerTerminee('APPROUVE', { editable: false, peutApprouver: true, gelee: false })).toBe(true)
   })
 })

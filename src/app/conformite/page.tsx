@@ -14,6 +14,8 @@ import ConformiteHeatmap, { type HeatmapRow, type HeatmapRef } from '@/component
 import ConformiteGauges from '@/components/ConformiteGauges'
 import ConformiteTrendTabs from '@/components/ConformiteTrendTabs'
 import { globalConformiteTrend } from '@/lib/conformite-trend'
+import { getOrgConfig } from '@/lib/org-config.server'
+import { motifRefusSoa } from '@/lib/soa-acces'
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
@@ -140,6 +142,9 @@ export default async function ConformiteGlobalPage() {
       cells: Object.fromEntries(Object.entries(rollup[o.id] ?? {}).map(([ref, c]) => [ref, { taux: c.taux, orgCount: c.orgCount, evalues: c.evalues, total: c.total }])),
     }))
 
+  // Arbitrage 1.0.6 : téléchargement de la SoA par organisation, même règle que l'API (`motifRefusSoa`).
+  const soaRefus = new Map(await Promise.all(rows.map(async r => [r.orgId, motifRefusSoa(role, await getOrgConfig(r.orgId))] as const)))
+
   return (
     <div className="min-h-screen bg-gray-50">
       <Navbar />
@@ -186,6 +191,8 @@ export default async function ConformiteGlobalPage() {
             hrefFor={(orgId, refId) => `/api/organizations/${orgId}/conformite/soa?referentiel=${encodeURIComponent(refId)}`}
             pdfHrefFor={(orgId, refId) => `/api/organizations/${orgId}/conformite/soa?referentiel=${encodeURIComponent(refId)}&format=pdf`}
             pptxHrefFor={(orgId, refId) => `/api/organizations/${orgId}/conformite/soa?referentiel=${encodeURIComponent(refId)}&format=pptx`}
+            soaRefusFor={(orgId) => soaRefus.get(orgId) ? t.apiErrors.SOA_LECTURE_SEULE : null}
+            soaRefusLabel="SoA"
           />
           {rows.length > 0 && (
             <p className="text-xs text-gray-400 mt-3">{t.conformiteGlobal.legend}</p>

@@ -12,7 +12,7 @@ const MENU_DU_CHAMP: Record<string, MenuFonctionnalite> = {
   kriActive: 'pilotage', appetenceActive: 'pilotage', strategieActive: 'pilotage', strategieCadreFige: 'pilotage',
   // Gestion des risques : déroulé des analyses et projets 360.
   qualificationActive: 'analyses', qualificationObligatoire: 'analyses', conseilsAteliersActive: 'analyses',
-  acceptationRisquesActive: 'analyses', gelApresAcceptationActive: 'analyses', interdireAutoApprobation: 'analyses', projets360Active: 'analyses',
+  acceptationRisquesActive: 'analyses', gelApresAcceptationActive: 'analyses', interdireAutoApprobation: 'analyses', projets360Active: 'analyses', plansPrivesSecondeLigneActive: 'analyses',
   // Politique d'instance du contrôle quatre yeux (module `quatreYeux`, sans champ booléen propre).
   quatreYeuxActive: 'analyses',
   // Registres : risques, campagnes RCSA, incidents, IA, registre du sous-traitant (RGPD).
@@ -21,11 +21,11 @@ const MENU_DU_CHAMP: Record<string, MenuFonctionnalite> = {
   controlePermanentActive: 'controleAudit', auditInterneActive: 'controleAudit',
   // Conformité : référentiels, dérogations, maturité, homologations, revues d'habilitations.
   conformiteActive: 'conformite', derogationsActive: 'conformite', profilsOperationnelsActive: 'conformite',
-  homologationsActive: 'conformite', recertificationActive: 'conformite',
+  homologationsActive: 'conformite', recertificationActive: 'conformite', soaLectureSeuleActive: 'conformite',
   // Réglementaire : DORA et rapports.
   reglementaireActive: 'reglementaire', rapportsGrcActive: 'reglementaire',
   // Général : organisation des rôles et accès des assistants.
-  petiteStructure: 'general', secondeLigneActive: 'general', auditeurHorsDefinition: 'general', mcpActive: 'general',
+  petiteStructure: 'general', secondeLigneActive: 'general', auditeurHorsDefinition: 'general', mcpActive: 'general', memeValideurDeuxNiveauxActive: 'general',
 }
 
 /** Menu d'un champ de configuration (`<module>Active`…) ; inconnu ⇒ « Général ». */

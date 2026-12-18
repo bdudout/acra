@@ -147,6 +147,9 @@ export default function AdminInstancePage() {
     { key: 'strategie', label: t.features.strategieTitle },
     { key: 'quatreYeux', label: t.features.quatreYeuxTitle },
     { key: 'adminValideurRisques', label: t.features.adminValideurRisquesTitle },
+    { key: 'soaLectureSeule', label: t.features.soaLectureSeuleTitle },
+    { key: 'plansPrivesSecondeLigne', label: t.features.plansPrivesSecondeLigneTitle },
+    { key: 'memeValideurDeuxNiveaux', label: t.features.memeValideurDeuxNiveauxTitle },
   ]
 
   if (status === 'loading' || !isAdmin) {

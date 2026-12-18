@@ -187,3 +187,64 @@ describe('POST /revisions — nouvelle version d\'une analyse approuvée réserv
     expect((await reviser()).status).toBe(403)
   })
 })
+
+// ─── A7 (arbitrage 1.0.6) : qui a pu approuver peut marquer terminée, annuler ou archiver, sans partage d'édition ──
+import { optionsStructure, getOrgConfig } from '@/lib/org-config.server'
+const SANS_PARTAGE = { ...APPROUVEE, accesUtilisateurs: [] }
+describe('PATCH statut — A7 : approbateur par son rôle, sans partage', () => {
+  beforeEach(() => { vi.mocked(prisma.analyse.findFirst).mockResolvedValue(SANS_PARTAGE as never) })
+  it('RISK_MANAGER et RSSI sans partage : APPROUVE → TERMINE permis (200) et journalisé', async () => {
+    for (const [id, role] of [['rm', 'RISK_MANAGER'], ['rssi', 'RSSI']]) {
+      vi.mocked(prisma.analyse.update).mockClear()
+      as(id, role)
+      const res = await patch({ statut: 'TERMINE' })
+      expect(res.status).toBe(200)
+      expect(vi.mocked(prisma.analyse.update).mock.calls[0][0].data).toMatchObject({ statut: 'TERMINE' })
+    }
+  })
+  it('RISK_MANAGER sans partage : annulation et archivage permis', async () => {
+    as('rm', 'RISK_MANAGER')
+    expect((await patch({ statut: 'EN_COURS' })).status).toBe(200)
+    expect(auditLog).toHaveBeenCalledWith('ANALYSE_APPROVAL_REVOKED', expect.anything())
+    expect((await patch({ statut: 'ARCHIVE' })).status).toBe(200)
+  })
+  it('RISK_MANAGER sans partage : aucun droit d\'édition gagné (nom refusé, archivage d\'une analyse en cours refusé)', async () => {
+    vi.mocked(prisma.analyse.findFirst).mockResolvedValue({ ...SANS_PARTAGE, statut: 'EN_COURS', approuveLe: null, approbateurId: null } as never)
+    as('rm', 'RISK_MANAGER')
+    expect((await patch({ nom: 'X' })).status).toBe(403)
+    expect((await patch({ statut: 'ARCHIVE' })).status).toBe(403)
+    expect(prisma.analyse.update).not.toHaveBeenCalled()
+  })
+  it('statut + autre champ : le droit d\'édition reste exigé pour l\'autre champ', async () => {
+    as('rm', 'RISK_MANAGER')
+    expect((await patch({ statut: 'TERMINE', meteoProjet: 'SOLEIL' })).status).toBe(403)
+    expect(prisma.analyse.update).not.toHaveBeenCalled()
+  })
+  it('LECTEUR, AUDITEUR, CONTROLEUR sans partage : toujours refusé', async () => {
+    for (const role of ['LECTEUR', 'AUDITEUR', 'CONTROLEUR']) {
+      as('x', role)
+      expect((await patch({ statut: 'TERMINE' })).status).toBe(403)
+    }
+    expect(prisma.analyse.update).not.toHaveBeenCalled()
+  })
+  it('RISK_MANAGER auteur de l\'analyse : refusé (il n\'a pas pu l\'approuver)', async () => {
+    as('auteur', 'RISK_MANAGER')
+    expect((await patch({ statut: 'TERMINE' })).status).toBe(403)
+  })
+  it('ADMIN auteur : refusé si l\'auto-approbation est interdite, permis sinon (même règle que /approbation)', async () => {
+    as('auteur', 'ADMIN')
+    vi.mocked(optionsStructure).mockResolvedValueOnce({ petiteStructure: false, interdireAutoApprobation: true } as never)
+    expect((await patch({ statut: 'TERMINE' })).status).toBe(403)
+    vi.mocked(optionsStructure).mockResolvedValueOnce({ petiteStructure: false, interdireAutoApprobation: false } as never)
+    expect((await patch({ statut: 'TERMINE' })).status).toBe(200)
+  })
+  it('analyse gelée : le gel s\'applique toujours (403 ANALYSE_GELEE)', async () => {
+    vi.mocked(prisma.analyse.findFirst).mockResolvedValue({ ...SANS_PARTAGE, risquesResiduelsStatut: 'ACCEPTES' } as never)
+    vi.mocked(getOrgConfig).mockResolvedValue({ gelApresAcceptationActive: true } as never)
+    as('rm', 'RISK_MANAGER')
+    const res = await patch({ statut: 'TERMINE' })
+    expect(res.status).toBe(403)
+    expect((await res.json()).error).toBe('ANALYSE_GELEE')
+    vi.mocked(getOrgConfig).mockResolvedValue({ gelApresAcceptationActive: false } as never)
+  })
+})

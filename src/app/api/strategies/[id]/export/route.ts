@@ -42,6 +42,7 @@ export const GET = withAccess(
       gatherActionItems(orgId, {
         incidentsActive: c.cfg.incidentsActive, controlePermanentActive: c.cfg.controlePermanentActive,
         auditInterneActive: c.cfg.auditInterneActive, registreRisquesActive: c.cfg.registreRisquesActive, conformiteActive: c.cfg.conformiteActive,
+        plansPrivesSecondeLigneActive: c.cfg.plansPrivesSecondeLigneActive,
       }, { userId: user.id, role, scope }),
       prisma.strategieEvolution.findMany({
         where: { strategieId: id, organizationId: orgId }, orderBy: { createdAt: 'desc' }, take: HISTORIQUE_EXPORT_MAX,

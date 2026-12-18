@@ -186,10 +186,12 @@ export function effetRevue(decision: DecisionDemande, autreRevueEnAttente = fals
  */
 export function effetValidation4Yeux(p: {
   statut: string; auteurId: string | null; valideurId: string; valideursPrecedents: readonly string[]; quatreYeuxRequis: boolean; maintenant: Date
+  /** Arbitrage 1.0.6 : même personne aux deux niveaux (option `memeValideurDeuxNiveauxActive`). */
+  memeValideurAutorise?: boolean
 }): { patch: Required<Pick<PatchQualite, 'statutQualite' | 'qualiteValideurIds' | 'qualiteValideLe'>>; ouvrirEtape2: boolean } | { erreur: ErreurValidation } {
   const statut: StatutQualite = estStatutQualite(p.statut) ? p.statut : 'BROUILLON'
   const precedents = statut === 'BROUILLON' ? [] : [...p.valideursPrecedents]
-  const r = appliquerValidation({ statut, auteurId: p.auteurId, valideurId: p.valideurId, valideursPrecedents: precedents, quatreYeuxRequis: p.quatreYeuxRequis })
+  const r = appliquerValidation({ statut, auteurId: p.auteurId, valideurId: p.valideurId, valideursPrecedents: precedents, quatreYeuxRequis: p.quatreYeuxRequis, memeValideurAutorise: p.memeValideurAutorise })
   if ('erreur' in r) return r
   return {
     patch: { statutQualite: r.statut, qualiteValideurIds: [...precedents, p.valideurId], qualiteValideLe: p.maintenant },
@@ -233,13 +235,13 @@ export type PatchRisqueAnalyse = { id: string; statutAttendu: string; patch: Req
  */
 export function effetValidationAnalyse(p: {
   risques: readonly { id: string; statut: string; valideurs: readonly string[]; quatreYeuxRequis: boolean }[]
-  auteurId: string | null; valideurId: string; maintenant: Date
+  auteurId: string | null; valideurId: string; maintenant: Date; memeValideurAutorise?: boolean
 }): { patches: PatchRisqueAnalyse[]; ouvrirEtape2: boolean } | { erreur: ErreurValidation } {
   const patches: PatchRisqueAnalyse[] = []
   let ouvrirEtape2 = false
   for (const r of p.risques) {
     if (r.statut === 'VALIDE_4_YEUX') continue
-    const e = effetValidation4Yeux({ statut: r.statut, auteurId: p.auteurId, valideurId: p.valideurId, valideursPrecedents: r.valideurs, quatreYeuxRequis: r.quatreYeuxRequis, maintenant: p.maintenant })
+    const e = effetValidation4Yeux({ statut: r.statut, auteurId: p.auteurId, valideurId: p.valideurId, valideursPrecedents: r.valideurs, quatreYeuxRequis: r.quatreYeuxRequis, maintenant: p.maintenant, memeValideurAutorise: p.memeValideurAutorise })
     if ('erreur' in e) {
       if (e.erreur === 'deja_valide') continue
       return { erreur: e.erreur }
@@ -360,6 +362,10 @@ export const CODES_ERREUR_EXECUTION = [
   'ANALYSE_NON_SOUMISE', 'RISQUES_NON_COTES', 'ANALYSE_GELEE', 'type_inconnu', 'execution_impossible', 'risque_analyse_valide_au_global',
   'cible_modifiee',
 ] as const
+/** Statut HTTP d'un échec d'exécution : N1 = N2 refusé (403, arbitrage 1.0.6) ; sinon conflit d'état (409). */
+export function statutErreurExecution(code: string): 403 | 409 {
+  return code === 'valideur_deja_compte' ? 403 : 409
+}
 export function codeErreurPublic(code: string | undefined): string {
   return code && (CODES_ERREUR_EXECUTION as readonly string[]).includes(code) ? code : 'erreur_interne'
 }

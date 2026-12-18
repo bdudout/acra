@@ -167,3 +167,38 @@ describe('lot S2 — garde de lecture des stratégies (peutVoirStrategie)', () =
     expect(m.axeFindMany.mock.calls[0][0].take).toBe(200)
   })
 })
+
+// ─── Arbitrage 1.0.6 (LOT 3) : plans des analyses privées et 2ᵉ ligne de défense ───
+describe('gatherActionItems — plans des analyses privées (option plansPrivesSecondeLigneActive)', () => {
+  const ctl = { userId: 'ctl', role: 'CONTROLEUR' as const, scope: { visibleOrgIds: ['org'], isSuperAdmin: false } }
+  beforeEach(() => {
+    // 1er appel : analyses lisibles (publiées) ; 2e appel : analyses dont les plans sont listés.
+    m.analyseFindMany.mockImplementation(async (q: { where: Record<string, unknown> }) => {
+      if (q.where.id) return []
+      return q.where.OR ? [{ id: 'publiee' }] : [{ id: 'publiee' }, { id: 'privee' }]
+    })
+    m.mesureFindMany.mockImplementation(async (q: { where: { analyseId: { in: string[] } } }) =>
+      q.where.analyseId.in.map(id => ({ id: `m-${id}`, nom: `Mesure ${id}`, description: 'd', statut: 'A_FAIRE', priorite: 'P1', responsable: 'X', entite: null, entiteId: null, echeance: null, analyseId: id })))
+  })
+  it('défaut (option éteinte) : la 2ᵉ ligne ne voit que les plans des analyses qu’elle lit', async () => {
+    const items = await gatherActionItems('org', modules, ctl)
+    expect(items.map(i => i.sourceId)).toEqual(['m-publiee'])
+    expect(m.analyseFindMany.mock.calls.every(([q]) => q.where.OR || q.where.id)).toBe(true)
+  })
+  it('option activée : CONTROLEUR voit aussi les plans de l’analyse privée, sans lien vers l’analyse (lecture seule)', async () => {
+    const items = await gatherActionItems('org', { ...modules, plansPrivesSecondeLigneActive: true }, ctl)
+    expect(items.map(i => i.sourceId).sort()).toEqual(['m-privee', 'm-publiee'])
+    const privee = items.find(i => i.sourceId === 'm-privee')!
+    expect(privee.lien ?? null).toBeNull()
+    expect(items.find(i => i.sourceId === 'm-publiee')!.lien).toContain('/analyses/publiee')
+    // Isolation multi-organisation : la recherche élargie reste bornée à l’organisation demandée.
+    const elargie = m.analyseFindMany.mock.calls.map(([q]) => q.where).find(w => !w.OR && !w.id)
+    expect(elargie).toMatchObject({ organizationId: 'org', deletedAt: null })
+  })
+  it('option activée : ANALYSTE, LECTEUR, AUDITEUR inchangés', async () => {
+    for (const role of ['ANALYSTE', 'LECTEUR', 'AUDITEUR'] as const) {
+      const items = await gatherActionItems('org', { ...modules, plansPrivesSecondeLigneActive: true }, { ...ctl, role })
+      expect(items.map(i => i.sourceId)).not.toContain('m-privee')
+    }
+  })
+})

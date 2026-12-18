@@ -8,7 +8,7 @@ import { analyseAccessWhere, countOrgMembers, getEffectiveRoleForOrg } from '@/l
 import { getOrgConfig, optionsStructure } from '@/lib/org-config.server'
 import { getEffectiveScaleConfig } from '@/lib/configuration-server'
 import {
-  canAcceptResidualRisks, canApproveAnalyse, canAutoValidateAnalyse, canCreateAnalyse, canEditAnalyse, canManageAccess,
+  canAcceptResidualRisks, canAutoValidateAnalyse, canCreateAnalyse, canEditAnalyse, canManageAccess,
   canSubmitAnalyse, canViewAnalyse, resolveAnalyseRole, type UserRole,
 } from '@/lib/permissions'
 import { syntheseProjet } from '@/lib/projet-synthese'
@@ -22,6 +22,7 @@ import { getEbiosData } from '@/lib/ebios-data-i18n'
 import type { Locale } from '@/lib/i18n'
 import { burndownPlans } from '@/lib/projet-burndown'
 import { sanitizeApprobations } from '@/lib/projet360'
+import { peutApprouverAnalyse } from '@/lib/analyse-statut-transition'
 import { analysesCyberDuProjet } from '@/lib/projet360-sources.server'
 import { normalizePatterns, PATTERNS_MAX_MAX } from '@/lib/patterns-archi'
 import { resumeRisquesResiduels } from '@/lib/acceptation-residuels'
@@ -97,7 +98,7 @@ export async function chargerVueProjet(id: string, userId: string, instanceRole:
       canManage: canManageAccess(sessionUser, ownership),
       canSubmit: canSubmitAnalyse(userWorkflow, ownership, structure),
       canEdit,
-      canApprove: canApproveAnalyse(userWorkflow, ownership, structure),
+      canApprove: peutApprouverAnalyse(userWorkflow, ownership, structure),
       canAutoValidate: canAutoValidateAnalyse(userWorkflow, ownership, await countOrgMembers(analyse.organizationId), structure),
       commentaireApprobation: analyse.commentaireApprobation ?? null,
       approuveLe: analyse.approuveLe ? analyse.approuveLe.toISOString() : null,

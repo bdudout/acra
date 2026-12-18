@@ -221,3 +221,26 @@ describe('POST approbation ANNULER (KO-4)', () => {
     expect((await annuler('ADMIN', { statut: 'TERMINE' })).status).toBe(200)
   })
 })
+
+// ─── A7 (arbitrage 1.0.6) : règle unique `peutApprouverAnalyse` (auto-approbation comprise) ───
+describe('POST approbation — A7 : même règle d\'approbation que le PATCH {statut}', () => {
+  const auteurAdmin = () => {
+    vi.mocked(getServerSession).mockResolvedValue({ user: { id: 'auteur', role: 'ADMIN' } } as never)
+    vi.mocked(getEffectiveRoleForOrg).mockResolvedValue('ADMIN')
+  }
+  it('ADMIN auteur, auto-approbation interdite : APPROUVER et ANNULER refusés (403)', async () => {
+    auteurAdmin()
+    vi.mocked(optionsStructure).mockResolvedValue({ petiteStructure: false, interdireAutoApprobation: true } as never)
+    expect((await POST(req({ action: 'APPROUVER' }), params)).status).toBe(403)
+    vi.mocked(prisma.analyse.findFirst).mockResolvedValue({ id: 'a1', nom: 'A', statut: 'APPROUVE', approuveLe: new Date(), userId: 'auteur', organizationId: 'orgX', deletedAt: null, accesUtilisateurs: [] } as never)
+    expect((await POST(req({ action: 'ANNULER' }), params)).status).toBe(403)
+    expect(prisma.analyse.update).not.toHaveBeenCalled()
+    vi.mocked(optionsStructure).mockResolvedValue({ petiteStructure: false } as never)
+  })
+  it('ADMIN auteur, auto-approbation permise : APPROUVER accepté, journalisé selfApproval', async () => {
+    auteurAdmin()
+    vi.mocked(optionsStructure).mockResolvedValueOnce({ petiteStructure: false, interdireAutoApprobation: false } as never)
+    vi.mocked(getOrgConfig).mockResolvedValue({} as never)
+    expect((await POST(req({ action: 'APPROUVER' }), params)).status).toBe(200)
+  })
+})

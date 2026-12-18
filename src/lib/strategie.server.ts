@@ -99,6 +99,7 @@ export async function sourceExisteDansOrg(
   orgId: string, cfg: OrgConfigResolved, access: { userId: string; role: UserRole; scope: OrgScopeContext },
   sourceType: string, sourceId: string,
 ): Promise<boolean> {
+  // Rattachement (écriture) : sans l'option de lecture des plans privés par la 2ᵉ ligne (arbitrage 1.0.6, lecture seule).
   const items = await gatherActionItems(orgId, {
     incidentsActive: cfg.incidentsActive, controlePermanentActive: cfg.controlePermanentActive,
     auditInterneActive: cfg.auditInterneActive, registreRisquesActive: cfg.registreRisquesActive, conformiteActive: cfg.conformiteActive,

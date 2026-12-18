@@ -50,6 +50,7 @@ export const GET = withAccess({ org: 'none' }, async (req: NextRequest, { user }
       registreRisquesActive: c.registreRisquesActive,
       conformiteActive: c.conformiteActive,
       strategieActive: !!c.strategieActive,
+      plansPrivesSecondeLigneActive: c.plansPrivesSecondeLigneActive,
     }, { userId: user.id, role: scope.role, scope: scope.scope, correspondance: c.optionsGolden?.mesActions?.correspondance })
     return moi ? filtrerMesActions(tous, moi, c.optionsGolden?.mesActions?.correspondance) : tous
   }))).flat()

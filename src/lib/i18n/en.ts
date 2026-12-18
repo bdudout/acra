@@ -294,6 +294,8 @@ export const en: Translations = {
     DEMO_FONCTION_DESACTIVEE: 'This feature is disabled on the demo site: it would send data to an external service.',
     DEMO_LIMITE_INVITATIONS: 'Demo site limit reached: at most 3 email invitations per organisation.',
     DEMO_LIMITE_SOUS_ORGS: 'Demo site limit reached: at most 5 sub-organisations per organisation.',
+    SOA_LECTURE_SEULE: "Downloading the SoA is not open to your role. Your administrator can allow it for read-only roles.",
+    valideur_deja_compte: "You have already validated level 1: another person must validate level 2.",
   },
   // Garde-fous sortants du site de démonstration (lib/demo-garde-fous) : écrans concernés.
   demoGardes: {
@@ -4985,6 +4987,14 @@ export const en: Translations = {
     strategieCadreFigeDesc: "Once the strategy is approved, its pillars and objectives can no longer be changed (a new version is required). Off: changes allowed with a justification, recorded in the history.",
     adminValideurRisquesTitle: "The administrator can validate risks in the register",
     adminValideurRisquesDesc: "The organisation's administrator counts among the risk validators (register and analyses), in addition to the risk manager and the CISO. Useful when the organisation has a single CISO and no risk manager. Off by default.",
+    soaLectureSeuleTitle: "Allow read-only roles (Reader, Business) to download the SoA",
+    soaLectureSeuleDesc: "By default, the Statement of Applicability (SoA) can be downloaded by the CISO, the risk manager, the administrator, the analyst and the control functions (compliance, DPO, controller, auditor). Turn this option on to also open it to readers and business users.",
+    plansPrivesSecondeLigneTitle: "Action plans of private analyses",
+    plansPrivesSecondeLigneDesc: "Who sees the action plans of an analysis that is neither shared nor submitted? Nobody can change them outside the analysis.",
+    plansPrivesSecondeLigneNon: "Private: only the owner and the people the analysis is shared with see them (recommended)",
+    plansPrivesSecondeLigneOui: "Visible read-only to the organisation's second line of defence (controller, compliance, DPO)",
+    memeValideurDeuxNiveauxTitle: "Allow the same person at both levels — one-person organisations",
+    memeValideurDeuxNiveauxDesc: "By default, double validation requires two different people: whoever validates level 1 cannot validate level 2. Only turn this option on if a single person can validate in the organisation.",
     moduleImposeInstance: "This setting is enforced at instance level: it cannot be changed for the organisation.",
     featureSaveError: "Could not save: please try again.",
     rapportsGrcTitle: "GRC reports",

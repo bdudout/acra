@@ -28,6 +28,7 @@ import {
 } from './action-items'
 import { estMonAction, prefiltresPorteur, type CorrespondanceMesActions } from './mes-actions'
 import { uid } from './uid'
+import { analysePlansWhereClause, voitPlansAnalysesPrivees } from './plans-visibilite'
 import { analyseWhereClause, isAdminRole, peutLireConformite, peutVoirStrategie, type OrgScopeContext, type UserRole } from './permissions'
 import { accesResultats } from './acces-resultats.server'
 
@@ -39,6 +40,11 @@ interface ModulesLike {
   conformiteActive: boolean
   /** Module Stratégie (lot S2) : charge les axes rattachés ; absent = non chargé (ex. contrôle d'existence d'une source). */
   strategieActive?: boolean
+  /**
+   * Arbitrage 1.0.6 : plans des analyses privées visibles en lecture seule par la 2ᵉ ligne (orgConfig
+   * `plansPrivesSecondeLigneActive`, lib/plans-visibilite) ; absent = privés (défaut).
+   */
+  plansPrivesSecondeLigneActive?: boolean
 }
 
 /**
@@ -63,7 +69,17 @@ export async function gatherActionItems(
     where: { ...analyseWhereClause(access.userId, access.role, access.scope), ...orgFilter },
     select: { id: true },
   })
-  const analyseIds = accessibleAnalyses.map(a => a.id)
+  const analyseIdsLisibles = accessibleAnalyses.map(a => a.id)
+  // Arbitrage 1.0.6 : avec l'option de l'organisation, la 2ᵉ ligne liste aussi les plans des analyses privées de
+  // l'organisation (lib/plans-visibilite), sans lien vers ces analyses : lecture seule, aucune écriture ouverte.
+  const lisibles = new Set(analyseIdsLisibles)
+  const analyseIds = voitPlansAnalysesPrivees(access.role, mod)
+    ? (await prisma.analyse.findMany({
+        where: { ...analysePlansWhereClause(access.userId, access.role, access.scope, mod), ...orgFilter },
+        select: { id: true },
+      })).map(a => a.id)
+    : analyseIdsLisibles
+  const lienAnalyse = (analyseId: string | null | undefined, lien: string) => (analyseId && lisibles.has(analyseId) ? lien : null)
   // Résultats d'audit et de contrôle : même visibilité que les écrans /audit et /controles (lib/acces-resultats) — la
   // 1re ligne et la lecture seule ne voient que les constats de leurs missions ou dont l'action leur revient, et les
   // anomalies des contrôles dont elles sont responsables. Les rôles à lecture globale du dispositif voient tout.
@@ -174,7 +190,7 @@ export async function gatherActionItems(
 
   for (const m of mesureRows) {
     // Lien ancré : ouvre l'atelier 5 et défile jusqu'à la mesure concernée.
-    items.push(normalizeMesure(m, { lien: `/analyses/${m.analyseId}/atelier/5?tab=mesures#mesure-${m.id}` }))
+    items.push(normalizeMesure(m, { lien: lienAnalyse(m.analyseId, `/analyses/${m.analyseId}/atelier/5?tab=mesures#mesure-${m.id}`) }))
   }
   // Mesures d'écosystème (A3) : rattachées à un prestataire, lien vers l'atelier 3.
   for (const a of ecoAnalyses) {
@@ -186,7 +202,7 @@ export async function gatherActionItems(
         const id = String(m?.id ?? uid())
         items.push(normalizeEcosystemeMesure(
           { id, nom, description: m?.description, type: m?.type, priorite: m?.priorite, statut: m?.statut, partiePrenante: m?.partiePrenante },
-          { lien: `/analyses/${a.id}/atelier/3?tab=mesures#mesure-${id}` },
+          { lien: lienAnalyse(a.id, `/analyses/${a.id}/atelier/3?tab=mesures#mesure-${id}`) },
         ))
       }
     }
@@ -207,7 +223,7 @@ export async function gatherActionItems(
         entite: p.entite, entiteId: p.entiteId, echeance: p.echeance, statut: p.statut, priorite: p.priorite,
         risqueId: lien.targetId,
       },
-      { lien: lien.ref ? `/analyses/${encodeURIComponent(lien.ref)}/atelier/1` : null },
+      { lien: lien.ref ? lienAnalyse(lien.ref, `/analyses/${encodeURIComponent(lien.ref)}/atelier/1`) : null },
     ))
   }
   const [conformiteTraitements, conformitePlanActions] = conformiteData
@@ -266,7 +282,7 @@ export async function gatherActionItems(
   const porteurSeul = new Set<string>()
 
   // Recette 2026-12-16 (balayage actions, KO-1) : plans liés à un incident, un audit, un contrôle ou une analyse.
-  const lies = await plansLiesAuxObjets(orgId, mod, access, analyseIds, acces, plansVus)
+  const lies = await plansLiesAuxObjets(orgId, mod, access, analyseIdsLisibles, acces, plansVus, analyseIds.filter(id => !lisibles.has(id)))
   items.push(...lies.complets)
   for (const it of lies.porteurSeul) { items.push(it); porteurSeul.add(it.id) }
 
@@ -322,6 +338,8 @@ async function plansLiesAuxObjets(
   analyseIdsLisibles: string[],
   acces: { tout: boolean; concerne: (r: string | null | undefined) => boolean },
   plansVus: Set<string>,
+  /** Arbitrage 1.0.6 : analyses privées dont la 2ᵉ ligne lit les plans (option) — plan complet, sans lien vers l'analyse. */
+  analyseIdsPlansSansLien: string[] = [],
 ): Promise<{ complets: ActionItem[]; porteurSeul: ActionItem[] }> {
   const rows = (await prisma.planAction.findMany({
     where: { organizationId: orgId, liens: { some: { type: { in: LIENS_OBJET } } } },
@@ -345,7 +363,7 @@ async function plansLiesAuxObjets(
   ])
 
   // Lien profond de chaque objet lisible (clé `${type}:${id}`).
-  const lisibles = new Map<string, string>()
+  const lisibles = new Map<string, string | null>()
   for (const i of incidents) lisibles.set(`INCIDENT:${i.id}`, `/incidents?incident=${encodeURIComponent(i.id)}`)
   for (const mi of missions) {
     if (acces.tout || acces.concerne(mi.responsable)) lisibles.set(`AUDIT:${mi.id}`, `/audit?mission=${encodeURIComponent(mi.id)}`)
@@ -359,11 +377,12 @@ async function plansLiesAuxObjets(
     if (acces.tout || acces.concerne(c.responsable)) lisibles.set(`CONTROLE:${c.id}`, `/controles?controle=${encodeURIComponent(c.id)}`)
   }
   for (const id of analyseIdsLisibles) lisibles.set(`ANALYSE:${id}`, `/analyses/${encodeURIComponent(id)}`)
+  for (const id of analyseIdsPlansSansLien) if (!lisibles.has(`ANALYSE:${id}`)) lisibles.set(`ANALYSE:${id}`, null)
 
   const complets: ActionItem[] = []
   const restants: typeof rows = []
   for (const p of rows) {
-    const lien = p.liens.find(l => lisibles.has(`${l.type}:${l.targetId}`))
+    const lien = p.liens.find(l => lisibles.get(`${l.type}:${l.targetId}`)) ?? p.liens.find(l => lisibles.has(`${l.type}:${l.targetId}`))
     if (!lien) { restants.push(p); continue }
     plansVus.add(p.id)
     complets.push(normalizeLinkedPlanAction(p, ORIGINE_PAR_LIEN[lien.type as LienObjet], { lien: lisibles.get(`${lien.type}:${lien.targetId}`) }))

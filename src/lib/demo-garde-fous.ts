@@ -12,8 +12,14 @@
 export const DEMO_FONCTIONS_BLOQUEES = ['WEBHOOKS', 'CONNECTEUR_ENTITES', 'CLES_API'] as const
 export type DemoFonction = (typeof DEMO_FONCTIONS_BLOQUEES)[number]
 
-/** Invitations par e-mail au plus, par organisation de démo (arbre de la racine compris). */
+/**
+ * Invitations par e-mail au plus, par organisation de démo (arbre de la racine compris). Arbitrage 1.0.6 : un
+ * rattachement DIRECT d'un compte existant (e-mail d'information) compte dans le même plafond.
+ */
 export const DEMO_MAX_INVITATIONS_PAR_ORG = 3
+/** Marqueur `details.via` du journal ORG_MEMBER_ADDED d'un rattachement DIRECT (compté dans le plafond d'invitations). */
+export const VIA_RATTACHEMENT_DIRECT = 'direct' as const
+
 /** Sous-organisations au plus, par organisation de démo (racine exclue). */
 export const DEMO_MAX_SOUS_ORGS = 5
 

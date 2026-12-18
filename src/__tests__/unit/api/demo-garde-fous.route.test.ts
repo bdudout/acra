@@ -10,7 +10,7 @@ const m = vi.hoisted(() => ({
   webhookCreate: vi.fn(), webhookFindFirst: vi.fn(), webhookUpdate: vi.fn(), deliveryFindMany: vi.fn(),
   apiKeyCreate: vi.fn(),
   orgFindUnique: vi.fn(), orgFindMany: vi.fn(), orgCount: vi.fn(), orgCreate: vi.fn(), orgUpdate: vi.fn(),
-  cfgFindUnique: vi.fn(), invCount: vi.fn(),
+  cfgFindUnique: vi.fn(), invCount: vi.fn(), auditCount: vi.fn(),
   invite: vi.fn(), mode: vi.fn(), lire: vi.fn(),
 }))
 
@@ -32,6 +32,7 @@ vi.mock('@/lib/prisma', () => ({ prisma: {
   organization: { findUnique: m.orgFindUnique, findMany: m.orgFindMany, count: m.orgCount, create: m.orgCreate, update: m.orgUpdate },
   organizationConfig: { findUnique: m.cfgFindUnique },
   orgInvitation: { count: m.invCount },
+  auditLog: { count: m.auditCount },
   orgMembership: { findUnique: vi.fn(), upsert: vi.fn() },
   user: { findUnique: vi.fn() },
 } }))
@@ -68,6 +69,7 @@ beforeEach(() => {
   m.orgUpdate.mockResolvedValue({ id: 'n1', nom: 'Nouvelle', parentId: 'r1', actif: true })
   m.cfgFindUnique.mockResolvedValue(null)
   m.invCount.mockResolvedValue(0)
+  m.auditCount.mockResolvedValue(0)
   m.mode.mockResolvedValue({ mode: 'INVITATION', notify: true })
   m.invite.mockResolvedValue({ emailed: true })
   m.lire.mockResolvedValue(['DSI'])
@@ -179,6 +181,57 @@ describe('invitations (3 par organisation de démo)', () => {
   it('hors démo : aucun comptage, invitation inchangée', async () => {
     m.invCount.mockResolvedValue(99)
     expect((await postMembre(json('/api/organizations/r1/entites/f1/membres', INV), ctx({ orgId: 'r1', entiteId: 'f1' }))).status).toBe(202)
+    expect(m.invCount).not.toHaveBeenCalled()
+  })
+})
+
+// ─── Arbitrage 1.0.6 (LOT 5) : le rattachement DIRECT d'un compte existant compte dans le même plafond ───
+import { prisma as prismaMock } from '@/lib/prisma'
+describe('rattachement DIRECT (e-mail d’information) : même plafond de 3 par organisation de démo', () => {
+  const MEMBRE = { email: 'c@x.test', role: 'ANALYSTE', scope: 'NODE' }
+  const poster = () => postMembre(json('/api/organizations/r1/entites/f1/membres', MEMBRE), ctx({ orgId: 'r1', entiteId: 'f1' }))
+  beforeEach(() => {
+    m.mode.mockResolvedValue({ mode: 'DIRECT', notify: true })
+    m.orgFindMany.mockResolvedValue([{ id: 'r1' }, { id: 'f1' }])
+    vi.mocked(prismaMock.user.findUnique).mockResolvedValue({ id: 'u9' } as never)
+    vi.mocked(prismaMock.orgMembership.findUnique).mockResolvedValue(null as never)
+    vi.mocked(prismaMock.orgMembership.upsert).mockResolvedValue({ id: 'm9' } as never)
+  })
+  it('démo : 2 invitations + 1 rattachement direct = plafond → 403 DEMO_LIMITE_INVITATIONS, rien n’est écrit', async () => {
+    m.demo.mockResolvedValue(true)
+    m.invCount.mockResolvedValue(2)
+    m.auditCount.mockResolvedValue(1)
+    const r = await poster()
+    expect(r.status).toBe(403)
+    expect((await r.json()).error).toBe('DEMO_LIMITE_INVITATIONS')
+    expect(prismaMock.orgMembership.upsert).not.toHaveBeenCalled()
+    // Rattachements directs comptés sur tout l'arbre de la racine de démo.
+    expect(m.auditCount.mock.calls[0][0].where).toMatchObject({ action: 'ORG_MEMBER_ADDED', targetId: { in: ['r1', 'f1'] } })
+  })
+  it('démo : sous le plafond, rattachement fait et journalisé comme direct (compté ensuite)', async () => {
+    m.demo.mockResolvedValue(true)
+    m.invCount.mockResolvedValue(1)
+    m.auditCount.mockResolvedValue(1)
+    expect((await poster()).status).toBe(201)
+    expect(m.audit).toHaveBeenCalledWith('ORG_MEMBER_ADDED', expect.objectContaining({ targetId: 'f1', details: expect.objectContaining({ via: 'direct' }) }))
+  })
+  it('démo : mise à jour d’un membre déjà rattaché (aucun e-mail) : pas de plafond', async () => {
+    m.demo.mockResolvedValue(true)
+    m.invCount.mockResolvedValue(3)
+    vi.mocked(prismaMock.orgMembership.findUnique).mockResolvedValue({ id: 'm1' } as never)
+    expect((await poster()).status).toBe(201)
+  })
+  it('démo, mode INVITATION : les rattachements directs passés comptent aussi', async () => {
+    m.demo.mockResolvedValue(true)
+    m.mode.mockResolvedValue({ mode: 'INVITATION', notify: true })
+    m.invCount.mockResolvedValue(1)
+    m.auditCount.mockResolvedValue(2)
+    expect((await postMembre(json('/api/organizations/r1/entites/f1/membres', MEMBRE), ctx({ orgId: 'r1', entiteId: 'f1' }))).status).toBe(403)
+    expect(m.invite).not.toHaveBeenCalled()
+  })
+  it('hors démo : rattachement direct inchangé, aucun comptage', async () => {
+    expect((await poster()).status).toBe(201)
+    expect(m.auditCount).not.toHaveBeenCalled()
     expect(m.invCount).not.toHaveBeenCalled()
   })
 })

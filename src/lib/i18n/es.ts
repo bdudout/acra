@@ -294,6 +294,8 @@ export const es: Translations = {
     DEMO_FONCTION_DESACTIVEE: 'Función desactivada en el sitio de demostración: enviaría datos a un servicio externo.',
     DEMO_LIMITE_INVITATIONS: 'Límite del sitio de demostración alcanzado: como máximo 3 invitaciones por correo electrónico por organización.',
     DEMO_LIMITE_SOUS_ORGS: 'Límite del sitio de demostración alcanzado: como máximo 5 suborganizaciones por organización.',
+    SOA_LECTURE_SEULE: "La descarga de la SoA no está abierta a su rol. Su administrador puede permitirla para los roles de solo lectura.",
+    valideur_deja_compte: "Ya ha validado el nivel 1: otra persona debe validar el nivel 2.",
   },
   // Garde-fous sortants du site de démonstration (lib/demo-garde-fous) : écrans concernés.
   demoGardes: {
@@ -4985,6 +4987,14 @@ export const es: Translations = {
     strategieCadreFigeDesc: "Una vez validada la estrategia, sus ejes y objetivos ya no se pueden modificar (se requiere una nueva versión). Desactivado: cambios permitidos con justificación, registrados en el historial.",
     adminValideurRisquesTitle: "El administrador puede validar los riesgos del registro",
     adminValideurRisquesDesc: "El administrador de la organización figura entre los validadores de los riesgos (registro y análisis), además del gestor de riesgos y del RSSI. Útil cuando la organización solo tiene un RSSI y ningún gestor de riesgos. Desactivado por defecto.",
+    soaLectureSeuleTitle: "Permitir que los roles de solo lectura (Lector, Negocio) descarguen la SoA",
+    soaLectureSeuleDesc: "Por defecto, la declaración de aplicabilidad (SoA) la pueden descargar el RSSI, el gestor de riesgos, el administrador, el analista y las funciones de control (cumplimiento, DPD, controlador, auditor). Active esta opción para abrirla también a los lectores y al negocio.",
+    plansPrivesSecondeLigneTitle: "Planes de acción de los análisis privados",
+    plansPrivesSecondeLigneDesc: "¿Quién ve los planes de acción de un análisis que no está compartido ni enviado? Nadie puede modificarlos fuera del análisis.",
+    plansPrivesSecondeLigneNon: "Privados: solo los ven el propietario y las personas con las que se comparte el análisis (recomendado)",
+    plansPrivesSecondeLigneOui: "Visibles en solo lectura para la segunda línea de defensa de la organización (controlador, cumplimiento, DPD)",
+    memeValideurDeuxNiveauxTitle: "Permitir la misma persona en los dos niveles — organizaciones de una sola persona",
+    memeValideurDeuxNiveauxDesc: "Por defecto, la doble validación exige dos personas distintas: quien valida el nivel 1 no valida el nivel 2. Active esta opción solo si una única persona puede validar en la organización.",
     moduleImposeInstance: "Este ajuste se impone a nivel de instancia: no puede modificarse para la organización.",
     featureSaveError: "No se ha podido guardar: inténtelo de nuevo.",
     rapportsGrcTitle: "Informes GRC",

@@ -22,7 +22,7 @@ import { quatreYeuxCouvre, actionQuatreYeuxDeCible } from '@/lib/quatre-yeux-con
 import { motifBlocageAcceptation, resumeRisquesResiduels } from '@/lib/acceptation-residuels'
 import { NIVEAUX_CRITICITE } from '@/lib/registre-tic'
 import {
-  analyseValidableQualite, cibleRegistreModifiee, codeErreurPublic, controlerCibleValidation, controlerDecision, effetRevue, effetValidationAnalyse, effetValidationEtape, estCibleQualite, instantaneRegistre, repartitionContesteeAnalyse, lirePayload4Yeux, MAX_MOTIF, objetQualitePour, patchQualiteSurEdition, validerPayloadRevue,
+  analyseValidableQualite, cibleRegistreModifiee, codeErreurPublic, statutErreurExecution, controlerCibleValidation, controlerDecision, effetRevue, effetValidationAnalyse, effetValidationEtape, estCibleQualite, instantaneRegistre, repartitionContesteeAnalyse, lirePayload4Yeux, MAX_MOTIF, objetQualitePour, patchQualiteSurEdition, validerPayloadRevue,
   type CibleQualite, type DecisionDemande, type InstantaneRegistre, type PatchQualite, type TypeDemande,
 } from '@/lib/double-validation'
 
@@ -178,7 +178,7 @@ export async function chargerCibleQualite(cibleType: CibleQualite, id: string, o
 }
 
 // ─── Périmètre RÉEL du quatre yeux par objet (recette 2026-12-16 B-K6, B-K8) ───
-type CfgQuatreYeux = { quatreYeuxNiveau: string; quatreYeuxActions: readonly string[] }
+type CfgQuatreYeux = { quatreYeuxNiveau: string; quatreYeuxActions: readonly string[]; memeValideurDeuxNiveauxActive?: boolean }
 export type EtatCibleQualite = { quatreYeuxRequis: boolean; dejaComptes: string[] }
 
 /**
@@ -221,7 +221,11 @@ export async function etatsCiblesQualite(cibleType: CibleQualite, ids: readonly 
       for (const x of await prisma.risque.findMany({ where: { analyseId: { in: [...ids] }, analyse: { organizationId } }, select: { ...SELECT_QUALITE, analyseId: true, gravite: true, vraisemblance: true, reporteRegulateur: true } })) ajouter(x.analyseId, etat(x.statutQualite, x.qualiteValideurIds, objetQualitePour('RISQUE', x)))
       break
   }
-  for (const [cle, objets] of parCible) out.set(cle, syntheseCibleQualite(objets))
+  // Option « même personne aux deux niveaux » (arbitrage 1.0.6) : personne n'est écarté de l'étape 2.
+  for (const [cle, objets] of parCible) {
+    const s = syntheseCibleQualite(objets)
+    out.set(cle, cfg.memeValideurDeuxNiveauxActive === true ? { ...s, dejaComptes: [] } : s)
+  }
   return out
 }
 
@@ -379,7 +383,7 @@ async function executer(tx: Prisma.TransactionClient, d: Demande, valideurId: st
       const lus = new Map(c.risques.map(r => [r.id, r]))
       const effet = effetValidationAnalyse({
         risques: c.risques.map(r => ({ id: r.id, statut: r.statutQualite, valideurs: r.qualiteValideurIds, quatreYeuxRequis: exigeQuatreYeux(objetQualitePour('RISQUE', r), { doubleValidationActive, scale }) })),
-        auteurId: c.auteurId, valideurId, maintenant: new Date(),
+        auteurId: c.auteurId, valideurId, maintenant: new Date(), memeValideurAutorise: cfg.memeValideurDeuxNiveauxActive === true,
       })
       if ('erreur' in effet) return { ok: false, error: effet.erreur }
       for (const pr of effet.patches) {
@@ -394,7 +398,7 @@ async function executer(tx: Prisma.TransactionClient, d: Demande, valideurId: st
       ouvrirEtape2 = effet.ouvrirEtape2
     } else {
       const quatreYeuxRequis = exigeQuatreYeux(c.objet, { doubleValidationActive, scale })
-      const effet = effetValidationEtape({ statut: c.statutQualite, auteurId: c.auteurId, valideurId, valideursPrecedents: c.qualiteValideurIds, quatreYeuxRequis, maintenant: new Date(), etape: p4.etape })
+      const effet = effetValidationEtape({ statut: c.statutQualite, auteurId: c.auteurId, valideurId, valideursPrecedents: c.qualiteValideurIds, quatreYeuxRequis, maintenant: new Date(), etape: p4.etape, memeValideurAutorise: cfg.memeValideurDeuxNiveauxActive === true })
       if ('rien' in effet) return { ok: true } // étape 2 devenue non requise : close sans écriture
       if ('erreur' in effet) return { ok: false, error: effet.erreur }
       if (!await majCible(tx, p4.cibleType, c.id, d.organizationId, effet.patch, c.statutQualite)) return { ok: false, error: 'conflit_concurrent' }
@@ -495,7 +499,7 @@ export async function trancherDemande(input: { demandeId: string; userId: string
   }).catch((e: { code?: string }) => {
     const error = codeErreurPublic(e.code) // jamais de code Prisma brut (P20xx) renvoyé au client
     if (error === 'erreur_interne') console.error('[double-validation] trancherDemande', e)
-    return { ok: false as const, status: error === 'erreur_interne' ? 500 : 409, error }
+    return { ok: false as const, status: error === 'erreur_interne' ? 500 : statutErreurExecution(error), error }
   })
   // Cotation modifiée depuis la demande : la demande ne pourra jamais être exécutée telle quelle → annulée (le demandeur
   // la renouvelle sur la cotation actuelle), au lieu de rester en attente indéfiniment.
