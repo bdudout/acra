@@ -6,6 +6,7 @@ import { isAdminRole } from '@/lib/permissions'
 import { withAccess } from '@/lib/with-access.server'
 import { cleanWebhookEvents, isSafeWebhookUrl } from '@/lib/webhook'
 import { auditLog, getClientIp } from '@/lib/logger'
+import { gardeFonctionDemo } from '@/lib/demo-garde-fous.server'
 
 export const dynamic = 'force-dynamic'
 
@@ -26,6 +27,9 @@ export const GET = withAccess({ org: 'none' }, async (_req, { user }) => {
 
 // POST /api/config/webhooks — crée un webhook ; renvoie le SECRET une seule fois (ADMIN).
 export const POST = withAccess({ org: 'active', allow: isAdminRole, rateLimit: { bucket: 'webhooks' } }, async (req, { user, role: userRole, orgId }) => {
+  // Site de démonstration : aucun envoi HTTP sortant vers une URL choisie par le testeur.
+  const refusDemo = await gardeFonctionDemo('WEBHOOKS')
+  if (refusDemo) return refusDemo
   const userId = user.id
   const body = await req.json().catch(() => ({}))
   const name = typeof body.name === 'string' && body.name.trim() ? body.name.trim().slice(0, 80) : 'Webhook'

@@ -291,6 +291,16 @@ export const it: Translations = {
     statut_approuvee_reserve: 'Analisi approvata: solo chi è abilitato ad approvarla può archiviarla o aprirne una nuova versione.',
     module_inactif: 'Questo modulo è stato appena disattivato per la sua organizzazione: il salvataggio non è possibile. I dati inseriti restano sullo schermo; contatti l’amministratore.',
     ADMIN_AUTO_RETRAIT: 'Non può revocare i propri diritti di amministratore: lo chieda a un altro amministratore.',
+    DEMO_FONCTION_DESACTIVEE: 'Funzione disattivata sul sito dimostrativo: invierebbe dati a un servizio esterno.',
+    DEMO_LIMITE_INVITATIONS: 'Limite del sito dimostrativo raggiunto: al massimo 3 inviti via e-mail per organizzazione.',
+    DEMO_LIMITE_SOUS_ORGS: 'Limite del sito dimostrativo raggiunto: al massimo 5 sotto-organizzazioni per organizzazione.',
+  },
+  // Garde-fous sortants du site de démonstration (lib/demo-garde-fous) : écrans concernés.
+  demoGardes: {
+    webhooks: 'Sito dimostrativo: la creazione e l’attivazione dei webhook sono disattivate, perché invierebbero dati a un indirizzo esterno. I webhook esistenti restano consultabili ed eliminabili.',
+    clesApi: 'Sito dimostrativo: la creazione di chiavi API è disattivata (accesso automatizzato ai dati). Le chiavi esistenti restano consultabili e revocabili.',
+    connecteurEntites: 'Sito dimostrativo: il connettore di directory (REST, LDAP) è disattivato, perché chiamerebbe un servizio esterno. Crei le sue entità manualmente.',
+    limitesEntites: 'Sito dimostrativo: al massimo {sousOrgs} sotto-organizzazioni e {invitations} inviti via e-mail per organizzazione.',
   },
   loading:    'Caricamento…',
   saving:     'Salvataggio…',

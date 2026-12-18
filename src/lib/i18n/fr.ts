@@ -290,6 +290,16 @@ export const fr = {
     statut_approuvee_reserve: 'Analyse approuvée : seule une personne habilitée à l’approuver peut l’archiver ou en ouvrir une nouvelle version.',
     module_inactif: 'Ce module vient d’être désactivé pour votre organisation : l’enregistrement est impossible. Votre saisie est conservée à l’écran ; contactez votre administrateur.',
     ADMIN_AUTO_RETRAIT: 'Vous ne pouvez pas retirer vos propres droits d’administrateur : demandez-le à un autre administrateur.',
+    DEMO_FONCTION_DESACTIVEE: 'Fonction désactivée sur le site de démonstration : elle enverrait des données vers un service extérieur.',
+    DEMO_LIMITE_INVITATIONS: 'Limite du site de démonstration atteinte : 3 invitations par e-mail au plus par organisation.',
+    DEMO_LIMITE_SOUS_ORGS: 'Limite du site de démonstration atteinte : 5 sous-organisations au plus par organisation.',
+  },
+  // Garde-fous sortants du site de démonstration (lib/demo-garde-fous) : écrans concernés.
+  demoGardes: {
+    webhooks: 'Site de démonstration : la création et l’activation de webhooks sont désactivées, car elles enverraient des données vers une adresse extérieure. Les webhooks existants restent consultables et supprimables.',
+    clesApi: 'Site de démonstration : la création de clés d’API est désactivée (accès machine aux données). Les clés existantes restent consultables et révocables.',
+    connecteurEntites: 'Site de démonstration : le connecteur d’annuaire (REST, LDAP) est désactivé, car il appellerait un service extérieur. Créez vos entités à la main.',
+    limitesEntites: 'Site de démonstration : {sousOrgs} sous-organisations et {invitations} invitations par e-mail au plus par organisation.',
   },
   loading:    'Chargement…',
   saving:     'Sauvegarde…',

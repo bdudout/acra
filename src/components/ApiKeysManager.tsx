@@ -15,7 +15,8 @@ interface ApiKey {
   createdAt: string; lastUsedAt: string | null; expiresAt: string | null; revoked: boolean
 }
 
-export default function ApiKeysManager() {
+/** `demo` : site de démonstration — création de clés fermée, cf. lib/demo-garde-fous. */
+export default function ApiKeysManager({ demo = false }: { demo?: boolean }) {
   const { t, locale } = useTranslation()
   const a = t.apiKeys
   const [keys, setKeys] = useState<ApiKey[]>([])
@@ -83,8 +84,11 @@ export default function ApiKeysManager() {
         </div>
       )}
 
+      {/* Site de démonstration : explication à la place du formulaire de création. */}
+      {demo && <p role="note" className="mb-4 rounded-lg border border-amber-200 bg-amber-50 dark:bg-amber-500/10 dark:border-amber-500/30 px-3 py-2 text-sm text-amber-900 dark:text-amber-100">{t.demoGardes.clesApi}</p>}
+
       {/* Création */}
-      <div className="flex flex-wrap items-end gap-3 mb-4">
+      {!demo && <div className="flex flex-wrap items-end gap-3 mb-4">
         <label className="text-xs text-gray-500 dark:text-gray-400">{a.name}
           <input value={name} onChange={e => setName(e.target.value)} placeholder={a.namePlaceholder} className={`${inp} block mt-1`} />
         </label>
@@ -101,7 +105,7 @@ export default function ApiKeysManager() {
           <input type="checkbox" checked={scopeMcp} onChange={e => choisirMcp(e.target.checked)} /> {a.scopeMcp}
         </label>
         <button onClick={creer} disabled={busy} className="btn-primary text-sm disabled:opacity-50">{a.create}</button>
-      </div>
+      </div>}
 
       {/* Liste */}
       {loading ? <p className="text-xs text-gray-400">…</p>

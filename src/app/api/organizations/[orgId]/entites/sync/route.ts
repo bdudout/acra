@@ -12,6 +12,7 @@ import { rateLimitHeaders } from '@/lib/rate-limit'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { childPath } from '@/lib/org-context'
 import { upsertOrgConfig } from '@/lib/org-config.server'
+import { gardeFonctionDemo } from '@/lib/demo-garde-fous.server'
 
 const schema = z.object({ operation: z.enum(['preview', 'import']), destination: z.enum(['MEASURE_OWNERS', 'ORGANIZATION_TREE']).default('MEASURE_OWNERS'), entities: z.array(z.string().min(1).max(120)).max(500).optional() })
 
@@ -21,6 +22,9 @@ function slugify(name: string): string {
 }
 
 export const POST = withAccess({ org: { param: 'orgId' }, allow: isAdminRole, rateLimit: { bucket: 'entites-sync' }, body: schema }, async (req, { user, orgId, body, rl: limite }) => {
+  // Site de démonstration : aucun appel sortant vers un annuaire REST/LDAP.
+  const refusDemo = await gardeFonctionDemo('CONNECTEUR_ENTITES')
+  if (refusDemo) return refusDemo
   const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { id: true, path: true } })
   if (!org) return NextResponse.json({ error: 'Organisation introuvable' }, { status: 404 })
   const entetes = limite ? rateLimitHeaders(limite.remaining, limite.resetAt) : {}

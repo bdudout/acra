@@ -14,6 +14,7 @@ import { isAdminRole } from '@/lib/permissions'
 import { withAccess, type OrgTarget } from '@/lib/with-access.server'
 import { rootPath, childPath, isInSubtree } from '@/lib/org-context'
 import { auditLog, getClientIp } from '@/lib/logger'
+import { gardeSousOrgsDemo } from '@/lib/demo-garde-fous.server'
 
 export const dynamic = 'force-dynamic'
 const ORG = { param: 'orgId' } satisfies OrgTarget
@@ -76,6 +77,9 @@ export const POST = withAccess({ org: ORG, allow: isAdminRole, rateLimit: { buck
   if (!parent || !isInSubtree(parent.path, org.path)) {
     return NextResponse.json({ error: 'Entité parente hors de votre périmètre' }, { status: 403 })
   }
+  // Site de démonstration : plafond de sous-organisations par organisation de démo.
+  const refusDemo = await gardeSousOrgsDemo(orgId)
+  if (refusDemo) return refusDemo
 
   const slug = await uniqueSlug(slugify(data.nom))
   const created = await prisma.organization.create({

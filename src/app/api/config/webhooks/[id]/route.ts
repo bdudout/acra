@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { isAdminRole } from '@/lib/permissions'
 import { withAccess } from '@/lib/with-access.server'
 import { auditLog, getClientIp } from '@/lib/logger'
+import { gardeFonctionDemo } from '@/lib/demo-garde-fous.server'
 
 export const dynamic = 'force-dynamic'
 
@@ -10,6 +11,9 @@ const access = { org: 'active', allow: isAdminRole, rateLimit: { bucket: 'webhoo
 
 // PATCH /api/config/webhooks/[id] — active/désactive un webhook (ADMIN).
 export const PATCH = withAccess(access, async (req, { user, role: userRole, orgId, params: { id } }) => {
+  // Site de démonstration : un webhook ne peut pas être (ré)activé ; la suppression reste possible.
+  const refusDemo = await gardeFonctionDemo('WEBHOOKS')
+  if (refusDemo) return refusDemo
   const existing = await prisma.webhook.findFirst({ where: { id, organizationId: orgId } })
   if (!existing) return NextResponse.json({ error: 'introuvable' }, { status: 404 })
 

@@ -291,6 +291,16 @@ export const en: Translations = {
     statut_approuvee_reserve: 'Approved analysis: only someone authorised to approve it can archive it or open a new version.',
     module_inactif: 'This module has just been disabled for your organisation: saving is not possible. Your entry is kept on screen; contact your administrator.',
     ADMIN_AUTO_RETRAIT: 'You cannot remove your own administrator rights: ask another administrator.',
+    DEMO_FONCTION_DESACTIVEE: 'This feature is disabled on the demo site: it would send data to an external service.',
+    DEMO_LIMITE_INVITATIONS: 'Demo site limit reached: at most 3 email invitations per organisation.',
+    DEMO_LIMITE_SOUS_ORGS: 'Demo site limit reached: at most 5 sub-organisations per organisation.',
+  },
+  // Garde-fous sortants du site de démonstration (lib/demo-garde-fous) : écrans concernés.
+  demoGardes: {
+    webhooks: 'Demo site: creating and enabling webhooks is disabled, because they would send data to an external address. Existing webhooks can still be viewed and deleted.',
+    clesApi: 'Demo site: creating API keys is disabled (machine access to data). Existing keys can still be viewed and revoked.',
+    connecteurEntites: 'Demo site: the directory connector (REST, LDAP) is disabled, because it would call an external service. Create your entities manually.',
+    limitesEntites: 'Demo site: at most {sousOrgs} sub-organisations and {invitations} email invitations per organisation.',
   },
   loading:    'Loading…',
   saving:     'Saving…',

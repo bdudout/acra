@@ -291,6 +291,16 @@ export const de: Translations = {
     statut_approuvee_reserve: 'Genehmigte Analyse: Nur wer sie genehmigen darf, kann sie archivieren oder eine neue Version öffnen.',
     module_inactif: 'Dieses Modul wurde soeben für Ihre Organisation deaktiviert: Speichern ist nicht möglich. Ihre Eingabe bleibt auf dem Bildschirm erhalten; wenden Sie sich an Ihren Administrator.',
     ADMIN_AUTO_RETRAIT: 'Sie können sich Ihre eigenen Administratorrechte nicht entziehen: Bitten Sie einen anderen Administrator darum.',
+    DEMO_FONCTION_DESACTIVEE: 'Diese Funktion ist auf der Demo-Website deaktiviert: Sie würde Daten an einen externen Dienst senden.',
+    DEMO_LIMITE_INVITATIONS: 'Grenze der Demo-Website erreicht: höchstens 3 E-Mail-Einladungen pro Organisation.',
+    DEMO_LIMITE_SOUS_ORGS: 'Grenze der Demo-Website erreicht: höchstens 5 Unterorganisationen pro Organisation.',
+  },
+  // Garde-fous sortants du site de démonstration (lib/demo-garde-fous) : écrans concernés.
+  demoGardes: {
+    webhooks: 'Demo-Website: Das Anlegen und Aktivieren von Webhooks ist deaktiviert, da sie Daten an eine externe Adresse senden würden. Bestehende Webhooks können weiterhin eingesehen und gelöscht werden.',
+    clesApi: 'Demo-Website: Das Anlegen von API-Schlüsseln ist deaktiviert (maschineller Zugriff auf die Daten). Bestehende Schlüssel können weiterhin eingesehen und widerrufen werden.',
+    connecteurEntites: 'Demo-Website: Der Verzeichnis-Connector (REST, LDAP) ist deaktiviert, da er einen externen Dienst aufrufen würde. Legen Sie Ihre Einheiten manuell an.',
+    limitesEntites: 'Demo-Website: höchstens {sousOrgs} Unterorganisationen und {invitations} E-Mail-Einladungen pro Organisation.',
   },
   loading:    'Wird geladen…',
   saving:     'Speichern…',

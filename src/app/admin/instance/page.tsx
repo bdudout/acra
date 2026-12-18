@@ -47,6 +47,13 @@ export default function AdminInstancePage() {
     if (status === 'authenticated' && !isAdmin) router.replace('/dashboard')
   }, [status, isAdmin, router])
 
+  // Site de démonstration : clés d'API et webhooks fermés (aucune sortie réelle), cf. lib/demo-garde-fous.
+  const [demo, setDemo] = useState(false)
+  useEffect(() => {
+    if (!isAdmin) return
+    fetch('/api/demo/status').then(r => r.ok ? r.json() : null).then(s => setDemo(s?.demo === true)).catch(() => {})
+  }, [isAdmin])
+
   useEffect(() => {
     if (!isSuperAdmin) return
     fetch('/api/admin/branding').then(r => r.ok ? r.json() : null)
@@ -306,8 +313,8 @@ export default function AdminInstancePage() {
           </section>
         )}
 
-        {isAdmin && <ApiKeysManager />}
-        {isAdmin && <WebhooksManager />}
+        {isAdmin && <ApiKeysManager demo={demo} />}
+        {isAdmin && <WebhooksManager demo={demo} />}
       </main>
     </div>
   )

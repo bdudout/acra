@@ -5,6 +5,7 @@ import { isAdminRole } from '@/lib/permissions'
 import { withAccess } from '@/lib/with-access.server'
 import { generateApiKey, hashApiKey, validerScopes, expirationParDefaut, maskApiKey } from '@/lib/api-key'
 import { auditLog, getClientIp } from '@/lib/logger'
+import { gardeFonctionDemo } from '@/lib/demo-garde-fous.server'
 
 export const dynamic = 'force-dynamic'
 
@@ -30,6 +31,9 @@ export const GET = withAccess({ org: 'none' }, async (_req, { user }) => {
 
 // POST /api/config/api-keys — crée une clé ; renvoie le SECRET une seule fois (ADMIN).
 export const POST = withAccess({ org: 'active', allow: isAdminRole, rateLimit: { bucket: 'api-keys' } }, async (req, { user, role: userRole, orgId }) => {
+  // Site de démonstration : pas de clé d'accès machine (surface d'abus, cf. spec site de test § 6).
+  const refusDemo = await gardeFonctionDemo('CLES_API')
+  if (refusDemo) return refusDemo
   const userId = user.id
   const body = await req.json().catch(() => ({}))
   const name = typeof body.name === 'string' && body.name.trim() ? body.name.trim().slice(0, 80) : 'Clé d\'API'

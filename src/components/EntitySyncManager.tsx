@@ -7,8 +7,9 @@ import { useTranslation } from '@/lib/i18n/context'
 type Connector = { type: 'REST' | 'LDAP'; endpoint: string; token: string; bindDN: string; password: string; baseDN: string; filter: string; sourceVerite: 'ACRA' | 'ANNUAIRE' }
 const empty: Connector = { type: 'REST', endpoint: '', token: '', bindDN: '', password: '', baseDN: '', filter: '', sourceVerite: 'ACRA' }
 
-/** Administration d'un connecteur : configuration chiffrée, aperçu, puis import choisi. */
-export default function EntitySyncManager({ orgId }: { orgId: string }) {
+/** Administration d'un connecteur : configuration chiffrée, aperçu, puis import choisi.
+ * `demo` : site de démonstration — connecteur fermé (aucun appel sortant), cf. lib/demo-garde-fous. */
+export default function EntitySyncManager({ orgId, demo = false }: { orgId: string; demo?: boolean }) {
   const { t } = useTranslation(); const e = t.entites
   const base = `/api/organizations/${orgId}/entites`
   const [config, setConfig] = useState<Connector>(empty)
@@ -17,7 +18,7 @@ export default function EntitySyncManager({ orgId }: { orgId: string }) {
   const [selected, setSelected] = useState<string[]>([])
   const [busy, setBusy] = useState(false); const [notice, setNotice] = useState('')
 
-  useEffect(() => { fetch(`${base}/sync-config`).then(r => r.ok ? r.json() : null).then(data => { if (data?.type) setConfig({ ...empty, ...data }) }).catch(() => {}) }, [base])
+  useEffect(() => { if (demo) return; fetch(`${base}/sync-config`).then(r => r.ok ? r.json() : null).then(data => { if (data?.type) setConfig({ ...empty, ...data }) }).catch(() => {}) }, [base, demo])
   const change = (key: keyof Connector, value: string) => setConfig(current => ({ ...current, [key]: value }))
   async function save() {
     setBusy(true); setNotice('')
@@ -42,8 +43,15 @@ export default function EntitySyncManager({ orgId }: { orgId: string }) {
   }
   const toggle = (name: string) => setSelected(current => current.includes(name) ? current.filter(value => value !== name) : [...current, name])
 
+  const titre = <div><h2 className="text-sm font-semibold text-gray-800 flex gap-2 items-center"><CloudDownload size={16} />{e.syncTitle}</h2><p className="text-sm text-gray-500 mt-1">{e.syncDesc}</p></div>
+  // Site de démonstration : explication à la place du formulaire et des boutons de lancement.
+  if (demo) return <section className="card p-4 space-y-3">
+    {titre}
+    <p role="note" className="rounded-lg border border-amber-200 bg-amber-50 dark:bg-amber-500/10 dark:border-amber-500/30 px-3 py-2 text-sm text-amber-900 dark:text-amber-100">{t.demoGardes.connecteurEntites}</p>
+  </section>
+
   return <section className="card p-4 space-y-3">
-    <div><h2 className="text-sm font-semibold text-gray-800 flex gap-2 items-center"><CloudDownload size={16} />{e.syncTitle}</h2><p className="text-sm text-gray-500 mt-1">{e.syncDesc}</p></div>
+    {titre}
     <div className="grid md:grid-cols-2 gap-3">
       <label className="text-xs text-gray-600"><span className="block mb-1">{e.syncType}</span><select value={config.type} onChange={ev => change('type', ev.target.value)} className="w-full input"><option value="REST">REST</option><option value="LDAP">LDAP / LDAPS</option></select></label>
       <label className="text-xs text-gray-600"><span className="block mb-1">{e.syncDestination}</span><select value={destination} onChange={ev => { setDestination(ev.target.value as 'MEASURE_OWNERS' | 'ORGANIZATION_TREE'); setEntities([]); setSelected([]) }} className="w-full input"><option value="MEASURE_OWNERS">{e.syncMeasureOwners}</option><option value="ORGANIZATION_TREE">{e.syncOrganizationTree}</option></select></label>

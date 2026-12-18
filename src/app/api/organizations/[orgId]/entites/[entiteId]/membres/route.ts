@@ -19,6 +19,7 @@ import { isInSubtree } from '@/lib/org-context'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { rateLimit } from '@/lib/rate-limit'
 import { getMembershipMode, inviteToOrganization, notifyMemberAdded } from '@/lib/org-invitation.server'
+import { gardeInvitationDemo } from '@/lib/demo-garde-fous.server'
 
 export const dynamic = 'force-dynamic'
 /** ADMIN effectif de orgId (withAccess) ; l'entité doit appartenir au sous-arbre de orgId (anti-escalade). */
@@ -66,6 +67,9 @@ export const POST = withAccess({ ...ADMIN_ORG, rateLimit: { bucket: 'entite-memb
       rateLimit(`org-invite-dest:${email}`, 3, 60 * 60 * 1000),
     ])
     if (!byActor.allowed || !byDest.allowed) return NextResponse.json({ error: 'Trop d\'invitations, réessayez plus tard.' }, { status: 429 })
+    // Site de démonstration : quelques invitations par organisation de démo (chacune envoie un e-mail).
+    const refusDemo = await gardeInvitationDemo(orgId)
+    if (refusDemo) return refusDemo
     await inviteToOrganization({ organizationId: entiteId, email: data.email, role: data.role, scope: data.scope, invitedById: acteur.id, locale: req.cookies.get('acra-locale')?.value })
     await auditLog('ORG_MEMBER_INVITED', {
       userId: acteur.id, targetId: entiteId, targetType: 'organization', organizationId: entiteId,
