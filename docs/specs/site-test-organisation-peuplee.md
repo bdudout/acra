@@ -179,11 +179,11 @@ type `ModulePolicy` de `lib/module-policy.ts` réutilisé) et `maxLignesGenerees
 | FINANCE | 66 (dont 28 contrôles, 2 tests de résilience) | BANQUE |
 | ASSURANCE | 84 | ASSURANCE |
 | SANTE | 72 | SANTE |
-| PROTECTION_SOCIALE | 60 | NIS2 *(à confirmer)* |
+| PROTECTION_SOCIALE | 60 | NIS2 |
 | PUBLIC | 48 | PUBLIC |
 | SAAS | 48 | SAAS |
 | SERVICES | 49 | CABINET |
-| POSTAL | 50 | NIS2 *(à confirmer)* |
+| POSTAL | 50 | NIS2 |
 | ENERGIE, TELECOM, TRANSPORT, DEFENSE | 48 à 50 | NIS2 |
 | INDUSTRIE, COMMERCE, EDUCATION, AGRICOLE, IMMOBILIER, MEDIA, TOURISME, ASSOCIATIONS | 48 à 52 | PME |
 
@@ -260,7 +260,7 @@ Les blocages « en démo » sont des garde-fous d'instance (pas des modules) : u
 - **Données fictives visibles** : bandeau « Données fictives » (composant `DemoBanner` existant), badge
   dans l'en-tête des pages registre / tiers / incidents ; filigrane « Données fictives » sur les exports
   (`export-pdf`, `analyse-docx`, `analyse-pptx`, xlsx).
-- **Exclusions** : `donneesFictives = true` ⇒ refus des exports réglementaires, de `/api/v1/**` et
+- **Exclusions** : `donneesFictives = true` ⇒ exports réglementaires autorisés avec filigrane (décision 2), refus de `/api/v1/**` et
   `/api/mcp` (déjà fermés au niveau instance, défense en profondeur dans `api-auth.server` et
   `mcp/auth.server`).
 - **Aucun nom réel** : noms de tiers génériques ; liste de noms interdits testée (prestataires et
@@ -330,21 +330,18 @@ des sorties réelles déjà ouvertes aux testeurs aujourd'hui.
 
 ---
 
-## 11. Questions ouvertes
+## 11. Décisions (arbitrées le 2026-12-18)
 
-1. **Moment du choix.** Secteur et architecture dans le formulaire d'inscription (8 champs) ou sur un
-   écran dédié après la première connexion ? *Recommandation : dans le formulaire, avec génération au
-   premier accès vérifié ; un seul écran, aucun clic de plus.*
-2. **Exports réglementaires des données fictives** : refus strict ou export avec filigrane
-   « Données fictives — non déclarable » ? *Recommandation : filigrane. Le testeur veut voir le rendu
-   du registre d'informations DORA ; l'API v1 et le MCP restent fermés.*
-3. **Valeurs mesurées fictives.** Les catalogues interdisent toute exécution, valeur de KRI ou notation
-   inventée. Les autoriser **uniquement** dans une org `donneesFictives` ? *Recommandation : oui, sinon
-   les tableaux de bord restent vides et la démonstration perd son intérêt.*
-4. **Langue des données générées** : figée à la langue choisie à l'inscription (comme les imports du
-   catalogue) ? *Recommandation : oui ; pas de régénération multilingue.*
-5. **Invitations de collègues** : autoriser 3 invitations par org de test ou interdire ?
-   *Recommandation : 3, pour tester la validation à deux sans ouvrir de relais d'e-mails.*
-6. **Gabarit des secteurs POSTAL et PROTECTION_SOCIALE** : NIS2 ou un gabarit dédié ?
-   *Recommandation : NIS2 maintenant ; un gabarit dédié pourra venir avec le pack postal (lots P1–P10 de
-   `pack-services-postaux-multi-activites.md`).*
+Les six questions ouvertes de la première version sont tranchées, toutes sur la recommandation.
+
+1. **Moment du choix** : secteur et architecture dans le formulaire d'inscription ; génération au premier accès vérifié.
+2. **Exports réglementaires des données fictives** : autorisés avec le filigrane « Données fictives — non déclarable » ; l'API v1 et le MCP restent fermés.
+3. **Valeurs mesurées fictives** : autorisées uniquement dans une organisation `donneesFictives`.
+4. **Langue des données** : figée à la langue choisie à l'inscription.
+5. **Invitations** : 3 par organisation de test (le rattachement DIRECT compte dans le plafond).
+6. **Gabarit des secteurs POSTAL et PROTECTION_SOCIALE** : NIS2. **Remarque du propriétaire : rien de spécifique au
+   postal.** POSTAL est un pack de secteur parmi les autres : même mécanique, même catalogue de packs, aucun code,
+   libellé ou jeu de données propre à ce secteur. Un gabarit dédié ne sera étudié que s'il vaut pour tous les
+   secteurs ; le cadrage `pack-services-postaux-multi-activites.md` reste hors de cette spec.
+
+**Périmètre** : la 1.0.6 contient l'existant et le lot P1 ; les lots P2 à P9 (démonstration étendue) suivent en 1.0.7.
