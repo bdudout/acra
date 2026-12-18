@@ -41,10 +41,10 @@ export default function IncidentTypePicker({ selectedKey, onPick, onClear, secto
         {selected && (
           <span className="inline-flex items-center gap-2 rounded-full bg-gray-100 dark:bg-gray-700 px-2.5 py-1 text-xs text-gray-700 dark:text-gray-200">
             <span className={`rounded-full px-1.5 py-px text-[10px] font-medium ${BADGE[selected.categorie]}`}>{cats[selected.categorie]}</span>{selected.title[loc]}
-            {onClear && <button type="button" aria-label={c.clear} onClick={onClear} className="text-gray-400 hover:text-gray-700">×</button>}
+            {onClear && <button type="button" aria-label={c.clear} onClick={onClear} className="text-gray-600 hover:text-gray-700">×</button>}
           </span>
         )}
-        <span className="text-[11px] text-gray-400">{c.hint}</span>
+        <span className="text-[11px] text-gray-600">{c.hint}</span>
       </div>
     )
   }

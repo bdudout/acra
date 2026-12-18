@@ -206,7 +206,7 @@ export default function DerogationsRegistre({ locale, canCreate = false, dureeDe
 
   return (
     <div>
-      <div className="flex items-start justify-between gap-4 mb-1">
+      <div className="flex flex-wrap items-start justify-between gap-4 mb-1">
         <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100"><IdCard size={22} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {d.title}</h1>
         {canCreate && (
           <button onClick={() => setCreating(v => !v)} className="btn-primary text-sm whitespace-nowrap">

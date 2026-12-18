@@ -62,9 +62,12 @@ export default function DemoAdminPage() {
 
   useEffect(() => {
     if (status !== 'authenticated' || !isSuperAdmin) return
-    fetch('/api/admin/demo-config')
+    // Hors instance de démo, la route démo répond 403 : on ne l'appelle pas (bruit en console, rejeu 13).
+    fetch('/api/demo/status')
       .then(r => r.ok ? r.json() : null)
+      .then(st => (st && st.demo === false) ? null : fetch('/api/admin/demo-config').then(r => r.ok ? r.json() : null))
       .then(data => { if (data) applyData(data) })
+      .catch(() => {})
       .finally(() => setLoading(false))
     fetch('/api/admin/public-signup')
       .then(r => r.ok ? r.json() : null)
