@@ -114,8 +114,8 @@ export default function WebhooksManager({ demo = false }: { demo?: boolean }) {
       </>}
 
       {/* Liste */}
-      {loading ? <p className="text-xs text-gray-400">…</p>
-        : hooks.length === 0 ? <p className="text-xs text-gray-400 italic">{w.empty}</p>
+      {loading ? <p className="text-xs text-gray-600 dark:text-gray-300">…</p>
+        : hooks.length === 0 ? <p className="text-xs text-gray-600 dark:text-gray-300 italic">{w.empty}</p>
         : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -129,11 +129,11 @@ export default function WebhooksManager({ demo = false }: { demo?: boolean }) {
                     <td className="px-3 py-2 font-medium text-gray-800 dark:text-gray-100">{h.name}</td>
                     <td className="px-3 py-2 font-mono text-xs text-gray-500 break-all max-w-[220px]">{h.url}</td>
                     <td className="px-3 py-2 text-xs text-gray-500">{(h.events ?? []).join(', ')}</td>
-                    <td className="px-3 py-2 text-xs">{h.actif ? <span className="text-green-600">{w.active}</span> : <span className="text-gray-400">{w.inactive}</span>}</td>
+                    <td className="px-3 py-2 text-xs">{h.actif ? <span className="text-green-700">{w.active}</span> : <span className="text-gray-600 dark:text-gray-300">{w.inactive}</span>}</td>
                     <td className="px-3 py-2 text-xs text-gray-500">{jour(h.createdAt)}</td>
                     <td className="px-3 py-2 text-right whitespace-nowrap">
-                      {!demo && <button onClick={() => basculer(h.id, h.actif)} className="text-gray-400 hover:text-ebios-600 p-1" aria-label={h.actif ? w.disable : w.enable}><Power size={15} aria-hidden="true" /></button>}
-                      <button onClick={() => supprimer(h.id)} className="text-gray-400 hover:text-red-600 p-1" aria-label={w.delete}><Trash2 size={15} aria-hidden="true" /></button>
+                      {!demo && <button onClick={() => basculer(h.id, h.actif)} className="text-gray-500 hover:text-ebios-600 p-1" aria-label={h.actif ? w.disable : w.enable}><Power size={15} aria-hidden="true" /></button>}
+                      <button onClick={() => supprimer(h.id)} className="text-gray-500 hover:text-red-600 p-1" aria-label={w.delete}><Trash2 size={15} aria-hidden="true" /></button>
                     </td>
                   </tr>
                 ))}

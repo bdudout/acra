@@ -338,3 +338,28 @@ describe('buildNav — D14d : entrée Rapports avec le seul arrêté réglementa
     expect(tout(buildNav('RSSI', { ...reg, rapportsAccessibles: false }))).not.toContain('rapports')
   })
 })
+
+describe('buildNav — conformité en lecture seule pour la SoA (option soaLectureSeuleActive)', () => {
+  const reg = { ...ALL_OFF, registre: true }
+  it('option éteinte : ni Lecteur ni Métier ne voient la conformité (comportement inchangé)', () => {
+    for (const role of ['LECTEUR', 'METIER'] as const) {
+      expect(allKeys(buildNav(role, ALL_OFF))).not.toContain('conformite')
+      expect(allKeys(buildNav(role, { ...reg, soaLectureSeule: false }))).not.toContain('conformite')
+    }
+  })
+  it('option active : entrée Conformité pour Lecteur et Métier, dans les deux modes, sans le reste de la gouvernance', () => {
+    for (const role of ['LECTEUR', 'METIER'] as const) {
+      for (const m of [{ ...ALL_OFF, soaLectureSeule: true }, { ...reg, soaLectureSeule: true }]) {
+        const keys = allKeys(buildNav(role, m))
+        expect(keys).toContain('conformite')
+        expect(keys).not.toContain('referentiels')
+        expect(keys).not.toContain('documents')
+      }
+    }
+  })
+  it('les autres rôles sont inchangés par l’option', () => {
+    for (const role of ['ANALYSTE', 'RSSI', 'CONTROLEUR', 'AUDITEUR', 'DIRECTION_METIER'] as const) {
+      expect(allKeys(buildNav(role, { ...reg, soaLectureSeule: true }))).toEqual(allKeys(buildNav(role, reg)))
+    }
+  })
+})

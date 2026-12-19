@@ -108,8 +108,8 @@ export default function ApiKeysManager({ demo = false }: { demo?: boolean }) {
       </div>}
 
       {/* Liste */}
-      {loading ? <p className="text-xs text-gray-400">…</p>
-        : keys.length === 0 ? <p className="text-xs text-gray-400 italic">{a.empty}</p>
+      {loading ? <p className="text-xs text-gray-600 dark:text-gray-300">…</p>
+        : keys.length === 0 ? <p className="text-xs text-gray-600 dark:text-gray-300 italic">{a.empty}</p>
         : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -125,7 +125,7 @@ export default function ApiKeysManager({ demo = false }: { demo?: boolean }) {
                     <td className="px-3 py-2 text-xs text-gray-500">{k.scopes.join(', ')}</td>
                     <td className="px-3 py-2 text-xs text-gray-500">{jour(k.lastUsedAt)}</td>
                     <td className="px-3 py-2 text-xs text-gray-500">{jour(k.expiresAt)}</td>
-                    <td className="px-3 py-2 text-right">{!k.revoked && <button onClick={() => revoquer(k.id)} className="text-gray-400 hover:text-red-600 p-1" aria-label={a.revoke}><Trash2 size={15} aria-hidden="true" /></button>}</td>
+                    <td className="px-3 py-2 text-right">{!k.revoked && <button onClick={() => revoquer(k.id)} className="text-gray-500 hover:text-red-600 p-1" aria-label={a.revoke}><Trash2 size={15} aria-hidden="true" /></button>}</td>
                   </tr>
                 ))}
               </tbody>

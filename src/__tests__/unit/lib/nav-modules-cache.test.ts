@@ -65,4 +65,7 @@ describe('cache par utilisateur, vidé à la déconnexion', () => {
   it('conserve toutes les clés de module connues (pas seulement les 8 premières)', () => {
     expect(parseNavModules({ registre: true, registreIa: true, appetence: true, strategie: false, rapportsAccessibles: true })).toMatchObject({ registreIa: true, appetence: true, strategie: false, rapportsAccessibles: true })
   })
+  it('conserve l’option SoA en lecture seule (entrée Conformité de Lecteur et Métier)', () => {
+    expect(parseNavModules({ registre: false, soaLectureSeule: true })).toMatchObject({ soaLectureSeule: true })
+  })
 })

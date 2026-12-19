@@ -183,7 +183,7 @@ export default function AdminInstancePage() {
               </label>
               <button onClick={saveBranding} className="btn-primary text-sm">{brandSaved ? t.config.savedLabel : t.config.saveShort}</button>
             </div>
-            <p className="text-xs text-gray-400 mt-2">{t.branding.hint}</p>
+            <p className="text-xs text-gray-600 dark:text-gray-300 mt-2">{t.branding.hint}</p>
           </section>
         )}
 
@@ -211,7 +211,7 @@ export default function AdminInstancePage() {
                 </div>
               ))}
             </div>
-            <p className="text-xs text-gray-400 mt-2">{t.modulesPolicy.hint}</p>
+            <p className="text-xs text-gray-600 dark:text-gray-300 mt-2">{t.modulesPolicy.hint}</p>
           </section>
         )}
 
@@ -237,7 +237,7 @@ export default function AdminInstancePage() {
                 </div>
               ))}
             </div>
-            <p className="text-xs text-gray-400 mt-2">{t.interfacesConfig.hint}</p>
+            <p className="text-xs text-gray-600 dark:text-gray-300 mt-2">{t.interfacesConfig.hint}</p>
           </section>
         )}
 
@@ -258,7 +258,7 @@ export default function AdminInstancePage() {
                         {rank === 0 && <span className="rounded-full bg-ebios-100 px-2 py-0.5 text-xs font-semibold text-ebios-800 dark:bg-ebios-900/40 dark:text-ebios-200">{t.methodesConfig.defaultBadge}</span>}
                         {rank >= 0 && <span className="text-xs font-normal text-gray-500">{t.methodesConfig.rank.replace('{n}', String(rank + 1))}</span>}
                       </div>
-                      {locked && <div className="text-xs text-gray-400 mt-0.5">{t.methodesConfig.ebiosLocked}</div>}
+                      {locked && <div className="text-xs text-gray-600 dark:text-gray-300 mt-0.5">{t.methodesConfig.ebiosLocked}</div>}
                     </div>
                     {rank >= 0 && (
                       <div className="flex shrink-0 gap-1">
@@ -275,7 +275,7 @@ export default function AdminInstancePage() {
                 )
               })}
             </div>
-            <p className="text-xs text-gray-400 mt-2">{t.methodesConfig.hint}</p>
+            <p className="text-xs text-gray-600 dark:text-gray-300 mt-2">{t.methodesConfig.hint}</p>
           </section>
         )}
 
@@ -312,7 +312,7 @@ export default function AdminInstancePage() {
                 className="h-4 w-4 rounded-sm border-gray-300 dark:border-gray-600" />
               <span className="text-sm text-gray-700 dark:text-gray-300">{t.membershipConfig.notify}</span>
             </label>
-            <p className="text-xs text-gray-400 mt-2">{t.membershipConfig.hint}</p>
+            <p className="text-xs text-gray-600 dark:text-gray-300 mt-2">{t.membershipConfig.hint}</p>
           </section>
         )}
 

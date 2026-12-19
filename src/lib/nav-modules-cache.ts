@@ -22,7 +22,7 @@ export const NAV_MODULES_STORAGE_KEY = 'acra:navModules'
 
 const MODULE_KEYS = ['registre', 'incidents', 'controles', 'audit', 'kri', 'reglementaire', 'profilsOperationnels', 'projets'] as const
 /** Modules facultatifs de NavModules : conservés s'ils sont présents (sinon ils disparaissaient au rechargement). */
-const MODULE_KEYS_FACULTATIFS = ['homologations', 'recertification', 'registreIa', 'campagnesRcsa', 'appetence', 'rapportsGrc', 'rapportsAccessibles', 'strategie'] as const
+const MODULE_KEYS_FACULTATIFS = ['homologations', 'recertification', 'registreIa', 'campagnesRcsa', 'appetence', 'rapportsGrc', 'rapportsAccessibles', 'strategie', 'soaLectureSeule'] as const
 
 /** Valide/normalise un objet en NavModules (ou null si non reconnaissable). */
 export function parseNavModules(raw: unknown): NavModules | null {

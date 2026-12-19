@@ -116,6 +116,7 @@ export default function Navbar() {
           rapportsGrc: Boolean(d.rapportsGrcActive),
           rapportsAccessibles: Boolean(d.rapportsAccessibles),
           strategie: Boolean(d.strategieActive),
+          soaLectureSeule: Boolean(d.soaLectureSeuleActive),
         }
         setModules(next)
         setCachedNavModules(next, navUserId)
