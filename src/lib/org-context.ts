@@ -122,6 +122,23 @@ export function visibleOrgIds(membership: Membership, orgs: OrgNode[]): string[]
 }
 
 /**
+ * Rôle EFFECTIF dans une organisation donnée (règle de `getEffectiveRoleForOrg`, version pure pour plusieurs
+ * organisations à la fois) : appartenance directe, sinon appartenance SUBTREE ancêtre qui la couvre, sinon `null`.
+ */
+export function roleEffectifDansOrg(orgId: string, memberships: Membership[], orgs: OrgNode[]): UserRole | null {
+  const target = orgs.find(o => o.id === orgId)
+  if (!target) return null
+  const direct = memberships.find(m => m.organizationId === orgId)
+  if (direct) return direct.role
+  const covering = memberships.find(m => {
+    if (m.scope !== 'SUBTREE') return false
+    const n = orgs.find(o => o.id === m.organizationId)
+    return n ? isInSubtree(target.path, n.path) : false
+  })
+  return covering ? covering.role : null
+}
+
+/**
  * Détermine l'appartenance « active » d'un utilisateur :
  *  - celle dont l'organisation correspond à `requestedOrgId` si elle existe ;
  *  - sinon la première appartenance (organisation principale) ;

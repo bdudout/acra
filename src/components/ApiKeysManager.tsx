@@ -71,7 +71,7 @@ export default function ApiKeysManager({ demo = false }: { demo?: boolean }) {
   return (
     <section className="mb-6 card p-6">
       <h2 className="text-base font-semibold text-gray-800 dark:text-gray-100 mb-1"><KeyRound size={18} className="inline align-[-0.15em] mr-2" aria-hidden="true" />{a.title}</h2>
-      <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">{a.subtitle} <a href="/api/v1/openapi.json" target="_blank" rel="noopener noreferrer" className="text-ebios-600 hover:underline">OpenAPI</a>.</p>
+      <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">{a.subtitle} <a href="/api/v1/openapi.json" target="_blank" rel="noopener noreferrer" className="text-ebios-600 underline hover:text-ebios-800">OpenAPI</a>.</p>
 
       {/* Secret affiché une seule fois */}
       {secret && (

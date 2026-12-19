@@ -86,21 +86,21 @@ export default function ConformiteHeatmap({ rows, refs, orgCol, emptyLabel, empt
                           className={`flex flex-col items-center justify-center rounded-md px-3 py-2 min-w-[72px] leading-tight cursor-pointer transition hover:ring-2 hover:ring-gray-400/50 hover:shadow-xs focus:outline-hidden focus-visible:ring-2 focus-visible:ring-gray-500 ${cellStyle(c.taux)}`}
                         >
                           <span className="text-base font-bold">{c.taux}%</span>
-                          <span className="text-[10px] opacity-70 mt-0.5">{c.evalues}/{c.total}</span>
+                          <span className="text-[10px] mt-0.5">{c.evalues}/{c.total}</span>
                         </Link>
                         {pdfHrefFor && soaRefusFor?.(row.orgId) && (
-                          <span className="text-[9px] text-gray-400 cursor-help" title={soaRefusFor(row.orgId) ?? undefined}>{soaRefusLabel ?? 'SoA'}</span>
+                          <span className="text-[9px] text-gray-600 cursor-help" title={soaRefusFor(row.orgId) ?? undefined}>{soaRefusLabel ?? 'SoA'}</span>
                         )}
                         {pdfHrefFor && !soaRefusFor?.(row.orgId) && (
-                          <span className="text-[9px] flex gap-2 text-gray-400">
-                            <Link prefetch={false} href={hrefFor ? hrefFor(row.orgId, r.id) : '/analyses'} className="underline hover:text-gray-600">CSV</Link>
-                            <Link prefetch={false} href={pdfHrefFor(row.orgId, r.id)} className="underline hover:text-gray-600">PDF</Link>
-                            {pptxHrefFor && <Link prefetch={false} href={pptxHrefFor(row.orgId, r.id)} className="underline hover:text-gray-600">PPTX</Link>}
+                          <span className="text-[9px] flex gap-2 text-gray-600">
+                            <Link prefetch={false} href={hrefFor ? hrefFor(row.orgId, r.id) : '/analyses'} className="underline hover:text-gray-900 dark:hover:text-gray-100">CSV</Link>
+                            <Link prefetch={false} href={pdfHrefFor(row.orgId, r.id)} className="underline hover:text-gray-900 dark:hover:text-gray-100">PDF</Link>
+                            {pptxHrefFor && <Link prefetch={false} href={pptxHrefFor(row.orgId, r.id)} className="underline hover:text-gray-900 dark:hover:text-gray-100">PPTX</Link>}
                           </span>
                         )}
                       </div>
                     ) : (
-                      <span className="text-gray-300">—</span>
+                      <span className="text-gray-500">—</span>
                     )}
                   </td>
                 )

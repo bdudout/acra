@@ -211,7 +211,7 @@ export default async function ConformiteGlobalPage() {
             soaRefusLabel="SoA"
           />
           {rows.length > 0 && (
-            <p className="text-xs text-gray-400 mt-3">{t.conformiteGlobal.legend}</p>
+            <p className="text-xs text-gray-600 mt-3">{t.conformiteGlobal.legend}</p>
           )}
         </div>
       </main>

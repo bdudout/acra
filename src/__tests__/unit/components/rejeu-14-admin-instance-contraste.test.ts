@@ -43,3 +43,14 @@ describe('rejeu 14 : /admin/instance lisible', () => {
     }
   })
 })
+
+// Rejeu 16 : lien « OpenAPI » dans une phrase de /admin/instance, distingué par la seule couleur (axe link-in-text-block,
+// WCAG 1.4.1) → souligné en permanence, pas seulement au survol.
+describe('rejeu 16 : lien OpenAPI souligné', () => {
+  it('ApiKeysManager : le lien vers openapi.json porte « underline »', () => {
+    const ligne = lire('src/components/ApiKeysManager.tsx').split('\n').find(l => l.includes('/api/v1/openapi.json'))
+    expect(ligne).toBeDefined()
+    const cls = ligne!.match(/href="\/api\/v1\/openapi\.json"[^>]*className="([^"]*)"/)?.[1] ?? ''
+    expect(cls.split(/\s+/)).toContain('underline')
+  })
+})

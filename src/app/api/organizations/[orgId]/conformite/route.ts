@@ -2,8 +2,8 @@ import { missingExclusionJustifications } from '@/lib/conformite'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { lockConformite, ensureConformiteRow } from '@/lib/row-lock.server'
-import { getAnalyseScope } from '@/lib/org-context.server'
-import { canReadOrgResource, peutGererConformite } from '@/lib/permissions'
+import { getAnalyseScope, roleSurRessource } from '@/lib/org-context.server'
+import { canReadOrgResource, peutGererConformite, peutLireDonneesConformite } from '@/lib/permissions'
 import { requireSession } from '@/lib/route-guard.server'
 import { withAccess } from '@/lib/with-access.server'
 import {
@@ -127,8 +127,9 @@ export const DELETE = withAccess(GESTION, async (req, { user, role, orgId }) => 
 
 /**
  * GET /api/organizations/[orgId]/conformite?referentiel=ISO27001 — état courant +
- * historique des snapshots (avec taux calculé). Lecture : utilisateur authentifié
- * dont le périmètre couvre l'organisation.
+ * historique des snapshots (avec taux calculé). Lecture : périmètre couvrant l'organisation ET
+ * `peutLireDonneesConformite` sur le rôle EFFECTIF dans cette organisation (rejeu 16 : Lecteur et Métier n'y lisent
+ * ni taux ni évaluations, écran SoA ou non ; la 3ᵉ ligne garde l'historique du tableau de bord).
  */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ orgId: string }> }) {
   const { orgId } = await params
@@ -137,6 +138,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ orgI
   const scope = await getAnalyseScope(g.user.id, g.user.role)
   if (!canReadOrgResource(orgId, scope.scope)) {
     return NextResponse.json({ error: 'Organisation hors périmètre' }, { status: 403 })
+  }
+  if (!peutLireDonneesConformite(await roleSurRessource(g.user.id, g.user.role, orgId))) {
+    return NextResponse.json({ error: 'forbidden' }, { status: 403 })
   }
 
   const sp = new URL(req.url).searchParams

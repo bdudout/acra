@@ -97,6 +97,8 @@ const ECRANS_MESURES = [
   // v2-rejeu-8 §2 : /actions, /configuration/entites et /admin/security.
   'src/components/PlansActionsView.tsx', 'src/components/EntitesRolesManager.tsx', 'src/components/ReferentielEntites.tsx',
   'src/components/HistoriqueEntites.tsx', 'src/components/EntitySyncManager.tsx', 'src/app/admin/security/page.tsx',
+  // v2-rejeu-16 : écran complet /conformite en clair.
+  'src/components/ConformiteHeatmap.tsx', 'src/app/conformite/page.tsx',
 ]
 
 describe('textes pâles (KO-R6-4)', () => {
@@ -179,6 +181,25 @@ describe('textes pâles (KO-R6-4)', () => {
     expect(contrastRatio('#a5b8fc', '#1e2939')).toBeGreaterThanOrEqual(4.5)
   })
 
+  // v2-rejeu-16 : 5 nœuds color-contrast en clair sur /conformite (liens CSV/PDF/PPTX et légende #99a1af à 2,6:1,
+  // « évalués/total » en opacity-70 à 3,4:1). Les liens SoA sont dans un <span> pâle : invisible pour lignesPales.
+  it('/conformite : liens SoA, motif de refus, légende et « évalués/total » lisibles en clair et en sombre', () => {
+    const heatmap = lire('src/components/ConformiteHeatmap.tsx')
+    const pale = /(?<![\w:/-])text-gray-(?:300|400)(?![\w/-])/
+    for (const repere of ['flex gap-2', 'cursor-help', '{c.evalues}/{c.total}']) {
+      const ligne = heatmap.split('\n').find(l => l.includes(repere))
+      expect(ligne, repere).toBeDefined()
+      expect(ligne, repere).not.toMatch(pale)
+      expect(ligne, repere).not.toMatch(/(?<![\w:/-])opacity-(?:[1-7]\d)(?![\w/-])/)
+    }
+    expect(heatmap.split('\n').find(l => l.includes('flex gap-2'))).toMatch(/(?<![\w:/-])text-gray-600(?![\w/-])/)
+    const legende = lire('src/app/conformite/page.tsx').split('\n').find(l => l.includes('t.conformiteGlobal.legend}'))
+    expect(legende).toMatch(/(?<![\w:/-])text-gray-600(?![\w/-])/)
+    expect(contrastRatio(HEX.gray600, HEX.white)).toBeGreaterThanOrEqual(4.5)
+    expect(contrastRatio(HEX.darkGray600, HEX.gray800)).toBeGreaterThanOrEqual(4.5) // sombre : carte gray-800
+    expect(contrastRatio('#016630', '#dcfce7')).toBeGreaterThanOrEqual(4.5) // green-800 sur green-100, sans opacité
+  })
+
   // Cliquet : le reste du code ne doit pas ajouter de texte gris clair (dette historique, à réduire).
   it('cliquet global : le nombre de textes pâles ne doit pas augmenter', () => {
     let total = 0
@@ -187,5 +208,5 @@ describe('textes pâles (KO-R6-4)', () => {
   })
 })
 
-// Relevé du 19/12/2026 après v2-rejeu-14 (/admin/instance corrigé : 307 → 289) ; à abaisser quand on en corrige d’autres.
-const CLIQUET = 289
+// Relevé du 19/12/2026 après v2-rejeu-16 (/conformite corrigé : 289 → 287) ; à abaisser quand on en corrige d’autres.
+const CLIQUET = 287

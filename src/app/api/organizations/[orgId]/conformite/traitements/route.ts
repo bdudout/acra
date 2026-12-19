@@ -11,8 +11,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { Prisma } from '@prisma/client'
-import { getAnalyseScope } from '@/lib/org-context.server'
-import { canReadOrgResource, peutGererConformite } from '@/lib/permissions'
+import { getAnalyseScope, roleSurRessource } from '@/lib/org-context.server'
+import { canReadOrgResource, peutGererConformite, peutLireDonneesConformite } from '@/lib/permissions'
 import { requireSession } from '@/lib/route-guard.server'
 import { withAccess } from '@/lib/with-access.server'
 import { controlerEcheanceDerogation, isTraitementType, traitementsConformiteIndisponibles, sanitizeRefs, statutCreationTraitement, statutEffectifTraitement } from '@/lib/conformite-traitement'
@@ -35,6 +35,10 @@ export async function GET(req: NextRequest, { params }: Params) {
   const scope = await getAnalyseScope(g.user.id, g.user.role)
   if (!canReadOrgResource(orgId, scope.scope)) {
     return NextResponse.json({ error: 'Organisation hors périmètre' }, { status: 403 })
+  }
+  // Rejeu 16 : ni Lecteur ni Métier (rôle EFFECTIF dans l'organisation visée).
+  if (!peutLireDonneesConformite(await roleSurRessource(g.user.id, g.user.role, orgId))) {
+    return NextResponse.json({ error: 'forbidden' }, { status: 403 })
   }
   const sp = new URL(req.url).searchParams
   const referentiel = (sp.get('referentiel') ?? '').trim()

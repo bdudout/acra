@@ -555,6 +555,15 @@ export function peutLireConformite(role: UserRole): boolean {
   return peutGererConformite(role) || role === 'ANALYSTE'
 }
 
+/**
+ * Peut lire les DONNÉES de conformité d'une organisation (taux, évaluations, suivis, traitements, carte du tableau de
+ * bord) : tout rôle sauf ceux en lecture seule (Lecteur, Métier) — rejeu 16, décision du pilote. Distincte de
+ * `peutLireConformite` (écran /conformite complet) : la 3ᵉ ligne et la direction gardent ces données sans l'écran.
+ */
+export function peutLireDonneesConformite(role: UserRole): boolean {
+  return role !== 'LECTEUR' && role !== 'METIER'
+}
+
 /** Peut gérer la bibliothèque documentaire : admin, RSSI, RISK_MANAGER, CONFORMITE ou DPO. */
 export function peutGererDocuments(role: UserRole): boolean {
   return isAdminRole(role) || role === 'RSSI' || role === 'RISK_MANAGER' || role === 'CONFORMITE' || role === 'DPO'

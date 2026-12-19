@@ -19,6 +19,7 @@ import NouvelleAnalyseMenu from '@/components/NouvelleAnalyseMenu'
 import { getOrgConfig } from '@/lib/org-config.server'
 import { analyseWhereClause, canCreateAnalyse, canEditAnalyse, isAdminRole, type UserRole } from '@/lib/permissions'
 import { getAnalyseScope } from '@/lib/org-context.server'
+import { orgIdsDonneesConformiteLisibles } from '@/lib/conformite-lecture.server'
 import { getServerT, getServerLocale } from '@/lib/i18n'
 import { formatDate } from '@/lib/format'
 import { sanitizeConformite, conformiteStats, deriveNonConformites } from '@/lib/conformite'
@@ -147,10 +148,11 @@ export default async function DashboardPage() {
   // Palier 2 — conformité au niveau ORGANISATION : entités Conformite des organisations
   // visibles, éditables inline par les rôles de gouvernance (via l'API org).
   const canGovern = isAdminRole(userRole) || userRole === 'RSSI' || userRole === 'RISK_MANAGER'
-  const visibleOrgIds = __org.scope.visibleOrgIds ?? []
-  const orgConformites = visibleOrgIds.length > 0
+  // Rejeu 16 : ni chargées ni affichées là où l'utilisateur n'est que Lecteur ou Métier (rôle effectif par organisation).
+  const orgIdsConformite = await orgIdsDonneesConformiteLisibles(userId, userRole, __org.scope.visibleOrgIds ?? [])
+  const orgConformites = orgIdsConformite.length > 0
     ? await prisma.conformite.findMany({
-        where: { organizationId: { in: visibleOrgIds } },
+        where: { organizationId: { in: orgIdsConformite } },
         select: { id: true, organizationId: true, referentiel: true, entries: true, organization: { select: { nom: true } } },
       })
     : []
