@@ -5,6 +5,7 @@
 // Les libellés restent au template (i18n) : ce module ne produit que des CLÉS.
 
 import type { HeatGrid } from '@/lib/carto-export'
+import { sanitizeConformite, conformiteStats } from '@/lib/conformite'
 
 export const COMITE_TYPES = ['RISQUES', 'CONFORMITE', 'INCIDENTS'] as const
 /** Type de comité (dossier assemblé) : risques, conformité ou incidents. */
@@ -26,13 +27,22 @@ export interface ComiteConsolide {
   regulateur?: { echues: number; sous30j: number }
   kri?: { enAlerte: number; critique: number; total?: number; evalues?: number }
   dora?: { majeurs: number; evalues: number }
+  /** Suivis de conformité aux référentiels (module Conformité) : nombre de suivis, taux mis en commun, écarts. */
+  conformite?: { referentiels: number; tauxConformite: number | null; nonConformes: number }
 }
 
 /** Modules GRC actifs déterminant les sections incluses dans un pack comité. */
 export interface ComiteModules {
   risques: boolean; appetit: boolean; incidents: boolean; controles: boolean
   audit: boolean; regulateur: boolean; kri: boolean; dora: boolean
+  /** Module Conformité (facultatif : absent = inactif). */
+  conformite?: boolean
 }
+
+/** Sections possibles d'un dossier de comité, ordre canonique (cochables par l'ADMIN, D14c). */
+export const SECTIONS_COMITE = ['risques', 'appetit', 'incidents', 'conformite', 'controles', 'audit', 'regulateur', 'kri', 'dora'] as const
+/** Identifiant d'une section du dossier de comité. */
+export type SectionComite = (typeof SECTIONS_COMITE)[number]
 
 /** Une métrique d'un pack comité (clé i18n + valeur, avec drapeaux alerte/positif). */
 /** `cible` : valeur visée affichée à côté de l'indicateur (« 80% », « 0 ») ; `cibleMinimum` : la cible est un plancher. Absente sans cible. */
@@ -58,17 +68,42 @@ export interface ComitePack {
 
 const CONFORMITE_SEUIL = 80
 
+/**
+ * Synthèse des suivis de conformité aux référentiels pour le dossier de comité (D14c) : nombre de suivis, taux mis en
+ * commun (conformes / évalués hors NA, dérogés compris au dénominateur), écarts (partiels + non conformes).
+ */
+export function syntheseConformiteComite(suivis: readonly unknown[]): NonNullable<ComiteConsolide['conformite']> {
+  let conforme = 0, pertinents = 0, nonConformes = 0
+  for (const entries of suivis) {
+    const st = conformiteStats(sanitizeConformite(entries), 0)
+    conforme += st.conforme
+    pertinents += st.conforme + st.partiel + st.nonConforme + st.deroge
+    nonConformes += st.partiel + st.nonConforme
+  }
+  return { referentiels: suivis.length, tauxConformite: pertinents > 0 ? Math.round((conforme / pertinents) * 100) : null, nonConformes }
+}
+
 /** Ordre canonique des sections, réordonné selon le type de comité (priorité). */
-const ORDRE_BASE = ['risques', 'appetit', 'incidents', 'controles', 'audit', 'regulateur', 'kri', 'dora'] as const
+const ORDRE_BASE = ['risques', 'appetit', 'incidents', 'conformite', 'controles', 'audit', 'regulateur', 'kri', 'dora'] as const
 
 function ordrePourType(type: ComiteType): readonly string[] {
-  if (type === 'CONFORMITE') return ['controles', 'audit', 'regulateur', 'risques', 'appetit', 'kri', 'incidents', 'dora']
-  if (type === 'INCIDENTS') return ['incidents', 'dora', 'regulateur', 'kri', 'risques', 'controles', 'audit', 'appetit']
+  if (type === 'CONFORMITE') return ['conformite', 'controles', 'audit', 'regulateur', 'risques', 'appetit', 'kri', 'incidents', 'dora']
+  if (type === 'INCIDENTS') return ['incidents', 'dora', 'regulateur', 'kri', 'risques', 'conformite', 'controles', 'audit', 'appetit']
   return ORDRE_BASE
 }
 
-/** Assemble le dossier de comité (sections + métriques) à partir de la donnée consolidée et des modules actifs. */
-export function buildComitePack(type: ComiteType, c: ComiteConsolide, m: ComiteModules): ComitePack {
+/**
+ * Assemble le dossier de comité (sections + métriques) à partir de la donnée consolidée et des modules actifs.
+ * `sections` (D14c) : sections retenues par l'ADMIN (défaut : toutes) ; une section décochée disparaît avec ses points
+ * d'attention.
+ */
+export function buildComitePack(type: ComiteType, c: ComiteConsolide, m0: ComiteModules, sections?: readonly SectionComite[]): ComitePack {
+  const garde = (id: SectionComite) => !sections || sections.includes(id)
+  const m: ComiteModules = {
+    risques: m0.risques && garde('risques'), appetit: m0.appetit && garde('appetit'), incidents: m0.incidents && garde('incidents'),
+    controles: m0.controles && garde('controles'), audit: m0.audit && garde('audit'), regulateur: m0.regulateur && garde('regulateur'),
+    kri: m0.kri && garde('kri'), dora: m0.dora && garde('dora'), conformite: !!m0.conformite && garde('conformite'),
+  }
   const sectionsById = new Map<string, ComiteSection>()
 
   if (m.risques && c.risques) {
@@ -141,7 +176,16 @@ export function buildComitePack(type: ComiteType, c: ComiteConsolide, m: ComiteM
     ] })
   }
 
-  const sections: ComiteSection[] = ordrePourType(type)
+  if (m.conformite && c.conformite) {
+    const taux = c.conformite.tauxConformite
+    sectionsById.set('conformite', { id: 'conformite', metrics: [
+      { key: 'referentiels', value: c.conformite.referentiels },
+      { key: 'tauxConformite', value: taux == null ? '—' : `${taux}%`, alerte: taux != null && taux < CONFORMITE_SEUIL, positif: taux != null && taux >= CONFORMITE_SEUIL, cible: `${CONFORMITE_SEUIL}%`, cibleMinimum: true },
+      { key: 'nonConformes', value: c.conformite.nonConformes, alerte: c.conformite.nonConformes > 0, cible: '0' },
+    ] })
+  }
+
+  const sectionsRetenues: ComiteSection[] = ordrePourType(type)
     .map(id => sectionsById.get(id))
     .filter((s): s is ComiteSection => s != null)
 
@@ -160,7 +204,8 @@ export function buildComitePack(type: ComiteType, c: ComiteConsolide, m: ComiteM
   if (m.incidents && c.incidents) push(c.incidents.ouverts > 0, 'incidentsOuverts', 'info', c.incidents.ouverts)
   if (m.incidents && c.incidents) push((c.incidents.aQualifier ?? 0) > 0, 'incidentsAQualifier', 'alerte', c.incidents.aQualifier ?? 0)
 
-  return { type, sections, highlights, base: baseEvaluation(c, m), ...(c.risques?.grid ? { heatmap: c.risques.grid } : {}) }
+  // Base d'évaluation du verdict : sur les modules actifs (indépendante des sections affichées).
+  return { type, sections: sectionsRetenues, highlights, base: baseEvaluation(c, m0), ...(m.risques && c.risques?.grid ? { heatmap: c.risques.grid } : {}) }
 }
 
 // Signaux d'alerte considérés comme « de crise » pour le verdict global (#134 M5).

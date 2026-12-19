@@ -8,7 +8,8 @@
  *   • Hydroclinical (santé)      — rançongiciel (54 % des menaces santé), vol de
  *     dossiers patients (données #1 ciblées), DDoS hacktiviste, vulnérabilités.
  *
- * Idempotent. Lancement : `npm run db:seed:demo` (tsx). Ne crée QUE de la donnée de
+ * Idempotent. Crée les trois organisations si elles n'existent pas. Lancement : `npm run db:seed:demo` (tsx), ou
+ * dans l'image de production : `node .seed-runtime/seed-demo-realistic.cjs` (compilé par scripts/compile-seeds.mjs). Ne crée QUE de la donnée de
  * démonstration (incidents, politique socle, contrôles, comptes de test sectoriels).
  * Sources : ENISA Threat Landscape 2025 (finance & santé).
  */
@@ -150,8 +151,16 @@ async function main() {
   const now = Date.now()
 
   for (const sec of SECTEURS) {
-    const org = await prisma.organization.findFirst({ where: { nom: sec.nom }, select: { id: true } })
-    if (!org) { console.log(`⤫ organisation absente: ${sec.nom} (ignorée)`); continue }
+    // Organisation sectorielle : créée si absente (installation neuve), comme la création d'une racine dans
+    // l'interface (création puis chemin matérialisé « /<id>/ », cf. src/app/api/admin/organizations/route.ts).
+    let org = await prisma.organization.findFirst({ where: { nom: sec.nom }, select: { id: true } })
+    if (!org) {
+      const slugBase = `demo-${sec.nom.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
+      const existe = await prisma.organization.findUnique({ where: { slug: slugBase }, select: { id: true } })
+      const cree = await prisma.organization.create({ data: { nom: sec.nom, slug: existe ? `${slugBase}-${now}` : slugBase, parentId: null, path: '/' }, select: { id: true } })
+      org = await prisma.organization.update({ where: { id: cree.id }, data: { path: `/${cree.id}/` }, select: { id: true } })
+      console.log(`+ organisation de démonstration créée : ${sec.nom}`)
+    }
     const orgId = org.id
 
     // 1) Modules activés + seuils DORA par défaut

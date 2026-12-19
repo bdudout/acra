@@ -52,7 +52,7 @@ describe('catalogue 1.13', () => {
 
 describe('MCP read_sector_examples : consignes pour l’assistant', () => {
   it('rappelle que les exemples sont un socle à compléter (chaîne d’attaque, vecteurs techniques) et à restituer sans identifiants internes', async () => {
-    const out = JSON.parse((await readSectorExamplesTool.handler({ secteur: 'santé', sousSecteur: 'sante-portail' }, { organizationId: 'o', keyId: 'k' })).content[0].text)
+    const out = JSON.parse((await readSectorExamplesTool.handler({ secteur: 'santé', sousSecteur: 'sante-portail' }, { organizationId: 'o', keyId: 'k', acteur: { userId: 'u1', role: 'ADMIN' as const } })).content[0].text)
     expect(out.consignes).toMatch(/socle/i); expect(out.consignes).toMatch(/ATT&CK/); expect(out.consignes).toMatch(/identifiants internes/i)
   })
 })

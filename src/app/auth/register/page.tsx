@@ -92,7 +92,7 @@ export default function RegisterPage() {
         </div>
 
         <h2 className="text-xl font-semibold text-gray-800 mb-2">{t.auth.register.title}</h2>
-        <p className="text-sm text-gray-500 mb-6">{t.auth.register.description}</p>
+        <p className="text-sm text-gray-600 mb-6">{t.auth.register.description}</p>
 
         {isDemo && (
           <div className="bg-indigo-50 border border-indigo-200 text-indigo-800 rounded-lg px-4 py-3 text-sm mb-4">

@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import Navbar from '@/components/Navbar'
 import AdminNav from '@/components/AdminNav'
 import { useTranslation } from '@/lib/i18n/context'
-import { ROLE_LABELS, ROLES_ATTRIBUABLES } from '@/lib/permissions'
+import { ROLES_ATTRIBUABLES } from '@/lib/permissions'
 import OrgLogo from '@/components/OrgLogo'
 import { Building2, Download, Plus, Save, Trash2, X, Users } from 'lucide-react'
 
@@ -46,8 +46,10 @@ export default function OrganizationsAdminPage() {
 
   // Garde : réservé au SUPER_ADMIN.
   useEffect(() => {
-    if (status === 'authenticated' && (session?.user as any)?.role !== 'SUPER_ADMIN') router.replace('/dashboard')
+    if (status === 'authenticated' && (session?.user as { role?: string } | undefined)?.role !== 'SUPER_ADMIN') router.replace('/dashboard')
   }, [status, session, router])
+  // API réservées au SUPER_ADMIN : un ADMIN d'organisation renvoyé ci-dessus ne les appelle pas (pas de 403 en console).
+  const autorise = status === 'authenticated' && (session?.user as { role?: string } | undefined)?.role === 'SUPER_ADMIN'
 
   const loadOrgs = useCallback(async () => {
     setLoading(true)
@@ -61,7 +63,7 @@ export default function OrganizationsAdminPage() {
     if (res.ok) setMembers((await res.json()).members ?? [])
   }, [])
 
-  useEffect(() => { loadOrgs() }, [loadOrgs])
+  useEffect(() => { if (autorise) loadOrgs() }, [loadOrgs, autorise])
   useEffect(() => { if (selected) loadMembers(selected) }, [selected, loadMembers])
   useEffect(() => {
     const org = orgs.find(candidate => candidate.id === selected)
@@ -71,11 +73,12 @@ export default function OrganizationsAdminPage() {
     }
   }, [selected, orgs])
   useEffect(() => {
+    if (!autorise) return
     fetch('/api/admin/scales-scope', { cache: 'no-store' })
       .then(r => (r.ok ? r.json() : null))
       .then(d => { if (d?.scalesScope) setScalesScope(d.scalesScope) })
       .catch(() => {})
-  }, [])
+  }, [autorise])
 
   async function changeScalesScope(mode: 'SHARED' | 'PER_ORG') {
     setScalesScope(mode)
@@ -201,7 +204,7 @@ export default function OrganizationsAdminPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <Navbar />
-      <main className="max-w-5xl mx-auto px-4 py-8">
+      <main id="main-content" tabIndex={-1} className="max-w-5xl mx-auto px-4 py-8">
         <AdminNav active="organizations" />
         <h1 className="mb-1 flex items-center gap-2 text-2xl font-bold text-gray-800">
           <Building2 size={22} className="text-ebios-600" /> {o.title}
@@ -305,7 +308,7 @@ export default function OrganizationsAdminPage() {
                   />
                   <div className="flex gap-2">
                     <select value={mRole} onChange={e => setMRole(e.target.value as typeof mRole)} className="flex-1 rounded-md border border-gray-300 px-2 py-1.5 text-sm">
-                      {ASSIGNABLE_ROLES.map(r => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
+                      {ASSIGNABLE_ROLES.map(r => <option key={r} value={r}>{t.roles[r]}</option>)}
                     </select>
                     <select value={mScope} onChange={e => setMScope(e.target.value as typeof mScope)} className="flex-1 rounded-md border border-gray-300 px-2 py-1.5 text-sm">
                       <option value="NODE">{o.scopeNode}</option>
@@ -323,7 +326,7 @@ export default function OrganizationsAdminPage() {
                       <span className="min-w-0">
                         <span className="block truncate font-medium text-gray-700">{m.user.name || m.user.email}</span>
                         <span className="block truncate text-xs text-gray-400">
-                          {m.user.email} · {ROLE_LABELS[m.role as keyof typeof ROLE_LABELS] ?? m.role} · {m.scope === 'SUBTREE' ? o.scopeSubtree : o.scopeNode}
+                          {m.user.email} · {(t.roles as Record<string, string>)[m.role] ?? m.role} · {m.scope === 'SUBTREE' ? o.scopeSubtree : o.scopeNode}
                         </span>
                       </span>
                       <button onClick={() => removeMember(m.id)} title={o.remove} aria-label={o.remove} className="shrink-0 rounded-sm p-1 text-gray-400 hover:bg-red-50 hover:text-red-600"><X size={15} /></button>

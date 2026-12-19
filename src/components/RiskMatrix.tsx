@@ -71,11 +71,9 @@ export default function RiskMatrix({
     .map(s => ({ label: s.label, couleur: s.couleur }))
 
   return (
-    <div className="overflow-x-auto">
-      <table className="text-xs border-collapse w-full max-w-lg" role="grid" aria-label="Matrice des risques — vraisemblance par gravité">
-        <caption className="sr-only">
-          Matrice des risques : chaque cellule liste les risques positionnés selon leur vraisemblance (lignes) et leur gravité (colonnes).
-        </caption>
+    <div className="overflow-x-auto max-w-full min-w-0">
+      <table className="text-xs border-collapse w-full max-w-lg" role="grid" aria-label={t.a11y.riskMatrix}>
+        <caption className="sr-only">{t.matrix.caption}</caption>
         <thead>
           <tr>
             <th scope="col" className="p-2 text-gray-500 text-left">
@@ -105,7 +103,9 @@ export default function RiskMatrix({
                       key={cell.gravite}
                       className="p-2 border border-gray-200 align-top h-14 w-24"
                       style={{ backgroundColor: withAlpha(cell.couleur, '26') }}
-                      aria-label={`Vraisemblance ${vLabel}, Gravité ${gLabel} (${cell.label}) — ${inCell.length === 0 ? 'aucun risque' : `${inCell.length} risque${inCell.length > 1 ? 's' : ''}`}`}
+                      aria-label={t.matrix.cellAria
+                        .replace('{v}', vLabel).replace('{g}', gLabel).replace('{niveau}', trL(cell.label))
+                        .replace('{risques}', inCell.length === 0 ? t.matrix.noRisk : inCell.length === 1 ? t.matrix.oneRisk : t.matrix.manyRisks.replace('{n}', String(inCell.length)))}
                     >
                       <div className="flex flex-wrap gap-1">
                         {inCell.map(r => (

@@ -1,15 +1,14 @@
-import { canReadOrgResource } from '@/lib/permissions'
+import { canReadOrgResource, peutLireDonneesConformite, type UserRole } from '@/lib/permissions'
 /**
  * GET /api/organizations/[orgId]/conformite/suivis?referentiel=X — liste les SUIVIS
  * de conformité (org-wide + par entité/socle) d'un référentiel, avec leur taux.
- * Lecture : utilisateur dont le périmètre couvre l'organisation.
+ * Lecture : périmètre couvrant l'organisation ET `peutLireDonneesConformite` sur le rôle EFFECTIF (rejeu 16).
  */
 import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { getAnalyseScope } from '@/lib/org-context.server'
-import { type UserRole } from '@/lib/permissions'
+import { getAnalyseScope, roleSurRessource } from '@/lib/org-context.server'
 import { getServerLocale } from '@/lib/i18n'
 import { getExigencesFor } from '@/lib/referentiel.server'
 import { sanitizeConformite, conformiteStats } from '@/lib/conformite'
@@ -28,6 +27,9 @@ export async function GET(req: NextRequest, { params }: Params) {
   const scope = await getAnalyseScope(userId, userRole)
   if (!canReadOrgResource(orgId, scope.scope)) {
     return NextResponse.json({ error: 'Organisation hors périmètre' }, { status: 403 })
+  }
+  if (!peutLireDonneesConformite(await roleSurRessource(userId, userRole, orgId))) {
+    return NextResponse.json({ error: 'forbidden' }, { status: 403 })
   }
 
   const referentiel = new URL(req.url).searchParams.get('referentiel') ?? ''

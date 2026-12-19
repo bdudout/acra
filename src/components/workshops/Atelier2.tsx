@@ -31,6 +31,7 @@ import { useTranslation } from '@/lib/i18n/context'
 import { uid } from '@/lib/uid'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import BrouillonAtelier from '@/components/BrouillonAtelier'
+import ZoneEdition, { BoutonConsultation } from '@/components/workshops/ZoneEdition'
 import AutoSaveBadge from '@/components/AutoSaveBadge'
 import { enregistrerAtelier } from '@/lib/atelier-save'
 import { useAutoSave } from '@/lib/useAutoSave'
@@ -137,7 +138,7 @@ export default function Atelier2({ analyseId, initialData, analyse, flashMode, e
   const { status: autoStatus, lastSaved, error: autoError, saveNow } = useAutoSave(
     autoSaveData,
     // Verrou optimiste (T9) : un autre éditeur a enregistré cet atelier → 409, rien n'est écrasé.
-    (data) => enregistrerAtelier(analyseId, 2, data, revisionRef, { conflit: t.apiErrors.CONFLIT_EDITION, echec: t.brouillonAtelier.reprise }),
+    (data, depart) => enregistrerAtelier(analyseId, 2, data, revisionRef, { conflit: t.apiErrors.CONFLIT_EDITION, echec: t.brouillonAtelier.reprise }, depart),
     { delay: 1500, disabled: !editable }
   )
 
@@ -272,7 +273,7 @@ export default function Atelier2({ analyseId, initialData, analyse, flashMode, e
             <div className="flex items-center justify-between mb-1">
               {/* h3 commenté : titre déjà affiché en h1 par la page atelier */}
               {/* <h3 className="font-semibold text-red-900">{t.workshop.a2.title}</h3> */}
-              <AutoSaveBadge status={autoStatus} lastSaved={lastSaved} error={autoError} /><BrouillonAtelier analyseId={analyseId} num={2} />
+              <AutoSaveBadge status={autoStatus} lastSaved={lastSaved} error={autoError} /><BrouillonAtelier analyseId={analyseId} num={2} actuel={autoSaveData} revision={Number(analyse?.revisionAtelier2 ?? 0)} />
             </div>
             <p className="text-sm text-red-800">{t.workshop.a2.desc}</p>
           </div>
@@ -295,6 +296,8 @@ export default function Atelier2({ analyseId, initialData, analyse, flashMode, e
         </button>
       </div>
 
+      {/* BAL-KO-2 : lecture seule réelle (onglets hors zone) */}
+      <ZoneEdition editable={editable}>
       {activeTab === 'saisie' && (
         <>
           {ovWarning && (
@@ -420,7 +423,7 @@ export default function Atelier2({ analyseId, initialData, analyse, flashMode, e
                         </span>
                         <span className="text-gray-500" aria-hidden="true">{expanded ? '▲' : '▼'}</span>
                       </div>
-                      <button aria-label="Supprimer" onClick={e => { e.stopPropagation(); setPendingDelete({ msg: t.deleteDialog.source, action: () => removeSource(s.id) }) }} className="text-gray-500 hover:text-red-500"><span aria-hidden="true">✕</span></button>
+                      <button aria-label={t.delete} onClick={e => { e.stopPropagation(); setPendingDelete({ msg: t.deleteDialog.source, action: () => removeSource(s.id) }) }} className="text-gray-500 hover:text-red-500"><span aria-hidden="true">✕</span></button>
                     </div>
 
                     {expanded && (
@@ -541,7 +544,7 @@ export default function Atelier2({ analyseId, initialData, analyse, flashMode, e
                                       <option value="P1">{t.workshop.a2.ovP1Option}</option>
                                       <option value="P2">{t.workshop.a2.ovP2Option}</option>
                                     </select>
-                                    <button aria-label="Supprimer" onClick={() => setPendingDelete({ msg: t.deleteDialog.ov, action: () => removeOV(s.id, ov.id) })} className="text-gray-500 hover:text-red-500 px-1"><span aria-hidden="true">✕</span></button>
+                                    <button aria-label={t.delete} onClick={() => setPendingDelete({ msg: t.deleteDialog.ov, action: () => removeOV(s.id, ov.id) })} className="text-gray-500 hover:text-red-500 px-1"><span aria-hidden="true">✕</span></button>
                                   </div>
                                 </div>
                               </div>
@@ -678,14 +681,16 @@ export default function Atelier2({ analyseId, initialData, analyse, flashMode, e
       )}
 
       {activeTab === 'saisie' ? (
-        <button onClick={goToCouples} className="btn-primary w-full text-base py-3">
+        <BoutonConsultation onClick={goToCouples} className="btn-primary w-full text-base py-3">
           {t.workshop.a2.nextCouples}
-        </button>
+        </BoutonConsultation>
       ) : (
         <button onClick={save} disabled={saving} className="btn-primary w-full text-base py-3">
           {saving ? t.workshop.saving : t.workshop.saveNext}
         </button>
       )}
+
+      </ZoneEdition>
 
       {pendingDelete && (
         <ConfirmDialog

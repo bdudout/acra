@@ -15,6 +15,8 @@ import { consolidatedTiersForOrg } from '@/lib/tiers.server'
 import { toCsvCell } from '@/lib/spreadsheet-safe'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { resolveTierIdInput } from '@/lib/tier-registry.server'
+import { chargerArrangementsTic } from '@/lib/registre-tic.server'
+import { qualiteListe } from '@/lib/qualite-liste.server'
 
 export const dynamic = 'force-dynamic'
 
@@ -33,7 +35,7 @@ export async function GET(req: NextRequest) {
   const cfg = await getOrgConfig(orgId)
   if (!cfg.reglementaireActive) return NextResponse.json({ active: false, arrangements: [] })
 
-  const rows = await prisma.arrangementTic.findMany({ where: { organizationId: orgId }, orderBy: [{ createdAt: 'desc' }] })
+  const rows = await chargerArrangementsTic(orgId)
   const asLib = rows as unknown as ArrangementTic[]
 
   if (new URL(req.url).searchParams.get('format') === 'csv') {
@@ -54,8 +56,11 @@ export async function GET(req: NextRequest) {
   // Identités de tiers autorisées pour l'organisation : liste de choix à la saisie (aucune donnée d'une autre filiale).
   const granted = await prisma.tierOrganization.findMany({ where: { organizationId: orgId }, select: { tier: { select: { id: true, nom: true, lei: true, pays: true } } } })
   const tiersOptions = granted.map(g => g.tier).sort((a, b) => a.nom.localeCompare(b.nom))
+  // Qualité (audit UX B1) : demande en attente, motif de masquage de « Demander la validation » (requêtes fixes).
+  const qualite = await qualiteListe({ orgId, cfg, cibleType: 'CONTRAT_TIC', userId: g.user.id, items: rows.map(r => ({ id: r.id })) })
   const arrangements = rows.map((r, i) => ({
     ...r,
+    ...qualite.get(r.id),
     champsManquants: validerArrangement(r as unknown as ArrangementTic),
     ecosysteme: enrichis[i]?.ecosysteme ?? null,
     qualification: evaluerQuestionnaire((r as { questionnaire?: unknown }).questionnaire),

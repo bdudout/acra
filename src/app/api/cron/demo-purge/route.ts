@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { cronRoute } from '@/lib/cron-route.server'
 import { purgeExpiredDemoOrgs, warnExpiringDemoOrgs, isDemoInstance } from '@/lib/demo-server'
 import { auditLog } from '@/lib/logger'
@@ -11,7 +11,9 @@ import { auditLog } from '@/lib/logger'
  * organisations proches de l'expiration (fenêtre `warningDays`, une seule fois) ;
  * (2) PURGE des organisations démo (hors « global ») inactives depuis `inactivityDays`
  * OU créées depuis plus de `hardCapDays` (cf. lib/demo.ts) : analyses (cascade enfants)
- * → organisation (cascade memberships/config/conformités) → comptes de démo orphelins.
+ * → tiers, usages et contrats TIC → sous-organisations puis organisation (cascade) → comptes
+ * de démo orphelins. Une organisation en échec est auditée (`DEMO_ORG_PURGE_FAILED`) et
+ * n'empêche pas les suivantes.
  *
  * Sécurité : 503 si CRON_SECRET absent ; 401 si secret invalide ; 400 si l'instance
  * n'est PAS une instance de démo prouvée — env `ACRA_DEMO_MODE=true` ET marqueur
@@ -19,7 +21,7 @@ import { auditLog } from '@/lib/logger'
  * erreur en démo reste stampée PROD → purge refusée (garde-fou anti-destruction).
  */
 // Authentification + une seule exécution simultanée (bail « demo-purge »).
-export const POST = cronRoute('demo-purge', async (req: NextRequest) => {
+export const POST = cronRoute('demo-purge', async () => {
 
   // Garde-fou : ne JAMAIS purger hors d'une instance de démo prouvée (env + marqueur figé).
   if (!(await isDemoInstance())) {
@@ -28,9 +30,13 @@ export const POST = cronRoute('demo-purge', async (req: NextRequest) => {
 
   // Préavis d'abord (orgs proches de l'expiration), puis purge (orgs expirées).
   const { warned } = await warnExpiringDemoOrgs()
-  const { purged, orgIds } = await purgeExpiredDemoOrgs()
+  const { purged, orgIds, failed } = await purgeExpiredDemoOrgs()
   if (purged > 0) {
     await auditLog('DEMO_ORG_PURGED', { targetType: 'organization', details: { purged, orgIds } })
   }
-  return NextResponse.json({ ok: true, warned, purged })
+  // Une organisation en échec n'empêche pas les suivantes ; elle est tracée et retentée au prochain passage.
+  if (failed.length > 0) {
+    await auditLog('DEMO_ORG_PURGE_FAILED', { targetType: 'organization', details: { failed: failed.length, orgIds: failed } })
+  }
+  return NextResponse.json({ ok: true, warned, purged, failed: failed.length, failedOrgIds: failed })
 })

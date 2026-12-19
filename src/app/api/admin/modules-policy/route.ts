@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { updateGlobalConfiguration } from '@/lib/configuration-server'
 import { canAdminInstance } from '@/lib/permissions'
 import { sanitizeModulesPolicy, GOVERNABLE_MODULES, MODULE_POLICIES } from '@/lib/module-policy'
 import { auditLog, getClientIp } from '@/lib/logger'
@@ -26,7 +27,7 @@ export const PUT = withAccess({ org: 'none', rateLimit: { bucket: 'admin-modules
   }
   const body = await req.json().catch(() => ({})) as { modulesPolicy?: unknown }
   const modulesPolicy = sanitizeModulesPolicy(body.modulesPolicy)
-  await prisma.configuration.update({ where: { id: 'global' }, data: { modulesPolicy } })
+  await updateGlobalConfiguration({ modulesPolicy })
   await auditLog('ORGANIZATION_CONFIG_UPDATED', {
     userId, userRole, ip: getClientIp(req),
     details: { scope: 'modules-policy', modulesPolicy },

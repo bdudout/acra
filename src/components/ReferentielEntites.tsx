@@ -71,7 +71,7 @@ export default function ReferentielEntites() {
     setForm({ id: e.id, nom: e.nom, type: e.type as TypeEntite, codeExterne: e.codeExterne ?? '', alias: e.alias.join(', '), parentId: e.parentId ?? '', organisationLieeId: e.organisationLieeId ?? '', valideDu: jour(e.valideDu), valideAu: jour(e.valideAu), source: e.source })
   }
 
-  if (!data) return <p className="text-sm text-gray-400">…</p>
+  if (!data) return <p className="text-sm text-gray-600">…</p>
   const lignes: Ligne[] = data.entites.map(e => ({ ...e, valideAu: e.valideAu ? new Date(e.valideAu) : null, api: e }))
   const visibles = closes ? lignes : lignes.filter(e => estActive(e))
   const arbre = construireArbre(visibles)
@@ -202,7 +202,7 @@ export default function ReferentielEntites() {
       <label className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
         <input type="checkbox" checked={closes} onChange={ev => setCloses(ev.target.checked)} aria-label={r.afficherCloses} />{r.afficherCloses}
       </label>
-      {arbre.length === 0 ? <p className="text-sm italic text-gray-400">{r.vide}</p> : <ul>{arbre.map(n => rendreNoeud(n, 0))}</ul>}
+      {arbre.length === 0 ? <p className="text-sm italic text-gray-600">{r.vide}</p> : <ul>{arbre.map(n => rendreNoeud(n, 0))}</ul>}
       <HistoriqueEntites key={version} />
     </section>
   )

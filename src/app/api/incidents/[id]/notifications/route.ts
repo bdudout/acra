@@ -27,6 +27,8 @@ async function garde(req: NextRequest, user: SessionUser, id: string) {
 }
 
 async function enregistrer(req: NextRequest, id: string, c: { userId: string; userRole: unknown; incident: { organizationId: string } }, notifications: unknown, action: string, regime: string, phase: string) {
+  // Donnée golden (G2d) : volontairement SANS redescente en BROUILLON — les notifications sont le journal des envois aux
+  // autorités (dates, références), pas le contenu validé de l'incident.
   const updated = await prisma.incident.update({ where: { id }, data: { notifications: notifications as unknown as Prisma.InputJsonValue }, select: { notifications: true } })
   await auditLog('ORGANIZATION_CONFIG_UPDATED', {
     userId: c.userId, userRole: c.userRole as string, organizationId: c.incident.organizationId, ip: getClientIp(req),

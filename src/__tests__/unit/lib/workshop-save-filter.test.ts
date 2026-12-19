@@ -213,3 +213,49 @@ describe('filtrage d\'une liste de scénarios stratégiques', () => {
     })
   })
 })
+
+// ── cleanCadrage (atelier 1) : même allowlist que les ateliers 2–4 (une saisie réimportée depuis un fichier, #298) ──
+import { cleanCadrage } from '@/lib/workshop-sanitize'
+
+describe('cleanCadrage', () => {
+  it('garde les champs du cadrage, écarte id / analyseId / horodatages / champs inconnus', () => {
+    const out = cleanCadrage({
+      perimetre: 'P', objectifsEtude: 'O', missions: 'M', tailleAnalyse: 'PME',
+      valeursMetier: [{ id: 'v1', nom: 'Paie', description: 'long', classification: 'C2' }],
+      biensSupports: [], evenementsRedoutes: [], referentiels: [], socleSecurite: [], customControles: [],
+      id: 'x', analyseId: 'autre', createdAt: 'x', updatedAt: 'x', inconnu: 1,
+    })
+    expect(Object.keys(out).sort()).toEqual(['biensSupports', 'customControles', 'evenementsRedoutes', 'missions', 'objectifsEtude', 'perimetre', 'referentiels', 'socleSecurite', 'tailleAnalyse', 'valeursMetier'])
+    expect(out.valeursMetier).toEqual([{ id: 'v1', nom: 'Paie', description: 'long', classification: 'C2' }])
+  })
+  it('champ absent → non envoyé (une sauvegarde partielle n\'efface rien)', () => {
+    expect(cleanCadrage({ perimetre: 'P' })).toEqual({ perimetre: 'P' })
+  })
+  it('types inattendus écartés ; taille d\'analyse inconnue ignorée', () => {
+    expect(cleanCadrage({ valeursMetier: 'x', tailleAnalyse: 'GEANT', perimetre: 12 })).toEqual({ perimetre: '12' })
+  })
+})
+
+// ── KO-9 (recette 2026-12-16) : une valeur hors énumération ne fait plus échouer Prisma (500) ──────────
+import { normaliserTypeMesure, normaliserStatutMesure } from '@/lib/workshop-sanitize'
+
+describe('énumérations des ateliers (KO-9)', () => {
+  it('catégorie de source inconnue → AUTRE ; connue conservée', () => {
+    expect(cleanSourceRisque({ nom: 'X', categorie: 'INTERNE' }, 'a1').categorie).toBe('AUTRE')
+    expect(cleanSourceRisque({ nom: 'X' }, 'a1').categorie).toBe('AUTRE')
+    expect(cleanSourceRisque({ nom: 'X', categorie: 'ETAT_NATION' }, 'a1').categorie).toBe('ETAT_NATION')
+  })
+  it('type de partie prenante absent ou inconnu → AUTRE', () => {
+    expect(cleanPartiePrenante({ nom: 'P' }, 'a1').type).toBe('AUTRE')
+    expect(cleanPartiePrenante({ nom: 'P', type: 'BIDON' }, 'a1').type).toBe('AUTRE')
+    expect(cleanPartiePrenante({ nom: 'P', type: 'FOURNISSEUR' }, 'a1').type).toBe('FOURNISSEUR')
+  })
+  it('mesures : type et statut hors énumération → valeurs par défaut du schéma', () => {
+    expect(normaliserTypeMesure('HUMAINE')).toBe('ORGANISATIONNELLE')
+    expect(normaliserTypeMesure('TECHNOLOGIQUE')).toBe('TECHNIQUE')
+    expect(normaliserTypeMesure('DETECTIVE')).toBe('DETECTIVE')
+    expect(normaliserTypeMesure('BIDON')).toBe('PREVENTIVE')
+    expect(normaliserStatutMesure('REALISE')).toBe('REALISE')
+    expect(normaliserStatutMesure('FINI')).toBe('A_FAIRE')
+  })
+})

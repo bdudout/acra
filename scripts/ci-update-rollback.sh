@@ -63,6 +63,7 @@ export COMPOSE_PROJECT_NAME="acraci$(basename "$A")"
   # La version source peut précéder le lot snapshot : le script est celui livré
   # par la révision cible, comme lors d'une première mise à jour réelle.
   cp "$SNAPSHOT_SCRIPT" scripts/acra-snapshot.sh; chmod +x scripts/acra-snapshot.sh
+  mkdir -p scripts/lib; cp "$(dirname "$SNAPSHOT_SCRIPT")/lib/pg-url.sh" scripts/lib/pg-url.sh
   ID="$(bash scripts/acra-snapshot.sh create --reason manual --verify full)"
   bash scripts/acra-snapshot.sh restore "$ID" --yes
   docker compose up -d --wait app )

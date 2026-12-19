@@ -5,8 +5,8 @@ import { redirect } from 'next/navigation'
 import { prisma } from '@/lib/prisma'
 import Navbar from '@/components/Navbar'
 import { getServerT, getServerLocale } from '@/lib/i18n'
-import { getAnalyseScope } from '@/lib/org-context.server'
-import { peutGererConformite, peutLireConformite, type UserRole } from '@/lib/permissions'
+import { getAnalyseScope, getEffectiveRoleForOrg } from '@/lib/org-context.server'
+import { peutGererConformite, type UserRole } from '@/lib/permissions'
 import { sanitizeConformite, conformiteStats } from '@/lib/conformite'
 import { getExigencesFor, listReferentiels } from '@/lib/referentiel.server'
 import { rollupConformiteTree, type RollupConfInput } from '@/lib/conformite-rollup'
@@ -14,6 +14,9 @@ import ConformiteHeatmap, { type HeatmapRow, type HeatmapRef } from '@/component
 import ConformiteGauges from '@/components/ConformiteGauges'
 import ConformiteTrendTabs from '@/components/ConformiteTrendTabs'
 import { globalConformiteTrend } from '@/lib/conformite-trend'
+import { getOrgConfig } from '@/lib/org-config.server'
+import { motifRefusSoa, accesEcranSoa } from '@/lib/soa-acces'
+import ConformiteSoaSeule from '@/components/ConformiteSoaSeule'
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
@@ -23,12 +26,27 @@ export const revalidate = 0
 export default async function ConformiteGlobalPage() {
   const session = await getServerSession(authOptions)
   if (!session?.user) redirect('/auth/signin')
-  const userId = (session.user as any).id
-  const userRole: UserRole = (session.user as any).role ?? 'ANALYSTE'
+  const userId = (session.user as { id: string }).id
+  const userRole: UserRole = ((session.user as { role?: UserRole }).role) ?? 'ANALYSTE'
   const scope = await getAnalyseScope(userId, userRole)
   // Rôle EFFECTIF dans l'organisation active (même règle que l'API de conformité).
   const role = scope.role ?? userRole
-  if (!peutLireConformite(role)) redirect('/dashboard')
+  // Règle unique (lib/soa-acces) : écran complet, écran restreint à la SoA (Lecteur, Métier, si l'organisation active
+  // le permet), sinon redirection (comportement historique).
+  const acces = accesEcranSoa(role, await getOrgConfig(scope.activeOrgId))
+  if (!acces) redirect('/dashboard')
+  if (acces === 'soa') {
+    // Organisations du périmètre (jamais « toutes » : périmètre vide → l'organisation active) où la SoA est ouverte au
+    // rôle EFFECTIF dans CETTE organisation, selon SA configuration — même règle que l'API de téléchargement.
+    const candidates = (scope.scope.visibleOrgIds?.length ? scope.scope.visibleOrgIds : [scope.activeOrgId]).filter((id): id is string => !!id)
+    const ouvertes: string[] = []
+    for (const orgId of candidates) {
+      const roleOrg = (await getEffectiveRoleForOrg(userId, userRole, orgId)) ?? role
+      if (!motifRefusSoa(roleOrg, await getOrgConfig(orgId))) ouvertes.push(orgId)
+    }
+    // Appel direct (composant serveur asynchrone) : le rendu attend la lecture des SoA.
+    return ConformiteSoaSeule({ orgIds: ouvertes })
+  }
   // L'analyste consulte : pas de lien vers l'éditeur du socle (réservé à la gestion).
   const peutGerer = peutGererConformite(role)
 
@@ -140,6 +158,9 @@ export default async function ConformiteGlobalPage() {
       cells: Object.fromEntries(Object.entries(rollup[o.id] ?? {}).map(([ref, c]) => [ref, { taux: c.taux, orgCount: c.orgCount, evalues: c.evalues, total: c.total }])),
     }))
 
+  // Arbitrage 1.0.6 : téléchargement de la SoA par organisation, même règle que l'API (`motifRefusSoa`).
+  const soaRefus = new Map(await Promise.all(rows.map(async r => [r.orgId, motifRefusSoa(role, await getOrgConfig(r.orgId))] as const)))
+
   return (
     <div className="min-h-screen bg-gray-50">
       <Navbar />
@@ -186,9 +207,11 @@ export default async function ConformiteGlobalPage() {
             hrefFor={(orgId, refId) => `/api/organizations/${orgId}/conformite/soa?referentiel=${encodeURIComponent(refId)}`}
             pdfHrefFor={(orgId, refId) => `/api/organizations/${orgId}/conformite/soa?referentiel=${encodeURIComponent(refId)}&format=pdf`}
             pptxHrefFor={(orgId, refId) => `/api/organizations/${orgId}/conformite/soa?referentiel=${encodeURIComponent(refId)}&format=pptx`}
+            soaRefusFor={(orgId) => soaRefus.get(orgId) ? t.apiErrors.SOA_LECTURE_SEULE : null}
+            soaRefusLabel="SoA"
           />
           {rows.length > 0 && (
-            <p className="text-xs text-gray-400 mt-3">{t.conformiteGlobal.legend}</p>
+            <p className="text-xs text-gray-600 mt-3">{t.conformiteGlobal.legend}</p>
           )}
         </div>
       </main>

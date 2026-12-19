@@ -9,8 +9,10 @@ vi.mock('@/lib/org-context.server', () => ({ getAnalyseScope: m.scope }))
 vi.mock('@/lib/org-config.server', () => ({ getOrgConfig: m.cfg }))
 vi.mock('@/lib/logger', () => ({ auditLog: m.audit, getClientIp: () => '127.0.0.1' }))
 vi.mock('@/lib/tiers.server', () => ({ consolidatedTiersForOrg: vi.fn(async () => []) }))
+// État qualité des lignes (audit UX B1) : testé à part (qualite-liste-server.test.ts).
+vi.mock('@/lib/qualite-liste.server', () => ({ qualiteListe: vi.fn(async () => new Map()) }))
 vi.mock('@/lib/prisma', () => ({ prisma: {
-  arrangementTic: { create: m.create, update: m.update, findFirst: m.findFirst, findMany: m.findMany },
+  arrangementTic: { create: m.create, update: m.update, findFirst: m.findFirst, findMany: m.findMany, updateMany: vi.fn(async (a: { data: object }) => { m.update({ where: {}, data: a.data }); return { count: 1 } }), findUnique: vi.fn(async () => ({ id: 'a1' })) },
   tierOrganization: { findUnique: m.tierOrgFindUnique, findMany: m.tierOrgFindMany },
 } }))
 import { GET, POST } from '@/app/api/reglementaire/registre-tic/route'

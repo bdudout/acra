@@ -16,7 +16,29 @@ describe('apiErrorMessage', () => {
     expect(apiErrorMessage(undefined, fr, 'Erreur')).toBe('Erreur')
     expect(apiErrorMessage({}, fr, 'Erreur')).toBe('Erreur')
   })
+  it('codes du tampon MCP (proposition échue, sélection de lot invalide) traduits', () => {
+    expect(apiErrorMessage('proposition_expiree', fr, 'Erreur')).toBe(fr.apiErrors.proposition_expiree)
+    expect(apiErrorMessage('selection_invalide', de, 'Fehler')).toBe(de.apiErrors.selection_invalide)
+    for (const c of ['conflit_concurrent', 'idempotence_conflit', 'idempotence_cle_consommee']) expect(apiErrorMessage(c, en, 'x')).not.toBe(c)
+  })
+  it('LAST_ORG_ADMIN (dernier administrateur de l’organisation) traduit dans les 5 langues', () => {
+    expect(API_ERROR_CODES).toContain('LAST_ORG_ADMIN')
+    for (const t of [fr, en, de, es, itLocale]) expect(apiErrorMessage('LAST_ORG_ADMIN', t, 'x')).toBe(t.apiErrors.LAST_ORG_ADMIN)
+    expect(en.apiErrors.LAST_ORG_ADMIN).not.toBe(fr.apiErrors.LAST_ORG_ADMIN)
+  })
   it('chaque code a un libellé non vide dans les 5 langues', () => {
     for (const t of [fr, en, de, es, itLocale]) for (const c of API_ERROR_CODES) expect(t.apiErrors[c]).toMatch(/\S/)
+  })
+  // KO-B / KO-D1 / KO-I2 (recette v2 2026-12-16) : plus aucun code brut à l'écran.
+  it('statut_approuvee_reserve, module_inactif et ADMIN_AUTO_RETRAIT traduits dans les 5 langues', () => {
+    for (const c of ['statut_approuvee_reserve', 'module_inactif', 'ADMIN_AUTO_RETRAIT'] as const) {
+      expect(API_ERROR_CODES).toContain(c)
+      for (const t of [fr, en, de, es, itLocale]) {
+        const msg = apiErrorMessage(c, t, 'x')
+        expect(msg).not.toBe(c)
+        expect(msg).toMatch(/\S/)
+      }
+      expect(en.apiErrors[c]).not.toBe(fr.apiErrors[c])
+    }
   })
 })

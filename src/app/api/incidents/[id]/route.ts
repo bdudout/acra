@@ -5,7 +5,7 @@ import { prisma } from '@/lib/prisma'
 import { peutQualifier, loadIncidentInScope } from '@/lib/incident-access.server'
 import {
   validateIncidentInput, cleanIncidentInput, transitionAutorisee,
-  qualificationComplete, type IncidentStatut,
+  qualificationComplete, champsInterditsDeclarant, fusionnerAttributs, type IncidentStatut,
 } from '@/lib/incident'
 import { Prisma } from '@prisma/client'
 import { separerJson } from '@/lib/incident-json'
@@ -14,6 +14,8 @@ import { sanitizeChampsConfig, fusionnerChamps, avecChampsVisibles } from '@/lib
 import { auditLog, getClientIp } from '@/lib/logger'
 import { entiteIdPourTexte } from '@/lib/entites.server'
 import { withAccess } from '@/lib/with-access.server'
+import { erreurConflitConcurrent, estConflitConcurrent, patchQualiteSurEdition } from '@/lib/double-validation'
+import { champsNeutresIncident } from '@/lib/options-golden'
 
 export const dynamic = 'force-dynamic'
 
@@ -48,12 +50,15 @@ export const PATCH = withAccess(ACCES, async (req, { user, params }) => {
     return NextResponse.json({ error: 'transition_interdite' }, { status: 400 })
   }
 
-  // Écriture : le déclarant peut corriger sa déclaration tant qu'elle est DECLARE ;
-  // tout changement d'état ou de qualification exige la 2ᵉ ligne.
+  // Écriture : le déclarant peut corriger sa déclaration tant qu'elle est DECLARE, mais seulement les champs du
+  // formulaire de déclaration (K3) ; tout changement d'état ou champ de qualification exige la 2ᵉ ligne.
   const changeEtat = vers !== depuis
   const estDeclarant = incident.declarantId === userId
-  if (changeEtat || !(estDeclarant && depuis === 'DECLARE')) {
-    if (!peutQualifier(userRole, c.secondeLigneActive)) return NextResponse.json({ error: 'Rôle non autorisé' }, { status: 403 })
+  const qualifie = peutQualifier(userRole, c.secondeLigneActive)
+  if (!qualifie) {
+    if (changeEtat || !(estDeclarant && depuis === 'DECLARE')) return NextResponse.json({ error: 'Rôle non autorisé' }, { status: 403 })
+    const interdits = champsInterditsDeclarant(body)
+    if (interdits.length) return NextResponse.json({ error: 'Rôle non autorisé', champs: interdits }, { status: 403 })
   }
 
   // Passer en QUALIFIE suppose la taxonomie renseignée (objet de la qualification).
@@ -94,27 +99,42 @@ export const PATCH = withAccess(ACCES, async (req, { user, params }) => {
     ...champsJson,
   }
   const now = new Date()
-  const majIncident = prisma.incident.update({
-    where: { id },
-    data: {
-      ...(risques ? { riskItemId: risques[0] ?? null } : {}),
-      ...partielScalaires,
-      // Entité modifiée : lien au référentiel recalculé (texte identique) ou retiré (lot E5).
-      ...('entite' in partielScalaires ? { entiteId: await entiteIdPourTexte(incident.organizationId, typeof partielScalaires.entite === 'string' ? partielScalaires.entite : null) } : {}),
-      ...json,
-      // Horodatages posés à la transition, jamais réécrits ensuite.
-      ...(vers === 'QUALIFIE' && depuis !== 'QUALIFIE' ? { qualifiePar: userId, qualifieLe: now } : {}),
-      ...(vers === 'CLOTURE' && depuis !== 'CLOTURE' ? { clotureLe: now } : {}),
-      ...(typeof body.clotureCommentaire === 'string' ? { clotureCommentaire: body.clotureCommentaire.trim() || null } : {}),
-    },
-  })
-  const updated = risques
-    ? (await prisma.$transaction([
-      majIncident,
-      prisma.incidentRisque.deleteMany({ where: { incidentId: id } }),
-      ...(risques.length ? [prisma.incidentRisque.createMany({ data: risques.map(riskItemId => ({ incidentId: id, riskItemId })) })] : []),
-    ]))[0] as Awaited<typeof majIncident>
-    : await majIncident
+  const donnees: Prisma.IncidentUncheckedUpdateInput = {
+    ...(risques ? { riskItemId: risques[0] ?? null } : {}),
+    ...partielScalaires,
+    // Entité modifiée : lien au référentiel recalculé (texte identique) ou retiré (lot E5).
+    ...('entite' in partielScalaires ? { entiteId: await entiteIdPourTexte(incident.organizationId, typeof partielScalaires.entite === 'string' ? partielScalaires.entite : null) } : {}),
+    ...json,
+    // Horodatages posés à la transition, jamais réécrits ensuite.
+    ...(vers === 'QUALIFIE' && depuis !== 'QUALIFIE' ? { qualifiePar: userId, qualifieLe: now } : {}),
+    ...(vers === 'CLOTURE' && depuis !== 'CLOTURE' ? { clotureLe: now } : {}),
+    ...(typeof body.clotureCommentaire === 'string' ? { clotureCommentaire: body.clotureCommentaire.trim() || null } : {}),
+  }
+  // Donnée golden (G2d) : un champ non neutre réellement modifié fait redescendre un incident validé en BROUILLON. Le
+  // remplacement des risques liés (ensemble des riskItemId, secondaires compris) compte comme une modification. Champs
+  // neutres réglés par l'ADMIN (D14a ; défaut : qualification, statut, clôture neutres ; gravité, classement majeur non).
+  const avant = await prisma.incident.findFirst({ where: { id, organizationId: orgId } })
+  if (!avant) return NextResponse.json({ error: 'Introuvable' }, { status: 404 })
+  // Attributs fusionnés (K2) : une clé non envoyée (ex. `regimes` absent du formulaire de qualification) est conservée.
+  if ('attributs' in donnees) donnees.attributs = fusionnerAttributs(avant.attributs, body.attributs) as unknown as Prisma.InputJsonValue
+  const liesAvant = risques ? (await prisma.incidentRisque.findMany({ where: { incidentId: id }, select: { riskItemId: true } })).map(l => l.riskItemId).sort() : null
+  const qualite = patchQualiteSurEdition(
+    avant.statutQualite,
+    { ...avant, ...(liesAvant ? { risquesLies: liesAvant } : {}) },
+    { ...(donnees as Record<string, unknown>), ...(risques ? { risquesLies: [...new Set(risques)].sort() } : {}) },
+    champsNeutresIncident(c.optionsGolden),
+  )
+  // Écriture conditionnée au statut qualité lu (une validation concurrente → 409), liaisons dans la même transaction.
+  const updated = await prisma.$transaction(async tx => {
+    const n = await tx.incident.updateMany({ where: { id, organizationId: orgId, statutQualite: avant.statutQualite }, data: { ...(donnees as Prisma.IncidentUncheckedUpdateManyInput), ...qualite } })
+    if (n.count === 0) throw erreurConflitConcurrent()
+    if (risques) {
+      await tx.incidentRisque.deleteMany({ where: { incidentId: id } })
+      if (risques.length) await tx.incidentRisque.createMany({ data: risques.map(riskItemId => ({ incidentId: id, riskItemId })) })
+    }
+    return tx.incident.findUniqueOrThrow({ where: { id } })
+  }).catch((e: unknown) => { if (estConflitConcurrent(e)) return null; throw e })
+  if (!updated) return NextResponse.json({ error: 'conflit_concurrent' }, { status: 409 })
   await auditLog('ORGANIZATION_CONFIG_UPDATED', {
     userId, userRole, organizationId: orgId, ip: getClientIp(req),
     details: { scope: 'incident', action: changeEtat ? `transition:${depuis}->${vers}` : 'update', id },

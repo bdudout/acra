@@ -10,6 +10,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getAnalyseScope } from '@/lib/org-context.server'
+import { analysesAuxPlansMasques, exclurePlansDesAnalyses } from '@/lib/plans-visibilite.server'
 import { canReadOrgResource, peutGererPlansAction } from '@/lib/permissions'
 import { requireSession } from '@/lib/route-guard.server'
 import { withAccess } from '@/lib/with-access.server'
@@ -37,10 +38,13 @@ export async function GET(req: NextRequest, { params }: Params) {
   }
   const sp = new URL(req.url).searchParams
   const type = sp.get('type'); const targetId = sp.get('targetId'); const statut = sp.get('statut')
+  // Arbitrage 1.0.6 : plans des analyses privées masqués comme dans /actions (lib/plans-visibilite, option 2ᵉ ligne).
+  const masquees = await analysesAuxPlansMasques(g.user.id, scope.role ?? g.user.role, orgId, scope.scope)
   const where = {
     organizationId: orgId,
     ...(statut ? { statut } : {}),
     ...(isLienType(type) ? { liens: { some: { type, ...(targetId ? { targetId } : {}) } } } : {}),
+    ...exclurePlansDesAnalyses(masquees),
   }
   const orderBy = [{ echeance: 'asc' as const }, { createdAt: 'desc' as const }]
   const include = { liens: { select: { id: true, type: true, targetId: true, ref: true, label: true } } }

@@ -291,7 +291,9 @@ export default function EcosystemRadar({ parties, onSelect, showRefs = true, hid
           viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}
           className={`w-full mx-auto ${zoomable ? 'touch-none select-none ' + (drag.current ? 'cursor-grabbing' : 'cursor-grab') : ''}`}
           style={fill ? { maxHeight: '72vh' } : undefined}
-          role="img"
+          // « group » et non « img » : le radar contient des points focusables (role="button"), qu'un
+          // rôle img rendrait inaccessibles (axe nested-interactive, v2-rejeu-9 KO-R9-4).
+          role="group"
           aria-label={r.title}
           onPointerDown={onBgPointerDown}
           onPointerMove={onBgPointerMove}
@@ -372,6 +374,10 @@ export default function EcosystemRadar({ parties, onSelect, showRefs = true, hid
                 onFocus={() => enter(p)}
                 onBlur={leave}
                 onClick={() => handlePointClick(p)}
+                onKeyDown={e => {
+                  // Entrée / Espace activent le point comme un clic (WCAG 2.1.1, rejeu 10 KO-R10-1).
+                  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handlePointClick(p) }
+                }}
                 onDoubleClick={editable ? (e => { e.stopPropagation(); setEditing(p.id) }) : undefined}
               >
                 <circle
@@ -459,7 +465,7 @@ export default function EcosystemRadar({ parties, onSelect, showRefs = true, hid
             )
           })()}
         </svg>
-        {zoomable && <p className="mt-1 text-center text-[10px] text-gray-400 dark:text-gray-500">{r.zoomHint ?? ''}</p>}
+        {zoomable && <p className="mt-1 text-center text-[10px] text-gray-600 dark:text-gray-300">{r.zoomHint ?? ''}</p>}
         </div>
 
         {/* Légende compacte (sous le radar) + aide dépliable */}
@@ -474,7 +480,7 @@ export default function EcosystemRadar({ parties, onSelect, showRefs = true, hid
               <span key={z} className="inline-flex items-center gap-1.5">
                 <span className="inline-block h-3 w-3 rounded-full" style={{ backgroundColor: ZONE_COLOR[z] }} aria-hidden="true" />
                 {label}
-                <span className="text-gray-400 dark:text-gray-500">({points.filter(p => p.zone === z).length})</span>
+                <span className="text-gray-600 dark:text-gray-300">({points.filter(p => p.zone === z).length})</span>
               </span>
             ))}
           </div>
@@ -510,8 +516,8 @@ export default function EcosystemRadar({ parties, onSelect, showRefs = true, hid
               <div className="space-y-0.5 text-center text-[11px] text-gray-500 dark:text-gray-400">
                 <div>{r.radiusLegend}</div>
                 <div>{r.sectorLegend}</div>
-                {editable && <div className="italic text-gray-400 dark:text-gray-500">{r.editHint}</div>}
-                {aggregated && <div className="italic text-gray-400 dark:text-gray-500">{r.multiLegend}</div>}
+                {editable && <div className="italic text-gray-600 dark:text-gray-300">{r.editHint}</div>}
+                {aggregated && <div className="italic text-gray-600 dark:text-gray-300">{r.multiLegend}</div>}
               </div>
               <MenaceFormulaDiagram />
             </div>

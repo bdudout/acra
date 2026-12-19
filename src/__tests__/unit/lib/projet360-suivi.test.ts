@@ -13,11 +13,15 @@ describe('synthetiserProjets360', () => {
   ]
   const s = synthetiserProjets360(rows, now)
 
-  it('compte les projets par état ; un projet terminé n’est jamais « en retard »', () => {
+  // Fusion visuelle (2026-12-18) : un projet APPROUVÉ compte comme terminé (p2), comme sur le tableau de bord.
+  it('compte les projets par état ; un projet terminé ou approuvé n’est jamais « en retard »', () => {
     expect(s.total).toBe(3)
-    expect(s.termines).toBe(1)
-    expect(s.enCours).toBe(2)
+    expect(s.termines).toBe(2)
+    expect(s.enCours).toBe(1)
     expect(s.enRetard).toBe(1)
+    const approuveEnRetard = synthetiserProjets360([{ id: 'x', nom: 'X', statut: 'APPROUVE', dateEcheance: new Date('2026-01-01T00:00:00Z'), approbations: [], risques: [] }], now)
+    expect(approuveEnRetard.enRetard).toBe(0)
+    expect(approuveEnRetard.termines).toBe(1)
   })
   it('validation RSSI + RM : complète, partielle ou aucune', () => {
     const byId = Object.fromEntries(s.projets.map(p => [p.id, p]))

@@ -250,7 +250,7 @@ immobiliare, media, turismo, associazioni…) e per **pattern di architettura de
 interconnessioni, amministrazione, postazioni), importabili riga per riga con la loro provenienza. L’amministratore può
 **ridurre l’elenco dei settori proposti** alla propria organizzazione.
 
-> Gli screenshot seguenti provengono dal **set di dati demo realistico** (settore bancario), ancorato a minacce pubbliche (ENISA Threat Landscape). Caricabile e poi eliminabile: `npm run db:seed:demo` / `npm run db:seed:demo:purge`.
+> Gli screenshot seguenti provengono dal **set di dati demo realistico** (settore bancario), ancorato a minacce pubbliche (ENISA Threat Landscape). Caricabile e poi eliminabile: `npm run db:seed:demo` / `npm run db:seed:demo:purge` (in Docker: `docker compose exec app node .seed-runtime/seed-demo-realistic.cjs`, `--purge` per rimuoverlo).
 
 ### 📊 Pilotaggio GRC — cruscotto consolidato
 
@@ -320,7 +320,7 @@ docker compose up -d
 
 > Niente `make`? Usa direttamente: `./scripts/setup.sh` (o `npm run setup`).
 > Installazione automatizzata / CI (nessuna domanda): `./scripts/setup.sh --auto`.
-> **Windows (Docker Desktop + WSL)**: cloni il repository *da WSL* (oppure esegua `git config --global core.autocrlf input` prima di clonare). Se compare `$'\r': command not found`, lo script è stato convertito nei fine riga di Windows: esegua `sed -i 's/\r$//' scripts/setup.sh` e lo riavvii.
+> **Windows**: veda la sezione [🪟 Windows](#-windows) (installer di prova con un doppio clic, oppure installazione dal codice con WSL).
 
 `setup.sh` genera per te secret robusti (`NEXTAUTH_SECRET`, password PostgreSQL,
 `SECRETS_ENCRYPTION_KEY`) e **rigenera solo i valori mancanti** se rilanciato
@@ -333,10 +333,40 @@ automaticamente SUPER-AMMINISTRATORE di istanza**.
 Per caricare i dati dimostrativi (facoltativo, mai in produzione):
 
 ```bash
-docker compose exec app npx prisma db seed
+docker compose exec app node .seed-runtime/seed.cjs
 # Account demo creato: admin@chu-metropole.fr / Acra@Admin2024!
 # ⚠️ Solo per test — modifica/elimina questo account prima di qualsiasi messa in produzione
 ```
+
+---
+
+## 🪟 Windows
+
+**Provare l'ultima versione stabile, senza compilare nulla**: scarichi
+[`scripts/windows/Installer-ACRA.bat`](scripts/windows/Installer-ACRA.bat) («Download raw file») e faccia doppio clic.
+Installa Docker Desktop se necessario, scarica l'immagine pubblicata della release, genera i segreti, crea un account
+amministratore di prova e apre http://localhost:3000. Guida per il tester (in francese):
+[docs/installation-windows-testeur.md](docs/installation-windows-testeur.md).
+
+**Installare dal codice sorgente:**
+
+| Prerequisito | Perché |
+|---|---|
+| Windows 10 22H2 o 11, 64 bit, virtualizzazione attivata nel BIOS | Docker Desktop si basa su WSL 2 |
+| [Docker Desktop](https://www.docker.com/products/docker-desktop/) (motore WSL 2) | container di database e applicazione |
+| Una distribuzione **WSL** (consigliato) o [Git for Windows](https://git-scm.com/download/win) (Git Bash) | `scripts/setup.sh` e gli script di esercizio sono bash; `make` non esiste su Windows |
+| 8 GB di RAM sul computer, di cui 4 GB assegnati a Docker | la costruzione dell'immagine (Next.js) richiede da sola ≈ 2 GB |
+
+```bash
+# In un terminale WSL (o Git Bash)
+git clone https://github.com/bdudout/acra.git && cd acra
+./scripts/setup.sh --auto
+docker compose up -d
+docker compose exec app node scripts/create-admin.mjs admin@example.com SUPER_ADMIN
+```
+
+I fine riga degli script sono imposti in LF da `.gitattributes`: un clone recente funziona senza modifiche. Se una
+copia vecchia mostra `$'\r': command not found`, cloni di nuovo o esegua `sed -i 's/\r$//' scripts/*.sh`.
 
 ---
 
@@ -347,8 +377,8 @@ docker compose exec app npx prisma db seed
 | Strumento | Versione minima | Note |
 |-----------|-----------------|------|
 | Docker Desktop | 4.x | o Docker Engine + Compose v2 |
-| RAM disponibile | 512 MB | 1 GB consigliato |
-| Porte libere | 3000, 5432 | configurabili in `docker-compose.yml` |
+| Memoria | 4 GB assegnati a Docker (costruzione dell'immagine) | 8 GB sul computer; l'applicazione da sola gira con 1 GB |
+| Porte libere | 3000 (e 5432, pubblicata solo su 127.0.0.1) | configurabili in `docker-compose.yml` |
 
 > **Senza Docker** (sviluppo locale): richiesti Node.js 20+ e PostgreSQL 14+ — vedi [Sviluppo locale](#-sviluppo-locale).
 
@@ -381,9 +411,13 @@ Lo script compila automaticamente:
 | `NEXTAUTH_SECRET` | Firma delle sessioni JWT | ✅ casuale (48 B) |
 | `POSTGRES_PASSWORD` | Password PostgreSQL | ✅ casuale (32 car.) |
 | `SECRETS_ENCRYPTION_KEY` | Cifratura AES-256-GCM dei secret nel DB (OIDC, SMS, SMTP) | ✅ casuale (48 B) |
+| `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` | Chiave delle Server Functions di Next.js, letta alla costruzione dell'immagine: stabile da una build all'altra (precauzione in istanza singola, obbligatoria in multi-istanza) | ✅ base64 di 32 B, **mai rigenerata** (nemmeno con `--force`) |
+| `AUDIT_CHAIN_KEY` | Chiave di concatenamento del registro di audit (HMAC-SHA256): conservarla in un vault e salvarla insieme ai segreti; **non cambiarla mai** (le voci già sigillate diventerebbero non verificabili). Assente in produzione: avviso all'avvio | ✅ base64 di 32 byte, **mai rigenerata** (nemmeno con `--force`) |
 | `DATABASE_URL` | Connessione Prisma | ✅ derivata dalle variabili PostgreSQL |
 | `POSTGRES_USER` / `POSTGRES_DB` | Identità del database | `acra_user` / `acra_rm` |
 | `NEXTAUTH_URL` | URL pubblico | richiesto (predefinito `http://localhost:3000`) |
+
+> **Multi-istanza (alta disponibilità)**: `./scripts/setup.sh --profil ha` (o `--profil ha --auto` con i parametri nell'ambiente) genera la chiave delle Server Functions e la password Redis, chiede il database esterno, lo storage S3 e Redis, **convalida prima di scrivere** il `.env` (permessi `600`) e verifica con `docker compose … config`. Procedura completa (in francese): [docs/deploiement-haute-disponibilite.md § 6](docs/deploiement-haute-disponibilite.md#6-procédure-de-déploiement).
 
 > **Configurazione manuale** (alternativa): `cp .env.example .env` poi sostituisci
 > tutti i valori `CHANGEZ_MOI`. Genera un secret con `openssl rand -base64 48`.
@@ -401,7 +435,7 @@ docker compose up -d
 ```
 
 Docker avvia 4 servizi:
-- **`db`** — PostgreSQL 16 (porta 5432)
+- **`db`** — PostgreSQL 16 (porta 5432, pubblicata solo su `127.0.0.1`)
 - **`migrator`** — esegue `prisma migrate deploy` all'avvio (poi si arresta)
 - **`app`** — Applicazione Next.js (porta 3000)
 - **`backup`** — backup automatici di PostgreSQL (rotazione 7 giorni)
@@ -437,7 +471,7 @@ docker compose up -d --build
 docker compose exec db sh -c 'psql -U "$POSTGRES_USER" "$POSTGRES_DB"'
 
 # Eseguire un seed di dati dimostrativi
-docker compose exec app npx prisma db seed
+docker compose exec app node .seed-runtime/seed.cjs
 
 # Lanciare le migrazioni manualmente
 docker compose exec app npx prisma migrate deploy

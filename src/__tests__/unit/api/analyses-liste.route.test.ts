@@ -24,8 +24,8 @@ import { GET } from '@/app/api/analyses/route'
 import { analyseWhereClause } from '@/lib/permissions'
 
 const WHERE = analyseWhereClause('u', 'ANALYSTE', { isSuperAdmin: false, visibleOrgIds: ['o'] })
-const a = (id: string, nom: string, o: { statut?: string; tags?: string[]; risques?: number; updatedAt?: string; organisation?: string } = {}) => ({
-  id, nom, organisation: o.organisation ?? 'Org', statut: o.statut ?? 'EN_COURS', tags: o.tags ?? [], atelierCourant: 1,
+const a = (id: string, nom: string, o: { statut?: string; tags?: string[]; risques?: number; updatedAt?: string; organisation?: string; approuveLe?: Date | null } = {}) => ({
+  id, nom, organisation: o.organisation ?? 'Org', statut: o.statut ?? 'EN_COURS', tags: o.tags ?? [], atelierCourant: 1, approuveLe: o.approuveLe ?? null,
   updatedAt: new Date(o.updatedAt ?? '2026-10-01'), _count: { risques: o.risques ?? 0 },
 })
 const LEGERES = [
@@ -33,6 +33,8 @@ const LEGERES = [
   a('a2', 'Portail', { statut: 'TERMINE', risques: 5 }),
   a('a3', 'Écoles', { tags: ['rh', 'Public'], risques: 1 }),
   a('a4', 'Achats', { risques: 0 }),
+  a('a5', 'Clôturée', { statut: 'TERMINE', approuveLe: new Date('2026-12-01') }),
+  a('a6', 'Approuvée', { statut: 'APPROUVE', approuveLe: new Date('2026-12-02') }),
 ]
 const MAX: Record<string, number> = { a1: 12, a2: 4, a3: 16 }
 const get = (qs = '') => GET(new NextRequest(`http://localhost/api/analyses${qs}`))
@@ -51,7 +53,7 @@ beforeEach(() => {
 describe('GET /api/analyses', () => {
   it('sans `page` : forme historique (toutes les analyses + riskSummary, sans pagination)', async () => {
     const d = await (await get()).json()
-    expect(d.analyses).toHaveLength(4)
+    expect(d.analyses).toHaveLength(6)
     expect(d.analyses[0].riskSummary).toEqual({ maxRisk: 12, critiques: 0, reduire: 0, p1AFaire: 0 })
     expect(d.pagination).toBeUndefined()
     expect(d.synthese).toBeUndefined()
@@ -69,16 +71,19 @@ describe('GET /api/analyses', () => {
 
   it('?page : tri par risque, taille respectée, compteurs sur tout le périmètre, détail de la seule page', async () => {
     const d = await (await get('?page=1&taille=25')).json()
-    expect(d.pagination).toEqual({ page: 1, taille: 25, total: 4, pages: 1 })
-    expect(d.synthese).toEqual({ total: 4, tags: ['Public', 'RH'] })
+    expect(d.pagination).toEqual({ page: 1, taille: 25, total: 6, pages: 1 })
+    // `termineesSansApprobation` : TERMINE jamais approuvées (bouton de filtre affiché seulement s'il y en a).
+    expect(d.synthese).toEqual({ total: 6, tags: ['Public', 'RH'], termineesSansApprobation: 1 })
     // Tri par défaut de l'écran : risque max desc puis nombre de risques.
-    expect(d.analyses.map((x: { id: string }) => x.id)).toEqual(['a3', 'a1', 'a2', 'a4'])
+    expect(d.analyses.slice(0, 4).map((x: { id: string }) => x.id)).toEqual(['a3', 'a1', 'a2', 'a4'])
     expect(d.analyses[0].riskSummary.maxRisk).toBe(16)
     expect(d.analyses[0].description).toBe('détail')
     // 1re requête légère (sans colonnes de détail), 2e requête de détail bornée aux ids de la page ET à la clause.
     const [leger, detail] = db.analyse.findMany.mock.calls.map(c => c[0])
     expect(leger.where).toEqual(WHERE)
     expect(leger.select.description).toBeUndefined()
+    expect(leger.select.approuveLe).toBe(true)
+    expect(detail.select.approuveLe).toBe(true)
     expect(detail.where.AND[0]).toEqual(WHERE)
     // Risque max de tout le périmètre : agrégé en base, sous la même clause.
     expect(db.risque.groupBy.mock.calls[0][0].where).toEqual({ analyse: WHERE })
@@ -88,15 +93,18 @@ describe('GET /api/analyses', () => {
     const d = await (await get('?page=1&tag=rh&q=ecoles')).json()
     expect(d.analyses.map((x: { id: string }) => x.id)).toEqual(['a3'])
     expect(d.pagination.total).toBe(1)
-    expect(d.synthese.total).toBe(4)
+    expect(d.synthese.total).toBe(6)
+    // « termine » : TERMINE jamais approuvée seulement ; « approuve » : APPROUVE + TERMINE approuvée (fusion visuelle).
     const t = await (await get('?page=1&filter=termine')).json()
     expect(t.analyses.map((x: { id: string }) => x.id)).toEqual(['a2'])
+    const ap = await (await get('?page=1&filter=approuve&tri=nom')).json()
+    expect(ap.analyses.map((x: { id: string }) => x.id)).toEqual(['a6', 'a5'])
   })
 
   it('?page : pagination et tri par colonne ; seules les lignes de la page sont chargées en détail', async () => {
     const d = await (await get('?page=2&taille=25&tri=nom&ordre=asc')).json()
     expect(d.pagination.page).toBe(1) // page ramenée dans les bornes
-    expect(d.analyses.map((x: { nom: string }) => x.nom)).toEqual(['Achats', 'Écoles', 'Paie', 'Portail'])
+    expect(d.analyses.map((x: { nom: string }) => x.nom)).toEqual(['Achats', 'Approuvée', 'Clôturée', 'Écoles', 'Paie', 'Portail'])
     const LOT = Array.from({ length: 60 }, (_, i) => a(`x${i}`, `Analyse ${String(i).padStart(2, '0')}`))
     db.analyse.findMany.mockImplementation(async (args: { where: { AND?: [unknown, { id: { in: string[] } }] } }) =>
       args.where.AND ? LOT.filter(x => args.where.AND![1].id.in.includes(x.id)) : LOT)

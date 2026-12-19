@@ -161,16 +161,188 @@ export function shouldWarn(org: OrgLifecycle, cfg: DemoConfig = DEMO_DEFAULTS, n
 
 /**
  * Vrai s'il faut ENVOYER le préavis de purge à une organisation démo : elle est dans
- * la fenêtre de préavis ET n'a pas encore été prévenue (`warnedAt`). Le flag est
- * réinitialisé quand l'org redevient active (cf. touchOrgActivity) → re-préavis
- * possible à la prochaine approche d'expiration. Pur → testé unitairement.
+ * la fenêtre de préavis ET n'a pas encore été prévenue POUR CETTE ÉCHÉANCE (`warnedAt`
+ * antérieur au début de la fenêtre courante = préavis d'une échéance passée, repoussée
+ * depuis par l'activité). Ainsi une échéance qui ne recule pas (plafond dur) ne
+ * déclenche qu'un préavis, même si le testeur se reconnecte. Pur → testé unitairement.
  */
 export function needsPurgeWarning(
   org: OrgLifecycle & { warnedAt?: Date | string | null },
   cfg: DemoConfig = DEMO_DEFAULTS,
   now: Date = new Date(),
 ): boolean {
-  return !org.warnedAt && shouldWarn(org, cfg, now)
+  if (!shouldWarn(org, cfg, now)) return false
+  if (!org.warnedAt) return true
+  const debutFenetre = orgExpiresAt(org, cfg).getTime() - cfg.warningDays * DAY_MS
+  return new Date(org.warnedAt).getTime() < debutFenetre
+}
+
+/** Cause de l'échéance de purge : plafond dur (fixe) ou inactivité (repoussée par l'activité). */
+export type PurgeReason = 'HARD_CAP' | 'INACTIVITY'
+
+/** Cause de l'échéance retenue par `orgExpiresAt` (plafond dur si les deux coïncident). Pur. */
+export function purgeReason(org: OrgLifecycle, cfg: DemoConfig = DEMO_DEFAULTS): PurgeReason {
+  const hardCap = org.createdAt.getTime() + cfg.hardCapDays * DAY_MS
+  return orgExpiresAt(org, cfg).getTime() >= hardCap ? 'HARD_CAP' : 'INACTIVITY'
+}
+
+/**
+ * Contenu (FR) du préavis de purge selon sa cause. Au plafond dur, l'échéance est fixe :
+ * le message ne promet pas qu'une reconnexion prolonge l'espace et invite à exporter.
+ */
+export function demoWarningContent(orgName: string, days: number, reason: PurgeReason, hardCapDays: number): {
+  subject: string; heading: string; paragraphs: string[]
+} {
+  const j = days <= 1 ? '1 jour' : `${days} jours`
+  const exporter = 'Vous pouvez exporter vos données de test depuis le bandeau de démonstration.'
+  if (reason === 'HARD_CAP') {
+    return {
+      subject: 'ACRA (démo) — vos données de test seront bientôt supprimées',
+      heading: 'Votre espace de démonstration arrive au terme de sa durée de vie',
+      paragraphs: [
+        `Votre espace « ${orgName} » sera automatiquement supprimé dans ${j} : il atteint la durée de vie maximale d'un espace de démonstration (${hardCapDays} jours).`,
+        `Cette échéance est fixe : une reconnexion ne la repousse pas. ${exporter}`,
+      ],
+    }
+  }
+  return {
+    subject: 'ACRA (démo) — vos données de test seront bientôt supprimées',
+    heading: 'Votre espace de démonstration expire bientôt',
+    paragraphs: [
+      `Votre espace « ${orgName} » sera automatiquement supprimé dans ${j} faute d'activité récente.`,
+      `Pour le conserver, reconnectez-vous (le compte à rebours repart). ${exporter}`,
+    ],
+  }
+}
+
+// ─── Purge des organisations démo : sous-arbres et clés étrangères ────────────
+
+/**
+ * Clés étrangères NON en cascade que `purgeExpiredDemoOrgs` traite explicitement
+ * (« Modèle.champ » → traitement). Un test de garde (demo-purge.test.ts) lit le schéma
+ * Prisma : toute clé vers Organization qui n'est pas en cascade, et toute clé bloquante
+ * (Restrict) quelle que soit sa cible, doit figurer ici — un nouveau modèle oublié fait
+ * donc échouer la CI au lieu de faire planter la purge en production.
+ */
+export const DEMO_PURGE_FK_GEREES: Readonly<Record<string, string>> = {
+  'Organization.parent': 'sous-arbre purgé d\'un bloc, sous-organisations les plus profondes d\'abord',
+  'Analyse.organization': 'analyses supprimées explicitement (leurs enfants cascadent)',
+  'Analyse.user': 'compte supprimé seulement s\'il est orphelin ; conservé s\'il est auteur ailleurs',
+  'TierServiceUsage.organization': 'usages de services des organisations purgées supprimés',
+  'TierServiceUsage.tierService': 'usages supprimés avant les services ; un usage d\'une autre organisation fait échouer la purge de l\'org (rien de détruit)',
+  'TierContractBeneficiary.organization': 'bénéficiaires de contrats TIC des organisations purgées supprimés',
+  'TierContractService.tierService': 'contrats TIC des organisations purgées supprimés (cascade vers leurs offres) avant les services',
+  'TierService.tier': 'services des tiers racines supprimés avant les tiers',
+  'Tier.rootOrganization': 'tiers dont l\'organisation purgée est la racine supprimés',
+  'Entite.organisationLiee': 'SetNull : l\'entité appartient à une autre organisation, seul le lien est effacé',
+}
+
+/** Organisation candidate à la purge (arbre suivi par `parentId`). */
+export interface PurgeCandidate {
+  id: string
+  parentId: string | null
+  createdAt: Date
+  lastActivityAt?: Date | null
+  /** Organisation désactivée : jamais racine de purge, mais supprimée avec son parent. */
+  actif?: boolean
+}
+
+/** Unité de purge : une organisation et tous ses descendants, les plus profonds d'abord. */
+export interface PurgeUnit {
+  rootId: string
+  orgIds: string[]
+}
+
+/**
+ * Choisit les sous-arbres à purger. Une organisation n'est purgée qu'AVEC ses descendants
+ * (la clé parent → enfant n'étant pas en cascade, supprimer le parent seul laisserait des
+ * enfants détachés au chemin périmé). Son expiration se calcule sur sa propre date de
+ * création (plafond dur) et la DERNIÈRE activité du sous-arbre : une sous-organisation
+ * encore utilisée retient sa racine. Un sous-arbre inclus dans un autre déjà retenu n'est
+ * pas répété. L'arbre est suivi par `parentId` (le `path` peut être transitoirement « / »).
+ * Une organisation désactivée n'est jamais racine (elle part avec son parent).
+ * Ne retient jamais « global ». Pur → testé.
+ */
+/** Arbre des organisations candidates (hors « global ») : descendants, ancêtres, échéance du sous-arbre. */
+function purgeTree(orgs: PurgeCandidate[], cfg: DemoConfig) {
+  const pool = orgs.filter(o => o.id !== 'global')
+  const enfants = new Map<string, PurgeCandidate[]>()
+  for (const o of pool) if (o.parentId) enfants.set(o.parentId, [...(enfants.get(o.parentId) ?? []), o])
+  /** Descendants en largeur (garde anti-cycle), donc triés du moins au plus profond. */
+  const descendants = (o: PurgeCandidate): PurgeCandidate[] => {
+    const vus = new Set([o.id]); const res: PurgeCandidate[] = []; let niveau = [o]
+    while (niveau.length) {
+      niveau = niveau.flatMap(n => enfants.get(n.id) ?? []).filter(d => !vus.has(d.id) && vus.add(d.id))
+      res.push(...niveau)
+    }
+    return res
+  }
+  /** Cycle de vie du sous-arbre : création propre (plafond dur), DERNIÈRE activité du sous-arbre. */
+  const lifecycle = (o: PurgeCandidate): OrgLifecycle => {
+    const activites = [o, ...descendants(o)].map(d => (d.lastActivityAt ?? d.createdAt).getTime())
+    return { createdAt: o.createdAt, lastActivityAt: new Date(Math.max(...activites)) }
+  }
+  const parDId = new Map(pool.map(o => [o.id, o]))
+  /** Ancêtres connus, du parent vers la racine (garde anti-cycle). */
+  const ancetres = (o: PurgeCandidate): PurgeCandidate[] => {
+    const vus = new Set<string>(); const res: PurgeCandidate[] = []
+    for (let p = o.parentId; p && !vus.has(p); p = parDId.get(p)?.parentId ?? null) {
+      vus.add(p)
+      const a = parDId.get(p)
+      if (a) res.push(a)
+    }
+    return res
+  }
+  const actives = pool.filter(o => o.actif !== false)
+  const expiresAt = new Map(actives.map(o => [o.id, orgExpiresAt(lifecycle(o), cfg).getTime()]))
+  return { pool, actives, descendants, lifecycle, ancetres, expiresAt }
+}
+
+/**
+ * Choisit les sous-arbres à purger. Une organisation n'est purgée qu'AVEC ses descendants
+ * (la clé parent → enfant n'étant pas en cascade, supprimer le parent seul laisserait des
+ * enfants détachés au chemin périmé). Son expiration se calcule sur sa propre date de
+ * création (plafond dur) et la DERNIÈRE activité du sous-arbre : une sous-organisation
+ * encore utilisée retient sa racine. Un sous-arbre inclus dans un autre déjà retenu n'est
+ * pas répété. L'arbre est suivi par `parentId` (le `path` peut être transitoirement « / »).
+ * Une organisation désactivée n'est jamais racine (elle part avec son parent).
+ * Ne retient jamais « global ». Pur → testé.
+ */
+export function selectPurgeUnits(orgs: PurgeCandidate[], cfg: DemoConfig = DEMO_DEFAULTS, now: Date = new Date()): PurgeUnit[] {
+  const { pool, actives, descendants, ancetres, expiresAt } = purgeTree(orgs, cfg)
+  const expirees = new Set(actives.filter(o => now.getTime() >= expiresAt.get(o.id)!).map(o => o.id))
+  return pool
+    .filter(o => expirees.has(o.id) && !ancetres(o).some(a => expirees.has(a.id)))
+    .map(o => ({ rootId: o.id, orgIds: [...descendants(o).reverse().map(d => d.id), o.id] }))
+}
+
+/** Organisation candidate au préavis : candidate à la purge + date du dernier préavis. */
+export interface WarningCandidate extends PurgeCandidate {
+  warnedAt?: Date | string | null
+}
+
+/** Préavis à envoyer : racine du sous-arbre qui sera purgé, délai et cause de l'échéance. */
+export interface WarningUnit {
+  rootId: string
+  daysUntilPurge: number
+  reason: PurgeReason
+}
+
+/**
+ * Choisit les organisations à prévenir, sur les MÊMES sous-arbres que `selectPurgeUnits` :
+ * échéance du sous-arbre (plafond dur propre, dernière activité du sous-arbre) dans la
+ * fenêtre `warningDays`, pas encore prévenue pour cette échéance (`needsPurgeWarning`).
+ * Une sous-organisation active retient sa racine (pas de préavis pour une org qui ne sera
+ * pas purgée) ; une descendante dont un ancêtre actif expire au plus tard en même temps
+ * part avec lui et n'est pas prévenue séparément (un seul préavis, à la racine).
+ * Ne retient jamais « global » ni une organisation désactivée. Pur → testé.
+ */
+export function selectWarningUnits(orgs: WarningCandidate[], cfg: DemoConfig = DEMO_DEFAULTS, now: Date = new Date()): WarningUnit[] {
+  const { actives, lifecycle, ancetres, expiresAt } = purgeTree(orgs, cfg)
+  return (actives as WarningCandidate[])
+    .filter(o => needsPurgeWarning({ ...lifecycle(o), warnedAt: o.warnedAt }, cfg, now))
+    .filter(o => !ancetres(o).some(a => expiresAt.has(a.id) && expiresAt.get(a.id)! <= expiresAt.get(o.id)!))
+    .map(o => ({ rootId: o.id, daysUntilPurge: daysUntilPurge(lifecycle(o), cfg, now), reason: purgeReason(lifecycle(o), cfg) }))
 }
 
 // ─── Inscription publique en self-service (configurable, #Valider) ───────────

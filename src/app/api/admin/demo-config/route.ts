@@ -9,6 +9,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { updateGlobalConfiguration } from '@/lib/configuration-server'
 import { z } from 'zod'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { resolveDemoConfig, orgExpiresAt, daysUntilPurge, type DemoConfig } from '@/lib/demo'
@@ -75,10 +76,7 @@ export async function PUT(req: NextRequest) {
   }
   // On persiste la config résolue (normalisée) pour éviter les valeurs partielles.
   const resolved = resolveDemoConfig(parsed.data)
-  await prisma.configuration.update({
-    where: { id: 'global' },
-    data: { demoConfig: resolved as unknown as object },
-  })
+  await updateGlobalConfiguration({ demoConfig: resolved as unknown as object })
   await auditLog('DEMO_CONFIG_UPDATED', {
     userId: (session!.user as { id: string }).id, ip: getClientIp(req),
     targetType: 'configuration', details: { ...resolved },
@@ -94,11 +92,18 @@ export async function POST(req: NextRequest) {
   if (body?.action !== 'purge') {
     return NextResponse.json({ error: 'Action inconnue' }, { status: 400 })
   }
-  const { purged, orgIds } = await purgeExpiredDemoOrgs()
+  const { purged, orgIds, failed } = await purgeExpiredDemoOrgs()
+  const userId = (session!.user as { id: string }).id
+  const ip = getClientIp(req)
   await auditLog('DEMO_ORG_PURGED', {
-    userId: (session!.user as { id: string }).id, ip: getClientIp(req),
-    targetType: 'organization', details: { purged, orgIds, manual: true },
+    userId, ip, targetType: 'organization', details: { purged, orgIds, manual: true },
   })
+  // Comme le cron : une organisation en échec est tracée (retentée au prochain passage).
+  if (failed.length > 0) {
+    await auditLog('DEMO_ORG_PURGE_FAILED', {
+      userId, ip, targetType: 'organization', details: { failed: failed.length, orgIds: failed, manual: true },
+    })
+  }
   const cfg = await getDemoConfig()
-  return NextResponse.json({ ok: true, purged, ...(await dashboard(cfg)) })
+  return NextResponse.json({ ok: true, purged, failed: failed.length, failedOrgIds: failed, ...(await dashboard(cfg)) })
 }

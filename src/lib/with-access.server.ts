@@ -18,6 +18,7 @@ import { analyseAccessWhere, getAnalyseScope, getEffectiveRoleForOrg } from '@/l
 import { prisma } from '@/lib/prisma'
 import { getOrgConfig } from '@/lib/org-config.server'
 import { analyseGelee, STATUT_GEL } from '@/lib/gel-analyse'
+import { verrouStatut } from '@/lib/analyse-statut-transition'
 import { rateLimit, rateLimitHeaders, LIMIT_API_WRITE, type RateLimitResult } from '@/lib/rate-limit'
 import { sessionUser, type SessionUser } from '@/lib/route-guard.server'
 import { canEditAnalyse, canViewAnalyse, resolveAnalyseRole, type AnalysePermission, type OrgScopeContext, type UserRole } from '@/lib/permissions'
@@ -29,10 +30,12 @@ import { canEditAnalyse, canViewAnalyse, resolveAnalyseRole, type AnalysePermiss
  * - `{ analyse }` : analyse passée en paramètre de route, chargée DANS le périmètre (`analyseAccessWhere`,
  *   404 sinon ou si elle est en corbeille) ; rôle effectif dans l'organisation DE L'ANALYSE
  *   (`resolveAnalyseRole` : LECTEUR si l'accès vient d'un partage sans appartenance). `write: true` exige en
- *   plus le droit d'éditer (`canEditAnalyse`, 403) et une analyse non gelée (403 `ANALYSE_GELEE`) ;
+ *   plus le droit d'éditer (`canEditAnalyse`, 403) et une analyse non gelée (403 `ANALYSE_GELEE`) ; `contenu: true`
+ *   (écriture du CONTENU de l'analyse, avec ou sans `write`) exige un statut qui ne le fige pas (`verrouStatut` : 403
+ *   `ANALYSE_SOUMISE` ou `ANALYSE_APPROUVEE`, ADMIN d'instance exempté sur une analyse approuvée — KO-A / KO-R1) ;
  * - `'none'` : action non rattachée à une organisation (rôle d'instance).
  */
-export type OrgTarget = 'active' | 'none' | { param: string } | { analyse: string; write?: boolean }
+export type OrgTarget = 'active' | 'none' | { param: string } | { analyse: string; write?: boolean; contenu?: boolean }
 
 /** Analyse ciblée, chargée dans le périmètre de l'utilisateur. */
 export interface AnalyseAccess {
@@ -41,6 +44,8 @@ export interface AnalyseAccess {
   /** Propriétaire. */
   userId: string
   statut: string
+  /** Date d'approbation : une TERMINE / ARCHIVE qui en porte une reste figée (KO-A). */
+  approuveLe: Date | null
   methode: string
   risquesResiduelsStatut: string | null
   accesUtilisateurs: { userId: string; permission: AnalysePermission }[]
@@ -116,7 +121,7 @@ export function withAccess<O extends OrgTarget, B = undefined>(
       const row = id
         ? await prisma.analyse.findFirst({
             where: await analyseAccessWhere(user.id, user.role, id),
-            select: { id: true, organizationId: true, userId: true, statut: true, methode: true, risquesResiduelsStatut: true, deletedAt: true, accesUtilisateurs: { select: { userId: true, permission: true } } },
+            select: { id: true, organizationId: true, userId: true, statut: true, approuveLe: true, methode: true, risquesResiduelsStatut: true, deletedAt: true, accesUtilisateurs: { select: { userId: true, permission: true } } },
           })
         : null
       if (!row || row.deletedAt) return fail(404, 'not_found')
@@ -135,6 +140,10 @@ export function withAccess<O extends OrgTarget, B = undefined>(
         if (a.risquesResiduelsStatut === STATUT_GEL && analyseGelee(a.risquesResiduelsStatut, (await getOrgConfig(a.organizationId)).gelApresAcceptationActive)) {
           return fail(403, 'ANALYSE_GELEE')
         }
+      }
+      if (target.contenu) {
+        const motif = verrouStatut(a.statut, user.role, { approuvee: !!a.approuveLe })
+        if (motif) return fail(403, motif)
       }
     } else {
       const cible = params[target.param]

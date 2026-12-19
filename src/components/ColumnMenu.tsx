@@ -60,8 +60,9 @@ export default function ColumnMenu({
           <span>{label}</span>
           <span className={`text-[9px] leading-none ${active ? 'opacity-100' : 'opacity-0 group-hover:opacity-40'}`}>{ind || '▲'}</span>
         </button>
-        <button type="button" aria-label={tt.menu} title={tt.menu} onClick={() => setOpen(o => !o)}
-          className={`rounded-sm px-0.5 text-[10px] leading-none ${isFiltered ? 'text-ebios-600 dark:text-ebios-300' : 'text-gray-300 hover:text-gray-600 dark:hover:text-gray-200'}`}>
+        {/* Nom de la colonne dans le nom accessible : les boutons ne sont plus homonymes (audit UX A8). */}
+        <button type="button" aria-label={tt.menuFor.replace('{col}', label)} title={tt.menuFor.replace('{col}', label)} aria-expanded={open} onClick={() => setOpen(o => !o)}
+          className={`rounded-sm px-0.5 text-[10px] leading-none ${isFiltered ? 'text-ebios-600 dark:text-ebios-300' : 'text-gray-600 hover:text-gray-800 dark:hover:text-gray-100'}`}>
           {isFiltered ? '▼●' : '▾'}
         </button>
       </div>

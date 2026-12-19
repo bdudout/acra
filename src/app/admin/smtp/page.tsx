@@ -1,11 +1,12 @@
 'use client'
 
 import { AlertTriangle, CheckCircle2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import Navbar from '@/components/Navbar'
 import AdminNav from '@/components/AdminNav'
+import Switch from '@/components/Switch'
 import { useTranslation } from '@/lib/i18n/context'
 
 interface SmtpConfig {
@@ -31,6 +32,9 @@ export default function SmtpConfigPage() {
   const { data: session, status } = useSession()
   const router = useRouter()
   const { t } = useTranslation()
+  // Chaque <label> est associé à son champ par un id stable (axe label).
+  const uid = useId()
+  const fid = (cle: string) => `${uid}-${cle}`
 
   const [cfg, setCfg] = useState<SmtpConfig>(DEFAULTS)
   const [loading, setLoading] = useState(true)
@@ -107,33 +111,23 @@ export default function SmtpConfigPage() {
 
             {/* Toggle activé */}
             <label className="flex items-center gap-3 cursor-pointer select-none group">
-              <div
-                onClick={() => set('enabled', !cfg.enabled)}
-                className={`relative w-11 h-6 rounded-full transition-colors ${cfg.enabled ? 'bg-ebios-500' : 'bg-gray-500 dark:bg-gray-400'}`}
-              >
-                <span className={`absolute top-1 left-1 w-4 h-4 bg-[white] rounded-full shadow-sm transition-transform ${cfg.enabled ? 'translate-x-5' : 'translate-x-0'}`} />
-              </div>
+              <Switch size="lg" checked={cfg.enabled} onToggle={() => set('enabled', !cfg.enabled)} label={t.smtp.enableLabel} />
               <span className="text-sm font-medium text-gray-700 group-hover:text-gray-900">{t.smtp.enableLabel}</span>
             </label>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="sm:col-span-2">
-                <label className="block text-sm font-medium text-gray-700 mb-1">{t.smtp.hostLabel}</label>
-                <input type="text" value={cfg.host ?? ''} onChange={e => set('host', e.target.value)} placeholder="smtp.example.com" className={inputCls} />
+                <label htmlFor={fid('host')} className="block text-sm font-medium text-gray-700 mb-1">{t.smtp.hostLabel}</label>
+                <input type="text" id={fid('host')} value={cfg.host ?? ''} onChange={e => set('host', e.target.value)} placeholder="smtp.example.com" className={inputCls} />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">{t.smtp.portLabel}</label>
-                <input type="number" min={1} max={65535} value={cfg.port} onChange={e => set('port', parseInt(e.target.value) || 587)} className={inputCls} />
+                <label htmlFor={fid('port')} className="block text-sm font-medium text-gray-700 mb-1">{t.smtp.portLabel}</label>
+                <input type="number" min={1} max={65535} id={fid('port')} value={cfg.port} onChange={e => set('port', parseInt(e.target.value) || 587)} className={inputCls} />
               </div>
             </div>
 
             <label className="flex items-start gap-3 cursor-pointer select-none group">
-              <div
-                onClick={() => set('secure', !cfg.secure)}
-                className={`relative w-11 h-6 rounded-full transition-colors shrink-0 mt-0.5 ${cfg.secure ? 'bg-ebios-500' : 'bg-gray-500 dark:bg-gray-400'}`}
-              >
-                <span className={`absolute top-1 left-1 w-4 h-4 bg-[white] rounded-full shadow-sm transition-transform ${cfg.secure ? 'translate-x-5' : 'translate-x-0'}`} />
-              </div>
+              <Switch size="lg" className="mt-0.5" checked={cfg.secure} onToggle={() => set('secure', !cfg.secure)} label={t.smtp.secureLabel} />
               <span>
                 <span className="text-sm font-medium text-gray-700 group-hover:text-gray-900 block">{t.smtp.secureLabel}</span>
                 <span className="text-xs text-gray-500">{t.smtp.secureHint}</span>
@@ -142,20 +136,20 @@ export default function SmtpConfigPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">{t.smtp.usernameLabel}</label>
-                <input type="text" autoComplete="off" value={cfg.username ?? ''} onChange={e => set('username', e.target.value)} className={inputCls} />
+                <label htmlFor={fid('username')} className="block text-sm font-medium text-gray-700 mb-1">{t.smtp.usernameLabel}</label>
+                <input type="text" autoComplete="off" id={fid('username')} value={cfg.username ?? ''} onChange={e => set('username', e.target.value)} className={inputCls} />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">{t.smtp.passwordLabel}</label>
-                <input type="password" autoComplete="new-password" value={cfg.password ?? ''} onChange={e => set('password', e.target.value)} className={inputCls} />
+                <label htmlFor={fid('password')} className="block text-sm font-medium text-gray-700 mb-1">{t.smtp.passwordLabel}</label>
+                <input type="password" autoComplete="new-password" id={fid('password')} value={cfg.password ?? ''} onChange={e => set('password', e.target.value)} className={inputCls} />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">{t.smtp.fromAddressLabel}</label>
-                <input type="email" value={cfg.fromAddress ?? ''} onChange={e => set('fromAddress', e.target.value)} placeholder="no-reply@example.com" className={inputCls} />
+                <label htmlFor={fid('fromAddress')} className="block text-sm font-medium text-gray-700 mb-1">{t.smtp.fromAddressLabel}</label>
+                <input type="email" id={fid('fromAddress')} value={cfg.fromAddress ?? ''} onChange={e => set('fromAddress', e.target.value)} placeholder="no-reply@example.com" className={inputCls} />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">{t.smtp.fromNameLabel}</label>
-                <input type="text" value={cfg.fromName ?? ''} onChange={e => set('fromName', e.target.value)} className={inputCls} />
+                <label htmlFor={fid('fromName')} className="block text-sm font-medium text-gray-700 mb-1">{t.smtp.fromNameLabel}</label>
+                <input type="text" id={fid('fromName')} value={cfg.fromName ?? ''} onChange={e => set('fromName', e.target.value)} className={inputCls} />
               </div>
             </div>
 

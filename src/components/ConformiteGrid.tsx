@@ -62,10 +62,10 @@ interface Props {
 type DerogEtat = 'ACTIVE' | 'EN_REVUE' | null
 
 const STATUT_STYLE: Record<ConformiteStatut, { on: string; dot: string }> = {
-  conforme:     { on: 'bg-green-600 text-white border-green-600',   dot: 'bg-green-500' },
-  partiel:      { on: 'bg-amber-500 text-white border-amber-500',   dot: 'bg-amber-500' },
+  conforme:     { on: 'bg-green-700 text-white border-green-700',   dot: 'bg-green-500' },
+  partiel:      { on: 'bg-amber-700 text-white border-amber-700',   dot: 'bg-amber-500' },
   non_conforme: { on: 'bg-red-600 text-white border-red-600',       dot: 'bg-red-500' },
-  na:           { on: 'bg-gray-400 text-white border-gray-400',     dot: 'bg-gray-300' },
+  na:           { on: 'bg-gray-600 text-white border-gray-600',     dot: 'bg-gray-300' },
 }
 
 /**
@@ -389,6 +389,12 @@ export default function ConformiteGrid({ controles, entries, onChange, readOnly 
                       ✓ {t.conformite.cloreAction}
                     </button>
                   )}
+                  {/* Dérogation / acceptation soumise à validation (C-5) : pas encore en vigueur. */}
+                  {traitementCtx && traitements.some(x => x.statut === 'EN_ATTENTE_VALIDATION' && x.refs.includes(c.ref)) && (
+                    <span className="ml-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
+                      {(t.conformite.traitementStatuts as Record<string, string>).EN_ATTENTE_VALIDATION}
+                    </span>
+                  )}
                 </div>
               )}
               {/* Éditeur en place du plan d'action rattaché à ce contrôle */}
@@ -449,7 +455,7 @@ export default function ConformiteGrid({ controles, entries, onChange, readOnly 
                     </div>
                     <div className="flex gap-2">
                       <button type="button" disabled={derogBusy} onClick={() => submitDerogation(c)}
-                        className="text-xs px-2.5 py-1 rounded-sm bg-cyan-600 text-white font-medium disabled:opacity-50">
+                        className="text-xs px-2.5 py-1 rounded-sm bg-cyan-700 hover:bg-cyan-800 text-white font-medium disabled:opacity-50">
                         {d.submit}
                       </button>
                       <button type="button" onClick={() => setDerogFormRef(null)}

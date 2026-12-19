@@ -8,7 +8,13 @@ const nextConfig = {
   // pré-compilé avec esbuild (.pdf-runtime/, voir scripts/compile-pdf-template.mjs)
   // chargé au runtime. L'entrée ici garantit que react-pdf est tracé dans le
   // standalone (présent dans node_modules au runtime).
-  serverExternalPackages: ['@prisma/client', '@prisma/adapter-pg', 'pg', 'bcryptjs', '@react-pdf/renderer', 'nodemailer'],
+  serverExternalPackages: ['@prisma/client', '@prisma/adapter-pg', 'pg', 'bcryptjs', '@react-pdf/renderer', 'nodemailer', 'exceljs', 'unzipper'],
+
+  // pdfkit 0.20 (via @react-pdf/renderer ≥ 4.9) charge ses polices par `require('#standard-fonts/…')`
+  // dynamique : le traçage standalone ne le suit pas → MODULE_NOT_FOUND à l'export PDF (#302).
+  outputFileTracingIncludes: {
+    '/**/*': ['./node_modules/pdfkit/js/standard-fonts/**/*'],
+  },
 
   // ── Limite de taille des corps de requête ────────────────────────────────
   // Le proxy (src/proxy.ts) s'applique aussi à /api : Next tamponne le corps de chaque requête et

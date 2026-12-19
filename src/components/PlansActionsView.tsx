@@ -16,11 +16,19 @@
 //
 // Actions ORPHELINES (aucun lien source) : bandeau d'alerte + édition EN PLACE
 // via l'éditeur réutilisable `PlanActionEditor` (PATCH plans-actions).
+//
+// Lot S2 : facettes « Catégorie » (famille de risque TIC du risque lié, sinon origine) et « Axe stratégique »
+// (dont « Non rattachée ») ; menu « Rattacher à un axe » quand le serveur l'autorise (`rattachement.possible`).
+//
+// Lot G5a : bascule « Toutes / Mes actions » (`?mine=1`, filtre serveur sur l'utilisateur de la session), bloc compact
+// des demandes de validation qui lui reviennent, badge « n j de retard » sur les actions échues.
 
 import { Fragment, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useTranslation } from '@/lib/i18n/context'
-import { ACTION_ORIGINES, type ActionItem, type ActionOrigine } from '@/lib/action-items'
+import { ACTION_ORIGINES, ACTION_CATEGORIES, AXE_NON_RATTACHE, categorieAction, type ActionItem, type ActionOrigine, type ActionCategorie, type AxeRattache } from '@/lib/action-items'
+import { isFamilleRisqueTic } from '@/lib/famille-risque-tic'
+import RattacherAxeMenu, { type AxeDisponibleVue } from '@/components/RattacherAxeMenu'
 import { effectiveStatut, ACTION_PRIORITES, type ActionPriorite } from '@/lib/risk-action'
 import ColumnMenu from '@/components/ColumnMenu'
 import PlanActionEditor from '@/components/PlanActionEditor'
@@ -32,6 +40,7 @@ import { useReferentielEntites } from '@/lib/use-referentiel-entites'
 import { useListePaginee } from '@/lib/use-liste-paginee'
 import type { MetaPagination } from '@/lib/pagination'
 import { lireColonnes, ecrireColonnes, prioriteDepuisUrl, echeanceDepuisUrl, type ColonneFiltrable, type SyntheseActions } from '@/lib/action-items-liste'
+import { joursDeRetard, type ValidationAFaire } from '@/lib/mes-actions'
 
 export interface SerializedActionItem extends Omit<ActionItem, 'echeance'> {
   echeance: string | null
@@ -42,6 +51,10 @@ interface ReponseActions {
   pagination?: MetaPagination
   synthese?: SyntheseActions
   valeurs?: Record<ColonneFiltrable, string[]>
+  axes?: AxeRattache[]
+  rattachement?: { possible: boolean; axes: AxeDisponibleVue[] }
+  /** G5a : demandes de validation à traiter (seulement avec `mine=1`). */
+  validations?: ValidationAFaire[]
 }
 
 interface Props {
@@ -89,6 +102,10 @@ export default function PlansActionsView({ orgId }: Props) {
   const statut = liste.param('statut')
   const echeance = echeanceDepuisUrl(new URLSearchParams({ echeance: liste.param('echeance'), filtre: liste.param('filtre') }))
   const porteur = liste.param('porteur')
+  const categorie = liste.param('categorie')
+  const axe = liste.param('axe')
+  const mine = liste.param('mine') === '1'
+  const validations = mine ? liste.data?.validations ?? [] : []
   const filtreEntite = { id: liste.param('entite'), sous: liste.param('sousEntites') !== '0' }
   const colParam = liste.param('col')
   const colFilters = useMemo(() => lireColonnes(colParam || null), [colParam])
@@ -104,6 +121,14 @@ export default function PlansActionsView({ orgId }: Props) {
     [liste.data],
   )
   const summary = liste.data?.synthese
+  // Lot S2 : libellé de catégorie (familles TIC : libellés du registre) ; options de la facette Axe ; menu de rattachement.
+  const libelleCategorie = (c: ActionCategorie): string =>
+    isFamilleRisqueTic(c) ? t.registre.familleTic.codes[c] : t.plansActions.categories[c]
+  const axesFacette = liste.data?.axes ?? []
+  const rattachement = liste.data?.rattachement
+  const axesRattachables = rattachement?.possible ? rattachement.axes : []
+  const montrerFacetteAxe = axesFacette.length > 0 || axesRattachables.length > 0 || !!axe
+  const libelleAxe = (a: AxeRattache) => `${a.strategieTitre} — ${a.axeTitre}`
   const orphanCount = summary?.orphelines ?? 0
 
   // Filtres de colonne : le serveur filtre sur des CODES ; le menu affiche des libellés traduits.
@@ -135,12 +160,20 @@ export default function PlansActionsView({ orgId }: Props) {
     if (minuterie.current) clearTimeout(minuterie.current)
     minuterie.current = setTimeout(() => liste.definir({ porteur: v.trim() ? v : null }), 300)
   }
-  const hasFilter = !!(origine || priorite || statut || echeance || porteurSaisi.trim() || liste.recherche.trim() || Object.keys(colFilters).length)
-  const clearAll = () => { if (minuterie.current) clearTimeout(minuterie.current); if (liste.recherche) liste.setRecherche(''); setPorteurSaisi(''); liste.definir({ origine: null, priorite: null, statut: null, echeance: null, filtre: null, porteur: null, q: null, col: null }) }
+  const hasFilter = !!(origine || categorie || axe || priorite || statut || echeance || porteurSaisi.trim() || liste.recherche.trim() || Object.keys(colFilters).length)
+  const clearAll = () => { if (minuterie.current) clearTimeout(minuterie.current); if (liste.recherche) liste.setRecherche(''); setPorteurSaisi(''); liste.definir({ origine: null, categorie: null, axe: null, priorite: null, statut: null, echeance: null, filtre: null, porteur: null, q: null, col: null }) }
   const chargementInitial = liste.loading && !liste.data
+  // Audit UX C5 : aucune action du tout (synthèse calculée avant les filtres) → message dédié, sans KPI ni filtres.
+  const aucuneAction = !chargementInitial && summary?.total === 0
 
   const fmtDate = (d: Date | null) =>
     d ? new Intl.DateTimeFormat(locale, { day: '2-digit', month: '2-digit', year: 'numeric' }).format(d) : t.plansActions.sansEcheance
+  const m = t.plansActions.mesActions
+  const typesValidation = t.doubleValidation.types as Record<string, string>
+  const BadgeRetard = ({ it }: { it: ActionItem }) => {
+    const n = joursDeRetard(it, now)
+    return n > 0 ? <span className="ml-1 inline-block rounded-full bg-amber-100 px-1.5 py-0.5 text-[11px] text-amber-900">{m.retard.replace('{n}', String(n))}</span> : null
+  }
 
   return (
     <div>
@@ -150,6 +183,36 @@ export default function PlansActionsView({ orgId }: Props) {
         <p className="text-gray-500 text-sm mt-0.5 max-w-3xl">{t.plansActions.subtitle}</p>
       </div>
 
+      {/* G5a : Toutes / Mes actions (état dans l'URL). */}
+      <div role="group" aria-label={m.vue} className="mb-4 inline-flex rounded-md border border-gray-300 bg-white text-sm">
+        <button type="button" aria-pressed={!mine} onClick={() => liste.definir({ mine: null })}
+          className={`px-3 py-1.5 rounded-l-md ${!mine ? 'bg-blue-600 text-white' : 'text-gray-700 hover:bg-gray-50'}`}>{m.toutes}</button>
+        <button type="button" aria-pressed={mine} onClick={() => liste.definir({ mine: '1' })}
+          className={`px-3 py-1.5 rounded-r-md border-l border-gray-300 ${mine ? 'bg-blue-600 text-white' : 'text-gray-700 hover:bg-gray-50'}`}>{m.miennes}</button>
+      </div>
+
+      {validations.length > 0 && (
+        <section className="mb-4 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm">
+          <h2 className="font-medium text-blue-900 dark:text-blue-100">{m.validations.replace('{n}', String(validations.length))}</h2>
+          <ul className="mt-1 space-y-0.5">
+            {validations.map((v) => (
+              <li key={v.id} className="flex flex-wrap items-baseline gap-2">
+                <span className="text-gray-800">{typesValidation[v.type] ?? v.type} — {v.libelle}</span>
+                <span className="text-xs text-gray-600">{fmtDate(new Date(v.createdAt))}</span>
+                <Link href={v.lien} className="text-xs font-medium text-blue-600 hover:underline">{m.traiter}</Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {aucuneAction && (
+        <p role="status" className="rounded-lg border border-gray-200 bg-white px-3 py-8 text-center text-gray-600">
+          {mine ? m.aucuneAttribuee : t.plansActions.aucuneAction}
+        </p>
+      )}
+
+      {!aucuneAction && <>
       {/* KPI */}
       <div className="grid grid-cols-3 gap-3 mb-6 max-w-lg">
         <div className="bg-white rounded-lg border border-gray-200 p-3 text-center">
@@ -191,6 +254,25 @@ export default function PlansActionsView({ orgId }: Props) {
             {ACTION_ORIGINES.map((o) => <option key={o} value={o}>{t.plansActions.origines[o]}</option>)}
           </select>
         </label>
+        <label className="flex flex-col gap-1 text-xs text-gray-500 min-w-0">
+          <span className="font-medium">{t.plansActions.filterCategorie}</span>
+          <select value={categorie} onChange={(e) => liste.definir({ categorie: e.target.value })}
+            className="border border-gray-300 rounded-md px-2 py-1.5 text-sm text-gray-800 bg-white min-w-40 max-w-64">
+            <option value="">{t.plansActions.filterAll}</option>
+            {ACTION_CATEGORIES.map((c) => <option key={c} value={c}>{libelleCategorie(c)}</option>)}
+          </select>
+        </label>
+        {montrerFacetteAxe && (
+          <label className="flex flex-col gap-1 text-xs text-gray-500 min-w-0">
+            <span className="font-medium">{t.plansActions.filterAxe}</span>
+            <select value={axe} onChange={(e) => liste.definir({ axe: e.target.value })}
+              className="border border-gray-300 rounded-md px-2 py-1.5 text-sm text-gray-800 bg-white min-w-40 max-w-64">
+              <option value="">{t.plansActions.filterAll}</option>
+              <option value={AXE_NON_RATTACHE}>{t.plansActions.axeAucun}</option>
+              {axesFacette.map((a) => <option key={a.axeId} value={a.axeId}>{libelleAxe(a)}</option>)}
+            </select>
+          </label>
+        )}
         <label className="flex flex-col gap-1 text-xs text-gray-500 min-w-0">
           <span className="font-medium">{t.plansActions.filterPriorite}</span>
           <select value={priorite} onChange={(e) => liste.definir({ priorite: e.target.value })}
@@ -244,23 +326,26 @@ export default function PlansActionsView({ orgId }: Props) {
       {/* Lecture compacte : les informations déterminantes restent visibles sans
           défilement horizontal sur téléphone. */}
       <div data-testid="actions-mobile-list" className="space-y-2 md:hidden">
-        {!chargementInitial && visibles.length === 0 && <div className="rounded-lg border border-gray-200 bg-white px-3 py-8 text-center text-gray-400">{t.plansActions.empty}</div>}
+        {!chargementInitial && visibles.length === 0 && <div className="rounded-lg border border-gray-200 bg-white px-3 py-8 text-center text-gray-600">{t.plansActions.empty}</div>}
         {visibles.map(it => {
           const eff = effectiveStatut(it, now)
           const isOrphan = it.origine === 'orpheline'
           const editing = editId === it.sourceId && isOrphan
           return <div key={it.id} className="rounded-xl border border-gray-200 bg-white p-3 shadow-xs">
             <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0"><div className="font-medium text-gray-900">{it.titre}</div>{it.description && <div className="mt-0.5 text-xs text-gray-500 line-clamp-2">{it.description}</div>}</div>
+              <div className="min-w-0"><div className="font-medium text-gray-900">{it.titre}</div>{it.description && <div className="mt-0.5 text-xs text-gray-500 line-clamp-2">{it.description}</div>}<AxesChips axes={it.axes} libelle={libelleAxe} /></div>
               <span className={`shrink-0 text-xs px-2 py-0.5 rounded-full ${PRIORITE_STYLE[it.priorite]}`}>{t.plansActions.priorites[it.priorite]}</span>
             </div>
             <div className="mt-3 flex flex-wrap gap-1.5 text-xs">
               <span className={`rounded-sm border px-2 py-0.5 ${ORIGINE_STYLE[it.origine]}`}>{t.plansActions.origines[it.origine]}</span>
+              <span className="rounded-sm bg-gray-50 px-2 py-0.5 text-gray-600 border border-gray-200">{libelleCategorie(it.categorie ?? categorieAction(it))}</span>
               <span className={`rounded-full px-2 py-0.5 ${STATUT_STYLE[eff]}`}>{t.plansActions.statuts[eff]}</span>
               <span className="rounded-sm bg-gray-100 px-2 py-0.5 text-gray-600">{it.porteur ?? t.plansActions.sansPorteur}</span>
               <span className="rounded-sm bg-gray-100 px-2 py-0.5 text-gray-600">{fmtDate(it.echeance)}</span>
+              <BadgeRetard it={it} />
             </div>
-            <div className="mt-3">
+            <div className="mt-3 flex flex-wrap items-start gap-3">
+              {axesRattachables.length > 0 && <RattacherAxeMenu action={it} axes={axesRattachables} onRattache={liste.recharger} />}
               {it.lien ? <Link href={it.lien} className="text-xs font-medium text-blue-600 hover:underline">{it.lecture ? t.plansActions.voir : t.plansActions.open}</Link>
                 : isOrphan && orgId ? <button type="button" onClick={() => setEditId(editing ? null : it.sourceId)} className="text-xs font-medium text-blue-600 hover:underline">{t.plansActions.open}</button> : null}
             </div>
@@ -289,7 +374,7 @@ export default function PlansActionsView({ orgId }: Props) {
           </thead>
           <tbody>
             {!chargementInitial && visibles.length === 0 && (
-              <tr><td colSpan={7} className="px-3 py-8 text-center text-gray-400">{t.plansActions.empty}</td></tr>
+              <tr><td colSpan={7} className="px-3 py-8 text-center text-gray-600">{t.plansActions.empty}</td></tr>
             )}
             {visibles.map((it) => {
               const eff = effectiveStatut(it, now)
@@ -301,14 +386,16 @@ export default function PlansActionsView({ orgId }: Props) {
                   <td className="px-3 py-2 text-gray-900 max-w-md">
                     <div className="font-medium">{it.titre}</div>
                     {it.description && <div className="text-xs text-gray-500 line-clamp-1">{it.description}</div>}
+                    <AxesChips axes={it.axes} libelle={libelleAxe} />
                   </td>
                   <td className="px-3 py-2">
                     <span className={`inline-block text-xs px-2 py-0.5 rounded-sm border ${ORIGINE_STYLE[it.origine]}`}>
                       {it.origine === 'orpheline' && <span aria-hidden="true">⚠ </span>}
                       {t.plansActions.origines[it.origine]}
                     </span>
+                    <div className="mt-0.5 text-xs text-gray-500">{libelleCategorie(it.categorie ?? categorieAction(it))}</div>
                   </td>
-                  <td className="px-3 py-2 text-gray-700">{it.porteur ?? <span className="text-gray-400">{t.plansActions.sansPorteur}</span>}</td>
+                  <td className="px-3 py-2 text-gray-700">{it.porteur ?? <span className="text-gray-600">{t.plansActions.sansPorteur}</span>}</td>
                   <td className="px-3 py-2">
                     <span className={`inline-block text-xs px-2 py-0.5 rounded-full ${PRIORITE_STYLE[it.priorite]}`}>
                       {t.plansActions.priorites[it.priorite]}
@@ -319,13 +406,16 @@ export default function PlansActionsView({ orgId }: Props) {
                       {t.plansActions.statuts[eff]}
                     </span>
                   </td>
-                  <td className="px-3 py-2 text-gray-700 whitespace-nowrap">{fmtDate(it.echeance)}</td>
+                  <td className="px-3 py-2 text-gray-700 whitespace-nowrap">{fmtDate(it.echeance)}<BadgeRetard it={it} /></td>
                   <td className="px-3 py-2 whitespace-nowrap">
+                    <div className="flex items-center gap-3">
+                    {axesRattachables.length > 0 && <RattacherAxeMenu action={it} axes={axesRattachables} onRattache={liste.recharger} />}
                     {it.lien
                       ? <Link href={it.lien} className="text-blue-600 hover:underline text-xs font-medium">{it.lecture ? t.plansActions.voir : t.plansActions.open}</Link>
                       : isOrphan && orgId
                         ? <button type="button" onClick={() => setEditId(editing ? null : it.sourceId)} className="text-blue-600 hover:underline text-xs font-medium">{t.plansActions.open}</button>
                         : null}
+                    </div>
                   </td>
                 </tr>
                 {editing && orgId && (
@@ -345,6 +435,17 @@ export default function PlansActionsView({ orgId }: Props) {
         </table>
       </div>
       <Pagination pagination={liste.pagination} onPage={(page) => liste.definir({ page })} onTaille={(taille) => liste.definir({ taille })} />
+      </>}
+    </div>
+  )
+}
+
+/** Axes stratégiques rattachés à une action : puces compactes (titre d'axe tronqué), stratégie en infobulle. */
+function AxesChips({ axes, libelle }: { axes?: AxeRattache[]; libelle: (a: AxeRattache) => string }) {
+  if (!axes?.length) return null
+  return (
+    <div className="mt-1 flex flex-wrap gap-1">
+      {axes.map((a) => <span key={a.axeId} title={libelle(a)} className="inline-block max-w-[16rem] truncate rounded-sm bg-emerald-50 px-1.5 py-0.5 text-[11px] text-emerald-800 border border-emerald-200">{a.axeTitre}</span>)}
     </div>
   )
 }

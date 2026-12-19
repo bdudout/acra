@@ -52,6 +52,16 @@ export function estHorsAppetit(r: RiskAppetitLite, cfg: AppetitConfig): boolean 
   return evaluerAppetit(r.niveauResiduel, seuilApplicable(cfg, r.taxonomieCode)) === 'HORS'
 }
 
+/**
+ * Case (gravité × vraisemblance) de la heatmap à marquer « hors appétit » : zone au-delà du seuil GLOBAL (même vide),
+ * ou case contenant un risque au-dessus du seuil de SA catégorie (recette 2026-12-16, KO-B2 : même règle que l'indicateur).
+ */
+export function celluleHorsAppetit(gravite: number, vraisemblance: number, risques: RiskAppetitLite[], cfg: AppetitConfig | null): boolean {
+  if (!cfg) return false
+  if (cfg.seuilGlobal != null && gravite * vraisemblance > cfg.seuilGlobal) return true
+  return risques.some(r => estHorsAppetit(r, cfg))
+}
+
 /** Synthèse d'appétit : total, évalués (avec seuil et cotés), hors/dans appétit, sans seuil. */
 export interface AppetitSynthese {
   total: number

@@ -10,6 +10,7 @@ import EntitesRolesManager from '@/components/EntitesRolesManager'
 import EntitySyncManager from '@/components/EntitySyncManager'
 import ReferentielEntites from '@/components/ReferentielEntites'
 import PetiteStructureGuide from '@/components/PetiteStructureGuide'
+import { isDemoInstance } from '@/lib/demo-server'
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
@@ -29,6 +30,8 @@ export default async function ConfigurationEntitesPage() {
   if (!role || !isAdminRole(role)) redirect('/configuration')
 
   const t = await getServerT()
+  // Site de démonstration : connecteur d'annuaire fermé, plafonds d'entités et d'invitations annoncés.
+  const demo = await isDemoInstance()
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -38,9 +41,9 @@ export default async function ConfigurationEntitesPage() {
         <div className="mt-3">
           {/* Cumul des rôles RSSI / RM / analyste : expliqué là où l'on attribue les rôles. */}
           <div className="mb-6"><PetiteStructureGuide /></div>
-          <EntitesRolesManager orgId={orgId} />
+          <EntitesRolesManager orgId={orgId} demo={demo} />
           <div className="mt-6"><ReferentielEntites /></div>
-          <div className="mt-6"><EntitySyncManager orgId={orgId} /></div>
+          <div className="mt-6"><EntitySyncManager orgId={orgId} demo={demo} /></div>
         </div>
       </main>
     </div>

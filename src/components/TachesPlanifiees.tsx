@@ -53,7 +53,7 @@ export default function TachesPlanifiees() {
                       {(p.statuts as Record<string, string>)[x.derniere.statut] ?? x.derniere.statut} · {date(x.derniere.debut)}{x.derniere.declencheur === 'MANUEL' ? ` · ${p.manuel}` : ''}
                       {x.derniere.erreur && <span className="block text-xs text-red-600 dark:text-red-400 break-words">{x.derniere.erreur}</span>}
                     </span>
-                  ) : <span className="text-gray-400">{p.jamais}</span>}
+                  ) : <span className="text-gray-600 dark:text-gray-300">{p.jamais}</span>}
                 </td>
                 <td className="px-2 py-2">{date(x.dernierSucces)}</td>
                 <td className={`px-2 py-2 ${x.echecs7j ? 'text-red-600 dark:text-red-400 font-medium' : ''}`}>{x.echecs7j}</td>

@@ -15,7 +15,8 @@
  * ⚠️ Règle d'or : le GATING (qui voit quoi) reste identique au comportement
  * historique — on ne change que la DISPOSITION selon le mode, jamais les droits.
  */
-import { isAdminRole, hasGlobalReadDispositif, canManageRopa, peutLireConformite, peutLireRegistreIa, type UserRole } from './permissions'
+import { isAdminRole, hasGlobalReadDispositif, canManageRopa, peutLireRegistreIa, type UserRole } from './permissions'
+import { accesEcranSoa } from './soa-acces'
 
 /** État effectif des modules GRC optionnels (renvoyé par /api/modules). */
 export interface NavModules {
@@ -40,6 +41,12 @@ export interface NavModules {
   appetence?: boolean
   /** Rapports GRC (éditions figées). */
   rapportsGrc?: boolean
+  /** Écran des rapports accessible (lib/rapport-model.accesModuleRapports : Rapports GRC ou arrêté réglementaire, D14d). */
+  rapportsAccessibles?: boolean
+  /** Stratégie cyber / IT / résilience. */
+  strategie?: boolean
+  /** Option d'organisation `soaLectureSeuleActive` : Lecteur et Métier accèdent à la SoA (lib/soa-acces.accesEcranSoa). */
+  soaLectureSeule?: boolean
 }
 
 /** Clé d'un lien de navigation (dashboard, analyses, risques, actions…). */
@@ -48,8 +55,9 @@ export type NavKey =
   | 'conformite' | 'referentiels' | 'documents' | 'derogations'
   | 'registre' | 'campagnes' | 'cartographie' | 'pilotage' | 'processus'
   | 'incidents' | 'controles' | 'campagnesControle' | 'questionnaires' | 'audit' | 'kri'
-  | 'reglementaire' | 'registreTic' | 'suiviRegulateur' | 'ropa' | 'profilsOperationnels' | 'appetence' | 'testsResilience' | 'projets' | 'rapports' | 'programme'
-  | 'homologations' | 'recertification' | 'registreIa'
+  | 'reglementaire' | 'registreTic' | 'suiviRegulateur' | 'ropa' | 'profilsOperationnels' | 'appetence' | 'testsResilience' | 'projets' | 'rapports' | 'programme' | 'strategie'
+  | 'homologations' | 'registreIa'
+  // « recertification » (revues d'habilitations) : pas de clé de navigation tant que le module n'a pas d'écran (lot P5 hors périmètre).
 
 /** Identifiant d'un groupe déroulant (→ libellé i18n résolu par le composant). */
 export type NavGroupId = 'grc' | 'cyber' | 'controle' | 'registre' | 'reglementaire' | 'gouvernance'
@@ -95,8 +103,9 @@ export function buildNav(role: UserRole, modules: NavModules): NavModel {
 
   // Gouvernance (disponible dans les deux modes).
   const gouvernance: NavKey[] = []
-  // Conformité : gouvernance et analyste (lecture du tableau de bord) ; référentiels et documents : gouvernance.
-  if (peutLireConformite(role)) gouvernance.push('conformite')
+  // Conformité : gouvernance et analyste (lecture du tableau de bord) ; Lecteur et Métier seulement si l'organisation
+  // leur ouvre la SoA (écran restreint aux téléchargements, accesEcranSoa) ; référentiels et documents : gouvernance.
+  if (accesEcranSoa(role, { soaLectureSeuleActive: !!modules.soaLectureSeule })) gouvernance.push('conformite')
   if (canGovern) gouvernance.push('referentiels', 'documents')
   if (modules.profilsOperationnels && canGovern) gouvernance.push('profilsOperationnels')
   if (canDerog) gouvernance.push('derogations')
@@ -105,7 +114,6 @@ export function buildNav(role: UserRole, modules: NavModules): NavModel {
   // Registre IA : dans « Gouvernance » en mode cyber, dans « Registres » en mode GRC.
   // Lecture aussi pour le contrôle permanent et l'audit interne (peutLireRegistreIa).
   const registreIa = !!modules.registreIa && peutLireRegistreIa(role)
-  // Recertification : chaque responsable revoit les droits qui lui sont confiés (tous rôles sauf lecture seule).
   // Revues d'habilitations (recertification) : masquées tant que le module n'a pas d'écran (lot P5 non livré).
   // Registre RoPA (RGPD art. 30) — réservé au DPO (+ ADMIN).
   if (canManageRopa(role)) gouvernance.push('ropa')
@@ -123,7 +131,9 @@ export function buildNav(role: UserRole, modules: NavModules): NavModel {
     const secondary: NavKey[] = [...gouvernance, ...(registreIa ? ['registreIa' as const] : [])]
     if (modules.incidents) secondary.push('incidents')
     // Sans mode GRC, les rapports d'incidents/pertes restent accessibles (module incidents actif).
-    if (modules.incidents && canPilotage && modules.rapportsGrc) secondary.push('rapports')
+    if (modules.incidents && canPilotage && (modules.rapportsGrc || modules.rapportsAccessibles)) secondary.push('rapports')
+    // Stratégie : même lecture que le cockpit de pilotage (peutVoirStrategie).
+    if (modules.strategie && canPilotage) secondary.push('strategie')
     const entries: NavEntry[] = [link('dashboard'), ...core(modules).map(link)]
     if (secondary.length > 0) {
       if (secondary.length <= SECONDARY_INLINE_MAX) entries.push(...secondary.map(link))
@@ -143,6 +153,8 @@ export function buildNav(role: UserRole, modules: NavModules): NavModel {
   const pilotage: NavKey[] = ['dashboard']
   // Le plan d'action unifié est un lien cœur (« actions ») → plus de doublon ici.
   if (canPilotage) pilotage.push('pilotage')
+  // Stratégie cyber / IT / résilience : même lecture que le cockpit (peutVoirStrategie = lecture globale du dispositif).
+  if (canPilotage && modules.strategie) pilotage.push('strategie')
   // Appétence (RAS / RAD) : dès qu'une de ses sources existe (registre, KRI, maturité).
   if (canPilotage && modules.appetence && (modules.registre || modules.kri || modules.profilsOperationnels)) pilotage.push('appetence')
   // Même parcours métier : les KRI alimentent le RAD. Le droit reste identique
@@ -189,7 +201,7 @@ export function buildNav(role: UserRole, modules: NavModules): NavModel {
   // Tests de résilience (DORA art. 24-26) : rôles à lecture globale du dispositif.
   // Suivi régulateur (constats du superviseur et plans de remédiation) : avec le réglementaire.
   if (modules.reglementaire && !firstLineOnly) reglementaire.push('reglementaire', 'suiviRegulateur', ...(canPilotage ? ['testsResilience' as const] : []))
-  if (canPilotage && modules.rapportsGrc) reglementaire.push('rapports')
+  if (canPilotage && (modules.rapportsGrc || modules.rapportsAccessibles)) reglementaire.push('rapports')
   if (reglementaire.length) entries.push(groupOrLink('reglementaire', reglementaire))
 
   return { mode: 'grc', entries }

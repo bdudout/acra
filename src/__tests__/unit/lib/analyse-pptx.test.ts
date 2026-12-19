@@ -99,6 +99,13 @@ describe('renderAnalysePptx', () => {
     }
   })
 
+  // Fusion visuelle (2026-12-18) : une TERMINE issue d'une approbation s'exporte « Approved » ; jamais approuvée : « Completed ».
+  it('statut de gouvernance : TERMINE approuvée → « Approved », TERMINE jamais approuvée → « Completed »', async () => {
+    const approuvee = await slidesText(await renderAnalysePptx({ nom: 'X', statut: 'TERMINE', approuveLe: '2026-12-01T00:00:00.000Z' }, null, 'en'))
+    expect(approuvee).toContain('Approved'); expect(approuvee).not.toContain('Completed')
+    expect(await slidesText(await renderAnalysePptx({ nom: 'X', statut: 'TERMINE', approuveLe: null }, null, 'en'))).toContain('Completed')
+  })
+
   it('ne plante pas sur une analyse vide (aucun risque / mesure)', async () => {
     const buf = await renderAnalysePptx({ nom: 'Vide' } as Record<string, unknown>, null, 'fr')
     expect(Buffer.isBuffer(buf)).toBe(true)

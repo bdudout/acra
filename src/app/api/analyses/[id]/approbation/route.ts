@@ -8,20 +8,28 @@ import { withAccess } from '@/lib/with-access.server'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { applyApprobation, sanitizeApprobations } from '@/lib/projet360'
 import type { Prisma } from '@prisma/client'
+import { analyseExigeValidationGlobale, objetQualitePour } from '@/lib/double-validation'
+import { creerDemande, journaliserDemande } from '@/lib/double-validation.server'
+import { quatreYeuxCouvre } from '@/lib/quatre-yeux-config'
+import { exigeQuatreYeux } from '@/lib/qualite-donnee'
+import { getEffectiveScaleConfig } from '@/lib/configuration-server'
+import { approbationBloqueeParValidationGlobale } from '@/lib/options-golden'
+import { peutApprouverAnalyse, peutSoumettreDepuis, transitionStatutPatch } from '@/lib/analyse-statut-transition'
 
 // POST /api/analyses/[id]/approbation
-// body: { action: 'SOUMETTRE' | 'APPROUVER' | 'REJETER' | 'VALIDER', commentaire?: string }
+// body: { action: 'SOUMETTRE' | 'APPROUVER' | 'REJETER' | 'VALIDER' | 'ANNULER', commentaire?: string }
 // Accès à l'analyse (404) et rôle EFFECTIF dans son organisation (#130) : `withAccess` (sans `write` :
 // la soumission/approbation relève de ses propres permissions, évaluées ci-dessous, et n'est pas soumise au gel).
 export const POST = withAccess({ org: { analyse: 'id' }, rateLimit: { bucket: 'approbation' } }, async (req, { user, role: effRole, analyse }) => {
   const id = analyse.id
   const userId = user.id
   const userRole = user.role
-  // Nom de l'analyse pour le journal (non porté par le contexte d'accès).
-  const nom = (await prisma.analyse.findFirst({ where: { id }, select: { nom: true } }))?.nom
+  // Nom de l'analyse pour le journal et date de soumission (D14f), non portés par le contexte d'accès.
+  const lue = await prisma.analyse.findFirst({ where: { id }, select: { nom: true, soumisLe: true, approuveLe: true, approbateurId: true } })
+  const nom = lue?.nom
 
   const { action, commentaire } = await req.json() as {
-    action: 'SOUMETTRE' | 'APPROUVER' | 'REJETER' | 'VALIDER'
+    action: 'SOUMETTRE' | 'APPROUVER' | 'REJETER' | 'VALIDER' | 'ANNULER'
     commentaire?: string
   }
 
@@ -40,7 +48,7 @@ export const POST = withAccess({ org: { analyse: 'id' }, rateLimit: { bucket: 'a
     if (!canAutoValidateAnalyse(sessionUser, ownership, memberCount, structure)) {
       return NextResponse.json({ error: 'Auto-validation réservée aux organisations mono-utilisateur' }, { status: 403 })
     }
-    if (analyse.statut !== 'EN_COURS' && analyse.statut !== 'REJETE') {
+    if (!peutSoumettreDepuis(analyse.statut, lue?.approuveLe)) {
       return NextResponse.json({ error: `Impossible de valider depuis le statut "${analyse.statut}"` }, { status: 400 })
     }
     const updated = await prisma.analyse.update({
@@ -55,32 +63,68 @@ export const POST = withAccess({ org: { analyse: 'id' }, rateLimit: { bucket: 'a
     if (!canSubmitAnalyse(sessionUser, ownership, structure)) {
       return NextResponse.json({ error: 'Seul le propriétaire analyste peut soumettre l\'analyse' }, { status: 403 })
     }
-    if (analyse.statut !== 'EN_COURS' && analyse.statut !== 'REJETE') {
+    // EN_COURS, REJETE, ou TERMINE jamais approuvée (ancienne fin d'atelier « Sauvegarder & Terminer », KO-2).
+    if (!peutSoumettreDepuis(analyse.statut, lue?.approuveLe)) {
       return NextResponse.json({ error: `Impossible de soumettre depuis le statut "${analyse.statut}"` }, { status: 400 })
     }
 
-    const updated = await prisma.analyse.update({
-      where: { id },
-      data: { statut: 'SOUMIS', soumisLe: new Date(), commentaireApprobation: null, approbateurId: null, approuveLe: null, approbations: [] },
+    // Donnée golden (D11) : besoin d'une validation globale des risques par le RM / RSSI, calculé AVANT l'écriture ; en
+    // plus du circuit d'approbation (qu'elle ne bloque pas). Option systématique = contre la sous-déclaration.
+    const cfg = await getOrgConfig(analyse.organizationId)
+    const couvreAnalyse = quatreYeuxCouvre(cfg, 'ANALYSE')
+    const risques = await prisma.risque.findMany({ where: { analyseId: id }, select: { gravite: true, vraisemblance: true, reporteRegulateur: true } })
+    const scale = risques.length && couvreAnalyse ? await getEffectiveScaleConfig(analyse.organizationId) : null
+    const risquesRequis = couvreAnalyse ? risques.map(r => exigeQuatreYeux(objetQualitePour('RISQUE', r), { doubleValidationActive: true, scale })) : []
+    const demanderValidation = analyseExigeValidationGlobale({
+      systematique: cfg.validationAnalyseSystematique, couvreAnalyse, risquesRequis, nbRisques: risques.length, petiteStructure: structure.petiteStructure,
+    })
+    const entree = { organizationId: analyse.organizationId, type: 'VALIDATION_4_YEUX' as const, cibleId: id, libelle: nom ?? id, payload: { cibleType: 'ANALYSE', etape: 1 }, demandeurId: userId, demandeurRole: effRole, ip: getClientIp(req) }
+
+    // Soumission et demande écrites ensemble ; journal après la transaction.
+    const { updated, demande } = await prisma.$transaction(async tx => {
+      const updated = await tx.analyse.update({
+        where: { id },
+        data: { statut: 'SOUMIS', soumisLe: new Date(), commentaireApprobation: null, approbateurId: null, approuveLe: null, approbations: [] },
+      })
+      const demande = demanderValidation ? await creerDemande(entree, tx) : null
+      return { updated, demande }
     })
     await auditLog('ANALYSE_SUBMITTED', { userId, userRole, targetId: id, targetType: 'analyse', ip: getClientIp(req), details: { nom } })
+    if (demande && !demande.existante) await journaliserDemande(entree, demande.demande)
     return NextResponse.json(updated)
   }
 
   if (action === 'APPROUVER') {
-    if (!canApproveAnalyse(sessionUser, ownership, structure)) {
-      return NextResponse.json({ error: 'Seul un Risk Manager peut approuver l\'analyse' }, { status: 403 })
-    }
-    // Four-eyes (config org, activé par défaut) : l'auteur ne peut pas approuver
-    // sa propre analyse, même s'il en a le rôle/les droits (ex. ADMIN).
-    if (analyse.userId === userId) {
-      const orgConfig = await getOrgConfig(analyse.organizationId).catch(() => null)
-      if (orgConfig?.interdireAutoApprobation && !orgConfig.petiteStructure) {
-        return NextResponse.json({ error: 'Séparation des tâches : vous ne pouvez pas approuver votre propre analyse. Un second valideur est requis.' }, { status: 403 })
-      }
+    // A7 : règle unique `peutApprouverAnalyse` (aussi lue par le PATCH {statut} et l'interface) — `canApproveAnalyse`,
+    // puis four-eyes de l'org (activé par défaut) : l'auteur ne peut pas approuver sa propre analyse, même ADMIN.
+    if (!peutApprouverAnalyse(sessionUser, ownership, structure)) {
+      return NextResponse.json({
+        error: canApproveAnalyse(sessionUser, ownership, structure)
+          ? 'Séparation des tâches : vous ne pouvez pas approuver votre propre analyse. Un second valideur est requis.'
+          : 'Seul un Risk Manager ou un RSSI disposant de ce droit peut approuver l\'analyse',
+      }, { status: 403 })
     }
     if (analyse.statut !== 'SOUMIS') {
       return NextResponse.json({ error: 'L\'analyse doit être soumise pour être approuvée' }, { status: 400 })
+    }
+
+    // D14f (option de l'ADMIN, désactivée par défaut) : approbation bloquée tant que la validation globale RM / RSSI n'est
+    // pas faite. Une demande EN_ATTENTE bloque quelle que soit sa date (une resoumission reprend la demande existante) ;
+    // sinon, la dernière demande créée ou tranchée depuis la soumission doit être APPROUVEE (aucune = rien à attendre).
+    const optionsGolden = (await getOrgConfig(analyse.organizationId))?.optionsGolden
+    if (optionsGolden?.approbationApresValidationGlobale) {
+      const cible = { organizationId: analyse.organizationId, type: 'VALIDATION_4_YEUX', cibleId: id }
+      const enAttente = await prisma.demandeValidation.findFirst({ where: { ...cible, statut: 'EN_ATTENTE' }, select: { statut: true } })
+      const depuis = lue?.soumisLe ?? null
+      const derniere = enAttente ?? (depuis
+        ? await prisma.demandeValidation.findFirst({
+          where: { ...cible, OR: [{ createdAt: { gte: depuis } }, { decideLe: { gte: depuis } }] },
+          orderBy: { createdAt: 'desc' }, select: { statut: true },
+        })
+        : null)
+      if (approbationBloqueeParValidationGlobale(optionsGolden, derniere?.statut ?? null)) {
+        return NextResponse.json({ error: 'validation_globale_requise' }, { status: 409 })
+      }
     }
 
     // Analyse projet 360 : double approbation RSSI ET Risk Manager (personnes
@@ -128,7 +172,7 @@ export const POST = withAccess({ org: { analyse: 'id' }, rateLimit: { bucket: 'a
 
   if (action === 'REJETER') {
     if (!canApproveAnalyse(sessionUser, ownership, structure)) {
-      return NextResponse.json({ error: 'Seul un Risk Manager peut rejeter l\'analyse' }, { status: 403 })
+      return NextResponse.json({ error: 'Seul un Risk Manager ou un RSSI disposant de ce droit peut rejeter l\'analyse' }, { status: 403 })
     }
     if (analyse.statut !== 'SOUMIS') {
       return NextResponse.json({ error: 'L\'analyse doit être soumise pour être rejetée' }, { status: 400 })
@@ -148,6 +192,24 @@ export const POST = withAccess({ org: { analyse: 'id' }, rateLimit: { bucket: 'a
       },
     })
     await auditLog('ANALYSE_REJECTED', { userId, userRole, targetId: id, targetType: 'analyse', ip: getClientIp(req), details: { nom, commentaire } })
+    return NextResponse.json(updated)
+  }
+
+  // Annulation d'une approbation (recette 2026-12-16, KO-4) : réservée à qui peut approuver (rôle effectif),
+  // depuis APPROUVE (ou TERMINE / ARCHIVE approuvée) ; l'analyse repart EN_COURS ; journalisée comme l'approbation.
+  if (action === 'ANNULER') {
+    if (!peutApprouverAnalyse(sessionUser, ownership, structure)) {
+      return NextResponse.json({ error: 'annulation_approbation_reservee' }, { status: 403 })
+    }
+    const decision = transitionStatutPatch(analyse.statut, 'EN_COURS', { peutApprouver: true, approuvee: lue?.approuveLe != null })
+    if (!decision.ok || decision.audit !== 'ANALYSE_APPROVAL_REVOKED') {
+      return NextResponse.json({ error: 'aucune_approbation_a_annuler' }, { status: 400 })
+    }
+    const updated = await prisma.analyse.update({
+      where: { id },
+      data: { statut: 'EN_COURS', approbateurId: null, approuveLe: null, commentaireApprobation: null, approbations: [] },
+    })
+    await auditLog('ANALYSE_APPROVAL_REVOKED', { userId, userRole, organizationId: analyse.organizationId, targetId: id, targetType: 'analyse', ip: getClientIp(req), details: { nom, de: analyse.statut, vers: 'EN_COURS', role: effRole, approbateurPrecedent: lue?.approbateurId ?? null, commentaire: commentaire ?? null } })
     return NextResponse.json(updated)
   }
 

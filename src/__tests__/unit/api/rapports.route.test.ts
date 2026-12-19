@@ -46,6 +46,18 @@ describe('GET /api/rapports', () => {
     expect(j.canWrite).toBe(true)
     expect(m.find.mock.calls[0][0].where).toEqual({ organizationId: 'o1' })
   })
+  it('renvoie le catalogue par axe (fréquence effective de l’organisation) et isAdmin selon le rôle effectif', async () => {
+    m.config.mockResolvedValue({ rapportsGrcActive: true, incidentsActive: true, rapportsConfig: { frequences: { 'R-INC-1': 'ANNUEL' } } })
+    let j = await (await GET()).json()
+    const ligne = j.catalogue.STRATEGIQUE.find((x: { code: string }) => x.code === 'R-INC-1')
+    expect(ligne.frequence).toBe('ANNUEL')
+    expect(ligne.arretable).toBe(true)
+    expect(ligne.derniereEdition.id).toBe('e1')
+    expect(j.isAdmin).toBe(false)
+    m.scope.mockResolvedValue({ activeOrgId: 'o1', role: 'ADMIN' })
+    j = await (await GET()).json()
+    expect(j.isAdmin).toBe(true)
+  })
   it('signale le livrable DORA (réexamen du cadre TIC) seulement si le module réglementaire est actif', async () => {
     expect((await (await GET()).json()).livrableDora).toBe(false)
     m.config.mockResolvedValue({ rapportsGrcActive: true, incidentsActive: true, reglementaireActive: true })

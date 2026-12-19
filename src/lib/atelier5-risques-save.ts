@@ -28,11 +28,15 @@ export interface PlanRisquesA5<D> {
   keptIds: string[]
 }
 
-/** Retire les champs que le client ne doit pas écrire (relation, dates, libellés UI). */
+/**
+ * Retire les champs que le client ne doit pas écrire (relation, dates, libellés UI) ni ceux de la donnée golden, écrits
+ * seulement par le circuit de validation (lib/double-validation.server) : statut qualité, valideurs, drapeau « contestée ».
+ */
 function champsPersistables(r: Record<string, unknown>) {
   const {
     id: _id, analyseId: _aid, analyse: _rel,
     createdAt: _ca, updatedAt: _ua, scenarioOpNom: _son,
+    statutQualite: _sq, qualiteValideurIds: _qv, qualiteValideLe: _ql, contestee: _ct,
     ...rest
   } = r
   return rest

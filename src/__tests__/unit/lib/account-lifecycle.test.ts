@@ -34,3 +34,23 @@ describe('shouldDeactivateForInactivity (#12)', () => {
     expect(shouldDeactivateForInactivity(user({ lastLoginAt: null, createdAt: daysAgo(30) }), 180, NOW)).toBe(false)
   })
 })
+
+describe('deactivateInactiveAccounts — révocation des clés d’API (MCP-11)', () => {
+  it('révoque les clés d’API des comptes désactivés', async () => {
+    const { vi } = await import('vitest')
+    const db = {
+      passwordPolicy: { findUnique: vi.fn(async () => ({ inactivityDaysLimit: 30 })) },
+      user: { findMany: vi.fn(async () => [{ id: 'u1' }, { id: 'u2' }]), updateMany: vi.fn(async () => ({ count: 2 })) },
+      apiKey: { updateMany: vi.fn(async () => ({ count: 3 })) },
+    }
+    vi.resetModules()
+    vi.doMock('@/lib/prisma', () => ({ prisma: db }))
+    const { deactivateInactiveAccounts } = await import('@/lib/account-lifecycle')
+    expect(await deactivateInactiveAccounts()).toBe(2)
+    expect(db.user.updateMany).toHaveBeenCalledWith({ where: { id: { in: ['u1', 'u2'] }, isActive: true }, data: { isActive: false } })
+    const rev = (db.apiKey.updateMany.mock.calls[0] as unknown as [{ where: unknown; data: { revokedAt: Date } }])[0]
+    expect(rev.where).toEqual({ createdBy: { in: ['u1', 'u2'] }, revokedAt: null })
+    expect(rev.data.revokedAt).toBeInstanceOf(Date)
+    vi.doUnmock('@/lib/prisma')
+  })
+})

@@ -7,8 +7,10 @@
 // questionnaire de qualification (lib/tic-questionnaire) et export réglementaire
 // (registre-tic). Lien avec les tiers (lib/tiers-tic-link).
 
+import QualiteDonnee from '@/components/QualiteDonnee'
+import type { BlocageDemandeValidation } from '@/lib/qualite-demande'
 import { Plus, Download, Trash2, Pencil, AlertTriangle, ShieldAlert, ClipboardCheck, ChevronDown } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from '@/lib/i18n/context'
 import { apiErrorMessage } from '@/lib/api-error'
 import ConfirmDialog from '@/components/ConfirmDialog'
@@ -24,11 +26,16 @@ interface Arrangement {
   id: string; reference: string; prestataireNom: string; identifiant: string | null; pays: string | null
   typeService: string; fonctionSupportee: string | null; criticite: string
   dateDebut: string | null; dateFin: string | null; paysDonnees: string | null; sousTraitance: boolean
+  strategieSortie?: string | null; prestataireAlternatif?: string | null; strategieSortieTesteeLe?: string | null
   champsManquants: string[]
   tierId?: string | null
   ecosysteme?: EcoResume | null
   qualification?: QualifVerdict
   questionnaire?: ReponseQuestion[]
+  /** Qualité de la donnée golden (lot G2c-3). */
+  statutQualite?: string; contestee?: boolean
+  /** Audit UX B1 : demande de validation en attente et motif de masquage de la demande (API de liste). */
+  validationEnAttente?: boolean; blocageDemande?: BlocageDemandeValidation | null
 }
 
 const ZONE_BADGE: Record<string, string> = {
@@ -49,9 +56,10 @@ const CRIT_BADGE: Record<string, string> = {
 const emptyForm = {
   reference: '', prestataireNom: '', identifiant: '', pays: '', typeService: 'CLOUD',
   fonctionSupportee: '', criticite: 'NON_CRITIQUE', dateDebut: '', dateFin: '', paysDonnees: '', sousTraitance: false, tierId: '',
+  strategieSortie: '', prestataireAlternatif: '', strategieSortieTesteeLe: '',
 }
 
-export default function RegistreTicManager({ canManage }: { canManage: boolean }) {
+export default function RegistreTicManager({ canManage, peutDemanderQualite = false }: { canManage: boolean; peutDemanderQualite?: boolean }) {
   const { t } = useTranslation()
   const r = t.registreTic
   const [data, setData] = useState<{ arrangements: Arrangement[]; synthese: Synthese; completude: Completude; tiersOptions: { id: string; nom: string; lei: string | null; pays: string | null }[] } | null>(null)
@@ -61,6 +69,10 @@ export default function RegistreTicManager({ canManage }: { canManage: boolean }
   const [editing, setEditing] = useState<string | null>(null)
   const [form, setForm] = useState({ ...emptyForm })
   const [err, setErr] = useState<string | null>(null)
+  // KO-D1 (recette v2) : l'échec d'enregistrement s'affiche près du bouton d'envoi (et reçoit le focus), saisie conservée.
+  const [formErr, setFormErr] = useState<string | null>(null)
+  const formErrRef = useRef<HTMLDivElement>(null)
+  useEffect(() => { if (formErr) formErrRef.current?.focus() }, [formErr])
   const [confirmDel, setConfirmDel] = useState<string | null>(null)
 
   async function reload() {
@@ -74,8 +86,14 @@ export default function RegistreTicManager({ canManage }: { canManage: boolean }
     setLoading(false)
   }
   useEffect(() => { reload() }, [])
+  // Lien « donnée à valider » d'une édition bloquée (/registre-tic#contrat-<id>) : défilement vers la ligne une fois chargée.
+  useEffect(() => {
+    const h = typeof window !== 'undefined' ? window.location.hash : ''
+    if (!data || !h.startsWith('#contrat-')) return
+    document.getElementById(decodeURIComponent(h.slice(1)))?.scrollIntoView({ block: 'center' })
+  }, [data])
 
-  function openCreate() { setEditing(null); setForm({ ...emptyForm }); setErr(null); setShowForm(true) }
+  function openCreate() { setEditing(null); setForm({ ...emptyForm }); setErr(null); setFormErr(null); setShowForm(true) }
   function openEdit(a: Arrangement) {
     setEditing(a.id)
     setForm({
@@ -83,22 +101,38 @@ export default function RegistreTicManager({ canManage }: { canManage: boolean }
       typeService: a.typeService, fonctionSupportee: a.fonctionSupportee ?? '', criticite: a.criticite,
       dateDebut: a.dateDebut ? a.dateDebut.slice(0, 10) : '', dateFin: a.dateFin ? a.dateFin.slice(0, 10) : '',
       paysDonnees: a.paysDonnees ?? '', sousTraitance: a.sousTraitance, tierId: a.tierId ?? '',
+      strategieSortie: a.strategieSortie ?? '', prestataireAlternatif: a.prestataireAlternatif ?? '', strategieSortieTesteeLe: a.strategieSortieTesteeLe ? a.strategieSortieTesteeLe.slice(0, 10) : '',
     })
-    setErr(null); setShowForm(true)
+    setErr(null); setFormErr(null); setShowForm(true)
   }
 
   async function save(e: React.FormEvent) {
     e.preventDefault()
+    setFormErr(null)
     const url = editing ? `/api/reglementaire/registre-tic/${editing}` : '/api/reglementaire/registre-tic'
     const res = await fetch(url, { method: editing ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...form, tierId: form.tierId || null }) })
     if (!res.ok) {
       const d = await res.json().catch(() => ({}))
-      setErr(d.error === 'reference_requise' || d.error === 'prestataire_requis' ? r.errorRequired : apiErrorMessage(d.error, t, 'Erreur'))
+      setFormErr(d.error === 'reference_requise' || d.error === 'prestataire_requis' ? r.errorRequired : apiErrorMessage(d.error, t, r.erreurGenerique))
       return
+    }
+    // Double validation : abaisser la criticité d'un contrat critique ou important attend une seconde personne habilitée.
+    if (res.status === 202) {
+      const d = await res.json().catch(() => ({}))
+      if (d.doubleValidation) setInfo(d.existante ? t.doubleValidation.dejaTransmise : t.doubleValidation.transmise)
     }
     setShowForm(false); reload()
   }
-  async function del(id: string) { await fetch(`/api/reglementaire/registre-tic/${id}`, { method: 'DELETE' }); setConfirmDel(null); reload() }
+  const [info, setInfo] = useState<string | null>(null)
+  async function del(id: string) {
+    setInfo(null); setErr(null)
+    const res = await fetch(`/api/reglementaire/registre-tic/${id}`, { method: 'DELETE' })
+    const d = await res.json().catch(() => ({}))
+    setConfirmDel(null); reload()
+    // Double validation : la suppression d'un contrat critique ou important attend une seconde personne habilitée.
+    if (res.status === 202 && d.doubleValidation) setInfo(d.existante ? t.doubleValidation.dejaTransmise : t.doubleValidation.transmise)
+    else if (!res.ok) setErr(apiErrorMessage(d.error, t, r.erreurGenerique))
+  }
 
   // Questionnaire de qualification (due diligence DORA art. 28) : dépliage + édition inline.
   const [openQ, setOpenQ] = useState<string | null>(null)
@@ -124,7 +158,7 @@ export default function RegistreTicManager({ canManage }: { canManage: boolean }
     }
     const res = await fetch(`/api/reglementaire/registre-tic/${a.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
     setQBusy(false)
-    if (!res.ok) { const d = await res.json().catch(() => ({})); setErr(apiErrorMessage(d.error, t, 'Erreur')); return }
+    if (!res.ok) { const d = await res.json().catch(() => ({})); setErr(apiErrorMessage(d.error, t, r.erreurGenerique)); return }
     setOpenQ(null); reload()
   }
 
@@ -148,7 +182,7 @@ export default function RegistreTicManager({ canManage }: { canManage: boolean }
           <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">{r.title}</h1>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-1 max-w-2xl">{r.subtitle}</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- téléchargement servi par une route API, pas une page */}
           <a href="/api/reglementaire/registre-tic?format=csv"
             className="inline-flex items-center gap-1.5 px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800">
@@ -184,7 +218,9 @@ export default function RegistreTicManager({ canManage }: { canManage: boolean }
         {kpi(r.kpi.critiques, synthese.critiques, synthese.critiques > 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-900 dark:text-gray-100')}
         {kpi(r.kpi.concentration, synthese.concentrationTop ? `${Math.round(synthese.concentrationTop.part * 100)}%` : '—')}
         {kpi(r.kpi.expirent, synthese.expirentBientot, synthese.expirentBientot > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-gray-900 dark:text-gray-100')}
-        {kpi(r.kpi.completude, `${Math.round(completude.taux * 100)}%`, completude.incomplets > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-green-600 dark:text-green-400')}
+        {/* Registre vide : pas de « 100 % » trompeur (audit UX C8). */}
+        {completude.total === 0 ? kpi(r.kpi.completude, '—')
+          : kpi(r.kpi.completude, `${Math.round(completude.taux * 100)}%`, completude.incomplets > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-green-600 dark:text-green-400')}
       </div>
       {synthese.concentrationTop && (
         <p className="text-xs text-gray-500 dark:text-gray-400 -mt-3 flex items-center gap-1">
@@ -192,14 +228,16 @@ export default function RegistreTicManager({ canManage }: { canManage: boolean }
         </p>
       )}
 
+      {info && <p role="status" className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">{info} <a href="/validations" className="underline">{t.doubleValidation.menu}</a></p>}
+      {err && <div role="alert" className="bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-red-700 dark:text-red-300 rounded-lg px-3 py-2 text-sm"><AlertTriangle size={14} className="inline align-[-0.15em] mr-1" aria-hidden="true" /> {err}</div>}
       {/* Formulaire */}
       {showForm && canManage && (
         <form onSubmit={save} className="card p-5 space-y-4">
-          {err && <div className="bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-red-700 dark:text-red-300 rounded-lg px-3 py-2 text-sm"><AlertTriangle size={14} className="inline align-[-0.15em] mr-1" aria-hidden="true" /> {err}</div>}
+          <p className="text-xs text-gray-600 dark:text-gray-300"><span aria-hidden="true" className="text-red-700 dark:text-red-300">*</span> {r.champObligatoire}</p>
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block"><span className="text-sm text-gray-700 dark:text-gray-300">{r.champ.reference}</span>
+            <label className="block"><span className="text-sm text-gray-700 dark:text-gray-300">{r.champ.reference}<span aria-hidden="true" className="ml-0.5 text-red-700 dark:text-red-300">*</span></span>
               <input className={`mt-1 ${inputCls}`} value={form.reference} onChange={e => setForm({ ...form, reference: e.target.value })} required /></label>
-            <label className="block"><span className="text-sm text-gray-700 dark:text-gray-300">{r.champ.prestataire}</span>
+            <label className="block"><span className="text-sm text-gray-700 dark:text-gray-300">{r.champ.prestataire}<span aria-hidden="true" className="ml-0.5 text-red-700 dark:text-red-300">*</span></span>
               <input className={`mt-1 ${inputCls}`} value={form.prestataireNom} onChange={e => setForm({ ...form, prestataireNom: e.target.value })} required /></label>
             <label className="block sm:col-span-2"><span className="text-sm text-gray-700 dark:text-gray-300">{r.tierChamp}</span>
               <select aria-label={r.tierChamp} className={`mt-1 ${inputCls}`} value={form.tierId} onChange={e => {
@@ -213,7 +251,7 @@ export default function RegistreTicManager({ canManage }: { canManage: boolean }
             <label className="block"><span className="text-sm text-gray-700 dark:text-gray-300">{r.champ.identifiant}</span>
               <input className={`mt-1 ${inputCls}`} value={form.identifiant} onChange={e => setForm({ ...form, identifiant: e.target.value })} placeholder="LEI" /></label>
             <label className="block"><span className="text-sm text-gray-700 dark:text-gray-300">{r.champ.pays}</span>
-              <input className={`mt-1 ${inputCls}`} value={form.pays} onChange={e => setForm({ ...form, pays: e.target.value })} placeholder="FR" maxLength={2} /></label>
+              <input className={`mt-1 ${inputCls}`} value={form.pays} onChange={e => setForm({ ...form, pays: e.target.value })} placeholder={t.tierIdentity.formCountryPh} maxLength={2} /></label>
             <label className="block"><span className="text-sm text-gray-700 dark:text-gray-300">{r.champ.typeService}</span>
               <select className={`mt-1 ${inputCls}`} value={form.typeService} onChange={e => setForm({ ...form, typeService: e.target.value })}>
                 {TYPES.map(ty => <option key={ty} value={ty}>{r.typeOpt[ty]}</option>)}
@@ -229,10 +267,18 @@ export default function RegistreTicManager({ canManage }: { canManage: boolean }
             <label className="block"><span className="text-sm text-gray-700 dark:text-gray-300">{r.champ.dateFin}</span>
               <input type="date" className={`mt-1 ${inputCls}`} value={form.dateFin} onChange={e => setForm({ ...form, dateFin: e.target.value })} /></label>
             <label className="block"><span className="text-sm text-gray-700 dark:text-gray-300">{r.champ.paysDonnees}</span>
-              <input className={`mt-1 ${inputCls}`} value={form.paysDonnees} onChange={e => setForm({ ...form, paysDonnees: e.target.value })} placeholder="FR" maxLength={2} /></label>
+              <input className={`mt-1 ${inputCls}`} value={form.paysDonnees} onChange={e => setForm({ ...form, paysDonnees: e.target.value })} placeholder={t.tierIdentity.formCountryPh} maxLength={2} /></label>
             <label className="flex items-center gap-2 mt-6"><input type="checkbox" checked={form.sousTraitance} onChange={e => setForm({ ...form, sousTraitance: e.target.checked })} />
               <span className="text-sm text-gray-700 dark:text-gray-300">{r.champ.sousTraitance}</span></label>
+            {/* Stratégie de sortie (DORA art. 28 § 8) : exigée pour une fonction critique ou importante. */}
+            <label className="block sm:col-span-2"><span className="text-sm text-gray-700 dark:text-gray-300">{r.champ.strategieSortie}</span>
+              <textarea className={`mt-1 ${inputCls}`} rows={2} maxLength={4000} value={form.strategieSortie} onChange={e => setForm({ ...form, strategieSortie: e.target.value })} placeholder={r.champ.strategieSortieAide} /></label>
+            <label className="block"><span className="text-sm text-gray-700 dark:text-gray-300">{r.champ.prestataireAlternatif}</span>
+              <input className={`mt-1 ${inputCls}`} maxLength={200} value={form.prestataireAlternatif} onChange={e => setForm({ ...form, prestataireAlternatif: e.target.value })} /></label>
+            <label className="block"><span className="text-sm text-gray-700 dark:text-gray-300">{r.champ.strategieSortieTesteeLe}</span>
+              <input type="date" className={`mt-1 ${inputCls}`} value={form.strategieSortieTesteeLe} onChange={e => setForm({ ...form, strategieSortieTesteeLe: e.target.value })} /></label>
           </div>
+          {formErr && <div ref={formErrRef} tabIndex={-1} role="alert" className="bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-red-700 dark:text-red-300 rounded-lg px-3 py-2 text-sm"><AlertTriangle size={14} className="inline align-[-0.15em] mr-1" aria-hidden="true" /> {formErr}</div>}
           <div className="flex gap-2">
             <button type="submit" className="bg-ebios-600 hover:bg-ebios-700 text-white text-sm font-medium py-2 px-4 rounded-lg">{t.save}</button>
             <button type="button" onClick={() => setShowForm(false)} className="btn-secondary text-sm py-2 px-4">{t.cancel}</button>
@@ -242,7 +288,7 @@ export default function RegistreTicManager({ canManage }: { canManage: boolean }
 
       {/* Tableau */}
       {arrangements.length === 0 ? (
-        <div className="card p-10 text-center text-gray-400 dark:text-gray-500 text-sm">{r.empty}</div>
+        <div className="card p-10 text-center text-gray-600 dark:text-gray-400 text-sm">{r.empty}</div>
       ) : (
         <div className="card overflow-x-auto">
           <table className="w-full text-sm">
@@ -261,12 +307,14 @@ export default function RegistreTicManager({ canManage }: { canManage: boolean }
             </thead>
             <tbody>
               {arrangements.flatMap(a => [
-                <tr key={a.id} className="border-t border-gray-100 dark:border-gray-700">
-                  <td className="px-3 py-2 font-medium text-gray-800 dark:text-gray-100">{a.reference}</td>
+                <tr key={a.id} id={`contrat-${a.id}`} className="border-t border-gray-100 dark:border-gray-700 scroll-mt-20 target:bg-amber-50 dark:target:bg-amber-900/20">
+                  <td className="px-3 py-2 font-medium text-gray-800 dark:text-gray-100">{a.reference}
+                    <div className="mt-1 font-normal"><QualiteDonnee cibleType="CONTRAT_TIC" cibleId={a.id} statut={a.statutQualite} contestee={a.contestee} enValidation={a.validationEnAttente} blocageDemande={a.blocageDemande} peutDemander={peutDemanderQualite} onChange={() => { void reload() }} /></div>
+                  </td>
                   <td className="px-3 py-2 text-gray-700 dark:text-gray-200">
                     {a.prestataireNom}
                     {a.tierId && <span className="ml-1.5 text-xs text-green-700 dark:text-green-400" role="img" aria-label={r.tierLinked} title={r.tierLinked}>✓</span>}
-                    {a.sousTraitance && <span className="ml-1.5 text-[10px] text-gray-400" title={r.champ.sousTraitance}>⛓</span>}
+                    {a.sousTraitance && <span className="ml-1.5 text-[10px] text-gray-600" title={r.champ.sousTraitance}>⛓</span>}
                   </td>
                   <td className="px-3 py-2 text-gray-500 dark:text-gray-400">{r.typeOpt[a.typeService as keyof typeof r.typeOpt] ?? a.typeService}</td>
                   <td className="px-3 py-2"><span className={`text-xs px-2 py-0.5 rounded-full font-medium ${CRIT_BADGE[a.criticite] ?? CRIT_BADGE.NON_CRITIQUE}`}>{r.criticiteOpt[a.criticite as keyof typeof r.criticiteOpt] ?? a.criticite}</span></td>
@@ -276,15 +324,15 @@ export default function RegistreTicManager({ canManage }: { canManage: boolean }
                         title={`${r.qualif.ecoMenace} : ${a.ecosysteme.menace.toFixed(1)}${a.ecosysteme.critique ? ' · ' + r.qualif.ecoCritique : ''}`}>
                         {a.ecosysteme.critique && '★ '}{(r.qualif.ecoZones as Record<string, string>)[a.ecosysteme.zone] ?? a.ecosysteme.zone}
                       </span>
-                    ) : <span className="text-[11px] text-gray-400" title={r.qualif.ecoAbsentHint}>{r.qualif.ecoAbsent}</span>}
+                    ) : <span className="text-[11px] text-gray-600" title={r.qualif.ecoAbsentHint}>{r.qualif.ecoAbsent}</span>}
                   </td>
                   <td className="px-3 py-2">
                     <button onClick={() => toggleQ(a)} className="inline-flex items-center gap-1 text-xs hover:underline" aria-expanded={openQ === a.id}>
-                      <ClipboardCheck size={13} aria-hidden="true" className="text-gray-400" />
+                      <ClipboardCheck size={13} aria-hidden="true" className="text-gray-600" />
                       {a.qualification && a.qualification.repondu > 0
-                        ? <span className={`font-semibold ${scoreTone(a.qualification.score)}`}>{a.qualification.score}%<span className="text-gray-400 font-normal"> · {a.qualification.repondu}/{a.qualification.total}</span></span>
+                        ? <span className={`font-semibold ${scoreTone(a.qualification.score)}`}>{a.qualification.score}%<span className="text-gray-600 font-normal"> · {a.qualification.repondu}/{a.qualification.total}</span></span>
                         : <span className="text-ebios-600 dark:text-ebios-300">{r.qualif.evaluer}</span>}
-                      <ChevronDown size={12} aria-hidden="true" className={`text-gray-400 transition-transform ${openQ === a.id ? 'rotate-180' : ''}`} />
+                      <ChevronDown size={12} aria-hidden="true" className={`text-gray-600 transition-transform ${openQ === a.id ? 'rotate-180' : ''}`} />
                     </button>
                   </td>
                   <td className="px-3 py-2 text-gray-500 dark:text-gray-400 tabular-nums">{a.dateFin ? a.dateFin.slice(0, 10) : '—'}</td>
@@ -295,8 +343,8 @@ export default function RegistreTicManager({ canManage }: { canManage: boolean }
                   </td>
                   {canManage && (
                     <td className="px-3 py-2 text-right whitespace-nowrap">
-                      <button onClick={() => openEdit(a)} className="text-gray-400 hover:text-ebios-600 p-1" aria-label={t.save}><Pencil size={15} aria-hidden="true" /></button>
-                      <button onClick={() => setConfirmDel(a.id)} className="text-gray-400 hover:text-red-600 p-1" aria-label={t.delete}><Trash2 size={15} aria-hidden="true" /></button>
+                      <button onClick={() => openEdit(a)} className="text-gray-600 hover:text-ebios-600 p-1" aria-label={t.save}><Pencil size={15} aria-hidden="true" /></button>
+                      <button onClick={() => setConfirmDel(a.id)} className="text-gray-600 hover:text-red-600 dark:text-gray-300 p-1" aria-label={t.delete}><Trash2 size={15} aria-hidden="true" /></button>
                     </td>
                   )}
                 </tr>,

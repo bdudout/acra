@@ -51,7 +51,7 @@ describe('RegistreRisques — liste paginée côté serveur', () => {
     render(<RegistreRisques canEdit />)
     await screen.findByText('Fraude au président')
     const statut = screen.getAllByRole('columnheader').find(th => th.textContent?.includes('Statut'))!
-    fireEvent.click(within(statut).getByRole('button', { name: 'Trier et filtrer' }))
+    fireEvent.click(within(statut).getByRole('button', { name: /^Trier et filtrer/ }))
     fireEvent.click(within(within(statut).getByText('Traité').closest('li')!).getByRole('checkbox'))
     expect(nav.replace).toHaveBeenLastCalledWith(`/registre?col_statut=${encodeURIComponent('["IDENTIFIE"]')}`, { scroll: false })
     fireEvent.click(within(statut).getByRole('button', { name: /^Statut/ }))

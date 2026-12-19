@@ -47,3 +47,19 @@ export function nextVersion(maj: number, min: number, cycle: CycleRevision): { m
     ? { maj: M + 1, min: 0 }
     : { maj: M, min: m + 1 }
 }
+
+// ─── Arrivée après une nouvelle version (A1, rejeu v2 2026-12-16) ───────────
+/** Paramètre de /analyses portant la version créée, pour le message « rendue à l'auteur ». */
+export const PARAM_NOUVELLE_VERSION = 'nouvelleVersion'
+/** Version « x.y » acceptée dans ce paramètre (rien d'autre n'est affiché). */
+export const VERSION_AFFICHABLE = /^\d{1,4}\.\d{1,4}$/
+
+/**
+ * Où aller après POST /revisions ? Les droits ne changent pas : si son auteur ne voit plus la version créée
+ * (`visibleApres === false`, ex. RISK_MANAGER sans partage devant une version EN_COURS non publiée), il est renvoyé
+ * vers la liste des analyses avec la version ; sinon (null), il reste sur la fiche.
+ */
+export function destinationApresNouvelleVersion(visibleApres: boolean | undefined, version: string): string | null {
+  if (visibleApres !== false) return null
+  return `/analyses?${PARAM_NOUVELLE_VERSION}=${encodeURIComponent(version)}`
+}

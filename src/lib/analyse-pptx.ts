@@ -20,6 +20,7 @@ import { matrixModelFromConfig } from './risk-matrix-grid'
 import { synthetiserAppetit, seuilApplicable, evaluerAppetit, APPETIT_DEFAULT, type AppetitConfig } from './appetit'
 import { SOUS_SECTEURS } from './ebios-data'
 import { patternLabel, patternsOf } from './patterns-archi'
+import { cleLibelleStatut } from '@/lib/analyse-statut-affichage'
 
 type Any = Record<string, unknown> // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -327,9 +328,11 @@ export async function renderAnalysePptx(analyse: Any, config: Any | null, locale
   // Gouvernance : version · statut · approbateur
   const gov: string[] = []
   gov.push(`${L.versionLabel} ${num(analyse.versionMajeure) || 1}.${num(analyse.versionMineure)}`)
-  const statutLbl = L.statutAnalyse[s(analyse.statut)] ?? (analyse.statut ? s(analyse.statut) : '')
+  // Fusion visuelle (2026-12-18) : une TERMINE issue d'une approbation s'exporte « Approuvé ».
+  const cleStatut = cleLibelleStatut(s(analyse.statut), !!analyse.approuveLe)
+  const statutLbl = L.statutAnalyse[cleStatut] ?? (analyse.statut ? s(analyse.statut) : '')
   if (statutLbl) gov.push(statutLbl)
-  if (s(analyse.statut) === 'APPROUVE' && opts?.approbateurNom) gov.push(`${L.approvedBy} ${opts.approbateurNom}`)
+  if (cleStatut === 'APPROUVE' && opts?.approbateurNom) gov.push(`${L.approvedBy} ${opts.approbateurNom}`)
   cover.addText(gov.join('    ·    '), { x: 0.7, y: 3.95, w: 12, h: 0.35, fontSize: 12, color: 'C7D2FE' })
   const mention = s(analyse.mentionProtection) || 'NON_PROTEGEE'
   if (mention !== 'NON_PROTEGEE') {

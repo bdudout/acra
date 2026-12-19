@@ -35,6 +35,12 @@ import { ssoSignInDecision, finalizeSsoProvisionedUser, syncSsoRoleFromClaims } 
 // inaccessibles. Voir auth-cookies.ts.
 const sessionCookie = resolveSessionCookie()
 
+/**
+ * Hash bcrypt (coût 12, celui des comptes créés) d'une valeur aléatoire jamais utilisée comme mot de passe : comparé quand l'adresse est inconnue,
+ * pour que la réponse prenne le même temps qu'avec un compte existant (K9, pas d'énumération par le délai).
+ */
+const HASH_FACTICE = '$2b$12$YcnKoA/Jus.Syvpfpe9RYua1ZDxx2xiiVrVcodBK5UZkm2.bVwGCu'
+
 
 /**
  * Charge la politique (verrouillage + expiration + MFA) configurée par
@@ -131,31 +137,30 @@ export const authOptions: NextAuthOptions = {
           },
         })
 
-        if (!user?.passwordHash) {
-          await auditLog('LOGIN_FAILED', { userEmail: credentials.email, details: { reason: 'user_not_found' } })
-          await enregistrerEchecConnexionIp(ip)
-          return null
-        }
-
-        // ⛔ Compte suspendu — refus immédiat avant de comparer le mot de passe
-        if (user.isActive === false) {
-          await auditLog('LOGIN_FAILED', { userId: user.id, userEmail: user.email, details: { reason: 'account_suspended' } })
-          throw new Error('ACCOUNT_SUSPENDED')
-        }
-
-        const valid = await bcrypt.compare(credentials.password, user.passwordHash)
-        if (!valid) {
+        // Recette 2026-12-16 (K9) : aucune énumération des adresses. Adresse inconnue, mot de passe faux ou compte
+        // suspendu (mot de passe faux) suivent le MÊME chemin : comparaison bcrypt toujours faite (délai uniforme, hash
+        // factice sans compte), même compteur d'échecs par adresse, même verrouillage, même réponse.
+        const valid = await bcrypt.compare(credentials.password, user?.passwordHash || HASH_FACTICE)
+        if (!user?.passwordHash || !valid) {
           // Incrémente le compteur d'échecs et verrouille si le seuil est atteint
           if (lockoutEnabled) {
             const state = await recordFailure(credentials.email, lockoutPolicy)
             if (state.lockedUntil != null) {
-              await auditLog('LOGIN_LOCKED', { userId: user.id, userEmail: user.email, details: { reason: 'max_failed_attempts' } })
+              await auditLog('LOGIN_LOCKED', { userId: user?.id, userEmail: user?.email ?? credentials.email, details: { reason: 'max_failed_attempts' } })
               throw new Error(`ACCOUNT_LOCKED::${Math.max(0, state.lockedUntil - Date.now())}`)
             }
           }
-          await auditLog('LOGIN_FAILED', { userId: user.id, userEmail: user.email, details: { reason: 'bad_password' } })
+          await auditLog('LOGIN_FAILED', user?.passwordHash
+            ? { userId: user.id, userEmail: user.email, details: { reason: 'bad_password' } }
+            : { userEmail: credentials.email, details: { reason: 'user_not_found' } })
           await enregistrerEchecConnexionIp(ip)
           return null
+        }
+
+        // ⛔ Compte suspendu — signalé seulement à qui connaît le mot de passe (sinon l'état révèle l'existence du compte)
+        if (user.isActive === false) {
+          await auditLog('LOGIN_FAILED', { userId: user.id, userEmail: user.email, details: { reason: 'account_suspended' } })
+          throw new Error('ACCOUNT_SUSPENDED')
         }
 
         // Connexion réussie : on réinitialise le compteur d'échecs

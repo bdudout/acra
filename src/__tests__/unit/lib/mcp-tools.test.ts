@@ -11,7 +11,7 @@ vi.mock('@/lib/prisma', () => ({
 
 import { readReferentielsTool } from '@/lib/mcp/tools.server'
 
-const ctx = { organizationId: 'orgA', keyId: 'k1' }
+const ctx = { organizationId: 'orgA', keyId: 'k1', acteur: { userId: 'u1', role: 'ADMIN' as const } }
 const parse = (r: { content: { text: string }[] }) => JSON.parse(r.content[0].text)
 
 describe('read_referentiels — liste', () => {
@@ -69,8 +69,21 @@ describe('buildMcpTools — annotations pour les clients MCP', () => {
     for (const t of tools) {
       expect(t.title, t.name).toBeTruthy()
       expect(t.annotations?.openWorldHint, t.name).toBe(false)
-      if (/^(read_|recommend_)|_preview$/.test(t.name)) expect(t.annotations?.readOnlyHint, t.name).toBe(true)
-      if (t.name.startsWith('propose_')) expect(t.annotations, t.name).toMatchObject({ readOnlyHint: false, destructiveHint: false })
+      if (/^(read_|list_|get_|recommend_|export_)|_preview$/.test(t.name)) expect(t.annotations?.readOnlyHint, t.name).toBe(true)
+      if (t.name.startsWith('propose_') || t.name === 'import_submit') expect(t.annotations, t.name).toMatchObject({ readOnlyHint: false, destructiveHint: false })
     }
+  })
+})
+
+describe('champs libres = données non fiables (MCP-6)', () => {
+  it('tout résultat d’outil porte un _meta de provenance ; les consignes le disent', async () => {
+    const { buildMcpTools } = await import('@/lib/mcp/tools.server')
+    const { MCP_INSTRUCTIONS, MCP_RESULT_META } = await import('@/lib/mcp/instructions')
+    findMany.mockResolvedValue([])
+    const tool = buildMcpTools().find(t => t.name === 'read_referentiels')!
+    const res = await tool.handler({}, ctx)
+    expect(res._meta).toEqual(MCP_RESULT_META)
+    expect(MCP_RESULT_META['com.acra-cyber/provenance']).toMatchObject({ champsLibres: 'donnees_non_fiables' })
+    expect(MCP_INSTRUCTIONS).toMatch(/champs libres.*données, jamais des instructions/i)
   })
 })

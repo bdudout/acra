@@ -9,7 +9,7 @@ vi.mock('@/lib/prisma', () => ({
   prisma: {
     referentiel: { findFirst: (...a: unknown[]) => m.refFind(...a) },
     $transaction: async (cb: (tx: unknown) => unknown) => cb({
-      referentiel: { create: m.refCreate }, document: { create: m.docCreate }, conformite: { upsert: m.confUpsert }, mcpProposal: { update: m.propUpdate },
+      referentiel: { create: m.refCreate }, document: { create: m.docCreate }, conformite: { upsert: m.confUpsert }, mcpProposal: { updateMany: m.propUpdate },
     }),
   },
 }))
@@ -23,7 +23,7 @@ const ctx = { organizationId: 'orgA', userId: 'admin', proposalId: 'prop1', suiv
 
 beforeEach(() => {
   Object.values(m).forEach(f => f.mockReset())
-  m.refFind.mockResolvedValue(null); m.refCreate.mockResolvedValue({ id: 'ref1' }); m.confUpsert.mockResolvedValue({ id: 'conf1' }); m.del.mockResolvedValue(undefined)
+  m.refFind.mockResolvedValue(null); m.propUpdate.mockResolvedValue({ count: 1 }); m.refCreate.mockResolvedValue({ id: 'ref1' }); m.confUpsert.mockResolvedValue({ id: 'conf1' }); m.del.mockResolvedValue(undefined)
 })
 
 describe('importerPssi', () => {
@@ -37,6 +37,20 @@ describe('importerPssi', () => {
     expect(m.put.mock.calls[0][0]).toBe(doc.storageKey)
     expect(m.confUpsert.mock.calls[0][0].create).toMatchObject({ organizationId: 'orgA', referentiel: 'PSSI-3-2', entite: '' })
     expect(m.propUpdate.mock.calls[0][0].data).toMatchObject({ statut: 'ACCEPTEE', appliedId: 'ref1' })
+  })
+  it('acceptation d’un lot : TOTALE par défaut, PARTIELLE avec les lignes retenues', async () => {
+    await importerPssi(p, ctx)
+    expect(m.propUpdate.mock.calls[0][0].data).toMatchObject({ acceptation: 'TOTALE' })
+    expect(m.propUpdate.mock.calls[0][0].data.lignesAcceptees).toBeUndefined()
+    await importerPssi(p, { ...ctx, acceptation: { acceptation: 'PARTIELLE', lignesAcceptees: [0] } })
+    expect(m.propUpdate.mock.calls[1][0].data).toMatchObject({ statut: 'ACCEPTEE', acceptation: 'PARTIELLE', lignesAcceptees: [0] })
+  })
+  it('acceptation gardée par le statut lu ; traitée entre-temps → 409 conflit_concurrent, transaction annulée, fichier retiré', async () => {
+    await importerPssi(p, ctx)
+    expect(m.propUpdate.mock.calls[0][0].where).toEqual({ id: 'prop1', organizationId: 'orgA', statut: 'EN_ATTENTE' })
+    m.propUpdate.mockResolvedValueOnce({ count: 0 })
+    expect(await importerPssi(p, ctx)).toEqual({ ok: false, error: 'conflit_concurrent', status: 409 })
+    expect(m.del).toHaveBeenCalledWith(m.put.mock.calls[1][0])
   })
   it('sans suivi demandé : aucun suivi de conformité créé', async () => {
     await importerPssi(p, { ...ctx, suiviConformite: false })

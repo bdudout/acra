@@ -4,7 +4,7 @@ import { getOrgConfig } from '@/lib/org-config.server'
 import { canEditAnalyse } from '@/lib/permissions'
 import { withAccess } from '@/lib/with-access.server'
 import {
-  calcDateFin, depasseDelaiMax, statutApresAvisRssi, statutApresDoubleRegard, prolongationEntry,
+  calcDateFin, dateFinActivation, depasseDelaiMax, statutApresAvisRssi, statutApresDoubleRegard, prolongationEntry,
   canAvisRssiDerogation, canDoubleRegardDerogation, canValiderDerogation,
   canRevoquerDerogation, canCloturerDerogation, canModifierDerogation, canRetirerDerogation, validateDerogationInput,
   type DerogationStatut, type DerogationWorkflow,
@@ -100,7 +100,9 @@ export const PATCH = withAccess({ org: 'none', rateLimit: { bucket: 'derogations
   const save = (data: Record<string, unknown>) => prisma.derogation.update({ where: { id }, data })
   // Niveau de workflow effectif + activation (fixe la période quand la dérogation devient active).
   const workflow = orgConfig.derogationWorkflow as DerogationWorkflow
-  const activation = () => ({ dateDebut: derog.dateDebut ?? now, dateFin: calcDateFin(now, orgConfig.derogationDureeDefautJours), alerteeLe: null })
+  // Échéance proposée à la demande (dateFin posée avant toute activation) retenue si future et sous le plafond (C-5).
+  const finActivation = () => dateFinActivation({ dateDebut: derog.dateDebut, dateFinDemandee: derog.dateFin }, now, orgConfig.derogationDureeDefautJours, orgConfig.derogationDureeMaxJours)
+  const activation = () => ({ dateDebut: derog.dateDebut ?? now, dateFin: finActivation(), alerteeLe: null })
 
   switch (action) {
     // ── Avis RSSI (favorable, favorable avec réserves, défavorable ; + double regard) ──
@@ -146,7 +148,7 @@ export const PATCH = withAccess({ org: 'none', rateLimit: { bucket: 'derogations
     case 'VALIDER': {
       if (!canValiderDerogation(decideur, rbac, { secondeLigneActive: orgConfig.secondeLigneActive })) return NextResponse.json({ error: 'Action non autorisée' }, { status: 403 })
       const prolongation = derog.prolongationDemandee != null
-      const dateFin = prolongation ? derog.prolongationDemandee! : calcDateFin(now, orgConfig.derogationDureeDefautJours)
+      const dateFin = prolongation ? derog.prolongationDemandee! : finActivation()
       const historique = prolongation
         ? [...(Array.isArray(derog.prolongations) ? derog.prolongations : []), prolongationEntry(derog.dateFin, dateFin, 'prolongation validée', userId, now)]
         : (derog.prolongations as unknown[])

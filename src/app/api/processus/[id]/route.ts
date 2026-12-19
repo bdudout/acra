@@ -7,6 +7,7 @@ import { withAccess } from '@/lib/with-access.server'
 import { validateProcessusInput, cleanProcessus, wouldCreateCycle } from '@/lib/processus'
 import { sanitizeDateRevue } from '@/lib/revues'
 import { auditLog, getClientIp } from '@/lib/logger'
+import { clesFournies, patchQualiteSurEdition } from '@/lib/double-validation'
 
 // Charge le processus en s'assurant qu'il appartient au périmètre de l'utilisateur (ADMIN).
 // org: 'none' — le processus est cherché dans tout le périmètre visible (pas d'organisation active exigée).
@@ -44,7 +45,20 @@ export const PATCH = withAccess({ org: 'none', rateLimit: { bucket: 'processus' 
   }
   // Revue périodique du BIA (lib/revues) : date de dernière revue ; invalide ou future → ignorée.
   const derniereRevue = sanitizeDateRevue((body as { derniereRevue?: unknown }).derniereRevue, new Date())
-  const updated = await prisma.processus.update({ where: { id }, data: { ...data, ...(derniereRevue !== undefined ? { derniereRevue } : {}) } })
+  // PATCH partiel : seuls les champs fournis par le corps sont comparés et écrits (cleanProcessus remplit des défauts —
+  // description, ordre, actif — que le formulaire n'envoie pas : ils écrasaient l'existant).
+  const fournis = clesFournies(data, body)
+  // Donnée golden (G2d) : un champ non neutre réellement modifié fait redescendre un processus validé en BROUILLON. La date
+  // de revue périodique seule (BIA confirmé inchangé) n'en fait pas partie. Écriture conditionnée au statut qualité lu.
+  const avant = await prisma.processus.findFirst({ where: { id, organizationId: ctx.orgId } })
+  if (!avant) return NextResponse.json({ error: 'Introuvable' }, { status: 404 })
+  const qualite = patchQualiteSurEdition(avant.statutQualite, avant, fournis)
+  const n = await prisma.processus.updateMany({
+    where: { id, organizationId: ctx.orgId, statutQualite: avant.statutQualite },
+    data: { ...fournis, ...(derniereRevue !== undefined ? { derniereRevue } : {}), ...qualite },
+  })
+  if (n.count === 0) return NextResponse.json({ error: 'conflit_concurrent' }, { status: 409 })
+  const updated = await prisma.processus.findUnique({ where: { id } })
   await auditLog('ORGANIZATION_CONFIG_UPDATED', { userId: ctx.userId, userRole: ctx.userRole, ip: getClientIp(req), details: { scope: 'processus', action: 'update', id } })
   return NextResponse.json(updated)
 })

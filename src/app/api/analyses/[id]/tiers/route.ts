@@ -7,9 +7,10 @@ import { sanitizeTierLinks } from '@/lib/tier-registry.server'
 
 /**
  * Tiers d'une analyse directe (Projet 360 inclus), isolés du scénario EBIOS A3.
- * Accès à l'analyse (404 sinon) puis droit d'édition sur le rôle effectif (403). Pas de contrôle de gel (inchangé).
+ * Accès à l'analyse (404 sinon), statut qui ne fige pas le contenu (SOUMIS, approuvée : 403, KO-R1 — `contenu`),
+ * puis droit d'édition sur le rôle effectif (403). Pas de contrôle de gel après acceptation (inchangé).
  */
-export const PUT = withAccess({ org: { analyse: 'id' }, rateLimit: { bucket: 'analyse-tiers' } }, async (req, { user, role, analyse, params: { id } }) => {
+export const PUT = withAccess({ org: { analyse: 'id', contenu: true }, rateLimit: { bucket: 'analyse-tiers' } }, async (req, { user, role, analyse, params: { id } }) => {
   if (!canEditAnalyse({ id: user.id, role }, { userId: analyse.userId, accesUtilisateurs: analyse.accesUtilisateurs })) return NextResponse.json({ error: 'Accès refusé' }, { status: 403 })
   const body = await req.json().catch(() => null)
   if (!Array.isArray(body?.partiesPrenantes) || body.partiesPrenantes.length > 200) return NextResponse.json({ error: 'Liste de tiers invalide' }, { status: 400 })

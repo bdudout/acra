@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { masquerContenu, appliquerGabarit, sanitizeGabarits, sanitizeRapportsConfig, editionsAPlanifier } from '@/lib/rapport-masquage'
+import { fusionnerRapportsConfig, masquerContenu, appliquerGabarit, sanitizeGabarits, sanitizeRapportsConfig, editionsAPlanifier } from '@/lib/rapport-masquage'
 import type { RapportContenu } from '@/lib/rapport-model'
 
 const contenu: RapportContenu = {
@@ -39,8 +39,8 @@ describe('gabarits surchargeables', () => {
 
 describe('configuration des rapports', () => {
   it('valeurs sûres par défaut', () => {
-    expect(sanitizeRapportsConfig(undefined)).toEqual({ gabarits: {}, planifies: [] })
-    expect(sanitizeRapportsConfig({ gabarits: { 'R-INC-1': { titre: 'T' } } })).toEqual({ gabarits: { 'R-INC-1': { titre: 'T' } }, planifies: [] })
+    expect(sanitizeRapportsConfig(undefined)).toEqual({ gabarits: {}, planifies: [], frequences: {} })
+    expect(sanitizeRapportsConfig({ gabarits: { 'R-INC-1': { titre: 'T' } } })).toEqual({ gabarits: { 'R-INC-1': { titre: 'T' } }, planifies: [], frequences: {} })
   })
   it('planifications : codes connus, fréquence valide, une par rapport', () => {
     expect(sanitizeRapportsConfig({ planifies: [{ code: 'R-INC-1', frequence: 'MENSUEL' }, { code: 'R-INC-1', frequence: 'TRIMESTRIEL' }, { code: 'R-ZZZ', frequence: 'MENSUEL' }, { code: 'R-PER-2', frequence: 'HEBDO' }, 'x'] }).planifies)
@@ -60,5 +60,15 @@ describe('editionsAPlanifier', () => {
   it('hors fenêtre (après le 3) ou édition déjà présente : rien', () => {
     expect(editionsAPlanifier(pl, [], new Date('2026-10-15T05:00:00Z'))).toEqual([])
     expect(editionsAPlanifier(pl, [{ code: 'R-INC-1', debut: '2026-09-01', fin: '2026-09-30' }], new Date('2026-10-02T05:00:00Z')).map(x => x.code)).toEqual(['R-PER-2'])
+  })
+})
+
+describe('fusionnerRapportsConfig', () => {
+  it('conserve les fréquences existantes quand le corps n’en porte pas', () => {
+    expect(fusionnerRapportsConfig({ planifies: [] }, { frequences: { 'COMITE-PACK': 'ANNUEL' } }).frequences).toEqual({ 'COMITE-PACK': 'ANNUEL' })
+  })
+  it('remplace quand le corps en porte', () => {
+    expect(fusionnerRapportsConfig({ frequences: {} }, { frequences: { 'COMITE-PACK': 'ANNUEL' } }).frequences).toEqual({})
+    expect(fusionnerRapportsConfig({ frequences: { 'COMITE-PACK': 'MENSUEL' } }, null).frequences).toEqual({ 'COMITE-PACK': 'MENSUEL' })
   })
 })

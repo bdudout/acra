@@ -438,3 +438,15 @@ describe('conformité — gestion et lecture', () => {
     for (const r of ['METIER', 'LECTEUR'] as const) expect(peutLireConformite(r), r).toBe(false)
   })
 })
+
+// ─── Lot G2c-2 (D11/D12) : validation qualité des risques réservée au RM et au RSSI ───
+import { peutValiderQualiteRisques } from '@/lib/permissions'
+describe('peutValiderQualiteRisques', () => {
+  it('RISK_MANAGER et RSSI uniquement (ni ADMIN, ni SUPER_ADMIN, ni autre)', () => {
+    expect(peutValiderQualiteRisques('RISK_MANAGER')).toBe(true)
+    expect(peutValiderQualiteRisques('RSSI')).toBe(true)
+    for (const r of ['ADMIN', 'SUPER_ADMIN', 'ANALYSTE', 'LECTEUR', 'CONFORMITE', 'DIRECTION_METIER', 'AUDITEUR', 'CONTROLEUR', 'METIER', 'DPO'] as const) {
+      expect(peutValiderQualiteRisques(r)).toBe(false)
+    }
+  })
+})

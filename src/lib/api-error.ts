@@ -4,7 +4,7 @@
 // au lieu d'afficher le code brut. Les codes métier propres à un écran restent traduits
 // par cet écran ; un code inconnu est rendu tel quel (comportement antérieur).
 
-export const API_ERROR_CODES = ['unauthorized', 'organization_required', 'forbidden', 'rate_limited', 'invalid_body', 'not_found', 'ANALYSE_GELEE', 'CONFLIT_EDITION', 'ANALYSE_NON_SOUMISE', 'RISQUES_NON_COTES'] as const
+export const API_ERROR_CODES = ['unauthorized', 'organization_required', 'forbidden', 'rate_limited', 'invalid_body', 'not_found', 'ANALYSE_GELEE', 'ANALYSE_SOUMISE', 'ANALYSE_APPROUVEE', 'CONFLIT_EDITION', 'ANALYSE_NON_SOUMISE', 'RISQUES_NON_COTES', 'proposition_expiree', 'selection_invalide', 'conflit_concurrent', 'idempotence_conflit', 'idempotence_cle_consommee', 'conformite_org_indisponible', 'LAST_ORG_ADMIN', 'statut_approuvee_reserve', 'module_inactif', 'ADMIN_AUTO_RETRAIT', 'DEMO_FONCTION_DESACTIVEE', 'DEMO_LIMITE_INVITATIONS', 'DEMO_LIMITE_SOUS_ORGS', 'SOA_LECTURE_SEULE', 'valideur_deja_compte'] as const
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number]
 
 export function isApiErrorCode(code: unknown): code is ApiErrorCode {

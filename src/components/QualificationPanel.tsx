@@ -22,6 +22,8 @@ interface Props {
   canEdit?: boolean
   /** Ouvrir le panneau déplié (ex. mise en avant tant que la qualification est incomplète). */
   defaultOpen?: boolean
+  /** Panneau déplié sous le bloc de mise en avant, qui porte déjà titre et explication : ne pas les répéter (audit UX C4). */
+  sansEnTete?: boolean
   /** Secteur de l'analyse — conditionne l'affichage de champs sectoriels (ex. finance/DORA). */
   secteur?: string | null
   /** Personnalisation du questionnaire (overrides natifs + questions custom) — config org. */
@@ -37,7 +39,7 @@ interface Props {
  * Affiché en début d'analyse uniquement si la fonctionnalité est activée
  * (OrganizationConfig.qualificationActive). Sauvegarde via PATCH /api/analyses/[id].
  */
-export default function QualificationPanel({ analyseId, initial, canEdit = true, defaultOpen = false, secteur = null, config = null, reprisesProjet = [] }: Props) {
+export default function QualificationPanel({ analyseId, initial, canEdit = true, defaultOpen = false, sansEnTete = false, secteur = null, config = null, reprisesProjet = [] }: Props) {
   const isFinance = /banqu|financ|bancaire|assur|fintech/i.test(secteur ?? '')
   const { t } = useTranslation()
   const [answers, setAnswers] = useState<QualificationAnswers>(initial ?? {})
@@ -150,7 +152,7 @@ export default function QualificationPanel({ analyseId, initial, canEdit = true,
           )}
         </div>
         {complete && orientations.length > 0 && (
-          <p className="text-xs text-gray-400 mt-2">{orientations.length} {t.qualification.orientationsTitle.toLowerCase()}</p>
+          <p className="text-xs text-gray-500 mt-2">{orientations.length} {t.qualification.orientationsTitle.toLowerCase()}</p>
         )}
         {proposalSummary && <p role="status" className="mt-2 text-xs text-green-700 dark:text-green-300">{proposalSummary}</p>}
         {pending.length > 0 && channel === 'DIRECT' && canEdit && (
@@ -167,24 +169,27 @@ export default function QualificationPanel({ analyseId, initial, canEdit = true,
 
   return (
     <div className="card p-6">
-      <div className="flex items-start gap-2 mb-1">
-        <span className="text-lg"><Compass size={18} aria-hidden="true" /></span>
-        <h2 className="text-base font-semibold text-gray-800">{t.qualification.title}</h2>
-      </div>
-      <p className="text-sm text-gray-500 mb-5">{t.qualification.intro}</p>
+      {!sansEnTete && <>
+        <div className="flex items-start gap-2 mb-1">
+          <span className="text-lg"><Compass size={18} aria-hidden="true" /></span>
+          <h2 className="text-base font-semibold text-gray-800">{t.qualification.title}</h2>
+        </div>
+        <p className="text-sm text-gray-500 mb-5">{t.qualification.intro}</p>
+      </>}
       {canEdit && reprisesProjet.length > 0 && <p className="mb-4 rounded-md bg-ebios-50 px-3 py-2 text-xs text-ebios-800 dark:bg-ebios-900/20 dark:text-ebios-200">{t.qualification.reprisesProjet.replace('{n}', String(reprisesProjet.length))}</p>}
 
       <div className="space-y-4">
         {effQuestions.map(q => (
           <div key={q.id} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-            <label className="text-sm text-gray-700 sm:max-w-[60%]">{questionLabel(q)}</label>
+            <span id={`qualif-panel-${q.id}`} className="text-sm text-gray-700 sm:max-w-[60%]">{questionLabel(q)}</span>
             {q.type === 'bool' ? (
-              <div className="flex gap-2">
+              <div role="group" aria-labelledby={`qualif-panel-${q.id}`} className="flex gap-2">
                 {[true, false].map(v => (
                   <button
                     key={String(v)}
                     type="button"
                     disabled={!canEdit}
+                    aria-pressed={answers[q.id] === v}
                     onClick={() => setAnswer(q.id, v)}
                     className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors ${
                       answers[q.id] === v ? 'bg-ebios-600 text-white border-ebios-600' : 'bg-white text-gray-600 border-gray-300 hover:border-gray-400'
@@ -195,12 +200,13 @@ export default function QualificationPanel({ analyseId, initial, canEdit = true,
                 ))}
               </div>
             ) : (
-              <div className="flex gap-2 flex-wrap">
+              <div role="group" aria-labelledby={`qualif-panel-${q.id}`} className="flex gap-2 flex-wrap">
                 {(q.options ?? []).map(opt => (
                   <button
                     key={opt.value}
                     type="button"
                     disabled={!canEdit}
+                    aria-pressed={answers[q.id] === opt.value}
                     onClick={() => setAnswer(q.id, opt.value)}
                     className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors ${
                       answers[q.id] === opt.value ? 'bg-ebios-600 text-white border-ebios-600' : 'bg-white text-gray-600 border-gray-300 hover:border-gray-400'
@@ -217,13 +223,14 @@ export default function QualificationPanel({ analyseId, initial, canEdit = true,
         {/* Filière OIV (optionnelle) — affichée seulement si statut = OIV (issue #80) */}
         {answers.statutReglementaire === 'OIV' && (
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-2 border-t border-gray-100">
-            <label className="text-sm text-gray-700 sm:max-w-[60%]">{t.qualification.filiereOivLabel}</label>
-            <div className="flex gap-2 flex-wrap">
+            <span id="qualif-panel-filiereOiv" className="text-sm text-gray-700 sm:max-w-[60%]">{t.qualification.filiereOivLabel}</span>
+            <div role="group" aria-labelledby="qualif-panel-filiereOiv" className="flex gap-2 flex-wrap">
               {FILIERE_OIV_OPTIONS.map(opt => (
                 <button
                   key={opt.value}
                   type="button"
                   disabled={!canEdit}
+                  aria-pressed={answers.filiereOiv === opt.value}
                   onClick={() => setAnswer('filiereOiv', opt.value)}
                   className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${
                     answers.filiereOiv === opt.value ? 'bg-ebios-600 text-white border-ebios-600' : 'bg-white text-gray-600 border-gray-300 hover:border-gray-400'
@@ -239,13 +246,14 @@ export default function QualificationPanel({ analyseId, initial, canEdit = true,
         {/* Entité financière agréée (optionnel) — secteur finance seulement (issue #106) */}
         {isFinance && (
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-2 border-t border-gray-100">
-            <label className="text-sm text-gray-700 sm:max-w-[60%]">{t.qualification.entiteFinanciereAgreeeLabel}</label>
-            <div className="flex gap-2">
+            <span id="qualif-panel-efa" className="text-sm text-gray-700 sm:max-w-[60%]">{t.qualification.entiteFinanciereAgreeeLabel}</span>
+            <div role="group" aria-labelledby="qualif-panel-efa" className="flex gap-2">
               {[{ v: true, l: t.qualification.yes }, { v: false, l: t.qualification.no }].map(opt => (
                 <button
                   key={String(opt.v)}
                   type="button"
                   disabled={!canEdit}
+                  aria-pressed={answers.entiteFinanciereAgreee === opt.v}
                   onClick={() => setAnswer('entiteFinanciereAgreee', opt.v)}
                   className={`px-3 py-1 rounded-lg text-xs font-medium border transition-colors ${
                     answers.entiteFinanciereAgreee === opt.v ? 'bg-ebios-600 text-white border-ebios-600' : 'bg-white text-gray-600 border-gray-300 hover:border-gray-400'
@@ -263,7 +271,7 @@ export default function QualificationPanel({ analyseId, initial, canEdit = true,
       <div className="mt-6 p-4 rounded-lg bg-ebios-50 border border-ebios-100">
         <p className="text-sm font-semibold text-ebios-800 mb-2">{t.qualification.orientationsTitle}</p>
         {orientations.length === 0 ? (
-          <p className="text-sm text-gray-500">{t.qualification.noOrientation}</p>
+          <p className="text-sm text-gray-600">{t.qualification.noOrientation}</p>
         ) : (
           <>
             <p className="text-xs text-gray-500 mb-2">{t.qualification.orientationsIntro}</p>
@@ -284,7 +292,7 @@ export default function QualificationPanel({ analyseId, initial, canEdit = true,
           <button onClick={save} disabled={saving} className="btn-primary text-sm">
             {saving ? '…' : t.qualification.save}
           </button>
-          {saved && <span className="text-sm text-green-600">✓ {t.qualification.saved}</span>}
+          {saved && <span className="text-sm text-green-700">✓ {t.qualification.saved}</span>}
         </div>
       )}
     </div>

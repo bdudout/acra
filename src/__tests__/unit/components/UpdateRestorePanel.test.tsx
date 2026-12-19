@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import UpdateRestorePanel from '@/components/UpdateRestorePanel'
+import userEvent from '@testing-library/user-event'
 
 vi.mock('@/lib/i18n/context', async () => {
   const { fr } = await import('@/lib/i18n/fr')
@@ -39,6 +40,16 @@ describe('UpdateRestorePanel', () => {
     const row = screen.getByText('1.0.4').closest('tr')!
     expect(row.textContent).toContain('complète')
     expect(screen.getByRole('button', { name: 'Revenir à ce point' })).toBeTruthy()
+  })
+
+  it('profil ha : points listés (documents S3 + contrôle du bucket), aucun bouton de restauration, procédure affichée', () => {
+    const s3 = { ...snap, id: '20261004T020000Z-scheduled-1.0.4', reason: 'scheduled' as const, clone: false, documents: false, documentsStorage: 's3' as const, referencedKeys: 42, bucketCheck: 'ecart' as const }
+    render(<UpdateRestorePanel {...base} snapshots={[s3]} haProfile />)
+    const row = screen.getByText('1.0.4').closest('tr')!
+    expect(row.textContent).toContain('S3 · 42 réf.'); expect(row.textContent).toContain('écart')
+    expect(screen.queryByRole('button', { name: 'Revenir à ce point' })).toBeNull()
+    expect(screen.getByText(/pas de restauration d’un clic/)).toBeTruthy()
+    expect(screen.getByText(/Basculer DATABASE_URL/)).toBeTruthy()
   })
 
   it('sans point : message explicatif ; sans agent : pas de bouton', () => {
@@ -111,5 +122,20 @@ describe('UpdateRestorePanel', () => {
     fireEvent.change(screen.getByLabelText(/Saisissez le numéro de version/), { target: { value: '1.0.4' } })
     fireEvent.click(screen.getByRole('button', { name: 'Restaurer ce point' }))
     expect(await screen.findByText(/Demande impossible \(agent_unavailable\)/)).toBeTruthy()
+  })
+})
+
+describe('UpdateRestorePanel — boîte de restauration au clavier (audit UX B2)', () => {
+  it('focus dans la boîte, Tab y reste, Échap = Annuler et le focus revient sur « Revenir à ce point »', async () => {
+    const user = userEvent.setup()
+    render(<UpdateRestorePanel {...base} />)
+    const bouton = screen.getByRole('button', { name: 'Revenir à ce point' })
+    await user.click(bouton)
+    const dialogue = screen.getByRole('dialog')
+    expect(dialogue).toContainElement(document.activeElement as HTMLElement)
+    for (let k = 0; k < 4; k++) { await user.tab(); expect(dialogue).toContainElement(document.activeElement as HTMLElement) }
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(bouton).toHaveFocus()
   })
 })

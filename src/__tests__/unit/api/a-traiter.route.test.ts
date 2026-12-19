@@ -4,12 +4,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { NextRequest } from 'next/server'
 
-const m = vi.hoisted(() => ({ session: vi.fn(), elements: vi.fn(), user: vi.fn(), declarations: vi.fn() }))
+const m = vi.hoisted(() => ({ session: vi.fn(), elements: vi.fn(), user: vi.fn(), declarations: vi.fn(), file: vi.fn() }))
 vi.mock('next-auth', () => ({ getServerSession: m.session }))
 vi.mock('@/lib/auth', () => ({ authOptions: {} }))
 vi.mock('@/lib/relances.server', () => ({ elementsATraiter: m.elements }))
 vi.mock('@/lib/declarations-a-traiter.server', () => ({ declarationsATraiter: m.declarations }))
-vi.mock('@/lib/org-context.server', () => ({ resolveOrgContext: async () => ({ activeOrgId: 'o1' }) }))
+vi.mock('@/lib/org-context.server', () => ({ resolveOrgContext: async () => ({ activeOrgId: 'o1' }), getAccessibleOrgIds: async () => ({ all: false, ids: ['o1'] }) }))
+vi.mock('@/lib/derogations-registre.server', () => ({ chargerFileDerogations: m.file }))
 vi.mock('@/lib/prisma', () => ({ prisma: { user: { findUnique: m.user } } }))
 import { GET } from '@/app/api/a-traiter/route'
 
@@ -23,6 +24,7 @@ beforeEach(() => {
   m.user.mockResolvedValue({ email: 'rssi@x.fr', locale: 'fr' })
   m.elements.mockResolvedValue(ITEMS)
   m.declarations.mockResolvedValue([])
+  m.file.mockResolvedValue([])
 })
 
 describe('GET /api/a-traiter', () => {
@@ -50,5 +52,18 @@ describe('GET /api/a-traiter', () => {
     expect(d).toMatchObject({ type: 'EN_RETARD', lien: '/incidents', libelleCategorie: 'Déclaration d’incident à effectuer' })
     expect(d.intitule).toContain('Rançongiciel — NIS2')
     expect(d.intitule).toContain('Alerte précoce')
+  })
+  it('dérogations : la file partagée (badge, registre) remplace la sélection du moteur de relances (recette 2026-12-16, C-1)', async () => {
+    m.elements.mockResolvedValue([...ITEMS, { categorie: 'DEROGATION_AVIS', intitule: 'Ancienne sélection', type: 'EN_ATTENTE', echeance: '2026-12-01', organisationId: 'o1', organisation: 'Banque', lien: '/derogations' }])
+    const ligne = (id: string, statut: string, intitule: string) => ({ id, statut, intitule, analyseId: 'a', analyseNom: 'Analyse', portee: 'CONTROLE', referentiel: 'ISO27001', ref: '5.15', dateFin: null, organizationId: 'o1', organisationNom: 'Banque', createdAt: new Date('2026-12-15T08:00:00Z'), avisRssiLe: null, doubleRegardLe: null, prolongationDemandee: null, prolongations: [] })
+    m.file.mockResolvedValue([ligne('d1', 'DEMANDEE', 'Écart 5.15'), ligne('d2', 'DEMANDEE', 'Sauvegardes'), ligne('d3', 'VALIDATION_METIER', 'MFA')])
+    const j = await (await GET(new NextRequest('http://x/api/a-traiter'))).json()
+    const derog = j.items.filter((i: { categorie: string }) => i.categorie.startsWith('DEROGATION_'))
+    expect(derog.map((i: { intitule: string }) => i.intitule)).toEqual(['Écart 5.15', 'Sauvegardes', 'MFA'])
+    expect(derog[0]).toMatchObject({ categorie: 'DEROGATION_AVIS', type: 'EN_ATTENTE', echeance: '2026-12-15', organisationId: 'o1', organisation: 'Banque', libelleCategorie: 'Dérogation : avis RSSI attendu' })
+    expect(derog[0].lien).toContain('/derogations')
+    expect(derog[2].categorie).toBe('DEROGATION_VALIDATION')
+    expect(j.total).toBe(5)
+    expect((await (await GET(new NextRequest('http://x/api/a-traiter?compte=1'))).json()).total).toBe(5)
   })
 })

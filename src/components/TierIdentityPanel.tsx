@@ -7,8 +7,9 @@
 // proposés avec leur raison, lien posé seulement au clic, jamais automatiquement.
 
 import { Fragment, useCallback, useEffect, useState } from 'react'
+import TierUsageImportPanel from '@/components/TierUsageImportPanel'
 import { useTranslation } from '@/lib/i18n/context'
-import { certainMatches } from '@/lib/tier-identity'
+import { certainMatches, findTierCandidates } from '@/lib/tier-identity'
 import TierDetailPanel from '@/components/TierDetailPanel'
 import ImportServicesTiers from '@/components/tiers/ImportServicesTiers'
 import EntiteLiens from '@/components/tiers/EntiteLiens'
@@ -19,7 +20,7 @@ type Niveau = { menace: number; zone: string; evalues: number } | null
 type Concentration = { usagesCritiques: number; processusCritiques: number; exposesCritiques?: number }
 // Lot T2 : évaluation des usages (pire niveau, concentration) ; détail par organisation pour une tête de groupe.
 type EvaluationTier = { pire: Niveau; concentration: Concentration; groupe?: { pire: Niveau; concentration: Concentration; parOrganisation: { organizationId: string; organisation: string; synthese: Niveau; usages: number }[] } }
-type TierRow = { id: string; nom: string; lei: string | null; pays: string | null; analysesCount: number; arrangements: { id: string; reference: string }[]; coverage: 'CYBER_ONLY' | 'TIC_ONLY' | 'CYBER_AND_TIC' | 'UNUSED'; evaluation?: EvaluationTier; exposeInternet?: boolean }
+type TierRow = { id: string; nom: string; lei: string | null; pays: string | null; analysesCount: number; arrangements: { id: string; reference: string }[]; coverage: 'CYBER_ONLY' | 'TIC_ONLY' | 'CYBER_AND_TIC' | 'UNUSED'; evaluation?: EvaluationTier; exposeInternet?: boolean; perimetrePci?: boolean }
 type Unlinked = { id: string; reference: string; prestataireNom: string; lei: string | null; candidates: Candidate[] }
 type Proposal = { arrangementId: string; reference: string; prestataireNom: string; ownerNom: string }
 type Registry = { active: boolean; canManage?: boolean; isAdmin?: boolean; orgId?: string; tiers: TierRow[]; unlinkedArrangements: Unlinked[]; proposals?: Proposal[] }
@@ -45,6 +46,7 @@ export default function TierIdentityPanel({ sansTitre = false, ouvrir }: { sansT
   const [open, setOpen] = useState<string | null>(ouvrir ?? null)
   // Filtre : tiers dont au moins un usage de l'organisation est exposé à Internet.
   const [seulsExposes, setSeulsExposes] = useState(false)
+  const [seulsPci, setSeulsPci] = useState(false)
   const [mergeFrom, setMergeFrom] = useState<string | null>(null)
   const [mergeTarget, setMergeTarget] = useState('')
   const [mergePreview, setMergePreview] = useState<MergePreview | null>(null)
@@ -92,6 +94,16 @@ export default function TierIdentityPanel({ sansTitre = false, ouvrir }: { sansT
       if (!res.ok) { setError(errorText(body.error)); return }
       setMergePreview(body as MergePreview)
     } catch { setError(c.errors.failed) }
+  }
+  // Audit UX A1 : à l'ouverture de « Fusionner », le doublon détecté (même LEI, nom ou alias équivalent) est pré-sélectionné
+  // comme cible et son aperçu chargé ; l'utilisateur confirme ou choisit une autre entité.
+  function ouvrirFusion(tier: TierRow) {
+    setMergeTarget(''); setMergePreview(null)
+    if (mergeFrom === tier.id) { setMergeFrom(null); return }
+    setMergeFrom(tier.id)
+    const autres = (data?.tiers ?? []).filter(x => x.id !== tier.id).map(x => ({ id: x.id, nom: x.nom, lei: x.lei, aliases: [] }))
+    const doublon = findTierCandidates({ nom: tier.nom, lei: tier.lei }, autres)[0]
+    if (doublon) void previewMerge(tier.id, doublon.tierId)
   }
   async function confirmMerge() {
     if (!mergeFrom || !mergeTarget) return
@@ -179,6 +191,13 @@ export default function TierIdentityPanel({ sansTitre = false, ouvrir }: { sansT
       )}
 
       {canManage && (
+        <details className="mb-2">
+          <summary className="cursor-pointer text-sm text-gray-700 dark:text-gray-200">{t.usageImport.ouvrir}</summary>
+          <div className="mt-2"><TierUsageImportPanel onImported={() => void load()} /></div>
+        </details>
+      )}
+
+      {canManage && (
         <form className="grid gap-2 sm:grid-cols-[2fr_2fr_1fr_auto] sm:items-end" onSubmit={e => { e.preventDefault(); if (form.nom.trim()) void create({ nom: form.nom, lei: form.lei || null, ...(form.pays ? { pays: form.pays } : {}) }) }}>
           <label className="text-xs font-medium text-gray-700 dark:text-gray-200">{c.formName}
             <input aria-label={c.formName} className="input mt-1 block w-full text-sm" value={form.nom} onChange={e => setForm(f => ({ ...f, nom: e.target.value }))} maxLength={200} />
@@ -187,7 +206,7 @@ export default function TierIdentityPanel({ sansTitre = false, ouvrir }: { sansT
             <input aria-label={c.formLei} className="input mt-1 block w-full text-sm" value={form.lei} onChange={e => setForm(f => ({ ...f, lei: e.target.value }))} maxLength={24} />
           </label>
           <label className="text-xs font-medium text-gray-700 dark:text-gray-200">{c.formCountry}
-            <input aria-label={c.formCountry} className="input mt-1 block w-full text-sm" value={form.pays} onChange={e => setForm(f => ({ ...f, pays: e.target.value.toUpperCase() }))} maxLength={2} placeholder="FR" />
+            <input aria-label={c.formCountry} className="input mt-1 block w-full text-sm" value={form.pays} onChange={e => setForm(f => ({ ...f, pays: e.target.value.toUpperCase() }))} maxLength={2} placeholder={c.formCountryPh} />
           </label>
           <button type="submit" className="btn-primary text-sm" disabled={busy || !form.nom.trim()}>{c.create}</button>
         </form>
@@ -200,9 +219,10 @@ export default function TierIdentityPanel({ sansTitre = false, ouvrir }: { sansT
             {/* Lot T2 : export Excel des évaluations d'usages (organisation, ou groupe pour une tête de groupe). */}
             <a href={`/api/tier-registry/export?lang=${locale}`} download className="btn-secondary mb-2 inline-block text-xs">{t.tierEval.exporter}</a>
             <label className="mb-2 ml-3 inline-flex items-center gap-1.5 text-xs text-gray-700 dark:text-gray-200"><input type="checkbox" checked={seulsExposes} onChange={e => setSeulsExposes(e.target.checked)} />{c.filtreExposes}</label>
+            <label className="mb-2 ml-3 inline-flex items-center gap-1.5 text-xs text-gray-700 dark:text-gray-200"><input type="checkbox" checked={seulsPci} onChange={e => setSeulsPci(e.target.checked)} />{c.filtrePci}</label>
             <table aria-label={c.title} className="w-full text-sm">
               <thead className="text-left text-xs text-gray-600 dark:text-gray-300"><tr><th className="px-2 py-1">{c.colName}</th><th className="px-2 py-1">{c.colLei}</th><th className="px-2 py-1">{c.colCoverage}</th><th className="px-2 py-1">{c.colArrangements}</th><th className="px-2 py-1">{c.colAnalyses}</th><th className="px-2 py-1">{t.tierEval.colNiveau}</th><th className="px-2 py-1">{t.tierEval.colConcentration}</th><th className="px-2 py-1"><span className="sr-only">{c.offersAndUsages}</span></th></tr></thead>
-              <tbody>{data.tiers.filter(tier => !seulsExposes || tier.exposeInternet).map(tier => (
+              <tbody>{data.tiers.filter(tier => (!seulsExposes || tier.exposeInternet) && (!seulsPci || tier.perimetrePci)).map(tier => (
                 <Fragment key={tier.id}>
                   <tr className="border-t border-gray-100 dark:border-gray-800">
                     <td className="px-2 py-1 font-medium text-gray-900 dark:text-gray-100">
@@ -227,7 +247,7 @@ export default function TierIdentityPanel({ sansTitre = false, ouvrir }: { sansT
                       )}
                     </td>
                     <td className="px-2 py-1 text-xs text-gray-700 dark:text-gray-200">{tier.evaluation ? t.tierEval.concentration.replace('{u}', String(tier.evaluation.concentration.usagesCritiques)).replace('{p}', String(tier.evaluation.concentration.processusCritiques)) + ((tier.evaluation.concentration.exposesCritiques ?? 0) > 0 ? t.tierEval.concentrationExposes.replace('{e}', String(tier.evaluation.concentration.exposesCritiques)) : '') : '—'}</td>
-                    <td className="px-2 py-1 text-right whitespace-nowrap">{canManage && data.tiers.length > 1 && <button type="button" className="btn-secondary mr-1 text-xs" aria-expanded={mergeFrom === tier.id} aria-label={`${c.merge} — ${tier.nom}`} onClick={() => { setMergeFrom(m => m === tier.id ? null : tier.id); setMergeTarget(''); setMergePreview(null) }}>{c.merge}</button>}<button type="button" className="btn-secondary text-xs" aria-expanded={open === tier.id} aria-label={`${c.offersAndUsages} — ${tier.nom}`} onClick={() => setOpen(o => o === tier.id ? null : tier.id)}>{c.offersAndUsages}</button></td>
+                    <td className="px-2 py-1 text-right whitespace-nowrap">{canManage && data.tiers.length > 1 && <button type="button" className="btn-secondary mr-1 text-xs" aria-expanded={mergeFrom === tier.id} aria-label={`${c.merge} — ${tier.nom}`} onClick={() => ouvrirFusion(tier)}>{c.merge}</button>}<button type="button" className="btn-secondary text-xs" aria-expanded={open === tier.id} aria-label={`${c.offersAndUsages} — ${tier.nom}`} onClick={() => setOpen(o => o === tier.id ? null : tier.id)}>{c.offersAndUsages}</button></td>
                   </tr>
                   {mergeFrom === tier.id && (
                     <tr><td colSpan={8} className="px-2 pb-3">

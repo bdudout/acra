@@ -5,7 +5,7 @@ const db = vi.hoisted(() => ({ risque: { count: vi.fn() }, planAction: { count: 
 vi.mock('next-auth', () => ({ getServerSession: vi.fn(async () => ({ user: { id: 'u', role: 'ANALYSTE' } })) }))
 vi.mock('@/lib/auth', () => ({ authOptions: {} }))
 vi.mock('@/lib/prisma', () => ({ prisma: db }))
-vi.mock('@/lib/analyse-direct-risk.server', () => ({ guardDirectRisk: vi.fn(async () => ({ ok: true, analyse: { id: 'A', organizationId: 'o', methode: 'PROJET_360' } })) }))
+vi.mock('@/lib/analyse-direct-risk.server', () => ({ HORS_CONTENU: { contenu: false }, guardDirectRisk: vi.fn(async () => ({ ok: true, analyse: { id: 'A', organizationId: 'o', methode: 'PROJET_360' } })) }))
 vi.mock('@/lib/logger', () => ({ auditLog: vi.fn(), getClientIp: () => '' }))
 
 import { PATCH, DELETE } from '@/app/api/analyses/[id]/risques/[riskId]/plans/[planId]/route'

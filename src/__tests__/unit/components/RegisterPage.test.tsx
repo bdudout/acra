@@ -74,3 +74,13 @@ describe('RegisterPage — chemin public', () => {
     expect(submitButton()).not.toBeInTheDocument()
   })
 })
+
+describe('RegisterPage — lisibilité en thème sombre', () => {
+  it('la phrase de présentation utilise un gris remappé plus clair en sombre (text-gray-600 → gray-300), pas gray-500', async () => {
+    mockFetch(false)
+    render(<RegisterPage />)
+    const p = await screen.findByText(/Réalisez vos analyses de risques cyber guidées/i)
+    expect(p.className).toContain('text-gray-600')
+    expect(p.className).not.toContain('text-gray-500')
+  })
+})

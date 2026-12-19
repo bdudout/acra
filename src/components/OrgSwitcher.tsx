@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from '@/lib/i18n/context'
 import OrgLogo from './OrgLogo'
+import { clearNavModulesCache } from '@/lib/nav-modules-cache'
 
 interface OrgOption { id: string; nom: string; path?: string; logo?: string | null }
 
@@ -65,7 +66,8 @@ export default function OrgSwitcher() {
       // client qui a chargé l'état des modules au montage — un simple refresh des
       // Server Components ne la mettrait pas à jour, la navigation resterait figée
       // sur l'organisation précédente. Le changement d'org est rare → reload OK.
-      if (res.ok) { setActiveId(id); setOpen(false); window.location.reload() }
+      // E-K2 : le menu mis en cache décrit l'organisation précédente → vidé avant le rechargement.
+      if (res.ok) { setActiveId(id); setOpen(false); clearNavModulesCache(); window.location.reload() }
     } finally {
       setBusy(false)
     }
@@ -90,7 +92,7 @@ export default function OrgSwitcher() {
       </button>
 
       {open && (
-        <div role="listbox" className="absolute right-0 z-50 mt-1 max-h-72 w-64 overflow-auto rounded-md border border-gray-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-800">
+        <div role="listbox" aria-label={t.nav.organization} className="absolute right-0 z-50 mt-1 max-h-72 w-64 overflow-auto rounded-md border border-gray-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-800">
           <div className="px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-gray-400">{t.nav.organization}</div>
           {displayOptions.map(o => (
             <button

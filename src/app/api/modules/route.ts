@@ -3,13 +3,14 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { getAnalyseScope } from '@/lib/org-context.server'
 import { getOrgConfig } from '@/lib/org-config.server'
+import { accesModuleRapports } from '@/lib/rapport-model'
 import { type UserRole } from '@/lib/permissions'
 
 // GET /api/modules — état EFFECTIF des modules GRC pour l'organisation active
 // (politique d'instance déjà appliquée par getOrgConfig). Sert à la navigation.
 export async function GET() {
   const session = await getServerSession(authOptions)
-  if (!session?.user) return NextResponse.json({ registreRisquesActive: false, incidentsActive: false, controlePermanentActive: false, auditInterneActive: false, kriActive: false, reglementaireActive: false, profilsOperationnelsActive: false, projets360Active: false })
+  if (!session?.user) return NextResponse.json({ registreRisquesActive: false, incidentsActive: false, controlePermanentActive: false, auditInterneActive: false, kriActive: false, reglementaireActive: false, profilsOperationnelsActive: false, projets360Active: false, soaLectureSeuleActive: false })
   const userId = (session.user as { id: string }).id
   const userRole = ((session.user as { role?: string }).role ?? 'ANALYSTE') as UserRole
   const scope = await getAnalyseScope(userId, userRole)
@@ -29,6 +30,11 @@ export async function GET() {
     campagnesRcsaActive: cfg.campagnesRcsaActive,
     appetenceActive: cfg.appetenceActive,
     rapportsGrcActive: cfg.rapportsGrcActive,
+    // D14d : écran des rapports ouvert (Rapports GRC, ou arrêté réglementaire hors FORCE_OFF d'instance).
+    rapportsAccessibles: accesModuleRapports(cfg),
     ropaSousTraitantActive: cfg.ropaSousTraitantActive,
+    strategieActive: cfg.strategieActive,
+    // SoA ouverte aux rôles en lecture seule : la navigation en déduit l'entrée Conformité (lib/soa-acces.accesEcranSoa).
+    soaLectureSeuleActive: cfg.soaLectureSeuleActive,
   })
 }

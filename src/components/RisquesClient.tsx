@@ -120,7 +120,7 @@ export default function RisquesClient({
             <button
               onClick={() => setSearch('')}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 text-xs"
-              aria-label="Effacer la recherche"
+              aria-label={t.a11y.clearSearch}
             >
               ✕
             </button>
@@ -133,7 +133,7 @@ export default function RisquesClient({
         <div className="card p-12 text-center">
           <div className="mb-3 flex justify-center">{search ? <Search size={40} className="text-gray-300" aria-hidden="true" /> : <CheckCircle2 size={40} className="text-green-500" aria-hidden="true" />}</div>
           <p className="text-gray-500">
-            {search ? `Aucun risque correspondant à « ${search} »` : noRisks}
+            {search ? t.risques.noMatch.replace('{q}', search) : noRisks}
           </p>
         </div>
       ) : (<>

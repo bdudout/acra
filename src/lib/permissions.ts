@@ -425,7 +425,7 @@ export const PERMISSION_LABELS: Record<AnalysePermission, string> = {
 export const PERMISSION_DESCRIPTIONS: Record<AnalysePermission, string> = {
   LECTURE:     'Peut consulter l\'analyse mais pas la modifier',
   EDITION:     'Peut modifier les ateliers de l\'analyse',
-  APPROBATION: 'Peut soumettre, approuver ou rejeter l\'analyse',
+  APPROBATION: 'Peut modifier l\'analyse ; s\'il est Risk Manager ou RSSI, peut aussi l\'approuver ou la rejeter',
 }
 
 export const STATUT_APPROBATION_LABELS: Record<string, { label: string; color: string; icon: string }> = {
@@ -454,9 +454,44 @@ export function peutEvaluerDora(role: UserRole): boolean {
   return isAdminRole(role) || role === 'RISK_MANAGER' || role === 'RSSI'
 }
 
+/**
+ * Peut trancher la validation qualité (quatre yeux) ou le signalement des risques : analyses validées au global (D11)
+ * et registre des risques (D12) — choix de la direction des risques : RISK_MANAGER ou RSSI. L'ADMIN s'y ajoute quand
+ * l'option d'organisation « L'administrateur peut valider les risques du registre » est active (`adminValideur`,
+ * orgConfig.adminValideurRisquesActive, défaut faux) : organisation sans RM avec un seul RSSI.
+ */
+export function peutValiderQualiteRisques(role: UserRole, opts?: { adminValideur?: boolean }): boolean {
+  if (opts?.adminValideur && isAdminRole(role)) return true
+  return role === 'RISK_MANAGER' || role === 'RSSI'
+}
+
 /** Peut gérer le registre TIC (DORA art. 28) : admin, RSSI, RISK_MANAGER, CONFORMITE ou DPO. */
 export function peutGererRegistreTic(role: UserRole): boolean {
   return isAdminRole(role) || role === 'RSSI' || role === 'RISK_MANAGER' || role === 'CONFORMITE' || role === 'DPO'
+}
+
+/**
+ * Peut lire les dépendances des fonctions critiques ou importantes (DORA) : gestion du registre TIC ou lecture globale du
+ * dispositif. Partagé par GET /api/resilience/dependances et la page /reglementaire (KO-B3 : pas d'appel sans droit).
+ */
+export function peutLireDependancesCritiques(role: UserRole): boolean {
+  return peutGererRegistreTic(role) || hasGlobalReadDispositif(role)
+}
+
+/**
+ * Peut consulter les risques proposés depuis le registre TIC et la résilience : rôles qui lisent déjà le registre TIC
+ * et la cartographie des fonctions critiques (gouvernance et lecture globale du dispositif), sauf LECTEUR.
+ */
+export function peutVoirPropositionsRisquesTic(role: UserRole): boolean {
+  return role !== 'LECTEUR' && (peutGererRegistreTic(role) || hasGlobalReadDispositif(role))
+}
+
+/**
+ * Peut valider (→ création d'un risque au registre) ou écarter un risque proposé : comme la consultation, sauf
+ * l'AUDITEUR, qui reste en lecture seule (3ᵉ ligne indépendante — décision utilisateur du 03/11/2026).
+ */
+export function peutTraiterPropositionsRisquesTic(role: UserRole): boolean {
+  return role !== 'AUDITEUR' && peutVoirPropositionsRisquesTic(role)
 }
 
 /** Peut définir les KRI (délègue à peutDefinir2eLigne : rôles de 2ᵉ ligne). */
@@ -489,6 +524,27 @@ export function peutGererPlansAction(role: UserRole): boolean {
   return isAdminRole(role) || role === 'RSSI' || role === 'RISK_MANAGER' || role === 'DIRECTION_METIER'
 }
 
+// ─── Stratégie cyber / IT / résilience (lot S1a) ───
+/** Peut rédiger une stratégie (création, axes, objectifs, nouvelle version) : ADMIN, RSSI, RISK_MANAGER. */
+export function peutRedigerStrategie(role: UserRole): boolean {
+  return isAdminRole(role) || role === 'RSSI' || role === 'RISK_MANAGER'
+}
+
+/** Peut valider ou archiver une stratégie : ADMIN, RSSI, DIRECTION_METIER. */
+export function peutValiderStrategie(role: UserRole): boolean {
+  return isAdminRole(role) || role === 'RSSI' || role === 'DIRECTION_METIER'
+}
+
+/** Peut rattacher / retirer un élément (action, constat, contrôle…) à un axe : gouvernance + CONFORMITE, CONTROLEUR, DPO. */
+export function peutRattacherStrategie(role: UserRole): boolean {
+  return peutGererPlansAction(role) || role === 'CONFORMITE' || role === 'CONTROLEUR' || role === 'DPO'
+}
+
+/** Peut consulter les stratégies : rôles à lecture globale du dispositif (AUDITEUR en lecture seule). */
+export function peutVoirStrategie(role: UserRole): boolean {
+  return hasGlobalReadDispositif(role)
+}
+
 /** Peut gérer la conformité (tableau de bord, socle, traitements, import) : gouvernance, dont CONFORMITE et DPO. */
 export function peutGererConformite(role: UserRole): boolean {
   return isAdminRole(role) || role === 'RSSI' || role === 'RISK_MANAGER' || role === 'CONFORMITE' || role === 'DPO'
@@ -499,6 +555,15 @@ export function peutLireConformite(role: UserRole): boolean {
   return peutGererConformite(role) || role === 'ANALYSTE'
 }
 
+/**
+ * Peut lire les DONNÉES de conformité d'une organisation (taux, évaluations, suivis, traitements, carte du tableau de
+ * bord) : tout rôle sauf ceux en lecture seule (Lecteur, Métier) — rejeu 16, décision du pilote. Distincte de
+ * `peutLireConformite` (écran /conformite complet) : la 3ᵉ ligne et la direction gardent ces données sans l'écran.
+ */
+export function peutLireDonneesConformite(role: UserRole): boolean {
+  return role !== 'LECTEUR' && role !== 'METIER'
+}
+
 /** Peut gérer la bibliothèque documentaire : admin, RSSI, RISK_MANAGER, CONFORMITE ou DPO. */
 export function peutGererDocuments(role: UserRole): boolean {
   return isAdminRole(role) || role === 'RSSI' || role === 'RISK_MANAGER' || role === 'CONFORMITE' || role === 'DPO'
@@ -507,6 +572,46 @@ export function peutGererDocuments(role: UserRole): boolean {
 /** Peut définir les dispositifs de 2ᵉ ligne (alias générique de peutDefinir2eLigne). */
 export function peutDefinir(role: UserRole, opts?: OptionsDefinition): boolean {
   return peutDefinir2eLigne(role, opts)
+}
+
+/**
+ * Écritures OPÉRATIONNELLES de 1ʳᵉ ligne (registre des risques, mesure d'un KRI, demande de dérogation, exécution
+ * d'un contrôle) : refusées au LECTEUR, à l'AUDITEUR (3ᵉ ligne : écriture réservée au module Audit interne,
+ * `peutEcrireAudit`) et à la DIRECTION_METIER (lecture + acceptation des risques résiduels, `canAcceptResidualRisks`).
+ * Recette 2026-12-16 (B-K5, C-KO-2). Source unique des quatre helpers ci-dessous.
+ */
+function ecritOperationnel(role: UserRole): boolean {
+  return role !== 'LECTEUR' && role !== 'AUDITEUR' && role !== 'DIRECTION_METIER'
+}
+
+/** Peut écrire dans le registre des risques (création, cotation, clôture, suppression). */
+export function peutEcrireRegistreRisques(role: UserRole): boolean {
+  return ecritOperationnel(role)
+}
+
+/** Peut relever la valeur d'un KRI (saisie de 1ʳᵉ ligne ; la définition relève de `peutDefinirKri`). */
+export function peutMesurerKri(role: UserRole): boolean {
+  return ecritOperationnel(role)
+}
+
+/** Peut demander une dérogation (porteur) ; la validation reste à la DIRECTION_METIER (lib/derogation). */
+export function peutDemanderDerogation(role: UserRole): boolean {
+  return ecritOperationnel(role)
+}
+
+/** Peut enregistrer l'exécution d'un contrôle (1ʳᵉ ligne) ; la définition du plan relève de `peutDefinir2eLigne`. */
+export function peutExecuterControle(role: UserRole): boolean {
+  return ecritOperationnel(role)
+}
+
+/**
+ * Peut demander la validation qualité d'une donnée (lot G2c-3) : rôles qui écrivent la donnée opérationnelle
+ * (`ecritOperationnel`) — ni LECTEUR, ni AUDITEUR (3ᵉ ligne : écriture réservée au module Audit interne, recette
+ * 2026-12-16), ni DIRECTION_METIER (lecture seule + acceptation des risques résiduels, KO-B1 recette v2).
+ * Signaler reste ouvert à tous (D7).
+ */
+export function peutDemanderValidationQualite(role: UserRole): boolean {
+  return ecritOperationnel(role)
 }
 
 /** Gouverne l'appétit au risque (décision de gouvernance) : administrateur d'org, gestionnaire des risques ou RSSI. */

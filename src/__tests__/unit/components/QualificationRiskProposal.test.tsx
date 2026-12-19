@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import QualificationRiskProposal from '@/components/QualificationRiskProposal'
+import userEvent from '@testing-library/user-event'
 
 const labels = {
   title: 'Risques proposés', explanation: 'Sélectionnez.', confirm: 'Importer', cancel: 'Plus tard',
@@ -49,5 +50,25 @@ describe('QualificationRiskProposal', () => {
     fireEvent.click(screen.getByLabelText('Arrêt du tri'))
     fireEvent.click(screen.getByRole('button', { name: 'Importer' }))
     expect(onConfirm).toHaveBeenLastCalledWith(['r1', 'secteur:arret-tri'])
+  })
+})
+
+describe('QualificationRiskProposal — clavier (audit UX B2)', () => {
+  it('boîte : focus dedans, Échap = Annuler ; pendant l’envoi (Annuler désactivé), Échap ne ferme pas', async () => {
+    const user = userEvent.setup()
+    const onCancel = vi.fn()
+    const { rerender } = render(<QualificationRiskProposal labels={labels} strategies={strategies} risks={risks} onCancel={onCancel} onConfirm={vi.fn()} busy />)
+    const dialogue = screen.getByRole('dialog')
+    expect(dialogue).toHaveAttribute('aria-modal', 'true')
+    expect(dialogue).toContainElement(document.activeElement as HTMLElement)
+    await user.keyboard('{Escape}')
+    expect(onCancel).not.toHaveBeenCalled()
+    rerender(<QualificationRiskProposal labels={labels} strategies={strategies} risks={risks} onCancel={onCancel} onConfirm={vi.fn()} />)
+    await user.keyboard('{Escape}')
+    expect(onCancel).toHaveBeenCalledOnce()
+  })
+  it('version en ligne : pas de boîte de dialogue', () => {
+    render(<QualificationRiskProposal labels={labels} strategies={strategies} risks={risks} onConfirm={vi.fn()} inline />)
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })

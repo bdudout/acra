@@ -20,7 +20,7 @@ vi.mock('@/lib/prisma', () => ({
     passwordPolicy: { findUnique: vi.fn(async () => null) },
     orgMembership: { count: vi.fn(async () => 1) },
     $transaction: vi.fn(async (cb: (tx: unknown) => unknown) =>
-      cb({ user: { update: userUpdate }, trustedDevice: { deleteMany: trustedDeleteMany } })),
+      cb({ user: { update: userUpdate }, trustedDevice: { deleteMany: trustedDeleteMany }, orgMembership: { updateMany: vi.fn(async () => ({ count: 1 })) } })),
   },
 }))
 vi.mock('@/lib/org-context.server', () => ({

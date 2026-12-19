@@ -37,10 +37,12 @@ import { useTranslation } from '@/lib/i18n/context'
 import { uid } from '@/lib/uid'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import BrouillonAtelier from '@/components/BrouillonAtelier'
+import ZoneEdition, { BoutonConsultation } from '@/components/workshops/ZoneEdition'
 import AutoSaveBadge from '@/components/AutoSaveBadge'
 import { enregistrerAtelier } from '@/lib/atelier-save'
+import { nouveauRisqueA5 } from '@/lib/atelier5-nouveau-risque'
 import { useAutoSave } from '@/lib/useAutoSave'
-import { getNiveauRisqueLabel } from '@/lib/ebios-data'
+import { getNiveauRisqueLabel, riskTierLabels } from '@/lib/ebios-data'
 import { useEbiosData } from '@/lib/i18n/use-ebios-data'
 import RiskMatrix from '@/components/RiskMatrix'
 import { getRiskTier, type ScaleConfig } from '@/lib/risk-scale'
@@ -49,7 +51,7 @@ import FrameworkControlsPanel from '@/components/FrameworkControlsPanel'
 import { FRAMEWORK_META, recommendedFrameworksForSector, type FrameworkControl, type FrameworkId } from '@/lib/frameworks-data'
 import { CATEGORIES_MESURE_EBIOS, normalizeCategorieMesure } from '@/lib/mesure-categorie'
 import { taxonomieLabel, type TaxonomieNode } from '@/lib/taxonomie'
-import { nis2CoverageForFramework } from '@/lib/nis2-mapping'
+import { nis2CoverageForFramework, nis2LabelFor } from '@/lib/nis2-mapping'
 import { detectRgpdArt9 } from '@/lib/rgpd-sensitive'
 import { regulatoryObligations, reportUsageNotes } from '@/lib/regulatory-guidance'
 import { isClassified } from '@/lib/classification'
@@ -232,7 +234,7 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
   const { status: autoStatus, lastSaved, error: autoError, saveNow } = useAutoSave(
     autoSaveData,
     // Verrou optimiste (T9) : un autre éditeur a enregistré cet atelier → 409, rien n'est écrasé.
-    (data) => enregistrerAtelier(analyseId, 5, data, revisionRef, { conflit: t.apiErrors.CONFLIT_EDITION, echec: t.brouillonAtelier.reprise }),
+    (data, depart) => enregistrerAtelier(analyseId, 5, data, revisionRef, { conflit: t.apiErrors.CONFLIT_EDITION, echec: t.brouillonAtelier.reprise }, depart),
     { delay: 1500, disabled: !editable }
   )
 
@@ -274,24 +276,13 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
   function addRisque(fromScenario?: any) {
     const id = uid()
     const defaultSO = fromScenario ?? scenariosOp[0]
-    setRisques(prev => [...prev, {
+    // KO-6 (recette 2026-12-16) : résiduel initial = brut tant qu'aucune mesure n'est posée.
+    setRisques(prev => [...prev, nouveauRisqueA5({
       id,
       nom: defaultSO ? `${t.workshop.a5.riskFromScenPrefix} ${defaultSO.nom}` : '',
-      description: '',
-      scenarioOpId: defaultSO?.id || '',
-      scenarioOpNom: defaultSO?.nom || '',
-      evenementRedouteRef: erRefForSO(defaultSO),
-      gravite: defaultSO?.gravite || 3,
-      vraisemblance: defaultSO?.vraisemblance || 2,
-      niveauRisque: (defaultSO?.gravite || 3) * (defaultSO?.vraisemblance || 2),
-      strategie: 'REDUIRE',
-      vulnerabilitesResiduelles: [],
-      facteursAggravants: [],
-      graviteResiduelle: 2,
-      vraisemblanceResiduelle: 1,
-      niveauResiduel: 2,
-      justificationResiduelle: '',
-    }])
+      so: defaultSO,
+      erRef: erRefForSO(defaultSO),
+    })])
     setExpandedId(id)
   }
 
@@ -405,14 +396,11 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
     setMesures(prev => prev.map(m => m.id === id ? { ...m, [field]: value } : m))
   }
 
+  // Fin d'atelier (recette 2026-12-16, KO-2) : enregistre puis ramène sur la fiche, où l'analyste soumet
+  // pour approbation. Le statut ne change pas ici : « Terminée » ne s'obtient qu'après approbation.
   async function save(redirect = true) {
     setSaving(true)
     await saveNow()
-    await fetch(`/api/analyses/${analyseId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ statut: 'TERMINE' }),
-    })
     setSaving(false)
     if (redirect) router.push(`/analyses/${analyseId}`)
   }
@@ -426,7 +414,7 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
             <div className="flex items-center justify-between mb-1">
               {/* h3 commenté : titre déjà affiché en h1 par la page atelier */}
               {/* <h3 className="font-semibold text-green-900">{t.workshop.a5.title}</h3> */}
-              <AutoSaveBadge status={autoStatus} lastSaved={lastSaved} error={autoError} /><BrouillonAtelier analyseId={analyseId} num={5} />
+              <AutoSaveBadge status={autoStatus} lastSaved={lastSaved} error={autoError} /><BrouillonAtelier analyseId={analyseId} num={5} actuel={autoSaveData} revision={Number(analyse?.revisionAtelier5 ?? 0)} />
             </div>
             <p className="text-sm text-green-800">{t.workshop.a5.desc}</p>
           </div>
@@ -446,6 +434,8 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
         ))}
       </div>
 
+      {/* BAL-KO-2 : lecture seule réelle (onglets hors zone) */}
+      <ZoneEdition editable={editable}>
       {/* ── RISQUES ─────────────────────────────────────────────────────── */}
       {tab === 'risques' && (
         <div className="space-y-4">
@@ -504,8 +494,8 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
 
             <div className="space-y-3">
               {risques.map(r => {
-                const niveau = getNiveauRisqueLabel(r.niveauRisque)
-                const niveauResiduel = r.niveauResiduel ? getNiveauRisqueLabel(r.niveauResiduel) : null
+                const niveau = getNiveauRisqueLabel(r.niveauRisque, riskTierLabels(t))
+                const niveauResiduel = r.niveauResiduel ? getNiveauRisqueLabel(r.niveauResiduel, riskTierLabels(t)) : null
                 const reduction = r.niveauResiduel ? Math.round(((r.niveauRisque - r.niveauResiduel) / r.niveauRisque) * 100) : 0
 
                 return (
@@ -541,7 +531,7 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
                         {t.workshop.a5.stratLabels[r.strategie as keyof typeof t.workshop.a5.stratLabels]}
                       </span>
                       <span className="text-gray-500" aria-hidden="true">{expandedId === r.id ? '▲' : '▼'}</span>
-                      <button aria-label="Supprimer" onClick={e => { e.stopPropagation(); setPendingDelete({ msg: t.deleteDialog.risque, action: () => setRisques(prev => prev.filter(x => x.id !== r.id)) }) }}
+                      <button aria-label={t.delete} onClick={e => { e.stopPropagation(); setPendingDelete({ msg: t.deleteDialog.risque, action: () => setRisques(prev => prev.filter(x => x.id !== r.id)) }) }}
                         className="text-gray-500 hover:text-red-500"><span aria-hidden="true">✕</span></button>
                     </div>
 
@@ -685,7 +675,7 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
                                   <input value={v.description}
                                     onChange={e => updateVulnResiduelle(r.id, v.id, 'description', e.target.value)}
                                     className="input text-xs flex-1" placeholder={t.workshop.a5.vulnResPh} />
-                                  <button aria-label="Supprimer" onClick={() => setRisques(prev => prev.map(rr => rr.id === r.id ? {
+                                  <button aria-label={t.delete} onClick={() => setRisques(prev => prev.map(rr => rr.id === r.id ? {
                                     ...rr, vulnerabilitesResiduelles: rr.vulnerabilitesResiduelles.filter((x: any) => x.id !== v.id)
                                   } : rr))} className="text-gray-500 hover:text-red-500"><span aria-hidden="true">✕</span></button>
                                 </div>
@@ -708,7 +698,7 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
                                       ...rr, facteursAggravants: rr.facteursAggravants.map((x: any) => x.id === f.id ? { ...x, description: e.target.value } : x)
                                     } : rr))}
                                     className="input text-xs flex-1" placeholder={t.workshop.a5.facteurPh} />
-                                  <button aria-label="Supprimer" onClick={() => setRisques(prev => prev.map(rr => rr.id === r.id ? {
+                                  <button aria-label={t.delete} onClick={() => setRisques(prev => prev.map(rr => rr.id === r.id ? {
                                     ...rr, facteursAggravants: rr.facteursAggravants.filter((x: any) => x.id !== f.id)
                                   } : rr))} className="text-gray-500 hover:text-red-500"><span aria-hidden="true">✕</span></button>
                                 </div>
@@ -733,7 +723,7 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
               })}
             </div>
           </div>
-          <button onClick={goToMesures5} className="btn-primary">{`${t.workshop.a5.mesuresTitle} →`}</button>
+          <BoutonConsultation onClick={goToMesures5} className="btn-primary">{`${t.workshop.a5.mesuresTitle} →`}</BoutonConsultation>
         </div>
       )}
 
@@ -816,12 +806,12 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
             <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
               <h3 className="font-semibold text-gray-800">{t.workshop.a5.measRecoTitle}</h3>
               {activeFramework && (
-                <button
+                <BoutonConsultation
                   onClick={() => setActiveFramework(null)}
                   className="text-xs text-green-700 hover:text-green-900 underline"
                 >
                   {t.workshop.a5.measRefHide}
-                </button>
+                </BoutonConsultation>
               )}
             </div>
 
@@ -841,7 +831,7 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
                     const isActive = activeFramework === fid
                     const isReco = recommendedFw.includes(fid)
                     return (
-                      <button
+                      <BoutonConsultation
                         key={fid}
                         onClick={() => setActiveFramework(isActive ? null : fid)}
                         className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${
@@ -855,7 +845,7 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
                         {isReco && !isActive && <span title={t.workshop.a1.recommendedBadge}><Star size={18} aria-hidden="true" /></span>}
                         <span>{meta.icon}</span>
                         <span>{meta.nom}</span>
-                      </button>
+                      </BoutonConsultation>
                     )
                   })}
               </div>
@@ -885,8 +875,7 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
             {/* Couverture NIS2 Art. 21 — mapping indicatif du référentiel actif */}
             {activeFramework && activeFramework !== 'CUSTOM' && (
               <div className="mt-4 border border-emerald-200 rounded-lg bg-emerald-50/50 p-3">
-                <button
-                  type="button"
+                <BoutonConsultation
                   onClick={() => setShowNis2(v => !v)}
                   className="flex items-center justify-between w-full text-left"
                 >
@@ -896,7 +885,7 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
                   <span className="text-xs text-emerald-700 underline">
                     {showNis2 ? t.workshop.hideExamples : t.workshop.showExamples}
                   </span>
-                </button>
+                </BoutonConsultation>
                 {showNis2 && (
                   <div className="mt-2">
                     <p className="text-xs text-emerald-800 mb-2">{t.workshop.a5.nis2Intro}</p>
@@ -907,7 +896,7 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
                             {m.covered ? '✓' : '○'}
                           </span>
                           <span className={m.covered ? 'text-gray-700' : 'text-gray-400'}>
-                            <span className="font-semibold uppercase">{m.id})</span> {m.label}
+                            <span className="font-semibold uppercase">{m.id})</span> {nis2LabelFor(m, locale)}
                           </span>
                         </li>
                       ))}
@@ -944,7 +933,7 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
                             aria-label={t.workshop.a5.measNamePh}
                             className="input text-sm flex-1 min-w-48" placeholder={t.workshop.a5.measNamePh} />
                           <select value={m.type} onChange={e => updateMesure(m.id, 'type', e.target.value)}
-                            aria-label="Type de mesure"
+                            aria-label={t.a11y.measureType}
                             className="input text-xs w-36">
                             {TYPES_MESURE.map(tm => <option key={tm.value} value={tm.value}>{tm.label}</option>)}
                           </select>
@@ -954,7 +943,7 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
                             className="input text-xs w-36">
                             {CATEGORIES_MESURE.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
                           </select>
-                          <div className="flex gap-1" role="group" aria-label="Statut de la mesure">
+                          <div className="flex gap-1" role="group" aria-label={t.a11y.measureStatus}>
                             {STATUTS_MESURE.map(s => (
                               <button
                                 key={s.value}
@@ -1002,7 +991,7 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
                                 </datalist>
                               </>
                               <input type="date" value={m.echeance ?? ''} onChange={e => updateMesure(m.id, 'echeance', e.target.value)}
-                                aria-label="Échéance de la mesure"
+                                aria-label={t.a11y.measureDueDate}
                                 className="input text-xs w-36" />
                             </>
                           )}
@@ -1010,7 +999,7 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
                             <div className="flex items-center gap-1">
                               <span className="text-xs text-gray-500" aria-hidden="true">P:</span>
                               <input type="range" min={1} max={4} value={m.priorite}
-                                aria-label={`Priorité de la mesure P${m.priorite}`}
+                                aria-label={`${t.a11y.measurePriority} P${m.priorite}`}
                                 onChange={e => updateMesure(m.id, 'priorite', parseInt(e.target.value))}
                                 className="w-20 accent-ebios-600" />
                               <span className={`text-xs font-bold ${
@@ -1021,7 +1010,7 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
                           )}
                         </div>
                       </div>
-                      <button aria-label="Supprimer" onClick={() => setPendingDelete({ msg: t.deleteDialog.mesure, action: () => setMesures(prev => prev.filter(x => x.id !== m.id)) })}
+                      <button aria-label={t.delete} onClick={() => setPendingDelete({ msg: t.deleteDialog.mesure, action: () => setMesures(prev => prev.filter(x => x.id !== m.id)) })}
                         className="text-gray-500 hover:text-red-500 shrink-0"><span aria-hidden="true">✕</span></button>
                     </div>
                   </div>
@@ -1029,11 +1018,13 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
               })}
             </div>
           </div>
-          <button onClick={() => setTab('synthese')} className="btn-primary">{`${t.workshop.a5.planTitle} →`}</button>
+          <BoutonConsultation onClick={() => setTab('synthese')} className="btn-primary">{`${t.workshop.a5.planTitle} →`}</BoutonConsultation>
         </div>
       )}
 
       {/* ── SYNTHÈSE ─────────────────────────────────────────────────────── */}
+      </ZoneEdition>
+
       {tab === 'synthese' && (
         <div className="space-y-6">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
@@ -1056,8 +1047,8 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
               <h3 className="font-semibold text-gray-800 mb-3">{t.workshop.a5.reductionTitle}</h3>
               <div className="space-y-2">
                 {risques.map(r => {
-                  const initial = getNiveauRisqueLabel(r.niveauRisque)
-                  const residuel = r.niveauResiduel ? getNiveauRisqueLabel(r.niveauResiduel) : null
+                  const initial = getNiveauRisqueLabel(r.niveauRisque, riskTierLabels(t))
+                  const residuel = r.niveauResiduel ? getNiveauRisqueLabel(r.niveauResiduel, riskTierLabels(t)) : null
                   const reduction = r.niveauResiduel ? Math.round(((r.niveauRisque - r.niveauResiduel) / r.niveauRisque) * 100) : 0
                   return (
                     <div key={r.id} className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
@@ -1163,9 +1154,11 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
 
           <ExportButtons analyseId={analyseId} analyseName={analyse.nom} />
 
-          <button onClick={() => save(true)} disabled={saving} className="btn-primary w-full text-base py-3">
-            {saving ? t.workshop.saving : t.workshop.saveDone}
-          </button>
+          {editable && (
+            <button onClick={() => save(true)} disabled={saving} className="btn-primary w-full text-base py-3">
+              {saving ? t.workshop.saving : t.workshop.saveDone}
+            </button>
+          )}
         </div>
       )}
 

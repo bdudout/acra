@@ -3,7 +3,8 @@ import { analysesCyberDuProjet, projetLieAccessible } from '@/lib/projet360-sour
 import VueAnalyseProjet from '@/components/VueAnalyseProjet'
 import AssocierProjet from '@/components/AssocierProjet'
 import { sousSecteursOf } from '@/lib/sous-secteurs'
-import { Lightbulb, ShieldCheck, Zap } from 'lucide-react'
+import { Lightbulb, Lock, ShieldCheck, Zap } from 'lucide-react'
+import { verrouStatut } from '@/lib/analyse-statut-transition'
 import { ATELIER_ICONS } from '@/lib/atelier-icons'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
@@ -19,6 +20,7 @@ import AtelierGuidancePanel from '@/components/AtelierGuidancePanel'
 import PageScrollNavigation from '@/components/PageScrollNavigation'
 import { ATELIERS_META } from '@/lib/ebios-data'
 import { getServerT, getServerLocale } from '@/lib/i18n'
+import RetirerSoumission from '@/components/workshops/RetirerSoumission'
 import Atelier1 from '@/components/workshops/Atelier1'
 import Atelier2 from '@/components/workshops/Atelier2'
 import Atelier3 from '@/components/workshops/Atelier3'
@@ -195,7 +197,7 @@ export default async function AtelierPage({
               ? <VueAnalyseProjet active="analyse" projet={projetLie} analyses={[{ id: analyse.id, nom: analyse.nom }]} />
               : !analyse.projetSourceId && editable && directOrgConfig.projets360Active && <div className="mb-4"><AssocierProjet analyseId={analyse.id} /></div>}
           <header className="mb-6">
-            <nav aria-label="Fil d'Ariane" className="flex items-center gap-2 text-sm text-gray-500 mb-2">
+            <nav aria-label={t.a11y.breadcrumb} className="flex items-center gap-2 text-sm text-gray-500 mb-2">
               <Link href={`/analyses/${analyse.id}`} className="hover:text-gray-600">
                 <span aria-hidden="true">← </span>{analyse.nom}
               </Link>
@@ -294,7 +296,12 @@ export default async function AtelierPage({
   // Édition des ateliers : droit d'édition (F01) ET analyse non gelée (risques
   // résiduels acceptés). Une analyse gelée/validée est en LECTURE SEULE → pas
   // d'auto-sauvegarde (sinon PUT 403 → erreur d'exécution). cf. gel-analyse.
-  const workshopsEditable = editable && !analyseGelee((analyse as any).risquesResiduelsStatut, orgConfig.gelApresAcceptationActive)
+  // Recette 2026-12-16 (KO-3, KO-8) : analyse SOUMISE ou APPROUVÉE (sauf ADMIN d'instance) = même lecture seule que l'API,
+  // annoncée par un bandeau (au lieu de champs saisissables qui échouent en 403 à chaque sauvegarde).
+  const gelee = analyseGelee((analyse as any).risquesResiduelsStatut, orgConfig.gelApresAcceptationActive)
+  const motifStatut = verrouStatut(analyse.statut, userRole, { approuvee: !!analyse.approuveLe })
+  const workshopsEditable = editable && !gelee && !motifStatut
+  const motifLectureSeule = editable ? (motifStatut ?? (gelee ? 'ANALYSE_GELEE' as const : null)) : null
   const conseilsActive = orgConfig.conseilsAteliersActive
 
   // Qualification obligatoire (config org) : bloque l'ENTRÉE en atelier 1 tant que
@@ -368,7 +375,7 @@ export default async function AtelierPage({
         {!projetLie && !analyse.projetSourceId && editable && projets360Actif && <div className="mb-4"><AssocierProjet analyseId={analyse.id} /></div>}
         {/* Header atelier */}
         <header className="mb-8">
-          <nav aria-label="Fil d'Ariane" className="flex items-center gap-2 text-sm text-gray-500 mb-2">
+          <nav aria-label={t.a11y.breadcrumb} className="flex items-center gap-2 text-sm text-gray-500 mb-2">
             <Link href={`/analyses/${analyse.id}`} className="hover:text-gray-600">
               <span aria-hidden="true">← </span>{analyse.nom}
             </Link>
@@ -402,6 +409,16 @@ export default async function AtelierPage({
             ))}
           </ol>
         )} */}
+
+        {/* Lecture seule imposée par le statut ou le gel (l'utilisateur a pourtant le droit d'édition) */}
+        {motifLectureSeule && (
+          <div role="status" className="mb-6 bg-blue-50 border border-blue-200 rounded-xl px-5 py-3 flex items-start gap-3 text-sm text-blue-900 dark:text-blue-100">
+            <Lock size={18} className="shrink-0 mt-0.5" aria-hidden="true" />
+            <span className="flex-1">{t.apiErrors[motifLectureSeule]}</span>
+            {/* BAL-KO-3 : le bandeau invite à retirer la soumission → bouton (éditeur seulement : motifLectureSeule l'exige) */}
+            {motifLectureSeule === 'ANALYSE_SOUMISE' && <RetirerSoumission analyseId={analyse.id} />}
+          </div>
+        )}
 
         {/* Bandeau mode Flash */}
         {flashMode && (

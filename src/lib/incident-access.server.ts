@@ -33,5 +33,5 @@ export async function loadIncidentInScope(session: { user: { id: string; role?: 
   if (!incident) return { error: NextResponse.json({ error: 'Introuvable' }, { status: 404 }) }
   const orgConfig = await getOrgConfig(incident.organizationId)
   if (!orgConfig.incidentsActive) return { error: NextResponse.json({ error: 'Module non activé' }, { status: 403 }) }
-  return { userId, userRole, incident, secondeLigneActive: orgConfig.secondeLigneActive, incidentsConfig: orgConfig.incidentsConfig, champsPersonnalises: orgConfig.champsPersonnalises }
+  return { userId, userRole, incident, secondeLigneActive: orgConfig.secondeLigneActive, incidentsConfig: orgConfig.incidentsConfig, champsPersonnalises: orgConfig.champsPersonnalises, optionsGolden: orgConfig.optionsGolden }
 }

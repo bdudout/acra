@@ -41,3 +41,16 @@ describe('NIS2 Art. 21 — couverture par référentiel', () => {
     expect(nis2CoverageForFramework('CUSTOM').every(m => !m.covered)).toBe(true)
   })
 })
+
+// Recette 2026-12-16 (C-6) : l'écran affiche le libellé officiel dans la langue de l'interface.
+import { nis2LabelFor } from '@/lib/nis2-mapping'
+describe('nis2LabelFor — libellé officiel dans la langue de l\'interface', () => {
+  const m = { id: 'a', label: 'fr', labels: { fr: 'fr', en: 'en', de: 'de', es: 'es', it: 'it' } }
+  it('renvoie le libellé de la langue demandée', () => {
+    expect(nis2LabelFor(m, 'de')).toBe('de')
+    expect(nis2LabelFor(m, 'it')).toBe('it')
+  })
+  it('retombe sur le français pour une langue inconnue', () => {
+    expect(nis2LabelFor(m, 'pt')).toBe('fr')
+  })
+})

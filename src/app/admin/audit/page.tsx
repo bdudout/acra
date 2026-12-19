@@ -6,6 +6,8 @@ import { useSession } from 'next-auth/react'
 import Link from 'next/link'
 import Navbar from '@/components/Navbar'
 import AdminNav from '@/components/AdminNav'
+import IntegriteJournal from '@/components/IntegriteJournal'
+import RetentionJournal from '@/components/RetentionJournal'
 import { isAdminRole } from '@/lib/permissions'
 import { useTranslation } from '@/lib/i18n/context'
 
@@ -124,7 +126,7 @@ export default function AuditLogPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <Navbar />
-      <div className="max-w-6xl mx-auto px-4 py-8">
+      <main id="main-content" tabIndex={-1} className="max-w-6xl mx-auto px-4 py-8">
 
       <AdminNav active="audit" />
 
@@ -137,12 +139,15 @@ export default function AuditLogPage() {
           </p>
         </div>
       </div>
+      {/* Intégrité du journal (chaîne d'empreintes) : vérification réservée au super-administrateur. */}
+      {(session?.user as { role?: string } | undefined)?.role === 'SUPER_ADMIN' && <><IntegriteJournal /><RetentionJournal /></>}
 
       {/* Filters */}
       <div className="bg-white border border-gray-200 rounded-xl p-4 mb-5 flex flex-wrap gap-3 items-end">
         <div className="flex flex-col gap-1">
-          <label className="text-xs font-medium text-gray-600">{t.audit.filterAction}</label>
+          <label htmlFor="audit-filtre-action" className="text-xs font-medium text-gray-600">{t.audit.filterAction}</label>
           <select
+            id="audit-filtre-action"
             value={filterAction}
             onChange={e => { setFilterAction(e.target.value); setPage(1) }}
             className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-hidden focus:ring-2 focus:ring-blue-500"
@@ -155,8 +160,9 @@ export default function AuditLogPage() {
         </div>
 
         <div className="flex flex-col gap-1">
-          <label className="text-xs font-medium text-gray-600">{t.audit.filterFrom}</label>
+          <label htmlFor="audit-filtre-du" className="text-xs font-medium text-gray-600">{t.audit.filterFrom}</label>
           <input
+            id="audit-filtre-du"
             type="datetime-local"
             value={filterFrom}
             onChange={e => { setFilterFrom(e.target.value); setPage(1) }}
@@ -165,8 +171,9 @@ export default function AuditLogPage() {
         </div>
 
         <div className="flex flex-col gap-1">
-          <label className="text-xs font-medium text-gray-600">{t.audit.filterTo}</label>
+          <label htmlFor="audit-filtre-au" className="text-xs font-medium text-gray-600">{t.audit.filterTo}</label>
           <input
+            id="audit-filtre-au"
             type="datetime-local"
             value={filterTo}
             onChange={e => { setFilterTo(e.target.value); setPage(1) }}
@@ -304,7 +311,7 @@ export default function AuditLogPage() {
           </div>
         )}
       </div>
-      </div>
+      </main>
     </div>
   )
 }

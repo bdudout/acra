@@ -58,6 +58,33 @@ traçabilité.
 
 ## 5. Périmètre initial — outils MCP
 
+> **Grammaire unique (lot G5, 2026-11)** — spec `docs/specs/puits-donnees-golden-reporting.md` §7. Les outils sont
+> exposés sous sept verbes : `list_<domaine>` (liste, enveloppe commune), `get_<objet>`, `import_preview`,
+> `import_submit` (lot → tampon), `propose_<objet>` (→ tampon), `export_report` (édition arrêtée d'un rapport du
+> catalogue, lecture seule, `auditLog EXPORT`), `recommend_<sujet>`. Table ancien → canonique : `lib/mcp/grammaire.ts`
+> (`CORRESPONDANCE`) ; les anciens noms ci-dessous restent des **alias dépréciés** pendant une version (même handler,
+> réponse d'origine non enveloppée). Registre des domaines (descriptions list_/get_) : `lib/mcp/domaines.ts` ;
+> enveloppe `{ data, page, taille, total, asOf, qualite, source }` : `lib/mcp/enveloppe.ts`.
+>
+> | Ancien | Canonique | Ancien | Canonique |
+> |---|---|---|---|
+> | `read_referentiels` | `list_referentiels` | `read_incidents` | `list_incidents` |
+> | `read_taxonomie` | `get_taxonomie` | `read_tic_register` | `list_registre_tic` |
+> | `read_sector_examples` | `list_exemples_secteur` | `read_resilience` | `list_resilience` |
+> | `read_risk_posture` | `get_posture_risque` | `read_strategies` | `list_strategies` |
+> | `read_analyses` | `list_analyses` | `read_strategie` | `get_strategie` |
+> | `read_projet` | `get_projet` | `read_notification_regimes` | `list_regimes_notification` |
+> | `read_plans_actions` | `list_plans_actions` | `read_incident_types` | `list_incidents_types` |
+> | `read_risk_register` | `list_risques` | `read_dora_fields` | `list_champs_dora` |
+> | `read_conformite` | `list_conformite` | `read_catalogue` | `list_catalogue` |
+> | `read_controles` | `list_controles` | `read_resilience_tests` | `list_tests_resilience` |
+> | `read_audits` | `list_audits` | `analyse_import_preview` | `import_preview` |
+> | `propose_risk` | `propose_risque` | `propose_analysis_import` | `import_submit` |
+> | `propose_measure` | `propose_mesure` | — | `export_report` (nouveau) |
+>
+> Inchangés : `propose_plan_action`, `propose_conformite`, `propose_projet360`, `propose_nouvelle_analyse`,
+> `propose_pssi`, `recommend_risks_scenarios`, `recommend_control_plan`.
+
 > Convention : outils **`read_*`** (lecture, contexte) et **`propose_*`** (écriture
 > = proposition validée). Entrées typées (JSON Schema), sorties déterministes,
 > erreurs sans fuite de données.
@@ -169,6 +196,26 @@ outils org-scopés à venir (`propose_plan_action`, `propose_conformite_treatmen
   désactivé) en plus de l'interrupteur d'instance : `403 mcp_org_disabled` sinon (`lib/mcp/auth.server.ts`).
 - ✅ **(Phase 5)** Matrice d'isolation (cliquet) `mcp-isolation-matrix.test.ts` : tout outil exposé est déclaré
   avec son test de preuve ; aucun outil n'accepte d'`organizationId`.
+- ✅ **(Lot S5a, 2026-11)** Lectures des domaines GRC (`lib/mcp/tools-domaines.server.ts`) : `read_plans_actions`
+  (store unifié `gatherActionItems` : origine, statut, priorité, retard, famille TIC), `read_risk_register` (RiskItem :
+  famille TIC, statut, palier, provenance), `read_conformite` (référentiels activés, taux par suivi, écarts libellés),
+  `read_controles` (bibliothèque, campagnes, anomalies), `read_audits` (missions, constats ouverts), `read_incidents`
+  (statut, perte nette, classe DORA et échéances de déclaration), `read_tic_register` (registre d'informations DORA,
+  usages de services TIC des fonctions critiques ou importantes, **sans points d'accès**), `read_resilience` (RTO/RPO/
+  tolérance, écarts, tests de l'année, scénarios sévères, risques TIC proposés). Gardes : module actif (`getOrgConfig`)
+  et **RBAC du rôle porté par la clé** = rôle effectif de son créateur dans l'organisation (`lib/mcp/acteur.server.ts`,
+  `getEffectiveRoleForOrg` ; clé sans membre actif → refus), visibilité 1re ligne des résultats (`accesResultats`).
+  Pagination bornée (100). Requêtes légères extraites des routes et partagées : `risk-items-liste.server`,
+  `incidents-liste.server`, `controles-liste.server`, `audit-missions.server`. Preuve d'isolation :
+  `mcp-tools-domaines.test.ts` (faux prisma vérifiant `organizationId` sur chaque requête).
+- ✅ **(Lot S5b, 2026-11)** Lecture de la stratégie (`lib/mcp/tools-strategie.server.ts`) : `read_strategies` (liste de l'org :
+  type, période, statut, version, référence interne, identifiants externes, validation, nombre d'axes ; archivées exclues
+  sauf `inclureArchivees` ; 50 au plus, `tronque`) et `read_strategie` (cadre complet : axes, objectifs avec KRI de l'org,
+  rattachements avec titre de la source, écart avec le cadre validé, 20 dernières évolutions sans auteur : le MCP n'expose
+  aucun nom d'utilisateur). Gardes : module `strategieActive` + `peutVoirStrategie` sur le rôle porté par la clé ; titres
+  des sources via `gatherActionItems` (visibilité 1re ligne : source invisible = sans titre) ; autre org = `strategie_introuvable`.
+  Preuve d'isolation : `mcp-tools-strategie.test.ts`.
+- ⬜ Propositions `propose_strategie` / `propose_axe` / `propose_rattachement` (S6).
 - ⬜ Intake assisté depuis un document (PSSI, présentation de projet) : à arbitrer (cf. spec § B.2.3).
 
 ## 10. Phasage proposé

@@ -20,6 +20,7 @@ const TEMPLATES = [
   { entry: 'src/lib/rapport-controle-interne-pdf-template.tsx', out: '.pdf-runtime/rapport-controle-interne-pdf-template.cjs' },
   { entry: 'src/lib/rapport-edition-pdf-template.tsx', out: '.pdf-runtime/rapport-edition-pdf-template.cjs' },
   { entry: 'src/lib/rapport-methode-directe-pdf-template.tsx', out: '.pdf-runtime/rapport-methode-directe-pdf-template.cjs' },
+  { entry: 'src/lib/strategie-pdf.tsx', out: '.pdf-runtime/strategie-pdf.cjs' },
 ]
 
 for (const { entry, out } of TEMPLATES) {

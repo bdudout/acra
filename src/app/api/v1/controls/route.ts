@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { authenticateApiRequest } from '@/lib/api-auth.server'
+import { repondreListeV1 } from '@/lib/api-v1-reponse.server'
 import { prochaineEcheance, etatEcheance, evaluerEfficacite, type Periodicite } from '@/lib/controle'
 import { vueControleL3 } from '@/lib/controle-l3'
 
 export const dynamic = 'force-dynamic'
 
 // GET /api/v1/controls — bibliothèque de contrôles (échéance + efficacité) — scope read.
+// `?enveloppe=1` : enveloppe commune (sinon { data, count }, inchangé).
 export async function GET(req: NextRequest) {
   const auth = await authenticateApiRequest(req, 'read')
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status })
@@ -31,5 +33,5 @@ export async function GET(req: NextRequest) {
       typeControle: c.typeControle, modeControle: c.modeControle, cle: c.cle, appreciation: l3.appreciation, fluxInterrompu: l3.fluxInterrompu,
     }
   })
-  return NextResponse.json({ data, count: data.length })
+  return repondreListeV1(req, '/controls', data, auth.organizationId)
 }

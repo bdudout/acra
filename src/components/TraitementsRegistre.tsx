@@ -22,12 +22,20 @@ const TYPE_STYLE: Record<string, string> = {
   ACCEPTATION_RISQUE: 'bg-slate-200 text-slate-700 dark:bg-slate-500/20 dark:text-slate-300',
 }
 
+// États de validation affichés (les statuts courants — en cours, actif, fait — n'ont pas de pastille).
+const STATUT_STYLE: Record<string, string> = {
+  EN_ATTENTE_VALIDATION: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
+  REJETE: 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300',
+  EXPIRE: 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300',
+}
+
 export default function TraitementsRegistre({ orgId, referentiel, entite, locale, canEdit }: {
   orgId: string; referentiel: string; entite: string; locale: string; canEdit: boolean
 }) {
   const { t } = useTranslation()
   const c = t.conformite
   const u = c.traitementUI
+  const statutLabels = c.traitementStatuts as Record<string, string>
   const [rows, setRows] = useState<Row[]>([])
   // Repliable : le registre peut être volumineux et limiter le défilement de la
   // grille du référentiel → on peut le replier (ouvert par défaut).
@@ -70,6 +78,10 @@ export default function TraitementsRegistre({ orgId, referentiel, entite, locale
                 </span>
                 <span className="font-medium text-gray-800 dark:text-gray-100 truncate">{r.intitule}</span>
                 <span className="text-[11px] text-gray-400">{u.covers.replace('{n}', String(r.refs.length))}</span>
+                {/* État de validation (C-5) : dérogation ou acceptation pas encore en vigueur, refusée ou expirée. */}
+                {statutLabels[r.statut] && (
+                  <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${STATUT_STYLE[r.statut] ?? ''}`}>{statutLabels[r.statut]}</span>
+                )}
               </div>
               <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-gray-500 dark:text-gray-400">
                 {r.responsable && <span>{u.responsable}: {r.responsable}</span>}

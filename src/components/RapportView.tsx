@@ -15,11 +15,18 @@ import { STATUT_BADGE } from '@/components/RapportsManager'
 import { resoudreCellule, titreSection, libelleKpi, libelleColonne, formaterKpi } from '@/lib/rapport-render'
 import type { RapportContenu } from '@/lib/rapport-model'
 import { appliquerGabarit, masquerContenu, type GabaritRapport } from '@/lib/rapport-masquage'
+import type { DeltaKpi, ObjetBloquantLien } from '@/lib/rapport-arretes'
+import RapportBloquants from '@/components/RapportBloquants'
 
 interface Edition {
   id: string; code: string; statut: string; periodeDebut: string; periodeFin: string; createdById: string; canWrite: boolean
   destinataires?: { nom: string; statut?: string; envoye?: boolean }[]; contenu: RapportContenu; diffuseLe?: string | null
+  // Comparaison N vs N-1 (lot G3b) : édition précédente validée ou diffusée et écarts par indicateur (« section.cle »).
+  precedente?: { id: string; statut: string; periodeDebut: string; periodeFin: string } | null; deltas?: Record<string, DeltaKpi>
 }
+
+/** Écart signé (signe moins typographique), sans décimales superflues. */
+const signe = (d: number, locale: string) => `${d > 0 ? '+' : d < 0 ? '−' : '±'}${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(Math.abs(d))}`
 
 export default function RapportView({ id }: { id: string }) {
   const { t, locale } = useTranslation()
@@ -28,6 +35,7 @@ export default function RapportView({ id }: { id: string }) {
   const [e, setE] = useState<Edition | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [bloquants, setBloquants] = useState<ObjetBloquantLien[]>([])
   const [dest, setDest] = useState('')
   const [masque, setMasque] = useState(false)
   const [gabarits, setGabarits] = useState<Record<string, GabaritRapport>>({})
@@ -39,11 +47,11 @@ export default function RapportView({ id }: { id: string }) {
   useEffect(() => { fetch('/api/rapports/config').then(x => (x.ok ? x.json() : null)).then(d => setGabarits(d?.config?.gabarits ?? {})).catch(() => {}) }, [])
 
   async function agir(action: string, extra: Record<string, unknown> = {}) {
-    setBusy(true); setError(null)
+    setBusy(true); setError(null); setBloquants([])
     const res = await fetch(`/api/rapports/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, ...extra }) }).catch(() => null)
     const d = await res?.json().catch(() => ({}))
     setBusy(false)
-    if (!res || !res.ok) { setError((r.errors as Record<string, string>)[d?.error] ?? apiErrorMessage(d?.error, t, String(res?.status ?? '—'))); return }
+    if (!res || !res.ok) { setError((r.errors as Record<string, string>)[d?.error] ?? apiErrorMessage(d?.error, t, String(res?.status ?? '—'))); setBloquants(Array.isArray(d?.bloquants) ? d.bloquants : []); return }
     load()
   }
   async function supprimer() {
@@ -78,6 +86,13 @@ export default function RapportView({ id }: { id: string }) {
           {day(e.periodeDebut)} → {day(e.periodeFin)} · <span className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${STATUT_BADGE[e.statut] ?? STATUT_BADGE.BROUILLON}`}>{(r.statuts as Record<string, string>)[e.statut] ?? e.statut}</span>
           {figee && <span className="ml-2 text-xs italic">{r.figee}</span>}
         </p>
+        {c.qualite && c.qualite.total > 0 && (
+          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1" title={r.qualiteArr.titre}>
+            {r.qualiteArr.part.replace('{p}', String(c.qualite.pourcentBrouillon)).replace('{n}', String(c.qualite.brouillon)).replace('{total}', String(c.qualite.total))}
+            {c.qualite.contestees > 0 && ` · ${r.qualiteArr.contestees.replace('{n}', String(c.qualite.contestees))}`}
+          </p>
+        )}
+        {e.precedente && <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{r.precedenteArr.replace('{debut}', day(e.precedente.periodeDebut)).replace('{fin}', day(e.precedente.periodeFin))}</p>}
         {e.diffuseLe && e.destinataires && e.destinataires.length > 0 && <p className="text-xs text-gray-500 mt-1">{e.destinataires.map(d => `${d.nom}${d.statut === 'HORS_ORGANISATION' ? ` (${r.destExterne})` : d.statut === 'A_ENVOYER' ? ` (${d.envoye ? r.destEnvoye : r.destNonEnvoye})` : ''}`).join(', ')}</p>}
       </header>
 
@@ -86,6 +101,7 @@ export default function RapportView({ id }: { id: string }) {
       {e.canWrite && (
         <div className="print:hidden space-y-2">
           {error && <p role="alert" className="text-xs text-red-700">{error}</p>}
+          <RapportBloquants bloquants={bloquants} />
           <div className="flex flex-wrap items-center gap-2">
             {e.statut === 'BROUILLON' && <>
               <button type="button" disabled={busy} onClick={() => agir('RELU')} className={btn}>{r.actions.relire}</button>
@@ -114,10 +130,14 @@ export default function RapportView({ id }: { id: string }) {
           <h2 className="text-sm font-semibold text-gray-800 dark:text-gray-100 mb-2">{titreSection(s.id, tr)}</h2>
           {s.blocs.map((b, i) => b.type === 'kpis' ? (
             <dl key={i} className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {b.items.map(k => (
-                <div key={k.cle}><dt className="text-xs text-gray-500">{libelleKpi(k.cle, tr)}</dt>
-                  <dd className={`text-xl font-bold tabular-nums ${k.alerte ? 'text-red-600 dark:text-red-400' : 'text-gray-800 dark:text-gray-100'}`}>{formaterKpi(k, c.deviseReference, locale, tr)}</dd></div>
-              ))}
+              {b.items.map(k => {
+                const d = e.deltas?.[`${s.id}.${k.cle}`]
+                return (
+                  <div key={k.cle}><dt className="text-xs text-gray-500">{libelleKpi(k.cle, tr)}</dt>
+                    <dd className={`text-xl font-bold tabular-nums ${k.alerte ? 'text-red-600 dark:text-red-400' : 'text-gray-800 dark:text-gray-100'}`}>{formaterKpi(k, c.deviseReference, locale, tr)}
+                      {d && <span className="ml-1.5 text-xs font-normal text-gray-500 dark:text-gray-400" title={r.deltaArr}>{signe(d.delta, locale)}</span>}</dd></div>
+                )
+              })}
             </dl>
           ) : b.type === 'tableau' ? (
             <div key={i} className="overflow-x-auto">

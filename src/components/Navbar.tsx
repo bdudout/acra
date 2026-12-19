@@ -12,20 +12,21 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useRef, useState, useEffect } from 'react'
-import { ROLE_LABELS, ROLE_COLORS, isAdminRole, type UserRole } from '@/lib/permissions'
+import { ROLE_COLORS, isAdminRole, type UserRole } from '@/lib/permissions'
 import { buildNav, activeNavHref, navPathFor, type NavKey, type NavGroupId, type NavModules } from '@/lib/navigation'
-import { peekNavModules, loadNavModules, setCachedNavModules } from '@/lib/nav-modules-cache'
+import { peekNavModules, loadNavModules, setCachedNavModules, clearNavModulesCache } from '@/lib/nav-modules-cache'
 import { useTranslation } from '@/lib/i18n/context'
 import { useBranding } from '@/components/BrandingProvider'
 import GlobalSearch from './GlobalSearch'
 import OrgSwitcher from './OrgSwitcher'
 import ATraiterLien from '@/components/ATraiterLien'
+import { VALIDATIONS_CHANGEES } from '@/components/DemandesValidation'
 import {
   LayoutDashboard, FolderKanban, AlertTriangle, Shield, Network, ShieldCheck,
   User, ChevronDown, Settings, KeyRound, LogOut, FileWarning, Workflow, BookMarked,
   Map, BarChart3, Siren, ClipboardCheck, ClipboardList, Search, TrendingUp, Landmark,
   LayoutGrid, Radar, ScrollText, FileText, ListChecks, Bot, CalendarRange, Menu, X, Gauge, Briefcase, type LucideIcon,
-  BadgeCheck, UserCheck, BrainCircuit,
+  BadgeCheck, BrainCircuit, Target,
 } from 'lucide-react'
 
 export default function Navbar() {
@@ -61,6 +62,22 @@ export default function Navbar() {
       .catch(() => {})
   }, [isDerogActor, session?.user]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Double validation (quatre yeux) : demandes que l'utilisateur peut trancher → pastille vers /validations.
+  // Relu au changement de page et après chaque décision prise dans la file (événement émis par DemandesValidation).
+  const [validationsPending, setValidationsPending] = useState(0)
+  useEffect(() => {
+    if (isLecteur || !session?.user) return
+    const lire = () => {
+      fetch('/api/validations')
+        .then(r => r.ok ? r.json() : null)
+        .then(d => { if (d && typeof d.enAttente === 'number') setValidationsPending(d.enAttente) })
+        .catch(() => {})
+    }
+    lire()
+    window.addEventListener(VALIDATIONS_CHANGEES, lire)
+    return () => window.removeEventListener(VALIDATIONS_CHANGEES, lire)
+  }, [isLecteur, session?.user, pathname])
+
   // Modules GRC actifs (état effectif) → alimentent le modèle de navigation.
   // Initialisé depuis le cache MÉMOIRE (peek) : null au 1er rendu (SSR + 1re
   // hydratation → mode cyber par défaut, cohérent avec le HTML SSR), mais déjà
@@ -71,11 +88,13 @@ export default function Navbar() {
   )
   // Rechargement complet : réhydrater depuis localStorage AVANT le fetch, pour
   // afficher la bonne mise en page au plus tôt (sans attendre le réseau).
+  // Recette 2026-12-16 E-K2 : cache lié au compte connecté (jamais celui d'un autre compte du même navigateur).
+  const navUserId = (session?.user as { id?: string } | undefined)?.id ?? null
   useEffect(() => {
-    if (peekNavModules()) return
-    const cached = loadNavModules()
+    if (!navUserId) return
+    const cached = loadNavModules(navUserId)
     if (cached) setModules(cached)
-  }, [])
+  }, [navUserId])
   useEffect(() => {
     if (!session?.user) return
     fetch('/api/modules').then(r => r.ok ? r.json() : null)
@@ -95,9 +114,12 @@ export default function Navbar() {
           campagnesRcsa: Boolean(d.campagnesRcsaActive),
           appetence: Boolean(d.appetenceActive),
           rapportsGrc: Boolean(d.rapportsGrcActive),
+          rapportsAccessibles: Boolean(d.rapportsAccessibles),
+          strategie: Boolean(d.strategieActive),
+          soaLectureSeule: Boolean(d.soaLectureSeuleActive),
         }
         setModules(next)
-        setCachedNavModules(next)
+        setCachedNavModules(next, navUserId)
       } })
       .catch(() => {})
   }, [session?.user]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -194,10 +216,10 @@ export default function Navbar() {
     profilsOperationnels: { href: '/maturite', Icon: ShieldCheck, label: t.nav.profilsOperationnels },
     projets:       { href: '/projets',       Icon: Briefcase,       label: t.nav.projets },
     appetence:     { href: '/appetence',     Icon: Gauge,           label: t.nav.appetence },
+    strategie:     { href: '/strategie',     Icon: Target,          label: t.nav.strategie },
     rapports:      { href: '/rapports',      Icon: FileText,        label: t.nav.rapports },
     testsResilience: { href: '/reglementaire/tests-resilience', Icon: ClipboardCheck, label: t.nav.testsResilience },
     homologations: { href: '/homologations', Icon: BadgeCheck, label: t.nav.homologations },
-    recertification: { href: '/recertification', Icon: UserCheck, label: t.nav.recertification },
     registreIa:    { href: '/registre-ia',   Icon: BrainCircuit,    label: t.nav.registreIa },
   }
 
@@ -220,7 +242,7 @@ export default function Navbar() {
 
   const badge = (n: number, label: string) => (
     <span
-      className="ml-1 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-amber-500 text-white text-[10px] font-bold"
+      className="ml-1 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-amber-700 text-white text-[10px] font-bold"
       aria-label={label}
     >{n}</span>
   )
@@ -233,14 +255,14 @@ export default function Navbar() {
       className={`${navClass(active)} flex min-w-0 items-center gap-2 px-3 py-2.5`}>
       <item.Icon size={17} className="shrink-0" aria-hidden="true" />
       <span className="truncate">{item.label}</span>
-      {pending > 0 && badge(pending, `${pending} en attente`)}
+      {pending > 0 && badge(pending, t.nav.enAttenteN.replace('{n}', String(pending)))}
     </Link>
   }
 
   return (
     <nav
       className="bg-white border-b border-gray-200 sticky top-0 z-40"
-      aria-label="Navigation principale"
+      aria-label={t.a11y.mainNav}
     >
       {/* Rangée du haut : logo + recherche, sélecteur d'organisation et menu utilisateur */}
       <div className="max-w-6xl mx-auto px-4 flex items-center h-14 gap-4">
@@ -254,7 +276,7 @@ export default function Navbar() {
           <Image src="/logo-head.png" alt="" width={365} height={384} priority className="h-10 w-auto" />
           <span className="hidden sm:inline leading-none">
             <span className="block font-bold text-ebios-700 dark:text-ebios-300">{branding.nom}</span>
-            <span className="block text-[10px] font-normal text-gray-400 tracking-wide lowercase">{branding.baseline}</span>
+            <span className="block text-[10px] font-normal text-gray-500 tracking-wide lowercase">{branding.baseline}</span>
           </span>
         </Link>
 
@@ -280,6 +302,11 @@ export default function Navbar() {
           >
             {mobileNavOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
           </button>
+          {validationsPending > 0 && (
+            <Link href="/validations" className="hidden sm:inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-900 hover:bg-amber-200 dark:bg-amber-900/40 dark:text-amber-100">
+              <ShieldCheck size={14} aria-hidden="true" />{t.doubleValidation.badge.replace('{n}', String(validationsPending))}
+            </Link>
+          )}
           {/* Menu utilisateur (le badge de rôle est dans l'en-tête du menu) */}
           <div className="relative" ref={menuRef}>
             <button
@@ -287,13 +314,13 @@ export default function Navbar() {
               onClick={() => setMenuOpen(v => !v)}
               aria-expanded={menuOpen}
               aria-haspopup="menu"
-              aria-label={`Menu utilisateur — ${session?.user?.name || session?.user?.email || 'Compte'}`}
+              aria-label={t.a11y.userMenuFor.replace('{name}', session?.user?.name || session?.user?.email || t.a11y.account)}
               className="flex items-center gap-1.5 px-2.5 py-1.5 text-sm text-gray-700 hover:text-gray-900 hover:bg-gray-100
                          rounded-lg transition-colors"
             >
               <User size={16} aria-hidden="true" />
               <span className="hidden sm:inline font-medium text-sm">
-                {session?.user?.name?.split(' ')[0] || session?.user?.email?.split('@')[0] || 'Compte'}
+                {session?.user?.name?.split(' ')[0] || session?.user?.email?.split('@')[0] || t.a11y.account}
               </span>
               <ChevronDown size={14} className="text-gray-400" aria-hidden="true" />
             </button>
@@ -301,16 +328,16 @@ export default function Navbar() {
             {menuOpen && (
               <div
                 role="menu"
-                aria-label="Menu utilisateur"
+                aria-label={t.a11y.userMenu}
                 className="absolute right-0 top-full mt-1 bg-white border border-gray-200
                            rounded-xl shadow-lg p-1 z-50 w-52 min-w-max"
               >
                 {/* Nom + email compact en haut */}
                 <div className="px-3 py-2 border-b border-gray-100">
-                  <div className="text-sm font-medium text-gray-800">{session?.user?.name || 'Compte'}</div>
+                  <div className="text-sm font-medium text-gray-800">{session?.user?.name || t.a11y.account}</div>
                   <div className="text-xs text-gray-500 truncate">{session?.user?.email}</div>
                   <span className={`inline-block mt-1.5 text-xs px-2 py-0.5 rounded-full font-medium ${ROLE_COLORS[userRole]}`}>
-                    {t.roles[userRole] ?? ROLE_LABELS[userRole]}
+                    {t.roles[userRole] ?? userRole}
                   </span>
                 </div>
 
@@ -338,6 +365,22 @@ export default function Navbar() {
                   >
                     <Settings size={16} aria-hidden="true" />
                     {t.nav.configuration}
+                  </Link>
+                )}
+
+                {!isLecteur && (
+                  <Link
+                    href="/validations"
+                    role="menuitem"
+                    className={`flex items-center gap-2 px-3 py-2 text-sm rounded-lg ${
+                      pathname === '/validations'
+                        ? 'bg-ebios-50 text-ebios-700 font-medium'
+                        : 'text-gray-700 hover:bg-gray-50'
+                    }`}
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    <ShieldCheck size={16} aria-hidden="true" />
+                    {t.doubleValidation.menu}{validationsPending > 0 && ` (${validationsPending})`}
                   </Link>
                 )}
 
@@ -401,7 +444,7 @@ export default function Navbar() {
 
                 <button
                   role="menuitem"
-                  onClick={() => { setMenuOpen(false); signOut({ callbackUrl: '/' }) }}
+                  onClick={() => { setMenuOpen(false); clearNavModulesCache(); signOut({ callbackUrl: '/' }) }}
                   className="w-full text-left flex items-center gap-2 px-3 py-2 text-sm
                              text-gray-700 hover:bg-gray-50 rounded-lg"
                 >
@@ -466,7 +509,7 @@ export default function Navbar() {
                 >
                   <meta.Icon size={16} aria-hidden="true" />
                   <span>{meta.label}</span>
-                  {pending > 0 && badge(pending, `${pending} en attente`)}
+                  {pending > 0 && badge(pending, t.nav.enAttenteN.replace('{n}', String(pending)))}
                   <ChevronDown size={14} className="text-gray-400" aria-hidden="true" />
                 </button>
 
@@ -494,7 +537,7 @@ export default function Navbar() {
                         >
                           <item.Icon size={16} aria-hidden="true" />
                           <span className="flex-1">{item.label}</span>
-                          {key === 'derogations' && derogPending > 0 && badge(derogPending, `${derogPending} en attente`)}
+                          {key === 'derogations' && derogPending > 0 && badge(derogPending, t.nav.enAttenteN.replace('{n}', String(derogPending)))}
                         </Link>
                       )
                     })}

@@ -8,15 +8,19 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { FileBarChart, Plus } from 'lucide-react'
+import { ChevronDown, ChevronRight, FileBarChart, Plus } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n/context'
 import { apiErrorMessage } from '@/lib/api-error'
 import ModuleGuide from '@/components/ModuleGuide'
 import RapportsGabaritsEditor from '@/components/RapportsGabaritsEditor'
 import { PERIODE_PRESETS, periodePreset } from '@/lib/rapport-model'
+import { AXES, FREQUENCES, presetPourFrequence, PAGE_EXPORT, type AxeRapport, type FrequenceRapport, type LigneCatalogue } from '@/lib/rapport-catalogue'
+import type { ObjetBloquantLien } from '@/lib/rapport-arretes'
+import RapportBloquants from '@/components/RapportBloquants'
 
 interface EditionRow { id: string; code: string; statut: string; periodeDebut: string; periodeFin: string; createdAt: string }
 const inp = 'px-2 py-1.5 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
+type CatalogueData = Record<AxeRapport, LigneCatalogue[]>
 const LANGS = ['fr', 'en', 'de', 'es', 'it']
 
 export const STATUT_BADGE: Record<string, string> = {
@@ -44,26 +48,52 @@ export default function RapportsManager() {
   const [langue, setLangue] = useState<string>(locale)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [bloquants, setBloquants] = useState<ObjetBloquantLien[]>([])
+  const [lignes, setLignes] = useState<CatalogueData | null>(null)
+  const [isAdmin, setIsAdmin] = useState(false)
+  const [catOuvert, setCatOuvert] = useState(true)
+  const [freqErreur, setFreqErreur] = useState<string | null>(null)
   const catalogue = { ...r.catalogue, ...r.catalogueCtl, ...r.catalogueAud } as Record<string, { titre: string; desc: string }>
   const presets = r.presets as Record<string, string>
 
   useEffect(() => {
     fetch('/api/rapports').then(x => (x.ok ? x.json() : null)).then(d => {
-      if (d) { setEditions(d.editions ?? []); setDisponibles(d.disponibles ?? []); setCanWrite(!!d.canWrite); setLivrableDora(!!d.livrableDora); setCode(c => c || d.disponibles?.[0]?.code || '') }
+      if (d) { setEditions(d.editions ?? []); setDisponibles(d.disponibles ?? []); setCanWrite(!!d.canWrite); setLivrableDora(!!d.livrableDora); setLignes(d.catalogue ?? null); setIsAdmin(!!d.isAdmin); setCode(c => c || d.disponibles?.[0]?.code || '') }
       setLoading(false)
     }).catch(() => setLoading(false))
   }, [])
 
-  async function generer() {
-    const periode = preset === 'PERSO' ? { debut, fin } : periodePreset(preset as (typeof PERIODE_PRESETS)[number], new Date())
-    setBusy(true); setError(null)
-    const res = await fetch('/api/rapports', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, periode, langue }) }).catch(() => null)
+  async function generer(cible?: { code: string; preset: string }) {
+    const codeEff = cible?.code ?? code
+    const presetEff = cible?.preset ?? preset
+    const periode = presetEff === 'PERSO' ? { debut, fin } : periodePreset(presetEff as (typeof PERIODE_PRESETS)[number], new Date())
+    setBusy(true); setError(null); setBloquants([])
+    const res = await fetch('/api/rapports', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: codeEff, periode, langue }) }).catch(() => null)
     const d = await res?.json().catch(() => ({}))
     setBusy(false)
-    if (!res || !res.ok || !d?.id) { setError((r.errors as Record<string, string>)[d?.error] ?? apiErrorMessage(d?.error, t, String(res?.status ?? '—'))); return }
+    if (!res || !res.ok || !d?.id) { setError((r.errors as Record<string, string>)[d?.error] ?? apiErrorMessage(d?.error, t, String(res?.status ?? '—'))); setBloquants(Array.isArray(d?.bloquants) ? d.bloquants : []); return }
     router.push(`/rapports/${d.id}`)
   }
 
+  // Arrêt immédiat : préremplit rapport + période cohérente avec la fréquence, puis même chemin que la génération.
+  function arreter(l: LigneCatalogue) {
+    const p = presetPourFrequence(l.frequence)
+    setCode(l.editionCode as string); setPreset(p)
+    void generer({ code: l.editionCode as string, preset: p })
+  }
+
+  // PUT complet : le corps remplace gabarits et planifications, on repart donc de la configuration enregistrée.
+  async function changerFrequence(entree: string, frequence: FrequenceRapport) {
+    setFreqErreur(null)
+    const cfg = await fetch('/api/rapports/config').then(x => (x.ok ? x.json() : null)).catch(() => null)
+    if (!cfg?.config) { setFreqErreur(apiErrorMessage(undefined, t, '—')); return }
+    const res = await fetch('/api/rapports/config', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...cfg.config, frequences: { ...(cfg.config.frequences ?? {}), [entree]: frequence } }) }).catch(() => null)
+    if (!res?.ok) { setFreqErreur(apiErrorMessage(undefined, t, '—')); return }
+    setLignes(prev => prev && Object.fromEntries(AXES.map(a => [a, prev[a].map(x => x.code === entree ? { ...x, frequence } : x)])) as CatalogueData)
+  }
+
+  const cv = r.catalogueVue
+  const rc = t.rapportCatalogue
   const day = (iso: string) => new Date(iso).toLocaleDateString(locale, { timeZone: 'UTC' })
   return (
     <div className="space-y-5">
@@ -99,10 +129,68 @@ export default function RapportsManager() {
           </div>
           {catalogue[code] && <p className="text-xs text-gray-500">{catalogue[code].desc}</p>}
           <div className="flex items-center gap-2">
-            <button type="button" disabled={busy || !code} onClick={generer} className="btn-primary text-sm disabled:opacity-50">{r.generate}</button>
+            <button type="button" disabled={busy || !code} onClick={() => generer()} className="btn-primary text-sm disabled:opacity-50">{r.generate}</button>
             <button type="button" onClick={() => setOpen(false)} className="text-sm text-gray-500 hover:underline">{r.cancel}</button>
             {error && <span role="alert" className="text-xs text-red-700">{error}</span>}
           </div>
+          <RapportBloquants bloquants={bloquants} />
+        </section>
+      )}
+      {lignes && (
+        <section className="card p-4 space-y-3" aria-label={cv.titre}>
+          <button type="button" aria-expanded={catOuvert} onClick={() => setCatOuvert(o => !o)} aria-label={catOuvert ? cv.replier : cv.deplier} className="flex items-center gap-1.5 text-left">
+            {catOuvert ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
+            <h2 className="font-semibold text-gray-800 dark:text-gray-100">{cv.titre}</h2>
+          </button>
+          {catOuvert && (<>
+            <p className="text-xs text-gray-500 dark:text-gray-400">{cv.desc}</p>
+            {AXES.every(a => lignes[a].length === 0) && <p className="text-xs italic text-gray-400">{cv.vide}</p>}
+            {AXES.filter(a => lignes[a].length > 0).map(axe => (
+              <div key={axe} className="overflow-x-auto">
+                <h3 className="text-xs font-semibold uppercase text-gray-500 mb-1">{(rc.axes as Record<string, string>)[axe]}</h3>
+                <table className="w-full text-xs">
+                  <thead><tr className="text-left text-gray-500 border-b border-gray-200 dark:border-gray-700">
+                    <th className="px-2 py-1">{cv.rapport}</th><th className="px-2 py-1">{cv.dest}</th><th className="px-2 py-1">{cv.freq}</th><th className="px-2 py-1">{cv.der}</th><th className="px-2 py-1">{cv.pro}</th><th className="px-2 py-1">{cv.action}</th>
+                  </tr></thead>
+                  <tbody>
+                    {lignes[axe].map(l => {
+                      const libelle = (rc.libelles as Record<string, string>)[l.code] ?? l.code
+                      const freqs = rc.frequences as Record<string, string>
+                      return (
+                        <tr key={l.code} className="border-b border-gray-100 dark:border-gray-800 align-top">
+                          <td className="px-2 py-1 font-medium text-gray-800 dark:text-gray-100">{libelle}</td>
+                          <td className="px-2 py-1">{l.destinataires.map(d => (rc.destinataires as Record<string, string>)[d] ?? d).join(', ')}</td>
+                          <td className="px-2 py-1">
+                            {isAdmin ? (
+                              <select aria-label={`${cv.freqLabel} ${libelle}`} value={l.frequence} onChange={e => void changerFrequence(l.code, e.target.value as FrequenceRapport)} className={inp}>
+                                {FREQUENCES.map(f => <option key={f} value={f}>{freqs[f]}</option>)}
+                              </select>
+                            ) : freqs[l.frequence]}
+                          </td>
+                          <td className="px-2 py-1">
+                            {l.derniereEdition ? (
+                              <Link href={`/rapports/${l.derniereEdition.id}`} className="text-ebios-700 hover:underline">
+                                {new Date(l.derniereEdition.createdAt).toLocaleDateString(locale, { timeZone: 'UTC' })} · {(r.statuts as Record<string, string>)[l.derniereEdition.statut] ?? l.derniereEdition.statut}
+                              </Link>
+                            ) : l.editionCode ? cv.aucune : cv.aucuneEcheance}
+                          </td>
+                          <td className="px-2 py-1 tabular-nums">{l.prochaineEcheance ? new Date(l.prochaineEcheance).toLocaleDateString(locale, { timeZone: 'UTC' }) : cv.aucuneEcheance}</td>
+                          <td className="px-2 py-1">
+                            {l.arretable
+                              ? (canWrite && <button type="button" disabled={busy} onClick={() => arreter(l)} aria-label={`${cv.arreter} — ${libelle}`} className="btn-secondary text-xs disabled:opacity-50">{cv.arreter}</button>)
+                              : (PAGE_EXPORT[l.code] && <Link href={PAGE_EXPORT[l.code]} className="text-ebios-700 hover:underline">{cv.exporter}</Link>)}
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            ))}
+            {freqErreur && <p role="alert" className="text-xs text-red-700">{freqErreur}</p>}
+            {!open && error && <p role="alert" className="text-xs text-red-700">{error}</p>}
+            {!open && <RapportBloquants bloquants={bloquants} />}
+          </>)}
         </section>
       )}
       {livrableDora && (

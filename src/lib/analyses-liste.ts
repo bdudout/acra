@@ -3,10 +3,14 @@
 // statut (paramètre d'URL `filter`, deep-link historique), tag, recherche, tri par défaut par risque.
 import { filtrerParTag } from '@/lib/analyse-tags'
 import { correspond, trier } from '@/lib/pagination'
+import { correspondFiltreStatut, statutAffiche } from '@/lib/analyse-statut-affichage'
 
 export type FiltreStatutAnalyse = 'ALL' | 'EN_COURS' | 'TERMINE' | 'SOUMIS' | 'APPROUVE'
 
-/** Paramètre d'URL `filter` (en_cours, termine, soumis, approuve) → statut filtré. */
+/**
+ * Paramètre d'URL `filter` (en_cours, termine, soumis, approuve) → statut filtré. Fusion visuelle (2026-12-18) :
+ * `approuve` = « Approuvées » (APPROUVE + TERMINE approuvée), `termine` = TERMINE jamais approuvées.
+ */
 export function statutDepuisParam(p: string | null | undefined): FiltreStatutAnalyse {
   switch (p) {
     case 'en_cours': return 'EN_COURS'
@@ -22,6 +26,8 @@ export interface AnalyseTriable {
   nom: string
   organisation: string | null
   statut: string
+  /** Date d'approbation : distingue une TERMINE issue d'une approbation (affichée « Approuvée »). */
+  approuveLe?: Date | string | null
   tags?: string[] | null
   atelierCourant: number
   updatedAt: Date | string
@@ -45,8 +51,13 @@ export function comparerParRisque(a: AnalyseTriable, b: AnalyseTriable): number 
 export function filtrerAnalyses<T extends AnalyseTriable>(items: T[], f: { q?: string; statut?: FiltreStatutAnalyse; tag?: string }): T[] {
   const statut = f.statut ?? 'ALL'
   return filtrerParTag(items, f.tag ?? '')
-    .filter(a => statut === 'ALL' || a.statut === statut)
+    .filter(a => correspondFiltreStatut(a.statut, !!a.approuveLe, statut))
     .filter(a => correspond(f.q ?? '', a.nom, a.organisation))
+}
+
+/** Analyses TERMINE jamais approuvées (ancienne fin d'atelier) : le filtre dédié n'est proposé que s'il y en a. */
+export function compterTermineesSansApprobation(items: AnalyseTriable[]): number {
+  return items.filter(a => statutAffiche(a.statut, !!a.approuveLe) === 'TERMINE').length
 }
 
 /** Tri demandé ; `defaut` = tri par risque de l'écran (l'ordre n'inverse que les tris par colonne). */

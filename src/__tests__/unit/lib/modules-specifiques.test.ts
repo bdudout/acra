@@ -38,6 +38,8 @@ describe('campagnes RCSA, appétence (RAS / RAD), rapports GRC — activation s�
   it('rapports GRC : aucun rapport proposé si l’interrupteur est coupé, même avec les modules sources actifs', () => {
     const sources = { registreRisquesActive: true, incidentsActive: true, controlePermanentActive: true, auditInterneActive: true }
     expect(rapportsDisponibles({ ...sources, rapportsGrcActive: false })).toEqual([])
+    // D14d : seul l'arrêté réglementaire reste proposé avec son module (DORA) actif.
+    expect(rapportsDisponibles({ ...sources, reglementaireActive: true, rapportsGrcActive: false }).map(r => r.code)).toEqual(['R-TIC'])
     expect(rapportsDisponibles({ ...sources, rapportsGrcActive: true }).length).toBeGreaterThan(0)
   })
 

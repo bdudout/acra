@@ -1,8 +1,9 @@
 'use client'
 
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { Trash2 } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n/context'
+import { useModalA11y } from '@/lib/use-modal-a11y'
 
 type ConfirmVariant = 'danger' | 'warning' | 'primary' | 'success'
 
@@ -30,16 +31,17 @@ interface Props {
 
 const VARIANT_BTN: Record<ConfirmVariant, string> = {
   danger:  'bg-red-600 hover:bg-red-700 focus-visible:ring-red-600',
-  warning: 'bg-amber-500 hover:bg-amber-600 focus-visible:ring-amber-500',
+  // amber-700 / green-700 : blanc ≥ 4,5:1 (amber-500 = 2,13:1, green-600 = 3,21:1 ; recette v2-rejeu-4 K3)
+  warning: 'bg-amber-700 hover:bg-amber-800 focus-visible:ring-amber-700',
   primary: 'bg-ebios-600 hover:bg-ebios-700 focus-visible:ring-ebios-600',
-  success: 'bg-green-600 hover:bg-green-700 focus-visible:ring-green-600',
+  success: 'bg-green-700 hover:bg-green-800 focus-visible:ring-green-700',
 }
 
 /**
  * Boîte de dialogue de confirmation accessible (RGAA 7.1 / WCAG 4.1.2).
  * - role="dialog" + aria-modal="true" + aria-labelledby
  * - Focus trap : Tab/Shift+Tab circulent uniquement dans la dialog
- * - Fermeture par Escape
+ * - Fermeture par Escape, focus rendu au déclencheur (hook partagé useModalA11y)
  * - Focus initial sur l'action sûre (Annuler), ou sur le champ de saisie si
  *   `requireText` est fourni.
  */
@@ -54,41 +56,9 @@ export default function ConfirmDialog({ message, onConfirm, onCancel, title, con
   const [typed, setTyped] = useState('')
   const confirmDisabled = requireText ? typed !== requireText : false
 
-  // Focus initial : le champ de saisie s'il existe, sinon le bouton « Annuler ».
-  useEffect(() => {
-    (requireText ? inputRef.current : cancelRef.current)?.focus()
-  }, [requireText])
-
-  // Fermeture par Escape
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') onCancel()
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [onCancel])
-
-  // Focus trap — Tab / Shift+Tab reste dans la dialog (ignore les éléments désactivés).
-  function handleKeyDown(e: React.KeyboardEvent) {
-    if (e.key !== 'Tab') return
-    const focusable = [inputRef.current, cancelRef.current, confirmRef.current]
-      .filter((el): el is NonNullable<typeof el> => !!el && !el.disabled)
-    if (focusable.length === 0) return
-    const first = focusable[0]
-    const last  = focusable[focusable.length - 1]
-
-    if (e.shiftKey) {
-      if (document.activeElement === first) {
-        e.preventDefault()
-        last.focus()
-      }
-    } else {
-      if (document.activeElement === last) {
-        e.preventDefault()
-        first.focus()
-      }
-    }
-  }
+  // Focus initial (champ de saisie s'il existe, sinon « Annuler »), focus piégé, Échap, focus rendu au
+  // déclencheur : comportement commun à toutes les boîtes (lib/use-modal-a11y).
+  const { dialogProps } = useModalA11y({ onClose: onCancel, initialFocus: requireText ? inputRef : cancelRef })
 
   return (
     <div
@@ -96,12 +66,10 @@ export default function ConfirmDialog({ message, onConfirm, onCancel, title, con
       onClick={onCancel}
     >
       <div
-        role="dialog"
-        aria-modal="true"
+        {...dialogProps}
         aria-labelledby={titleId}
         className="bg-white rounded-2xl shadow-xl max-w-sm w-full mx-4 p-6"
         onClick={e => e.stopPropagation()}
-        onKeyDown={handleKeyDown}
       >
         <div className="flex items-start gap-3 mb-5">
           <span className="shrink-0 text-gray-500" aria-hidden="true">{icon ?? <Trash2 size={24} aria-hidden="true" />}</span>

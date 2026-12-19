@@ -10,7 +10,7 @@ vi.mock('@/lib/configuration-server', () => ({ getEffectiveScaleConfig: vi.fn(as
 
 import { readAnalysesTool, readProjetTool } from '@/lib/mcp/tools-projet.server'
 
-const ctx = { organizationId: 'orgA', keyId: 'k' }
+const ctx = { organizationId: 'orgA', keyId: 'k', acteur: { userId: 'u1', role: 'ADMIN' as const } }
 const json = (r: { content: { text: string }[] }) => JSON.parse(r.content[0].text)
 beforeEach(() => { vi.clearAllMocks() })
 
@@ -53,5 +53,21 @@ describe('read_projet', () => {
   it('analyse qui n’est pas un projet 360 : erreur explicite', async () => {
     db.analyse.findFirst.mockResolvedValue({ ...projet, methode: 'EBIOS_RM' })
     expect((await readProjetTool.handler({ analyseId: 'p1' }, ctx)).isError).toBe(true)
+  })
+})
+
+describe('RBAC des analyses porté par la clé (MCP-1)', () => {
+  const analyste = { ...ctx, acteur: { userId: 'u9', role: 'ANALYSTE' as const } }
+  it('read_analyses : un ANALYSTE ne voit que ses analyses et celles partagées avec lui (analyseWhereClause)', async () => {
+    db.analyse.findMany.mockResolvedValue([])
+    await readAnalysesTool.handler({}, analyste)
+    const where = db.analyse.findMany.mock.calls[0][0].where
+    expect(where.organizationId).toBe('orgA')
+    expect(where.AND[0]).toMatchObject({ deletedAt: null, organizationId: { in: ['orgA'] }, OR: expect.arrayContaining([{ userId: 'u9' }, { accesUtilisateurs: { some: { userId: 'u9' } } }]) })
+  })
+  it('read_projet : même filtre (un brouillon d’autrui est introuvable)', async () => {
+    db.analyse.findFirst.mockResolvedValue(null)
+    expect((await readProjetTool.handler({ analyseId: 'p1' }, analyste)).isError).toBe(true)
+    expect(db.analyse.findFirst.mock.calls[0][0].where.AND[0].OR).toEqual(expect.arrayContaining([{ userId: 'u9' }]))
   })
 })

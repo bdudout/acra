@@ -17,7 +17,7 @@ import { synthetiserAppetit, cleanAppetitConfig, type RiskAppetitLite } from './
 import { evaluerKri, synthetiserKri, type KriSens } from './kri'
 import { classifierIncident, estEvalueDora, synthetiserDora, type DoraCriteres, type DoraClasse } from './dora'
 import { synthetiserSuiviRegulateur, type ConstatRegulateur } from './suivi-regulateur'
-import { type ComiteConsolide, type ComiteModules } from './comite-pack'
+import { syntheseConformiteComite, type ComiteConsolide, type ComiteModules } from './comite-pack'
 
 interface OrgConfigLike {
   incidentsActive: boolean
@@ -25,6 +25,8 @@ interface OrgConfigLike {
   auditInterneActive: boolean
   kriActive: boolean
   reglementaireActive: boolean
+  /** Module Conformité : section « conformité » du dossier de comité (D14c). Absent = inactif. */
+  conformiteActive?: boolean
   appetitRisque: unknown
 }
 
@@ -39,9 +41,10 @@ export async function gatherGrcConsolide(
   const withAudit = cfg.auditInterneActive
   const withKri = cfg.kriActive
   const withReglementaire = cfg.reglementaireActive
+  const withConformite = !!cfg.conformiteActive
   const orgFilter = { organizationId: orgId }
 
-  const [riskRows, actionRows, incidentRows, controleRows, executionRows, missionRows, constatRows, kriRows] = await Promise.all([
+  const [riskRows, actionRows, incidentRows, controleRows, executionRows, missionRows, constatRows, kriRows, conformiteRows] = await Promise.all([
     prisma.riskItem.findMany({ where: orgFilter, select: { organizationId: true, taxonomieCode: true, graviteInherente: true, vraisemblanceInherente: true, graviteResiduelle: true, vraisemblanceResiduelle: true } }),
     prisma.planAction.findMany({ where: { ...orgFilter, liens: { some: { type: 'RISQUE' } } }, select: { organizationId: true, statut: true, echeance: true } }),
     withIncidents ? prisma.incident.findMany({ where: orgFilter, select: { organizationId: true, statut: true, montantBrut: true, recuperations: true, doraCriteres: true } }) : Promise.resolve([]),
@@ -50,6 +53,8 @@ export async function gatherGrcConsolide(
     withAudit ? prisma.auditMission.findMany({ where: orgFilter, select: { organizationId: true } }) : Promise.resolve([]),
     (withAudit || withReglementaire) ? prisma.auditConstat.findMany({ where: orgFilter, select: { organizationId: true, criticite: true, statut: true, echeance: true, source: true, intitule: true, recommandation: true, responsableAction: true } }) : Promise.resolve([]),
     withKri ? prisma.kri.findMany({ where: { ...orgFilter, actif: true }, select: { sens: true, seuilAlerte: true, seuilCritique: true, mesures: { orderBy: { dateMesure: 'desc' }, take: 1, select: { valeur: true } } } }) : Promise.resolve([]),
+    // Suivis de conformité de l'organisation elle-même (les suivis par entité restent dans leur propre vue).
+    withConformite ? prisma.conformite.findMany({ where: { ...orgFilter, entite: '' }, select: { entries: true }, take: 500 }) : Promise.resolve([]),
   ])
 
   const risks: RiskLite[] = riskRows.map(r => ({
@@ -120,9 +125,11 @@ export async function gatherGrcConsolide(
     consolide.kri = { enAlerte: k.enAlerte, critique: k.critique, total: k.total, evalues: k.total - k.inconnu }
   }
 
+  if (withConformite) consolide.conformite = syntheseConformiteComite(conformiteRows.map(r => r.entries))
+
   const modules: ComiteModules = {
     risques: true, appetit: appetitDefini, incidents: withIncidents, controles: withControles,
-    audit: withAudit, regulateur: withReglementaire, kri: withKri, dora: withReglementaire,
+    audit: withAudit, regulateur: withReglementaire, kri: withKri, dora: withReglementaire, conformite: withConformite,
   }
   return { consolide, modules }
 }

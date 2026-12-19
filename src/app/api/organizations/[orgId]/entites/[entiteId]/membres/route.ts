@@ -9,6 +9,7 @@
  * sous-arbre de [orgId] (anti-escalade hors périmètre). Rôles limités aux rôles
  * d'organisation (jamais SUPER_ADMIN). scope NODE = ce nœud, SUBTREE = + descendants.
  */
+import { revoquerClesHorsPerimetre } from '@/lib/api-key-revocation.server'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
@@ -18,6 +19,8 @@ import { isInSubtree } from '@/lib/org-context'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { rateLimit } from '@/lib/rate-limit'
 import { getMembershipMode, inviteToOrganization, notifyMemberAdded } from '@/lib/org-invitation.server'
+import { gardeInvitationDemo } from '@/lib/demo-garde-fous.server'
+import { VIA_RATTACHEMENT_DIRECT } from '@/lib/demo-garde-fous'
 
 export const dynamic = 'force-dynamic'
 /** ADMIN effectif de orgId (withAccess) ; l'entité doit appartenir au sous-arbre de orgId (anti-escalade). */
@@ -65,6 +68,9 @@ export const POST = withAccess({ ...ADMIN_ORG, rateLimit: { bucket: 'entite-memb
       rateLimit(`org-invite-dest:${email}`, 3, 60 * 60 * 1000),
     ])
     if (!byActor.allowed || !byDest.allowed) return NextResponse.json({ error: 'Trop d\'invitations, réessayez plus tard.' }, { status: 429 })
+    // Site de démonstration : quelques invitations par organisation de démo (chacune envoie un e-mail).
+    const refusDemo = await gardeInvitationDemo(orgId)
+    if (refusDemo) return refusDemo
     await inviteToOrganization({ organizationId: entiteId, email: data.email, role: data.role, scope: data.scope, invitedById: acteur.id, locale: req.cookies.get('acra-locale')?.value })
     await auditLog('ORG_MEMBER_INVITED', {
       userId: acteur.id, targetId: entiteId, targetType: 'organization', organizationId: entiteId,
@@ -77,6 +83,12 @@ export const POST = withAccess({ ...ADMIN_ORG, rateLimit: { bucket: 'entite-memb
   if (!user) return NextResponse.json({ error: 'Aucun compte avec cet e-mail' }, { status: 404 })
 
   const existing = await prisma.orgMembership.findUnique({ where: { userId_organizationId: { userId: user.id, organizationId: entiteId } }, select: { id: true } })
+  // Site de démonstration (arbitrage 1.0.6) : un NOUVEAU rattachement direct (e-mail d'information) compte dans le
+  // même plafond que les invitations ; la mise à jour d'un membre déjà rattaché n'envoie rien et n'est pas comptée.
+  if (!existing) {
+    const refusDemo = await gardeInvitationDemo(orgId)
+    if (refusDemo) return refusDemo
+  }
   const membership = await prisma.orgMembership.upsert({
     where: { userId_organizationId: { userId: user.id, organizationId: entiteId } },
     create: { userId: user.id, organizationId: entiteId, role: data.role, scope: data.scope },
@@ -84,8 +96,8 @@ export const POST = withAccess({ ...ADMIN_ORG, rateLimit: { bucket: 'entite-memb
     select: { id: true, role: true, scope: true, user: { select: { id: true, name: true, email: true } } },
   })
   await auditLog('ORG_MEMBER_ADDED', {
-    userId: acteur.id, targetId: entiteId, targetType: 'organization',
-    ip: getClientIp(req), details: { memberEmail: data.email, role: data.role, scope: data.scope, viaOrgAdmin: orgId },
+    userId: acteur.id, targetId: entiteId, targetType: 'organization', organizationId: entiteId,
+    ip: getClientIp(req), details: { memberEmail: data.email, role: data.role, scope: data.scope, viaOrgAdmin: orgId, ...(existing ? {} : { via: VIA_RATTACHEMENT_DIRECT }) },
   })
   if (!existing && notify) await notifyMemberAdded(user.id, entiteId)
   return NextResponse.json({ membership }, { status: 201 })
@@ -97,9 +109,11 @@ export const DELETE = withAccess({ ...ADMIN_ORG, rateLimit: { bucket: 'entite-me
   const membershipId = new URL(req.url).searchParams.get('membershipId')
   if (!membershipId) return NextResponse.json({ error: 'membershipId requis' }, { status: 400 })
 
-  const m = await prisma.orgMembership.findFirst({ where: { id: membershipId, organizationId: entiteId }, select: { id: true } })
+  const m = await prisma.orgMembership.findFirst({ where: { id: membershipId, organizationId: entiteId }, select: { id: true, userId: true } })
   if (!m) return NextResponse.json({ error: 'Appartenance introuvable' }, { status: 404 })
   await prisma.orgMembership.delete({ where: { id: membershipId } })
+  // Sortie de l'organisation : clés d'API du membre révoquées dans les organisations (sous-arbres compris) qui ne lui sont plus accessibles (MCP-11).
+  await revoquerClesHorsPerimetre(m.userId)
   await auditLog('ORG_MEMBER_REMOVED', {
     userId: acteur.id, targetId: entiteId, targetType: 'organization',
     ip: getClientIp(req), details: { membershipId, viaOrgAdmin: orgId },

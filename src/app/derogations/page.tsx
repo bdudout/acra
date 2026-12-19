@@ -2,7 +2,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 import Navbar from '@/components/Navbar'
-import { type UserRole } from '@/lib/permissions'
+import { peutDemanderDerogation, type UserRole } from '@/lib/permissions'
 import { getAnalyseScope } from '@/lib/org-context.server'
 import { getOrgConfig } from '@/lib/org-config.server'
 import { getServerLocale } from '@/lib/i18n'
@@ -29,9 +29,10 @@ export default async function DerogationsPage() {
   // par le registre (GET /api/derogations?page=…, lot V1), mêmes règles de visibilité.
   const rows = await chargerRegistreDerogations(userId, scope.role, scope.scope)
 
-  // Peut créer une dérogation autonome : rôle porteur + fonctionnalité active sur l'org active.
+  // Peut créer une dérogation autonome : rôle porteur (rôle EFFECTIF dans l'org active, comme POST /api/derogations)
+  // + fonctionnalité active sur l'org active.
   const activeConfig = scope.activeOrgId ? await getOrgConfig(scope.activeOrgId) : null
-  const canCreate = userRole !== 'LECTEUR' && userRole !== 'DIRECTION_METIER' && !!activeConfig?.derogationsActive
+  const canCreate = peutDemanderDerogation((scope.role ?? userRole) as UserRole) && !!activeConfig?.derogationsActive
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">

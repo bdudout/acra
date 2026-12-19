@@ -4,13 +4,25 @@ import { checkAnalyseCreation } from '@/lib/analyse-create-guard.server'
 import { withAccess } from '@/lib/with-access.server'
 import { diagnoseJsonText } from '@/lib/import-json-diagnostic'
 import { ImportError, importErrorStatus, type ImportErrorCode } from '@/lib/import-errors'
-import {
-  capArr,
-  cleanCadrage, cleanSourceRisque, cleanPartiePrenante, cleanScenarioStrat,
-  cleanScenarioOp, cleanRisque, cleanMesure,
-} from '@/lib/import-sanitize'
+import { randomUUID } from 'node:crypto'
+import { clampInt, cleanCadrage, prepareImportCollections, type ImportCollections } from '@/lib/import-sanitize'
 
 // Allowlists + clamps + caps par modèle : voir src/lib/import-sanitize.ts (#117).
+// Recette 2026-12-16 (KO-0) : JSON et CSV passent par les mêmes cleaners, alignés sur le schéma Prisma ;
+// identifiants neufs et liens internes recâblés (`prepareImportCollections`).
+
+/** Blocs `create` imbriqués : une collection vide n'est pas envoyée. */
+function nestedCreates(c: ImportCollections) {
+  const bloc = <T,>(rows: T[]) => (rows.length ? { create: rows } : undefined)
+  return {
+    sourcesRisque:          bloc(c.sourcesRisque),
+    partiesPrenantes:       bloc(c.partiesPrenantes),
+    scenariosStrategiques:  bloc(c.scenariosStrategiques),
+    scenariosOperationnels: bloc(c.scenariosOperationnels),
+    risques:                bloc(c.risques),
+    mesures:                bloc(c.mesures),
+  }
+}
 
 // ─── JSON import ──────────────────────────────────────────────────────────────
 
@@ -34,37 +46,20 @@ async function importJSON(raw: string, userId: string, organizationId: string) {
       userId,
       organizationId,
       nom,
-      organisation:   src.organisation  || '',
-      secteur:        src.secteur        || '',
+      organisation:   src.organisation != null ? String(src.organisation).slice(0, 255) : '',
+      secteur:        src.secteur      != null ? String(src.secteur).slice(0, 100)      : '',
       // Sécurité (#117) : ne JAMAIS faire confiance au `statut` du fichier importé.
       // Une analyse importée repart toujours EN_COURS — sinon un importeur pourrait
       // forger SOUMIS (injection dans la file d'approbation sans soumission auditée)
       // ou TERMINE/ARCHIVE (analyse « validée » sans revue) → contournement du
       // workflow RBAC (A01). Le chemin CSV force déjà EN_COURS (cohérence).
       statut:         'EN_COURS',
-      atelierCourant: src.atelierCourant || 1,
-      cadrage: src.cadrage ? {
+      atelierCourant: clampInt(src.atelierCourant, 1, 5, 1),
+      cadrage: src.cadrage && typeof src.cadrage === 'object' ? {
         create: cleanCadrage(src.cadrage),
       } : undefined,
-      // capArr borne chaque collection à IMPORT_MAX_ITEMS (anti-DoS #117) avant .map.
-      sourcesRisque: capArr(src.sourcesRisque).length ? {
-        create: capArr(src.sourcesRisque).map(cleanSourceRisque),
-      } : undefined,
-      partiesPrenantes: capArr(src.partiesPrenantes).length ? {
-        create: capArr(src.partiesPrenantes).map(cleanPartiePrenante),
-      } : undefined,
-      scenariosStrategiques: capArr(src.scenariosStrategiques).length ? {
-        create: capArr(src.scenariosStrategiques).map(cleanScenarioStrat),
-      } : undefined,
-      scenariosOperationnels: capArr(src.scenariosOperationnels).length ? {
-        create: capArr(src.scenariosOperationnels).map(cleanScenarioOp),
-      } : undefined,
-      risques: capArr(src.risques).length ? {
-        create: capArr(src.risques).map(cleanRisque),
-      } : undefined,
-      mesures: capArr(src.mesures).length ? {
-        create: capArr(src.mesures).map(cleanMesure),
-      } : undefined,
+      // capArr borne chaque collection à IMPORT_MAX_ITEMS (anti-DoS #117) ; liens recâblés vers les nouvelles lignes.
+      ...nestedCreates(prepareImportCollections(src, randomUUID)),
     },
   })
 
@@ -81,6 +76,7 @@ async function importCSV(raw: string, userId: string, organizationId: string) {
   let organisation = ''
   let secteur = ''
   const sourcesRisque: any[] = []
+  const partiesPrenantes: any[] = []
   const scenariosStrategiques: any[] = []
   const scenariosOperationnels: any[] = []
   const risques: any[] = []
@@ -120,28 +116,26 @@ async function importCSV(raw: string, userId: string, organizationId: string) {
       continue
     }
 
-    // Skip column headers
-    if (line.startsWith('Nom,') || line.startsWith('=')) continue
-
     const cols = splitCSVLine(line)
 
-    if (!section) {
-      // Metadata lines: "Nom,CHU Métropole"
-      const [key, val] = line.split(',').map(s => unquote(s))
+    // En-tête de l'export (« === ANALYSE ACRA — … === ») ou fichier sans titre : lignes « clé,valeur ».
+    if (!section || section.startsWith('ANALYSE ACRA')) {
+      const [key, val] = cols
       if (key === 'Nom') nom = val || nom
       else if (key === 'Organisation') organisation = val || ''
       else if (key === 'Secteur') secteur = val || ''
       continue
     }
 
+    // Skip column headers
+    if (line.startsWith('Nom,') || line.startsWith('=')) continue
+
     if (section === 'SOURCES DE RISQUE' && cols[0]) {
       sourcesRisque.push({
         nom: cols[0], categorie: cols[1] || 'CYBERCRIMINEL',
         pertinence: parseInt(cols[2]) || 3,
         retenu: cols[3] === 'Oui',
-        objectifsVises: [],
-        motivation: 3, ressources: 3, activite: 3,
-        description: '',
+        objectifsVises: (cols[4] || '').split(' | ').map(n => n.trim()).filter(Boolean).map(n => ({ nom: n })),
       })
     } else if (section === 'SCÉNARIOS STRATÉGIQUES' && cols[0]) {
       scenariosStrategiques.push({
@@ -149,14 +143,11 @@ async function importCSV(raw: string, userId: string, organizationId: string) {
         gravite: parseInt(cols[2]) || 2,
         niveauRisque: parseInt(cols[3]) || 4,
         retenu: cols[4] === 'Oui',
-        objectifVise: '', sourceRisqueRef: '', evenementRedouteRef: '',
-        mesuresEcosysteme: [],
       })
     } else if (section === 'SCÉNARIOS OPÉRATIONNELS' && cols[0]) {
       scenariosOperationnels.push({
         nom: cols[0], vraisemblance: parseInt(cols[1]) || 2,
         gravite: parseInt(cols[2]) || 2,
-        cheminsAttaque: [], actionsMenace: [],
       })
     } else if (section === 'RISQUES ET TRAITEMENT' && cols[0]) {
       risques.push({
@@ -165,17 +156,18 @@ async function importCSV(raw: string, userId: string, organizationId: string) {
         niveauRisque: parseInt(cols[3]) || 4,
         strategie: cols[4] || 'REDUIRE',
         niveauResiduel: cols[5] ? parseInt(cols[5]) : null,
-        scenarioRef: '',
       })
     } else if (section === 'MESURES DE SÉCURITÉ' && cols[0]) {
       mesures.push({
         nom: cols[0], type: cols[1] || 'ORGANISATIONNELLE',
         priorite: parseInt(cols[2]) || 2,
         statut: cols[3] || 'A_FAIRE',
-        responsable: cols[4] || '',
-        echeance: null,
-        description: '', cout: '', efficacite: 3,
+        responsable: cols[4] || undefined,
+        entite: cols[5] || undefined,
       })
+    } else if (section === 'PARTIES PRENANTES' && cols[0]) {
+      // Exposition / fiabilité seules sont exportées : les sous-critères gardent leurs valeurs par défaut.
+      partiesPrenantes.push({ nom: cols[0], type: cols[1] || undefined })
     }
   }
 
@@ -191,12 +183,8 @@ async function importCSV(raw: string, userId: string, organizationId: string) {
     data: {
       userId, organizationId, nom: finalNom, organisation, secteur,
       statut: 'EN_COURS', atelierCourant: 1,
-      // capArr borne chaque collection à IMPORT_MAX_ITEMS (anti-DoS #117).
-      sourcesRisque:         capArr(sourcesRisque).length         ? { create: capArr(sourcesRisque) }         : undefined,
-      scenariosStrategiques: capArr(scenariosStrategiques).length ? { create: capArr(scenariosStrategiques) } : undefined,
-      scenariosOperationnels: capArr(scenariosOperationnels).length ? { create: capArr(scenariosOperationnels) } : undefined,
-      risques:               capArr(risques).length               ? { create: capArr(risques) }               : undefined,
-      mesures:               capArr(mesures).length               ? { create: capArr(mesures) }               : undefined,
+      // Mêmes cleaners que l'import JSON (champs du schéma, enums, caps #117).
+      ...nestedCreates(prepareImportCollections({ sourcesRisque, partiesPrenantes, scenariosStrategiques, scenariosOperationnels, risques, mesures }, randomUUID)),
     },
   })
 

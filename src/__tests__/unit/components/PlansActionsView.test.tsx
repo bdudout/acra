@@ -33,7 +33,7 @@ vi.mock('@/lib/i18n/context', () => ({
     t: {
       entites: { filtre: { label: 'Entité', toutes: 'Toutes les entités', sousEntites: 'avec les sous-entités' } },
       pagination: { navigation: 'Pagination', resultats: '{debut} à {fin} sur {total}', parPage: 'Par page', precedente: 'Précédente', suivante: 'Suivante', page: 'Page {page} sur {pages}' },
-      table: { sortAsc: 'A→Z', sortDesc: 'Z→A', sortNone: 'Sans tri', filterTitle: 'Filtrer', search: 'Rechercher', selectAll: 'Tout', selectNone: 'Aucun', onlyThis: 'Uniquement', clear: 'Effacer', menu: 'Trier et filtrer' },
+      table: { sortAsc: 'A→Z', sortDesc: 'Z→A', sortNone: 'Sans tri', filterTitle: 'Filtrer', search: 'Rechercher', selectAll: 'Tout', selectNone: 'Aucun', onlyThis: 'Uniquement', clear: 'Effacer', menu: 'Trier et filtrer', menuFor: 'Trier et filtrer : {col}' },
       plansActions: {
         title: 'Plans d\'action', subtitle: 'sous-titre',
         kpiTotal: 'Actions', kpiRetard: 'En retard', kpiAvancement: 'Avancement',
@@ -47,7 +47,14 @@ vi.mock('@/lib/i18n/context', () => ({
         orphanAlert: '{n} orpheline(s)', save: 'Enregistrer',
         priorites: { CRITIQUE: 'Critique', MAJEUR: 'Majeur', MODERE: 'Modéré' },
         statuts: { A_FAIRE: 'À faire', EN_COURS: 'En cours', FAIT: 'Fait', EN_RETARD: 'En retard' },
+        filterCategorie: 'Catégorie', filterAxe: 'Axe stratégique', axeAucun: 'Non rattachée',
+        categories: { RISQUE: 'Risque', CONFORMITE: 'Conformité', AUDIT: 'Audit', CONTROLE: 'Contrôle', INCIDENT: 'Incident', NON_CATEGORISEE: 'Non catégorisée' },
+        mesActions: { vue: 'Vue', toutes: 'Toutes', miennes: 'Mes actions', validations: 'Validations à faire ({n})', traiter: 'Traiter', retard: '{n} j de retard' },
+        rattacher: { bouton: 'Rattacher à un axe', menu: 'Axes des stratégies actives', validee: 'validée', ok: 'Rattachée à « {axe} ».', erreur: 'Échec du rattachement.', deja: 'Déjà rattachée.' },
       },
+      registre: { familleTic: { codes: { IT: 'Informatique', CYBER: 'Cybersécurité', CONTINUITE_METIER_TIC: 'Continuité métier TIC', CONTINUITE_IT: 'Continuité IT', TIERS_TIC: 'Tiers TIC' } } },
+      doubleValidation: { types: { SUPPRESSION_CONTRAT_TIC: 'Suppression d’un contrat TIC' } },
+      strategie: { ui: { annuler: 'Annuler', justification: { titre: 'Justification', aide: 'Aide', champ: 'Motif', confirmer: 'Confirmer' } } },
     },
   }),
 }))
@@ -67,6 +74,7 @@ const items: SerializedActionItem[] = [
 
 let donnees: SerializedActionItem[] = items
 let entitesServeur: EntiteRef[] = []
+let rattachementServeur: unknown = undefined
 let fetchMock: ReturnType<typeof vi.fn>
 const hydrate = (l: SerializedActionItem[]): ActionItem[] => l.map(i => ({ ...i, echeance: i.echeance ? new Date(i.echeance) : null }))
 const serveur = (url: string) => {
@@ -74,7 +82,13 @@ const serveur = (url: string) => {
   const pg = lirePagination(sp, { tris: TRIS_ACTIONS, triDefaut: 'defaut' })!
   const f = lireFiltresActions(sp)
   f.filtre.q = pg.q || undefined
-  return listerActionsPage(hydrate(donnees), f, pg, entitesServeur, new Date())
+  // G5a : « Mes actions » simulé (porteur RSSI = l'utilisateur) + demandes de validation à traiter.
+  const mine = sp.get('mine') === '1'
+  const base = mine ? donnees.filter(i => i.porteur === 'RSSI') : donnees
+  return {
+    ...listerActionsPage(hydrate(base), f, pg, entitesServeur, new Date()), ...(rattachementServeur ? { rattachement: rattachementServeur } : {}),
+    ...(mine ? { validations: [{ id: 'v1', type: 'SUPPRESSION_CONTRAT_TIC', libelle: 'Contrat C-12', createdAt: '2026-11-01T00:00:00.000Z', lien: '/validations' }] } : {}),
+  }
 }
 const appelsActions = () => fetchMock.mock.calls.map(c => String(c[0])).filter(u => u.startsWith('/api/actions'))
 const rendre = (props: { orgId?: string } = {}, url = '', d: SerializedActionItem[] = items) => {
@@ -86,6 +100,7 @@ const rendre = (props: { orgId?: string } = {}, url = '', d: SerializedActionIte
 beforeEach(() => {
   nav.replace.mockClear()
   entitesServeur = []
+  rattachementServeur = undefined
   fetchMock = vi.fn(async (url: string, opts?: { method?: string }) => {
     if (opts?.method === 'PATCH') return { ok: true, json: async () => ({}) }
     if (url.startsWith('/api/actions')) return { ok: true, json: async () => JSON.parse(JSON.stringify(serveur(url))) }
@@ -168,7 +183,7 @@ describe('PlansActionsView', () => {
     rendre()
     await pret()
     // Porteurs : DSI / Audit / RSSI → asc alpha = Audit en tête
-    fireEvent.click(screen.getByRole('button', { name: /Porteur/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Porteur/ }))
     expect(nav.replace).toHaveBeenLastCalledWith('/actions?tri=porteur&ordre=asc', { scroll: false })
     await waitFor(() => expect(within(screen.getAllByRole('row')[1]).getByText('Revue trimestrielle')).toBeInTheDocument()) // porteur Audit
   })
@@ -177,7 +192,7 @@ describe('PlansActionsView', () => {
     rendre()
     await pret()
     // Ouvre le menu de la colonne Origine (2ᵉ colonne)
-    fireEvent.click(screen.getAllByRole('button', { name: 'Trier et filtrer' })[1])
+    fireEvent.click(screen.getAllByRole('button', { name: /^Trier et filtrer/ })[1])
     // Valeurs distinctes triées : Audit(0), Incident(1), Risque(2) → décocher Risque
     const checks = screen.getAllByRole('checkbox')
     fireEvent.click(checks[2])
@@ -239,5 +254,113 @@ describe('PlansActionsView — filtre par entité (consolidation, lot E5)', () =
     rendre({}, '', [mk({ id: 'l1', titre: 'Lecture', lien: '/conformite', lecture: true }), mk({ id: 'l2', titre: 'Sans accès', source: 'CONFORMITE', origine: 'conformite', lien: null, lecture: true })])
     expect((await screen.findAllByText('Voir')).length).toBeGreaterThan(0)
     expect(screen.queryByText('Ouvrir')).toBeNull()
+  })
+})
+
+describe('PlansActionsView — catégorie et axe stratégique (lot S2)', () => {
+  const AXES = [
+    { strategieId: 's1', strategieTitre: 'Cyber 2027', strategieStatut: 'BROUILLON', axeId: 'ax1', axeTitre: 'Protéger' },
+    { strategieId: 's2', strategieTitre: 'Résilience', strategieStatut: 'VALIDEE', axeId: 'ax2', axeTitre: 'Rétablir' },
+  ]
+  const postes = () => fetchMock.mock.calls.filter(c => c[1]?.method === 'POST')
+
+  it('facette Catégorie (familles TIC comprises) : état dans l’URL', async () => {
+    rendre()
+    await pret()
+    fireEvent.change(screen.getByLabelText('Catégorie'), { target: { value: 'CYBER' } })
+    expect(nav.replace).toHaveBeenLastCalledWith('/actions?categorie=CYBER', { scroll: false })
+    expect(screen.getByRole('option', { name: 'Cybersécurité' })).toBeInTheDocument()
+  })
+
+  it('facette Axe stratégique : axes présents + « Non rattachée » ; filtre serveur', async () => {
+    const ax = { strategieId: 's1', strategieTitre: 'Cyber 2027', axeId: 'ax1', axeTitre: 'Protéger' }
+    rendre({}, '', [{ ...mk({ id: 'a', titre: 'Rattachée' }), axes: [ax] }, { ...mk({ id: 'b', titre: 'Libre' }), axes: [] }])
+    await screen.findAllByText('Libre')
+    fireEvent.change(screen.getByLabelText('Axe stratégique'), { target: { value: 'aucun' } })
+    expect(nav.replace).toHaveBeenLastCalledWith('/actions?axe=aucun', { scroll: false })
+    await waitFor(() => expect(screen.queryAllByText('Rattachée')).toHaveLength(0))
+    expect(screen.getByRole('option', { name: 'Cyber 2027 — Protéger' })).toBeInTheDocument()
+  })
+
+  it('pastille d’axe : titre de l’axe seul (tronqué), stratégie en infobulle', async () => {
+    const ax = { strategieId: 's1', strategieTitre: 'Stratégie cyber 2027-2029', axeId: 'ax1', axeTitre: 'Gouverner le risque cyber' }
+    rendre({}, '', [{ ...mk({ id: 'a', titre: 'Rattachée' }), axes: [ax] }])
+    await screen.findAllByText('Rattachée')
+    const puce = within(screen.getByTestId('actions-desktop-table')).getByText('Gouverner le risque cyber')
+    expect(puce).toHaveAttribute('title', 'Stratégie cyber 2027-2029 — Gouverner le risque cyber')
+    expect(puce).toHaveClass('truncate')
+    expect(puce.parentElement).toHaveClass('flex-wrap')
+  })
+
+  it('sans droit de rattachement : aucun bouton « Rattacher à un axe »', async () => {
+    rendre({ orgId: 'o1' })
+    await pret()
+    expect(screen.queryByRole('button', { name: 'Rattacher à un axe' })).toBeNull()
+  })
+
+  it('stratégie en brouillon : rattachement direct (POST rattachements), puis rechargement', async () => {
+    rattachementServeur = { possible: true, axes: AXES }
+    rendre({ orgId: 'o1' })
+    await pret()
+    fireEvent.click(within(screen.getByTestId('actions-desktop-table')).getAllByRole('button', { name: 'Rattacher à un axe' })[0])
+    const avant = appelsActions().length
+    fireEvent.click(screen.getByRole('menuitem', { name: /Protéger/ }))
+    await waitFor(() => expect(postes()).toHaveLength(1))
+    const [url, opts] = postes()[0]
+    expect(url).toBe('/api/strategies/s1/rattachements')
+    expect(JSON.parse(opts.body)).toEqual({ axeId: 'ax1', sourceType: 'INCIDENT', sourceId: 'x' }) // 1re ligne : l'incident en retard (tri)
+    await waitFor(() => expect(appelsActions().length).toBeGreaterThan(avant))
+  })
+
+  it('stratégie VALIDEE : justification demandée avant l’envoi', async () => {
+    rattachementServeur = { possible: true, axes: AXES }
+    rendre({ orgId: 'o1' })
+    await pret()
+    fireEvent.click(within(screen.getByTestId('actions-desktop-table')).getAllByRole('button', { name: 'Rattacher à un axe' })[0])
+    fireEvent.click(screen.getByRole('menuitem', { name: /Rétablir/ }))
+    expect(postes()).toHaveLength(0)
+    fireEvent.change(screen.getByLabelText('Motif'), { target: { value: 'Revue annuelle' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
+    await waitFor(() => expect(postes()).toHaveLength(1))
+    expect(JSON.parse(postes()[0][1].body)).toMatchObject({ axeId: 'ax2', justification: 'Revue annuelle' })
+  })
+
+  it('axe déjà rattaché : absent du menu', async () => {
+    rattachementServeur = { possible: true, axes: AXES }
+    const ax = { strategieId: 's1', strategieTitre: 'Cyber 2027', axeId: 'ax1', axeTitre: 'Protéger' }
+    rendre({ orgId: 'o1' }, '', [{ ...mk({ id: 'a', titre: 'Rattachée' }), axes: [ax] }])
+    await screen.findAllByText('Rattachée')
+    fireEvent.click(within(screen.getByTestId('actions-desktop-table')).getByRole('button', { name: 'Rattacher à un axe' }))
+    expect(screen.queryByRole('menuitem', { name: /Protéger/ })).toBeNull()
+    expect(screen.getByRole('menuitem', { name: /Rétablir/ })).toBeInTheDocument()
+  })
+})
+
+describe('PlansActionsView — Mes actions (G5a)', () => {
+  it('bascule « Mes actions » : ?mine=1 dans l’URL et la requête, liste filtrée par le serveur, validations à faire', async () => {
+    rendre()
+    await pret()
+    expect(screen.queryByText('Validations à faire (1)')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Mes actions' }))
+    expect(nav.replace).toHaveBeenLastCalledWith('/actions?mine=1', { scroll: false })
+    await waitFor(() => expect(screen.queryAllByText('Chiffrer les sauvegardes')).toHaveLength(0))
+    expect(appelsActions().at(-1)).toBe('/api/actions?mine=1&page=1')
+    expect(screen.getAllByText('Fuite de données')).toHaveLength(2)
+    expect(screen.getByText('Validations à faire (1)')).toBeInTheDocument()
+    expect(screen.getByText(/Suppression d’un contrat TIC — Contrat C-12/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Mes actions' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('retour à « Toutes » : mine retiré de l’URL', async () => {
+    rendre({}, 'mine=1')
+    await screen.findByText('Validations à faire (1)')
+    fireEvent.click(screen.getByRole('button', { name: 'Toutes' }))
+    expect(nav.replace).toHaveBeenLastCalledWith('/actions?', { scroll: false })
+  })
+
+  it('badge de retard sur une action échue', async () => {
+    rendre()
+    await pret()
+    expect(screen.getAllByText(/j de retard/).length).toBeGreaterThan(0)
   })
 })

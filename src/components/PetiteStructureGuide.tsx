@@ -21,7 +21,7 @@ export default function PetiteStructureGuide() {
   return <section className="mt-6 card p-5" aria-labelledby="petite-structure-titre" data-testid="petite-structure-guide">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <h2 id="petite-structure-titre" className="font-semibold text-gray-800 dark:text-gray-100">
-        <button type="button" aria-expanded={ouvert} aria-controls="petite-structure-detail" onClick={() => setOuvert(o => !o)} className="inline-flex items-center gap-1.5 text-left hover:text-ebios-700">
+        <button type="button" aria-expanded={ouvert} aria-controls="petite-structure-detail" onClick={() => setOuvert(o => !o)} className="inline-flex items-center gap-1.5 text-left hover:text-ebios-700 dark:hover:text-ebios-300">
           {ouvert ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}<Users size={18} aria-hidden="true" />{g.titre}
         </button>
       </h2>

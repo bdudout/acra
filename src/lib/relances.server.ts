@@ -26,6 +26,7 @@ import { sendEmail } from './email'
 import { relancesEmail, type RelanceItem } from './email-i18n'
 import { appUrl } from './org-invitation.server'
 import { auditLog } from './logger'
+import { expirerPropositionsMcp } from './mcp/tampon-expiration.server'
 import { piaRequis } from './ropa'
 import { aipdARelancer, type StatutAipd } from './ropa-aipd'
 import { sanitizePlanificationConfig, soumisDepuis, valideursPlanAnnee, type TypePlan } from './planification'
@@ -73,6 +74,8 @@ const ANTI_DOUBLON = ['rappelLe', 'rappelEcheanceLe', 'suppressionRappelLe', 'ai
  * attend chaque personne maintenant.
  */
 async function passageRelances(now: Date, apercu: boolean): Promise<ResultatRelances | { boite: BoiteRelances; orgs: Map<string, string> }> {
+  // Tampon MCP : les propositions échues passent en EXPIREE avant le calcul des relances (jamais en aperçu).
+  if (!apercu) await expirerPropositionsMcp(now)
   const [reponses, preconisations, plans, aVerifier, analyses, derogationsRevue, constats, controles, derogationsActives] = await Promise.all([
     prisma.questionnaireReponse.findMany({
       where: { statut: { in: ['A_REPONDRE', 'A_COMPLETER'] }, envoi: { statut: 'OUVERT' } },
@@ -138,7 +141,7 @@ async function passageRelances(now: Date, apercu: boolean): Promise<ResultatRela
     // Plans annuels d'audit ou de contrôle soumis, en attente de validation.
     prisma.planAnnee.findMany({ where: { statut: 'SOUMIS' }, select: { id: true, annee: true, preparePar: true, historique: true, updatedAt: true, rappelLe: true, plan: { select: { id: true, nom: true, type: true, organizationId: true } } }, take: 10000 }),
     // Propositions d'un agent IA (MCP) restées en attente de décision humaine.
-    prisma.mcpProposal.findMany({ where: { statut: 'EN_ATTENTE' }, select: { id: true, organizationId: true, type: true, targetType: true, targetId: true, payload: true, createdAt: true, rappelLe: true }, take: 10000 }),
+    prisma.mcpProposal.findMany({ where: { statut: 'EN_ATTENTE', OR: [{ expiresAt: null }, { expiresAt: { gte: now } }] }, select: { id: true, organizationId: true, type: true, targetType: true, targetId: true, payload: true, createdAt: true, rappelLe: true }, take: 10000 }),
     // Revues périodiques (lib/revues) : systèmes d'IA en service, traitements RGPD, processus actifs, tiers.
     prisma.systemeIA.findMany({ where: { statut: 'EN_SERVICE' }, select: { id: true, organizationId: true, nom: true, derniereRevue: true, createdAt: true, revueRappelLe: true, createdBy: true }, take: 10000 }),
     prisma.traitement.findMany({ select: { id: true, organizationId: true, nom: true, derniereRevue: true, createdAt: true, revueRappelLe: true }, take: 10000 }),

@@ -16,7 +16,7 @@ vi.mock('@/lib/i18n/context', () => ({
         filterCurrentExpired: 'En cours+exp', filterCurrent: 'En cours', filterExpired: 'Expirées',
         filterReview: 'En revue', filterClosed: 'Clôturées',
         intitule: 'Intitulé', colAnalyse: 'Analyse', portee: 'Portée', colEtat: 'État', colEcheance: 'Échéance',
-        empty: 'Aucune', orgLevel: 'Organisation', expiresIn: 'dans {n}', expiredSince: 'depuis {n}',
+        empty: 'Aucune', orgLevel: 'Organisation', analyseNonLisible: 'Analyse en cours, non partagée', expiresIn: 'dans {n}', expiredSince: 'depuis {n}',
         portees: { CONTROLE: 'Contrôle' }, statuts: { DEMANDEE: 'Demandée' }, errors: {},
         detail: {
           loadError: 'err', motif: 'Motif', mesures: 'Mesures', demandeLe: 'Demandée le', debut: 'Début', fin: 'Fin',
@@ -70,5 +70,17 @@ describe('DerogationsRegistre — vue détail + actions', () => {
       expect(patch).toBeTruthy()
       expect(JSON.parse((patch![1] as RequestInit).body as string)).toMatchObject({ action: 'AVIS_RSSI', favorable: true })
     })
+  })
+})
+
+describe('DerogationsRegistre — analyse en cours non lisible (recette 2026-12-16, C-1)', () => {
+  it('le valideur voit le nom de l’analyse en lecture minimale, sans lien vers l’analyse', async () => {
+    const ligne: RegistreRow = { ...row, id: 'de9', analyseId: 'an-en-cours', analyseNom: 'Analyse paie', analyseLisible: false }
+    const PAGE = { rows: [ligne], pagination: { page: 1, taille: 50, total: 1, pages: 1 }, synthese: { total: 1, compteurs: { EN_COURS_EXP: 0, EN_COURS: 0, EXPIREES: 0, EN_REVUE: 1, CLOTUREES: 0 } } }
+    global.fetch = vi.fn(async () => ({ ok: true, json: async () => PAGE })) as unknown as typeof fetch
+    render(<DerogationsRegistre locale="fr" userId="rssi-1" userRole="RSSI" secondeLigneActive />)
+    const nom = await screen.findByText('Analyse paie')
+    expect(nom.tagName).toBe('SPAN')
+    expect(nom.getAttribute('title')).toBe('Analyse en cours, non partagée')
   })
 })

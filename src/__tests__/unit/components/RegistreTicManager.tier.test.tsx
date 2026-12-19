@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import RegistreTicManager from '@/components/RegistreTicManager'
 
@@ -51,5 +51,39 @@ describe('RegistreTicManager — identité du tiers à la saisie', () => {
     fireEvent.submit(screen.getAllByRole('textbox')[0].closest('form')!)
     await waitFor(() => expect(fetchMock.mock.calls.some(c => c[1]?.method === 'POST')).toBe(true))
     expect(JSON.parse(String(fetchMock.mock.calls.find(c => c[1]?.method === 'POST')![1].body)).tierId).toBeNull()
+  })
+})
+
+describe('RegistreTicManager — gravité des messages (UX-8)', () => {
+  it('une erreur API de suppression s’affiche en alerte rouge (pas dans la boîte ambre), sans « Erreur » codé en dur', async () => {
+    fetchMock.mockImplementation((_u: string, init?: RequestInit) => (init?.method === 'DELETE' ? ok({ error: 'boom' }, 500) : ok(list)))
+    render(<RegistreTicManager canManage />)
+    await screen.findByText('C-1')
+    fireEvent.click(screen.getByRole('button', { name: 'Supprimer' }))
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Supprimer' }))
+    const alerte = await screen.findByRole('alert')
+    expect(alerte).toHaveTextContent('boom')
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+})
+
+// KO-D1 (recette v2 2026-12-16) : module coupé pendant la saisie → message traduit près du bouton d'envoi, saisie conservée.
+describe('RegistreTicManager — module désactivé pendant la saisie', () => {
+  it('« module_inactif » : message traduit dans le formulaire, près de « Enregistrer », saisie conservée', async () => {
+    const { fr } = await import('@/lib/i18n/fr')
+    fetchMock.mockImplementation((_u: string, init?: RequestInit) => (init?.method === 'POST' ? ok({ error: 'module_inactif' }, 404) : ok(list)))
+    render(<RegistreTicManager canManage />)
+    await screen.findByText('C-1')
+    fireEvent.click(screen.getByRole('button', { name: /Ajouter un accord/ }))
+    const inputs = screen.getAllByRole('textbox')
+    fireEvent.change(inputs[0], { target: { value: 'CTR-T98835' } }); fireEvent.change(inputs[1], { target: { value: 'Prestataire X' } })
+    const form = inputs[0].closest('form')!
+    fireEvent.submit(form)
+    const alerte = await within(form).findByRole('alert')
+    expect(alerte).toHaveTextContent(fr.apiErrors.module_inactif)
+    expect(alerte.textContent).not.toContain('module_inactif')
+    expect(document.activeElement).toBe(alerte)
+    expect((screen.getAllByRole('textbox')[0] as HTMLInputElement).value).toBe('CTR-T98835')
+    expect((screen.getAllByRole('textbox')[1] as HTMLInputElement).value).toBe('Prestataire X')
   })
 })

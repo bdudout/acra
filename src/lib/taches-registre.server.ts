@@ -6,6 +6,8 @@ import { NextRequest } from 'next/server'
 const ROUTES = {
   'relances': () => import('@/app/api/cron/relances/route'),
   'tableau-bord-mensuel': () => import('@/app/api/cron/tableau-bord-mensuel/route'),
+  // Récapitulatif périodique « Mes actions » par e-mail (G5b), fréquence du catalogue (hebdomadaire par défaut).
+  'recap-mes-actions': () => import('@/app/api/cron/recap-mes-actions/route'),
   'alertes-dora': () => import('@/app/api/cron/alertes-dora/route'),
   'appetence-snapshots': () => import('@/app/api/cron/appetence-snapshots/route'),
   'comite-snapshots': () => import('@/app/api/cron/comite-snapshots/route'),
@@ -13,6 +15,11 @@ const ROUTES = {
   'rapports-planifies': () => import('@/app/api/cron/rapports-planifies/route'),
   'webhooks-dispatch': () => import('@/app/api/cron/webhooks-dispatch/route'),
   'cleanup': () => import('@/app/api/cron/cleanup/route'),
+  'audit-scellement': () => import('@/app/api/cron/audit-scellement/route'),
+  // Sauvegardes (agent hôte) : compte rendu de chaque sauvegarde ; relance = demande de sauvegarde immédiate à l'agent.
+  'sauvegarde-base': () => import('@/app/api/cron/sauvegarde-base/route'),
+  // Tous les documents référencés par la base existent dans le stockage (HEAD S3 en profil ha).
+  'coherence-documents': () => import('@/app/api/cron/coherence-documents/route'),
   'demo-purge': () => import('@/app/api/cron/demo-purge/route'),
 } as const
 

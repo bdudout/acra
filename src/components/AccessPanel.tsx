@@ -11,9 +11,12 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useTranslation } from '@/lib/i18n/context'
 import { apiErrorMessage } from '@/lib/api-error'
-import { formatDate } from '@/lib/format'
+import { useFormatDate } from '@/lib/useFormatDate'
+import { peutSoumettreDepuis, peutRetirerSoumission } from '@/lib/analyse-statut-transition'
+import RetirerSoumission from '@/components/workshops/RetirerSoumission'
+import { cleLibelleStatut, clotureeApresApprobation, statutAffiche } from '@/lib/analyse-statut-affichage'
 import {
-  ROLE_LABELS, ROLE_COLORS, PERMISSION_LABELS, PERMISSION_DESCRIPTIONS,
+  ROLE_COLORS, PERMISSION_LABELS, PERMISSION_DESCRIPTIONS,
   STATUT_APPROBATION_LABELS,
   type UserRole, type AnalysePermission,
 } from '@/lib/permissions'
@@ -35,6 +38,8 @@ interface Props {
   currentUserRole: UserRole
   canManage: boolean       // peut inviter/retirer
   canSubmit: boolean       // peut soumettre
+  /** Droit d'édition (`canEditAnalyse`) ; décide « Retirer la soumission » avec la règle du serveur. Défaut : canSubmit. */
+  canEdit?: boolean
   canApprove: boolean      // peut approuver/rejeter
   canAutoValidate?: boolean // org mono-utilisateur : valider directement (sans SOUMIS)
   commentaireApprobation?: string | null
@@ -48,16 +53,19 @@ interface Props {
 export default function AccessPanel({
   analyseId, statut: statutInit, ownerId, ownerName, ownerEmail,
   currentUserId, currentUserRole,
-  canManage, canSubmit, canApprove, canAutoValidate = false,
+  canManage, canSubmit, canEdit, canApprove, canAutoValidate = false,
   commentaireApprobation: commentaireInit, approuveLe, approbateurId, approbations: approbationsInit,
   onStatutChange,
 }: Props) {
   const { t, locale } = useTranslation()
+  // KO-13 : même date au rendu serveur et à l'hydratation (fuseau), puis fuseau du navigateur.
+  const formatDate = useFormatDate(locale)
   const router = useRouter()
   const [statut, setStatut] = useState(statutInit)
   const [commentaireApprobation, setCommentaireApprobation] = useState(commentaireInit ?? null)
   const [approbations, setApprobations] = useState(approbationsInit)
   const dual = approbationsInit !== undefined
+  const peutRetirer = peutRetirerSoumission(statut, { editable: canEdit ?? canSubmit, peutApprouver: canApprove, approuvee: !!approuveLe })
   const [accès, setAccès] = useState<AccessEntry[]>([])
   const [loadingAccès, setLoadingAccès] = useState(false)
 
@@ -159,7 +167,10 @@ export default function AccessPanel({
     } catch { setApprovalError(t.networkError) } finally { setSubmitting(false) }
   }
 
-  const statutInfo = STATUT_APPROBATION_LABELS[statut] ?? STATUT_APPROBATION_LABELS.EN_COURS
+  // Fusion visuelle (2026-12-18) : APPROUVE et TERMINE approuvée s'affichent « Approuvée » (TERMINE : mention « clôturée »).
+  const approuvee = !!approuveLe
+  const statutVu = cleLibelleStatut(statut, approuvee)
+  const statutInfo = STATUT_APPROBATION_LABELS[statutVu] ?? STATUT_APPROBATION_LABELS.EN_COURS
   // Libellés localisés (repli sur les constantes FR de permissions.ts)
   const statusLabel = (s: string) => (t.statusLabels as Record<string, string>)[s] ?? (STATUT_APPROBATION_LABELS[s]?.label ?? s)
   const permLabel = (p: string) => (t.access.permLabels as Record<string, string>)[p] ?? (PERMISSION_LABELS as Record<string, string>)[p]
@@ -171,13 +182,14 @@ export default function AccessPanel({
       {/* Statut d'approbation */}
       <div className="card p-5">
         <h3 className="font-semibold text-gray-800 mb-3"><ClipboardList size={22} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {t.access.statusTitle}</h3>
-        <div className="flex items-center gap-3 mb-4">
+        <div className="flex flex-wrap items-center gap-3 mb-4">
           <span className={`text-sm px-3 py-1 rounded-full font-medium ${statutInfo.color}`}>
-            {statutInfo.icon} {statusLabel(statut)}
+            {statutInfo.icon} {statusLabel(statutVu)}
           </span>
+          {clotureeApresApprobation(statut, approuvee) && <span className="text-xs text-gray-500">{t.analyses.closedNote}</span>}
           {approuveLe && (
             <span className="text-xs text-gray-500">
-              {formatDate(approuveLe, locale)}
+              {formatDate(approuveLe)}
             </span>
           )}
         </div>
@@ -196,12 +208,12 @@ export default function AccessPanel({
             <p className="text-xs text-gray-500 mt-0.5">{t.projet360.approvalsIntro}</p>
             <ul className="mt-2 space-y-1 text-xs">
               {(['RSSI', 'RISK_MANAGER'] as const).map(role => {
-                const a = (approbations ?? []).find(x => x.role === role) ?? (statut === 'APPROUVE' ? (approbations ?? []).find(x => x.role === 'ADMIN') : undefined)
+                const a = (approbations ?? []).find(x => x.role === role) ?? (statutAffiche(statut, approuvee) === 'APPROUVEE' ? (approbations ?? []).find(x => x.role === 'ADMIN') : undefined)
                 const roleLabel = (t.projet360.roles as Record<string, string>)[role]
                 return (
                   <li key={role} className={a ? 'text-green-700' : 'text-amber-700'}>
                     {a
-                      ? t.projet360.approvedBy.replace('{role}', (t.projet360.roles as Record<string, string>)[a.role] ?? a.role).replace('{date}', formatDate(a.le, locale))
+                      ? t.projet360.approvedBy.replace('{role}', (t.projet360.roles as Record<string, string>)[a.role] ?? a.role).replace('{date}', formatDate(a.le))
                       : t.projet360.awaiting.replace('{role}', roleLabel)}
                     {a?.commentaire && <span className="text-gray-600"> — {a.commentaire}</span>}
                   </li>
@@ -213,7 +225,7 @@ export default function AccessPanel({
 
         {/* Organisation mono-utilisateur : validation directe (sans passer par SOUMIS,
             car aucun second compte ne peut approuver — quatre-yeux impossible). */}
-        {canAutoValidate && (statut === 'EN_COURS' || statut === 'REJETE') && (
+        {canAutoValidate && peutSoumettreDepuis(statut, approuveLe) && (
           <div className="border-t border-gray-100 pt-4">
             <p className="text-sm text-gray-600 mb-3">{t.access.autoValidateHint}</p>
             <button
@@ -227,7 +239,8 @@ export default function AccessPanel({
         )}
 
         {/* Actions analyste : soumettre (workflow standard multi-utilisateur) */}
-        {canSubmit && !canAutoValidate && (statut === 'EN_COURS' || statut === 'REJETE') && (
+        {/* TERMINE jamais approuvée (ancienne fin d'atelier, KO-2) : reste soumissible. */}
+        {canSubmit && !canAutoValidate && peutSoumettreDepuis(statut, approuveLe) && (
           <div className="border-t border-gray-100 pt-4">
             <p className="text-sm text-gray-600 mb-3">
               {statut === 'REJETE' ? t.access.submitRejected : t.access.submitHint}
@@ -259,11 +272,11 @@ export default function AccessPanel({
             {approvalError && (
               <p className="text-sm text-red-600"><AlertTriangle size={15} className="inline align-[-0.15em] mr-1 text-amber-600" aria-hidden="true" /> {approvalError}</p>
             )}
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <button
                 onClick={() => handleApprobation('APPROUVER')}
                 disabled={submitting}
-                className="px-4 py-2 bg-green-600 text-white rounded-lg text-sm font-medium hover:bg-green-700 disabled:opacity-50 transition-colors"
+                className="px-4 py-2 bg-green-700 text-white rounded-lg text-sm font-medium hover:bg-green-800 disabled:opacity-50 transition-colors"
               >
                 {t.access.approveBtn}
               </button>
@@ -278,17 +291,24 @@ export default function AccessPanel({
           </div>
         )}
 
-        {/* Analyse soumise — en attente (vue analyste) */}
-        {canSubmit && statut === 'SOUMIS' && (
+        {/* Analyse soumise — en attente (vue analyste, ou éditeur qui peut retirer la soumission : FIN-KO-2) */}
+        {(canSubmit || peutRetirer) && statut === 'SOUMIS' && (
           <div className="border-t border-gray-100 pt-4">
             <p className="text-sm text-blue-700 bg-blue-50 p-3 rounded-lg">
               {t.access.pendingMsg}
             </p>
+            {/* BAL-KO-3 / FIN-KO-2 : retrait de la soumission, selon la règle du serveur (éditeur + transition permise) */}
+            {peutRetirer && (
+              <div className="mt-3">
+                <RetirerSoumission analyseId={analyseId} onRetire={() => { setStatut('EN_COURS'); onStatutChange?.('EN_COURS'); router.refresh() }} />
+              </div>
+            )}
           </div>
         )}
 
-        {/* Analyse approuvée */}
-        {statut === 'APPROUVE' && (
+        {/* Analyse approuvée (APPROUVE ou TERMINE approuvée). Fusion visuelle (2026-12-18) : plus de bouton
+            « Marquer comme terminée » — une analyse approuvée est terminée ; le serveur accepte toujours la transition. */}
+        {statutAffiche(statut, approuvee) === 'APPROUVEE' && (
           <div className="border-t border-gray-100 pt-4">
             <p className="text-sm text-green-700 bg-green-50 p-3 rounded-lg">
               {t.access.approvedMsg}
@@ -303,18 +323,20 @@ export default function AccessPanel({
           <h3 className="font-semibold text-gray-800 mb-4"><Users size={18} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {t.access.collaboTitle}</h3>
 
           {/* Propriétaire */}
-          <div className="flex items-center gap-3 p-3 bg-ebios-50 rounded-lg border border-ebios-100 mb-3">
+          {/* KO-R6-2 : à 375 px, la ligne passe à la ligne et le texte se coupe (sinon débordement de 5 à 40 px) */}
+          <div className="flex flex-wrap items-center gap-3 p-3 bg-ebios-50 rounded-lg border border-ebios-100 mb-3 min-w-0">
             <div className="w-8 h-8 rounded-full bg-ebios-500 text-white flex items-center justify-center text-sm font-bold shrink-0">
               {(ownerName ?? ownerEmail ?? '?')[0].toUpperCase()}
             </div>
-            <div className="flex-1">
-              <div className="text-sm font-medium text-gray-800">
+            {/* v2-rejeu-8 : comme les autres collaborateurs, sous 640 px le nom et l'e-mail occupent la ligne et le badge passe dessous. */}
+            <div className="flex-1 min-w-[8rem] basis-[calc(100%-2.75rem)] sm:basis-0">
+              <div className="text-sm font-medium text-gray-800 break-words">
                 {ownerName || ownerEmail}
-                {ownerId === currentUserId && <span className="ml-2 text-xs text-ebios-600">{t.access.youLabel}</span>}
+                {ownerId === currentUserId && <span className="ml-2 text-xs text-ebios-600 whitespace-nowrap">{t.access.youLabel}</span>}
               </div>
-              <div className="text-xs text-gray-500">{ownerEmail}</div>
+              <div className="text-xs text-gray-600 break-words">{ownerEmail}</div>
             </div>
-            <span className="text-xs px-2 py-1 rounded-full bg-ebios-100 text-ebios-700 font-medium">
+            <span className="text-xs px-2 py-1 rounded-full bg-ebios-100 text-ebios-700 font-medium shrink-0 whitespace-nowrap">
               {t.access.ownerLabel}
             </span>
           </div>
@@ -325,16 +347,17 @@ export default function AccessPanel({
           ) : (
             <div className="space-y-2 mb-4">
               {accès.map(a => (
-                <div key={a.id} className="flex items-center gap-3 p-3 border border-gray-100 rounded-lg hover:bg-gray-50">
+                <div key={a.id} className="flex flex-wrap items-center gap-3 p-3 border border-gray-100 rounded-lg hover:bg-gray-50 min-w-0">
                   <div className="w-8 h-8 rounded-full bg-gray-200 text-gray-600 flex items-center justify-center text-sm font-bold shrink-0">
                     {(a.user.name ?? a.user.email)[0].toUpperCase()}
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="text-sm font-medium text-gray-800 truncate">{a.user.name || a.user.email}</div>
-                    <div className="text-xs text-gray-500 truncate">{a.user.email}</div>
+                  {/* Sous 640 px, le nom et l'e-mail occupent la ligne à côté de l'avatar ; rôle et permission passent dessous. */}
+                  <div className="flex-1 min-w-[8rem] basis-[calc(100%-2.75rem)] sm:basis-0">
+                    <div className="text-sm font-medium text-gray-800 break-words">{a.user.name || a.user.email}</div>
+                    <div className="text-xs text-gray-600 break-words">{a.user.email}</div>
                   </div>
                   <span className={`text-xs px-2 py-0.5 rounded-full font-medium shrink-0 ${ROLE_COLORS[a.user.role]}`}>
-                    {ROLE_LABELS[a.user.role]}
+                    {t.roles[a.user.role] ?? a.user.role}
                   </span>
                   <span className="text-xs text-gray-500 shrink-0">
                     {permLabel(a.permission)}
@@ -411,7 +434,7 @@ export default function AccessPanel({
               </div>
             </div>
             {inviteError && <p className="text-sm text-red-600 mt-2"><AlertTriangle size={15} className="inline align-[-0.15em] mr-1 text-amber-600" aria-hidden="true" /> {inviteError}</p>}
-            {inviteSuccess && <p className="text-sm text-green-600 mt-2"><CheckCircle2 size={15} className="inline align-[-0.15em] mr-1 text-green-600" aria-hidden="true" /> {inviteSuccess}</p>}
+            {inviteSuccess && <p className="text-sm text-green-700 mt-2"><CheckCircle2 size={15} className="inline align-[-0.15em] mr-1 text-green-700" aria-hidden="true" /> {inviteSuccess}</p>}
             <div className="mt-2 grid grid-cols-1 gap-1">
               {(['LECTURE', 'EDITION', 'APPROBATION'] as AnalysePermission[]).map(p => (
                 <div key={p} className="text-xs text-gray-500">

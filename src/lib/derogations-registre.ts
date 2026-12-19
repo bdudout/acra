@@ -15,6 +15,27 @@ export interface RegistreRow {
   intitule: string
   statut: string
   dateFin: string | null
+  /** false : analyse EN_COURS non lisible par le décideur (règle n° 63) — nom affiché sans lien (lecture minimale). */
+  analyseLisible?: boolean
+}
+
+/** Décisions déjà rendues sur une dérogation (avis, double regard, validation, rejet, révocation). */
+export interface DecisionsDerogation {
+  avisRssiPar?: string | null; doubleRegardPar?: string | null; valideePar?: string | null; rejeteePar?: string | null; revoqueePar?: string | null
+}
+
+/** `userId` a-t-il déjà tranché cette dérogation ? (Il la retrouve au registre, même sans lire l'analyse.) */
+export function aTrancheDerogation(userId: string, d: DecisionsDerogation): boolean {
+  return [d.avisRssiPar, d.doubleRegardPar, d.valideePar, d.rejeteePar, d.revoqueePar].includes(userId)
+}
+
+/**
+ * Registre = lignes visibles (analyses lisibles + dérogations autonomes) + lignes qui CONCERNENT le décideur (à trancher
+ * ou déjà tranchées) hors de ce périmètre, marquées `analyseLisible: false`. Sans doublon, ordre conservé.
+ */
+export function fusionnerRegistre<T extends RegistreRow>(visibles: T[], concernees: T[]): T[] {
+  const ids = new Set(visibles.map(r => r.id))
+  return [...visibles, ...concernees.filter(r => !ids.has(r.id)).map(r => ({ ...r, analyseLisible: false }))]
 }
 
 // Fenêtre d'alerte par défaut pour l'affichage du registre (le seuil précis par
@@ -48,6 +69,17 @@ export function matchFiltre(f: FiltreRegistre, statut: string, etat: DerogationE
     case 'EN_REVUE':     return REVIEW.includes(statut)
     case 'CLOTUREES':    return TERMINAL.includes(statut)
   }
+}
+
+/**
+ * Onglet à afficher juste après la création d'une dérogation (v2-rejeu-9, KO-R9-7) : l'onglet courant
+ * s'il la contient, sinon le premier qui la contient (« En revue » pour une demande), sinon l'onglet courant.
+ */
+export function filtreApresCreation(courant: FiltreRegistre, cree: { statut: string; dateFin: string | Date | null }, now: Date = new Date()): FiltreRegistre {
+  if (!cree.statut) return courant
+  const etat = etatLigne(cree, now)
+  if (matchFiltre(courant, cree.statut, etat)) return courant
+  return FILTRES_REGISTRE.find(f => matchFiltre(f, cree.statut, etat)) ?? courant
 }
 
 /** Compteurs de chaque filtre (sur toutes les lignes fournies). */

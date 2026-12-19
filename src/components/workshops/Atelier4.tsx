@@ -29,6 +29,7 @@ import { useTranslation } from '@/lib/i18n/context'
 import { uid } from '@/lib/uid'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import BrouillonAtelier from '@/components/BrouillonAtelier'
+import ZoneEdition, { BoutonConsultation } from '@/components/workshops/ZoneEdition'
 import AutoSaveBadge from '@/components/AutoSaveBadge'
 import { enregistrerAtelier } from '@/lib/atelier-save'
 import { useAutoSave } from '@/lib/useAutoSave'
@@ -120,7 +121,7 @@ export default function Atelier4({ analyseId, initialData, analyse, flashMode, e
   const { status: autoStatus, lastSaved, error: autoError, saveNow } = useAutoSave(
     autoSaveData,
     // Verrou optimiste (T9) : un autre éditeur a enregistré cet atelier → 409, rien n'est écrasé.
-    (data) => enregistrerAtelier(analyseId, 4, data, revisionRef, { conflit: t.apiErrors.CONFLIT_EDITION, echec: t.brouillonAtelier.reprise }),
+    (data, depart) => enregistrerAtelier(analyseId, 4, data, revisionRef, { conflit: t.apiErrors.CONFLIT_EDITION, echec: t.brouillonAtelier.reprise }, depart),
     { delay: 1500, disabled: !editable }
   )
 
@@ -251,13 +252,15 @@ export default function Atelier4({ analyseId, initialData, analyse, flashMode, e
             <div className="flex items-center justify-between mb-1">
               {/* h3 commenté : titre déjà affiché en h1 par la page atelier */}
               {/* <h3 className="font-semibold text-yellow-900">{t.workshop.a4.title}</h3> */}
-              <AutoSaveBadge status={autoStatus} lastSaved={lastSaved} error={autoError} /><BrouillonAtelier analyseId={analyseId} num={4} />
+              <AutoSaveBadge status={autoStatus} lastSaved={lastSaved} error={autoError} /><BrouillonAtelier analyseId={analyseId} num={4} actuel={autoSaveData} revision={Number(analyse?.revisionAtelier4 ?? 0)} />
             </div>
             <p className="text-sm text-yellow-800">{t.workshop.a4.desc}</p>
           </div>
         </div>
       </div>
 
+      {/* BAL-KO-2 : lecture seule réelle (onglets hors zone) */}
+      <ZoneEdition editable={editable}>
       {/* Suggestion : créer un SO par scénario stratégique */}
       {scenariosStrat.length > 0 && (
         <div className="card p-4">
@@ -335,7 +338,7 @@ export default function Atelier4({ analyseId, initialData, analyse, flashMode, e
                   {s.vraisemblance * s.gravite}/16
                 </span>
                 <span className="text-gray-500" aria-hidden="true">{expanded === s.id ? '▲' : '▼'}</span>
-                <button aria-label="Supprimer" onClick={e => { e.stopPropagation(); setPendingDelete({ msg: t.deleteDialog.scenOp, action: () => setScenarios(prev => prev.filter(x => x.id !== s.id)) }) }}
+                <button aria-label={t.delete} onClick={e => { e.stopPropagation(); setPendingDelete({ msg: t.deleteDialog.scenOp, action: () => setScenarios(prev => prev.filter(x => x.id !== s.id)) }) }}
                   className="text-gray-500 hover:text-red-500"><span aria-hidden="true">✕</span></button>
               </div>
 
@@ -436,7 +439,7 @@ export default function Atelier4({ analyseId, initialData, analyse, flashMode, e
                                 </div>
                                 <div className="flex-1 grid grid-cols-1 sm:grid-cols-4 gap-2">
                                   <select value={a.type}
-                                    aria-label="Type d'action élémentaire"
+                                    aria-label={t.a11y.actionType}
                                     onChange={e => updateAction(s.id, a.id, 'type', e.target.value)}
                                     className="input text-xs">
                                     {TYPES_ACTION_ELEMENTAIRE.map(tae => (
@@ -484,7 +487,7 @@ export default function Atelier4({ analyseId, initialData, analyse, flashMode, e
                                     </select>
                                   )}
                                 </div>
-                                <button aria-label="Supprimer" onClick={() => removeAction(s.id, a.id)}
+                                <button aria-label={t.delete} onClick={() => removeAction(s.id, a.id)}
                                   className="text-gray-500 hover:text-red-500 mt-2"><span aria-hidden="true">✕</span></button>
                               </div>
                             )
@@ -557,9 +560,18 @@ export default function Atelier4({ analyseId, initialData, analyse, flashMode, e
         </div>
       )}
 
-      <button onClick={save} disabled={saving} className="btn-primary w-full text-base py-3">
-        {saving ? t.workshop.saving : t.workshop.saveNext}
-      </button>
+      {editable ? (
+        <button onClick={save} disabled={saving} className="btn-primary w-full text-base py-3">
+          {saving ? t.workshop.saving : t.workshop.saveNext}
+        </button>
+      ) : (
+        // Lecture seule : navigation de consultation, sans sauvegarde ni avancement de l'analyse.
+        <BoutonConsultation onClick={() => router.push(`/analyses/${analyseId}/atelier/5${flashMode ? '?mode=flash' : ''}`)} className="btn-primary w-full text-base py-3">
+          {t.workshop.nextReadOnly}
+        </BoutonConsultation>
+      )}
+
+      </ZoneEdition>
 
       {pendingDelete && (
         <ConfirmDialog

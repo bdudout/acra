@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { getAnalyseScope } from '@/lib/org-context.server'
 import { getOrgConfig } from '@/lib/org-config.server'
 import { withAccess } from '@/lib/with-access.server'
+import { peutEcrireRegistreRisques } from '@/lib/permissions'
 import { validateRiskItemInput, cleanRiskItem, niveauRisque } from '@/lib/risk-item'
 import { summarizeActions } from '@/lib/risk-action'
 import { riskActionsByRiskItem } from '@/lib/plan-action.server'
@@ -14,7 +15,13 @@ import { emitWebhookEvent } from '@/lib/webhook.server'
 import { entiteIdPourTexte } from '@/lib/entites.server'
 import { lirePagination, paginer, trier } from '@/lib/pagination'
 import { lireFiltresColonnes } from '@/lib/liste-colonnes'
+import { chargerRisquesLegers } from '@/lib/risk-items-liste.server'
 import { TRIS_RISQUES, COLONNES_RISQUES, baseRisques, filtrerRisques, lireNiveau, syntheseRisques, valeurTriRisque, type RisqueLeger } from '@/lib/risk-items-liste'
+import { cleanAppetitConfig } from '@/lib/appetit'
+import { statutCreationRegistre } from '@/lib/double-validation'
+import { demanderAcceptationRegistre } from '@/lib/double-validation.server'
+import { quatreYeuxCouvre } from '@/lib/quatre-yeux-config'
+import { qualiteListe } from '@/lib/qualite-liste.server'
 
 export const dynamic = 'force-dynamic'
 
@@ -42,16 +49,7 @@ export const GET = withAccess({ org: 'none' }, async (req, { user }) => {
   let restreint: string[] | null = null
   if (pg) {
     // Lot V1 : requête LÉGÈRE sur tout le registre (filtres, tri, compteurs), détail de la seule page.
-    const legers: RisqueLeger[] = (await prisma.riskItem.findMany({
-      where: { organizationId: orgId },
-      orderBy: [{ createdAt: 'desc' }],
-      select: { id: true, intitule: true, taxonomieCode: true, entite: true, proprietaire: true, statut: true, graviteInherente: true, vraisemblanceInherente: true, graviteResiduelle: true, vraisemblanceResiduelle: true, processus: { select: { nom: true } } },
-    })).map(r => ({
-      id: r.id, intitule: r.intitule, taxonomieCode: r.taxonomieCode, entite: r.entite, proprietaire: r.proprietaire, statut: r.statut,
-      processusNom: r.processus?.nom ?? null,
-      niveauInherent: niveauRisque(r.graviteInherente, r.vraisemblanceInherente),
-      niveauResiduel: niveauRisque(r.graviteResiduelle, r.vraisemblanceResiduelle),
-    }))
+    const legers: RisqueLeger[] = await chargerRisquesLegers(orgId)
     const base = baseRisques(legers, lireNiveau(sp.get('niveau')))
     synthese = syntheseRisques(legers, base)
     const filtres = filtrerRisques(base, { q: pg.q, colonnes: lireFiltresColonnes(sp, COLONNES_RISQUES) })
@@ -114,9 +112,12 @@ export const GET = withAccess({ org: 'none' }, async (req, { user }) => {
     }
   }
 
+  // Qualité (audit UX B1) : demande en attente et motif de masquage de « Demander la validation », requêtes fixes.
+  const qualite = await qualiteListe({ orgId, cfg: orgConfig, cibleType: 'RISK_ITEM', userId: user.id, items: rows.map(r => ({ id: r.id })) })
   const now = new Date()
   const risks = rows.map(({ processus, ...r }) => ({
     ...r,
+    ...qualite.get(r.id),
     processusNom: processus?.nom ?? null,
     niveauInherent: niveauRisque(r.graviteInherente, r.vraisemblanceInherente),
     niveauResiduel: niveauRisque(r.graviteResiduelle, r.vraisemblanceResiduelle),
@@ -147,11 +148,11 @@ async function actionsDesRisques(orgId: string, ids: string[]): Promise<Map<stri
   return map
 }
 
-// POST /api/risk-items — déclarer un risque (tout rôle sauf LECTEUR, module actif).
+// POST /api/risk-items — déclarer un risque (peutEcrireRegistreRisques : ni LECTEUR, ni AUDITEUR, ni DIRECTION_METIER ; module actif).
 export const POST = withAccess({ org: 'active', rateLimit: { bucket: 'risk-items' } }, async (req, { user, role: userRole, orgId }) => {
   const userId = user.id
   // Rôle EFFECTIF dans l'organisation active (pas le rôle d'instance) → A01/CWE-863.
-  if (userRole === 'LECTEUR') return NextResponse.json({ error: 'Rôle non autorisé' }, { status: 403 })
+  if (!peutEcrireRegistreRisques(userRole)) return NextResponse.json({ error: 'forbidden' }, { status: 403 })
   const orgConfig = await getOrgConfig(orgId)
   if (!orgConfig.registreRisquesActive) return NextResponse.json({ error: 'Module non activé' }, { status: 403 })
 
@@ -164,9 +165,15 @@ export const POST = withAccess({ org: 'active', rateLimit: { bucket: 'risk-items
     const p = await prisma.processus.findFirst({ where: { id: data.processusId, organizationId: orgId }, select: { id: true } })
     if (!p) return NextResponse.json({ error: 'processus_invalide' }, { status: 400 })
   }
+  // Double validation (si le quatre yeux couvre l'acceptation du registre) : un risque hors appétit déclaré ACCEPTE est
+  // enregistré EVALUE et l'acceptation devient une demande ; déclaré ACCEPTE sans cotation résiduelle, il est refusé
+  // (jamais « hors appétit » sinon).
+  const dv = statutCreationRegistre(data, quatreYeuxCouvre(orgConfig, 'ACCEPTATION_RISQUE_REGISTRE'), cleanAppetitConfig(orgConfig.appetitRisque))
+  if (dv.erreur) return NextResponse.json({ error: dv.erreur }, { status: 400 })
   // Lien au référentiel des entités si le texte saisi y est identique (consolidation des entités).
-  const risk = await prisma.riskItem.create({ data: { ...data, organizationId: orgId, provenance: 'MANUEL', entiteId: await entiteIdPourTexte(orgId, data.entite) } })
+  const risk = await prisma.riskItem.create({ data: { ...dv.item, organizationId: orgId, provenance: 'MANUEL', entiteId: await entiteIdPourTexte(orgId, data.entite) } })
+  const demande = dv.demander ? (await demanderAcceptationRegistre({ organizationId: orgId, cibleId: risk.id, libelle: risk.intitule, etat: risk, demandeurId: userId, demandeurRole: userRole, ip: getClientIp(req) })).demande : null
   await auditLog('ORGANIZATION_CONFIG_UPDATED', { userId, userRole, ip: getClientIp(req), details: { scope: 'risk-item', action: 'create', id: risk.id, intitule: data.intitule } })
   await emitWebhookEvent(orgId, 'risk.created', { id: risk.id, intitule: risk.intitule })
-  return NextResponse.json(risk, { status: 201 })
+  return NextResponse.json(demande ? { ...risk, doubleValidation: true, demandeId: demande.id } : risk, { status: 201 })
 })
