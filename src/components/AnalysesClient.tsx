@@ -13,7 +13,7 @@ import { useModalA11y } from '@/lib/use-modal-a11y'
 import { formatDate } from '@/lib/format'
 import { AlertCircle, AlertTriangle, ArrowDown, Calendar, CheckCircle2, Circle, ClipboardList, Clock, Download, FileJson, FileSpreadsheet, FileText, FolderOpen, Landmark, Link2, Pencil, Presentation, Search, Settings, ShieldCheck, Sparkles, Trash2, Trophy, Upload, VenetianMask } from 'lucide-react'
 import { statutDepuisParam, type FiltreStatutAnalyse } from '@/lib/analyses-liste'
-import { cleLibelleStatut, clotureeApresApprobation, statutAffiche } from '@/lib/analyse-statut-affichage'
+import { cleLibelleStatut, clotureeApresApprobation, estCloturee, statutAffiche } from '@/lib/analyse-statut-affichage'
 import { useListePaginee } from '@/lib/use-liste-paginee'
 import type { MetaPagination } from '@/lib/pagination'
 import Pagination from '@/components/Pagination'
@@ -356,7 +356,8 @@ export default function AnalysesClient({ demo = false, projets360 = false, canCr
             {filtered.map(a => {
               const _ai = Math.min(a.atelierCourant - 1, 4)
               const atelier = { ...ATELIERS_META[_ai], ...((t.ateliersMeta as any)[_ai] ?? {}) }
-              const pct = Math.round((a.atelierCourant / 5) * 100)
+              const fermee = estCloturee(a.statut)
+              const pct = fermee ? 100 : Math.round((a.atelierCourant / 5) * 100)
               // Indicateurs calculés en base (lib/analyses-summary.server.ts, T13).
               const maxRisk = a.riskSummary?.maxRisk ?? 0
               const critiques = a.riskSummary?.critiques ?? 0
@@ -462,7 +463,7 @@ export default function AnalysesClient({ demo = false, projets360 = false, canCr
                           <div className="bg-ebios-500 h-2 rounded-full" style={{ width: `${pct}%` }} />
                         </div>
                         <span className="text-xs text-gray-500">
-                          {(() => { const AtIcon = ATELIER_ICONS[_ai]; return AtIcon ? <AtIcon size={13} className="inline align-[-0.15em] mr-1" aria-hidden="true" /> : null })()}{t.analyses.workshop} {a.atelierCourant}/5
+                          {fermee ? null : <>{(() => { const AtIcon = ATELIER_ICONS[_ai]; return AtIcon ? <AtIcon size={13} className="inline align-[-0.15em] mr-1" aria-hidden="true" /> : null })()}{t.analyses.workshop} {a.atelierCourant}/5</>}
                         </span>
                       </div>
                     </div>

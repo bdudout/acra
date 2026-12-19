@@ -40,6 +40,16 @@ describe('AnalysesClient — badge de statut fusionné', () => {
     expect(within(b).getByText(fr.analyses.closedNote)).toBeInTheDocument()
     expect(within(a).queryByText(fr.analyses.closedNote)).toBeNull()
   })
+  it('analyse approuvée : pas de « Atelier n/5 » trompeur, barre à 100 % (rejeu 17)', async () => {
+    fetchMock.mockResolvedValue(liste([{ ...analyse('A', 'APPROUVE', '2026-12-01'), atelierCourant: 1 }, { ...analyse('B', 'EN_COURS'), atelierCourant: 2 }]))
+    render(<AnalysesClient />)
+    const a = await carte('Analyse A')
+    const b = await carte('Analyse B')
+    expect(within(a).queryByText(/\/5/)).toBeNull()
+    expect((a.querySelector('.bg-ebios-500') as HTMLElement).style.width).toBe('100%')
+    expect(within(b).getByText(/2\/5/)).toBeInTheDocument()
+  })
+
   it('TERMINE jamais approuvée (ancienne fin d’atelier) : garde « Terminée »', async () => {
     fetchMock.mockResolvedValue(liste([analyse('C', 'TERMINE')], 1))
     render(<AnalysesClient />)
