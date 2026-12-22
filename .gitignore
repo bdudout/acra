@@ -72,3 +72,6 @@ backups/
 
 # Worktrees git temporaires créés par Claude Code (agents isolés)
 .claude/worktrees/
+
+# Sites Caddy propres à un serveur (cf. Caddyfile)
+/caddy-sites/
