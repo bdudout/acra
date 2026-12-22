@@ -9,7 +9,9 @@ import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { Building2, UserPlus, Trash2, Plus, CornerDownRight } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n/context'
-import { ROLE_LABELS, ROLES_ATTRIBUABLES } from '@/lib/permissions'
+import { ROLES_ATTRIBUABLES } from '@/lib/permissions'
+import { isApiErrorCode } from '@/lib/api-error'
+import { DEMO_MAX_INVITATIONS_PAR_ORG, DEMO_MAX_SOUS_ORGS } from '@/lib/demo-garde-fous'
 
 const ASSIGNABLE_ROLES = ROLES_ATTRIBUABLES
 type AssignableRole = typeof ASSIGNABLE_ROLES[number]
@@ -17,7 +19,8 @@ type AssignableRole = typeof ASSIGNABLE_ROLES[number]
 interface Entite { id: string; nom: string; parentId: string | null; actif: boolean; depth: number; isRoot: boolean; membres: number; analyses: number }
 interface Member { id: string; role: string; scope: string; user: { id: string; name: string | null; email: string } }
 
-export default function EntitesRolesManager({ orgId }: { orgId: string }) {
+/** `demo` : site de démonstration — plafonds de sous-organisations et d'invitations annoncés (cf. lib/demo-garde-fous). */
+export default function EntitesRolesManager({ orgId, demo = false }: { orgId: string; demo?: boolean }) {
   const { t } = useTranslation()
   const e = t.entites
   const base = `/api/organizations/${orgId}/entites`
@@ -63,7 +66,7 @@ export default function EntitesRolesManager({ orgId }: { orgId: string }) {
       body: JSON.stringify({ nom, parentId: newParent || undefined }),
     })
     setAdding(false)
-    if (!res.ok) { setError(e.error); return }
+    if (!res.ok) { setError(await messageRefus(res)); return }
     setNewNom(''); setNewParent('')
     await loadEntites()
   }
@@ -76,7 +79,7 @@ export default function EntitesRolesManager({ orgId }: { orgId: string }) {
       body: JSON.stringify({ email: mEmail.trim(), role: mRole, scope: mScope }),
     })
     setAddingMember(false)
-    if (!res.ok) { setError(e.error); return }
+    if (!res.ok) { setError(await messageRefus(res)); return }
     // Mode INVITATION (T23) : rien n'est rattaché tant que la personne n'a pas accepté.
     if (res.status === 202) { setNotice(e.invitationSent.replace('{email}', mEmail.trim())); setMEmail(''); return }
     setMEmail('')
@@ -92,6 +95,13 @@ export default function EntitesRolesManager({ orgId }: { orgId: string }) {
 
   const selected = entites.find(x => x.id === selId) ?? null
 
+  /** Message d'un refus : code d'API traduit (dont les plafonds du site de démonstration), sinon le message générique. */
+  async function messageRefus(res: Response): Promise<string> {
+    const data: unknown = await res.json().catch(() => null)
+    const code = data && typeof data === 'object' ? (data as { error?: unknown }).error : undefined
+    return isApiErrorCode(code) ? t.apiErrors[code] : e.error
+  }
+
   return (
     <div className="space-y-6">
       <div>
@@ -99,6 +109,7 @@ export default function EntitesRolesManager({ orgId }: { orgId: string }) {
         <p className="text-gray-500 text-sm mt-0.5 max-w-2xl">{e.subtitle}</p>
       </div>
 
+      {demo && <p role="note" className="rounded-lg border border-amber-200 bg-amber-50 dark:bg-amber-500/10 dark:border-amber-500/30 px-3 py-2 text-sm text-amber-900 dark:text-amber-100">{t.demoGardes.limitesEntites.replace('{sousOrgs}', String(DEMO_MAX_SOUS_ORGS)).replace('{invitations}', String(DEMO_MAX_INVITATIONS_PAR_ORG))}</p>}
       {error && <div className="rounded-lg border border-red-200 bg-red-50 text-red-700 px-3 py-2 text-sm">{error}</div>}
       {notice && <div role="status" className="rounded-lg border border-green-200 bg-green-50 text-green-800 px-3 py-2 text-sm">{notice}</div>}
 
@@ -129,17 +140,17 @@ export default function EntitesRolesManager({ orgId }: { orgId: string }) {
         {/* Arborescence */}
         <div className="card p-4">
           <h2 className="text-sm font-semibold text-gray-800 mb-3">{e.treeTitle}</h2>
-          {loading ? <p className="text-gray-400 text-sm py-6 text-center">{e.loading}</p> : (
+          {loading ? <p className="text-gray-600 text-sm py-6 text-center">{e.loading}</p> : (
             <ul className="space-y-1">
               {entites.map(x => (
                 <li key={x.id}>
                   <button onClick={() => setSelId(x.id)}
                     style={{ paddingLeft: `${8 + x.depth * 18}px` }}
-                    className={`w-full text-left rounded-md px-2 py-1.5 text-sm flex items-center gap-1.5 transition ${selId === x.id ? 'bg-ebios-50 ring-1 ring-ebios-300 text-ebios-900' : 'hover:bg-gray-50 text-gray-800'}`}>
+                    className={`w-full text-left rounded-md px-2 py-1.5 text-sm flex items-center gap-1.5 transition ${selId === x.id ? 'bg-ebios-50 ring-1 ring-ebios-300 text-ebios-900 dark:text-ebios-100' : 'hover:bg-gray-50 text-gray-800'}`}>
                     {x.depth > 0 && <CornerDownRight size={13} className="text-gray-300 shrink-0" aria-hidden="true" />}
                     <span className="font-medium truncate">{x.nom}</span>
-                    {x.isRoot && <span className="rounded-sm bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-gray-500 shrink-0">{e.rootBadge}</span>}
-                    <span className="ml-auto text-[11px] text-gray-400 shrink-0">{e.membresN.replace('{n}', String(x.membres))}</span>
+                    {x.isRoot && <span className="rounded-sm bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-gray-600 shrink-0">{e.rootBadge}</span>}
+                    <span className="ml-auto text-[11px] text-gray-600 shrink-0">{e.membresN.replace('{n}', String(x.membres))}</span>
                   </button>
                 </li>
               ))}
@@ -150,22 +161,22 @@ export default function EntitesRolesManager({ orgId }: { orgId: string }) {
         {/* Membres de l'entité sélectionnée */}
         <div className="card p-4">
           {!selected ? (
-            <p className="text-gray-400 text-sm py-6 text-center">{e.selectEntite}</p>
+            <p className="text-gray-600 text-sm py-6 text-center">{e.selectEntite}</p>
           ) : (
             <>
               <h2 className="text-sm font-semibold text-gray-800 mb-3">{e.membresTitle.replace('{nom}', selected.nom)}</h2>
               <ul className="divide-y divide-gray-100 mb-4">
-                {members.length === 0 && <li className="text-gray-400 text-sm py-3">{e.noMembers}</li>}
+                {members.length === 0 && <li className="text-gray-600 text-sm py-3">{e.noMembers}</li>}
                 {members.map(m => (
                   <li key={m.id} className="flex items-center gap-2 py-2 text-sm">
                     <div className="min-w-0">
                       <div className="text-gray-800 truncate">{m.user.name || m.user.email}</div>
-                      <div className="text-[11px] text-gray-400 truncate">
-                        {m.user.email} · {ROLE_LABELS[m.role as keyof typeof ROLE_LABELS] ?? m.role} · {m.scope === 'SUBTREE' ? e.scopeSubtree : e.scopeNode}
+                      <div className="text-[11px] text-gray-600 truncate">
+                        {m.user.email} · {(t.roles as Record<string, string>)[m.role] ?? m.role} · {m.scope === 'SUBTREE' ? e.scopeSubtree : e.scopeNode}
                       </div>
                     </div>
                     <button onClick={() => retirerMembre(m.id)} title={e.remove}
-                      className="ml-auto text-gray-400 hover:text-red-600 shrink-0"><Trash2 size={15} aria-hidden="true" /></button>
+                      className="ml-auto text-gray-500 hover:text-red-600 shrink-0"><Trash2 size={15} aria-hidden="true" /></button>
                   </li>
                 ))}
               </ul>
@@ -181,7 +192,7 @@ export default function EntitesRolesManager({ orgId }: { orgId: string }) {
                     <span className="block font-medium mb-1">{e.roleLabel}</span>
                     <select value={mRole} onChange={ev => setMRole(ev.target.value as AssignableRole)}
                       className="w-full border border-gray-300 rounded-md px-2 py-1.5 text-sm bg-white text-gray-800">
-                      {ASSIGNABLE_ROLES.map(r => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
+                      {ASSIGNABLE_ROLES.map(r => <option key={r} value={r}>{t.roles[r]}</option>)}
                     </select>
                   </label>
                   <label className="text-xs text-gray-500 flex-1 min-w-36">

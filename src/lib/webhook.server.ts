@@ -1,6 +1,7 @@
 // ─── Émission & livraison des webhooks sortants (couche serveur) ─────────────
 import { prisma } from '@/lib/prisma'
 import { safeHttpsRequest } from '@/lib/safe-fetch.server'
+import { gardeFonctionDemo } from '@/lib/demo-garde-fous.server'
 import {
   webhookSubscribers,
   signWebhookPayload,
@@ -73,6 +74,8 @@ const DELIVERY_TIMEOUT_MS = 10_000
  * `resolveDeliveryUpdate`. Retourne un petit résumé pour le cron.
  */
 export async function dispatchDueWebhooks(limit = 50): Promise<{ traitees: number; livrees: number; echecs: number }> {
+  // Site de démonstration : aucune livraison sortante (défense en profondeur, la création est déjà refusée).
+  if (await gardeFonctionDemo('WEBHOOKS')) return { traitees: 0, livrees: 0, echecs: 0 }
   const due = await prisma.webhookDelivery.findMany({
     where: { statut: 'EN_ATTENTE', prochaineTentative: { lte: new Date() } },
     orderBy: { prochaineTentative: 'asc' },

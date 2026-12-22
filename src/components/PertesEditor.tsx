@@ -40,18 +40,18 @@ export default function PertesEditor({ pertes, recups, config, onChange, readOnl
         <ul className="mt-1 space-y-1.5">
           {pertes.map((l, i) => (
             <li key={i} className="flex flex-wrap items-center gap-2">
-              <select aria-label={`${n.ligneType} — perte ${i + 1}`} value={l.type} disabled={readOnly} onChange={e => setP(i, { type: e.target.value })} className={inp}>
+              <select aria-label={`${n.ligneType} — ${n.pertesTitle} ${i + 1}`} value={l.type} disabled={readOnly} onChange={e => setP(i, { type: e.target.value })} className={inp}>
                 {types.map(x => <option key={x.code} value={x.code}>{typeLabel(x)}</option>)}
                 {!types.some(x => x.code === l.type) && <option value={l.type}>{l.type}</option>}
               </select>
-              <input type="number" min="0" step="0.01" aria-label={`${n.ligneMontant} — perte ${i + 1}`} value={l.montant} disabled={readOnly}
+              <input type="number" min="0" step="0.01" aria-label={`${n.ligneMontant} — ${n.pertesTitle} ${i + 1}`} value={l.montant} disabled={readOnly}
                 onChange={e => setP(i, { montant: Number(e.target.value) })} className={`${inp} w-28`} />
-              <input aria-label={`${n.ligneDevise} — perte ${i + 1}`} value={l.devise} maxLength={3} disabled={readOnly}
+              <input aria-label={`${n.ligneDevise} — ${n.pertesTitle} ${i + 1}`} value={l.devise} maxLength={3} disabled={readOnly}
                 onChange={e => setP(i, { devise: e.target.value.toUpperCase() })} className={`${inp} w-16`} />
-              <select aria-label={`${n.ligneStatut} — perte ${i + 1}`} value={l.statut} disabled={readOnly} onChange={e => setP(i, { statut: e.target.value as LignePerte['statut'] })} className={inp}>
+              <select aria-label={`${n.ligneStatut} — ${n.pertesTitle} ${i + 1}`} value={l.statut} disabled={readOnly} onChange={e => setP(i, { statut: e.target.value as LignePerte['statut'] })} className={inp}>
                 {STATUTS_LIGNE.map(s => <option key={s} value={s}>{statutLabels[s]}</option>)}
               </select>
-              {!readOnly && <button type="button" aria-label={`${n.retirer} — perte ${i + 1}`} onClick={() => onChange({ pertes: pertes.filter((_, k) => k !== i), recups })} className="text-xs text-red-500 hover:underline">{n.retirer}</button>}
+              {!readOnly && <button type="button" aria-label={`${n.retirer} — ${n.pertesTitle} ${i + 1}`} onClick={() => onChange({ pertes: pertes.filter((_, k) => k !== i), recups })} className="text-xs text-red-500 hover:underline">{n.retirer}</button>}
             </li>
           ))}
         </ul>
@@ -63,14 +63,14 @@ export default function PertesEditor({ pertes, recups, config, onChange, readOnl
         <ul className="mt-1 space-y-1.5">
           {recups.map((l, i) => (
             <li key={i} className="flex flex-wrap items-center gap-2">
-              <select aria-label={`${n.ligneType} — récupération ${i + 1}`} value={l.type} disabled={readOnly} onChange={e => setR(i, { type: e.target.value })} className={inp}>
+              <select aria-label={`${n.ligneType} — ${n.recupTitle} ${i + 1}`} value={l.type} disabled={readOnly} onChange={e => setR(i, { type: e.target.value })} className={inp}>
                 {TYPES_RECUPERATION.map(x => <option key={x} value={x}>{recupLabels[x]}</option>)}
               </select>
-              <input type="number" min="0" step="0.01" aria-label={`${n.ligneMontant} — récupération ${i + 1}`} value={l.montant} disabled={readOnly}
+              <input type="number" min="0" step="0.01" aria-label={`${n.ligneMontant} — ${n.recupTitle} ${i + 1}`} value={l.montant} disabled={readOnly}
                 onChange={e => setR(i, { montant: Number(e.target.value) })} className={`${inp} w-28`} />
-              <input aria-label={`${n.ligneDevise} — récupération ${i + 1}`} value={l.devise} maxLength={3} disabled={readOnly}
+              <input aria-label={`${n.ligneDevise} — ${n.recupTitle} ${i + 1}`} value={l.devise} maxLength={3} disabled={readOnly}
                 onChange={e => setR(i, { devise: e.target.value.toUpperCase() })} className={`${inp} w-16`} />
-              {!readOnly && <button type="button" aria-label={`${n.retirer} — récupération ${i + 1}`} onClick={() => onChange({ pertes, recups: recups.filter((_, k) => k !== i) })} className="text-xs text-red-500 hover:underline">{n.retirer}</button>}
+              {!readOnly && <button type="button" aria-label={`${n.retirer} — ${n.recupTitle} ${i + 1}`} onClick={() => onChange({ pertes, recups: recups.filter((_, k) => k !== i) })} className="text-xs text-red-500 hover:underline">{n.retirer}</button>}
             </li>
           ))}
         </ul>

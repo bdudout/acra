@@ -59,11 +59,82 @@ rollback() {
   rm -f "$state_dir/pending"
   echo 'Version précédente restaurée ; déploiement considéré en échec.'
 }
+# Fichiers lus SUR LE SERVEUR (non contenus dans l'image) : ils doivent être ceux de la révision déployée,
+# sinon la nouvelle image tourne avec un planificateur, des compose ou un Caddyfile périmés (relecture 1.0.6).
+# Comparaison par git avec la révision du manifeste, sans jamais modifier l'arbre (aucun pull automatique).
+SERVER_FILES=(scripts 'docker-compose*.yml' Caddyfile)
+check_server_files() {
+  local sync="git fetch origin && git checkout $REVISION -- scripts 'docker-compose*.yml' Caddyfile"
+  if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    echo "Le répertoire de déploiement n'est pas un dépôt git : impossible de vérifier scripts/, docker-compose*.yml et Caddyfile." >&2
+    echo "Synchroniser ces fichiers sur la révision $REVISION, puis relancer." >&2
+    return 1
+  fi
+  if ! git cat-file -e "$REVISION^{commit}" 2>/dev/null; then
+    echo "Révision $REVISION ($VERSION) absente du dépôt du serveur. Synchroniser les fichiers du serveur, puis relancer :" >&2
+    echo "  $sync" >&2
+    return 1
+  fi
+  local ecarts
+  ecarts="$(git diff --name-only "$REVISION" -- "${SERVER_FILES[@]}")"
+  if [[ -n "$ecarts" ]]; then
+    echo "Fichiers du serveur différents de la révision $REVISION ($VERSION) :" >&2
+    sed 's/^/  /' <<< "$ecarts" >&2
+    echo "Les synchroniser (aucune mise à jour automatique), puis relancer :" >&2
+    echo "  git checkout $REVISION -- scripts 'docker-compose*.yml' Caddyfile" >&2
+    return 1
+  fi
+}
+# Clé de chaînage du journal d'audit : obligatoire en mode release (démo/production) avant le premier scellement.
+# Seule sa PRÉSENCE est testée ; la valeur n'est jamais lue dans une variable affichée ni journalisée.
+check_audit_key() {
+  [[ -n "${AUDIT_CHAIN_KEY:-}" ]] && return 0
+  [[ -f .env ]] && grep -Eq '^[[:space:]]*(export[[:space:]]+)?AUDIT_CHAIN_KEY=["'"'"']?[^"'"'"'[:space:]#]' .env && return 0
+  echo 'AUDIT_CHAIN_KEY absente de .env : le journal d'"'"'audit serait chaîné sans clé secrète.' >&2
+  echo 'Générer la clé UNE fois, la conserver au coffre, puis l'"'"'ajouter à .env (mode 600) sans l'"'"'afficher :' >&2
+  echo '  printf "AUDIT_CHAIN_KEY=%s\n" "$(openssl rand -base64 32)" >> .env' >&2
+  echo 'Ne jamais la changer ensuite (docs/runbook-exploitation.md).' >&2
+  return 1
+}
+rollback_image() {
+  # Retour par l'IMAGE SEULE après finalize : la base et les documents sont conservés (aucune restauration,
+  # aucun migrator). Possible seulement si les migrations apparues depuis sont additives (runbook § retour arrière).
+  [[ ! -f "$state_dir/pending" ]] || { echo 'Une livraison attend une recette : utiliser « rollback ».' >&2; return 1; }
+  [[ -f "$state_dir/current" && -f "$state_dir/previous" ]] || { echo 'Aucune version précédente qualifiée : retour par l'"'"'image impossible.' >&2; return 1; }
+  local cur_hash prev_hash
+  cur_hash="$(sed -n '4p' "$state_dir/current")"; prev_hash="$(sed -n '4p' "$state_dir/previous")"
+  load_state "$state_dir/previous"
+  validate || { echo 'Manifeste de la version précédente invalide.' >&2; return 1; }
+  if [[ "$cur_hash" != "$prev_hash" && "${1:-}" != "--migrations-additives" ]]; then
+    echo "Les migrations ont changé depuis $VERSION. Vérifier qu'elles sont toutes additives (notes de version)," >&2
+    echo 'puis relancer avec --migrations-additives. Sinon : restauration (dernier recours, perd les écritures postérieures).' >&2
+    return 1
+  fi
+  "${compose[@]}" config --quiet
+  if ! { "${compose[@]}" up -d --no-build --no-deps --wait app && check_health; }; then
+    echo "L'image $VERSION ne démarre pas sainement : relance de l'image courante." >&2
+    load_state "$state_dir/current"
+    "${compose[@]}" up -d --no-build --no-deps --wait app || true
+    return 1
+  fi
+  "${compose[@]}" up -d --no-build --no-deps caddy scheduler cron
+  cp "$state_dir/current" "$state_dir/rolled-back"
+  cp "$state_dir/previous" "$state_dir/current"
+  echo "Retour à $VERSION par l'image seule : base et documents conservés, aucune migration rejouée."
+  if [[ "$cur_hash" != "$prev_hash" ]]; then
+    echo "Noter l'heure UTC du retour : à la prochaine montée de version, jouer la reprise SQL décrite dans"
+    echo "docs/runbook-exploitation.md (« Retour arrière d'une release en mode image »)."
+  fi
+}
 case "$mode" in
   rollback)
     load_state "$state_dir/pending"
     rollback
     exit 0
+    ;;
+  rollback-image)
+    rollback_image "${2:-}"
+    exit $?
     ;;
   finalize)
     load_state "$state_dir/pending"
@@ -80,8 +151,10 @@ case "$mode" in
     export ACRA_IMAGE
     validate || { echo 'Paramètres de release invalides.' >&2; exit 1; }
     [[ ! -f "$state_dir/pending" ]] || { echo 'Une livraison attend une recette ou une restauration.' >&2; exit 1; }
+    check_server_files || exit 1
+    check_audit_key || exit 1
     ;;
-  *) echo 'Usage : deploy-release.sh stage IMAGE VERSION SHA MIGRATIONS_HASH | finalize | rollback' >&2; exit 1 ;;
+  *) echo 'Usage : deploy-release.sh stage IMAGE VERSION SHA MIGRATIONS_HASH | finalize | rollback | rollback-image [--migrations-additives]' >&2; exit 1 ;;
 esac
 "${compose[@]}" config --quiet
 if [[ ! -f "$state_dir/current" && -n "$("${compose[@]}" ps -q app)" ]]; then

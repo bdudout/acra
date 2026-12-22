@@ -2,13 +2,19 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { NextRequest } from 'next/server'
 
-const m = vi.hoisted(() => ({ session: vi.fn(), load: vi.fn(), update: vi.fn(), audit: vi.fn(), count: vi.fn(), del: vi.fn(), create: vi.fn(), tx: vi.fn() }))
+const m = vi.hoisted(() => ({ session: vi.fn(), load: vi.fn(), update: vi.fn(), audit: vi.fn(), count: vi.fn(), del: vi.fn(), create: vi.fn(), tx: vi.fn(), avant: vi.fn(), lies: vi.fn(), count0: vi.fn() }))
 vi.mock('next-auth', () => ({ getServerSession: m.session }))
 vi.mock('@/lib/auth', () => ({ authOptions: {} }))
-vi.mock('@/lib/prisma', () => ({ prisma: {
-  incident: { update: m.update }, processus: { findFirst: vi.fn() }, riskItem: { findFirst: vi.fn(async () => ({ id: 'r1' })), count: m.count },
-  incidentRisque: { deleteMany: m.del, createMany: m.create }, $transaction: m.tx,
-} }))
+vi.mock('@/lib/prisma', () => {
+  const prisma: Record<string, unknown> = {
+    // Écriture conditionnée (updateMany) relayée vers m.update pour garder les assertions sur `data`.
+    incident: { updateMany: vi.fn(async (a: { data: object }) => { m.update(a); return { count: m.count0() ? 0 : 1 } }), findFirst: m.avant, findUniqueOrThrow: vi.fn(async () => ({ id: 'i1', statut: 'QUALIFIE' })) },
+    processus: { findFirst: vi.fn() }, riskItem: { findFirst: vi.fn(async () => ({ id: 'r1' })), count: m.count },
+    incidentRisque: { deleteMany: m.del, createMany: m.create, findMany: m.lies },
+  }
+  prisma.$transaction = vi.fn(async (fn: (tx: unknown) => unknown) => fn(prisma))
+  return { prisma }
+})
 vi.mock('@/lib/logger', () => ({ auditLog: m.audit, getClientIp: () => '127.0.0.1' }))
 vi.mock('@/lib/incident-access.server', () => ({ loadIncidentInScope: m.load, peutQualifier: (role: string) => ['RISK_MANAGER', 'RSSI', 'ADMIN'].includes(role) }))
 import { PATCH } from '@/app/api/incidents/[id]/route'
@@ -23,8 +29,9 @@ beforeEach(() => {
     incident: { id: 'i1', organizationId: 'o1', statut: 'QUALIFIE', declarantId: 'u0', intitule: 'DDoS', pertes: [], recuperationsLignes: [], quasiIncident: false, champs: {}, taxonomieCode: 'CYBER' },
     incidentsConfig: {}, champsPersonnalises: {} })
   m.update.mockImplementation((a: { data: object }) => ({ id: 'i1', statut: 'QUALIFIE', ...a.data }))
-  m.del.mockReturnValue('DEL'); m.create.mockReturnValue('CREATE')
-  m.tx.mockImplementation(async (ops: unknown[]) => ops.map(o => (typeof o === 'string' ? o : o)))
+  m.avant.mockResolvedValue({ id: 'i1', organizationId: 'o1', statut: 'QUALIFIE', intitule: 'DDoS', riskItemId: 'r2', statutQualite: 'BROUILLON' })
+  m.lies.mockResolvedValue([{ riskItemId: 'r2' }])
+  m.count0.mockReturnValue(false)
 })
 
 describe('association incident → risques du registre', () => {
@@ -49,6 +56,27 @@ describe('association incident → risques du registre', () => {
   })
   it('sans liste fournie : les liaisons ne sont pas touchées', async () => {
     expect((await patch({ intitule: 'DDoS massif' }))!.status).toBe(200)
+    expect(m.del).not.toHaveBeenCalled()
+  })
+})
+
+describe('donnée golden (G2d) : risques liés', () => {
+  const valide = { id: 'i1', organizationId: 'o1', statut: 'QUALIFIE', intitule: 'DDoS', riskItemId: 'r2', statutQualite: 'VALIDE', qualiteValideurIds: ['v1'], qualiteValideLe: null }
+  it('ajout d’un risque secondaire (principal inchangé) sur un incident validé → BROUILLON', async () => {
+    m.avant.mockResolvedValue(valide); m.count.mockResolvedValue(2)
+    expect((await patch({ riskItemIds: ['r2', 'r1'] }))!.status).toBe(200)
+    expect(m.update.mock.calls[0][0].data).toMatchObject({ riskItemId: 'r2', statutQualite: 'BROUILLON' })
+    expect(m.update.mock.calls[0][0].where).toEqual({ id: 'i1', organizationId: 'o1', statutQualite: 'VALIDE' })
+  })
+  it('même ensemble de risques → statut qualité inchangé', async () => {
+    m.avant.mockResolvedValue(valide); m.count.mockResolvedValue(1)
+    expect((await patch({ riskItemIds: ['r2'] }))!.status).toBe(200)
+    expect(m.update.mock.calls[0][0].data).not.toHaveProperty('statutQualite')
+  })
+  it('statut qualité changé entre lecture et écriture → 409, liaisons non touchées', async () => {
+    m.avant.mockResolvedValue(valide); m.count.mockResolvedValue(1); m.count0.mockReturnValue(true)
+    const res = await patch({ riskItemIds: ['r2'] })
+    expect(res!.status).toBe(409)
     expect(m.del).not.toHaveBeenCalled()
   })
 })

@@ -28,7 +28,7 @@ describe('POST /api/cron/rapports-planifies', () => {
   it('génère le brouillon de la période précédente, créé par un ADMIN', async () => {
     const j = await (await POST(req())).json()
     vi.useRealTimers()
-    expect(j).toEqual({ ok: true, orgs: 1, created: 1 })
+    expect(j).toEqual({ ok: true, orgs: 1, created: 1, bloques: 0 })
     expect(m.create.mock.calls[0][0].data).toMatchObject({ organizationId: 'o1', code: 'R-INC-1', statut: 'BROUILLON', createdById: 'admin1', periodeDebut: new Date('2026-09-01T00:00:00Z'), periodeFin: new Date('2026-09-30T00:00:00Z') })
   })
   it('idempotent : édition déjà présente, ou module inactif, ou sans ADMIN → rien', async () => {

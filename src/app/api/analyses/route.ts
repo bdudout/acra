@@ -9,7 +9,7 @@ import { z } from 'zod'
 import { cleanTags, tagsUniques } from '@/lib/analyse-tags'
 import { Prisma } from '@prisma/client'
 import { lirePagination, paginer } from '@/lib/pagination'
-import { TRIS_ANALYSES, filtrerAnalyses, statutDepuisParam, trierAnalyses } from '@/lib/analyses-liste'
+import { TRIS_ANALYSES, compterTermineesSansApprobation, filtrerAnalyses, statutDepuisParam, trierAnalyses } from '@/lib/analyses-liste'
 import { analyseWhereClause } from '@/lib/permissions'
 import { getAnalyseScope } from '@/lib/org-context.server'
 import { auditLog, getClientIp } from '@/lib/logger'
@@ -50,7 +50,7 @@ const createSchema = z.object({
 // `?page=N&taille=&tri=&ordre=&q=&filter=&tag=` : liste paginée de l'écran « Analyses » (lot V1).
 const SELECT_LISTE = {
   id: true, nom: true, description: true, organisation: true,
-  secteur: true, statut: true, atelierCourant: true, tags: true,
+  secteur: true, statut: true, approuveLe: true, atelierCourant: true, tags: true,
   isSocle: true, socleId: true,
   socle: { select: { id: true, nom: true } },
   createdAt: true, updatedAt: true,
@@ -76,13 +76,13 @@ export const GET = withAccess({ org: 'none' }, async (req, { user }) => {
     const [legers, maxParAnalyse] = await Promise.all([
       prisma.analyse.findMany({
         where, orderBy: { updatedAt: 'desc' },
-        select: { id: true, nom: true, organisation: true, statut: true, tags: true, atelierCourant: true, updatedAt: true, _count: { select: { risques: true } } },
+        select: { id: true, nom: true, organisation: true, statut: true, approuveLe: true, tags: true, atelierCourant: true, updatedAt: true, _count: { select: { risques: true } } },
       }),
       prisma.risque.groupBy({ by: ['analyseId'], where: { analyse: where }, _max: { niveauRisque: true } }),
     ])
     const maxRisk = new Map(maxParAnalyse.map(r => [r.analyseId, r._max.niveauRisque ?? 0]))
     const tous = legers.map(a => ({ ...a, tags: Array.isArray(a.tags) ? (a.tags as string[]) : [], riskSummary: { maxRisk: maxRisk.get(a.id) ?? 0 } }))
-    const synthese = { total: tous.length, tags: tagsUniques(tous) }
+    const synthese = { total: tous.length, tags: tagsUniques(tous), termineesSansApprobation: compterTermineesSansApprobation(tous) }
     const filtres = filtrerAnalyses(tous, { q: pg.q, statut: statutDepuisParam(sp.get('filter')), tag: sp.get('tag') ?? '' })
     const page = paginer(trierAnalyses(filtres, pg.tri, pg.ordre), pg)
     // Détail (compteurs, socle, indicateurs de risque) des seules lignes de la page, ordre préservé.
@@ -179,7 +179,10 @@ export const POST = withAccess({ org: 'none', rateLimit: { bucket: 'analyses' } 
     let patternsArchi: string[]
     try { patternsArchi = normalizePatterns(data.patternsArchi, { max: orgConfig.patternsArchiMax, strict: true }) }
     catch { return NextResponse.json({ error: 'patterns_too_many' }, { status: 400 }) }
-    const initialContextError = validateInitialAnalysisContext({ secteur: data.secteur, patterns: patternsArchi })
+    // Démarche Flash (analyse express) : secteur et patterns se renseignent ensuite ; sinon ils sont exigés.
+    // Jamais pour un socle ni un projet 360 : les analyses dérivées héritent de leur contexte.
+    const flashSansContexte = data.demarcheFlash === true && !data.isSocle && methode !== 'PROJET_360'
+    const initialContextError = flashSansContexte ? null : validateInitialAnalysisContext({ secteur: data.secteur, patterns: patternsArchi })
     if (initialContextError) return NextResponse.json({ error: initialContextError }, { status: 400 })
 
     const analyse = await prisma.analyse.create({

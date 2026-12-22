@@ -76,7 +76,7 @@ export default function ConformitePie({ stats, frameworkNom, title, rateLabel, l
               </li>
             )
           })}
-          <li className="flex items-center gap-2 pt-1 border-t border-gray-100 text-gray-400">
+          <li className="flex items-center gap-2 pt-1 border-t border-gray-100 text-gray-500">
             <span className="flex-1">{stats.evalues}/{stats.total}</span>
           </li>
         </ul>

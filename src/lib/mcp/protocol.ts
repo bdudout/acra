@@ -24,6 +24,8 @@ const DEFAULT_SERVER_INFO: McpServerInfo = { name: 'acra', version: '1' }
 export interface McpToolResult {
   content: Array<{ type: 'text'; text: string }>
   isError?: boolean
+  /** Métadonnées MCP (provenance, marquage des données non fiables). */
+  _meta?: Record<string, unknown>
 }
 
 /** Fabrique un résultat d'outil texte (sérialise un objet en JSON lisible). */

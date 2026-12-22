@@ -3,6 +3,7 @@ import { Inter } from 'next/font/google'
 import './globals.css'
 import { Providers } from './providers'
 import Footer from '@/components/Footer'
+import SkipLink from '@/components/SkipLink'
 import CookieBanner from '@/components/CookieBanner'
 import DemoBanner from '@/components/DemoBanner'
 import { isDemoInstance } from '@/lib/demo-server'
@@ -93,12 +94,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body className={`${inter.className} flex flex-col min-h-screen`}>
-        {/* Lien d'évitement — RGAA 12.6 : permet aux utilisateurs clavier de
-            sauter la navigation et d'aller directement au contenu principal */}
-        <a href="#main-content" className="skip-link">
-          Aller au contenu principal
-        </a>
         <Providers>
+          {/* Lien d'évitement — RGAA 12.6 : permet aux utilisateurs clavier de sauter la
+              navigation ; traduit, avec repli sur <main>/<h1> si une page n'a pas #main-content. */}
+          <SkipLink />
           <BrandingProvider value={branding}>
             <div className="flex flex-col min-h-screen">
               {demo && <DemoBanner />}

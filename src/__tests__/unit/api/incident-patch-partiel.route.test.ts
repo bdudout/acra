@@ -2,10 +2,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { NextRequest } from 'next/server'
 
-const m = vi.hoisted(() => ({ session: vi.fn(), load: vi.fn(), update: vi.fn(), audit: vi.fn() }))
+const m = vi.hoisted(() => ({ session: vi.fn(), load: vi.fn(), update: vi.fn(), audit: vi.fn(), avant: vi.fn() }))
 vi.mock('next-auth', () => ({ getServerSession: m.session }))
 vi.mock('@/lib/auth', () => ({ authOptions: {} }))
-vi.mock('@/lib/prisma', () => ({ prisma: { incident: { update: m.update }, processus: { findFirst: vi.fn() }, riskItem: { findFirst: vi.fn() } } }))
+vi.mock('@/lib/prisma', () => {
+  const prisma: Record<string, unknown> = {
+    // Écriture conditionnée (updateMany) relayée vers m.update pour garder les assertions sur `data`.
+    incident: { updateMany: vi.fn(async (a: { data: object }) => { m.update(a); return { count: 1 } }), findFirst: m.avant, findUniqueOrThrow: vi.fn(async () => ({ id: 'i1', statut: 'QUALIFIE' })) },
+    processus: { findFirst: vi.fn() }, riskItem: { findFirst: vi.fn() },
+  }
+  prisma.$transaction = vi.fn(async (fn: (tx: unknown) => unknown) => fn(prisma))
+  return { prisma }
+})
 vi.mock('@/lib/logger', () => ({ auditLog: m.audit, getClientIp: () => '127.0.0.1' }))
 vi.mock('@/lib/incident-access.server', () => ({ loadIncidentInScope: m.load, peutQualifier: (role: string) => ['RISK_MANAGER', 'RSSI', 'ADMIN'].includes(role) }))
 import { PATCH } from '@/app/api/incidents/[id]/route'
@@ -21,6 +29,7 @@ beforeEach(() => {
   m.session.mockResolvedValue({ user: { id: 'u1', role: 'ANALYSTE' } })
   m.load.mockResolvedValue(stored())
   m.update.mockImplementation(async (a: { data: object }) => ({ id: 'i1', intitule: 'Panne du SI', statut: 'QUALIFIE', ...a.data }))
+  m.avant.mockResolvedValue({ id: 'i1', organizationId: 'o1', statut: 'QUALIFIE', intitule: 'Panne du SI', statutQualite: 'BROUILLON' })
 })
 
 describe('PATCH partiel', () => {
@@ -49,5 +58,19 @@ describe('PATCH partiel', () => {
     m.load.mockResolvedValue({ ...stored(), userRole: 'ANALYSTE' })
     expect((await patch({ doraInitialeSoumiseLe: '2026-10-05T10:15:00.000Z' }))!.status).toBe(403)
     expect(m.update).not.toHaveBeenCalled()
+  })
+})
+
+describe('donnée golden (G2d) : redescente en BROUILLON', () => {
+  const avant = { id: 'i1', organizationId: 'o1', statut: 'QUALIFIE', intitule: 'Panne du SI', statutQualite: 'VALIDE_4_YEUX', qualiteValideurIds: ['v1', 'v2'], qualiteValideLe: new Date('2026-11-01'), doraInitialeSoumiseLe: null }
+  it('champ métier réellement modifié sur un incident validé → BROUILLON, valideurs vidés', async () => {
+    m.avant.mockResolvedValue(avant)
+    expect((await patch({ intitule: 'Panne majeure du SI' }))!.status).toBe(200)
+    expect(m.update.mock.calls[0][0].data).toEqual(expect.objectContaining({ intitule: 'Panne majeure du SI', statutQualite: 'BROUILLON', qualiteValideurIds: [], qualiteValideLe: null }))
+  })
+  it('valeur identique → statut qualité inchangé', async () => {
+    m.avant.mockResolvedValue(avant)
+    expect((await patch({ intitule: 'Panne du SI' }))!.status).toBe(200)
+    expect(m.update.mock.calls[0][0].data).not.toHaveProperty('statutQualite')
   })
 })

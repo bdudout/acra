@@ -335,6 +335,7 @@
 .dark .text-green-600   { color: #86efac !important; } /* green-300  */
 .dark .text-green-700   { color: #bbf7d0 !important; } /* green-200  */
 .dark .text-green-800   { color: #dcfce7 !important; } /* green-100  */
+.dark .text-red-500     { color: #fca5a5 !important; } /* red-300 — liens « Supprimer » (recette 2026-12-16 : 3,85:1) */
 .dark .text-red-600     { color: #fca5a5 !important; } /* red-300    */
 .dark .text-red-700     { color: #fecaca !important; } /* red-200    */
 .dark .text-red-800     { color: #fee2e2 !important; } /* red-100    */

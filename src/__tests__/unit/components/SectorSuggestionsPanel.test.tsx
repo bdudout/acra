@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import SectorSuggestionsPanel from '@/components/SectorSuggestionsPanel'
+import userEvent from '@testing-library/user-event'
 
 vi.mock('@/lib/i18n/context', async () => {
   const { fr } = await import('@/lib/i18n/fr')
@@ -130,5 +131,21 @@ describe('SectorSuggestionsPanel — registre : risques seulement, éléments as
     const body = JSON.parse(String(fetchMock.mock.calls.find(call => call[1]?.method === 'POST')![1].body))
     expect([...body.selectedKeys].sort()).toEqual(['sante.control.review', 'sante.kri.access', 'sante.process.records', 'sante.risk.patient-data'])
     expect(body.acceptUnlinked).toBe(false)
+  })
+})
+
+describe('SectorSuggestionsPanel — clavier (audit UX B2)', () => {
+  it('panneau non modal : focus dedans à l’ouverture ; Échap le ferme et rend le focus au bouton', async () => {
+    const user = userEvent.setup()
+    render(<SectorSuggestionsPanel canCreateProcesses onImported={vi.fn()} />)
+    const bouton = screen.getByRole('button', { name: /Suggestions par secteur/ })
+    await user.click(bouton)
+    await screen.findByText('Des données de santé de patients sont divulguées')
+    const panneau = screen.getByRole('dialog')
+    expect(panneau).not.toHaveAttribute('aria-modal')
+    expect(panneau).toContainElement(document.activeElement as HTMLElement)
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(bouton).toHaveFocus()
   })
 })

@@ -24,10 +24,15 @@ name: Scheduled tasks
 on:
   schedule:
     # Heures en UTC. Aligné sur scripts/scheduler.sh.
+    - cron: '*/15 * * * *' # toutes les 15 min — livraison des webhooks sortants (file idempotente, backoff interne)
     - cron: '5 * * * *'   # toutes les heures — alertes DORA (déclaration des incidents majeurs)
+    - cron: '15 * * * *'  # toutes les heures — scellement du journal d'audit (chaînage par empreintes)
     - cron: '0 2 * * *'   # quotidien 02:00 — snapshots de conformité (mode AUTO)
+    - cron: '0 3 * * *'   # quotidien 03:00 — nettoyage (jetons, sessions, défis expirés…)
+    - cron: '0 4 * * *'   # quotidien 04:00 — cohérence base / stockage des documents
     - cron: '0 5 * * *'   # quotidien 05:00 — brouillons de rapports planifiés
     - cron: '0 6 * * *'   # quotidien 06:00 — relances : un e-mail de synthèse par personne
+    - cron: '0 7 * * *'   # quotidien 07:00 — récapitulatif « Mes actions » (envoyé seulement quand il est dû)
     - cron: '0 3 1 * *'   # le 1er du mois 03:00 — instantané mensuel d'appétence (RAS / RAD)
     - cron: '30 3 1 * *'  # le 1er du mois 03:30 — photo des indicateurs du dossier de comité (tendance ↑↓)
     - cron: '0 8 1 * *'   # le 1er du mois 08:00 — tableau de bord mensuel (RSSI, gestionnaires des risques)
@@ -43,6 +48,11 @@ on:
           - alertes-dora
           - rapports-planifies
           - tableau-bord-mensuel
+          - recap-mes-actions
+          - webhooks-dispatch
+          - audit-scellement
+          - cleanup
+          - coherence-documents
           - appetence-snapshots
           - comite-snapshots
 
@@ -68,10 +78,15 @@ jobs:
           MANUAL: ${{ inputs.task }}
         run: |
           case "${SCHEDULE:-}" in
+            '*/15 * * * *') TASK=webhooks-dispatch ;;
             '5 * * * *')  TASK=alertes-dora ;;
+            '15 * * * *') TASK=audit-scellement ;;
             '0 2 * * *')  TASK=conformite-snapshots ;;
+            '0 3 * * *')  TASK=cleanup ;;
+            '0 4 * * *')  TASK=coherence-documents ;;
             '0 5 * * *')  TASK=rapports-planifies ;;
             '0 6 * * *')  TASK=relances ;;
+            '0 7 * * *')  TASK=recap-mes-actions ;;
             '0 3 1 * *')  TASK=appetence-snapshots ;;
             '30 3 1 * *') TASK=comite-snapshots ;;
             '0 8 1 * *')  TASK=tableau-bord-mensuel ;;

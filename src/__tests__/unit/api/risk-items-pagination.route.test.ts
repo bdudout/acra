@@ -17,6 +17,8 @@ const db = vi.hoisted(() => ({
 }))
 vi.mock('next-auth', () => ({ getServerSession: vi.fn(async () => ({ user: { id: 'u', role: 'ANALYSTE' } })) }))
 vi.mock('@/lib/auth', () => ({ authOptions: {} }))
+// État qualité des lignes (audit UX B1) : testé à part (qualite-liste-server.test.ts).
+vi.mock('@/lib/qualite-liste.server', () => ({ qualiteListe: vi.fn(async () => new Map()) }))
 vi.mock('@/lib/prisma', () => ({ prisma: db }))
 vi.mock('@/lib/org-context.server', () => ({
   getAnalyseScope: vi.fn(async () => ({ role: 'ANALYSTE', activeOrgId: 'o', scope: { isSuperAdmin: false, visibleOrgIds: ['o'] }, memberships: [] })),

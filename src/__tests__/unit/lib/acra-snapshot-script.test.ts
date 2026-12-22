@@ -262,7 +262,8 @@ describe('acra-snapshot — mode base externe (lot 6)', () => {
     const r = snap(['create', '--reason', 'manual', '--from-version', '1.0.4'], url)
     expect(r.status, r.stderr).toBe(0)
     const c = inst.calls()
-    expect(c.some(x => x.startsWith('run --rm -i --network host postgres:16-alpine') && x.includes('pg_dump') && x.includes('/appdb?sslmode=require'))).toBe(true)
+    expect(c.some(x => x.startsWith('run --rm -i --network host -e PGHOST') && x.includes('postgres:16-alpine pg_dump') && x.includes('[pg u@db.example.org:5432/appdb ssl=require]'))).toBe(true)
+    expect(c.some(x => x.includes('secret-pw') || x.includes('postgresql://'))).toBe(false) // SEC-4 : aucun secret ni URL dans argv
     expect(c.some(x => x.includes('compose') && x.includes('pg_dump'))).toBe(false)
     const id = r.stdout.trim()
     const manifest = readFileSync(path.join(backups(), id, 'manifest.json'), 'utf8')

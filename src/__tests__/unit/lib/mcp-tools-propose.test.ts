@@ -7,13 +7,14 @@ const analyseCount = vi.fn()
 const riskItemCount = vi.fn()
 const conformiteCount = vi.fn()
 const proposalCreate = vi.fn()
+const proposalFindUnique = vi.fn()
 const risqueCreate = vi.fn()
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     analyse: { count: (...a: unknown[]) => analyseCount(...a) },
     riskItem: { count: (...a: unknown[]) => riskItemCount(...a) },
     conformite: { count: (...a: unknown[]) => conformiteCount(...a) },
-    mcpProposal: { create: (...a: unknown[]) => proposalCreate(...a) },
+    mcpProposal: { create: (...a: unknown[]) => proposalCreate(...a), findUnique: (...a: unknown[]) => proposalFindUnique(...a) },
     risque: { create: (...a: unknown[]) => risqueCreate(...a) },
     organization: { count: (...a: unknown[]) => orgCount(...a) },
     referentiel: { count: (...a: unknown[]) => referentielCount(...a) },
@@ -21,7 +22,7 @@ vi.mock('@/lib/prisma', () => ({
 }))
 
 const scale = vi.hoisted(() => ({ nbNiveaux: 4 }))
-const orgCfg = vi.hoisted(() => ({ projets360Active: true, patternsArchiMax: 12, conformiteActive: true }))
+const orgCfg = vi.hoisted(() => ({ projets360Active: true, patternsArchiMax: 12, conformiteActive: true, registreRisquesActive: true, controlePermanentActive: true, auditInterneActive: true, incidentsActive: true } as Record<string, unknown>))
 const referentielCount = vi.hoisted(() => vi.fn(async (..._a: unknown[]) => 0))
 const orgCount = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/configuration-server', () => ({ getEffectiveScaleConfig: vi.fn(async () => scale) }))
@@ -30,10 +31,10 @@ vi.mock('@/lib/org-config.server', () => ({ getOrgConfig: vi.fn(async () => orgC
 import { proposeProjet360Tool, proposeNouvelleAnalyseTool, proposePssiTool } from '@/lib/mcp/tools-propose.server'
 import { previewAnalysisImportTool, proposeAnalysisImportTool, proposeRiskTool, proposeMeasureTool, proposePlanActionTool, proposeConformiteTool } from '@/lib/mcp/tools-propose.server'
 
-const ctx = { organizationId: 'orgA', keyId: 'key1' }
+const ctx = { organizationId: 'orgA', keyId: 'key1', acteur: { userId: 'u1', role: 'ADMIN' as const } }
 const parse = (r: { content: { text: string }[] }) => JSON.parse(r.content[0].text)
 
-beforeEach(() => { analyseCount.mockReset(); riskItemCount.mockReset(); conformiteCount.mockReset(); proposalCreate.mockReset(); risqueCreate.mockReset() })
+beforeEach(() => { analyseCount.mockReset(); riskItemCount.mockReset(); conformiteCount.mockReset(); proposalCreate.mockReset(); proposalFindUnique.mockReset(); risqueCreate.mockReset() })
 
 describe('propose_risk', () => {
   it('analyse hors organisation → isError, aucune écriture', async () => {
@@ -269,6 +270,148 @@ describe('propose_pssi', () => {
     orgCfg.conformiteActive = false
     expect((await proposePssiTool.handler({ pssi }, ctx)).isError).toBe(true)
     orgCfg.conformiteActive = true
+    expect(proposalCreate).not.toHaveBeenCalled()
+  })
+})
+
+describe('tampon MCP : nature, expiration, idempotence', () => {
+  it('dépôt unitaire : nature UNITAIRE, échéance à 30 jours, clé d’idempotence générée', async () => {
+    analyseCount.mockResolvedValue(1)
+    proposalCreate.mockResolvedValue({ id: 'pt', statut: 'EN_ATTENTE', expiresAt: new Date() })
+    const avant = Date.now()
+    await proposeRiskTool.handler({ analyseId: 'an1', risque: { nom: 'X' } }, ctx)
+    const data = proposalCreate.mock.calls[0][0].data
+    expect(data.nature).toBe('UNITAIRE')
+    expect(data.idempotencyKey).toMatch(/^mcp-[A-Za-z0-9-]{8,}$/)
+    const ecart = new Date(data.expiresAt).getTime() - avant
+    expect(ecart).toBeGreaterThanOrEqual(30 * 86_400_000 - 1000)
+    expect(ecart).toBeLessThanOrEqual(30 * 86_400_000 + 5000)
+  })
+
+  it('dépôt d’un lot (import d’analyse) : nature LOT, clé du client conservée', async () => {
+    analyseCount.mockResolvedValue(1)
+    proposalCreate.mockResolvedValue({ id: 'pl', statut: 'EN_ATTENTE' })
+    await proposeAnalysisImportTool.handler({ analyseId: 'an1', idempotencyKey: 'lot-client-0001', import: { analysis: { title: 'T' }, risks: [{ externalId: 'R1', title: 'R' }] } }, ctx)
+    expect(proposalCreate.mock.calls[0][0].data).toMatchObject({ nature: 'LOT', idempotencyKey: 'lot-client-0001', organizationId: 'orgA' })
+  })
+
+  it('clé d’idempotence invalide → erreur stable, aucune écriture', async () => {
+    analyseCount.mockResolvedValue(1)
+    const res = await proposeMeasureTool.handler({ analyseId: 'an1', idempotencyKey: 'cle invalide !', mesure: { nom: 'MFA' } }, ctx)
+    expect(res.isError).toBe(true)
+    expect(res.content[0].text).toBe('idempotence_invalide')
+    expect(proposalCreate).not.toHaveBeenCalled()
+  })
+
+  it('même clé déjà déposée dans l’organisation (P2002) → renvoie la proposition existante, sans doublon', async () => {
+    analyseCount.mockResolvedValue(1)
+    proposalCreate.mockRejectedValue(Object.assign(new Error('unique'), { code: 'P2002' }))
+    proposalFindUnique.mockResolvedValue({ id: 'existante', statut: 'EN_ATTENTE', expiresAt: null, type: 'measure', targetType: 'ANALYSE', targetId: 'an1', payload: { nom: 'MFA', type: 'PREVENTIVE', priorite: 2, statut: 'A_FAIRE' } })
+    const res = await proposeMeasureTool.handler({ analyseId: 'an1', idempotencyKey: 'rejeu-000001', mesure: { nom: 'MFA' } }, ctx)
+    expect(res.isError).toBeUndefined()
+    expect(parse(res)).toMatchObject({ proposalId: 'existante', statut: 'EN_ATTENTE', rejeu: true })
+    // Recherche bornée à l'organisation de la clé d'API.
+    expect(proposalFindUnique.mock.calls[0][0].where).toEqual({ organizationId_idempotencyKey: { organizationId: 'orgA', idempotencyKey: 'rejeu-000001' } })
+  })
+
+  it('autre erreur de base → propagée (pas avalée)', async () => {
+    analyseCount.mockResolvedValue(1)
+    proposalCreate.mockRejectedValue(new Error('db down'))
+    await expect(proposeMeasureTool.handler({ analyseId: 'an1', mesure: { nom: 'MFA' } }, ctx)).rejects.toThrow('db down')
+  })
+
+  it('chaque outil propose_* expose un argument idempotencyKey optionnel', () => {
+    for (const t of [proposeRiskTool, proposeMeasureTool, proposePlanActionTool, proposeConformiteTool, proposeAnalysisImportTool, proposeNouvelleAnalyseTool, proposeProjet360Tool, proposePssiTool]) {
+      const schema = t.inputSchema as { properties: Record<string, unknown>; required?: string[] }
+      expect(schema.properties.idempotencyKey).toMatchObject({ type: 'string' })
+      expect(schema.required ?? []).not.toContain('idempotencyKey')
+    }
+  })
+})
+
+describe('tampon MCP : rejeu d’une clé d’idempotence', () => {
+  const MESURE = { nom: 'MFA', type: 'PREVENTIVE', priorite: 2, statut: 'A_FAIRE' }
+  const existante = (x: object) => ({ id: 'existante', statut: 'EN_ATTENTE', expiresAt: null, type: 'measure', targetType: 'ANALYSE', targetId: 'an1', payload: MESURE, ...x })
+  beforeEach(() => { analyseCount.mockResolvedValue(1); proposalCreate.mockRejectedValue(Object.assign(new Error('unique'), { code: 'P2002' })) })
+
+  it('même clé, contenu différent → idempotence_conflit', async () => {
+    proposalFindUnique.mockResolvedValue(existante({ payload: { ...MESURE, nom: 'Autre' } }))
+    const res = await proposeMeasureTool.handler({ analyseId: 'an1', idempotencyKey: 'rejeu-000001', mesure: MESURE }, ctx)
+    expect(res.isError).toBe(true); expect(res.content[0].text).toBe('idempotence_conflit')
+  })
+  it('même clé, même ancre absente (autre analyse) → idempotence_conflit', async () => {
+    proposalFindUnique.mockResolvedValue(existante({ targetId: 'an9' }))
+    const res = await proposeMeasureTool.handler({ analyseId: 'an1', idempotencyKey: 'rejeu-000001', mesure: MESURE }, ctx)
+    expect(res.content[0].text).toBe('idempotence_conflit')
+  })
+  it('proposition existante rejetée ou expirée → idempotence_cle_consommee', async () => {
+    for (const statut of ['REJETEE', 'EXPIREE']) {
+      proposalFindUnique.mockResolvedValue(existante({ statut }))
+      const res = await proposeMeasureTool.handler({ analyseId: 'an1', idempotencyKey: 'rejeu-000001', mesure: MESURE }, ctx)
+      expect(res.isError).toBe(true); expect(res.content[0].text).toBe('idempotence_cle_consommee')
+    }
+  })
+  it('existante acceptée, même contenu → rejeu (statut ACCEPTEE renvoyé)', async () => {
+    proposalFindUnique.mockResolvedValue(existante({ statut: 'ACCEPTEE' }))
+    const res = await proposeMeasureTool.handler({ analyseId: 'an1', idempotencyKey: 'rejeu-000001', mesure: MESURE }, ctx)
+    expect(parse(res)).toMatchObject({ proposalId: 'existante', statut: 'ACCEPTEE', rejeu: true })
+  })
+})
+
+describe('propose_* : RBAC des analyses et arguments stricts (MCP-1, MCP-15)', () => {
+  const analyste = { ...ctx, acteur: { userId: 'u9', role: 'ANALYSTE' as const } }
+  it('propose_risk / propose_measure / propose_analysis_import : l’analyse doit être visible du créateur de la clé', async () => {
+    analyseCount.mockResolvedValue(0)
+    expect((await proposeRiskTool.handler({ analyseId: 'a1', risque: { nom: 'X' } }, analyste)).isError).toBe(true)
+    expect((await proposeMeasureTool.handler({ analyseId: 'a1', mesure: { nom: 'X' } }, analyste)).isError).toBe(true)
+    expect((await proposeAnalysisImportTool.handler({ analyseId: 'a1', import: { analysis: { title: 'T' } } }, analyste)).isError).toBe(true)
+    for (const call of analyseCount.mock.calls) {
+      expect(call[0].where).toMatchObject({ id: 'a1', organizationId: 'orgA' })
+      expect(call[0].where.AND[0].OR).toEqual(expect.arrayContaining([{ userId: 'u9' }]))
+    }
+    expect(proposalCreate).not.toHaveBeenCalled()
+  })
+  it('propose_plan_action ancré à une ANALYSE : même filtre', async () => {
+    analyseCount.mockResolvedValue(0)
+    const r = await proposePlanActionTool.handler({ targetType: 'ANALYSE', targetId: 'a1', planAction: { titre: 'P' } }, analyste)
+    expect(r.isError).toBe(true)
+    expect(analyseCount.mock.calls[0][0].where.AND[0].OR).toEqual(expect.arrayContaining([{ userId: 'u9' }]))
+  })
+  it('argument inconnu refusé explicitement (guardArgs), aucune écriture', async () => {
+    analyseCount.mockResolvedValue(1)
+    const r = await proposeRiskTool.handler({ analyseId: 'a1', risk: { nom: 'X' } }, ctx)
+    expect(r.isError).toBe(true)
+    expect(r.content[0].text).toMatch(/^argument_inconnu: risk/)
+    for (const t of [proposeProjet360Tool, proposeNouvelleAnalyseTool, proposePssiTool, proposeMeasureTool, proposePlanActionTool, proposeConformiteTool, proposeAnalysisImportTool]) {
+      expect((await t.handler({ inconnu: 1 }, ctx)).content[0].text, t.name).toMatch(/^argument_inconnu/)
+    }
+    expect(proposalCreate).not.toHaveBeenCalled()
+  })
+})
+
+describe('propose_conformite : ancre documentée (MCP-8)', () => {
+  it('la description renvoie à l’identifiant fourni par read_conformite', () => {
+    expect(proposeConformiteTool.description).toMatch(/read_conformite/)
+  })
+})
+
+describe('propose_plan_action / propose_conformite : ancre de domaine lisible (module actif + droit de lecture)', () => {
+  const avec = (cfg: Record<string, unknown>) => Object.assign(orgCfg, { registreRisquesActive: true, conformiteActive: true, controlePermanentActive: true, auditInterneActive: true, incidentsActive: true }, cfg)
+  it('module inactif : même réponse qu’une ancre introuvable, aucune lecture de l’ancre', async () => {
+    avec({ registreRisquesActive: false })
+    riskItemCount.mockResolvedValue(1)
+    const r = await proposePlanActionTool.handler({ targetType: 'RISQUE', targetId: 'r1', planAction: { titre: 'P' } }, ctx)
+    expect(r.content[0].text).toBe('ancre_introuvable')
+    expect(riskItemCount).not.toHaveBeenCalled()
+    avec({})
+  })
+  it('rôle sans lecture de la conformité (LECTEUR) : ancre_introuvable, pour propose_conformite et propose_plan_action', async () => {
+    avec({})
+    conformiteCount.mockResolvedValue(1)
+    const lecteur = { ...ctx, acteur: { userId: 'u9', role: 'LECTEUR' as const } }
+    expect((await proposeConformiteTool.handler({ targetId: 'c1', conformite: { ref: 'A.5.1', statut: 'conforme' } }, lecteur)).content[0].text).toBe('ancre_introuvable')
+    expect((await proposePlanActionTool.handler({ targetType: 'CONFORMITE', targetId: 'c1', planAction: { titre: 'P' } }, lecteur)).content[0].text).toBe('ancre_introuvable')
+    expect(conformiteCount).not.toHaveBeenCalled()
     expect(proposalCreate).not.toHaveBeenCalled()
   })
 })

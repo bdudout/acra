@@ -7,8 +7,8 @@
  */
 import { prisma } from '@/lib/prisma'
 import { rootPath } from '@/lib/org-context'
-import { DEMO_DEFAULTS, isDemoMode, isOrgExpired, decideInstanceMode, resolveDemoConfig, needsPurgeWarning, daysUntilPurge, type DemoConfig, type InstanceMode } from '@/lib/demo'
-import { auditLog } from '@/lib/logger'
+import { DEMO_DEFAULTS, isDemoMode, selectPurgeUnits, selectWarningUnits, demoWarningContent, decideInstanceMode, resolveDemoConfig, type DemoConfig, type InstanceMode, type PurgeReason } from '@/lib/demo'
+import { auditLog, logger } from '@/lib/logger'
 import { sendEmail } from '@/lib/email'
 import { emailLayout } from '@/lib/email-html'
 import { resolveScaleConfig } from '@/lib/risk-scale'
@@ -142,11 +142,15 @@ export async function isSignupOpen(): Promise<boolean> {
 }
 
 function slugify(s: string): string {
-  const base = s
+  const dashed = s
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
-    .slice(0, 32) || 'org'
-  return base
+    .toLowerCase().replace(/[^a-z0-9]+/g, '-')
+  // Retrait des tirets de bord sans expression régulière (évite un ReDoS polynomial, CodeQL).
+  let debut = 0
+  let fin = dashed.length
+  while (debut < fin && dashed[debut] === '-') debut++
+  while (fin > debut && dashed[fin - 1] === '-') fin--
+  return dashed.slice(debut, fin).slice(0, 32) || 'org'
 }
 
 /** Nombre d'organisations démo actives (hors organisation racine « global »). */
@@ -199,9 +203,9 @@ export async function createDemoOrgForUser(userId: string, displayName: string):
  */
 export async function touchOrgActivity(orgId: string | null | undefined): Promise<void> {
   if (!orgId || orgId === 'global' || !isDemoMode()) return
-  // Réinitialise aussi `warnedAt` : l'org repoussant son expiration pourra être
-  // prévenue à nouveau à la prochaine approche de purge.
-  await prisma.organization.updateMany({ where: { id: orgId }, data: { lastActivityAt: new Date(), warnedAt: null } }).catch(() => {})
+  // `warnedAt` est conservé : un préavis antérieur à la nouvelle fenêtre n'empêche pas le
+  // suivant (needsPurgeWarning), et une échéance fixe (plafond dur) n'est pas re-prévenue.
+  await prisma.organization.updateMany({ where: { id: orgId }, data: { lastActivityAt: new Date() } }).catch(() => {})
 }
 
 /** Rafraîchit l'activité des organisations d'un utilisateur (à la connexion). */
@@ -210,106 +214,136 @@ export async function touchOrgActivityForUser(userId: string): Promise<void> {
   const memberships = await prisma.orgMembership.findMany({ where: { userId }, select: { organizationId: true } })
   const ids = memberships.map(m => m.organizationId).filter(id => id !== 'global')
   if (ids.length) {
-    await prisma.organization.updateMany({ where: { id: { in: ids } }, data: { lastActivityAt: new Date(), warnedAt: null } }).catch(() => {})
+    await prisma.organization.updateMany({ where: { id: { in: ids } }, data: { lastActivityAt: new Date() } }).catch(() => {})
   }
 }
 
-/** Contenu (FR) de l'e-mail de préavis de purge. */
-function buildWarningEmail(to: string, orgName: string, days: number): { to: string; subject: string; text: string; html: string } {
-  const j = days <= 1 ? '1 jour' : `${days} jours`
-  const subject = 'ACRA (démo) — vos données de test seront bientôt supprimées'
-  const text =
-    `Bonjour,\n\nVotre espace de démonstration « ${orgName} » sera automatiquement supprimé dans ${j} ` +
-    `faute d'activité récente.\n\nPour le conserver, il vous suffit de vous reconnecter (le compte à rebours ` +
-    `repart). Vous pouvez aussi exporter vos données de test depuis le bandeau de démonstration.\n\n` +
-    `— L'équipe ACRA`
-  const html = emailLayout({
-    heading: 'Votre espace de démonstration expire bientôt',
-    tone: 'warning',
-    paragraphs: [
-      `Votre espace « ${orgName} » sera automatiquement supprimé dans ${j} faute d'activité récente.`,
-      'Pour le conserver, reconnectez-vous (le compte à rebours repart). Vous pouvez aussi exporter vos données de test depuis le bandeau de démonstration.',
-    ],
-    footer: "— L'équipe ACRA",
-  })
-  return { to, subject, text, html }
+/** E-mail (FR) de préavis de purge, selon la cause de l'échéance (cf. demoWarningContent). */
+function buildWarningEmail(to: string, orgName: string, days: number, reason: PurgeReason, hardCapDays: number): { to: string; subject: string; text: string; html: string } {
+  const c = demoWarningContent(orgName, days, reason, hardCapDays)
+  const text = `Bonjour,\n\n${c.paragraphs.join('\n\n')}\n\n— L'équipe ACRA`
+  const html = emailLayout({ heading: c.heading, tone: 'warning', paragraphs: c.paragraphs, footer: "— L'équipe ACRA" })
+  return { to, subject: c.subject, text, html }
 }
 
 /**
- * Envoie le préavis de purge aux organisations démo proches de l'expiration (fenêtre
- * `warningDays`) qui n'ont pas encore été prévenues. Marque `warnedAt` pour ne prévenir
- * qu'une fois (réinitialisé si l'org redevient active). Ne prévient jamais `global`.
- * Marque `warnedAt` uniquement si au moins un e-mail est parti (ou s'il n'y a aucun
- * destinataire) — un SMTP indisponible n'engloutit donc pas le préavis.
+ * Envoie le préavis de purge, sur les mêmes sous-arbres que la purge (cf. selectWarningUnits) :
+ * une sous-organisation active retient sa racine (pas de préavis pour une org qui ne sera pas
+ * purgée), une racine expirante prévient UNE fois les ADMIN de la racine, que l'échéance vienne
+ * de l'inactivité ou du plafond dur. Marque `warnedAt` pour ne prévenir qu'une fois par
+ * échéance. Ne prévient jamais `global`. Marque `warnedAt` uniquement si au moins un e-mail
+ * est parti (ou s'il n'y a aucun destinataire) — un SMTP indisponible n'engloutit donc pas le
+ * préavis.
  */
 export async function warnExpiringDemoOrgs(now: Date = new Date()): Promise<{ warned: number; orgIds: string[] }> {
   if (!(await isDemoInstance())) return { warned: 0, orgIds: [] }
 
   const cfg = await getDemoConfig()
   const orgs = await prisma.organization.findMany({
-    where: { actif: true, id: { not: 'global' } },
-    select: { id: true, nom: true, createdAt: true, lastActivityAt: true, warnedAt: true },
+    // Toutes les organisations (désactivées comprises) pour suivre l'arbre complet, comme la purge.
+    where: { id: { not: 'global' } },
+    select: { id: true, nom: true, parentId: true, actif: true, createdAt: true, lastActivityAt: true, warnedAt: true },
   })
-  const toWarn = orgs.filter(o => needsPurgeWarning(o, cfg, now))
+  const noms = new Map(orgs.map(o => [o.id, o.nom]))
   const orgIds: string[] = []
-  for (const org of toWarn) {
-    const days = daysUntilPurge(org, cfg, now)
+  for (const unit of selectWarningUnits(orgs, cfg, now)) {
     const members = await prisma.orgMembership.findMany({
-      where: { organizationId: org.id },
+      where: { organizationId: unit.rootId, role: 'ADMIN' },
       select: { user: { select: { email: true } } },
     })
     const emails = Array.from(new Set(members.map(m => m.user?.email).filter((e): e is string => !!e)))
     let sent = false
     for (const to of emails) {
-      const r = await sendEmail(buildWarningEmail(to, org.nom, days))
+      const r = await sendEmail(buildWarningEmail(to, noms.get(unit.rootId) ?? '', unit.daysUntilPurge, unit.reason, cfg.hardCapDays))
       if (r.ok) sent = true
     }
     // Ne consomme le préavis que si l'envoi a abouti (ou s'il n'y a personne à prévenir).
     if (sent || emails.length === 0) {
-      await prisma.organization.update({ where: { id: org.id }, data: { warnedAt: new Date() } }).catch(() => {})
+      await prisma.organization.update({ where: { id: unit.rootId }, data: { warnedAt: new Date() } }).catch(() => {})
       await auditLog('DEMO_ORG_WARNED', {
-        targetType: 'organization', targetId: org.id,
-        details: { days, recipients: emails.length },
+        targetType: 'organization', targetId: unit.rootId,
+        details: { days: unit.daysUntilPurge, reason: unit.reason, recipients: emails.length },
       })
-      orgIds.push(org.id)
+      orgIds.push(unit.rootId)
     }
   }
   return { warned: orgIds.length, orgIds }
 }
 
+/** Résultat d'une purge : organisations supprimées, et racines de sous-arbre en échec. */
+export interface DemoPurgeResult {
+  purged: number
+  orgIds: string[]
+  failed: string[]
+}
+
 /**
- * Purge les organisations démo expirées (inactivité ou cap dur — cf. isOrgExpired).
- * Ordre : analyses (cascade leurs enfants) → organisation (cascade memberships/
- * config/conformités) → comptes de démo devenus orphelins. Ne touche jamais `global`.
+ * Supprime un sous-arbre d'organisations démo (`orgIds`, les plus profondes d'abord) en une
+ * transaction. Les clés étrangères non en cascade sont traitées explicitement, dans l'ordre
+ * (cf. DEMO_PURGE_FK_GEREES, vérifiée contre le schéma par un test de garde). Rien n'est
+ * supprimé pour une AUTRE organisation : si l'une utilise un service d'un tiers du sous-arbre,
+ * la clé TierServiceUsage → TierService bloque et toute la transaction est annulée.
  */
-export async function purgeExpiredDemoOrgs(now: Date = new Date()): Promise<{ purged: number; orgIds: string[] }> {
+async function purgeOrgSubtree(orgIds: string[]): Promise<void> {
+  const dans = { in: orgIds }
+  await prisma.$transaction([
+    // Analyse.organizationId sans cascade (leurs enfants cascadent).
+    prisma.analyse.deleteMany({ where: { organizationId: dans } }),
+    // Tiers, services TIC, registre d'informations (FK Restrict, PR #291).
+    prisma.tierServiceUsage.deleteMany({ where: { organizationId: dans } }),
+    prisma.tierContractBeneficiary.deleteMany({ where: { organizationId: dans } }),
+    // Contrats TIC du sous-arbre : cascade vers leurs offres (TierContractService) et bénéficiaires.
+    prisma.arrangementTic.deleteMany({ where: { organizationId: dans } }),
+    prisma.tierService.deleteMany({ where: { tier: { rootOrganizationId: dans } } }),
+    prisma.tier.deleteMany({ where: { rootOrganizationId: dans } }),
+    // Arbre (parentId en SetNull) : une à une, les plus profondes d'abord.
+    ...orgIds.map(id => prisma.organization.delete({ where: { id } })),
+  ])
+}
+
+/**
+ * Purge les organisations démo expirées (inactivité ou cap dur — cf. selectPurgeUnits) :
+ * chaque sous-arbre expiré est supprimé d'un bloc (purgeOrgSubtree), puis les comptes de
+ * démo devenus orphelins. Une organisation en échec est journalisée et renvoyée dans
+ * `failed` sans empêcher les suivantes ; ses comptes sont conservés. Ne touche jamais `global`.
+ */
+export async function purgeExpiredDemoOrgs(now: Date = new Date()): Promise<DemoPurgeResult> {
   // Garde-fou DUR (défense en profondeur) : ne JAMAIS purger si l'instance n'est pas
   // une démo prouvée (env + marqueur figé). Protège même un appelant qui oublierait
   // de vérifier en amont — une instance de prod flippée en démo ne détruit rien.
-  if (!(await isDemoInstance())) return { purged: 0, orgIds: [] }
+  if (!(await isDemoInstance())) return { purged: 0, orgIds: [], failed: [] }
 
   const cfg = await getDemoConfig()
   const orgs = await prisma.organization.findMany({
-    where: { actif: true, id: { not: 'global' } },
-    select: { id: true, createdAt: true, lastActivityAt: true },
+    // Toutes les organisations (désactivées comprises) pour suivre l'arbre complet ;
+    // seules les actives peuvent être racines de purge (selectPurgeUnits).
+    where: { id: { not: 'global' } },
+    select: { id: true, parentId: true, actif: true, createdAt: true, lastActivityAt: true },
   })
-  const expired = orgs.filter(o => isOrgExpired(o, cfg, now))
   const orgIds: string[] = []
-  for (const org of expired) {
-    const members = await prisma.orgMembership.findMany({ where: { organizationId: org.id }, select: { userId: true } })
-    const memberIds = members.map(m => m.userId)
-    await prisma.$transaction([
-      // Analyse.organizationId est optionnel SANS cascade → suppression explicite
-      // (leurs enfants cadrage/sources/scénarios/risques/mesures/révisions cascadent).
-      prisma.analyse.deleteMany({ where: { organizationId: org.id } }),
-      prisma.organization.delete({ where: { id: org.id } }),
-    ])
+  const failed: string[] = []
+  for (const unit of selectPurgeUnits(orgs, cfg, now)) {
+    const members = await prisma.orgMembership.findMany({ where: { organizationId: { in: unit.orgIds } }, select: { userId: true } })
+    const memberIds = Array.from(new Set(members.map(m => m.userId)))
+    try {
+      await purgeOrgSubtree(unit.orgIds)
+    } catch (e) {
+      // Identifiant d'organisation et code d'erreur seulement : aucune donnée personnelle.
+      const code = (e as { code?: unknown })?.code
+      logger.error('Purge démo : échec de suppression d\'une organisation', {
+        organizationId: unit.rootId, orgCount: unit.orgIds.length,
+        code: typeof code === 'string' ? code : undefined,
+        error: e instanceof Error ? e.name : 'Error',
+      })
+      failed.push(unit.rootId)
+      continue
+    }
     // Comptes de démo jetables : supprimer ceux qui n'ont plus aucune organisation.
     for (const uid of memberIds) {
       const remaining = await prisma.orgMembership.count({ where: { userId: uid } })
       if (remaining === 0) await prisma.user.delete({ where: { id: uid } }).catch(() => {})
     }
-    orgIds.push(org.id)
+    orgIds.push(...unit.orgIds)
   }
-  return { purged: orgIds.length, orgIds }
+  return { purged: orgIds.length, orgIds, failed }
 }

@@ -763,10 +763,11 @@ export const ISO27001_CATEGORIES: Record<string, { label: string; icon: string; 
 export const ISO27001_ANNEXE_A: ISO27001Controle[] = [
   // ── 5. Contrôles organisationnels (37 contrôles) ──────────────────────────
   { ref: '5.1',  type: 'ORGANISATIONNELLE', categorie: '5', nom: 'Politiques de sécurité de l\'information',                          description: 'Définir, approuver, publier et réexaminer régulièrement des politiques de sécurité de l\'information.' },
-  { ref: '5.2',  type: 'ORGANISATIONNELLE', categorie: '5', nom: 'Fonctions et responsabilités liées à la sécurité',                  description: 'Attribuer et communiquer les fonctions et responsabilités en matière de sécurité de l\'information.' },
+  // Intitulés 5.2, 5.5, 6.1, 6.2 : texte officiel ISO/IEC 27002:2022(F) (= annexe A d'ISO/IEC 27001:2022), recette 2026-12-16, C-6.
+  { ref: '5.2',  type: 'ORGANISATIONNELLE', categorie: '5', nom: 'Fonctions et responsabilités liées à la sécurité de l\'information', description: 'Attribuer et communiquer les fonctions et responsabilités en matière de sécurité de l\'information.' },
   { ref: '5.3',  type: 'ORGANISATIONNELLE', categorie: '5', nom: 'Séparation des tâches',                                             description: 'Séparer les tâches et les domaines de responsabilité conflictuels pour réduire les risques de fraude.' },
   { ref: '5.4',  type: 'ORGANISATIONNELLE', categorie: '5', nom: 'Responsabilités de la direction',                                   description: 'La direction doit exiger de tous les personnels qu\'ils appliquent la sécurité de l\'information.' },
-  { ref: '5.5',  type: 'ORGANISATIONNELLE', categorie: '5', nom: 'Contact avec les autorités',                                        description: 'Maintenir des contacts appropriés avec les autorités compétentes (ANSSI, CNIL, parquet cyber...).' },
+  { ref: '5.5',  type: 'ORGANISATIONNELLE', categorie: '5', nom: 'Contacts avec les autorités',                                       description: 'Maintenir des contacts appropriés avec les autorités compétentes (ANSSI, CNIL, parquet cyber...).' },
   { ref: '5.6',  type: 'ORGANISATIONNELLE', categorie: '5', nom: 'Contact avec des groupes d\'intérêt spéciaux',                      description: 'Maintenir des contacts avec des groupes d\'intérêt spéciaux, forums de sécurité et associations professionnelles.' },
   { ref: '5.7',  type: 'ORGANISATIONNELLE', categorie: '5', nom: 'Renseignements sur les menaces (Threat Intelligence)',               description: 'Collecter et analyser des informations sur les menaces pertinentes pour produire des renseignements actionnables.' },
   { ref: '5.8',  type: 'ORGANISATIONNELLE', categorie: '5', nom: 'Sécurité de l\'information dans la gestion de projet',              description: 'Intégrer la sécurité de l\'information dans la gestion de projet, quel que soit le type de projet.' },
@@ -801,8 +802,8 @@ export const ISO27001_ANNEXE_A: ISO27001Controle[] = [
   { ref: '5.37', type: 'ORGANISATIONNELLE', categorie: '5', nom: 'Procédures d\'exploitation documentées',                           description: 'Documenter les procédures d\'exploitation des installations de traitement de l\'information.' },
 
   // ── 6. Contrôles relatifs aux personnes (8 contrôles) ────────────────────
-  { ref: '6.1', type: 'HUMAINE', categorie: '6', nom: 'Sélection du personnel (background check)',                                   description: 'Vérifier les antécédents de tous les candidats avant embauche, conformément à la législation.' },
-  { ref: '6.2', type: 'HUMAINE', categorie: '6', nom: 'Termes et conditions d\'embauche',                                            description: 'Formaliser les responsabilités en matière de sécurité dans les contrats de travail.' },
+  { ref: '6.1', type: 'HUMAINE', categorie: '6', nom: 'Sélection des candidats',                                                    description: 'Vérifier les antécédents de tous les candidats avant embauche, conformément à la législation.' },
+  { ref: '6.2', type: 'HUMAINE', categorie: '6', nom: 'Termes et conditions du contrat de travail',                                  description: 'Formaliser les responsabilités en matière de sécurité dans les contrats de travail.' },
   { ref: '6.3', type: 'HUMAINE', categorie: '6', nom: 'Sensibilisation et formation à la sécurité',                                  description: 'Assurer la sensibilisation, la formation et le développement des compétences sécurité de tout le personnel.' },
   { ref: '6.4', type: 'HUMAINE', categorie: '6', nom: 'Processus disciplinaire',                                                     description: 'Formaliser et communiquer un processus disciplinaire pour les violations de sécurité.' },
   { ref: '6.5', type: 'HUMAINE', categorie: '6', nom: 'Responsabilités après fin de contrat',                                        description: 'Définir, formaliser et gérer les responsabilités en matière de sécurité lors de départs ou changements de poste.' },
@@ -873,9 +874,21 @@ const RISK_TIER_STYLE: Record<RiskTier, { label: string; color: string; bg: stri
   faible:   { label: 'Faible',   color: 'text-green-700',  bg: 'bg-green-100' },
 }
 
-/** Libellé et styles (texte/fond) d'un niveau de risque, dérivés du palier du score. */
-export function getNiveauRisqueLabel(score: number): { label: string; color: string; bg: string } {
-  return RISK_TIER_STYLE[getRiskTier(score)]
+/** Libellés traduits des paliers (KO-R6-1), lus dans `t.dashboard.chart` : le palier stocké reste la clé. */
+export type RiskTierLabels = Record<RiskTier, string>
+export function riskTierLabels(t: { dashboard: { chart: { labelCritique: string; labelEleve: string; labelModere: string; labelFaible: string } } }): RiskTierLabels {
+  const c = t.dashboard.chart
+  return { critique: c.labelCritique, eleve: c.labelEleve, modere: c.labelModere, faible: c.labelFaible }
+}
+
+/**
+ * Libellé et styles (texte/fond) d'un niveau de risque, dérivés du palier du score.
+ * `labels` : libellés de la langue courante (`riskTierLabels(t)`) ; à défaut, libellés français historiques.
+ */
+export function getNiveauRisqueLabel(score: number, labels?: RiskTierLabels): { label: string; color: string; bg: string } {
+  const tier = getRiskTier(score)
+  const style = RISK_TIER_STYLE[tier]
+  return labels ? { ...style, label: labels[tier] } : style
 }
 
 export const ATELIERS_META = [
@@ -936,11 +949,12 @@ export const ATELIERS_META = [
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const DORA_CATEGORIES: Record<string, FrameworkCategory> = {
-  ICT:  { label: 'Gestion du risque lié aux TIC',        icon: '🏛️', color: 'text-indigo-700', bg: 'bg-indigo-50' },
-  INC:  { label: 'Incidents & notification',     icon: '🚨', color: 'text-orange-700', bg: 'bg-orange-50' },
-  TEST: { label: 'Tests de résilience',          icon: '🔬', color: 'text-red-700',    bg: 'bg-red-50'    },
-  TPP:  { label: 'Risque prestataires TIC',      icon: '🤝', color: 'text-teal-700',   bg: 'bg-teal-50'   },
-  INFO: { label: 'Partage d\'informations',      icon: '📡', color: 'text-blue-700',   bg: 'bg-blue-50'   },
+  // Intitulés officiels des chapitres II à VI du règlement (UE) 2022/2554 (EUR-Lex, CELEX 32022R2554).
+  ICT:  { label: 'Gestion du risque lié aux TIC', icon: '🏛️', color: 'text-indigo-700', bg: 'bg-indigo-50' },
+  INC:  { label: 'Gestion, classification et notification des incidents liés aux TIC', icon: '🚨', color: 'text-orange-700', bg: 'bg-orange-50' },
+  TEST: { label: 'Tests de résilience opérationnelle numérique', icon: '🔬', color: 'text-red-700', bg: 'bg-red-50' },
+  TPP:  { label: 'Gestion des risques liés aux prestataires tiers de services TIC', icon: '🤝', color: 'text-teal-700', bg: 'bg-teal-50' },
+  INFO: { label: 'Dispositifs de partage d’informations', icon: '📡', color: 'text-blue-700', bg: 'bg-blue-50' },
 }
 
 export const DORA_CONTROLES: FrameworkControl[] = [
@@ -1065,6 +1079,13 @@ export const SOC2_CATEGORIES: Record<string, FrameworkCategory> = {
 
 export const SOC2_CONTROLES: FrameworkControl[] = [
   // Critères communs (Sécurité) — CC1 à CC9, socle obligatoire de tout rapport SOC 2
+  // Numérotation officielle (AICPA, 2017 Trust Services Criteria, points of focus révisés 2022 — vérifiée
+  // sur le tableau de correspondance NIST Privacy Framework ↔ AICPA TSC publié par le NIST) :
+  // CC1 Control Environment · CC2 Information and Communication · CC3 Risk Assessment · CC4 Monitoring
+  // Activities · CC5 Control Activities · CC6 Logical and Physical Access Controls · CC7 System Operations ·
+  // CC8 Change Management · CC9 Risk Mitigation. Les refs SOC2-CC-5…8 ci-dessous sont des index séquentiels
+  // (la description cite le critère officiel) : à renuméroter (CC-5→6, 6→7, 7→8, 8→9 + ajout de CC5) avec
+  // une migration des refs stockées (conformités, maturités, dérogations, exigenceRef…) — décision pilote.
   { ref:'SOC2-CC-1', type:'ORGANISATIONNELLE', categorie:'CC', nom:'Environnement de contrôle et gouvernance', description:'Politiques de sécurité approuvées par la direction, intégrité et valeurs éthiques, rôles et responsabilités définis (CC1).' },
   { ref:'SOC2-CC-2', type:'ORGANISATIONNELLE', categorie:'CC', nom:'Communication et information', description:'Les objectifs et obligations de sécurité sont communiqués en interne et aux parties prenantes externes (CC2).' },
   { ref:'SOC2-CC-3', type:'ORGANISATIONNELLE', categorie:'CC', nom:'Évaluation des risques', description:'Identification, analyse et traitement des risques pesant sur l’atteinte des objectifs, y compris le risque de fraude (CC3).' },
@@ -1603,6 +1624,8 @@ export const PCI_DSS_CONTROLES: FrameworkControl[] = [
   { ref:'PCI-4.1', type:'TECHNOLOGIQUE',    categorie:'R4',  nom:'TLS 1.2 minimum sur tous les flux transmettant des données de carte', description:'TLS 1.2 (recommandé : TLS 1.3) est utilisé pour toutes les transmissions de données de carte sur des réseaux ouverts.' },
   { ref:'PCI-4.2', type:'TECHNOLOGIQUE',    categorie:'R4',  nom:'Inventaire des certificats TLS',                          description:'Un inventaire des certificats TLS couvrant les flux de données de carte est maintenu et surveillé.' },
   { ref:'PCI-5.1', type:'TECHNOLOGIQUE',    categorie:'R5',  nom:'Solution anti-malware déployée sur tous les composants',  description:'Une solution anti-malware est déployée et maintenue à jour sur tous les composants du CDE.' },
+  // PCI-5.3, 8.6, 11.3, 11.4 : sens hérité (numérotation v3.2.1) CONSERVÉ volontairement (décision 2026-12-16) : ne pas relibeller en v4.0.1 sans migrer les évaluations stockées (PCI-5.3→5.4, 8.6→8.3.6, 11.3→11.4, 11.4→11.2 en v4.0.1).
+  // (mars 2022). Références conservées (pas de renumérotation des données stockées) : le libellé suit le numéro (C-6).
   { ref:'PCI-5.3', type:'TECHNOLOGIQUE',    categorie:'R5',  nom:'Mécanismes anti-phishing et anti-hameçonnage',            description:'Des mécanismes de protection contre le phishing et l\'ingénierie sociale sont mis en œuvre.' },
   { ref:'PCI-6.1', type:'ORGANISATIONNELLE', categorie:'R6', nom:'Processus de gestion des vulnérabilités applicatives',    description:'Un processus d\'identification et de correction des vulnérabilités applicatives est établi et documenté.' },
   { ref:'PCI-6.2', type:'TECHNOLOGIQUE',    categorie:'R6',  nom:'Logiciels sécurisés dès la conception (Security by Design)', description:'Les logiciels sont développés et maintenus de manière sécurisée (OWASP Top 10, revues de code, SAST/DAST).' },

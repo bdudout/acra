@@ -15,6 +15,7 @@ vi.mock('@/lib/i18n/context', () => ({
     t: {
       nav: new Proxy({}, { get: (_target, key) => String(key) }),
       roles: new Proxy({}, { get: (_target, key) => String(key) }),
+      a11y: new Proxy({}, { get: (_target, key) => String(key) }),
     },
   }),
 }))
@@ -24,7 +25,7 @@ vi.mock('@/components/OrgSwitcher', () => ({ default: () => <span>Organisation</
 vi.mock('@/components/ATraiterLien', () => ({ default: () => <span>À traiter</span> }))
 vi.mock('@/lib/nav-modules-cache', () => ({
   peekNavModules: () => ({ registre: true, incidents: true, controles: true, audit: true, kri: true, reglementaire: true, profilsOperationnels: true }),
-  loadNavModules: vi.fn(), setCachedNavModules: vi.fn(),
+  loadNavModules: vi.fn(), setCachedNavModules: vi.fn(), clearNavModulesCache: vi.fn(),
 }))
 
 import Navbar from '@/components/Navbar'

@@ -7,12 +7,13 @@ import { requireSession } from '@/lib/route-guard.server'
 import { withAccess } from '@/lib/with-access.server'
 import { validateProcessusInput, cleanProcessus } from '@/lib/processus'
 import { auditLog, getClientIp } from '@/lib/logger'
+import { qualiteListe } from '@/lib/qualite-liste.server'
 
 export const dynamic = 'force-dynamic'
 
 // GET /api/processus — liste des processus de l'organisation active (arbre plat).
 // Sans organisation active : liste vide (pas de 400) → requireSession.
-export async function GET() {
+export async function GET(req: Request) {
   const g = await requireSession()
   if (g.error) return g.error
   const { activeOrgId: orgId } = await getAnalyseScope(g.user.id, g.user.role)
@@ -22,9 +23,14 @@ export async function GET() {
     ? await prisma.processus.findMany({
         where: { organizationId: orgId },
         orderBy: [{ ordre: 'asc' }, { nom: 'asc' }],
-        select: { id: true, parentId: true, nom: true, description: true, proprietaire: true, criticite: true, criticiteDora: true, rtoMinutes: true, rpoMinutes: true, ordre: true, actif: true, derniereRevue: true, createdAt: true },
+        select: { id: true, parentId: true, nom: true, description: true, proprietaire: true, criticite: true, criticiteDora: true, rtoMinutes: true, rpoMinutes: true, toleranceImpactMinutes: true, ordre: true, actif: true, derniereRevue: true, createdAt: true, statutQualite: true, contestee: true },
       })
     : []
+  // Qualité (audit UX B1) : seulement pour l'écran des processus (`?qualite=1`) ; les menus de sélection n'en ont pas besoin.
+  if (new URL(req.url).searchParams.get('qualite') === '1') {
+    const qualite = await qualiteListe({ orgId, cfg: orgConfig, cibleType: 'PROCESSUS', userId: g.user.id, items: processus.map(p => ({ id: p.id })) })
+    return NextResponse.json({ processus: processus.map(p => ({ ...p, ...qualite.get(p.id) })), active: orgConfig.registreRisquesActive })
+  }
   return NextResponse.json({ processus, active: orgConfig.registreRisquesActive })
 }
 

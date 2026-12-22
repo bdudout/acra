@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { updateGlobalConfiguration } from '@/lib/configuration-server'
 import { canAdminInstance } from '@/lib/permissions'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { requireInstanceAdmin } from '@/lib/route-guard.server'
@@ -40,7 +41,7 @@ export const PUT = withAccess({ org: 'none', rateLimit: { bucket: 'admin-public-
     publicContactLabel: clean(body.publicContactLabel, 60),
   }
 
-  await prisma.configuration.update({ where: { id: 'global' }, data })
+  await updateGlobalConfiguration(data)
   await auditLog('ORGANIZATION_CONFIG_UPDATED', {
     userId: u.id, userRole: u.role, ip: getClientIp(req),
     details: { scope: 'publicContent', ...data },

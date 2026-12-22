@@ -14,7 +14,7 @@ test.describe('Incidents — régimes de notification et pertes', () => {
       await login(page, E2E.users.rssi.email)
       await page.goto('/incidents')
       await page.getByRole('button', { name: '+ Déclarer un incident' }).click()
-      await page.getByPlaceholder('Que s\'est-il passé ?').fill('e2e_Rançongiciel SI de paie')
+      await page.getByLabel('Que s\'est-il passé ?').fill('e2e_Rançongiciel SI de paie')
       await page.getByLabel('Type d’événement').selectOption('CYBER')
       await page.getByLabel('Incident significatif / important').check()
       await page.getByRole('button', { name: 'Déclarer', exact: true }).click()
@@ -34,10 +34,11 @@ test.describe('Incidents — régimes de notification et pertes', () => {
       // Pertes par composantes : 6 000 € de perte directe => « Grande perte » (seuil 5 000).
       // Tableau compact : « Qualifier » est dans le menu « Actions » de la ligne.
       await ligne.getByText('Actions', { exact: true }).click()
-      await ligne.getByRole('button', { name: 'Qualifier' }).click()
-      await page.getByLabel('Catégorie').selectOption({ index: 1 })
+      await page.getByRole('menu').getByRole('menuitem', { name: 'Qualifier' }).click()
+      // « Trier et filtrer : Catégorie » (bouton d'en-tête) porte aussi ce nom : on vise la liste déroulante.
+      await page.getByRole('combobox', { name: /^Catégorie/ }).selectOption({ index: 1 })
       await page.getByRole('button', { name: 'Ajouter une perte' }).click()
-      await page.getByLabel('Montant — perte 1').fill('6000')
+      await page.getByLabel('Montant — Pertes (composantes) 1').fill('6000')
       await page.getByRole('button', { name: 'Enregistrer' }).click()
       await expect(page.getByText('Grande perte').first()).toBeVisible()
     } finally {

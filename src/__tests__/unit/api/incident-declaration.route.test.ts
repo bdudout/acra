@@ -5,7 +5,7 @@ import { NextRequest } from 'next/server'
 const m = vi.hoisted(() => ({ session: vi.fn(), load: vi.fn(), find: vi.fn(), update: vi.fn(), audit: vi.fn() }))
 vi.mock('next-auth', () => ({ getServerSession: m.session }))
 vi.mock('@/lib/auth', () => ({ authOptions: {} }))
-vi.mock('@/lib/prisma', () => ({ prisma: { incident: { findUnique: m.find, update: m.update } } }))
+vi.mock('@/lib/prisma', () => ({ prisma: { incident: { findUnique: m.find, update: m.update, findFirst: vi.fn(async () => ({ statutQualite: 'BROUILLON', declaration: {} })), updateMany: vi.fn(async (a: object) => { m.update(a); return { count: 1 } }) } } }))
 vi.mock('@/lib/logger', () => ({ auditLog: m.audit, getClientIp: () => '127.0.0.1' }))
 vi.mock('@/lib/incident-access.server', () => ({ loadIncidentInScope: m.load, peutQualifier: (role: string) => ['RISK_MANAGER', 'RSSI', 'ADMIN'].includes(role) }))
 import { GET, PUT } from '@/app/api/incidents/[id]/declaration/route'

@@ -1,0 +1,637 @@
+diff --git a/docs/specs/scalabilite-haute-disponibilite.md b/docs/specs/scalabilite-haute-disponibilite.md
+index c20dbded..ffcbac6b 100644
+--- a/docs/specs/scalabilite-haute-disponibilite.md
++++ b/docs/specs/scalabilite-haute-disponibilite.md
+@@ -190,6 +190,27 @@ trois listes les plus lourdes (registre des risques, contrôles, plans d'action
+ (`?vue=options` : 2,2 Mo pour 10 000 contrôles, 1 Mo pour 20 000 risques) à remplacer par une recherche à la saisie ;
+ et répartition sur plusieurs instances (profil « ha ») : le débit croît avec le nombre de réplicas.
+ 
++**Registre des risques paginé en SQL (lot V1-bis-1, 28/11/2026)** — `GET /api/risk-items?page=` : filtre, tri, recherche,
++total et synthèse calculés par la base (`lib/risk-items-page.server`, `lib/risk-items-sql`), seuls les 50 identifiants de
++la page reviennent. Index `RiskItem(organizationId, createdAt DESC)` et `(organizationId, statut)`, collation ICU
++`acra_tri_fr`. Mesure de l'étape de sélection (requête légère + filtre/tri/découpage en mémoire, contre requêtes SQL ;
++détail et jointures de la page identiques des deux côtés), **PostgreSQL 16 local, sans Docker, mono-processus**
++(appels directs depuis un seul processus Node, 4 cœurs), 20 000 risques dans une organisation, 30 processus,
++5 000 plans d'action, ANALYZE fait ; médiane de 5 appels séquentiels, puis p95 de 20 appels simultanés. Pages
++identiques dans les 5 cas.
++
++| Requête (page 1, 50 lignes) | Séquentiel mémoire | Séquentiel SQL | 20 simultanées p95 mémoire | 20 simultanées p95 SQL |
++|---|---|---|---|---|
++| ordre par défaut (création décroissante) | 107 ms | 25 ms | 1 814 ms | 231 ms |
++| tri par intitulé | 113 ms | 33 ms | 1 906 ms | 338 ms |
++| recherche `q=elevation` | 130 ms | 114 ms | 2 087 ms | 799 ms |
++| tri par avancement du plan d'action | 157 ms | 34 ms | 2 611 ms | 280 ms |
++| filtre de statut + tri par niveau résiduel | 107 ms | 21 ms | 1 631 ms | 196 ms |
++
++Lecture : gain d'un facteur 4 à 9 sous charge, sauf la recherche, qui normalise encore (NFD, sans accents, minuscules)
++les quatre champs de chaque risque de l'organisation : index trigramme à venir (plan V1-bis, étape 1). Ces chiffres ne
++remplacent pas la mesure HTTP de bout en bout ci-dessus (à refaire, plan V1-bis, étape 6).
++
+ ## 6. Mesures restant à faire
+ 
+ Charge mixte longue (200 utilisateurs, 30 min), exports simultanés, tâches planifiées à volume
+diff --git a/prisma/migrations/20261128120000_risk_item_index_org_created/migration.sql b/prisma/migrations/20261128120000_risk_item_index_org_created/migration.sql
+new file mode 100644
+index 00000000..b8da5667
+--- /dev/null
++++ b/prisma/migrations/20261128120000_risk_item_index_org_created/migration.sql
+@@ -0,0 +1,8 @@
++-- Lot V1-bis-1 (pagination SQL du registre des risques) : page par défaut (création décroissante) d'une organisation
++-- lue par l'index, sans tri de tout le registre. Additive.
++-- CONCURRENTLY : aucune écriture bloquée pendant la construction (déploiement sans interruption). Prisma 7 n'enveloppe
++-- pas une migration PostgreSQL dans une transaction (vérifié le 28/11/2026 sur `migrate deploy`), donc CONCURRENTLY
++-- est permis ; une seule instruction par fichier pour qu'un échec ne laisse pas une migration à moitié appliquée.
++-- En cas d'échec, l'index peut rester INVALID : `DROP INDEX CONCURRENTLY` puis `migrate resolve --rolled-back` avant
++-- de rejouer (IF NOT EXISTS ignorerait l'index invalide).
++CREATE INDEX CONCURRENTLY IF NOT EXISTS "RiskItem_organizationId_createdAt_idx" ON "RiskItem"("organizationId", "createdAt" DESC);
+diff --git a/prisma/migrations/20261128120100_risk_item_index_org_statut/migration.sql b/prisma/migrations/20261128120100_risk_item_index_org_statut/migration.sql
+new file mode 100644
+index 00000000..422d952d
+--- /dev/null
++++ b/prisma/migrations/20261128120100_risk_item_index_org_statut/migration.sql
+@@ -0,0 +1,3 @@
++-- Lot V1-bis-1 : filtre et regroupement par statut du registre d'une organisation. Additive.
++-- Une seule instruction, CONCURRENTLY : voir 20261128120000_risk_item_index_org_created.
++CREATE INDEX CONCURRENTLY IF NOT EXISTS "RiskItem_organizationId_statut_idx" ON "RiskItem"("organizationId", "statut");
+diff --git a/prisma/migrations/20261128120200_collation_tri_fr/migration.sql b/prisma/migrations/20261128120200_collation_tri_fr/migration.sql
+new file mode 100644
+index 00000000..3c1c344c
+--- /dev/null
++++ b/prisma/migrations/20261128120200_collation_tri_fr/migration.sql
+@@ -0,0 +1,5 @@
++-- Lot V1-bis-1 : collation ICU des tris de texte des listes paginées en SQL, identique au tri en mémoire
++-- (Intl.Collator('fr', { sensitivity: 'base', numeric: true }) de lib/pagination) : sans casse ni accents (niveau 1),
++-- nombres comparés par valeur. Non déterministe : réservée aux ORDER BY (pas de recherche de sous-chaîne).
++-- Additive (aucune colonne ne l'utilise) ; nécessite PostgreSQL compilé avec ICU (image officielle postgres:16).
++CREATE COLLATION IF NOT EXISTS "acra_tri_fr" (provider = icu, locale = 'fr-u-kn-true-ks-level1', deterministic = false);
+diff --git a/prisma/schema.prisma b/prisma/schema.prisma
+index f61b599a..417198df 100644
+--- a/prisma/schema.prisma
++++ b/prisma/schema.prisma
+@@ -565,6 +565,9 @@ model RiskItem {
+ 
+   @@unique([organizationId, catalogueKey])
+   @@index([organizationId])
++  // Registre paginé en SQL (lot V1-bis-1, lib/risk-items-page.server) : page par défaut et filtre par statut.
++  @@index([organizationId, createdAt(sort: Desc)])
++  @@index([organizationId, statut])
+   @@index([processusId])
+   @@index([taxonomieCode])
+   @@index([familleRisqueTic])
+diff --git a/src/__tests__/db/risk-items-pagination-sql.db.test.ts b/src/__tests__/db/risk-items-pagination-sql.db.test.ts
+new file mode 100644
+index 00000000..a1bc329f
+--- /dev/null
++++ b/src/__tests__/db/risk-items-pagination-sql.db.test.ts
+@@ -0,0 +1,143 @@
++/**
++ * Registre des risques paginé EN SQL (lot V1-bis-1) — parité avec l'ancienne implémentation en mémoire (lot V1) :
++ * même jeu de données, pour chaque combinaison filtre / tri / recherche / page, la page de GET /api/risk-items (et de
++ * pageRegistreRisques) est identique à celle de chargerRisquesLegers + baseRisques + filtrerRisques + trier + paginer,
++ * totaux et synthèse compris. Sonde EXPLAIN : la page par défaut d'une organisation passe par un index.
++ */
++import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest'
++import { NextRequest } from 'next/server'
++import { Prisma } from '@prisma/client'
++import { prisma } from '@/lib/prisma'
++import { makeOrg, makeUser } from './helpers'
++import { lirePagination, paginer, trier } from '@/lib/pagination'
++import { lireFiltresColonnes } from '@/lib/liste-colonnes'
++import { chargerRisquesLegers } from '@/lib/risk-items-liste.server'
++import { TRIS_RISQUES, COLONNES_RISQUES, baseRisques, filtrerRisques, lireNiveau, syntheseRisques, valeurTriRisque } from '@/lib/risk-items-liste'
++import { riskActionsByRiskItem } from '@/lib/plan-action.server'
++import { summarizeActions } from '@/lib/risk-action'
++import { pageRegistreRisques } from '@/lib/risk-items-page.server'
++import { whereRegistre, ordreRegistre } from '@/lib/risk-items-sql'
++
++const session = vi.hoisted(() => ({ user: null as null | { id: string; role: string }, activeOrg: undefined as string | undefined }))
++vi.mock('next-auth', () => ({ getServerSession: vi.fn(async () => (session.user ? { user: session.user } : null)) }))
++vi.mock('@/lib/auth', () => ({ authOptions: {} }))
++vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => (session.activeOrg ? { value: session.activeOrg } : undefined) }), headers: async () => new Headers() }))
++
++import { GET } from '@/app/api/risk-items/route'
++
++afterAll(async () => { await prisma.$disconnect() })
++const appel = (q: string) => GET(new NextRequest(`http://test.local/api/risk-items${q}`) as never, { params: Promise.resolve({}) } as never)
++
++let orgId = ''
++
++/** Ancienne implémentation en mémoire (route du lot V1), recopiée telle quelle comme référence. */
++async function reference(qs: string) {
++  const sp = new URLSearchParams(qs)
++  const pg = lirePagination(sp, { tris: TRIS_RISQUES, triDefaut: 'defaut' })!
++  const legers = await chargerRisquesLegers(orgId)
++  const base = baseRisques(legers, lireNiveau(sp.get('niveau')))
++  const synthese = syntheseRisques(legers, base)
++  const filtres = filtrerRisques(base, { q: pg.q, colonnes: lireFiltresColonnes(sp, COLONNES_RISQUES) })
++  if (pg.tri === 'actions') {
++    const toutes = await riskActionsByRiskItem(prisma, orgId)
++    for (const x of filtres) x.tauxAvancement = summarizeActions(toutes.get(x.id) ?? [], new Date()).tauxAvancement
++  }
++  const k = valeurTriRisque(pg.tri)
++  const page = paginer(k ? trier(filtres, k, pg.ordre) : filtres, pg)
++  return { ids: page.items.map(x => x.id), pagination: page.pagination, synthese }
++}
++
++const INTITULES = ['Élévation de privilèges', 'elevation de privileges', 'École', 'ecole', 'Risque 2', 'Risque 10', 'risque 1', 'Zèbre', 'zebre', 'Æther', 'Œuvre', 'Fraude interne', 'fraude externe', 'Ça déborde', 'Panne DC']
++const STATUTS = ['IDENTIFIE', 'EVALUE', 'TRAITE', 'ACCEPTE', 'CLOTURE', 'INCONNU']
++const ENTITES = ['DSI', '  DSI ', 'Paie', 'paie', null, '   ', 'Siège ']
++const TAXO = ['BALE_1', 'BALE_2', 'BALE_10', null, '', 'cyber']
++
++beforeAll(async () => {
++  const org = await makeOrg('Registre SQL')
++  const autre = await makeOrg('Autre org')
++  orgId = org.id
++  await prisma.organizationConfig.upsert({ where: { id: org.id }, create: { id: org.id, registreRisquesActive: true }, update: { registreRisquesActive: true } })
++  const rssi = await makeUser('ANALYSTE', [{ id: org.id, role: 'RSSI' }])
++  session.user = { id: rssi.id, role: 'ANALYSTE' }; session.activeOrg = org.id
++  const procs = await Promise.all(['Paiements', 'Crédit', 'credit', ''].map(nom => prisma.processus.create({ data: { organizationId: org.id, nom } })))
++  const t0 = Date.UTC(2026, 0, 1)
++  const data: Prisma.RiskItemCreateManyInput[] = []
++  for (let i = 0; i < 90; i++) {
++    const cot = (n: number) => (i * n) % 7 === 0 ? null : ((i * n) % 5) + 1
++    data.push({
++      organizationId: org.id,
++      intitule: `${INTITULES[i % INTITULES.length]}${i % 4 === 0 ? ` ${i}` : ''}`,
++      taxonomieCode: TAXO[i % TAXO.length], entite: ENTITES[i % ENTITES.length], proprietaire: i % 9 === 0 ? 'Hélène Dupré' : null,
++      statut: STATUTS[i % STATUTS.length], processusId: i % 5 === 4 ? null : procs[i % 4].id,
++      graviteInherente: cot(3), vraisemblanceInherente: cot(5), graviteResiduelle: cot(2), vraisemblanceResiduelle: cot(11),
++      createdAt: new Date(t0 + i * 60_000),
++    })
++  }
++  await prisma.riskItem.createMany({ data })
++  await prisma.riskItem.createMany({ data: [{ organizationId: autre.id, intitule: 'Élévation étrangère', statut: 'IDENTIFIE' }] })
++  const risques = await prisma.riskItem.findMany({ where: { organizationId: org.id }, select: { id: true }, orderBy: { createdAt: 'asc' } })
++  // Plans d'action : 0 à 3 actions par risque, mélange FAIT / autres (taux 0, 33, 50, 67, 100…).
++  for (let i = 0; i < risques.length; i += 2) {
++    for (let j = 0; j < i % 4 + (i % 3); j++) {
++      await prisma.planAction.create({ data: { organizationId: org.id, titre: `A${i}-${j}`, statut: (i + j) % 3 === 0 ? 'FAIT' : 'EN_COURS', liens: { create: [{ type: 'RISQUE', targetId: risques[i].id }] } } })
++    }
++  }
++})
++
++const col = (c: string, v: string[]) => `&col_${c}=${encodeURIComponent(JSON.stringify(v))}`
++const CAS: string[] = [
++  'page=1', 'page=2&taille=25', 'page=99&taille=25', 'page=0',
++  ...TRIS_RISQUES.flatMap(t => [`page=1&taille=25&tri=${t}&ordre=asc`, `page=2&taille=25&tri=${t}&ordre=desc`, `page=4&taille=25&tri=${t}&ordre=asc`]),
++  'page=1&niveau=eleve&tri=residual&ordre=desc', 'page=1&niveau=MOYEN&tri=inherent', 'page=1&niveau=faible&tri=intitule', 'page=1&niveau=inconnu',
++  'page=1&q=elevation', 'page=1&q=%C3%89COLE&tri=intitule&ordre=desc', 'page=1&q=paiements', 'page=1&q=h%C3%A9l%C3%A8ne', 'page=1&q=dsi', 'page=1&q=%25', 'page=1&q=_', 'page=1&q=zzz', 'page=1&q=cr%C3%A9dit&tri=process',
++  `page=1${col('statut', ['TRAITE', 'INCONNU'])}&tri=statut`, `page=1${col('category', ['', 'BALE_10'])}&tri=category&ordre=desc`, `page=1${col('process', ['', 'credit'])}`, `page=1${col('statut', [])}`,
++  `page=2&taille=25&niveau=faible&q=risque${col('category', ['', 'BALE_1', 'BALE_2'])}&tri=actions&ordre=desc`,
++]
++
++describe('registre des risques : pagination SQL = ancienne pagination en mémoire', () => {
++  it.each(CAS)('%s', async qs => {
++    const ref = await reference(qs)
++    const sp = new URLSearchParams(qs)
++    const pg = lirePagination(sp, { tris: TRIS_RISQUES, triDefaut: 'defaut' })!
++    const sql = await pageRegistreRisques(orgId, pg, { niveau: lireNiveau(sp.get('niveau')), colonnes: lireFiltresColonnes(sp, COLONNES_RISQUES) })
++    expect(sql).toEqual(ref)
++    const r = await appel(`?${qs}`)
++    const j = await r.json()
++    expect(r.status).toBe(200)
++    expect(j.risks.map((x: { id: string }) => x.id)).toEqual(ref.ids)
++    expect(j.pagination).toEqual(ref.pagination)
++    expect(j.synthese).toEqual(ref.synthese)
++  })
++
++  it('le jeu de données couvre les cas : pages, ex æquo de collation, filtres non vides', async () => {
++    const ref = await reference('page=1&taille=100&tri=intitule')
++    expect(ref.pagination.total).toBe(90)
++    expect(ref.synthese.entiteFrequente).toBe('DSI')
++    expect((await reference('page=1&q=elevation')).pagination.total).toBeGreaterThan(4)
++    expect((await reference('page=1&niveau=eleve')).pagination.total).toBeGreaterThan(0)
++  })
++
++  it('forme JSON : clés et détail d’un risque inchangés', async () => {
++    const j = await (await appel('?page=1&taille=25')).json()
++    expect(Object.keys(j).sort()).toEqual(['active', 'pagination', 'risks', 'synthese'])
++    expect(Object.keys(j.risks[0])).toEqual(expect.arrayContaining(['id', 'intitule', 'processusNom', 'niveauInherent', 'niveauResiduel', 'actionsSummary', 'calibration', 'controleEfficacite']))
++  })
++})
++
++describe('sonde EXPLAIN (registre de quelques milliers de risques, ANALYZE fait)', () => {
++  it('page par défaut et page filtrée par statut : pas de Seq Scan sur RiskItem', async () => {
++    const gros = await makeOrg('Registre volumineux')
++    const n = 4000
++    const rows = Array.from({ length: n }, (_, i) => ({ organizationId: gros.id, intitule: `R${i}`, statut: STATUTS[i % 5], graviteResiduelle: (i % 4) + 1, vraisemblanceResiduelle: (i % 3) + 1, createdAt: new Date(Date.UTC(2025, 0, 1) + i * 1000) }))
++    await prisma.riskItem.createMany({ data: rows })
++    await prisma.$executeRawUnsafe('ANALYZE "RiskItem"')
++    await prisma.$executeRawUnsafe('ANALYZE "Processus"')
++    const plan = async (where: Prisma.Sql) => (await prisma.$queryRaw<{ 'QUERY PLAN': string }[]>`EXPLAIN SELECT r."id" FROM "RiskItem" r LEFT JOIN "Processus" p ON p."id" = r."processusId"
++      WHERE ${where} ORDER BY ${ordreRegistre('defaut', 'asc')} LIMIT 50 OFFSET 0`).map(x => x['QUERY PLAN']).join('\n')
++    const defaut = await plan(whereRegistre(gros.id, { niveau: '', q: '', colonnes: {} }))
++    expect(defaut).not.toMatch(/Seq Scan on "RiskItem"/)
++    expect(defaut).toMatch(/RiskItem_organizationId_createdAt_idx/)
++    const statut = await plan(whereRegistre(gros.id, { niveau: '', q: '', colonnes: { statut: new Set(['TRAITE']) } }))
++    expect(statut).not.toMatch(/Seq Scan on "RiskItem"/)
++  })
++})
+diff --git a/src/__tests__/unit/api/risk-items-pagination.route.test.ts b/src/__tests__/unit/api/risk-items-pagination.route.test.ts
+index cd8bd403..43c954dc 100644
+--- a/src/__tests__/unit/api/risk-items-pagination.route.test.ts
++++ b/src/__tests__/unit/api/risk-items-pagination.route.test.ts
+@@ -1,7 +1,8 @@
+ /**
+- * GET /api/risk-items — liste paginée côté serveur (lot V1) : sans `page`, réponse historique inchangée ;
+- * avec `page`, requête légère sur tout le registre (filtres, tri, compteurs) puis détail et jointures
+- * (actions, incidents, exécutions de contrôles) des SEULS risques de la page.
++ * GET /api/risk-items — liste paginée côté serveur : sans `page`, réponse historique inchangée ;
++ * avec `page` (lot V1-bis-1), filtres, tri, total et synthèse calculés EN SQL (lib/risk-items-page.server, simulé ici ;
++ * parité avec l'ancien calcul en mémoire vérifiée sur base : src/__tests__/db/risk-items-pagination-sql.db.test.ts),
++ * puis détail et jointures (actions, incidents, exécutions de contrôles) des SEULS risques de la page.
+  */
+ import { beforeEach, describe, expect, it, vi } from 'vitest'
+ import { NextRequest } from 'next/server'
+@@ -18,6 +19,8 @@ const db = vi.hoisted(() => ({
+ vi.mock('next-auth', () => ({ getServerSession: vi.fn(async () => ({ user: { id: 'u', role: 'ANALYSTE' } })) }))
+ vi.mock('@/lib/auth', () => ({ authOptions: {} }))
+ vi.mock('@/lib/prisma', () => ({ prisma: db }))
++const sqlPage = vi.hoisted(() => ({ pageRegistreRisques: vi.fn() }))
++vi.mock('@/lib/risk-items-page.server', () => sqlPage)
+ vi.mock('@/lib/org-context.server', () => ({
+   getAnalyseScope: vi.fn(async () => ({ role: 'ANALYSTE', activeOrgId: 'o', scope: { isSuperAdmin: false, visibleOrgIds: ['o'] }, memberships: [] })),
+   getEffectiveRoleForOrg: vi.fn(async () => 'ANALYSTE'),
+@@ -44,6 +47,12 @@ beforeEach(() => {
+     if (args.select) return TOUS
+     return TOUS.map(r => detail(r.id))
+   })
++  // Page SQL simulée : les 25 premiers ids de la page demandée, dans l'ordre « intitulé ».
++  sqlPage.pageRegistreRisques.mockImplementation(async (_org: string, pg: { page: number; taille: number }) => ({
++    ids: TOUS.slice((pg.page - 1) * pg.taille, pg.page * pg.taille).map(r => r.id),
++    pagination: { page: pg.page, taille: pg.taille, total: 120, pages: Math.ceil(120 / pg.taille) },
++    synthese: { total: 120, entiteFrequente: 'DSI', valeurs: { category: ['', 'BALE_1'], process: ['', 'Paiements'], statut: ['IDENTIFIE', 'TRAITE'] } },
++  }))
+ })
+ 
+ describe('GET /api/risk-items — pagination serveur', () => {
+@@ -55,14 +64,14 @@ describe('GET /api/risk-items — pagination serveur', () => {
+     expect(db.controle.findMany.mock.calls[0][0].where.riskItemId).toEqual({ not: null })
+   })
+ 
+-  it('avec `page` : taille respectée, total, synthèse sur tout le registre, ordre de la page préservé', async () => {
++  it('avec `page` : pagination et synthèse de la base, ordre de la page préservé, aucune lecture de tout le registre', async () => {
+     const j = await (await get('?page=2&taille=25&tri=intitule&ordre=asc')).json()
+     expect(j.pagination).toEqual({ page: 2, taille: 25, total: 120, pages: 5 })
+     expect(j.risks).toHaveLength(25)
+     expect(j.risks.map((r: { intitule: string }) => r.intitule)[0]).toBe('Risque 025')
+     expect(j.synthese).toMatchObject({ total: 120, entiteFrequente: 'DSI' })
+     expect(j.synthese.valeurs.category).toEqual(['', 'BALE_1'])
+-    expect(j.synthese.valeurs.statut).toEqual(['IDENTIFIE', 'TRAITE'])
++    expect(db.riskItem.findMany.mock.calls.every(c => c[0].where.id)).toBe(true)
+   })
+ 
+   it('détail et jointures limités aux risques de la page', async () => {
+@@ -76,18 +85,18 @@ describe('GET /api/risk-items — pagination serveur', () => {
+     expect(db.planAction.findMany.mock.calls[0][0].where.liens.some.targetId).toEqual({ in: ids })
+   })
+ 
+-  it('filtres côté serveur : palier de niveau (deep-link), colonne, recherche', async () => {
+-    expect((await (await get('?page=1&niveau=eleve')).json()).risks.map((r: { id: string }) => r.id)).toEqual(['r0'])
+-    const parStatut = await (await get(`?page=1&col_statut=${encodeURIComponent(JSON.stringify(['TRAITE']))}`)).json()
+-    expect(parStatut.pagination.total).toBe(12)
+-    const parProcessus = await (await get('?page=1&q=paiements')).json()
+-    expect(parProcessus.risks.map((r: { id: string }) => r.id)).toEqual(['r5'])
+-    // Le total de la synthèse reste celui du registre.
+-    expect(parProcessus.synthese.total).toBe(120)
++  it('filtres transmis à la requête SQL : palier de niveau (deep-link), colonnes, recherche, tri', async () => {
++    await get(`?page=3&taille=100&niveau=ELEVE&q=%20paiements%20&tri=actions&ordre=desc&col_statut=${encodeURIComponent(JSON.stringify(['TRAITE']))}`)
++    const [org, pg, f] = sqlPage.pageRegistreRisques.mock.calls[0]
++    expect(org).toBe('o')
++    expect(pg).toEqual({ page: 3, taille: 100, tri: 'actions', ordre: 'desc', q: 'paiements' })
++    expect(f.niveau).toBe('eleve')
++    expect([...f.colonnes.statut]).toEqual(['TRAITE'])
+   })
+ 
+   it('page vide : aucune jointure lue', async () => {
+     db.riskItem.findMany.mockImplementation(async () => [])
++    sqlPage.pageRegistreRisques.mockResolvedValue({ ids: [], pagination: { page: 1, taille: 50, total: 0, pages: 1 }, synthese: { total: 0, entiteFrequente: '', valeurs: { category: [], process: [], statut: [] } } })
+     const j = await (await get('?page=1')).json()
+     expect(j).toMatchObject({ risks: [], pagination: { total: 0, pages: 1 } })
+     expect(db.incident.findMany).not.toHaveBeenCalled()
+diff --git a/src/__tests__/unit/lib/risk-items-sql.test.ts b/src/__tests__/unit/lib/risk-items-sql.test.ts
+new file mode 100644
+index 00000000..1e773c8d
+--- /dev/null
++++ b/src/__tests__/unit/lib/risk-items-sql.test.ts
+@@ -0,0 +1,73 @@
++/**
++ * Registre des risques paginé en SQL (lot V1-bis-1) : fragments SQL paramétrés du filtre et du tri.
++ * L'équivalence des résultats avec l'implémentation en mémoire est vérifiée sur base réelle
++ * (src/__tests__/db/risk-items-pagination-sql.db.test.ts) ; ici, la forme des requêtes et l'absence d'injection.
++ */
++import { describe, expect, it } from 'vitest'
++import { whereRegistre, ordreRegistre, ESPACES_JS } from '@/lib/risk-items-sql'
++import { metaPagination, normaliserTexte, paginer } from '@/lib/pagination'
++
++const compact = (s: string) => s.replace(/\s+/g, ' ').trim()
++
++describe('whereRegistre', () => {
++  it('borne toujours à l’organisation, par paramètre', () => {
++    const w = whereRegistre('org-1', { niveau: '', q: '', colonnes: {} })
++    expect(compact(w.sql)).toBe('r."organizationId" = ?')
++    expect(w.values).toEqual(['org-1'])
++  })
++
++  it('palier de niveau résiduel : cotation complète exigée, bornes de niveauBucket', () => {
++    expect(compact(whereRegistre('o', { niveau: 'eleve', q: '', colonnes: {} }).sql)).toContain('>= 12')
++    const moyen = compact(whereRegistre('o', { niveau: 'moyen', q: '', colonnes: {} }).sql)
++    expect(moyen).toContain('"graviteResiduelle" IS NOT NULL')
++    expect(moyen).toContain('>= 6 AND')
++    expect(moyen).toContain('< 12')
++    expect(compact(whereRegistre('o', { niveau: 'faible', q: '', colonnes: {} }).sql)).toContain('< 6')
++  })
++
++  it('recherche : valeur normalisée comme correspond(), passée en paramètre (jamais concaténée)', () => {
++    const w = whereRegistre('o', { niveau: '', q: "Élevé'; DROP TABLE x --", colonnes: {} })
++    expect(w.values).toContain(normaliserTexte("Élevé'; DROP TABLE x --"))
++    expect(w.sql).not.toContain('DROP')
++    for (const champ of ['r."intitule"', 'r."entite"', 'r."proprietaire"', 'p."nom"']) expect(w.sql).toContain(champ)
++  })
++
++  it('filtres de colonnes : clé absente = chaîne vide, ensembles en tableau paramétré', () => {
++    const w = whereRegistre('o', { niveau: '', q: '', colonnes: { category: new Set(['', 'BALE_1']), process: new Set(['Paie']), statut: new Set([]) } })
++    const sql = compact(w.sql)
++    expect(sql).toContain(`COALESCE(r."taxonomieCode", '') = ANY(`)
++    expect(sql).toContain(`COALESCE(p."nom", '') = ANY(`)
++    expect(sql).toContain('r."statut" = ANY(')
++    expect(w.values).toEqual(expect.arrayContaining([['', 'BALE_1'], ['Paie'], []]))
++  })
++})
++
++describe('ordreRegistre', () => {
++  it('défaut : création décroissante (index organizationId, createdAt DESC)', () => {
++    expect(compact(ordreRegistre('defaut', 'asc').sql)).toBe('r."createdAt" DESC, r."id" DESC')
++  })
++  it('texte : collation fr sans casse ni accents, vides en fin, départage par création décroissante', () => {
++    const s = compact(ordreRegistre('intitule', 'desc').sql)
++    expect(s).toBe(`NULLIF(r."intitule", '') COLLATE "acra_tri_fr" DESC NULLS LAST, r."createdAt" DESC, r."id" DESC`)
++  })
++  it('niveaux : gravité × vraisemblance ; statut : rang du cycle de vie ; actions : taux (0 sans action)', () => {
++    expect(compact(ordreRegistre('residual', 'asc').sql)).toContain('(r."graviteResiduelle" * r."vraisemblanceResiduelle") ASC NULLS LAST')
++    expect(compact(ordreRegistre('statut', 'asc').sql)).toContain(`WHEN 'CLOTURE' THEN 4 ELSE 99 END`)
++    expect(compact(ordreRegistre('actions', 'desc').sql)).toContain('COALESCE(a."taux", 0) DESC')
++  })
++})
++
++describe('helpers partagés', () => {
++  it('metaPagination : mêmes bornes que paginer', () => {
++    for (const total of [0, 1, 49, 50, 51, 120]) for (const page of [0, 1, 2, 3, 99]) {
++      expect(metaPagination(total, { page, taille: 50 })).toEqual(paginer(Array.from({ length: total }), { page, taille: 50 }).pagination)
++    }
++  })
++  it('ESPACES_JS : exactement les caractères retirés par String.prototype.trim', () => {
++    for (let c = 0; c < 0x3001; c++) {
++      const ch = String.fromCharCode(c)
++      expect(ESPACES_JS.includes(ch), `U+${c.toString(16)}`).toBe(ch.trim() === '')
++    }
++    expect(ESPACES_JS.includes('﻿')).toBe(true)
++  })
++})
+diff --git a/src/app/api/risk-items/route.ts b/src/app/api/risk-items/route.ts
+index b787a481..f55ed8d1 100644
+--- a/src/app/api/risk-items/route.ts
++++ b/src/app/api/risk-items/route.ts
+@@ -12,10 +12,10 @@ import { evaluerEfficacite } from '@/lib/controle'
+ import { auditLog, getClientIp } from '@/lib/logger'
+ import { emitWebhookEvent } from '@/lib/webhook.server'
+ import { entiteIdPourTexte } from '@/lib/entites.server'
+-import { lirePagination, paginer, trier } from '@/lib/pagination'
++import { lirePagination } from '@/lib/pagination'
+ import { lireFiltresColonnes } from '@/lib/liste-colonnes'
+-import { chargerRisquesLegers } from '@/lib/risk-items-liste.server'
+-import { TRIS_RISQUES, COLONNES_RISQUES, baseRisques, filtrerRisques, lireNiveau, syntheseRisques, valeurTriRisque, type RisqueLeger } from '@/lib/risk-items-liste'
++import { pageRegistreRisques } from '@/lib/risk-items-page.server'
++import { TRIS_RISQUES, COLONNES_RISQUES, lireNiveau } from '@/lib/risk-items-liste'
+ import { cleanAppetitConfig } from '@/lib/appetit'
+ import { statutCreationRegistre } from '@/lib/double-validation'
+ import { demanderAcceptationRegistre } from '@/lib/double-validation.server'
+@@ -45,21 +45,12 @@ export const GET = withAccess({ org: 'none' }, async (req, { user }) => {
+   // `page` (réponse historique), la seule page sinon.
+   let restreint: string[] | null = null
+   if (pg) {
+-    // Lot V1 : requête LÉGÈRE sur tout le registre (filtres, tri, compteurs), détail de la seule page.
+-    const legers: RisqueLeger[] = await chargerRisquesLegers(orgId)
+-    const base = baseRisques(legers, lireNiveau(sp.get('niveau')))
+-    synthese = syntheseRisques(legers, base)
+-    const filtres = filtrerRisques(base, { q: pg.q, colonnes: lireFiltresColonnes(sp, COLONNES_RISQUES) })
+-    // Tri par avancement du plan d'action : seul cas où les actions de tout le registre sont lues (statut + échéance).
+-    if (pg.tri === 'actions') {
+-      const toutes = await riskActionsByRiskItem(prisma, orgId)
+-      const now0 = new Date()
+-      for (const x of filtres) x.tauxAvancement = summarizeActions(toutes.get(x.id) ?? [], now0).tauxAvancement
+-    }
+-    const k = valeurTriRisque(pg.tri)
+-    const page = paginer(k ? trier(filtres, k, pg.ordre) : filtres, pg)
++    // Lot V1-bis-1 : filtre, tri, recherche, total et synthèse calculés par la base (lib/risk-items-page.server) ;
++    // seuls les identifiants de la page reviennent, puis leur détail.
++    const page = await pageRegistreRisques(orgId, pg, { niveau: lireNiveau(sp.get('niveau')), colonnes: lireFiltresColonnes(sp, COLONNES_RISQUES) })
++    synthese = page.synthese
+     pagination = page.pagination
+-    restreint = page.items.map(x => x.id)
++    restreint = page.ids
+     const ordre = new Map(restreint.map((id, i) => [id, i]))
+     rows = (await prisma.riskItem.findMany({ where: { id: { in: restreint }, organizationId: orgId }, include: { processus: { select: { nom: true } } } }))
+       .sort((a, b) => (ordre.get(a.id) ?? 0) - (ordre.get(b.id) ?? 0))
+diff --git a/src/lib/pagination.ts b/src/lib/pagination.ts
+index ba5c351a..90f2f34c 100644
+--- a/src/lib/pagination.ts
++++ b/src/lib/pagination.ts
+@@ -26,10 +26,16 @@ export function lirePagination<T extends string>(sp: URLSearchParams, opts: { tr
+ 
+ /** Page demandée d'une liste déjà filtrée et triée (page ramenée dans les bornes). */
+ export function paginer<T>(items: readonly T[], p: { page: number; taille: number }): { items: T[]; pagination: MetaPagination } {
+-  const total = items.length
++  const pagination = metaPagination(items.length, p)
++  const debut = (pagination.page - 1) * p.taille
++  return { items: items.slice(debut, debut + p.taille), pagination }
++}
++
++/** Bornes de la page pour un total connu (page ramenée dans [1, pages]) : même règle que `paginer`, pour les listes paginées en SQL. */
++export function metaPagination(total: number, p: { page: number; taille: number }): MetaPagination {
+   const pages = Math.max(1, Math.ceil(total / p.taille))
+   const page = Math.min(Math.max(1, p.page), pages)
+-  return { items: items.slice((page - 1) * p.taille, page * p.taille), pagination: { page, taille: p.taille, total, pages } }
++  return { page, taille: p.taille, total, pages }
+ }
+ 
+ const cle = (v: unknown): string | number | null => {
+@@ -53,7 +59,11 @@ export function trier<T>(items: readonly T[], valeur: (x: T) => unknown, ordre:
+ /** Recherche plein texte simple (sans casse ni accents) sur des champs. */
+ export function correspond(q: string, ...champs: (string | null | undefined)[]): boolean {
+   if (!q) return true
+-  const n = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+-  const nq = n(q)
+-  return champs.some(c => !!c && n(c).includes(nq))
++  const nq = normaliserTexte(q)
++  return champs.some(c => !!c && normaliserTexte(c).includes(nq))
++}
++
++/** Forme de comparaison de la recherche : décomposition NFD, diacritiques U+0300–U+036F retirés, minuscules. */
++export function normaliserTexte(s: string): string {
++  return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+ }
+diff --git a/src/lib/risk-items-page.server.ts b/src/lib/risk-items-page.server.ts
+new file mode 100644
+index 00000000..00848f0a
+--- /dev/null
++++ b/src/lib/risk-items-page.server.ts
+@@ -0,0 +1,54 @@
++// ─── Registre des risques : page, total et synthèse calculés par la base (lot V1-bis-1) ─────────────────────
++// Remplace, pour GET /api/risk-items?page=, la lecture légère de tout le registre suivie du filtre, du tri et du
++// découpage en mémoire (chargerRisquesLegers + lib/risk-items-liste). Mêmes règles, mêmes résultats (test de parité
++// sur base : src/__tests__/db/risk-items-pagination-sql.db.test.ts). Toujours borné à `orgId`.
++// Requêtes : count filtré → bornes de page → ids de la page (ORDER BY + LIMIT/OFFSET) ; en parallèle, synthèse :
++// total du registre, entité la plus fréquente (GROUP BY), clés distinctes des colonnes sur la base (GROUP BY).
++import { Prisma } from '@prisma/client'
++import { prisma } from '@/lib/prisma'
++import { metaPagination, type MetaPagination, type Pagination } from '@/lib/pagination'
++import { clesDistinctes } from '@/lib/liste-colonnes'
++import type { ColumnFilters } from '@/lib/table-filter'
++import type { SyntheseRisques, TriRisque } from '@/lib/risk-items-liste'
++import { ESPACES_JS, jointureActions, ordreRegistre, whereBaseRegistre, whereRegistre } from '@/lib/risk-items-sql'
++
++const FROM = Prisma.sql`FROM "RiskItem" r LEFT JOIN "Processus" p ON p."id" = r."processusId"`
++
++export async function pageRegistreRisques(
++  orgId: string,
++  pg: Pagination<TriRisque>,
++  f: { niveau: string; colonnes: ColumnFilters },
++): Promise<{ ids: string[]; pagination: MetaPagination; synthese: SyntheseRisques }> {
++  const where = whereRegistre(orgId, { niveau: f.niveau, q: pg.q, colonnes: f.colonnes })
++  const base = whereBaseRegistre(orgId, f.niveau)
++  const [[{ n }], synthese] = await Promise.all([
++    prisma.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS "n" ${FROM} WHERE ${where}`,
++    syntheseRegistre(orgId, base),
++  ])
++  const pagination = metaPagination(n, pg)
++  if (n === 0) return { ids: [], pagination, synthese }
++  const actions = pg.tri === 'actions' ? jointureActions(orgId) : Prisma.empty
++  const rows = await prisma.$queryRaw<{ id: string }[]>`SELECT r."id" ${FROM} ${actions} WHERE ${where}
++    ORDER BY ${ordreRegistre(pg.tri, pg.ordre)} LIMIT ${pg.taille} OFFSET ${(pagination.page - 1) * pg.taille}`
++  return { ids: rows.map(r => r.id), pagination, synthese }
++}
++
++/** syntheseRisques en SQL : total et entité la plus fréquente sur tout le registre, clés distinctes sur la base. */
++async function syntheseRegistre(orgId: string, base: Prisma.Sql): Promise<SyntheseRisques> {
++  const [total, entites, valeurs] = await Promise.all([
++    prisma.riskItem.count({ where: { organizationId: orgId } }),
++    // mostFrequentString : valeur rognée (trim JS), vides ignorés ; à égalité, la première rencontrée dans l'ordre de
++    // création décroissante, c.-à-d. celle dont le risque le plus récent est le plus récent.
++    prisma.$queryRaw<{ e: string }[]>`SELECT btrim(r."entite", ${ESPACES_JS}) AS "e" FROM "RiskItem" r
++      WHERE r."organizationId" = ${orgId} AND btrim(r."entite", ${ESPACES_JS}) <> ''
++      GROUP BY 1 ORDER BY count(*) DESC, max(r."createdAt") DESC LIMIT 1`,
++    // clesDistinctes trie de façon stable sans casse ni accents : les clés équivalentes gardent l'ordre de première
++    // rencontre dans l'ordre de création décroissante, d'où l'ORDER BY sur la création la plus récente.
++    prisma.$queryRaw<{ k: string; v: string }[]>`SELECT 'category' AS "k", COALESCE(r."taxonomieCode", '') AS "v", max(r."createdAt") AS "m" ${FROM} WHERE ${base} GROUP BY 2
++      UNION ALL SELECT 'process', COALESCE(p."nom", ''), max(r."createdAt") ${FROM} WHERE ${base} GROUP BY 2
++      UNION ALL SELECT 'statut', r."statut", max(r."createdAt") ${FROM} WHERE ${base} GROUP BY 2
++      ORDER BY "k", "m" DESC`,
++  ])
++  const de = (k: string) => clesDistinctes(valeurs.filter(x => x.k === k), x => x.v)
++  return { total, entiteFrequente: entites[0]?.e ?? '', valeurs: { category: de('category'), process: de('process'), statut: de('statut') } }
++}
+diff --git a/src/lib/risk-items-sql.ts b/src/lib/risk-items-sql.ts
+new file mode 100644
+index 00000000..9338df20
+--- /dev/null
++++ b/src/lib/risk-items-sql.ts
+@@ -0,0 +1,98 @@
++// ─── Registre des risques : fragments SQL de la liste paginée en base (lot V1-bis-1) ─────────────────────
++// Traduction SQL, paramétrée, des règles en mémoire de lib/risk-items-liste (baseRisques, filtrerRisques,
++// valeurTriRisque) et de lib/pagination (correspond, trier). Toute valeur venant de la requête passe en paramètre.
++// Requêtes sur `"RiskItem" r LEFT JOIN "Processus" p ON p."id" = r."processusId"` (+ `a` pour le tri « actions »).
++// Écarts assumés (non exprimables à l'identique, sans effet sur des données réelles) :
++//   • tri de texte : collation ICU `acra_tri_fr` (fr, niveau 1, numérique) au lieu d'Intl.Collator de Node — même
++//     bibliothèque ICU, versions éventuellement différentes ;
++//   • ex æquo de création (même `createdAt` à la milliseconde) : départagés par `id` décroissant ; l'ordre en mémoire
++//     était celui, non garanti, de la base.
++import { Prisma } from '@prisma/client'
++import type { ColumnFilters } from '@/lib/table-filter'
++import { normaliserTexte } from '@/lib/pagination'
++import { RISK_STATUTS } from '@/lib/risk-item'
++import type { TriRisque } from '@/lib/risk-items-liste'
++
++export interface FiltresRegistre {
++  /** Palier du niveau résiduel (lireNiveau) ; '' = aucun. */
++  niveau: string
++  /** Recherche brute (déjà bornée par lirePagination) ; '' = aucune. */
++  q: string
++  colonnes: ColumnFilters
++}
++
++/** Caractères retirés par String.prototype.trim (espaces blancs et fins de ligne ECMAScript), pour `btrim`. */
++export const ESPACES_JS = '\t\n\v\f\r                  　﻿'
++
++const col = (c: string) => Prisma.raw(c)
++/** Même normalisation que normaliserTexte (NFD, diacritiques retirés, minuscules Unicode via ICU racine). */
++const norm = (c: Prisma.Sql) => Prisma.sql`lower(regexp_replace(normalize(${c}, NFD), '[\\u0300-\\u036f]', '', 'g') COLLATE "und-x-icu")`
++const contient = (c: string, q: string) => Prisma.sql`strpos(${norm(col(c))}, ${q}) > 0`
++
++const NIVEAU_RESIDUEL = Prisma.sql`(r."graviteResiduelle" * r."vraisemblanceResiduelle")`
++const NIVEAU_INHERENT = Prisma.sql`(r."graviteInherente" * r."vraisemblanceInherente")`
++
++/** Pré-filtre « base » : organisation + palier de niveau résiduel (baseRisques, bornes de niveauBucket). */
++export function whereBaseRegistre(orgId: string, niveau: string): Prisma.Sql {
++  const parts: Prisma.Sql[] = [Prisma.sql`r."organizationId" = ${orgId}`]
++  if (niveau) {
++    parts.push(Prisma.sql`r."graviteResiduelle" IS NOT NULL AND r."vraisemblanceResiduelle" IS NOT NULL`)
++    if (niveau === 'eleve') parts.push(Prisma.sql`${NIVEAU_RESIDUEL} >= 12`)
++    else if (niveau === 'moyen') parts.push(Prisma.sql`${NIVEAU_RESIDUEL} >= 6 AND ${NIVEAU_RESIDUEL} < 12`)
++    else parts.push(Prisma.sql`${NIVEAU_RESIDUEL} < 6`)
++  }
++  return Prisma.join(parts, ' AND ')
++}
++
++/** Filtre complet de la liste : base + recherche (correspond) + filtres de colonnes (applyColumnFilters). */
++export function whereRegistre(orgId: string, f: FiltresRegistre): Prisma.Sql {
++  const parts: Prisma.Sql[] = [whereBaseRegistre(orgId, f.niveau)]
++  if (f.q) {
++    const nq = normaliserTexte(f.q)
++    parts.push(Prisma.sql`(${Prisma.join(['r."intitule"', 'r."entite"', 'r."proprietaire"', 'p."nom"'].map(c => contient(c, nq)), ' OR ')})`)
++  }
++  const cles: Record<string, string> = { category: `COALESCE(r."taxonomieCode", '')`, process: `COALESCE(p."nom", '')`, statut: 'r."statut"' }
++  for (const [k, expr] of Object.entries(cles)) {
++    const ens = f.colonnes[k]
++    if (ens) parts.push(Prisma.sql`${col(expr)} = ANY(${[...ens]}::text[])`)
++  }
++  return Prisma.join(parts, ' AND ')
++}
++
++const DEPARTAGE = Prisma.sql`r."createdAt" DESC, r."id" DESC`
++const RANG_STATUT = Prisma.raw(`CASE r."statut" ${RISK_STATUTS.map((s, i) => `WHEN '${s}' THEN ${i}`).join(' ')} ELSE 99 END`)
++
++/** ORDER BY de la liste (trier : valeurs absentes en fin dans les deux sens, ex æquo dans l'ordre de création décroissante). */
++export function ordreRegistre(tri: TriRisque, ordre: 'asc' | 'desc'): Prisma.Sql {
++  const sens = Prisma.raw(ordre === 'desc' ? 'DESC' : 'ASC')
++  const texte = (c: string) => Prisma.sql`NULLIF(${col(c)}, '') COLLATE "acra_tri_fr" ${sens} NULLS LAST, ${DEPARTAGE}`
++  switch (tri) {
++    case 'intitule': return texte('r."intitule"')
++    case 'category': return texte('r."taxonomieCode"')
++    case 'process': return texte('p."nom"')
++    case 'inherent': return Prisma.sql`${NIVEAU_INHERENT} ${sens} NULLS LAST, ${DEPARTAGE}`
++    case 'residual': return Prisma.sql`${NIVEAU_RESIDUEL} ${sens} NULLS LAST, ${DEPARTAGE}`
++    case 'statut': return Prisma.sql`${RANG_STATUT} ${sens}, ${DEPARTAGE}`
++    case 'actions': return Prisma.sql`COALESCE(a."taux", 0) ${sens}, ${DEPARTAGE}`
++    default: return DEPARTAGE
++  }
++}
++
++/**
++ * Jointure du tri « actions » : taux d'avancement (summarizeActions : % arrondi de FAIT) par risque. Une action compte
++ * pour le risque de son PREMIER lien RISQUE (riskActionsByRiskItem ; « premier » = plus petit id de lien).
++ */
++export function jointureActions(orgId: string): Prisma.Sql {
++  // DISTINCT ON plutôt qu'un LATERAL : ce dernier est estimé à une ligne et pousse le planificateur vers une boucle
++  // imbriquée (20 000 × 5 000 comparaisons, 7 s mesurées) ; ici, jointure par hachage.
++  return Prisma.sql`LEFT JOIN (
++    SELECT f."targetId" AS "rid", floor((count(*) FILTER (WHERE f."statut" = 'FAIT'))::float8 / count(*)::float8 * 100 + 0.5) AS "taux"
++    FROM (
++      SELECT DISTINCT ON (pl."planActionId") pl."targetId", pa."statut"
++      FROM "PlanActionLien" pl JOIN "PlanAction" pa ON pa."id" = pl."planActionId"
++      WHERE pa."organizationId" = ${orgId} AND pl."type" = 'RISQUE'
++      ORDER BY pl."planActionId", pl."id"
++    ) f
++    GROUP BY f."targetId"
++  ) a ON a."rid" = r."id"`
++}

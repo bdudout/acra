@@ -8,19 +8,22 @@
 
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
+import { useTranslation } from '@/lib/i18n/context'
 import { Search, FolderKanban, AlertTriangle, Shield, CheckCircle2, Loader } from 'lucide-react'
+import { cleLibelleStatut, estCloturee } from '@/lib/analyse-statut-affichage'
 
 interface SearchResult {
-  analyses: { id: string; nom: string; statut: string; organisation: string | null }[]
+  analyses: { id: string; nom: string; statut: string; approuveLe?: string | null; organisation: string | null }[]
   risques:  { id: string; nom: string; niveauRisque: number; analyseId: string; analyse: { nom: string } }[]
   actions:  { id: string; nom: string; priorite: number; statut: string; analyseId: string; analyse: { nom: string } }[]
 }
 
+// Couleur du badge de score (le libellé du palier n'est pas affiché ici : seul le score n/16 l'est).
 function niveauLabel(n: number) {
-  if (n >= 12) return { label: 'Critique', cls: 'bg-red-100 text-red-700' }
-  if (n >= 8)  return { label: 'Élevé',    cls: 'bg-orange-100 text-orange-700' }
-  if (n >= 4)  return { label: 'Modéré',   cls: 'bg-yellow-100 text-yellow-700' }
-  return              { label: 'Faible',   cls: 'bg-green-100 text-green-700' }
+  if (n >= 12) return { cls: 'bg-red-100 text-red-700' }
+  if (n >= 8)  return { cls: 'bg-orange-100 text-orange-700' }
+  if (n >= 4)  return { cls: 'bg-yellow-100 text-yellow-700' }
+  return              { cls: 'bg-green-100 text-green-700' }
 }
 
 function prioriteLabel(p: number) {
@@ -30,6 +33,7 @@ function prioriteLabel(p: number) {
 }
 
 export default function GlobalSearch() {
+  const { t } = useTranslation()
   const router = useRouter()
   const [query, setQuery]     = useState('')
   const [results, setResults] = useState<SearchResult | null>(null)
@@ -123,6 +127,12 @@ export default function GlobalSearch() {
   let flatIdx = 0
 
   const expanded = focused || query.length > 0
+  // Modèle ARIA combobox + listbox : aria-controls seulement quand la liste existe,
+  // aria-activedescendant sur l'option active (le focus reste dans le champ).
+  const listboxId = 'global-search-results'
+  const optionId = (idx: number) => `global-search-option-${idx}`
+  const listeOuverte = open && !!results
+  const optionActive = listeOuverte && cursor >= 0 && cursor < flatItems.length ? optionId(cursor) : undefined
 
   return (
     <div className={`relative hidden sm:block transition-all duration-200 ${expanded ? 'w-64' : 'w-32'}`}>
@@ -137,47 +147,51 @@ export default function GlobalSearch() {
           onKeyDown={handleKeyDown}
           onFocus={() => { setFocused(true); if (results && totalCount > 0) setOpen(true) }}
           onBlur={() => setFocused(false)}
-          placeholder={expanded ? 'Rechercher… (⌘K)' : ''}
-          aria-label="Recherche globale"
-          aria-expanded={open}
+          placeholder={expanded ? t.a11y.globalSearchPh : ''}
+          role="combobox"
+          aria-label={t.a11y.globalSearch}
+          aria-expanded={listeOuverte}
           aria-autocomplete="list"
-          aria-controls="global-search-results"
+          aria-haspopup="listbox"
+          aria-controls={listeOuverte ? listboxId : undefined}
+          aria-activedescendant={optionActive}
           className="w-full pl-8 pr-3 py-1.5 text-sm bg-gray-50 border border-gray-200 rounded-lg
                      focus:outline-hidden focus:ring-2 focus:ring-ebios-300 focus:border-ebios-400
                      transition-all duration-200 placeholder-gray-400"
         />
         {loading && (
-          <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs">…</span>
+          <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-500 text-xs">…</span>
         )}
         {!expanded && !loading && (
-          <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs hidden sm:inline">⌘K</span>
+          <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-600 text-xs hidden sm:inline">⌘K</span>
         )}
       </div>
 
       {/* Dropdown */}
-      {open && results && (
+      {listeOuverte && results && (
         <div
           ref={dropdownRef}
-          id="global-search-results"
+          id={listboxId}
           role="listbox"
           className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-xl
                      shadow-xl z-50 overflow-hidden max-h-96 overflow-y-auto"
         >
           {totalCount === 0 ? (
-            <div className="px-4 py-3 text-sm text-gray-500 italic">Aucun résultat pour « {query} »</div>
+            <div className="px-4 py-3 text-sm text-gray-500 italic">{t.a11y.globalSearchNoResults.replace('{q}', query)}</div>
           ) : (
             <>
               {/* Analyses */}
               {results.analyses.length > 0 && (
                 <div>
-                  <div className="px-3 py-1.5 text-xs font-semibold text-gray-400 uppercase tracking-wide bg-gray-50 border-b border-gray-100 flex items-center gap-1.5">
-                    <FolderKanban size={13} aria-hidden="true" /> Analyses
+                  <div className="px-3 py-1.5 text-xs font-semibold text-gray-600 uppercase tracking-wide bg-gray-50 border-b border-gray-100 flex items-center gap-1.5">
+                    <FolderKanban size={13} aria-hidden="true" /> {t.a11y.globalSearchGroupAnalyses}
                   </div>
                   {results.analyses.map(a => {
                     const idx = flatIdx++
                     return (
                       <button
                         key={a.id}
+                        id={optionId(idx)}
                         role="option"
                         aria-selected={cursor === idx}
                         onClick={() => { router.push(`/analyses/${a.id}`); setOpen(false); setQuery('') }}
@@ -187,10 +201,11 @@ export default function GlobalSearch() {
                           <div className="text-sm font-medium text-gray-800 truncate">{a.nom}</div>
                           {a.organisation && <div className="text-xs text-gray-500">{a.organisation}</div>}
                         </div>
+                        {/* Fusion visuelle (2026-12-18) : APPROUVE / TERMINE approuvée → « Approuvée » ; sinon statut réel. */}
                         <span className={`text-xs px-1.5 py-0.5 rounded-full shrink-0 font-medium inline-flex items-center ${
-                          a.statut === 'TERMINE' ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'
-                        }`} aria-label={a.statut === 'TERMINE' ? 'Terminée' : 'En cours'}>
-                          {a.statut === 'TERMINE' ? <CheckCircle2 size={13} aria-hidden="true" /> : <Loader size={13} aria-hidden="true" />}
+                          estCloturee(a.statut) ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'
+                        }`} aria-label={(t.statut as Record<string, string>)[cleLibelleStatut(a.statut, !!a.approuveLe)] ?? t.statut.EN_COURS}>
+                          {estCloturee(a.statut) ? <CheckCircle2 size={13} aria-hidden="true" /> : <Loader size={13} aria-hidden="true" />}
                         </span>
                       </button>
                     )
@@ -201,8 +216,8 @@ export default function GlobalSearch() {
               {/* Risques */}
               {results.risques.length > 0 && (
                 <div>
-                  <div className="px-3 py-1.5 text-xs font-semibold text-gray-400 uppercase tracking-wide bg-gray-50 border-b border-gray-100 border-t border-t-gray-100 flex items-center gap-1.5">
-                    <AlertTriangle size={13} aria-hidden="true" /> Risques
+                  <div className="px-3 py-1.5 text-xs font-semibold text-gray-600 uppercase tracking-wide bg-gray-50 border-b border-gray-100 border-t border-t-gray-100 flex items-center gap-1.5">
+                    <AlertTriangle size={13} aria-hidden="true" /> {t.a11y.globalSearchGroupRisks}
                   </div>
                   {results.risques.map(r => {
                     const idx = flatIdx++
@@ -210,6 +225,7 @@ export default function GlobalSearch() {
                     return (
                       <button
                         key={r.id}
+                        id={optionId(idx)}
                         role="option"
                         aria-selected={cursor === idx}
                         onClick={() => { router.push(`/analyses/${r.analyseId}/atelier/5`); setOpen(false); setQuery('') }}
@@ -231,8 +247,8 @@ export default function GlobalSearch() {
               {/* Actions */}
               {results.actions.length > 0 && (
                 <div>
-                  <div className="px-3 py-1.5 text-xs font-semibold text-gray-400 uppercase tracking-wide bg-gray-50 border-b border-gray-100 border-t border-t-gray-100 flex items-center gap-1.5">
-                    <Shield size={13} aria-hidden="true" /> Actions
+                  <div className="px-3 py-1.5 text-xs font-semibold text-gray-600 uppercase tracking-wide bg-gray-50 border-b border-gray-100 border-t border-t-gray-100 flex items-center gap-1.5">
+                    <Shield size={13} aria-hidden="true" /> {t.a11y.globalSearchGroupActions}
                   </div>
                   {results.actions.map(m => {
                     const idx = flatIdx++
@@ -240,6 +256,7 @@ export default function GlobalSearch() {
                     return (
                       <button
                         key={m.id}
+                        id={optionId(idx)}
                         role="option"
                         aria-selected={cursor === idx}
                         onClick={() => { router.push(`/actions`); setOpen(false); setQuery('') }}

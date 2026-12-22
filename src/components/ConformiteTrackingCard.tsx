@@ -99,9 +99,9 @@ export default function ConformiteTrackingCard({ rows, locale }: { rows: Conform
                 <div className="flex items-center gap-2 min-w-0">
                   {r.source === 'org'
                     ? <span className="text-xs px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700 font-medium shrink-0" title={t.dashboard.conformiteOrgBadge}><Building2 size={18} aria-hidden="true" /></span>
-                    : r.isSocle && <span className="text-xs px-1.5 py-0.5 rounded-full bg-purple-100 text-purple-700 font-medium shrink-0" title="Analyse socle"><Landmark size={18} aria-hidden="true" /></span>}
+                    : r.isSocle && <span className="text-xs px-1.5 py-0.5 rounded-full bg-purple-100 text-purple-700 font-medium shrink-0" title={t.a11y.baselineAnalysis}><Landmark size={18} aria-hidden="true" /></span>}
                   <span className="text-sm font-medium text-gray-800 truncate">{r.nom}</span>
-                  <span className="text-xs text-gray-400 shrink-0">· {r.frameworkNom}</span>
+                  <span className="text-xs text-gray-500 shrink-0">· {r.frameworkNom}</span>
                 </div>
                 {r.source === 'analyse' && (
                   <Link href={`/analyses/${r.analyseId}/atelier/1#socle-conformite`} className="text-xs text-ebios-600 hover:text-ebios-800 hover:underline shrink-0">
@@ -120,10 +120,10 @@ export default function ConformiteTrackingCard({ rows, locale }: { rows: Conform
               <div className="flex items-center justify-between text-xs flex-wrap gap-x-3 gap-y-1">
                 <span className="font-semibold text-gray-700">{st.tauxConformite}% {t.dashboard.conformiteRate}</span>
                 <span className="text-gray-500">
-                  <span className="text-green-600">{st.conforme} {statutLabels.conforme}</span>
-                  {' · '}<span className="text-amber-600">{st.partiel} {statutLabels.partiel}</span>
+                  <span className="text-green-700">{st.conforme} {statutLabels.conforme}</span>
+                  {' · '}<span className="text-amber-700">{st.partiel} {statutLabels.partiel}</span>
                   {' · '}<span className="text-red-600 font-medium">{st.nonConforme} {statutLabels.non_conforme}</span>
-                  {' · '}<span className="text-gray-400">{st.evalues}/{st.total}</span>
+                  {' · '}<span className="text-gray-500">{st.evalues}/{st.total}</span>
                 </span>
               </div>
 
@@ -143,7 +143,7 @@ export default function ConformiteTrackingCard({ rows, locale }: { rows: Conform
                         <li key={c.ref} className="flex items-start gap-2 text-xs">
                           <span className={`mt-1 h-2 w-2 rounded-full shrink-0 ${DOT[c.statut]}`} />
                           <span className="flex-1 min-w-0">
-                            <span className="text-gray-400 mr-1">{c.ref}</span>
+                            <span className="text-gray-500 mr-1">{c.ref}</span>
                             <span className="text-gray-700">{c.nom}</span>
                           </span>
                           {r.canEdit ? (

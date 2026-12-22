@@ -7,6 +7,8 @@ import { cleanDoraCriteres, classifierIncident, estEvalueDora } from '@/lib/dora
 import { peutEvaluerDora } from '@/lib/permissions'
 import { withAccess } from '@/lib/with-access.server'
 import { auditLog, getClientIp } from '@/lib/logger'
+import { patchQualiteSurEdition } from '@/lib/double-validation'
+import { champsNeutresIncident } from '@/lib/options-golden'
 
 export const dynamic = 'force-dynamic'
 
@@ -20,7 +22,7 @@ export const PATCH = withAccess({ org: 'none', rateLimit: { bucket: 'reglementai
   const spansAll = scope.scope.isSuperAdmin && orgIds.length === 0
   const incident = await prisma.incident.findFirst({
     where: { id, ...(spansAll ? {} : { organizationId: { in: orgIds } }) },
-    select: { id: true, organizationId: true },
+    select: { id: true, organizationId: true, statutQualite: true, doraCriteres: true },
   })
   if (!incident) return NextResponse.json({ error: 'Introuvable' }, { status: 404 })
   // Rôle EFFECTIF dans l'organisation DE LA RESSOURCE, jamais celui de l'org active (CWE-863).
@@ -32,10 +34,15 @@ export const PATCH = withAccess({ org: 'none', rateLimit: { bucket: 'reglementai
   const body = await req.json().catch(() => ({}))
   const doraCriteres = cleanDoraCriteres(body)
 
-  await prisma.incident.update({
-    where: { id },
-    data: { doraCriteres: doraCriteres as unknown as Prisma.InputJsonValue },
+  // Donnée golden (G2d) : des critères DORA modifiés font redescendre un incident validé en BROUILLON, sauf si l'ADMIN a
+  // déclaré le classement majeur neutre (D14a).
+  const qualite = patchQualiteSurEdition(incident.statutQualite, incident, { doraCriteres }, champsNeutresIncident(cfg.optionsGolden))
+  // Écriture conditionnée au statut qualité lu (une validation concurrente → 409).
+  const n = await prisma.incident.updateMany({
+    where: { id, organizationId: incident.organizationId, statutQualite: incident.statutQualite },
+    data: { doraCriteres: doraCriteres as unknown as Prisma.InputJsonValue, ...qualite },
   })
+  if (n.count === 0) return NextResponse.json({ error: 'conflit_concurrent' }, { status: 409 })
   await auditLog('ORGANIZATION_CONFIG_UPDATED', {
     userId, userRole, organizationId: incident.organizationId, ip: getClientIp(req),
     details: { scope: 'reglementaire-dora', action: 'assess', id },

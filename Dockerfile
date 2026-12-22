@@ -77,6 +77,8 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/scripts/create-admin.mjs ./scripts/create-admin.mjs
 # Template PDF pré-compilé par esbuild (chargé au runtime par la route d'export)
 COPY --from=builder --chown=nextjs:nodejs /app/.pdf-runtime ./.pdf-runtime
+# Jeux de démonstration compilés (scripts/compile-seeds.mjs) : `node .seed-runtime/seed-demo-realistic.cjs` sans tsx
+COPY --from=builder --chown=nextjs:nodejs /app/.seed-runtime ./.seed-runtime
 
 RUN mkdir -p /app/.data/documents && chown -R nextjs:nodejs /app/.data
 

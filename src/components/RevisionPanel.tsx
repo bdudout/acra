@@ -1,8 +1,9 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { useTranslation } from '@/lib/i18n/context'
-import { CYCLES_REVISION, type CycleRevision } from '@/lib/version-analyse'
+import { CYCLES_REVISION, destinationApresNouvelleVersion, type CycleRevision } from '@/lib/version-analyse'
 import { formatDate } from '@/lib/format'
 
 interface Revision {
@@ -25,6 +26,7 @@ export default function RevisionPanel({ analyseId, initialVersion, canRevise }: 
   canRevise: boolean
 }) {
   const { t, locale } = useTranslation()
+  const router = useRouter()
   const tr = t.revisions
   const [version, setVersion] = useState(initialVersion)
   const [revisions, setRevisions] = useState<Revision[]>([])
@@ -55,10 +57,15 @@ export default function RevisionPanel({ analyseId, initialVersion, canRevise }: 
       })
       if (res.ok) {
         const d = await res.json()
+        // A1 (rejeu v2) : qui ne voit plus la version créée (EN_COURS non publiée) est renvoyé vers la liste, droits inchangés.
+        const destination = destinationApresNouvelleVersion(d.visibleApres, String(d.version ?? ''))
+        if (destination) { router.push(destination); return }
         setVersion(d.version)
         setRevisions(prev => [d.revision, ...prev])
         setOpen(false)
         setNote(''); setAteliers([]); setCycle('OPERATIONNEL')
+        // KO-7 (recette 2026-12-16) : une nouvelle version d'une analyse approuvée ou gelée la rouvre → fiche rechargée.
+        router.refresh()
       }
     } finally {
       setSaving(false)
@@ -88,7 +95,7 @@ export default function RevisionPanel({ analyseId, initialVersion, canRevise }: 
                 <label key={c} className="flex items-center gap-2 text-sm cursor-pointer">
                   <input type="radio" name="cycle" checked={cycle === c} onChange={() => setCycle(c)} />
                   <span>{tr.cycleLabels[c]}</span>
-                  <span className="text-xs text-gray-400">{c === 'STRATEGIQUE' ? tr.cycleStrategiqueHint : tr.cycleOperationnelHint}</span>
+                  <span className="text-xs text-gray-500">{c === 'STRATEGIQUE' ? tr.cycleStrategiqueHint : tr.cycleOperationnelHint}</span>
                 </label>
               ))}
             </div>
@@ -127,7 +134,7 @@ export default function RevisionPanel({ analyseId, initialVersion, canRevise }: 
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="font-mono font-medium text-indigo-700">v{r.version}</span>
                   <span className={`text-xs px-1.5 py-0.5 rounded-sm ${r.cycle === 'STRATEGIQUE' ? 'bg-amber-100 text-amber-800' : 'bg-gray-100 text-gray-600'}`}>{tr.cycleLabels[r.cycle]}</span>
-                  <span className="text-xs text-gray-400">{formatDate(r.createdAt, locale)}</span>
+                  <span className="text-xs text-gray-500">{formatDate(r.createdAt, locale)}</span>
                   {r.ateliers?.length > 0 && (
                     <span className="text-xs text-gray-500">{tr.ateliers} : {r.ateliers.join(', ')}</span>
                   )}
@@ -138,7 +145,7 @@ export default function RevisionPanel({ analyseId, initialVersion, canRevise }: 
           </ul>
         </div>
       ) : (
-        <p className="text-sm text-gray-400 mt-3">{tr.empty}</p>
+        <p className="text-sm text-gray-500 mt-3">{tr.empty}</p>
       )}
     </div>
   )

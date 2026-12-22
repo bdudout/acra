@@ -281,13 +281,13 @@ export default function NewAnalysePage() {
           {/* Héritage depuis un socle */}
           {socles.length > 0 && (
             <div>
-              <label className="label"><Landmark size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> Hériter d'une analyse socle <span className="text-gray-400 font-normal">(optionnel)</span></label>
+              <label className="label"><Landmark size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.socleHeritage.inheritLabel} <span className="text-gray-400 font-normal">{t.socleHeritage.optional}</span></label>
               <select
                 value={socleId}
                 onChange={e => setSocleId(e.target.value)}
                 className="input"
               >
-                <option value="">— Aucun socle —</option>
+                <option value="">{t.socleHeritage.none}</option>
                 {socles.map(s => (
                   <option key={s.id} value={s.id}>
                     {s.nom}{s.organisation ? ` — ${s.organisation}` : ''}
@@ -295,11 +295,11 @@ export default function NewAnalysePage() {
                 ))}
               </select>
               <p className="text-xs text-gray-500 mt-1">
-                Les valeurs métier, biens supports et sources de risque du socle seront copiés comme point de départ.
+                {t.socleHeritage.inheritHint}
               </p>
               {socleId && (
                 <div className="mt-2 bg-indigo-50 border border-indigo-200 rounded-lg px-3 py-2 text-xs text-indigo-800">
-                  <CheckCircle2 size={15} className="inline align-[-0.15em] mr-1 text-green-600" aria-hidden="true" /> Les éléments du socle sélectionné seront copiés dans cette analyse. Vous pourrez les modifier librement.
+                  <CheckCircle2 size={15} className="inline align-[-0.15em] mr-1 text-green-600" aria-hidden="true" /> {t.socleHeritage.inheritSelected}
                 </div>
               )}
             </div>

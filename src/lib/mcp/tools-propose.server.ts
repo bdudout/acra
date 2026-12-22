@@ -4,6 +4,7 @@
 // habilité en UI. STRICTEMENT org-scopés ; le contenu fourni par l'agent est de la
 // DONNÉE (assainie), jamais des instructions.
 
+import { randomUUID } from 'node:crypto'
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { toolText, type McpTool, type McpToolResult } from './protocol'
@@ -22,13 +23,30 @@ import { getOrgConfig } from '@/lib/org-config.server'
 import { isProjet360ProposalValid, sanitizeProjet360Proposal } from './projet360-proposal'
 import { hasAtelierContent, summarizeAtelierContent } from '@/lib/analysis-import-ateliers'
 import { isPssiProposalValid, sanitizePssiProposal } from './pssi-proposal'
+import { decisionRejeu, expirationParDefaut, natureDuType, normaliserCleIdempotence } from './tampon'
+import { analysesVisibles } from './acteur.server'
+import { guardArgs } from './tools-knowledge.server'
+import { ancreLisible } from './tools-domaines.server'
+
+/**
+ * Argument commun aux outils `propose_*` : clé d'idempotence facultative. Rejouer un dépôt avec la même clé (dans la même
+ * organisation) renvoie la proposition existante au lieu d'en créer une seconde.
+ */
+const IDEMPOTENCE_PROP = {
+  type: 'string',
+  description: "Clé d'idempotence facultative (8 à 120 caractères parmi A-Z a-z 0-9 . _ : -). Rejouer un dépôt avec la même clé renvoie la proposition existante.",
+} as const
 
 /** Origines possibles d'un plan d'action : un objet précis, jamais l'organisation entière. */
 const PLAN_TARGET_TYPES = PROPOSAL_TARGET_TYPES.filter(t => t !== 'ORGANISATION')
 
-/** Vérifie qu'une analyse (ancre ANALYSE) appartient à l'organisation de la clé. */
-async function analyseInOrg(analyseId: string, organizationId: string): Promise<boolean> {
-  return anchorExistsInOrg('ANALYSE', analyseId, organizationId)
+/**
+ * Vérifie qu'une analyse (ancre ANALYSE) appartient à l'organisation de la clé ET est visible de son créateur, avec la
+ * même règle que les écrans (`analyseWhereClause`, MCP-1). Hors périmètre = « introuvable », sans divulgation.
+ */
+async function analyseVisible(analyseId: string, ctx: McpContext): Promise<boolean> {
+  if (!analyseId) return false
+  return (await prisma.analyse.count({ where: { id: analyseId, organizationId: ctx.organizationId, deletedAt: null, AND: [analysesVisibles(ctx)] } })) > 0
 }
 
 /**
@@ -37,7 +55,7 @@ async function analyseInOrg(analyseId: string, organizationId: string): Promise<
  * divulgation), assainit le payload, et crée une `McpProposal` EN_ATTENTE. Ne crée
  * AUCUN risque réel : l'objet n'est créé qu'à l'acceptation humaine en UI.
  */
-export const proposeRiskTool: McpTool<McpContext> = {
+export const proposeRiskTool: McpTool<McpContext> = guardArgs({
   name: 'propose_risk',
   description:
     "Propose un risque pour une analyse ou un projet 360 de l'organisation. Ne crée RIEN : proposition validée par un humain " +
@@ -50,6 +68,7 @@ export const proposeRiskTool: McpTool<McpContext> = {
     type: 'object',
     properties: {
       analyseId: { type: 'string', description: "Identifiant de l'analyse ou du projet cible (dans l'organisation de la clé)." },
+      idempotencyKey: IDEMPOTENCE_PROP,
       risque: {
         type: 'object',
         description: 'Proposition de risque.',
@@ -78,7 +97,7 @@ export const proposeRiskTool: McpTool<McpContext> = {
     const analyseId = typeof args.analyseId === 'string' ? args.analyseId : ''
     // Cible bornée à l'organisation : une analyse hors périmètre est « introuvable »
     // (aucune divulgation d'existence).
-    if (!(await analyseInOrg(analyseId, ctx.organizationId))) {
+    if (!(await analyseVisible(analyseId, ctx))) {
       return { content: [{ type: 'text', text: 'analyse_introuvable' }], isError: true }
     }
     // Échelle de l'organisation (4 ou 5 niveaux) : la proposition est bornée comme une saisie directe.
@@ -87,15 +106,15 @@ export const proposeRiskTool: McpTool<McpContext> = {
     if (!isRiskProposalValid(payload)) {
       return { content: [{ type: 'text', text: 'proposition_invalide: nom requis' }], isError: true }
     }
-    return depose('risk', 'ANALYSE', analyseId, payload, ctx)
+    return depose('risk', 'ANALYSE', analyseId, payload, ctx, args)
   },
-}
+})
 
 /**
  * `propose_measure` — dépose une proposition de mesure de traitement pour une
  * analyse de l'organisation. Ne crée AUCUNE mesure : validation humaine en UI.
  */
-export const proposeMeasureTool: McpTool<McpContext> = {
+export const proposeMeasureTool: McpTool<McpContext> = guardArgs({
   name: 'propose_measure',
   description:
     "Propose l'ajout d'une mesure de traitement à une analyse (atelier 5). Ne crée PAS la mesure : " +
@@ -105,6 +124,7 @@ export const proposeMeasureTool: McpTool<McpContext> = {
     type: 'object',
     properties: {
       analyseId: { type: 'string', description: "Identifiant de l'analyse cible (dans l'organisation de la clé)." },
+      idempotencyKey: IDEMPOTENCE_PROP,
       mesure: {
         type: 'object',
         description: 'Proposition de mesure.',
@@ -129,16 +149,16 @@ export const proposeMeasureTool: McpTool<McpContext> = {
   },
   async handler(args, ctx): Promise<McpToolResult> {
     const analyseId = typeof args.analyseId === 'string' ? args.analyseId : ''
-    if (!(await analyseInOrg(analyseId, ctx.organizationId))) {
+    if (!(await analyseVisible(analyseId, ctx))) {
       return { content: [{ type: 'text', text: 'analyse_introuvable' }], isError: true }
     }
     const payload = sanitizeMeasureProposal(args.mesure)
     if (!isMeasureProposalValid(payload)) {
       return { content: [{ type: 'text', text: 'proposition_invalide: nom requis' }], isError: true }
     }
-    return depose('measure', 'ANALYSE', analyseId, payload, ctx)
+    return depose('measure', 'ANALYSE', analyseId, payload, ctx, args)
   },
-}
+})
 
 /**
  * `propose_plan_action` — dépose une proposition de plan d'action rattaché à une
@@ -146,7 +166,7 @@ export const proposeMeasureTool: McpTool<McpContext> = {
  * INCIDENT, `targetId`). Ne crée AUCUN plan d'action : à l'acceptation, un
  * `PlanAction` + son lien polymorphe sont créés sous le RBAC de gouvernance.
  */
-export const proposePlanActionTool: McpTool<McpContext> = {
+export const proposePlanActionTool: McpTool<McpContext> = guardArgs({
   name: 'propose_plan_action',
   description:
     "Propose un plan d'action rattaché à une origine (risque du registre, exigence de conformité, " +
@@ -158,6 +178,7 @@ export const proposePlanActionTool: McpTool<McpContext> = {
     properties: {
       targetType: { type: 'string', enum: [...PLAN_TARGET_TYPES], description: "Type de l'origine (ancre)." },
       targetId: { type: 'string', description: "Identifiant de l'origine (dans l'organisation de la clé)." },
+      idempotencyKey: IDEMPOTENCE_PROP,
       planAction: {
         type: 'object',
         description: "Proposition de plan d'action.",
@@ -184,16 +205,21 @@ export const proposePlanActionTool: McpTool<McpContext> = {
       return { content: [{ type: 'text', text: 'ancre_invalide' }], isError: true }
     }
     // Ancre bornée à l'organisation : une origine hors périmètre est « introuvable ».
-    if (!(await anchorExistsInOrg(targetType, targetId, ctx.organizationId))) {
+    // Ancre de domaine : module actif et droit de lecture du domaine (comme read_*), puis existence dans l'organisation.
+    // Non autorisé et introuvable donnent la même réponse (aucune divulgation).
+    const ancre = targetType === 'ANALYSE'
+      ? await analyseVisible(targetId, ctx)
+      : (await ancreLisible(targetType, ctx)) && (await anchorExistsInOrg(targetType, targetId, ctx.organizationId))
+    if (!ancre) {
       return { content: [{ type: 'text', text: 'ancre_introuvable' }], isError: true }
     }
     const payload = sanitizePlanActionProposal(args.planAction)
     if (!isPlanActionProposalValid(payload)) {
       return { content: [{ type: 'text', text: 'proposition_invalide: titre requis' }], isError: true }
     }
-    return depose('plan_action', targetType, targetId, payload, ctx)
+    return depose('plan_action', targetType, targetId, payload, ctx, args)
   },
-}
+})
 
 /**
  * `propose_conformite` — dépose une proposition de STATUT de conformité pour un
@@ -201,17 +227,18 @@ export const proposePlanActionTool: McpTool<McpContext> = {
  * enregistrement `Conformite` de l'organisation). Ne modifie RIEN : à l'acceptation,
  * le statut (+ commentaire) est appliqué aux entrées du référentiel, sous RBAC.
  */
-export const proposeConformiteTool: McpTool<McpContext> = {
+export const proposeConformiteTool: McpTool<McpContext> = guardArgs({
   name: 'propose_conformite',
   description:
     "Propose un nouveau statut de conformité pour un contrôle d'un référentiel (ISO 27001, DORA, PCI-DSS…). " +
     "Ne modifie PAS la conformité : dépose une proposition validée par un humain habilité. Fournir `targetId` " +
-    "(l'identifiant du référentiel de conformité, dans l'organisation de la clé) et `conformite` " +
+    "(l'`id` du suivi de conformité renvoyé par read_conformite, dans l'organisation de la clé) et `conformite` " +
     "{ ref (référence du contrôle), statut (conforme|partiel|non_conforme|na), commentaire? }.",
   inputSchema: {
     type: 'object',
     properties: {
       targetId: { type: 'string', description: "Identifiant du référentiel de conformité (Conformite) dans l'organisation." },
+      idempotencyKey: IDEMPOTENCE_PROP,
       conformite: {
         type: 'object',
         description: 'Proposition de statut de conformité pour un contrôle.',
@@ -230,39 +257,42 @@ export const proposeConformiteTool: McpTool<McpContext> = {
   async handler(args, ctx): Promise<McpToolResult> {
     const targetId = typeof args.targetId === 'string' ? args.targetId : ''
     // Ancre FIXE CONFORMITE bornée à l'organisation : un référentiel hors périmètre est « introuvable ».
-    if (!(await anchorExistsInOrg('CONFORMITE', targetId, ctx.organizationId))) {
+    if (!(await ancreLisible('CONFORMITE', ctx)) || !(await anchorExistsInOrg('CONFORMITE', targetId, ctx.organizationId))) {
       return { content: [{ type: 'text', text: 'ancre_introuvable' }], isError: true }
     }
     const payload = sanitizeConformiteProposal(args.conformite)
     if (!isConformiteProposalValid(payload)) {
       return { content: [{ type: 'text', text: 'proposition_invalide: ref + statut connu requis' }], isError: true }
     }
-    return depose('conformite', 'CONFORMITE', targetId, payload, ctx)
+    return depose('conformite', 'CONFORMITE', targetId, payload, ctx, args)
   },
-}
+})
 
 /** Dépose un lot historique complet, qui reste obligatoirement revu avant écriture. */
-export const proposeAnalysisImportTool: McpTool<McpContext> = {
+export const proposeAnalysisImportTool: McpTool<McpContext> = guardArgs({
   name: 'propose_analysis_import',
   description: "Propose l'import de risques, mesures et plans d'action dans une analyse existante. Ne crée rien directement : un utilisateur habilité doit accepter la proposition. Le contenu des ateliers (valeurs métier, biens supports, scénarios…) est refusé ici : il ne s'importe que dans une nouvelle analyse (propose_nouvelle_analyse).",
   inputSchema: {
     type: 'object', properties: {
       analyseId: { type: 'string' },
+      idempotencyKey: IDEMPOTENCE_PROP,
       import: { type: 'object', description: 'Paquet canonique : analysis { title }, risks[], measures[], actions[], links[].', properties: { analysis: { type: 'object' }, risks: { type: 'array' }, measures: { type: 'array' }, actions: { type: 'array' }, links: { type: 'array' } }, required: ['analysis'], additionalProperties: false },
     }, required: ['analyseId', 'import'], additionalProperties: false,
   },
   async handler(args, ctx): Promise<McpToolResult> {
     const analyseId = typeof args.analyseId === 'string' ? args.analyseId : ''
-    if (!(await analyseInOrg(analyseId, ctx.organizationId))) return { content: [{ type: 'text', text: 'analyse_introuvable' }], isError: true }
+    if (!(await analyseVisible(analyseId, ctx))) return { content: [{ type: 'text', text: 'analyse_introuvable' }], isError: true }
+    let payload
     try {
-      const payload = parseAnalysisImportRequest({ ...(args.import as object), idempotencyKey: `mcp-${Date.now()}-${Math.random().toString(36).slice(2)}` })
-      // Contenu des ateliers (paquet v3) : il n'est écrit qu'à la création d'une analyse ; dans une analyse existante il
-      // serait perdu à l'acceptation — refus explicite plutôt qu'une perte silencieuse (B-IMP-73).
-      if (hasAtelierContent(payload)) return { content: [{ type: 'text', text: 'contenu_ateliers_non_pris_en_charge: le contenu des ateliers (valeurs métier, biens supports, scénarios…) ne s’importe que dans une NOUVELLE analyse — utiliser propose_nouvelle_analyse, ou retirer ces collections pour compléter une analyse existante (risques, mesures, plans d’action, liens).' }], isError: true }
-      return depose('analysis_import', 'ANALYSE', analyseId, payload, ctx)
+      payload = parseAnalysisImportRequest({ ...(args.import as object), idempotencyKey: `mcp-${Date.now()}-${Math.random().toString(36).slice(2)}` })
     } catch { return { content: [{ type: 'text', text: 'proposition_invalide: paquet historique invalide' }], isError: true } }
+    // Contenu des ateliers (paquet v3) : il n'est écrit qu'à la création d'une analyse ; dans une analyse existante il
+    // serait perdu à l'acceptation — refus explicite plutôt qu'une perte silencieuse (B-IMP-73).
+    if (hasAtelierContent(payload)) return { content: [{ type: 'text', text: 'contenu_ateliers_non_pris_en_charge: le contenu des ateliers (valeurs métier, biens supports, scénarios…) ne s’importe que dans une NOUVELLE analyse — utiliser propose_nouvelle_analyse, ou retirer ces collections pour compléter une analyse existante (risques, mesures, plans d’action, liens).' }], isError: true }
+    // Hors du try : une erreur de base n'est pas maquillée en « paquet invalide ».
+    return depose('analysis_import', 'ANALYSE', analyseId, payload, ctx, args)
   },
-}
+})
 
 /** Aperçu MCP sans écriture : l'agent peut détecter les liens orphelins avant proposition. */
 export const previewAnalysisImportTool: McpTool<McpContext> = {
@@ -282,25 +312,58 @@ export const previewAnalysisImportTool: McpTool<McpContext> = {
 /**
  * Crée une proposition EN_ATTENTE ancrée à un objet concret (`targetType` +
  * `targetId`) et renvoie un résultat MCP standard. Une proposition référence
- * toujours une ancre existante — jamais « rien ».
+ * toujours une ancre existante — jamais « rien ». Tampon unique (§5) : nature
+ * déduite du type, échéance de décision (défaut 30 j, constante de tampon.ts) et clé
+ * d'idempotence (celle du client, sinon générée), unique par organisation de la clé.
  */
-async function depose(type: string, targetType: string, targetId: string, payload: unknown, ctx: McpContext): Promise<McpToolResult> {
-  const created = await prisma.mcpProposal.create({
-    data: {
-      organizationId: ctx.organizationId,
-      apiKeyId: ctx.keyId,
-      type,
-      targetType,
-      targetId,
-      payload: payload as Prisma.InputJsonValue,
-      statut: 'EN_ATTENTE',
-    },
-    select: { id: true, statut: true },
-  })
+async function depose(type: string, targetType: string, targetId: string, payload: unknown, ctx: McpContext, args: Record<string, unknown> = {}): Promise<McpToolResult> {
+  let idempotencyKey: string
+  if (args.idempotencyKey === undefined || args.idempotencyKey === null) idempotencyKey = `mcp-${randomUUID()}`
+  else {
+    const cle = normaliserCleIdempotence(args.idempotencyKey)
+    if (!cle) return { content: [{ type: 'text', text: 'idempotence_invalide' }], isError: true }
+    idempotencyKey = cle
+  }
+  let created: { id: string; statut: string; expiresAt?: Date | null }
+  let rejeu = false
+  try {
+    created = await prisma.mcpProposal.create({
+      data: {
+        organizationId: ctx.organizationId,
+        apiKeyId: ctx.keyId,
+        type,
+        nature: natureDuType(type),
+        targetType,
+        targetId,
+        payload: payload as Prisma.InputJsonValue,
+        statut: 'EN_ATTENTE',
+        idempotencyKey,
+        expiresAt: expirationParDefaut(new Date()),
+      },
+      select: { id: true, statut: true, expiresAt: true },
+    })
+  } catch (e) {
+    // Même clé déjà déposée dans l'organisation (rejeu ou course entre deux dépôts) : on renvoie l'existante.
+    if ((e as { code?: string }).code !== 'P2002') throw e
+    const existante = await prisma.mcpProposal.findUnique({
+      where: { organizationId_idempotencyKey: { organizationId: ctx.organizationId, idempotencyKey } },
+      select: { id: true, statut: true, expiresAt: true, type: true, targetType: true, targetId: true, payload: true },
+    })
+    if (!existante) throw e
+    // Rejeu seulement du même dépôt encore utile ; sinon code stable (clé réutilisée, ou consommée par un refus / une expiration).
+    const decision = decisionRejeu(existante, { type, targetType, targetId, payload }, new Date())
+    if (decision !== 'rejeu') return { content: [{ type: 'text', text: decision }], isError: true }
+    created = existante
+    rejeu = true
+  }
   return toolText({
     proposalId: created.id,
     statut: created.statut,
-    message: 'Proposition déposée. Elle doit être validée par un utilisateur habilité dans l\'interface.',
+    ...(created.expiresAt ? { expiresAt: created.expiresAt } : {}),
+    ...(rejeu ? { rejeu: true } : {}),
+    message: rejeu
+      ? 'Proposition déjà déposée avec cette clé d\'idempotence : la proposition existante est renvoyée.'
+      : 'Proposition déposée. Elle doit être validée par un utilisateur habilité dans l\'interface.',
   })
 }
 
@@ -309,7 +372,7 @@ async function depose(type: string, targetType: string, targetId: string, payloa
  * l'organisation de la clé. Ne crée RIEN : un humain habilité à créer des analyses accepte, et le projet est alors
  * créé et peuplé comme depuis l'interface (questionnaire pré-rempli, risques et plans par défaut).
  */
-export const proposeProjet360Tool: McpTool<McpContext> = {
+export const proposeProjet360Tool: McpTool<McpContext> = guardArgs({
   name: 'propose_projet360',
   description:
     "Propose la création d'un projet 360 (risque opérationnel complet d'un projet, ISO 31000:2018). Ne crée RIEN : un humain " +
@@ -319,6 +382,7 @@ export const proposeProjet360Tool: McpTool<McpContext> = {
   inputSchema: {
     type: 'object',
     properties: {
+      idempotencyKey: IDEMPOTENCE_PROP,
       projet: {
         type: 'object',
         properties: {
@@ -340,9 +404,9 @@ export const proposeProjet360Tool: McpTool<McpContext> = {
     if (!isProjet360ProposalValid(payload)) {
       return { content: [{ type: 'text', text: 'proposition_invalide: nom, secteur et au moins un pattern d’architecture requis' }], isError: true }
     }
-    return depose('projet360', 'ORGANISATION', ctx.organizationId, payload, ctx)
+    return depose('projet360', 'ORGANISATION', ctx.organizationId, payload, ctx, args)
   },
-}
+})
 
 /** Origine d'une nouvelle analyse proposée : rédigée d'après une expression de besoins, ou reprise d'une analyse existante. */
 export const ORIGINES_NOUVELLE_ANALYSE = ['EXPRESSION_BESOINS', 'ANALYSE_HISTORIQUE'] as const
@@ -353,7 +417,7 @@ export const ORIGINES_NOUVELLE_ANALYSE = ['EXPRESSION_BESOINS', 'ANALYSE_HISTORI
  * Rien n'est créé avant qu'un humain habilité à créer des analyses accepte ; la création passe alors par
  * l'import historique (même transaction, mêmes garde-fous, source MCP).
  */
-export const proposeNouvelleAnalyseTool: McpTool<McpContext> = {
+export const proposeNouvelleAnalyseTool: McpTool<McpContext> = guardArgs({
   name: 'propose_nouvelle_analyse',
   description:
     "Propose la création d'une nouvelle analyse de risque, rédigée d'après une expression de besoins (origine EXPRESSION_BESOINS) " +
@@ -366,6 +430,7 @@ export const proposeNouvelleAnalyseTool: McpTool<McpContext> = {
     type: 'object',
     properties: {
       origine: { type: 'string', enum: [...ORIGINES_NOUVELLE_ANALYSE], description: 'EXPRESSION_BESOINS (défaut) ou ANALYSE_HISTORIQUE.' },
+      idempotencyKey: IDEMPOTENCE_PROP,
       import: { type: 'object', description: 'Paquet canonique (cf. analyse_import_preview).', properties: { analysis: { type: 'object' } }, required: ['analysis'] },
     },
     required: ['import'],
@@ -378,16 +443,16 @@ export const proposeNouvelleAnalyseTool: McpTool<McpContext> = {
       // Le paquet est revalidé (Zod) : toute clé inconnue, dont un identifiant d'organisation, est écartée.
       paquet = parseAnalysisImportRequest({ ...(args.import as object), idempotencyKey: `mcp-new-${Date.now()}-${Math.random().toString(36).slice(2)}` })
     } catch { return { content: [{ type: 'text', text: 'proposition_invalide: paquet d’analyse invalide (cf. analyse_import_preview)' }], isError: true } }
-    return depose('analysis_create', 'ORGANISATION', ctx.organizationId, { origine, ...paquet }, ctx)
+    return depose('analysis_create', 'ORGANISATION', ctx.organizationId, { origine, ...paquet }, ctx, args)
   },
-}
+})
 
 /**
  * `propose_pssi` — propose l'import d'une PSSI : référentiel personnalisé de type PSSI (exigences = mesures, utilisable
  * comme référentiel de conformité), document de la bibliothèque rattaché et suivi de conformité. Ancre : l'organisation.
  * Accepté par un administrateur (même règle que la création d'un référentiel), module conformité actif.
  */
-export const proposePssiTool: McpTool<McpContext> = {
+export const proposePssiTool: McpTool<McpContext> = guardArgs({
   name: 'propose_pssi',
   description:
     "Propose l'import d'une PSSI (politique de sécurité des systèmes d'information) : elle devient un référentiel de mesures de type PSSI, " +
@@ -397,6 +462,7 @@ export const proposePssiTool: McpTool<McpContext> = {
   inputSchema: {
     type: 'object',
     properties: {
+      idempotencyKey: IDEMPOTENCE_PROP,
       pssi: {
         type: 'object',
         properties: {
@@ -420,9 +486,9 @@ export const proposePssiTool: McpTool<McpContext> = {
     }
     const pris = await prisma.referentiel.count({ where: { organizationId: ctx.organizationId, code: payload.referentiel.code } })
     if (pris) return { content: [{ type: 'text', text: `code_existant: ${payload.referentiel.code} (fournir un autre code ou une autre version)` }], isError: true }
-    return depose('pssi', 'ORGANISATION', ctx.organizationId, payload, ctx)
+    return depose('pssi', 'ORGANISATION', ctx.organizationId, payload, ctx, args)
   },
-}
+})
 
 /** Outils d'écriture validée : propositions déposées, jamais appliquées directement. */
 export function buildProposeTools(): McpTool<McpContext>[] {

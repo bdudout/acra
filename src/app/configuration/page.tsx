@@ -33,6 +33,9 @@ import { QUALIFICATION_QUESTIONS, type QualificationConfig } from '@/lib/qualifi
 import Link from 'next/link'
 import { ARCHI_PATTERNS, normalizePatterns, PATTERNS_MAX_MAX, patternLabel } from '@/lib/patterns-archi'
 import { grouperParMenu, menuDuChamp, type MenuFonctionnalite } from '@/lib/fonctionnalites-menus'
+import { NIVEAUX_QUATRE_YEUX, ACTIONS_QUATRE_YEUX, estNiveauQuatreYeux, nettoyerActionsQuatreYeux, type NiveauQuatreYeux, type ActionQuatreYeux } from '@/lib/quatre-yeux-config'
+import OptionsGoldenEditor from '@/components/config/OptionsGoldenEditor'
+import { resoudreOptionsGolden, type OptionsGolden } from '@/lib/options-golden'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -116,7 +119,11 @@ const DEFAUT_5: Config = {
 export default function ConfigurationPage() {
   const router = useRouter()
   const { t, locale } = useTranslation()
-  const { CATEGORIES_BIENS_SUPPORTS } = useEbiosData()
+  // Libellés d'échelle par défaut (« Limitée »…) et codes de traitement (REDUIRE…)
+  // traduits dans les noms accessibles ; un libellé personnalisé reste tel quel.
+  const trL = (l: string) => (t.scaleDefaults as Record<string, string>)[l] ?? l
+  const trStrat = (code: string) => (t.strategyLabels as Record<string, string>)[code] ?? code
+  const { CATEGORIES_BIENS_SUPPORTS, TYPES_ACTION_ELEMENTAIRE } = useEbiosData()
   const { data: session } = useSession()
   // Rôle effectif dans l'organisation active (celui des API) ; repli sur le rôle de session le temps du chargement.
   const [activeRole, setActiveRole] = useState<string | null | undefined>(undefined)
@@ -172,6 +179,12 @@ export default function ConfigurationPage() {
   const [acceptationRisquesActive, setAcceptationRisquesActive] = useState(false)
   const [gelApresAcceptationActive, setGelApresAcceptationActive] = useState(false)
   const [interdireAutoApprobation, setInterdireAutoApprobation] = useState(true)
+  // Contrôle quatre yeux (D10/D11) : niveau, actions couvertes en mode LIMITE, validation RM/RSSI systématique.
+  const [quatreYeuxNiveau, setQuatreYeuxNiveau] = useState<NiveauQuatreYeux>('DESACTIVE')
+  const [quatreYeuxActions, setQuatreYeuxActions] = useState<ActionQuatreYeux[]>([])
+  const [validationAnalyseSystematique, setValidationAnalyseSystematique] = useState(false)
+  // Options de la donnée golden (D14a–D14f) : null tant que la configuration n'est pas chargée.
+  const [optionsGolden, setOptionsGolden] = useState<OptionsGolden | null>(null)
   const [petiteStructure, setPetiteStructure] = useState(false)
   const [derogationsActive, setDerogationsActive] = useState(false)
   const [derogationDuree, setDerogationDuree] = useState(180)
@@ -202,6 +215,14 @@ export default function ConfigurationPage() {
   const [appetenceActive, setAppetenceActive] = useState(false)
   const [rapportsGrcActive, setRapportsGrcActive] = useState(false)
   const [ropaSousTraitantActive, setRopaSousTraitantActive] = useState(false)
+  const [strategieActive, setStrategieActive] = useState(true)
+  const [strategieCadreFige, setStrategieCadreFige] = useState(true)
+  const [adminValideurRisquesActive, setAdminValideurRisquesActive] = useState(false)
+  const [soaLectureSeuleActive, setSoaLectureSeuleActive] = useState(false)
+  const [plansPrivesSecondeLigneActive, setPlansPrivesSecondeLigneActive] = useState(false)
+  const [memeValideurDeuxNiveauxActive, setMemeValideurDeuxNiveauxActive] = useState(false)
+  // Écriture refusée (toggle imposé ou interdit par la politique d'instance, 409 module_impose_instance).
+  const [featureErreur, setFeatureErreur] = useState<string | null>(null)
   const [mcpActive, setMcpActive] = useState(false)
   // Politique d'instance (SUPER_ADMIN) : { <module>: 'PER_ORG'|'FORCE_ON'|'FORCE_OFF' }.
   const [modulesPolicy, setModulesPolicy] = useState<Record<string, string>>({})
@@ -250,6 +271,10 @@ export default function ConfigurationPage() {
         setAcceptationRisquesActive(Boolean(data.acceptationRisquesActive))
         setGelApresAcceptationActive(Boolean(data.gelApresAcceptationActive))
         setInterdireAutoApprobation(data.interdireAutoApprobation !== false)
+        setQuatreYeuxNiveau(estNiveauQuatreYeux(data.quatreYeuxNiveau) ? data.quatreYeuxNiveau : 'DESACTIVE')
+        setQuatreYeuxActions(nettoyerActionsQuatreYeux(data.quatreYeuxActions))
+        setValidationAnalyseSystematique(data.validationAnalyseSystematique === true)
+        setOptionsGolden(resoudreOptionsGolden(data.optionsGolden))
         setPetiteStructure(Boolean(data.petiteStructure))
         setDerogationsActive(Boolean(data.derogationsActive))
         if (data.actionDelaisMois && typeof data.actionDelaisMois === 'object') setActionDelais({ CRITIQUE: 6, MAJEUR: 12, MODERE: 24, ...data.actionDelaisMois })
@@ -279,6 +304,12 @@ export default function ConfigurationPage() {
         setAppetenceActive(data.appetenceActive === true)
         setRapportsGrcActive(data.rapportsGrcActive === true)
         setRopaSousTraitantActive(data.ropaSousTraitantActive === true)
+        setStrategieActive(data.strategieActive !== false)
+        setStrategieCadreFige(data.strategieCadreFige !== false)
+        setAdminValideurRisquesActive(data.adminValideurRisquesActive === true)
+        setSoaLectureSeuleActive(data.soaLectureSeuleActive === true)
+        setPlansPrivesSecondeLigneActive(data.plansPrivesSecondeLigneActive === true)
+        setMemeValideurDeuxNiveauxActive(data.memeValideurDeuxNiveauxActive === true)
         setMcpActive(data.mcpActive === true)
         if (data.modulesPolicy && typeof data.modulesPolicy === 'object') setModulesPolicy(data.modulesPolicy)
         setTaxonomieRisques(sanitizeTaxonomie(data.taxonomieRisques))
@@ -319,6 +350,7 @@ export default function ConfigurationPage() {
     acceptationRisquesActive: setAcceptationRisquesActive,
     gelApresAcceptationActive: setGelApresAcceptationActive,
     interdireAutoApprobation: setInterdireAutoApprobation,
+    validationAnalyseSystematique: setValidationAnalyseSystematique,
     petiteStructure: setPetiteStructure,
     derogationsActive: setDerogationsActive,
     derogationDoubleRegard: setDerogationDoubleRegard,
@@ -340,6 +372,12 @@ export default function ConfigurationPage() {
     appetenceActive: setAppetenceActive,
     rapportsGrcActive: setRapportsGrcActive,
     ropaSousTraitantActive: setRopaSousTraitantActive,
+    strategieActive: setStrategieActive,
+    strategieCadreFige: setStrategieCadreFige,
+    adminValideurRisquesActive: setAdminValideurRisquesActive,
+    soaLectureSeuleActive: setSoaLectureSeuleActive,
+    plansPrivesSecondeLigneActive: setPlansPrivesSecondeLigneActive,
+    memeValideurDeuxNiveauxActive: setMemeValideurDeuxNiveauxActive,
     mcpActive: setMcpActive,
   }
   // Intitulés des groupes d'activation : ceux de la barre de navigation (cf. lib/fonctionnalites-menus).
@@ -347,7 +385,7 @@ export default function ConfigurationPage() {
     pilotage: t.nav.grpPilotage, analyses: t.nav.grpAnalyses, registre: t.nav.grpRegistre, controleAudit: t.nav.grpControleAudit,
     conformite: t.nav.grpConformite, reglementaire: t.nav.grpReglementaire, general: t.features.groupeGeneral,
   })[menu]
-  async function saveFeature(field: 'mcpActive' | 'qualificationActive' | 'qualificationObligatoire' | 'conformiteActive' | 'conseilsAteliersActive' | 'acceptationRisquesActive' | 'gelApresAcceptationActive' | 'interdireAutoApprobation' | 'petiteStructure' | 'derogationsActive' | 'derogationDoubleRegard' | 'derogationSortCatalogue' | 'registreRisquesActive' | 'incidentsActive' | 'controlePermanentActive' | 'auditInterneActive' | 'kriActive' | 'reglementaireActive' | 'secondeLigneActive' | 'auditeurHorsDefinition' | 'profilsOperationnelsActive' | 'projets360Active' | 'homologationsActive' | 'recertificationActive' | 'registreIaActive' | 'campagnesRcsaActive' | 'appetenceActive' | 'rapportsGrcActive' | 'ropaSousTraitantActive', value: boolean) {
+  async function saveFeature(field: 'mcpActive' | 'qualificationActive' | 'qualificationObligatoire' | 'conformiteActive' | 'conseilsAteliersActive' | 'acceptationRisquesActive' | 'gelApresAcceptationActive' | 'interdireAutoApprobation' | 'validationAnalyseSystematique' | 'petiteStructure' | 'derogationsActive' | 'derogationDoubleRegard' | 'derogationSortCatalogue' | 'registreRisquesActive' | 'incidentsActive' | 'controlePermanentActive' | 'auditInterneActive' | 'kriActive' | 'reglementaireActive' | 'secondeLigneActive' | 'auditeurHorsDefinition' | 'profilsOperationnelsActive' | 'projets360Active' | 'homologationsActive' | 'recertificationActive' | 'registreIaActive' | 'campagnesRcsaActive' | 'appetenceActive' | 'rapportsGrcActive' | 'ropaSousTraitantActive' | 'strategieActive' | 'strategieCadreFige' | 'adminValideurRisquesActive' | 'soaLectureSeuleActive' | 'plansPrivesSecondeLigneActive' | 'memeValideurDeuxNiveauxActive', value: boolean) {
     FEATURE_SETTERS[field]?.(value) // mise à jour optimiste
     setSavingFeatures(true)
     const res = await fetch('/api/admin/organization-config', {
@@ -355,7 +393,25 @@ export default function ConfigurationPage() {
       body: JSON.stringify({ [field]: value }),
     })
     setSavingFeatures(false)
-    if (!res.ok) FEATURE_SETTERS[field]?.(!value) // rollback
+    if (!res.ok) {
+      FEATURE_SETTERS[field]?.(!value) // rollback
+      const err = await res.json().catch(() => null) as { error?: string } | null
+      setFeatureErreur(err?.error === 'module_impose_instance' ? t.features.moduleImposeInstance : t.features.featureSaveError)
+    } else setFeatureErreur(null)
+  }
+
+  // Contrôle quatre yeux : niveau ou actions couvertes (mise à jour optimiste, rollback en cas d'échec).
+  async function saveQuatreYeux(patch: { quatreYeuxNiveau?: NiveauQuatreYeux; quatreYeuxActions?: ActionQuatreYeux[] }) {
+    const prev = { niveau: quatreYeuxNiveau, actions: quatreYeuxActions }
+    if (patch.quatreYeuxNiveau) setQuatreYeuxNiveau(patch.quatreYeuxNiveau)
+    if (patch.quatreYeuxActions) setQuatreYeuxActions(patch.quatreYeuxActions)
+    setSavingFeatures(true)
+    const res = await fetch('/api/admin/organization-config', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    })
+    setSavingFeatures(false)
+    if (!res.ok) { setQuatreYeuxNiveau(prev.niveau); setQuatreYeuxActions(prev.actions) }
   }
 
   // Options conformité (Palier 2) — champs chaîne (niveau / mode de snapshot).
@@ -494,19 +550,14 @@ export default function ConfigurationPage() {
       },
     })
   }
-  // Libellés des valeurs enum (par catégorie+champ)
-  // Libellés (FR) des valeurs enum des ateliers 2 à 5 — affichage dans les menus de l'éditeur
+  // Libellés des valeurs enum des ateliers 2 à 5 (menus de l'éditeur d'exemples), issus de l'i18n :
+  // catégories de sources de risque, types de parties prenantes, critères DICT, phases d'attaque, types de mesure.
   const ENUM_LABELS: Record<string, string> = {
-    CYBERCRIMINEL: 'Cybercriminel', ETAT_NATION: 'État / groupe étatique', CONCURRENT: 'Concurrent',
-    ACTIVISTE: 'Hacktiviste', EMPLOYE_MALVEILLANT: 'Employé malveillant', PRESTATAIRE: 'Prestataire',
-    AMATEUR: 'Amateur', TERRORISTE: 'Terroriste', AUTRE: 'Autre',
-    D: 'Disponibilité (D)', I: 'Intégrité (I)', C: 'Confidentialité (C)', T: 'Traçabilité (T)',
-    FOURNISSEUR: 'Fournisseur', CLIENT: 'Client', PARTENAIRE: 'Partenaire',
-    ORGANISME_REGULATION: 'Organisme de régulation',
-    RECONNAISSANCE: 'Reconnaissance', ACCES_INITIAL: 'Accès initial', PERSISTANCE: 'Persistance',
-    ESCALADE_PRIVILEGES: 'Escalade de privilèges', MOUVEMENT_LATERAL: 'Mouvement latéral',
-    EXFILTRATION: 'Exfiltration', IMPACT: 'Impact / Destruction',
-    ORGANISATIONNELLE: 'Organisationnelle', TECHNIQUE: 'Technique', DETECTIVE: 'Détective', PHYSIQUE: 'Physique',
+    ...(t.workshop.a3.ppTypes as Record<string, string>),
+    ...Object.fromEntries(Object.entries(t.workshop.a2.cats as Record<string, { label: string }>).map(([k, v]) => [k, v.label])),
+    D: `${t.workshop.a1.vmDictD} (D)`, I: `${t.workshop.a1.vmDictI} (I)`, C: `${t.workshop.a1.vmDictC} (C)`, T: `${t.workshop.a1.vmDictT} (T)`,
+    ...Object.fromEntries(TYPES_ACTION_ELEMENTAIRE.map(x => [x.value, x.label])),
+    ...(t.actions.type as Record<string, string>),
   }
   const enumLabel = (cat: string, key: string, value: string): string => {
     if (cat === 'biensSupports' && key === 'type') {
@@ -526,13 +577,16 @@ export default function ConfigurationPage() {
     if (f.kind === 'score') return 'basis-24'
     return 'basis-52 grow'
   }
+  /** Identifiant commun du champ d'exemple : relie le <label> visible au contrôle (FIN-KO-4). */
+  const exFieldId = (cat: string, idx: number, key: string) => `cfg-ex-${cat}-${idx}-${key}`
   function renderExField(cat: string, idx: number, row: Record<string, unknown>, f: FieldSchema) {
     const v = row[f.key]
+    const id = exFieldId(cat, idx, f.key)
     if (f.kind === 'enum') {
       const opts = f.options ?? []
       const cur = String(v ?? '')
       return (
-        <select value={cur} onChange={e => updateEx(cat, idx, f.key, e.target.value)} className={exInputCls}>
+        <select id={id} value={cur} onChange={e => updateEx(cat, idx, f.key, e.target.value)} className={exInputCls}>
           {!opts.includes(cur) && cur && <option value={cur}>{cur}</option>}
           {opts.map(o => <option key={o} value={o}>{enumLabel(cat, f.key, o)}</option>)}
         </select>
@@ -540,7 +594,7 @@ export default function ConfigurationPage() {
     }
     if (f.kind === 'score') {
       return (
-        <input type="number" min={1} max={5} value={Number(v ?? 3)}
+        <input id={id} type="number" min={1} max={5} value={Number(v ?? 3)}
           onChange={e => updateEx(cat, idx, f.key, Math.max(1, Math.min(5, parseInt(e.target.value) || 1)))}
           className={exInputCls} />
       )
@@ -548,15 +602,15 @@ export default function ConfigurationPage() {
     if (f.kind === 'stringList') {
       const arr = Array.isArray(v) ? (v as string[]) : []
       return (
-        <textarea rows={3} value={arr.join('\n')} placeholder={t.config.exEditor.impactsHint}
+        <textarea id={id} rows={3} value={arr.join('\n')} placeholder={t.config.exEditor.impactsHint}
           onChange={e => updateEx(cat, idx, f.key, e.target.value.split('\n'))}
           className={exInputCls} />
       )
     }
     if (f.kind === 'longtext') {
-      return <textarea rows={2} value={String(v ?? '')} onChange={e => updateEx(cat, idx, f.key, e.target.value)} className={exInputCls} />
+      return <textarea id={id} rows={2} value={String(v ?? '')} onChange={e => updateEx(cat, idx, f.key, e.target.value)} className={exInputCls} />
     }
-    return <input type="text" value={String(v ?? '')} onChange={e => updateEx(cat, idx, f.key, e.target.value)} className={exInputCls} />
+    return <input id={id} type="text" value={String(v ?? '')} onChange={e => updateEx(cat, idx, f.key, e.target.value)} className={exInputCls} />
   }
 
   // ── Helpers types d'impacts ──────────────────────────────────────────────
@@ -809,13 +863,13 @@ export default function ConfigurationPage() {
       <Navbar />
       <main id="main-content" className="max-w-4xl mx-auto px-4 py-8">
         {/* Header */}
-        <div className="flex items-center justify-between mb-6">
-          <div>
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+          <div className="min-w-0">
             <h1 className="text-2xl font-bold text-gray-900">{t.config.pageTitle}</h1>
             <p className="text-gray-500 mt-1">{t.config.pageSubtitle}</p>
           </div>
           {isAdmin && section === 'echelles' && (
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <button onClick={resetToDefault} className="btn-secondary text-sm">
                 {t.config.resetBtnLabel}
               </button>
@@ -830,7 +884,7 @@ export default function ConfigurationPage() {
             ont été déplacés dans l'espace Administration (/admin/instance) — la
             configuration ne concerne plus que le métier (échelles, exemples…). */}
         {isAdmin && (
-          <div className="mb-6 flex items-center justify-between gap-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 px-4 py-3">
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 px-4 py-3">
             <p className="text-sm text-gray-600 dark:text-gray-300">{t.config.instanceMoved}</p>
             <Link href="/admin/instance" className="text-sm font-medium text-ebios-600 hover:text-ebios-700 whitespace-nowrap">{t.config.instanceMovedLink} →</Link>
           </div>
@@ -842,7 +896,8 @@ export default function ConfigurationPage() {
             <span className="text-amber-500 text-xl shrink-0"><Lock size={20} aria-hidden="true" /></span>
             <div>
               <p className="text-sm font-medium text-amber-800">{t.config.readOnlyTitle}</p>
-              <p className="text-xs text-amber-700 mt-0.5">{t.config.readOnlyDesc}</p>
+              {/* Sans organisation active (activeRole null), le motif n'est pas le rôle (audit UX C7). */}
+              <p className="text-xs text-amber-700 mt-0.5">{activeRole === null ? t.config.noActiveOrgDesc : t.config.readOnlyDesc}</p>
             </div>
           </div>
         )}
@@ -879,12 +934,13 @@ export default function ConfigurationPage() {
         <div className="card p-5 mb-6">
           <h2 className="font-semibold text-gray-800 mb-3">{t.config.levelsSectionTitle}</h2>
           <p className="text-sm text-gray-500 mb-4">{t.config.levelsHint}</p>
-          <div className="flex gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row">
             {([4, 5] as const).map(n => (
               <button
                 key={n}
                 onClick={() => isAdmin && switchNiveaux(n)}
                 disabled={!isAdmin}
+                aria-pressed={config.nbNiveaux === n}
                 className={`flex-1 p-4 rounded-xl border-2 transition-colors text-center ${
                   !isAdmin ? 'cursor-default opacity-80' :
                   config.nbNiveaux === n
@@ -895,7 +951,7 @@ export default function ConfigurationPage() {
                 <div className={`text-2xl font-bold mb-1 ${config.nbNiveaux === n ? 'text-ebios-700' : 'text-gray-700'}`}>
                   {n === 4 ? t.config.level4label : t.config.level5label}
                 </div>
-                <div className="text-xs text-gray-500">
+                <div className="text-xs text-gray-600">
                   {n === 4 ? t.config.level4desc : t.config.level5desc}
                 </div>
                 {config.nbNiveaux === n && (
@@ -904,7 +960,7 @@ export default function ConfigurationPage() {
               </button>
             ))}
           </div>
-          <p className="text-xs text-orange-600 mt-3">{t.config.levelWarning}</p>
+          <p className="text-xs text-orange-700 mt-3">{t.config.levelWarning}</p>
         </div>
 
         {/* Onglets */}
@@ -928,7 +984,7 @@ export default function ConfigurationPage() {
         </div>
 
         {/* fieldset disable tous les inputs quand non-ADMIN */}
-        <fieldset disabled={!isAdmin} className={!isAdmin ? 'opacity-70' : ''}>
+        <fieldset disabled={!isAdmin} className={`min-w-0 ${!isAdmin ? 'opacity-70' : ''}`}>
 
         {/* ── GRAVITÉ ─────────────────────────────────────────────────────── */}
         {activeTab === 'gravite' && (
@@ -949,8 +1005,9 @@ export default function ConfigurationPage() {
                   </div>
                   <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                      <label className="label">{t.config.labelField}</label>
+                      <label htmlFor={`cfg-grav-${i}-label`} className="label">{t.config.labelField}</label>
                       <input
+                        id={`cfg-grav-${i}-label`}
                         value={n.label}
                         onChange={e => updateGravite(i, 'label', e.target.value)}
                         className="input text-sm font-semibold"
@@ -958,8 +1015,9 @@ export default function ConfigurationPage() {
                       />
                     </div>
                     <div className="sm:col-span-2">
-                      <label className="label">{t.config.descGravField}</label>
+                      <label htmlFor={`cfg-grav-${i}-description`} className="label">{t.config.descGravField}</label>
                       <textarea
+                        id={`cfg-grav-${i}-description`}
                         value={n.description}
                         onChange={e => updateGravite(i, 'description', e.target.value)}
                         className="input text-sm resize-none"
@@ -969,9 +1027,10 @@ export default function ConfigurationPage() {
                     </div>
                     <div className="flex items-center gap-3">
                       <div>
-                        <label className="label">{t.config.colorField}</label>
+                        <label htmlFor={`cfg-grav-${i}-couleur`} className="label">{t.config.colorField}</label>
                         <div className="flex items-center gap-2">
                           <input
+                            id={`cfg-grav-${i}-couleur`}
                             type="color"
                             value={n.couleur}
                             onChange={e => updateGravite(i, 'couleur', e.target.value)}
@@ -980,6 +1039,7 @@ export default function ConfigurationPage() {
                           <input
                             value={n.couleur}
                             onChange={e => updateGravite(i, 'couleur', e.target.value)}
+                            aria-label={`${t.a11y.colorHex} — ${n.label ? trL(n.label) : `${t.config.levelCol} ${n.niveau}`}`}
                             className="input text-xs w-24 font-mono"
                             placeholder="#000000"
                           />
@@ -1012,8 +1072,9 @@ export default function ConfigurationPage() {
                   </div>
                   <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                      <label className="label">{t.config.labelField}</label>
+                      <label htmlFor={`cfg-vrai-${i}-label`} className="label">{t.config.labelField}</label>
                       <input
+                        id={`cfg-vrai-${i}-label`}
                         value={n.label}
                         onChange={e => updateVraisemblance(i, 'label', e.target.value)}
                         className="input text-sm font-semibold"
@@ -1021,8 +1082,9 @@ export default function ConfigurationPage() {
                       />
                     </div>
                     <div className="sm:col-span-2">
-                      <label className="label">{t.config.descField}</label>
+                      <label htmlFor={`cfg-vrai-${i}-description`} className="label">{t.config.descField}</label>
                       <textarea
+                        id={`cfg-vrai-${i}-description`}
                         value={n.description}
                         onChange={e => updateVraisemblance(i, 'description', e.target.value)}
                         className="input text-sm resize-none"
@@ -1032,9 +1094,10 @@ export default function ConfigurationPage() {
                     </div>
                     <div className="flex items-center gap-3">
                       <div>
-                        <label className="label">{t.config.colorField}</label>
+                        <label htmlFor={`cfg-vrai-${i}-couleur`} className="label">{t.config.colorField}</label>
                         <div className="flex items-center gap-2">
                           <input
+                            id={`cfg-vrai-${i}-couleur`}
                             type="color"
                             value={n.couleur}
                             onChange={e => updateVraisemblance(i, 'couleur', e.target.value)}
@@ -1043,6 +1106,7 @@ export default function ConfigurationPage() {
                           <input
                             value={n.couleur}
                             onChange={e => updateVraisemblance(i, 'couleur', e.target.value)}
+                            aria-label={`${t.a11y.colorHex} — ${n.label ? trL(n.label) : `${t.config.levelCol} ${n.niveau}`}`}
                             className="input text-xs w-24 font-mono"
                             placeholder="#000000"
                           />
@@ -1113,17 +1177,20 @@ export default function ConfigurationPage() {
                     type="number" min={1} max={config.nbNiveaux * config.nbNiveaux}
                     value={s.scoreMin}
                     onChange={e => updateSeuil(i, 'scoreMin', parseInt(e.target.value))}
+                    aria-label={`${t.config.scoreMinCol} (${i + 1})`}
                     className="input text-sm"
                   />
                   <input
                     type="number" min={1} max={config.nbNiveaux * config.nbNiveaux}
                     value={s.scoreMax}
                     onChange={e => updateSeuil(i, 'scoreMax', parseInt(e.target.value))}
+                    aria-label={`${t.config.scoreMaxCol} (${i + 1})`}
                     className="input text-sm"
                   />
                   <input
                     value={s.label}
                     onChange={e => updateSeuil(i, 'label', e.target.value)}
+                    aria-label={`${t.config.labelCol} (${i + 1})`}
                     className="input text-sm"
                     placeholder={t.config.thresholdPh}
                   />
@@ -1132,6 +1199,7 @@ export default function ConfigurationPage() {
                       type="color"
                       value={s.couleur}
                       onChange={e => updateSeuil(i, 'couleur', e.target.value)}
+                      aria-label={`${t.config.colorCol} (${i + 1})`}
                       className="w-9 h-9 rounded-sm border border-gray-200 cursor-pointer p-0.5"
                     />
                     <span
@@ -1143,6 +1211,7 @@ export default function ConfigurationPage() {
                   </div>
                   <button
                     onClick={() => removeSeuil(i)}
+                    aria-label={t.workshop.deleteBtn}
                     className="text-gray-500 hover:text-red-500 text-sm"
                     disabled={config.seuilsMatrice.length <= 2}
                   >
@@ -1164,7 +1233,7 @@ export default function ConfigurationPage() {
                 <table className="text-xs border-collapse">
                   <thead>
                     <tr>
-                      <th className="p-2 text-gray-400 text-left">{t.config.vraiGravLabel}</th>
+                      <th className="p-2 text-gray-500 text-left">{t.config.vraiGravLabel}</th>
                       {[...config.echelleGravite].sort((a, b) => a.niveau - b.niveau).map(g => (
                         <th key={g.niveau} className="p-2 text-center text-gray-600 font-medium">{g.label}</th>
                       ))}
@@ -1184,7 +1253,7 @@ export default function ConfigurationPage() {
                                 disabled={!isAdmin}
                                 className="text-xs rounded-md border-2 px-1.5 py-1 font-medium cursor-pointer disabled:cursor-not-allowed"
                                 style={{ borderColor: couleur, backgroundColor: `${couleur}22`, color: couleur }}
-                                aria-label={`${v.label} / ${g.label}`}
+                                aria-label={`${trL(v.label)} / ${trL(g.label)}`}
                               >
                                 {config.seuilsMatrice.map((s, si) => (
                                   <option key={si} value={s.label}>{s.label}</option>
@@ -1197,7 +1266,7 @@ export default function ConfigurationPage() {
                     ))}
                   </tbody>
                 </table>
-                <p className="text-xs text-gray-400 mt-3">{t.config.qualitativeGridHint}</p>
+                <p className="text-xs text-gray-500 mt-3">{t.config.qualitativeGridHint}</p>
               </div>
             )}
 
@@ -1223,7 +1292,7 @@ export default function ConfigurationPage() {
                         <input type="number" min={1} max={600} defaultValue={actionDelais[k]}
                           onBlur={e => saveActionDelai(k, Math.max(1, Math.min(600, Number(e.target.value) || actionDelais[k])))}
                           className="px-2 py-1.5 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm w-20" />
-                        <span className="text-xs text-gray-400">{t.actionDelais.monthsUnit}</span>
+                        <span className="text-xs text-gray-500">{t.actionDelais.monthsUnit}</span>
                       </span>
                     </label>
                   ))}
@@ -1376,9 +1445,15 @@ export default function ConfigurationPage() {
           <section className="mt-8 card p-6">
             <h2 className="text-base font-semibold text-gray-800 mb-1">{t.features.sectionTitle}</h2>
             <p className="text-sm text-gray-500 mb-4">{t.features.sectionDesc}</p>
+            {featureErreur && <p role="alert" className="mb-4 text-sm text-red-700">{featureErreur}</p>}
             {isAdmin && <p className="mb-4"><a href="/configuration/personnalisation" className="text-sm text-ebios-700 hover:underline">{t.personnalisation.configLink} →</a></p>}
             <div className="space-y-6">
               {grouperParMenu([
+                { field: 'strategieActive' as const, value: strategieActive, title: t.features.strategieTitle, desc: t.features.strategieDesc, href: '/strategie', disabled: modulesPolicy.strategie === 'FORCE_ON' || modulesPolicy.strategie === 'FORCE_OFF', indent: false, forced: modulesPolicy.strategie },
+                // Option de la stratégie (réglage d'organisation, pas de politique d'instance) : visible si le module est actif.
+                ...((modulesPolicy.strategie === 'FORCE_OFF' ? false : modulesPolicy.strategie === 'FORCE_ON' || strategieActive)
+                  ? [{ field: 'strategieCadreFige' as const, value: strategieCadreFige, title: t.features.strategieCadreFigeTitle, desc: t.features.strategieCadreFigeDesc, href: '/strategie', disabled: false, indent: true }]
+                  : []),
                 { field: 'qualificationActive' as const, value: qualificationActive, title: t.features.qualificationTitle, desc: t.features.qualificationDesc, href: 'https://club-ebios.org/site/', disabled: false, indent: false },
                 { field: 'qualificationObligatoire' as const, value: qualificationObligatoire, title: t.features.qualificationObligTitle, desc: t.features.qualificationObligDesc, href: 'https://club-ebios.org/site/', disabled: !qualificationActive, indent: true },
                 { field: 'conformiteActive' as const, value: conformiteActive, title: t.features.conformiteTitle, desc: t.features.conformiteDesc, href: 'https://club-ebios.org/site/', disabled: false, indent: false },
@@ -1388,6 +1463,7 @@ export default function ConfigurationPage() {
                 { field: 'interdireAutoApprobation' as const, value: interdireAutoApprobation, title: t.features.interdireAutoApprobationTitle, desc: t.features.interdireAutoApprobationDesc, href: 'https://club-ebios.org/site/', disabled: false, indent: false },
                 { field: 'petiteStructure' as const, value: petiteStructure, title: t.features.petiteStructureTitle, desc: t.features.petiteStructureDesc, href: '/configuration/entites', disabled: false, indent: false },
                 { field: 'registreRisquesActive' as const, value: registreRisquesActive, title: t.features.registreRisquesTitle, desc: t.features.registreRisquesDesc, href: 'https://www.acpr.banque-france.fr/', disabled: modulesPolicy.registreRisques === 'FORCE_ON' || modulesPolicy.registreRisques === 'FORCE_OFF', indent: false, forced: modulesPolicy.registreRisques },
+                { field: 'adminValideurRisquesActive' as const, value: adminValideurRisquesActive, title: t.features.adminValideurRisquesTitle, desc: t.features.adminValideurRisquesDesc, href: '/validations', disabled: modulesPolicy.adminValideurRisques === 'FORCE_ON' || modulesPolicy.adminValideurRisques === 'FORCE_OFF', indent: false, forced: modulesPolicy.adminValideurRisques },
                 { field: 'campagnesRcsaActive' as const, value: campagnesRcsaActive, title: t.features.campagnesRcsaTitle, desc: t.features.campagnesRcsaDesc, href: '/campagnes', disabled: modulesPolicy.campagnesRcsa === 'FORCE_ON' || modulesPolicy.campagnesRcsa === 'FORCE_OFF' || !registreRisquesActive, indent: true, forced: modulesPolicy.campagnesRcsa },
                 { field: 'incidentsActive' as const, value: incidentsActive, title: t.features.incidentsTitle, desc: t.features.incidentsDesc, href: 'https://www.acpr.banque-france.fr/', disabled: modulesPolicy.incidents === 'FORCE_ON' || modulesPolicy.incidents === 'FORCE_OFF', indent: false, forced: modulesPolicy.incidents },
                 { field: 'controlePermanentActive' as const, value: controlePermanentActive, title: t.features.controlePermanentTitle, desc: t.features.controlePermanentDesc, href: 'https://www.acpr.banque-france.fr/', disabled: modulesPolicy.controlePermanent === 'FORCE_ON' || modulesPolicy.controlePermanent === 'FORCE_OFF', indent: false, forced: modulesPolicy.controlePermanent },
@@ -1403,6 +1479,9 @@ export default function ConfigurationPage() {
                 { field: 'projets360Active' as const, value: projets360Active, title: t.features.projets360Title, desc: t.features.projets360Desc, href: '/projets', disabled: modulesPolicy.projets360 === 'FORCE_ON' || modulesPolicy.projets360 === 'FORCE_OFF', indent: false, forced: modulesPolicy.projets360 },
                 { field: 'homologationsActive' as const, value: homologationsActive, title: t.features.homologationsTitle, desc: t.features.homologationsDesc, href: '/homologations', disabled: modulesPolicy.homologations === 'FORCE_ON' || modulesPolicy.homologations === 'FORCE_OFF', indent: false, forced: modulesPolicy.homologations },
                 { field: 'registreIaActive' as const, value: registreIaActive, title: t.features.registreIaTitle, desc: t.features.registreIaDesc, href: '/registre-ia', disabled: modulesPolicy.registreIa === 'FORCE_ON' || modulesPolicy.registreIa === 'FORCE_OFF', indent: false, forced: modulesPolicy.registreIa },
+                { field: 'soaLectureSeuleActive' as const, value: soaLectureSeuleActive, title: t.features.soaLectureSeuleTitle, desc: t.features.soaLectureSeuleDesc, href: '/conformite', disabled: modulesPolicy.soaLectureSeule === 'FORCE_ON' || modulesPolicy.soaLectureSeule === 'FORCE_OFF', indent: false, forced: modulesPolicy.soaLectureSeule },
+                { field: 'plansPrivesSecondeLigneActive' as const, value: plansPrivesSecondeLigneActive, title: t.features.plansPrivesSecondeLigneTitle, desc: t.features.plansPrivesSecondeLigneDesc, href: '/actions', disabled: modulesPolicy.plansPrivesSecondeLigne === 'FORCE_ON' || modulesPolicy.plansPrivesSecondeLigne === 'FORCE_OFF', indent: false, forced: modulesPolicy.plansPrivesSecondeLigne, choix: { non: t.features.plansPrivesSecondeLigneNon, oui: t.features.plansPrivesSecondeLigneOui } },
+                { field: 'memeValideurDeuxNiveauxActive' as const, value: memeValideurDeuxNiveauxActive, title: t.features.memeValideurDeuxNiveauxTitle, desc: t.features.memeValideurDeuxNiveauxDesc, href: '/validations', disabled: modulesPolicy.memeValideurDeuxNiveaux === 'FORCE_ON' || modulesPolicy.memeValideurDeuxNiveaux === 'FORCE_OFF', indent: false, forced: modulesPolicy.memeValideurDeuxNiveaux },
                 { field: 'mcpActive' as const, value: mcpActive, title: t.features.mcpTitle, desc: t.features.mcpDesc, href: '/mcp-activite', disabled: false },
               ], f => menuDuChamp(f.field)).map(g => (
                 <div key={g.menu}>
@@ -1415,16 +1494,33 @@ export default function ConfigurationPage() {
                 const locked = f.disabled           // toggle non actionnable (dépendance OU forçage instance)
                 const effValue = isForced ? f.value : (f.value && !off)
                 return (
-                <div key={f.field} className={`flex items-start justify-between gap-4 p-4 rounded-lg border border-gray-200 bg-gray-50 ${f.indent ? 'ml-6' : ''} ${off ? 'opacity-60' : ''}`}>
+                <div key={f.field} className={`flex items-start justify-between gap-4 p-4 rounded-lg border border-gray-200 bg-gray-50 ${f.indent ? 'ml-6' : ''}`}>
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-gray-800">{f.title}</p>
                     <p className="text-xs text-gray-500 mt-0.5">{f.desc}</p>
-                    {off && <p className="text-xs text-amber-700 mt-0.5">{t.features.qualificationObligRequires}</p>}
+                    {/* Prérequis explicite seulement pour la qualification obligatoire : les autres options dépendantes
+                        (appétence, RCSA, gel…) l'énoncent déjà dans leur description (audit UX C7). */}
+                    {off && f.field === 'qualificationObligatoire' && <p className="text-xs text-amber-700 mt-0.5">{t.features.qualificationObligRequires}</p>}
                     {isForced && <p className="text-xs text-ebios-700 mt-0.5"><Lock size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {forced === 'FORCE_ON' ? t.features.moduleForcedOn : t.features.moduleForcedOff}</p>}
                     <a href={f.href} target="_blank" rel="noopener noreferrer" className="text-xs text-ebios-600 hover:text-ebios-800 hover:underline mt-1 inline-block">
                       {t.features.learnMore}
                     </a>
                   </div>
+                  {/* Option à deux choix (arbitrage 1.0.6) : deux boutons radio aux libellés explicites plutôt qu'un interrupteur. */}
+                  {(f as { choix?: { non: string; oui: string } }).choix ? (() => {
+                    const choix = (f as { choix: { non: string; oui: string } }).choix
+                    return (
+                      <div role="radiogroup" aria-label={f.title} className="flex flex-col gap-1.5 shrink-0 max-w-md">
+                        {([[false, choix.non], [true, choix.oui]] as const).map(([v, label]) => (
+                          <label key={String(v)} className={`flex items-start gap-2 text-sm text-gray-700 ${(savingFeatures || locked) ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}>
+                            <input type="radio" name={f.field} className="mt-0.5" checked={effValue === v} disabled={savingFeatures || locked}
+                              onChange={() => { if (f.value !== v) void saveFeature(f.field, v) }} />
+                            <span>{label}</span>
+                          </label>
+                        ))}
+                      </div>
+                    )
+                  })() : (
                   <button
                     type="button"
                     role="switch"
@@ -1436,6 +1532,7 @@ export default function ConfigurationPage() {
                   >
                     <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${effValue ? 'translate-x-6' : 'translate-x-1'}`} />
                   </button>
+                  )}
                 </div>
                 )
               })}
@@ -1445,6 +1542,57 @@ export default function ConfigurationPage() {
             </div>
           </section>
         )}
+
+        {/* ── Contrôle quatre yeux (ADMIN uniquement, D10/D11) ── */}
+        {isAdmin && (() => {
+          const forced = modulesPolicy.quatreYeux
+          const isForced = forced === 'FORCE_ON' || forced === 'FORCE_OFF'
+          const niveauEffectif: NiveauQuatreYeux = forced === 'FORCE_ON' ? 'ACTIF' : forced === 'FORCE_OFF' ? 'DESACTIVE' : quatreYeuxNiveau
+          const verrou = savingFeatures || isForced
+          return (
+          <section className="mt-8 card p-6">
+            <h2 className="text-base font-semibold text-gray-800 mb-1">{t.features.quatreYeuxTitle}</h2>
+            <p className="text-sm text-gray-500 mb-4">{t.features.quatreYeuxDesc}</p>
+            {isForced && <p className="text-xs text-ebios-700 mb-3"><Lock size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {forced === 'FORCE_ON' ? t.features.moduleForcedOn : t.features.moduleForcedOff}</p>}
+            <div className="space-y-4 p-4 rounded-lg border border-gray-200 bg-gray-50">
+              <div role="radiogroup" aria-label={t.features.quatreYeuxTitle} className="flex flex-col gap-1.5">
+                {NIVEAUX_QUATRE_YEUX.map(n => (
+                  <label key={n} className="text-sm text-gray-700 flex items-center gap-2">
+                    <input type="radio" name="quatreYeuxNiveau" checked={niveauEffectif === n} disabled={verrou}
+                      onChange={() => saveQuatreYeux({ quatreYeuxNiveau: n })} />
+                    {t.features.quatreYeuxNiveaux[n]}
+                  </label>
+                ))}
+              </div>
+              {niveauEffectif === 'LIMITE' && (
+                <fieldset className="ml-6">
+                  <legend className="block text-xs font-medium text-gray-600 mb-1">{t.features.quatreYeuxActionsLabel}</legend>
+                  <div className="flex flex-col gap-1.5">
+                    {ACTIONS_QUATRE_YEUX.map(a => (
+                      <label key={a} className="text-sm text-gray-700 flex items-center gap-2">
+                        <input type="checkbox" checked={quatreYeuxActions.includes(a)} disabled={verrou}
+                          onChange={e => saveQuatreYeux({ quatreYeuxActions: e.target.checked ? [...quatreYeuxActions, a] : quatreYeuxActions.filter(x => x !== a) })} />
+                        {t.features.quatreYeuxActions[a]}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
+              <label className="text-sm text-gray-700 flex items-start gap-2">
+                <input type="checkbox" className="mt-1" checked={validationAnalyseSystematique} disabled={savingFeatures}
+                  onChange={e => saveFeature('validationAnalyseSystematique', e.target.checked)} />
+                <span>
+                  {t.features.validationAnalyseSystematiqueTitle}
+                  <span className="block text-xs text-gray-500">{t.features.validationAnalyseSystematiqueDesc}</span>
+                </span>
+              </label>
+            </div>
+          </section>
+          )
+        })()}
+
+        {/* ── Options de la donnée golden (ADMIN uniquement, D14a–D14f) ── */}
+        {isAdmin && optionsGolden && <OptionsGoldenEditor initial={optionsGolden} />}
 
         {/* ── Planification de l'audit et du contrôle (ADMIN, avec l'un des deux modules) ── */}
         {isAdmin && (auditInterneActive || controlePermanentActive) && (
@@ -1574,14 +1722,14 @@ export default function ConfigurationPage() {
                 disabled={savingFeatures}
                 className="w-28 px-2 py-1 rounded-sm border border-gray-300 text-sm" />
             </label>
-            <fieldset className="mt-5">
+            <fieldset className="mt-5 min-w-0">
               <legend className="text-sm font-medium text-gray-700 dark:text-gray-300">{t.patternsArchi.hiddenLabel}</legend>
               <p className="mt-1 text-xs text-gray-500">{t.patternsArchi.hiddenHelp}</p>
               <div className="mt-2 grid gap-1 sm:grid-cols-2">
-                {ARCHI_PATTERNS.map(pattern => <label key={pattern.code} className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+                {ARCHI_PATTERNS.map(pattern => <label key={pattern.code} className="flex min-w-0 items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
                   <input type="checkbox" checked={hiddenPatterns.includes(pattern.code)} disabled={savingFeatures}
                     onChange={() => { const next = hiddenPatterns.includes(pattern.code) ? hiddenPatterns.filter(code => code !== pattern.code) : [...hiddenPatterns, pattern.code]; void saveHiddenPatterns(next) }} />
-                  {patternLabel(pattern.code, locale)}
+                  <span className="min-w-0 break-words">{patternLabel(pattern.code, locale)}</span>
                 </label>)}
               </div>
             </fieldset>
@@ -1605,9 +1753,10 @@ export default function ConfigurationPage() {
             <div className="space-y-4">
               {/* Niveau de portage */}
               <div className="p-4 rounded-lg border border-gray-200 bg-gray-50">
-                <label className="block text-sm font-medium text-gray-800 mb-1">{t.confOptions.niveauLabel}</label>
+                <label htmlFor="cfg-conformite-niveau" className="block text-sm font-medium text-gray-800 mb-1">{t.confOptions.niveauLabel}</label>
                 <p className="text-xs text-gray-500 mb-2">{t.confOptions.niveauDesc}</p>
                 <select
+                  id="cfg-conformite-niveau"
                   value={conformiteNiveau}
                   disabled={savingConfOpt}
                   onChange={e => saveConformiteOption('conformiteNiveau', e.target.value)}
@@ -1619,9 +1768,10 @@ export default function ConfigurationPage() {
               </div>
               {/* Mode de snapshot */}
               <div className="p-4 rounded-lg border border-gray-200 bg-gray-50">
-                <label className="block text-sm font-medium text-gray-800 mb-1">{t.confOptions.snapshotLabel}</label>
+                <label htmlFor="cfg-conformite-snapshot" className="block text-sm font-medium text-gray-800 mb-1">{t.confOptions.snapshotLabel}</label>
                 <p className="text-xs text-gray-500 mb-2">{t.confOptions.snapshotDesc}</p>
                 <select
+                  id="cfg-conformite-snapshot"
                   value={conformiteSnapshotMode}
                   disabled={savingConfOpt}
                   onChange={e => saveConformiteOption('conformiteSnapshotMode', e.target.value)}
@@ -1634,9 +1784,9 @@ export default function ConfigurationPage() {
                 {/* Périodicité — seulement en mode AUTO */}
                 {conformiteSnapshotMode === 'AUTO' && (
                   <div className="mt-3">
-                    <label className="block text-sm font-medium text-gray-800 mb-1">{t.confOptions.periodeLabel}</label>
+                    <label htmlFor="cfg-conformite-periode" className="block text-sm font-medium text-gray-800 mb-1">{t.confOptions.periodeLabel}</label>
                     <p className="text-xs text-gray-500 mb-2">{t.confOptions.periodeDesc}</p>
-                    <select value={conformiteSnapshotPeriode} disabled={savingConfOpt}
+                    <select id="cfg-conformite-periode" value={conformiteSnapshotPeriode} disabled={savingConfOpt}
                       onChange={e => saveConformiteOption('conformiteSnapshotPeriode', e.target.value)} className="input max-w-md">
                       <option value="MENSUEL">{t.confOptions.periodeMensuel}</option>
                       <option value="TRIMESTRIEL">{t.confOptions.periodeTrimestriel}</option>
@@ -1670,7 +1820,7 @@ export default function ConfigurationPage() {
 
             {/* Liste des entités existantes */}
             {entites.length === 0 ? (
-              <p className="text-sm text-gray-400 italic mb-4">{t.config.entitesEmpty}</p>
+              <p className="text-sm text-gray-500 italic mb-4">{t.config.entitesEmpty}</p>
             ) : (
               <div className="flex flex-wrap gap-2 mb-4">
                 {entites.map((e, idx) => (
@@ -1683,7 +1833,7 @@ export default function ConfigurationPage() {
                       type="button"
                       onClick={() => removeEntite(idx)}
                       className="text-indigo-500 hover:text-red-600 transition-colors font-bold leading-none"
-                      aria-label={`Supprimer ${e}`}
+                      aria-label={`${t.delete} ${e}`}
                     >
                       ×
                     </button>
@@ -1700,6 +1850,7 @@ export default function ConfigurationPage() {
                 onChange={e => setNewEntite(e.target.value)}
                 onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addEntite() } }}
                 placeholder={t.config.entitesPh}
+                aria-label={t.config.entitesPh}
                 className="input flex-1 text-sm"
               />
               <button
@@ -1715,7 +1866,7 @@ export default function ConfigurationPage() {
             {/* Bouton sauvegarde entités */}
             <div className="flex items-center gap-3 mt-4">
               {savedEntites && (
-                <span className="text-sm text-green-600 font-medium">{t.config.entitesSaved}</span>
+                <span className="text-sm text-green-700 font-medium">{t.config.entitesSaved}</span>
               )}
               <button
                 type="button"
@@ -1743,22 +1894,23 @@ export default function ConfigurationPage() {
                     onChange={e => updateImpact(idx, 'icon', e.target.value)}
                     className="input w-14 text-center text-lg"
                     maxLength={4}
-                    aria-label="Icône"
+                    aria-label={t.a11y.icon}
                   />
                   <input
                     value={it.label}
                     onChange={e => updateImpact(idx, 'label', e.target.value)}
                     placeholder={t.config.impactsLabelPh}
+                    aria-label={`${it.icon} ${t.config.impactsLabelPh}`.trim()}
                     className="input flex-1 text-sm"
                   />
-                  <button type="button" onClick={() => removeImpact(idx)} className="text-gray-400 hover:text-red-600 px-2" aria-label="Supprimer">✕</button>
+                  <button type="button" onClick={() => removeImpact(idx)} className="text-gray-400 hover:text-red-600 px-2" aria-label={t.delete}>✕</button>
                 </div>
               ))}
             </div>
             <button type="button" onClick={addImpact} className="btn-secondary text-sm">{t.config.impactsAdd}</button>
 
             <div className="flex items-center gap-3 mt-4">
-              {savedImpacts && <span className="text-sm text-green-600 font-medium">{t.config.sectionSaved}</span>}
+              {savedImpacts && <span className="text-sm text-green-700 font-medium">{t.config.sectionSaved}</span>}
               <button type="button" onClick={saveImpacts} disabled={savingImpacts} className="btn-primary text-sm">
                 {savingImpacts ? t.config.entitesSaving : t.config.sectionSave}
               </button>
@@ -1787,7 +1939,7 @@ export default function ConfigurationPage() {
                     <div className="text-sm font-medium text-gray-800">{r.nom}</div>
                     {r.description && <div className="text-xs text-gray-500 truncate">{r.description}</div>}
                   </div>
-                  <button type="button" onClick={() => removeRef(idx)} className="text-gray-400 hover:text-red-600 px-1" aria-label="Supprimer">✕</button>
+                  <button type="button" onClick={() => removeRef(idx)} className="text-gray-400 hover:text-red-600 px-1" aria-label={t.delete}>✕</button>
                 </div>
               ))}
             </div>
@@ -1798,13 +1950,14 @@ export default function ConfigurationPage() {
                 onChange={e => setNewRef(e.target.value)}
                 onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addRef() } }}
                 placeholder={t.config.refsPh}
+                aria-label={t.config.refsPh}
                 className="input flex-1 text-sm"
               />
               <button type="button" onClick={addRef} disabled={!newRef.trim()} className="btn-secondary text-sm px-4">{t.config.entitesAdd}</button>
             </div>
 
             <div className="flex items-center gap-3 mt-4">
-              {savedRef && <span className="text-sm text-green-600 font-medium">{t.config.sectionSaved}</span>}
+              {savedRef && <span className="text-sm text-green-700 font-medium">{t.config.sectionSaved}</span>}
               <button type="button" onClick={saveReferentiels} disabled={savingRef} className="btn-primary text-sm">
                 {savingRef ? t.config.entitesSaving : t.config.sectionSave}
               </button>
@@ -1821,12 +1974,13 @@ export default function ConfigurationPage() {
               {strategies.map((s, idx) => (
                 <div key={s.value} className="p-3 rounded-lg border border-gray-200 bg-gray-50/50">
                   <div className="flex items-center gap-2 mb-2">
-                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${s.color}`}>{s.value}</span>
+                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${s.color}`}>{trStrat(s.value)}</span>
                     <input
                       value={s.label}
                       onChange={e => updateStrat(idx, 'label', e.target.value)}
                       className="input flex-1 text-sm font-medium"
                       placeholder={t.config.strategiesLabelPh}
+                      aria-label={`${trStrat(s.value)} — ${t.config.strategiesLabelPh}`}
                     />
                   </div>
                   <input
@@ -1834,18 +1988,20 @@ export default function ConfigurationPage() {
                     onChange={e => updateStrat(idx, 'description', e.target.value)}
                     className="input w-full text-sm mb-2"
                     placeholder={t.config.strategiesDescPh}
+                    aria-label={`${trStrat(s.value)} — ${t.config.strategiesDescPh}`}
                   />
                   <input
                     value={s.conseil}
                     onChange={e => updateStrat(idx, 'conseil', e.target.value)}
                     className="input w-full text-xs"
                     placeholder={t.config.strategiesAdvicePh}
+                    aria-label={`${trStrat(s.value)} — ${t.config.strategiesAdvicePh}`}
                   />
                 </div>
               ))}
             </div>
             <div className="flex items-center gap-3">
-              {savedStrat && <span className="text-sm text-green-600 font-medium">{t.config.strategiesSaved}</span>}
+              {savedStrat && <span className="text-sm text-green-700 font-medium">{t.config.strategiesSaved}</span>}
               <button type="button" onClick={saveStrategies} disabled={savingStrat} className="btn-primary text-sm">
                 {savingStrat ? t.config.strategiesSaving : t.config.strategiesSave}
               </button>
@@ -1886,7 +2042,7 @@ export default function ConfigurationPage() {
                               <span className="text-ebios-500 group-hover:translate-x-0.5 transition-transform" aria-hidden="true">→</span>
                             </div>
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="text-xs text-gray-400">{rows.length} {t.config.exEditor.count}</span>
+                              <span className="text-xs text-gray-500">{rows.length} {t.config.exEditor.count}</span>
                               {exOverride[def.key] && (
                                 <span className="text-xs px-2 py-0.5 rounded-full bg-ebios-100 text-ebios-700 dark:bg-ebios-900/40 dark:text-ebios-200 font-medium">
                                   {t.config.exEditor.customized}
@@ -1917,7 +2073,7 @@ export default function ConfigurationPage() {
                   <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
                     <div className="flex items-center gap-2">
                       <h4 className="font-semibold text-gray-800 dark:text-gray-100">{catLabel}</h4>
-                      <span className="text-xs text-gray-400">{rows.length} {t.config.exEditor.count}</span>
+                      <span className="text-xs text-gray-500">{rows.length} {t.config.exEditor.count}</span>
                       {exOverride[def.key] && (
                         <span className="text-xs px-2 py-0.5 rounded-full bg-ebios-100 text-ebios-700 dark:bg-ebios-900/40 dark:text-ebios-200 font-medium">
                           {t.config.exEditor.customized}
@@ -1936,7 +2092,7 @@ export default function ConfigurationPage() {
                         <div className="flex flex-wrap gap-3">
                           {def.fields.map(f => (
                             <div key={f.key} className={exFieldWidth(f)}>
-                              <label className="block text-[11px] font-medium text-gray-500 dark:text-gray-400 mb-1">{fieldLabel(f.key)}</label>
+                              <label htmlFor={exFieldId(def.key, idx, f.key)} className="block text-[11px] font-medium text-gray-500 dark:text-gray-400 mb-1">{fieldLabel(f.key)}</label>
                               {renderExField(def.key, idx, row, f)}
                             </div>
                           ))}
@@ -1951,7 +2107,7 @@ export default function ConfigurationPage() {
                       {t.config.exEditor.add}
                     </button>
                     <div className="flex items-center gap-3">
-                      {savedEx === def.key && <span className="text-sm text-green-600 font-medium">{t.config.exEditor.saved}</span>}
+                      {savedEx === def.key && <span className="text-sm text-green-700 font-medium">{t.config.exEditor.saved}</span>}
                       <button type="button" onClick={() => resetEx(def.key)}
                         className="text-sm text-gray-500 hover:text-gray-700 dark:text-gray-400">
                         {t.config.exEditor.reset}
@@ -1970,7 +2126,7 @@ export default function ConfigurationPage() {
         {/* Bouton sauvegarde bas de page (échelles) */}
         {isAdmin && section === 'echelles' && (
           <div className="flex items-center justify-end gap-3 mt-8 pt-6 border-t border-gray-200">
-            {saved && <span className="text-sm text-green-600 font-medium">{t.config.savedFull}</span>}
+            {saved && <span className="text-sm text-green-700 font-medium">{t.config.savedFull}</span>}
             <button onClick={save} disabled={saving} className="btn-primary">
               {saving ? t.config.savingLabel : t.config.saveLong}
             </button>

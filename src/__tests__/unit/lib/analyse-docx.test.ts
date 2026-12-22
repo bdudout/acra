@@ -62,6 +62,12 @@ describe('renderAnalyseDocx — matrice des risques', () => {
     const xml = await documentXml('fr', { nom: 'X', risques: [{ nom: 'Seul', gravite: 2, vraisemblance: 2, niveauRisque: 4 }] })
     expect(xml).toContain('Matrice des risques'); expect(xml).not.toContain('Après traitement')
   })
+  // Fusion visuelle (2026-12-18) : une TERMINE issue d'une approbation s'exporte « Approuvé » ; TERMINE jamais approuvée : « Terminé ».
+  it('statut de couverture : TERMINE approuvée → « Approuvé », TERMINE jamais approuvée → « Terminé »', async () => {
+    const approuvee = await documentXml('fr', { nom: 'X', statut: 'TERMINE', approuveLe: '2026-12-01T00:00:00.000Z' })
+    expect(approuvee).toContain('Statut : Approuvé'); expect(approuvee).not.toContain('Statut : Terminé')
+    expect(await documentXml('fr', { nom: 'X', statut: 'TERMINE', approuveLe: null })).toContain('Statut : Terminé')
+  })
   it.each([['en', 'Risk matrix'], ['de', 'Risikomatrix'], ['es', 'Matriz de riesgos'], ['it', 'Matrice dei rischi']])('libellés traduits (%s)', async (loc, title) => {
     expect(await documentXml(loc)).toContain(title)
   })

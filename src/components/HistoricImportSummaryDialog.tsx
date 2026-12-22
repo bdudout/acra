@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import { useModalA11y } from '@/lib/use-modal-a11y'
 import type { HistoricImportDecision, HistoricColumnMapping, HistoricFieldTransforms, HistoricSheetType } from '@/lib/historic-import'
 
 type Mapping = { id: string; name: string }
@@ -26,6 +27,8 @@ export default function HistoricImportSummaryDialog({ result, selection, labels,
   const [mappings, setMappings] = useState<Mapping[]>([])
   const [mappingName, setMappingName] = useState('')
   const [saved, setSaved] = useState(false)
+  // Focus piégé, Échap = « Fermer », focus rendu au déclencheur (audit UX B2).
+  const { dialogProps } = useModalA11y({ onClose })
   const ready = result.decisions.filter(decision => decision.status === 'READY')
   const omitted = result.decisions.filter(decision => decision.status === 'FIELD_OMITTED')
   const rejected = result.decisions.filter(decision => decision.status === 'REJECTED')
@@ -48,7 +51,7 @@ export default function HistoricImportSummaryDialog({ result, selection, labels,
     return `${decision.sheetName} — ligne ${decision.row}`
   }
 
-  return <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/60 p-4 sm:p-8" role="dialog" aria-modal="true" aria-label={labels.title}>
+  return <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/60 p-4 sm:p-8" {...dialogProps} aria-label={labels.title}>
     <section className="card w-full max-w-3xl p-5 shadow-xl dark:border-slate-600 dark:bg-slate-900">
       <h2 className="text-xl font-bold text-gray-900 dark:text-slate-50">{labels.title}</h2>
       <p className="mt-1 text-sm text-gray-600 dark:text-slate-300">{labels.explanation}</p>

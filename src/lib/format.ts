@@ -23,9 +23,12 @@ function toBcp47(locale?: string): string {
   return (locale && BCP47[locale]) || 'fr-FR'
 }
 
-/** Date courte localisée (ex. 09/06/2026 en fr-FR). */
-export function formatDate(date: Date | string | number, locale?: string): string {
-  return new Date(date).toLocaleDateString(toBcp47(locale))
+/**
+ * Date courte localisée (ex. 09/06/2026 en fr-FR). `timeZone` : fuseau imposé — un composant client rendu côté serveur
+ * doit formater dans le même fuseau aux deux rendus (cf. useFormatDate, KO-13 recette 2026-12-16).
+ */
+export function formatDate(date: Date | string | number, locale?: string, timeZone?: string): string {
+  return new Date(date).toLocaleDateString(toBcp47(locale), timeZone ? { timeZone } : undefined)
 }
 
 /** Date + heure localisée. */

@@ -44,9 +44,10 @@ beforeEach(() => {
 })
 
 describe('GET /api/derogations', () => {
-  it('sans `page` : réponse historique `{ pending }` (rôle sans action → 0, sans requête)', async () => {
+  it('sans `page` : réponse historique `{ pending }` (rôle sans action → 0)', async () => {
+    // Le rôle est résolu par organisation de chaque dérogation (file partagée, recette 2026-12-16 C-1) : plus de
+    // court-circuit sur le rôle de l'organisation active.
     expect(await (await get()).json()).toEqual({ pending: 0 })
-    expect(db.derogation.findMany).not.toHaveBeenCalled()
   })
 
   it('?page : filtre par défaut (en cours + expirées), compteurs de tous les filtres, total du registre', async () => {

@@ -4,28 +4,33 @@ import VueListeToggle, { useModeVue } from '@/components/VueListeToggle'
 import { useState, useRef } from 'react'
 import { ATELIER_ICONS } from '@/lib/atelier-icons'
 import { useRouter, useSearchParams } from 'next/navigation'
+import NouvelleVersionRendue from '@/components/NouvelleVersionRendue'
 import Link from 'next/link'
 import { ATELIERS_META } from '@/lib/ebios-data'
 import { getRiskTier } from '@/lib/risk-scale'
 import { useTranslation } from '@/lib/i18n/context'
+import { useModalA11y } from '@/lib/use-modal-a11y'
 import { formatDate } from '@/lib/format'
 import { AlertCircle, AlertTriangle, ArrowDown, Calendar, CheckCircle2, Circle, ClipboardList, Clock, Download, FileJson, FileSpreadsheet, FileText, FolderOpen, Landmark, Link2, Pencil, Presentation, Search, Settings, ShieldCheck, Sparkles, Trash2, Trophy, Upload, VenetianMask } from 'lucide-react'
 import { statutDepuisParam, type FiltreStatutAnalyse } from '@/lib/analyses-liste'
+import { cleLibelleStatut, clotureeApresApprobation, estCloturee, statutAffiche } from '@/lib/analyse-statut-affichage'
 import { useListePaginee } from '@/lib/use-liste-paginee'
 import type { MetaPagination } from '@/lib/pagination'
 import Pagination from '@/components/Pagination'
 import ConfirmDialog from '@/components/ConfirmDialog'
+import { RECOVERY_RETENTION_DAYS } from '@/lib/recovery'
 import ExpressAnalyseButton from '@/components/ExpressAnalyseButton'
 import NouvelleAnalyseMenu from '@/components/NouvelleAnalyseMenu'
 import AnalyseImportMenu from '@/components/AnalyseImportMenu'
 import HistoricImportPreview, { type HistoricPreviewSheet, type HistoricRequiredValueGap } from '@/components/HistoricImportPreview'
 import HistoricImportSummaryDialog from '@/components/HistoricImportSummaryDialog'
 import { checkAcraUpload, checkTabularUpload, looksLikeAcraCsv, looksLikeAcraJson } from '@/lib/import-file-format'
+import { garderBrouillon, lireFichierBrouillon, type BrouillonAtelier } from '@/lib/atelier-save'
 import type { HistoricImportDecision, HistoricSheetType } from '@/lib/historic-import'
 
 type FilterValue = FiltreStatutAnalyse
 /** Réponse paginée de GET /api/analyses?page=… (compteurs sur toutes les analyses visibles). */
-interface AnalysesPage { analyses: any[]; pagination?: MetaPagination; synthese?: { total: number; tags: string[] } }
+interface AnalysesPage { analyses: any[]; pagination?: MetaPagination; synthese?: { total: number; tags: string[]; termineesSansApprobation?: number } }
 
 type ExcelImportErrorLabels = Record<string, { title: string; likelyCauses: string; solution: string }>
 type ImportErrorDetails = string | { line?: number; column?: number; snippet?: string; hint?: string }
@@ -83,6 +88,10 @@ export default function AnalysesClient({ demo = false, projets360 = false, canCr
   const [excelPreview, setExcelPreview] = useState<{ filename: string; data: string; sheets: HistoricPreviewSheet[] } | null>(null)
   const [excelMissingReview, setExcelMissingReview] = useState<{ signature: string; gaps: HistoricRequiredValueGap[]; decisions: HistoricImportDecision[] } | null>(null)
   const [excelImportError, setExcelImportError] = useState<{ code: string; details?: ImportErrorDetails } | null>(null)
+  // Issue #298 : fichier « saisie non enregistrée » d'un atelier → rouvert DANS l'atelier (bandeau de récupération).
+  const [saisie, setSaisie] = useState<{ atelier: number | null; brouillon: BrouillonAtelier; analyseId: string } | null>(null)
+  // Boîte « saisie à réimporter » : focus piégé, Échap = Annuler, focus rendu au déclencheur (audit UX B2).
+  const { dialogProps: saisieDialogProps } = useModalA11y({ onClose: () => setSaisie(null), active: !!saisie })
   const [excelImportSummary, setExcelImportSummary] = useState<{ selection: { mappings: Record<string, Record<string, string | undefined>>; sheetTypes: Record<string, HistoricSheetType>; transforms: Record<string, Record<string, { mode?: 'LINES' | 'SEMICOLON' | 'PIPE'; carryForward?: boolean } | undefined>>; statusMappings: Record<string, Record<string, string>>; scoreMappings: Record<string, Record<string, Record<string, string>>>; organizationId?: string }; result: { warnings?: string[]; ateliers?: Record<string, number>; imported: number; results: Array<{ nom?: string; created?: { risks?: number; vulnerabilities?: number; measures?: number; actions?: number } }>; decisions: HistoricImportDecision[] } } | null>(null)
 
   // Site de démo : charge un exemple complet dans l'organisation du testeur.
@@ -114,6 +123,12 @@ export default function AnalysesClient({ demo = false, projets360 = false, canCr
     try {
       const text = await file.text()
       const isCSV = file.name.endsWith('.csv')
+      const fichierSaisie = isCSV ? null : lireFichierBrouillon(text, file.name)
+      if (fichierSaisie) {
+        if (fichierSaisie.analyseId && fichierSaisie.atelier) ouvrirSaisie(fichierSaisie.analyseId, fichierSaisie.atelier, fichierSaisie.brouillon)
+        else setSaisie({ atelier: fichierSaisie.atelier, brouillon: fichierSaisie.brouillon, analyseId: '' })
+        return
+      }
       // Un CSV qui n'est pas un export ACRA (registre plat, export d'un autre outil) passe par l'assistant de mapping.
       // Idem pour un JSON de forme libre (registre d'un autre outil) : une feuille par tableau d'objets.
       if ((isCSV && !looksLikeAcraCsv(text)) || (!isCSV && !looksLikeAcraJson(text))) { setImporting(false); if (importRef.current) importRef.current.value = ''; await runPreview(file); return }
@@ -133,6 +148,13 @@ export default function AnalysesClient({ demo = false, projets360 = false, canCr
       setImporting(false)
       if (importRef.current) importRef.current.value = ''
     }
+  }
+
+  /** Garde la saisie réimportée comme brouillon de l'atelier, puis l'ouvre : le bandeau propose de la renvoyer. */
+  function ouvrirSaisie(analyseId: string, atelier: number, brouillon: BrouillonAtelier) {
+    garderBrouillon(analyseId, atelier, brouillon)
+    setSaisie(null)
+    router.push(`/analyses/${analyseId}/atelier/${atelier}`)
   }
 
   /** Aperçu de l'assistant (classeur .xlsx ou fichier .csv) : lecture du fichier, rôles détectés, mapping suggéré. */
@@ -211,6 +233,7 @@ export default function AnalysesClient({ demo = false, projets360 = false, canCr
   return (
     <>
       <main id="main-content" className="max-w-5xl mx-auto px-4 py-8">
+        <NouvelleVersionRendue />
         <div className="flex items-center justify-between mb-6 flex-wrap gap-4">
           <div>
             <h1 className="text-2xl font-bold text-gray-900">{t.analyses.title}</h1>
@@ -224,7 +247,7 @@ export default function AnalysesClient({ demo = false, projets360 = false, canCr
               accept=".json,.csv"
               className="hidden"
               onChange={handleImport}
-              aria-label="Importer une analyse"
+              aria-label={t.a11y.importAnalysis}
             />
             <input ref={excelImportRef} type="file" accept=".xlsx,.csv,.json,.xls,.xlsm,.xlsb,.ods" className="hidden" onChange={handleExcelPreview} aria-label={t.analyses.importMenu.excelTitle} />
             <AnalyseImportMenu key={importMenuKey} defaultOpen={importMenuKey > 0 || searchParams.get('import') === '1'} disabled={importing} onAcraImport={() => importRef.current?.click()} onExcelImport={() => excelImportRef.current?.click()} labels={t.analyses.importMenu} />
@@ -264,7 +287,11 @@ export default function AnalysesClient({ demo = false, projets360 = false, canCr
               { value: 'ALL',      label: t.analyses.filterAll       },
               { value: 'EN_COURS', label: t.analyses.filterActive    },
               { value: 'SOUMIS',   label: t.analyses.filterSubmitted },
-              { value: 'TERMINE',  label: t.analyses.filterDone      },
+              // Fusion visuelle (2026-12-18) : « Approuvées » = APPROUVE + TERMINE approuvée.
+              { value: 'APPROUVE', label: t.analyses.filterApproved  },
+              // TERMINE jamais approuvées (ancienne fin d'atelier) : proposé seulement s'il en existe (ou en lien profond).
+              ...((liste.data?.synthese?.termineesSansApprobation ?? 0) > 0 || filter === 'TERMINE'
+                ? [{ value: 'TERMINE', label: t.analyses.filterDoneUnapproved }] : []),
             ].map(f => (
               <button
                 key={f.value}
@@ -314,7 +341,7 @@ export default function AnalysesClient({ demo = false, projets360 = false, canCr
                 {filtered.map(a => (
                   <tr key={a.id} className="border-b border-gray-100 hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-gray-800/50">
                     <td className="px-4 py-2 font-medium"><Link href={`/analyses/${a.id}`} className="text-ebios-700 hover:underline">{a.nom}</Link></td>
-                    <td className="px-3 py-2 text-xs">{(t.statusLabels as Record<string, string>)[a.statut] ?? a.statut}</td>
+                    <td className="px-3 py-2 text-xs">{(t.statusLabels as Record<string, string>)[cleLibelleStatut(a.statut, !!a.approuveLe)] ?? a.statut}</td>
                     <td className="hidden px-3 py-2 text-xs text-gray-500 md:table-cell">{[a.organisation, a.secteur].filter(Boolean).join(' · ') || '—'}</td>
                     <td className="px-3 py-2 text-xs tabular-nums">{a.atelierCourant}/5</td>
                     <td className="px-3 py-2 text-right tabular-nums">{a._count?.risques ?? 0}</td>
@@ -329,7 +356,8 @@ export default function AnalysesClient({ demo = false, projets360 = false, canCr
             {filtered.map(a => {
               const _ai = Math.min(a.atelierCourant - 1, 4)
               const atelier = { ...ATELIERS_META[_ai], ...((t.ateliersMeta as any)[_ai] ?? {}) }
-              const pct = Math.round((a.atelierCourant / 5) * 100)
+              const fermee = estCloturee(a.statut)
+              const pct = fermee ? 100 : Math.round((a.atelierCourant / 5) * 100)
               // Indicateurs calculés en base (lib/analyses-summary.server.ts, T13).
               const maxRisk = a.riskSummary?.maxRisk ?? 0
               const critiques = a.riskSummary?.critiques ?? 0
@@ -348,12 +376,15 @@ export default function AnalysesClient({ demo = false, projets360 = false, canCr
               // Risques avec stratégie "à réduire" non encore traités
               const risquesReduire = a.riskSummary?.reduire ?? 0
 
+              // Fusion visuelle (2026-12-18) : APPROUVE et TERMINE approuvée → un seul badge « Approuvée » ;
+              // TERMINE jamais approuvée (ancienne fin d'atelier) garde « Terminée ».
               const statutBadge = {
-                TERMINE:  { label: <><CheckCircle2 size={12} className="inline align-[-0.15em] mr-1" aria-hidden="true" />{t.analyses.doneStatus}</>,           cls: 'bg-green-100 text-green-700'   },
-                APPROUVE: { label: <><Trophy size={12} className="inline align-[-0.15em] mr-1" aria-hidden="true" />{t.statut.APPROUVE}</>,               cls: 'bg-teal-100 text-teal-700'    },
-                SOUMIS:   { label: <><Upload size={12} className="inline align-[-0.15em] mr-1" aria-hidden="true" />{t.statut.SOUMIS}</>,                 cls: 'bg-blue-100 text-blue-700'    },
-                EN_COURS: { label: <><Settings size={12} className="inline align-[-0.15em] mr-1" aria-hidden="true" />{t.analyses.inProgStatus}</>,         cls: 'bg-orange-100 text-orange-700' },
-              }[a.statut as string] ?? { label: a.statut, cls: 'bg-gray-100 text-gray-700' }
+                TERMINE:   { label: <><CheckCircle2 size={12} className="inline align-[-0.15em] mr-1" aria-hidden="true" />{t.analyses.doneStatus}</>,           cls: 'bg-green-100 text-green-700'   },
+                APPROUVEE: { label: <><Trophy size={12} className="inline align-[-0.15em] mr-1" aria-hidden="true" />{t.statut.APPROUVE}</>,               cls: 'bg-teal-100 text-teal-700'    },
+                SOUMIS:    { label: <><Upload size={12} className="inline align-[-0.15em] mr-1" aria-hidden="true" />{t.statut.SOUMIS}</>,                 cls: 'bg-blue-100 text-blue-700'    },
+                EN_COURS:  { label: <><Settings size={12} className="inline align-[-0.15em] mr-1" aria-hidden="true" />{t.analyses.inProgStatus}</>,         cls: 'bg-orange-100 text-orange-700' },
+              }[statutAffiche(a.statut, !!a.approuveLe)] ?? { label: a.statut, cls: 'bg-gray-100 text-gray-700' }
+              const cloturee = clotureeApresApprobation(a.statut, !!a.approuveLe)
 
               return (
                 <div
@@ -368,6 +399,7 @@ export default function AnalysesClient({ demo = false, projets360 = false, canCr
                         <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${statutBadge.cls}`}>
                           {statutBadge.label}
                         </span>
+                        {cloturee && <span className="text-xs text-gray-500">{t.analyses.closedNote}</span>}
                         {riskBadge && (
                           <Link
                             href={riskBadge.href}
@@ -431,7 +463,7 @@ export default function AnalysesClient({ demo = false, projets360 = false, canCr
                           <div className="bg-ebios-500 h-2 rounded-full" style={{ width: `${pct}%` }} />
                         </div>
                         <span className="text-xs text-gray-500">
-                          {(() => { const AtIcon = ATELIER_ICONS[_ai]; return AtIcon ? <AtIcon size={13} className="inline align-[-0.15em] mr-1" aria-hidden="true" /> : null })()}{t.analyses.workshop} {a.atelierCourant}/5
+                          {fermee ? null : <>{(() => { const AtIcon = ATELIER_ICONS[_ai]; return AtIcon ? <AtIcon size={13} className="inline align-[-0.15em] mr-1" aria-hidden="true" /> : null })()}{t.analyses.workshop} {a.atelierCourant}/5</>}
                         </span>
                       </div>
                     </div>
@@ -456,8 +488,8 @@ export default function AnalysesClient({ demo = false, projets360 = false, canCr
                         onClick={() => setPendingDelete(a.id)}
                         disabled={deleting === a.id}
                         className="p-2 text-gray-500 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
-                        title="Supprimer"
-                        aria-label="Supprimer l'analyse"
+                        title={t.delete}
+                        aria-label={t.a11y.deleteAnalysis}
                       >
                         {deleting === a.id ? '…' : <Trash2 size={16} aria-hidden="true" />}
                       </button>
@@ -471,9 +503,39 @@ export default function AnalysesClient({ demo = false, projets360 = false, canCr
         {liste.data && filtered.length > 0 && <Pagination pagination={liste.pagination} onPage={page => liste.definir({ page })} onTaille={taille => liste.definir({ taille })} />}
       </main>
 
+      {saisie && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div {...saisieDialogProps} aria-labelledby="reimport-saisie-titre" className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl dark:bg-gray-900">
+            <h2 id="reimport-saisie-titre" className="text-base font-semibold text-gray-900 dark:text-gray-100">{t.brouillonAtelier.reimportTitre}</h2>
+            {saisie.atelier ? (
+              <>
+                <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">{t.brouillonAtelier.reimportTexte.replace('{n}', String(saisie.atelier))}</p>
+                <label htmlFor="reimport-saisie-analyse" className="label mt-3">{t.brouillonAtelier.reimportAnalyse}</label>
+                <select id="reimport-saisie-analyse" className="input text-sm" value={saisie.analyseId} onChange={e => setSaisie({ ...saisie, analyseId: e.target.value })}>
+                  <option value="">—</option>
+                  {analyses.map((a: { id: string; nom: string }) => <option key={a.id} value={a.id}>{a.nom}</option>)}
+                </select>
+              </>
+            ) : (
+              <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">{t.brouillonAtelier.reimportAtelierInconnu}</p>
+            )}
+            <div className="mt-4 flex justify-end gap-2">
+              <button type="button" className="btn-secondary text-sm" onClick={() => setSaisie(null)}>{t.brouillonAtelier.reimportAnnuler}</button>
+              {saisie.atelier && (
+                <button type="button" className="btn-primary text-sm" disabled={!saisie.analyseId} onClick={() => { if (saisie.atelier && saisie.analyseId) ouvrirSaisie(saisie.analyseId, saisie.atelier, saisie.brouillon) }}>{t.brouillonAtelier.reimportOuvrir}</button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {pendingDelete && (
         <ConfirmDialog
-          message={t.deleteDialog.analyse}
+          // KO-12 (recette 2026-12-16) : suppression douce, récupérable par un administrateur (lib/recovery).
+          message={t.deleteDialog.analyse.replace('{days}', String(RECOVERY_RETENTION_DAYS))}
+          title={t.deleteDialog.analyseTitre}
+          confirmLabel={t.deleteDialog.analyseBouton}
+          variant="warning"
           onConfirm={() => confirmDeleteAnalyse(pendingDelete)}
           onCancel={() => setPendingDelete(null)}
         />

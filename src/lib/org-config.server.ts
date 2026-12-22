@@ -8,8 +8,9 @@
  */
 
 import { prisma } from '@/lib/prisma'
-import { resolveOrgConfig, valeursACopierALaCreation, type RawOrgConfig, type OrgConfigResolved } from '@/lib/org-config'
+import { clesHeriteesALaCreation, clesHeriteesApresEcriture, resolveOrgConfig, valeursACopierALaCreation, type RawOrgConfig, type OrgConfigResolved } from '@/lib/org-config'
 import { resolveModuleActivation, sanitizeModulesPolicy } from '@/lib/module-policy'
+import { resoudreQuatreYeux } from '@/lib/quatre-yeux-config'
 
 export const CONFIG_SELECT = {
   entitesMesures: true,
@@ -30,6 +31,9 @@ export const CONFIG_SELECT = {
   acceptationRisquesActive: true,
   gelApresAcceptationActive: true,
   interdireAutoApprobation: true,
+  quatreYeuxNiveau: true,
+  quatreYeuxActions: true,
+  validationAnalyseSystematique: true,
   petiteStructure: true,
   derogationsActive: true,
   derogationDureeDefautJours: true,
@@ -62,6 +66,12 @@ export const CONFIG_SELECT = {
   appetenceActive: true,
   rapportsGrcActive: true,
   ropaSousTraitantActive: true,
+  strategieActive: true,
+  strategieCadreFige: true,
+  adminValideurRisquesActive: true,
+  soaLectureSeuleActive: true,
+  plansPrivesSecondeLigneActive: true,
+  memeValideurDeuxNiveauxActive: true,
   mcpActive: true,
   echelleMaturite: true,
   processusCartographie: true,
@@ -73,6 +83,7 @@ export const CONFIG_SELECT = {
   planificationConfig: true,
   relancesConfig: true,
   appetitRisque: true,
+  clesHeritees: true,
 } as const
 
 /**
@@ -115,11 +126,43 @@ async function getOrgConfigSansPolitique(orgId: string): Promise<OrgConfigResolv
  * enregistrer un seul réglage figerait tous les autres aux valeurs par défaut et la filiale perdrait ceux de son groupe.
  */
 export async function upsertOrgConfig(orgId: string, data: Record<string, unknown>) {
-  const existe = await prisma.organizationConfig.findUnique({ where: { id: orgId }, select: { id: true } })
-  if (existe) return prisma.organizationConfig.update({ where: { id: orgId }, data })
+  const existe = await prisma.organizationConfig.findUnique({ where: { id: orgId }, select: { id: true, clesHeritees: true } })
+  if (existe) return prisma.organizationConfig.update({ where: { id: orgId }, data: avecClesHeritees(existe.clesHeritees, data) })
   const herite = valeursACopierALaCreation(await getOrgConfigSansPolitique(orgId))
   // upsert : une création concurrente n'échoue pas (la ligne créée entre-temps est simplement mise à jour).
-  return prisma.organizationConfig.upsert({ where: { id: orgId }, create: { id: orgId, ...herite, ...data } as never, update: data })
+  // E-K5 : les valeurs recopiées restent HÉRITÉES (clesHeritees) ; seules les clés écrites sont propres à la filiale.
+  return prisma.organizationConfig.upsert({ where: { id: orgId }, create: { id: orgId, ...herite, ...data, clesHeritees: clesHeriteesALaCreation(data) } as never, update: data })
+}
+
+/** `data` complété de la nouvelle liste des clés héritées, seulement si l'écriture en détache (E-K5). */
+function avecClesHeritees(actuelles: unknown, data: Record<string, unknown>): Record<string, unknown> {
+  const apres = clesHeriteesApresEcriture(actuelles, data)
+  return Array.isArray(actuelles) && apres.length !== actuelles.length ? { ...data, clesHeritees: apres } : data
+}
+
+/**
+ * Écriture conditionnée à la version LUE de la ligne (`updatedAt`) pour une lecture-modification-écriture (JSON
+ * rapportsConfig) : null si la ligne a changé entre-temps (la route répond 409 conflit_concurrent). Sans ligne lue
+ * (`luUpdatedAt` null), création habituelle par upsertOrgConfig.
+ */
+export async function upsertOrgConfigSiInchange(orgId: string, data: Record<string, unknown>, luUpdatedAt: Date | null) {
+  if (!luUpdatedAt) {
+    // Aucune ligne lue : création SEULE. Si une autre requête l'a créée entre la lecture et l'écriture (P2002), on ne
+    // l'écrase pas (un JSON recalculé depuis les défauts effacerait son réglage) → null, la route répond 409.
+    const herite = valeursACopierALaCreation(await getOrgConfigSansPolitique(orgId))
+    try {
+      return await prisma.organizationConfig.create({ data: { id: orgId, ...herite, ...data, clesHeritees: clesHeriteesALaCreation(data) } as never })
+    } catch (e) {
+      if ((e as { code?: string } | null)?.code === 'P2002') return null
+      throw e
+    }
+  }
+  // E-K5 : une écriture de colonne recopiée la détache de l'héritage (lecture seulement dans ce cas).
+  const detache = Object.keys(data).some(k => k !== 'clesHeritees' && clesHeriteesALaCreation({}).includes(k))
+  const ecrit = detache ? avecClesHeritees((await prisma.organizationConfig.findUnique({ where: { id: orgId }, select: { clesHeritees: true } }))?.clesHeritees, data) : data
+  const n = await prisma.organizationConfig.updateMany({ where: { id: orgId, updatedAt: luUpdatedAt }, data: ecrit })
+  if (n.count === 0) return null
+  return prisma.organizationConfig.findUnique({ where: { id: orgId } })
 }
 
 /**
@@ -133,6 +176,7 @@ async function applyInstancePolicy(cfg: OrgConfigResolved): Promise<OrgConfigRes
       where: { id: 'global' }, select: { modulesPolicy: true },
     })
     const policy = sanitizeModulesPolicy(inst?.modulesPolicy)
+    const quatreYeux = resoudreQuatreYeux(cfg.quatreYeuxNiveau, cfg.quatreYeuxActions, policy.quatreYeux)
     return {
       ...cfg,
       registreRisquesActive: resolveModuleActivation(policy.registreRisques, cfg.registreRisquesActive),
@@ -150,7 +194,16 @@ async function applyInstancePolicy(cfg: OrgConfigResolved): Promise<OrgConfigRes
       campagnesRcsaActive: resolveModuleActivation(policy.campagnesRcsa, cfg.campagnesRcsaActive),
       appetenceActive: resolveModuleActivation(policy.appetence, cfg.appetenceActive),
       rapportsGrcActive: resolveModuleActivation(policy.rapportsGrc, cfg.rapportsGrcActive),
+      rapportsGrcInterdit: policy.rapportsGrc === 'FORCE_OFF',
       ropaSousTraitantActive: resolveModuleActivation(policy.ropaSousTraitant, cfg.ropaSousTraitantActive),
+      strategieActive: resolveModuleActivation(policy.strategie, cfg.strategieActive),
+      adminValideurRisquesActive: resolveModuleActivation(policy.adminValideurRisques, cfg.adminValideurRisquesActive),
+      soaLectureSeuleActive: resolveModuleActivation(policy.soaLectureSeule, cfg.soaLectureSeuleActive),
+      plansPrivesSecondeLigneActive: resolveModuleActivation(policy.plansPrivesSecondeLigne, cfg.plansPrivesSecondeLigneActive),
+      memeValideurDeuxNiveauxActive: resolveModuleActivation(policy.memeValideurDeuxNiveaux, cfg.memeValideurDeuxNiveauxActive),
+      quatreYeuxNiveau: quatreYeux.niveau,
+      quatreYeuxActions: quatreYeux.actions,
+      doubleValidationActive: quatreYeux.niveau !== 'DESACTIVE',
     }
   } catch {
     return cfg
@@ -158,6 +211,9 @@ async function applyInstancePolicy(cfg: OrgConfigResolved): Promise<OrgConfigRes
 }
 
 /** Options de structure d'une organisation pour les règles de droits (cumul des rôles en petite structure). */
-export async function optionsStructure(orgId: string | null | undefined): Promise<{ petiteStructure: boolean }> {
-  return { petiteStructure: orgId ? (await getOrgConfig(orgId)).petiteStructure : false }
+export async function optionsStructure(orgId: string | null | undefined): Promise<{ petiteStructure: boolean; interdireAutoApprobation: boolean }> {
+  if (!orgId) return { petiteStructure: false, interdireAutoApprobation: false }
+  const cfg = await getOrgConfig(orgId)
+  // A7 : `interdireAutoApprobation` accompagne la petite structure pour `peutApprouverAnalyse` (règle d'approbation unique).
+  return { petiteStructure: cfg.petiteStructure, interdireAutoApprobation: cfg.interdireAutoApprobation }
 }

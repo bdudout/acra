@@ -15,7 +15,8 @@ interface ApiKey {
   createdAt: string; lastUsedAt: string | null; expiresAt: string | null; revoked: boolean
 }
 
-export default function ApiKeysManager() {
+/** `demo` : site de démonstration — création de clés fermée, cf. lib/demo-garde-fous. */
+export default function ApiKeysManager({ demo = false }: { demo?: boolean }) {
   const { t, locale } = useTranslation()
   const a = t.apiKeys
   const [keys, setKeys] = useState<ApiKey[]>([])
@@ -41,12 +42,18 @@ export default function ApiKeysManager() {
     setBusy(true); setSecret(null)
     const res = await fetch('/api/config/api-keys', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: name || undefined, scopes: ['read', ...(scopeWrite ? ['write'] : []), ...(scopeProvision ? ['provision'] : []), ...(scopeMcp ? ['mcp'] : [])], expiresAt: expiresAt || undefined }),
+      body: JSON.stringify({ name: name || undefined, scopes: ['read', ...(scopeWrite && !scopeMcp ? ['write'] : []), ...(scopeProvision && !scopeMcp ? ['provision'] : []), ...(scopeMcp ? ['mcp'] : [])], expiresAt: expiresAt || undefined }),
     })
     const data = await res.json().catch(() => ({}))
     setBusy(false)
     if (!res.ok) return
     setSecret(data.secret); setName(''); setScopeWrite(false); setScopeProvision(false); setScopeMcp(false); setExpiresAt(''); reload()
+  }
+
+  // Scope mcp exclusif de write et provision (un agent n'écrit jamais sans validation humaine) — refusé aussi par l'API.
+  function choisirMcp(v: boolean) {
+    setScopeMcp(v)
+    if (v) { setScopeWrite(false); setScopeProvision(false) }
   }
 
   async function revoquer(id: string) {
@@ -64,7 +71,7 @@ export default function ApiKeysManager() {
   return (
     <section className="mb-6 card p-6">
       <h2 className="text-base font-semibold text-gray-800 dark:text-gray-100 mb-1"><KeyRound size={18} className="inline align-[-0.15em] mr-2" aria-hidden="true" />{a.title}</h2>
-      <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">{a.subtitle} <a href="/api/v1/openapi.json" target="_blank" rel="noopener noreferrer" className="text-ebios-600 hover:underline">OpenAPI</a>.</p>
+      <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">{a.subtitle} <a href="/api/v1/openapi.json" target="_blank" rel="noopener noreferrer" className="text-ebios-600 underline hover:text-ebios-800">OpenAPI</a>.</p>
 
       {/* Secret affiché une seule fois */}
       {secret && (
@@ -77,8 +84,11 @@ export default function ApiKeysManager() {
         </div>
       )}
 
+      {/* Site de démonstration : explication à la place du formulaire de création. */}
+      {demo && <p role="note" className="mb-4 rounded-lg border border-amber-200 bg-amber-50 dark:bg-amber-500/10 dark:border-amber-500/30 px-3 py-2 text-sm text-amber-900 dark:text-amber-100">{t.demoGardes.clesApi}</p>}
+
       {/* Création */}
-      <div className="flex flex-wrap items-end gap-3 mb-4">
+      {!demo && <div className="flex flex-wrap items-end gap-3 mb-4">
         <label className="text-xs text-gray-500 dark:text-gray-400">{a.name}
           <input value={name} onChange={e => setName(e.target.value)} placeholder={a.namePlaceholder} className={`${inp} block mt-1`} />
         </label>
@@ -86,20 +96,20 @@ export default function ApiKeysManager() {
           <input type="date" value={expiresAt} onChange={e => setExpiresAt(e.target.value)} className={`${inp} block mt-1`} />
         </label>
         <label className="text-xs text-gray-600 dark:text-gray-300 inline-flex items-center gap-1.5 pb-1.5">
-          <input type="checkbox" checked={scopeWrite} onChange={e => setScopeWrite(e.target.checked)} /> {a.scopeWrite}
+          <input type="checkbox" checked={scopeWrite} disabled={scopeMcp} onChange={e => setScopeWrite(e.target.checked)} /> {a.scopeWrite}
         </label>
         <label className="text-xs text-gray-600 dark:text-gray-300 inline-flex items-center gap-1.5 pb-1.5">
-          <input type="checkbox" checked={scopeProvision} onChange={e => setScopeProvision(e.target.checked)} /> {a.scopeProvision}
+          <input type="checkbox" checked={scopeProvision} disabled={scopeMcp} onChange={e => setScopeProvision(e.target.checked)} /> {a.scopeProvision}
         </label>
         <label className="text-xs text-gray-600 dark:text-gray-300 inline-flex items-center gap-1.5 pb-1.5" title={a.scopeMcpHint}>
-          <input type="checkbox" checked={scopeMcp} onChange={e => setScopeMcp(e.target.checked)} /> {a.scopeMcp}
+          <input type="checkbox" checked={scopeMcp} onChange={e => choisirMcp(e.target.checked)} /> {a.scopeMcp}
         </label>
         <button onClick={creer} disabled={busy} className="btn-primary text-sm disabled:opacity-50">{a.create}</button>
-      </div>
+      </div>}
 
       {/* Liste */}
-      {loading ? <p className="text-xs text-gray-400">…</p>
-        : keys.length === 0 ? <p className="text-xs text-gray-400 italic">{a.empty}</p>
+      {loading ? <p className="text-xs text-gray-600 dark:text-gray-300">…</p>
+        : keys.length === 0 ? <p className="text-xs text-gray-600 dark:text-gray-300 italic">{a.empty}</p>
         : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -115,7 +125,7 @@ export default function ApiKeysManager() {
                     <td className="px-3 py-2 text-xs text-gray-500">{k.scopes.join(', ')}</td>
                     <td className="px-3 py-2 text-xs text-gray-500">{jour(k.lastUsedAt)}</td>
                     <td className="px-3 py-2 text-xs text-gray-500">{jour(k.expiresAt)}</td>
-                    <td className="px-3 py-2 text-right">{!k.revoked && <button onClick={() => revoquer(k.id)} className="text-gray-400 hover:text-red-600 p-1" aria-label={a.revoke}><Trash2 size={15} aria-hidden="true" /></button>}</td>
+                    <td className="px-3 py-2 text-right">{!k.revoked && <button onClick={() => revoquer(k.id)} className="text-gray-500 hover:text-red-600 p-1" aria-label={a.revoke}><Trash2 size={15} aria-hidden="true" /></button>}</td>
                   </tr>
                 ))}
               </tbody>

@@ -9,9 +9,13 @@
 // Liste paginée côté serveur (lot V1) : filtres, tri, recherche et page dans l'URL (lib/use-liste-paginee),
 // exécutés par GET /api/incidents?page= (lib/incidents-liste) ; tuiles calculées sur tous les incidents.
 
+import QualiteDonnee from '@/components/QualiteDonnee'
+import type { BlocageDemandeValidation } from '@/lib/qualite-demande'
 import { Siren, Info, X, Copy } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from '@/lib/i18n/context'
+import { useModalA11y } from '@/lib/use-modal-a11y'
 import { apiErrorMessage } from '@/lib/api-error'
 import { taxonomieLabel, type TaxonomieNode } from '@/lib/taxonomie'
 import { INCIDENT_STATUTS, transitionAutorisee, type IncidentStatut } from '@/lib/incident'
@@ -53,6 +57,10 @@ interface Incident {
   /** Risques du registre associés (plusieurs). */
   risques?: { id: string; intitule: string }[]
   statut: string; createdAt: string
+  /** Qualité de la donnée golden (lot G2c-3). */
+  statutQualite?: string; contestee?: boolean
+  /** Audit UX B1 : demande de validation en attente et motif de masquage de la demande (API de liste). */
+  validationEnAttente?: boolean; blocageDemande?: BlocageDemandeValidation | null
   doraReporting?: DoraReporting
   doublons?: { id: string; intitule: string; statut: string; score: number }[]
   // Lot L1
@@ -101,8 +109,10 @@ const STATUT_BADGE: Record<string, string> = {
   REJETE: 'bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-300',
 }
 
-export default function IncidentsManager({ canQualify, canConfigure = false, reglementaireActive = false }: {
+export default function IncidentsManager({ canQualify, canConfigure = false, reglementaireActive = false, peutDemanderQualite = false }: {
   canQualify: boolean; canConfigure?: boolean
+  /** Droit de demander la validation qualité (rôle effectif ≠ LECTEUR, lot G2c-3). */
+  peutDemanderQualite?: boolean
   /** Module Réglementaire actif : la fenêtre Déclaration renvoie vers l'évaluation DORA du registre (n° 46). */
   reglementaireActive?: boolean
 }) {
@@ -116,6 +126,8 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
   const incidents = useMemo(() => (liste.data?.incidents ?? []).map(i => (majLocales[i.id] ? { ...i, ...majLocales[i.id] } : i)), [liste.data, majLocales])
   const synthese = liste.data?.synthese ?? null
   const loading = liste.loading && !liste.data
+  // Aucun incident dans l'organisation (tous filtres confondus) : barre d'outils allégée (A4).
+  const aucunIncident = synthese?.total === 0
   // Filtre par statut piloté par l'URL (deep-link pilotage : ?statut=DECLARE), appliqué par le serveur.
   const filtreStatut = lireStatut(liste.param('statut'))
   const setFiltreStatut = (v: string) => liste.definir({ statut: v || null })
@@ -136,6 +148,13 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
   const [dedupBase, setDedupBase] = useState<IncidentDedupItem[]>([])
   const [decl, setDecl] = useState<DeclForm>(emptyDecl)
   const [showDecl, setShowDecl] = useState(false)
+  // Formulaire « Déclarer » (panneau non modal) : Échap le ferme comme « Annuler », focus initial dans le panneau.
+  // Le bouton « Déclarer » est retiré pendant la saisie : à la fermeture, le focus revient sur le bouton ré-affiché.
+  const declarerRef = useRef<HTMLButtonElement>(null)
+  const focusRetourDecl = useRef(false)
+  function fermerDeclaration() { focusRetourDecl.current = true; setShowDecl(false); setError(null) }
+  useEffect(() => { if (!showDecl && focusRetourDecl.current) { focusRetourDecl.current = false; declarerRef.current?.focus() } }, [showDecl])
+  const { dialogProps: declDialogProps } = useModalA11y<HTMLDivElement>({ onClose: fermerDeclaration, active: showDecl, modal: false })
   const [qualId, setQualId] = useState<string | null>(null)
   // Association d'un incident à des risques du registre (action dédiée, sans requalifier).
   const [assocId, setAssocId] = useState<string | null>(null)
@@ -284,7 +303,8 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
         typeEvenement: qual.typeEvenement || null, quasiIncident: qual.quasiIncident, dateReglement: qual.dateReglement || null, champs: qual.champs,
         causeRacine: analyse.causeRacine || null, causeDetail: analyse.causeDetail || null, leconsApprises: analyse.leconsApprises || null,
         chronologie: analyse.chronologie.map(e => ({ ...e, date: e.date.length === 16 ? `${e.date}:00Z` : e.date })), impactsNonFinanciers: analyse.impactsNonFinanciers, allocations: analyse.allocations.filter(a => a.entite.trim()),
-        attributs: { significatif: qual.significatif, donneesPersonnelles: qual.donneesPersonnelles, contractuel: qual.contractuel },
+        // Les régimes ajoutés à la main (modale « Déclaration ») ne sont pas édités ici : on les renvoie tels quels (K2).
+        attributs: { ...(i.attributs?.regimes ? { regimes: i.attributs.regimes } : {}), significatif: qual.significatif, donneesPersonnelles: qual.donneesPersonnelles, contractuel: qual.contractuel },
         riskItemIds: qual.riskItemIds, statut: qual.statut,
         clotureCommentaire: qual.clotureCommentaire || null,
       }),
@@ -452,15 +472,18 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
     <div>
       <div className="flex items-center justify-between mb-1 flex-wrap gap-2">
         <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100"><Siren size={22} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {n.title}</h1>
-        <div className="flex items-center gap-1.5">
-          <span className="text-xs text-gray-500 dark:text-gray-400">{n.exportLdc}</span>
-          <button onClick={() => exportLdc('csv')} className="btn-secondary text-xs">{t.filtres.csv}</button>
-          <button onClick={() => exportLdc('xlsx')} className="btn-secondary text-xs">{t.filtres.xlsx}</button>
-          <button onClick={exportIts} className="btn-secondary text-xs" title={n.doraItsHint}>{n.doraExportIts}</button>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {/* A4 (audit UX) : sans aucun incident, rien à exporter ni à rapprocher ; l'import reste proposé pour démarrer. */}
+          {!aucunIncident && <>
+            <span className="text-xs text-gray-500 dark:text-gray-400">{n.exportLdc}</span>
+            <button onClick={() => exportLdc('csv')} className="btn-secondary text-xs">{t.filtres.csv}</button>
+            <button onClick={() => exportLdc('xlsx')} className="btn-secondary text-xs">{t.filtres.xlsx}</button>
+            <button onClick={exportIts} className="btn-secondary text-xs" title={n.doraItsHint}>{n.doraExportIts}</button>
+          </>}
           {canQualify && <label className="btn-secondary text-xs cursor-pointer" title={n.l1b.importHint}>{n.l1b.importBtn}<input type="file" accept=".csv,text/csv" className="sr-only" aria-label={n.l1b.importBtn} onChange={e => { const f = e.target.files?.[0]; if (f) importerCsv(f); e.target.value = '' }} /></label>}
-          {canQualify && <label className="btn-secondary text-xs cursor-pointer" title={n.l1b.rapproHint}>{n.l1b.rapproBtn}<input type="file" accept=".csv,text/csv" className="sr-only" aria-label={n.l1b.rapproBtn} onChange={e => { const f = e.target.files?.[0]; if (f) rapprocherCompta(f); e.target.value = '' }} /></label>}
+          {canQualify && !aucunIncident && <label className="btn-secondary text-xs cursor-pointer" title={n.l1b.rapproHint}>{n.l1b.rapproBtn}<input type="file" accept=".csv,text/csv" className="sr-only" aria-label={n.l1b.rapproBtn} onChange={e => { const f = e.target.files?.[0]; if (f) rapprocherCompta(f); e.target.value = '' }} /></label>}
           {canConfigure && <button onClick={() => { setShowConfig(v => !v); setConfigMsg(null) }} className="btn-secondary text-xs">{n.configBtn}</button>}
-          {!showDecl && <button onClick={() => { setDecl({ ...emptyDecl(), entite: defaultEntite }); setShowDecl(true) }} className="btn-primary text-sm ml-1.5">{n.declareBtn}</button>}
+          {!showDecl && <button ref={declarerRef} onClick={() => { setDecl({ ...emptyDecl(), entite: defaultEntite }); setShowDecl(true) }} className="btn-primary text-sm ml-1.5">{n.declareBtn}</button>}
         </div>
       </div>
       <p className="text-sm text-gray-500 dark:text-gray-400 mb-3">{n.subtitle}</p>
@@ -491,26 +514,30 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
 
       {/* Déclaration — ouverte à tous les rôles (1ʳᵉ ligne) */}
       {showDecl && (
-        <div className="card p-4 mb-5 space-y-3">
+        <div {...declDialogProps} aria-label={n.declareTitle} className="card p-4 mb-5 space-y-3">
           <p className="text-sm font-semibold text-gray-700 dark:text-gray-200">{n.declareTitle}</p>
           <p className="text-xs text-gray-500 dark:text-gray-400">{n.declareHint}</p>
           {error && <p className="text-xs text-red-600">{error}</p>}
           <IncidentTypePicker selectedKey={decl.catalogueKey || null}
             onPick={tpl => setDecl(f => ({ ...f, catalogueKey: tpl.catalogueKey, intitule: tpl.intitule, description: tpl.description, typeEvenement: tpl.typeEvenement, donneesPersonnelles: tpl.donneesPersonnelles || f.donneesPersonnelles }))}
             onClear={() => setDecl(f => ({ ...f, catalogueKey: '' }))} />
-          <input value={decl.intitule} onChange={e => setDecl(f => ({ ...f, intitule: e.target.value }))} placeholder={n.intitulePlaceholder} className={`${inp} w-full`} />
+          <label htmlFor="incident-decl-intitule" className="block text-xs font-medium text-gray-700 dark:text-gray-200">{n.intitulePlaceholder}
+            <input id="incident-decl-intitule" value={decl.intitule} onChange={e => setDecl(f => ({ ...f, intitule: e.target.value }))} className={`${inp} w-full mt-1 font-normal`} />
+          </label>
           {declDoublons.length > 0 && (
             <div className="rounded-lg border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
               <p className="font-semibold flex items-center gap-1.5"><Copy size={13} aria-hidden="true" /> {n.dedup.warnTitle}</p>
               <ul className="mt-1 space-y-0.5">
                 {declDoublons.map(d => (
-                  <li key={d.id}>• {d.intitule} <span className="text-amber-600 dark:text-amber-300">({(n.statuts as Record<string, string>)[d.statut] ?? d.statut})</span></li>
+                  <li key={d.id}>• {d.intitule} <span className="text-amber-700 dark:text-amber-300">({(n.statuts as Record<string, string>)[d.statut] ?? d.statut})</span></li>
                 ))}
               </ul>
               <p className="mt-1 text-amber-700 dark:text-amber-300/80">{n.dedup.warnHint}</p>
             </div>
           )}
-          <textarea value={decl.description} onChange={e => setDecl(f => ({ ...f, description: e.target.value }))} placeholder={n.descriptionPlaceholder} rows={2} className={`${inp} w-full`} />
+          <label htmlFor="incident-decl-description" className="block text-xs font-medium text-gray-700 dark:text-gray-200">{n.descriptionPlaceholder}
+            <textarea id="incident-decl-description" value={decl.description} onChange={e => setDecl(f => ({ ...f, description: e.target.value }))} rows={2} className={`${inp} w-full mt-1 font-normal`} />
+          </label>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <label className="text-xs text-gray-500 dark:text-gray-400">{n.dateSurvenance}
               <input type="date" value={decl.dateSurvenance} onChange={e => setDecl(f => ({ ...f, dateSurvenance: e.target.value }))} className={`${inp} w-full mt-1`} />
@@ -526,17 +553,22 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
             </label>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <select value={decl.processusId} onChange={e => setDecl(f => ({ ...f, processusId: e.target.value }))} className={inp}>
-              <option value="">{n.processNone}</option>
-              {procs.map(p => <option key={p.id} value={p.id}>{p.nom}</option>)}
-            </select>
-            <AutocompleteInput field="entite" lang={locale} value={decl.entite} onChange={v => setDecl(f => ({ ...f, entite: v }))} placeholder={n.entityPlaceholder} className={inp} />
+            <label htmlFor="incident-decl-processus" className="text-xs text-gray-500 dark:text-gray-400">{t.a11y.process}
+              <select id="incident-decl-processus" value={decl.processusId} onChange={e => setDecl(f => ({ ...f, processusId: e.target.value }))} className={`${inp} w-full mt-1`}>
+                <option value="">{n.processNone}</option>
+                {procs.map(p => <option key={p.id} value={p.id}>{p.nom}</option>)}
+              </select>
+            </label>
+            <div className="text-xs text-gray-500 dark:text-gray-400">
+              <label htmlFor="incident-decl-entite">{t.a11y.entity}</label>
+              <AutocompleteInput id="incident-decl-entite" field="entite" lang={locale} value={decl.entite} onChange={v => setDecl(f => ({ ...f, entite: v }))} placeholder={n.entityPlaceholder} className={`${inp} w-full mt-1`} />
+            </div>
           </div>
           <L1FieldsBlock v={decl} set={patch => setDecl(f => ({ ...f, ...patch }))} cfg={cfg} n={n} inp={inp} />
           <ChampsPersonnalisesFields defs={defsChamps} values={decl.champs} onChange={v => setDecl(f => ({ ...f, champs: v }))} />
           <div className="flex gap-2">
             <button onClick={declarer} disabled={busy} className="btn-primary text-sm disabled:opacity-50">{n.declare}</button>
-            <button onClick={() => { setShowDecl(false); setError(null) }} className="text-sm text-gray-500 hover:text-gray-700">{n.cancel}</button>
+            <button onClick={fermerDeclaration} className="text-sm text-gray-500 hover:text-gray-700">{n.cancel}</button>
           </div>
         </div>
       )}
@@ -552,7 +584,7 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
         </div>
       )}
       <div className="card overflow-x-auto">
-        {liste.loading && liste.data && <p role="status" className="px-4 pt-2 text-xs text-gray-400">{t.pagination.miseAJour}</p>}
+        {liste.loading && liste.data && <p role="status" className="px-4 pt-2 text-xs text-gray-500">{t.pagination.miseAJour}</p>}
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-xs uppercase text-gray-500 dark:text-gray-400 border-b border-gray-200 dark:border-gray-700">
@@ -566,14 +598,14 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
                 values={distinctInc('risque')} allowed={colFilters.risque} onToggle={onColToggle} onOnly={onColOnly} onClearFilter={onColClear} />
               <ColumnMenu label={n.colStatut} sortKey="statut" sort={sort} onSortCycle={onSort} onSortDir={onSortDir} onSortClear={() => setSort(null)} className="px-4 py-3"
                 values={distinctInc('statut')} allowed={colFilters.statut} onToggle={onColToggle} onOnly={onColOnly} onClearFilter={onColClear} />
-              <th className="hidden px-3 py-3 lg:table-cell">{n.colDora}</th>
-              <th className="hidden px-3 py-3 lg:table-cell">{n.colNotifs}</th>
+              <th className="hidden px-3 py-3 font-medium normal-case lg:table-cell">{n.colDora}</th>
+              <th className="hidden px-3 py-3 font-medium normal-case lg:table-cell">{n.colNotifs}</th>
               {canQualify && <th className="px-4 py-3" />}
             </tr>
           </thead>
           <tbody>
-            {loading ? <tr><td colSpan={9} className="px-4 py-6 text-gray-400">…</td></tr>
-              : visibleIncidents.length === 0 ? <tr><td colSpan={9} className="px-4 py-6 text-center text-gray-400 italic">{n.empty}</td></tr>
+            {loading ? <tr><td colSpan={9} className="px-4 py-6 text-gray-600">…</td></tr>
+              : visibleIncidents.length === 0 ? <tr><td colSpan={9} className="px-4 py-6 text-center text-gray-500 italic">{n.empty}</td></tr>
               : visibleIncidents.map(i => (
                 <tr key={i.id} className="border-b border-gray-100 dark:border-gray-800 align-top">
                   <td className="min-w-56 max-w-[24rem] px-4 py-3 font-medium text-gray-800 dark:text-gray-100">
@@ -587,13 +619,14 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
                     {i.typeEvenement && <span className="ml-1.5 inline-block rounded-full bg-gray-100 dark:bg-gray-700 px-1.5 py-px text-[10px] font-medium text-gray-600 dark:text-gray-300 align-middle">{cfg?.typesEvenement.find(x => x.code === i.typeEvenement)?.label ?? (n.typesEvenement as Record<string, string>)[i.typeEvenement] ?? i.typeEvenement}</span>}
                     {i.quasiIncident && <span className="ml-1.5 inline-block rounded-full bg-sky-100 dark:bg-sky-500/15 px-1.5 py-px text-[10px] font-medium text-sky-800 dark:text-sky-300 align-middle">{n.quasiIncident.split(' (')[0]}</span>}
                     {i.l1?.seuils.grandePerte && <span className="ml-1.5 inline-block rounded-full bg-red-100 dark:bg-red-500/20 px-1.5 py-px text-[10px] font-medium text-red-700 dark:text-red-300 align-middle">{n.grandePerte}</span>}
-                    <span className="block text-xs text-gray-400">
+                    <span className="block text-xs text-gray-600">
                       {i.dateSurvenance ? new Date(i.dateSurvenance).toLocaleDateString(locale) : '—'}
                       {i.delaiDetection != null && ` · ${n.detectedIn.replace('{n}', String(i.delaiDetection))}`}
                       {i.entite && ` · ${i.entite}`}
                     </span>
                     {/* Catégorie et processus sous l'intitulé tant que leurs colonnes sont masquées (écrans < 2xl). */}
-                    {(i.taxonomieCode || i.processusNom) && <span className="block text-xs text-gray-400 2xl:hidden">{[i.taxonomieCode ? taxoLabel(i.taxonomieCode) : null, i.processusNom].filter(Boolean).join(' · ')}</span>}
+                    {(i.taxonomieCode || i.processusNom) && <span className="block text-xs text-gray-500 2xl:hidden">{[i.taxonomieCode ? taxoLabel(i.taxonomieCode) : null, i.processusNom].filter(Boolean).join(' · ')}</span>}
+                    <div className="mt-1 font-normal"><QualiteDonnee cibleType="INCIDENT" cibleId={i.id} statut={i.statutQualite} contestee={i.contestee} enValidation={i.validationEnAttente} blocageDemande={i.blocageDemande} peutDemander={peutDemanderQualite} onChange={reload} /></div>
                   </td>
                   <td className="hidden px-3 py-3 text-gray-500 dark:text-gray-400 2xl:table-cell">{taxoLabel(i.taxonomieCode)}</td>
                   <td className="hidden px-3 py-3 text-gray-500 dark:text-gray-400 2xl:table-cell">{i.processusNom ?? '—'}</td>
@@ -624,21 +657,15 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
                   {canQualify && (
                     <td className="px-3 py-3 whitespace-nowrap text-right">
                       {qualId === i.id ? (
-                        <span className="text-xs text-gray-400">…</span>
+                        <span className="text-xs text-gray-600">…</span>
                       ) : (
-                        <details className="relative inline-block text-left">
-                          <summary className="cursor-pointer list-none rounded-sm border border-gray-200 px-2 py-1 text-xs font-medium text-ebios-700 hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">{n.actionsMenu}</summary>
-                        <div className="absolute right-0 z-20 mt-1 flex min-w-48 flex-col items-start gap-1.5 rounded-lg border border-gray-200 bg-white p-2 shadow-lg dark:border-gray-700 dark:bg-gray-900">
-                          <button onClick={() => startQual(i)} className="text-xs text-ebios-600 hover:underline">{n.qualify}</button>
-                          <button onClick={() => { setAssocId(i.id); setAssocIds((i.risques ?? []).map(r => r.id)); setError(null) }} className="text-xs text-ebios-600 hover:underline">{n.associer}</button>
-                          {!i.riskItemId && (i.risques ?? []).length === 0 && (
-                            <button onClick={() => promouvoir(i.id)} disabled={busy} title={n.promoteHint}
-                              className="text-xs text-ebios-600 hover:underline disabled:opacity-50">{n.promote}</button>
-                          )}
-                          <button onClick={() => setDeclId(i.id)} className="text-xs text-ebios-600 hover:underline">{n.decl.button}</button>
-                          <button onClick={() => supprimer(i.id)} className="text-xs text-red-500 hover:underline">{n.delete}</button>
-                        </div>
-                        </details>
+                        <MenuActionsLigne label={n.actionsMenu} actions={[
+                          { label: n.qualify, onClick: () => startQual(i) },
+                          { label: n.associer, onClick: () => { setAssocId(i.id); setAssocIds((i.risques ?? []).map(r => r.id)); setError(null) } },
+                          ...(!i.riskItemId && (i.risques ?? []).length === 0 ? [{ label: n.promote, title: n.promoteHint, disabled: busy, onClick: () => { void promouvoir(i.id) } }] : []),
+                          { label: n.decl.button, onClick: () => setDeclId(i.id) },
+                          { label: n.delete, danger: true, onClick: () => { void supprimer(i.id) } },
+                        ]} />
                       )}
                     </td>
                   )}
@@ -680,7 +707,7 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
               <div className="rounded-lg border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
                 <p className="font-semibold flex items-center gap-1.5"><Copy size={13} aria-hidden="true" /> {n.dedup.qualTitle}</p>
                 <ul className="mt-1 space-y-0.5">
-                  {i.doublons.map(d => <li key={d.id}>• {d.intitule} <span className="text-amber-600 dark:text-amber-300">({(n.statuts as Record<string, string>)[d.statut] ?? d.statut})</span></li>)}
+                  {i.doublons.map(d => <li key={d.id}>• {d.intitule} <span className="text-amber-700 dark:text-amber-300">({(n.statuts as Record<string, string>)[d.statut] ?? d.statut})</span></li>)}
                 </ul>
                 {transitionAutorisee(depuis, 'REJETE') && (
                   <button type="button"
@@ -738,7 +765,7 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
             <div className="bg-white dark:bg-gray-800 rounded-xl shadow-xl max-w-2xl w-full max-h-[85vh] overflow-y-auto p-5 space-y-3" onClick={e => e.stopPropagation()}>
               <div className="flex items-start justify-between gap-3">
                 <div><p className="text-sm font-semibold text-gray-800 dark:text-gray-100">{n.notifTitle}</p><p className="text-xs text-gray-500 dark:text-gray-400">{i.intitule}</p></div>
-                <button onClick={() => setNotifId(null)} className="text-gray-400 hover:text-gray-600 text-lg leading-none" aria-label={n.cancel}>×</button>
+                <button onClick={() => setNotifId(null)} className="text-gray-600 hover:text-gray-600 text-lg leading-none" aria-label={n.cancel}>×</button>
               </div>
               {error && <p className="text-xs text-red-600">{error}</p>}
               <NotificationsPanel horloges={i.l1.horloges} canQualify={canQualify} busy={busy}
@@ -772,7 +799,7 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
                   <p className="text-sm font-semibold text-gray-800 dark:text-gray-100">{n.doraDetailTitle}</p>
                   <p className="text-xs text-gray-500 dark:text-gray-400">{i.intitule} — {n.doraClasse} : {(n.doraClasses as Record<string, string>)[d.classe] ?? d.classe}</p>
                 </div>
-                <button onClick={() => setDoraDetailId(null)} className="text-gray-400 hover:text-gray-600 text-lg leading-none" aria-label={n.cancel}>×</button>
+                <button onClick={() => setDoraDetailId(null)} className="text-gray-600 hover:text-gray-600 text-lg leading-none" aria-label={n.cancel}>×</button>
               </div>
               {error && <p className="text-xs text-red-600">{error}</p>}
 
@@ -785,7 +812,7 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
                   <div key={e.phase} className="flex items-center justify-between gap-2 border border-gray-100 dark:border-gray-700 rounded-lg px-3 py-2">
                     <div>
                       <p className="text-sm text-gray-700 dark:text-gray-200">{DORA_PHASE_LABEL[e.phase] ?? e.phase}</p>
-                      <p className="text-[11px] text-gray-400">
+                      <p className="text-[11px] text-gray-600">
                         {e.echeance ? `${n.doraEcheance} : ${new Date(e.echeance).toLocaleString(locale)}` : '—'}
                         {e.soumiseLe && ` · ${n.doraSoumisLe} ${new Date(e.soumiseLe).toLocaleDateString(locale)}`}
                       </p>
@@ -807,7 +834,7 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
                 <div className="pt-1 border-t border-gray-100 dark:border-gray-700">
                   <button onClick={() => setDoraTimestamp(i.id, 'doraClasseMajeurLe')} disabled={busy}
                     className="btn-secondary text-xs disabled:opacity-50">{n.doraClasserMajeur}</button>
-                  <p className="text-[11px] text-gray-400 mt-1">{n.doraClasserMajeurHint}</p>
+                  <p className="text-[11px] text-gray-500 mt-1">{n.doraClasserMajeurHint}</p>
                 </div>
               )}
             </div>
@@ -815,6 +842,77 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
         )
       })()}
     </div>
+  )
+}
+
+// ─── Menu « Actions » d'une ligne (recette 2026-12-16, K1) ────────────────────
+// Rendu dans un portail en position FIXE, calée sur le bouton : le conteneur `overflow-x-auto` du tableau ne le
+// coupe plus. Clavier : focus sur la 1ʳᵉ action à l'ouverture, flèches/Début/Fin pour parcourir, Échap ou Tab ferme
+// et rend le focus au bouton ; un clic extérieur, un défilement ou un redimensionnement ferme aussi le menu.
+// Choisir une action rend aussi le focus au bouton AVANT de l'exécuter : une modale ouverte par l'action (ex.
+// « Déclaration ») mémorise ainsi ce bouton comme déclencheur et lui rend le focus à sa fermeture (rejeu B-K1).
+type ActionLigne = { label: string; onClick: () => void; title?: string; disabled?: boolean; danger?: boolean }
+function MenuActionsLigne({ label, actions }: { label: string; actions: ActionLigne[] }) {
+  const [ouvert, setOuvert] = useState(false)
+  const [pos, setPos] = useState<{ top?: number; bottom?: number; right: number } | null>(null)
+  const bouton = useRef<HTMLButtonElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
+  const fermer = (rendreFocus: boolean) => { setOuvert(false); setPos(null); if (rendreFocus) bouton.current?.focus() }
+
+  useLayoutEffect(() => {
+    if (!ouvert || !bouton.current) return
+    const r = bouton.current.getBoundingClientRect()
+    const right = Math.max(8, window.innerWidth - r.right)
+    // Ouverture vers le haut si la place manque sous le bouton.
+    setPos(window.innerHeight - r.bottom < 220 && r.top > 220 ? { bottom: window.innerHeight - r.top + 4, right } : { top: r.bottom + 4, right })
+  }, [ouvert])
+  // Focus sur la 1ʳᵉ action seulement une fois le menu positionné (donc visible) : un navigateur refuse le focus
+  // d'un élément en `visibility: hidden` (rejeu B-K1 : clavier inopérant à la 1ʳᵉ ouverture).
+  useEffect(() => {
+    if (!ouvert || !pos) return
+    if (menu.current?.contains(document.activeElement)) return
+    menu.current?.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')?.focus()
+  }, [ouvert, pos])
+  useEffect(() => {
+    if (!ouvert) return
+    const dehors = (e: MouseEvent) => {
+      const c = e.target as Node
+      if (!menu.current?.contains(c) && !bouton.current?.contains(c)) fermer(false)
+    }
+    const quitter = () => fermer(false)
+    document.addEventListener('mousedown', dehors)
+    window.addEventListener('resize', quitter)
+    window.addEventListener('scroll', quitter, true)
+    return () => { document.removeEventListener('mousedown', dehors); window.removeEventListener('resize', quitter); window.removeEventListener('scroll', quitter, true) }
+  }, [ouvert])
+
+  function clavier(e: ReactKeyboardEvent) {
+    const items = [...(menu.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? [])]
+    const idx = items.indexOf(document.activeElement as HTMLButtonElement)
+    if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); fermer(true) }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); items[(idx + 1) % items.length]?.focus() }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); items[(idx - 1 + items.length) % items.length]?.focus() }
+    else if (e.key === 'Home') { e.preventDefault(); items[0]?.focus() }
+    else if (e.key === 'End') { e.preventDefault(); items[items.length - 1]?.focus() }
+  }
+
+  return (
+    <>
+      <button ref={bouton} type="button" aria-haspopup="menu" aria-expanded={ouvert} onClick={() => { if (ouvert) fermer(false); else setOuvert(true) }}
+        className="cursor-pointer rounded-sm border border-gray-200 px-2 py-1 text-xs font-medium text-ebios-700 hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">{label}</button>
+      {ouvert && typeof document !== 'undefined' && createPortal(
+        <div ref={menu} role="menu" aria-label={label} onKeyDown={clavier}
+          style={{ position: 'fixed', top: pos?.top, bottom: pos?.bottom, right: pos?.right ?? 8, visibility: pos ? 'visible' : 'hidden' }}
+          className="z-50 flex min-w-48 flex-col items-start gap-1.5 rounded-lg border border-gray-200 bg-white p-2 text-left shadow-lg dark:border-gray-700 dark:bg-gray-900">
+          {actions.map(a => (
+            <button key={a.label} type="button" role="menuitem" tabIndex={-1} title={a.title} disabled={a.disabled}
+              onClick={() => { fermer(true); a.onClick() }}
+              className={`text-xs hover:underline focus:underline disabled:opacity-50 ${a.danger ? 'text-red-500' : 'text-ebios-600'}`}>{a.label}</button>
+          ))}
+        </div>,
+        document.body,
+      )}
+    </>
   )
 }
 

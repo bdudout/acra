@@ -29,6 +29,7 @@ import { useTranslation } from '@/lib/i18n/context'
 import { uid } from '@/lib/uid'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import BrouillonAtelier from '@/components/BrouillonAtelier'
+import ZoneEdition, { BoutonConsultation } from '@/components/workshops/ZoneEdition'
 import AutoSaveBadge from '@/components/AutoSaveBadge'
 import { enregistrerAtelier } from '@/lib/atelier-save'
 import { useAutoSave } from '@/lib/useAutoSave'
@@ -260,13 +261,15 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
   // VIERGE (analyse jamais enregistrée : initialData.referentiels absent). N'écrase
   // jamais un socle déjà saisi (même vide) ; l'utilisateur reste libre de décocher.
   const prefilledRef = useRef(false)
+  const [referentielsPrecoches, setReferentielsPrecoches] = useState<any[] | null>(null)
   useEffect(() => {
     if (prefilledRef.current) return
     if (initialData?.referentiels != null) { prefilledRef.current = true; return }
     if (!orgReferentiels) return // socle de l'org pas encore chargé
     const recommendedNoms = recommendedFw.map(fid => FRAMEWORK_META[fid]?.nom).filter(Boolean) as string[]
     const pre = precheckReferentiels(recommendedNoms, orgReferentiels)
-    if (pre.length) setReferentiels(pre)
+    // Pré-cochage = état initial proposé, pas une saisie : il ne déclenche aucun enregistrement (recette 2026-12-16).
+    if (pre.length) { setReferentiels(pre); setReferentielsPrecoches(pre) }
     prefilledRef.current = true
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orgReferentiels])
@@ -304,12 +307,19 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
     () => ({ perimetre, objectifsEtude: objectifs, missions, valeursMetier: vms, biensSupports: biens, evenementsRedoutes: ers, referentiels, referentielMesures, customControles, socleSecurite, tailleAnalyse }),
     [perimetre, objectifs, missions, vms, biens, ers, referentiels, referentielMesures, customControles, socleSecurite, tailleAnalyse]
   )
+  // Référence « non saisie » : données chargées + référentiels pré-cochés (useAutoSave ne l'envoie pas).
+  const referenceAutoSave = useMemo(
+    () => referentielsPrecoches ? { ...autoSaveData, referentiels: referentielsPrecoches } : undefined,
+    // Figée au pré-cochage : les saisies ultérieures ne la modifient pas.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [referentielsPrecoches]
+  )
   const revisionRef = useRef<number>(Number(analyse?.revisionAtelier1 ?? 0))
   const { status: autoStatus, lastSaved, error: autoError, saveNow } = useAutoSave(
     autoSaveData,
     // Verrou optimiste (T9) : un autre éditeur a enregistré cet atelier → 409, rien n'est écrasé.
-    (data) => enregistrerAtelier(analyseId, 1, data, revisionRef, { conflit: t.apiErrors.CONFLIT_EDITION, echec: t.brouillonAtelier.reprise }),
-    { delay: 1500, disabled: !editable }
+    (data, depart) => enregistrerAtelier(analyseId, 1, data, revisionRef, { conflit: t.apiErrors.CONFLIT_EDITION, echec: t.brouillonAtelier.reprise }, depart),
+    { delay: 1500, disabled: !editable, reference: referenceAutoSave }
   )
 
   // ── Valeurs métier ────────────────────────────────────────────────────────
@@ -458,7 +468,7 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
             <div className="flex items-center justify-between mb-1">
               {/* h3 commenté : titre déjà affiché en h1 par la page atelier */}
               {/* <h3 className="font-semibold text-indigo-900">{t.workshop.a1.title}</h3> */}
-              <AutoSaveBadge status={autoStatus} lastSaved={lastSaved} error={autoError} /><BrouillonAtelier analyseId={analyseId} num={1} />
+              <AutoSaveBadge status={autoStatus} lastSaved={lastSaved} error={autoError} /><BrouillonAtelier analyseId={analyseId} num={1} actuel={autoSaveData} revision={Number(analyse?.revisionAtelier1 ?? 0)} />
             </div>
             <p className="text-sm text-indigo-800 mb-3">{t.workshop.a1.desc}</p>
             <div className="flex items-center gap-2">
@@ -488,6 +498,8 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
         ))}
       </div>
 
+      {/* BAL-KO-2 : lecture seule réelle (onglets hors zone) */}
+      <ZoneEdition editable={editable}>
       {/* ── PÉRIMÈTRE ────────────────────────────────────────────────────── */}
       {activeTab === 'perimetre' && (
         <div className="card p-6 space-y-5">
@@ -572,9 +584,9 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
               placeholder={t.workshop.a1.objectivesExPh}
             />
           </div>
-          <button onClick={() => setActiveTab('vm')} className="btn-primary">
+          <BoutonConsultation onClick={() => setActiveTab('vm')} className="btn-primary">
             {t.workshop.a1.nextScopeBtn}
-          </button>
+          </BoutonConsultation>
         </div>
       )}
 
@@ -714,13 +726,15 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
                         ))}
                       </select>
                     </div>
-                    <div>
+                    {/* #297 : description sur toute la largeur et sur plusieurs lignes (textes longs lisibles). */}
+                    <div className="sm:col-span-3">
                       <label className="label" htmlFor={`vm-desc-${vm.id}`}>{t.workshop.descLabel}</label>
-                      <input
-                         id={`vm-desc-${vm.id}`}
+                      <textarea
+                        id={`vm-desc-${vm.id}`}
+                        rows={3}
                         value={vm.description}
                         onChange={e => updateVm(vm.id, 'description', e.target.value)}
-                        className="input text-sm"
+                        className="input text-sm resize-y"
                         placeholder={t.workshop.a1.vmDescPh}
                       />
                     </div>
@@ -792,7 +806,7 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
               ))}
             </div>
           </div>
-          <button onClick={() => setActiveTab('biens')} className="btn-primary">{t.workshop.a1.nextVMBtn}</button>
+          <BoutonConsultation onClick={() => setActiveTab('biens')} className="btn-primary">{t.workshop.a1.nextVMBtn}</BoutonConsultation>
         </div>
       )}
 
@@ -917,9 +931,11 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
                           <option key={tbs.value} value={tbs.value}>{tbs.emoji} {tbs.label}</option>
                         ))}
                       </select>
-                      <input
+                      {/* #297 : même zone de texte multiligne, sur toute la largeur, que pour les valeurs métier. */}
+                      <textarea
+                        id={`bs-desc-${b.id}`} aria-label={t.workshop.descLabel} rows={2}
                         value={b.description} onChange={e => updateBien(b.id, 'description', e.target.value)}
-                        className="input text-sm" placeholder={t.workshop.a1.bsDescPh}
+                        className="input text-sm resize-y sm:col-span-3" placeholder={t.workshop.a1.bsDescPh}
                       />
                     </div>
                     {vms.length > 0 && (() => {
@@ -956,7 +972,7 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
               ))}
             </div>
           </div>
-          <button onClick={() => setActiveTab('er')} className="btn-primary">{t.workshop.a1.nextBSBtn}</button>
+          <BoutonConsultation onClick={() => setActiveTab('er')} className="btn-primary">{t.workshop.a1.nextBSBtn}</BoutonConsultation>
         </div>
       )}
 
@@ -1106,7 +1122,7 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
               ))}
             </div>
           </div>
-          <button onClick={() => setActiveTab('socle')} className="btn-primary">{t.workshop.a1.nextERBtn}</button>
+          <BoutonConsultation onClick={() => setActiveTab('socle')} className="btn-primary">{t.workshop.a1.nextERBtn}</BoutonConsultation>
         </div>
       )}
 
@@ -1410,6 +1426,8 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
           </button>
         </div>
       )}
+      </ZoneEdition>
+
       {pendingDelete && (
         <ConfirmDialog
           message={pendingDelete.msg}

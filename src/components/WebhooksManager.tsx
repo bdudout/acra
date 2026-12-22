@@ -10,12 +10,14 @@ import { Webhook as WebhookIcon, Copy, Check, Trash2, Power } from 'lucide-react
 import { useEffect, useState } from 'react'
 import { useTranslation } from '@/lib/i18n/context'
 import { WEBHOOK_EVENTS } from '@/lib/webhook'
+import { isApiErrorCode } from '@/lib/api-error'
 
 interface Webhook {
   id: string; name: string; url: string; events: string[]; actif: boolean; createdAt: string
 }
 
-export default function WebhooksManager() {
+/** `demo` : site de démonstration — création et activation fermées (aucun envoi sortant), cf. lib/demo-garde-fous. */
+export default function WebhooksManager({ demo = false }: { demo?: boolean }) {
   const { t, locale } = useTranslation()
   const w = t.webhooks
   const [hooks, setHooks] = useState<Webhook[]>([])
@@ -45,7 +47,8 @@ export default function WebhooksManager() {
     })
     const data = await res.json().catch(() => ({}))
     setBusy(false)
-    if (!res.ok) { setErreur(w[`err_${data.error}` as keyof typeof w] as string || w.err_generic); return }
+    const code: unknown = data.error
+    if (!res.ok) { setErreur(isApiErrorCode(code) ? t.apiErrors[code] : (w[`err_${code}` as keyof typeof w] as string || w.err_generic)); return }
     setSecret(data.secret); setName(''); setUrl(''); setEvents([]); reload()
   }
 
@@ -84,7 +87,11 @@ export default function WebhooksManager() {
         </div>
       )}
 
+      {/* Site de démonstration : explication à la place du formulaire de création. */}
+      {demo && <p role="note" className="mb-4 rounded-lg border border-amber-200 bg-amber-50 dark:bg-amber-500/10 dark:border-amber-500/30 px-3 py-2 text-sm text-amber-900 dark:text-amber-100">{t.demoGardes.webhooks}</p>}
+
       {/* Création */}
+      {!demo && <>
       <div className="flex flex-wrap items-end gap-3 mb-2">
         <label className="text-xs text-gray-500 dark:text-gray-400">{w.name}
           <input value={name} onChange={e => setName(e.target.value)} placeholder={w.namePlaceholder} className={`${inp} block mt-1`} />
@@ -104,10 +111,11 @@ export default function WebhooksManager() {
         <button onClick={creer} disabled={busy || !url || events.length === 0} className="btn-primary text-sm disabled:opacity-50">{w.create}</button>
         {erreur && <span className="text-xs text-red-600">{erreur}</span>}
       </div>
+      </>}
 
       {/* Liste */}
-      {loading ? <p className="text-xs text-gray-400">…</p>
-        : hooks.length === 0 ? <p className="text-xs text-gray-400 italic">{w.empty}</p>
+      {loading ? <p className="text-xs text-gray-600 dark:text-gray-300">…</p>
+        : hooks.length === 0 ? <p className="text-xs text-gray-600 dark:text-gray-300 italic">{w.empty}</p>
         : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -121,11 +129,11 @@ export default function WebhooksManager() {
                     <td className="px-3 py-2 font-medium text-gray-800 dark:text-gray-100">{h.name}</td>
                     <td className="px-3 py-2 font-mono text-xs text-gray-500 break-all max-w-[220px]">{h.url}</td>
                     <td className="px-3 py-2 text-xs text-gray-500">{(h.events ?? []).join(', ')}</td>
-                    <td className="px-3 py-2 text-xs">{h.actif ? <span className="text-green-600">{w.active}</span> : <span className="text-gray-400">{w.inactive}</span>}</td>
+                    <td className="px-3 py-2 text-xs">{h.actif ? <span className="text-green-700">{w.active}</span> : <span className="text-gray-600 dark:text-gray-300">{w.inactive}</span>}</td>
                     <td className="px-3 py-2 text-xs text-gray-500">{jour(h.createdAt)}</td>
                     <td className="px-3 py-2 text-right whitespace-nowrap">
-                      <button onClick={() => basculer(h.id, h.actif)} className="text-gray-400 hover:text-ebios-600 p-1" aria-label={h.actif ? w.disable : w.enable}><Power size={15} aria-hidden="true" /></button>
-                      <button onClick={() => supprimer(h.id)} className="text-gray-400 hover:text-red-600 p-1" aria-label={w.delete}><Trash2 size={15} aria-hidden="true" /></button>
+                      {!demo && <button onClick={() => basculer(h.id, h.actif)} className="text-gray-500 hover:text-ebios-600 p-1" aria-label={h.actif ? w.disable : w.enable}><Power size={15} aria-hidden="true" /></button>}
+                      <button onClick={() => supprimer(h.id)} className="text-gray-500 hover:text-red-600 p-1" aria-label={w.delete}><Trash2 size={15} aria-hidden="true" /></button>
                     </td>
                   </tr>
                 ))}

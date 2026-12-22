@@ -205,3 +205,36 @@ export function avancementCampagne(evaluations: EvaluationLite[]): CampagneAvanc
   a.complete = a.total > 0 && a.validees === a.total
   return a
 }
+
+// ─── Clôture : report des cotations au registre (recette 2026-12-16, K4) ─────
+
+/** Cotation d'un risque (registre ou évaluation de campagne). */
+export type CotationRisque = {
+  graviteInherente: number | null
+  vraisemblanceInherente: number | null
+  graviteResiduelle: number | null
+  vraisemblanceResiduelle: number | null
+}
+
+const CHAMPS_COTATION = ['graviteInherente', 'vraisemblanceInherente', 'graviteResiduelle', 'vraisemblanceResiduelle'] as const
+
+/**
+ * Données à écrire sur un risque à la clôture d'une campagne, ou `null` si sa cotation validée est identique à
+ * celle du registre (le risque n'est alors pas touché : ni statut, ni qualité). Une cotation modifiée est reportée
+ * sans jamais dégrader une décision (TRAITE, ACCEPTE, CLOTURE, ni EVALUE) : seul un risque encore IDENTIFIE
+ * (ou sans statut) passe EVALUE.
+ */
+export function majRisqueCloture(
+  risque: CotationRisque & { statut: string | null },
+  evaluation: CotationRisque,
+): (CotationRisque & { statut?: 'EVALUE' }) | null {
+  const change = CHAMPS_COTATION.some(k => (risque[k] ?? null) !== (evaluation[k] ?? null))
+  if (!change) return null
+  const cotation: CotationRisque = {
+    graviteInherente: evaluation.graviteInherente,
+    vraisemblanceInherente: evaluation.vraisemblanceInherente,
+    graviteResiduelle: evaluation.graviteResiduelle,
+    vraisemblanceResiduelle: evaluation.vraisemblanceResiduelle,
+  }
+  return !risque.statut || risque.statut === 'IDENTIFIE' ? { ...cotation, statut: 'EVALUE' } : cotation
+}

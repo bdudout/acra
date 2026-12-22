@@ -4,7 +4,9 @@
 //  2. sa méthode autorise la **saisie directe** (ISO 31000… ; pas EBIOS RM, où les
 //     risques dérivent des scénarios) ;
 //  3. l'utilisateur peut ÉDITER l'analyse (rôle EFFECTIF d'organisation, F01) ;
-//  4. l'analyse n'est pas gelée (acceptation des risques résiduels).
+//  4. l'analyse n'est pas gelée (acceptation des risques résiduels) ;
+//  5. son statut ne fige pas le contenu (SOUMIS, ou approuvée : APPROUVE, TERMINE / ARCHIVE après approbation — KO-A,
+//     recette v2 2026-12-16) ; le suivi des plans d'action (`contenu: false`) reste ouvert après approbation.
 
 import { prisma } from '@/lib/prisma'
 import { canEditAnalyse, resolveAnalyseRole, type UserRole } from '@/lib/permissions'
@@ -12,6 +14,7 @@ import { analyseAccessWhere, getEffectiveRoleForOrg } from '@/lib/org-context.se
 import { getOrgConfig } from '@/lib/org-config.server'
 import { analyseGelee } from '@/lib/gel-analyse'
 import { usesDirectRiskEntry } from '@/lib/methodes'
+import { verrouStatut } from '@/lib/analyse-statut-transition'
 
 type Guarded = {
   ok: true
@@ -20,8 +23,14 @@ type Guarded = {
   role?: UserRole; petiteStructure?: boolean; projetSuppressionValidation?: boolean
 } | { ok: false; status: number; error: string }
 
-/** Vérifie les 4 conditions (accès, méthode, édition, gel) ; renvoie l'analyse ou un refus. */
-export async function guardDirectRisk(analyseId: string, userId: string, instanceRole: UserRole): Promise<Guarded> {
+/** Lecture, ou suivi d'un plan d'action : non soumis au verrou de statut (une analyse approuvée reste lisible et suivie). */
+export const HORS_CONTENU = { contenu: false } as const
+
+/**
+ * Vérifie les 5 conditions (accès, méthode, édition, gel, statut) ; renvoie l'analyse ou un refus. `contenu: false` :
+ * écriture hors contenu approuvé (suivi d'un plan d'action), non soumise au verrou de statut.
+ */
+export async function guardDirectRisk(analyseId: string, userId: string, instanceRole: UserRole, opts: { contenu?: boolean } = {}): Promise<Guarded> {
   const analyse = await prisma.analyse.findFirst({
     where: await analyseAccessWhere(userId, instanceRole, analyseId),
     include: { accesUtilisateurs: true },
@@ -45,6 +54,10 @@ export async function guardDirectRisk(analyseId: string, userId: string, instanc
   if (analyseGelee(analyse.risquesResiduelsStatut, orgConfig.gelApresAcceptationActive)) {
     return { ok: false, status: 403, error: 'ANALYSE_GELEE' }
   }
+  if (opts.contenu !== false) {
+    const motif = verrouStatut(analyse.statut, instanceRole, { approuvee: !!analyse.approuveLe })
+    if (motif) return { ok: false, status: 403, error: motif }
+  }
 
   return { ok: true, analyse: { id: analyse.id, organizationId: analyse.organizationId, methode: analyse.methode }, role: effRole, petiteStructure: orgConfig.petiteStructure, projetSuppressionValidation: orgConfig.projetSuppressionValidation }
 }
@@ -52,7 +65,7 @@ export async function guardDirectRisk(analyseId: string, userId: string, instanc
 /**
  * Garde de VALIDATION d'une demande de suppression (projet 360) : le validateur (RM, ou RSSI si risque cyber) n'a pas
  * forcément le droit d'éditer l'analyse ; il lui suffit d'y accéder. Le contrôle du rôle et de la demande en attente
- * se fait dans la route (lib/projet360-suppression). Analyse gelée → refus, comme pour toute écriture.
+ * se fait dans la route (lib/projet360-suppression). Analyse gelée, soumise ou approuvée → refus, comme pour toute écriture.
  */
 export async function guardValidationSuppression(analyseId: string, userId: string, instanceRole: UserRole): Promise<Guarded> {
   const analyse = await prisma.analyse.findFirst({ where: await analyseAccessWhere(userId, instanceRole, analyseId) })
@@ -63,6 +76,9 @@ export async function guardValidationSuppression(analyseId: string, userId: stri
   )
   const orgConfig = await getOrgConfig(analyse.organizationId)
   if (analyseGelee(analyse.risquesResiduelsStatut, orgConfig.gelApresAcceptationActive)) return { ok: false, status: 403, error: 'ANALYSE_GELEE' }
+  // KO-A : une suppression validée modifierait le contenu soumis ou approuvé.
+  const motif = verrouStatut(analyse.statut, instanceRole, { approuvee: !!analyse.approuveLe })
+  if (motif) return { ok: false, status: 403, error: motif }
   return { ok: true, analyse: { id: analyse.id, organizationId: analyse.organizationId, methode: analyse.methode }, role, petiteStructure: orgConfig.petiteStructure, projetSuppressionValidation: orgConfig.projetSuppressionValidation }
 }
 

@@ -312,3 +312,54 @@ describe('buildNav — programme d’audit et de contrôle', () => {
     expect(groupe('METIER', { ...base, controles: true })).not.toContain('programme')
   })
 })
+
+describe('buildNav — stratégie cyber / IT / résilience (lot S1b)', () => {
+  const keys = (role: Parameters<typeof buildNav>[0], mods: NavModules) => allKeys(buildNav(role, mods))
+  it('module actif : dans « Pilotage » (mode GRC) ou les entrées secondaires (mode cyber), rôles à lecture globale', () => {
+    const g = buildNav('RSSI', { ...ALL_ON, strategie: true }).entries[0]
+    expect(g.kind === 'group' && g.items).toContain('strategie')
+    expect(keys('AUDITEUR', { ...ALL_ON, strategie: true })).toContain('strategie')
+    expect(keys('RSSI', { ...ALL_OFF, strategie: true })).toContain('strategie')
+  })
+  it('module inactif ou rôle sans lecture globale : absente', () => {
+    expect(keys('RSSI', ALL_ON)).not.toContain('strategie')
+    expect(keys('LECTEUR', { ...ALL_ON, strategie: true })).not.toContain('strategie')
+    expect(keys('METIER', { ...ALL_OFF, strategie: true })).not.toContain('strategie')
+  })
+})
+
+describe('buildNav — D14d : entrée Rapports avec le seul arrêté réglementaire', () => {
+  const tout = (m: ReturnType<typeof buildNav>) => m.entries.flatMap(e => (e.kind === 'group' ? e.items : [e.key]))
+  const reg: NavModules = { ...ALL_OFF, registre: true, reglementaire: true, rapportsGrc: false }
+  it('rapports accessibles (arrêté réglementaire) sans le module Rapports GRC → entrée Rapports', () => {
+    expect(tout(buildNav('RSSI', { ...reg, rapportsAccessibles: true }))).toContain('rapports')
+  })
+  it('ni Rapports GRC ni arrêté accessible (FORCE_OFF d\'instance compris) → pas d\'entrée', () => {
+    expect(tout(buildNav('RSSI', { ...reg, rapportsAccessibles: false }))).not.toContain('rapports')
+  })
+})
+
+describe('buildNav — conformité en lecture seule pour la SoA (option soaLectureSeuleActive)', () => {
+  const reg = { ...ALL_OFF, registre: true }
+  it('option éteinte : ni Lecteur ni Métier ne voient la conformité (comportement inchangé)', () => {
+    for (const role of ['LECTEUR', 'METIER'] as const) {
+      expect(allKeys(buildNav(role, ALL_OFF))).not.toContain('conformite')
+      expect(allKeys(buildNav(role, { ...reg, soaLectureSeule: false }))).not.toContain('conformite')
+    }
+  })
+  it('option active : entrée Conformité pour Lecteur et Métier, dans les deux modes, sans le reste de la gouvernance', () => {
+    for (const role of ['LECTEUR', 'METIER'] as const) {
+      for (const m of [{ ...ALL_OFF, soaLectureSeule: true }, { ...reg, soaLectureSeule: true }]) {
+        const keys = allKeys(buildNav(role, m))
+        expect(keys).toContain('conformite')
+        expect(keys).not.toContain('referentiels')
+        expect(keys).not.toContain('documents')
+      }
+    }
+  })
+  it('les autres rôles sont inchangés par l’option', () => {
+    for (const role of ['ANALYSTE', 'RSSI', 'CONTROLEUR', 'AUDITEUR', 'DIRECTION_METIER'] as const) {
+      expect(allKeys(buildNav(role, { ...reg, soaLectureSeule: true }))).toEqual(allKeys(buildNav(role, reg)))
+    }
+  })
+})

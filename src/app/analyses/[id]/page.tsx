@@ -13,7 +13,7 @@ import { analyseAccessWhere, countOrgMembers, getEffectiveRoleForOrg } from '@/l
 import Link from 'next/link'
 import Navbar from '@/components/Navbar'
 import AccesAnalyseRefuse from '@/components/AccesAnalyseRefuse'
-import { ATELIERS_META, getNiveauRisqueLabel } from '@/lib/ebios-data'
+import { ATELIERS_META, getNiveauRisqueLabel, riskTierLabels } from '@/lib/ebios-data'
 
 // Désactiver le cache Next.js pour toujours afficher les données fraîches
 export const dynamic = 'force-dynamic'
@@ -23,6 +23,8 @@ import EcosystemRadar from '@/components/EcosystemRadar'
 import { getEffectiveScaleConfig } from '@/lib/configuration-server'
 import { getOrgConfig, optionsStructure } from '@/lib/org-config.server'
 import { analyseGelee } from '@/lib/gel-analyse'
+import { verrouStatut, peutOuvrirNouvelleVersion, peutApprouverAnalyse } from '@/lib/analyse-statut-transition'
+import { avancementAnalyse, cleLibelleStatut, clotureeApresApprobation, estCloturee, etatAtelier } from '@/lib/analyse-statut-affichage'
 import AccessPanel from '@/components/AccessPanel'
 import PDFExportButton from '@/components/PDFExportButton'
 import PptxExportButton from '@/components/PptxExportButton'
@@ -42,10 +44,13 @@ import { getServerT, getServerLocale } from '@/lib/i18n'
 import { normalizeMentionProtection, isProtectedMention } from '@/lib/mention-protection'
 import { formatVersion } from '@/lib/version-analyse'
 import RevisionPanel from '@/components/RevisionPanel'
+import QualiteDonnee from '@/components/QualiteDonnee'
+import { blocageDemandeValidation, controlerAnalyseDemandable, couvertureValidationQualite, statutQualiteAgrege, validationAnalyseEnCours } from '@/lib/qualite-demande'
+import { qualiteListe } from '@/lib/qualite-liste.server'
 import { formatDate } from '@/lib/format'
 import {
-  canViewAnalyse, canEditAnalyse, canSubmitAnalyse,
-  canApproveAnalyse, canAutoValidateAnalyse, canManageAccess, canAcceptResidualRisks, STATUT_APPROBATION_LABELS, resolveAnalyseRole,
+  canViewAnalyse, canEditAnalyse, canSubmitAnalyse, peutDemanderValidationQualite,
+  canAutoValidateAnalyse, canManageAccess, canAcceptResidualRisks, STATUT_APPROBATION_LABELS, resolveAnalyseRole,
   type UserRole,
 } from '@/lib/permissions'
 import ResidualRisksPanel from '@/components/ResidualRisksPanel'
@@ -108,7 +113,8 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
   const userWorkflow = { id: userId, role: roleWorkflow }
   const structure = await optionsStructure(orgAnalyse)
   const canSubmit = canSubmitAnalyse(userWorkflow, ownership, structure)
-  const canApprove = canApproveAnalyse(userWorkflow, ownership, structure)
+  // A7 : même règle que /approbation et le PATCH {statut} (auto-approbation de l'org comprise).
+  const canApprove = peutApprouverAnalyse(userWorkflow, ownership, structure)
   const canManage = canManageAccess(sessionUser, ownership)
   // Organisation mono-utilisateur (cabinet libéral) ou petite structure → auto-validation directe.
   const orgMemberCount = await countOrgMembers(orgAnalyse)
@@ -121,6 +127,10 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
   // Config résolue par l'organisation de l'analyse (héritage des ancêtres).
   const orgConfig = await getOrgConfig((analyse as any).organizationId)
   const qualificationActive = orgConfig.qualificationActive
+  // Qualité de l'analyse (audit UX B1) : demande en attente et motif de masquage de « Demander la validation ».
+  const qualiteAnalyse = orgAnalyse
+    ? (await qualiteListe({ orgId: orgAnalyse, cfg: orgConfig, cibleType: 'ANALYSE', userId, items: [{ id: analyse.id, auteurId: analyse.userId }] })).get(analyse.id)
+    : { validationEnAttente: false, blocageDemande: blocageDemandeValidation({ couvert: couvertureValidationQualite(orgConfig, 'ANALYSE'), valideurEligible: false }) }
 
   // Camembert de conformité au référentiel : niveau ORGANISATION (entité), sinon
   // conformité propre de l'analyse ou héritée du socle. Résolution org-aware.
@@ -166,8 +176,13 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
 
   // Verrouillage si analyse approuvée (sauf ADMIN) OU gelée (risques résiduels acceptés)
   const gelee = analyseGelee((analyse as any).risquesResiduelsStatut, orgConfig.gelApresAcceptationActive)
-  const locked = (analyse.statut === 'APPROUVE' && userRole !== 'ADMIN') || gelee
+  // Recette 2026-12-16 (KO-3, KO-8) : SOUMIS figé pour tous, APPROUVE sauf ADMIN d'instance — même règle que l'API.
+  const locked = verrouStatut(analyse.statut, userRole, { approuvee: !!analyse.approuveLe }) !== null || gelee
   const isOwner = analyse.userId === userId
+  // KO-B (recette v2) : « Nouvelle révision » et « Rouvrir en nouvelle version » suivent la règle de POST /revisions.
+  const nouvelleVersion = peutOuvrirNouvelleVersion(analyse.statut, analyse.approuveLe, { editable, peutApprouver: canApprove })
+  // Fusion visuelle (2026-12-18) : plus de bouton « Marquer comme terminée » — une analyse approuvée est terminée
+  // (le PATCH {statut:'TERMINE'} reste accepté par le serveur).
 
   // Projet 360 de rattachement (s'il reste accessible) : bascule de vue analyse ⇄ projet, et qualification complétée
   // par les réponses équivalentes de la qualification 360 (jamais à la place d'une réponse saisie).
@@ -180,11 +195,13 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
   // Mettre la qualification en avant (avant les ateliers) tant qu'elle est incomplète.
   const qualificationPrompt = qualificationActive && editable && !locked && !qualificationComplete
 
-  const pct = analyse.statut === 'TERMINE' ? 100 : Math.round(((analyse.atelierCourant - 1) / 5) * 100)
+  // Une analyse APPROUVE compte comme terminée (fusion visuelle) : 100 %, tous les ateliers consultables.
+  const pct = avancementAnalyse(analyse.statut, analyse.atelierCourant)
   // Ateliers localisés : structure (num, icône, couleur) de ATELIERS_META + texte traduit (t.ateliersMeta)
   const ateliersL = ATELIERS_META.map((a, i) => ({ ...a, ...(t.ateliersMeta[i] ?? {}) }))
   const currentAtelier = ateliersL[analyse.atelierCourant - 1]
-  const statutInfo = STATUT_APPROBATION_LABELS[analyse.statut] ?? STATUT_APPROBATION_LABELS.EN_COURS
+  const statutVu = cleLibelleStatut(analyse.statut, !!analyse.approuveLe)
+  const statutInfo = STATUT_APPROBATION_LABELS[statutVu] ?? STATUT_APPROBATION_LABELS.EN_COURS
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -216,13 +233,20 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
             </p>
             <div className="flex items-center gap-3 mt-2 flex-wrap">
               <span className={`text-xs px-2.5 py-1 rounded-full font-medium ${statutInfo.color}`}>
-                {statutInfo.icon} {(t.statusLabels as Record<string, string>)[analyse.statut] ?? statutInfo.label}
+                {statutInfo.icon} {(t.statusLabels as Record<string, string>)[statutVu] ?? statutInfo.label}
               </span>
+              {clotureeApresApprobation(analyse.statut, !!analyse.approuveLe) && <span className="text-xs text-gray-500">{t.analyses.closedNote}</span>}
               {isProtectedMention((analyse as any).mentionProtection) && (
                 <span className="text-xs px-2.5 py-1 rounded-full font-medium bg-red-100 text-red-700">
                   <ShieldCheck size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.mentionProtection.levels[normalizeMentionProtection((analyse as any).mentionProtection)]}
                 </span>
               )}
+              {(() => {
+                // Badge agrégé (lot G2c-3) : la qualité d'une analyse est celle de l'ensemble de ses risques (D11).
+                // O7 : « En validation » seulement si la demande en attente est encore décidable (SOUMIS, APPROUVE, TERMINE).
+                const q = statutQualiteAgrege(analyse.risques)
+                return <QualiteDonnee cibleType="ANALYSE" cibleId={analyse.id} statut={q.statut} contestee={q.contestee} enValidation={validationAnalyseEnCours(analyse.statut, qualiteAnalyse?.validationEnAttente)} blocageDemande={qualiteAnalyse?.blocageDemande} peutDemander={peutDemanderValidationQualite(roleWorkflow) && !controlerAnalyseDemandable(analyse.statut, analyse.risques.length)} titre={t.qualiteDonnee.aideAnalyse} />
+              })()}
               {!isOwner && (
                 <span className="text-xs px-2 py-1 rounded-full bg-gray-100 text-gray-600">
                   <User size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.analysis.sharedBy} {analyse.user?.name ?? analyse.user?.email}
@@ -233,17 +257,17 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
               </span>
               {locked && (
                 <span className="text-xs px-2 py-1 rounded-full bg-green-100 text-green-700">
-                  <Lock size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.analysis.readOnly}
+                  <Lock size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {analyse.statut === 'SOUMIS' ? t.analysis.readOnlySubmitted : t.analysis.readOnly}
                 </span>
               )}
               {(analyse as any).isSocle && (
                 <span className="text-xs px-2 py-1 rounded-full bg-purple-100 text-purple-700 font-medium">
-                  <Landmark size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> Analyse socle
+                  <Landmark size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.a11y.baselineAnalysis}
                 </span>
               )}
               {(analyse as any).socle && (
                 <span className="text-xs px-2 py-1 rounded-full bg-indigo-100 text-indigo-700">
-                  <Link2 size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> Hérite de : <Link href={`/analyses/${(analyse as any).socle.id}`} className="underline hover:text-indigo-900">{(analyse as any).socle.nom}</Link>
+                  <Link2 size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.socleHeritage.inheritsFrom} <Link href={`/analyses/${(analyse as any).socle.id}`} className="underline hover:text-indigo-900">{(analyse as any).socle.nom}</Link>
                 </span>
               )}
               <span className="text-xs px-2 py-1 rounded-full bg-gray-100 text-gray-600 font-mono">
@@ -258,10 +282,11 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
                 href={`/analyses/${analyse.id}/atelier/${analyse.atelierCourant}`}
                 className="btn-primary"
               >
-                {analyse.statut === 'TERMINE' ? t.analysis.editBtn : `${t.analysis.resumePrefix} ${analyse.atelierCourant})`}
+                {estCloturee(analyse.statut) ? t.analysis.editBtn : `${t.analysis.resumePrefix} ${analyse.atelierCourant})`}
               </Link>
             )}
-            {!editable && (
+            {/* Lecture seule (droit absent, ou analyse soumise / approuvée / gelée) : consultation des ateliers. */}
+            {(!editable || locked) && (
               <Link
                 href={`/analyses/${analyse.id}/atelier/1`}
                 className="btn-secondary"
@@ -274,7 +299,7 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
               <PDFExportButton analyseId={analyse.id} />
               <DocxExportButton analyseId={analyse.id} />
               <PptxExportButton analyseId={analyse.id} />
-              <a href={`/api/export/${analyse.id}?format=xlsx`} className="btn-secondary">
+              <a href={`/api/export/${analyse.id}?format=xlsx&lang=${locale}`} className="btn-secondary">
                 <BookOpen size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> Excel
               </a>
               <a href={`/api/export/${analyse.id}?format=csv`} className="btn-secondary">
@@ -292,7 +317,9 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
           <RevisionPanel
             analyseId={analyse.id}
             initialVersion={formatVersion((analyse as any).versionMajeure ?? 1, (analyse as any).versionMineure ?? 0)}
-            canRevise={editable && !locked}
+            // KO-7 : la nouvelle version est le moyen de rouvrir une analyse approuvée ou gelée ; pas pendant la soumission.
+            // Suite N-1 : sur une analyse approuvée, réservée à qui peut approuver (même règle que POST /revisions).
+            canRevise={nouvelleVersion}
           />
         </div>
 
@@ -303,9 +330,9 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
             <div className="flex items-start gap-3 mb-3">
               <span aria-hidden="true">{qualificationObligatoire ? <AlertTriangle size={18} className="text-amber-600" /> : <Compass size={18} className="text-gray-500" />}</span>
               <div>
-                <p className={`text-sm font-semibold ${qualificationObligatoire ? 'text-amber-900' : 'text-ebios-800'}`}>
+                <h2 className={`text-sm font-semibold ${qualificationObligatoire ? 'text-amber-900' : 'text-ebios-800'}`}>
                   {qualificationObligatoire ? t.qualification.promptRequiredTitle : t.qualification.promptOptionalTitle}
-                </p>
+                </h2>
                 <p className={`text-xs mt-0.5 ${qualificationObligatoire ? 'text-amber-800' : 'text-ebios-700'}`}>
                   {qualificationObligatoire ? t.qualification.promptRequiredText : t.qualification.promptOptionalText}
                 </p>
@@ -320,6 +347,7 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
               methode={analyse.methode}
               config={orgConfig.qualificationQuestionnaire}
               defaultOpen
+              sansEnTete
             />
           </div>
         )}
@@ -335,9 +363,7 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
           </div>
           <div className="grid grid-cols-5 gap-2">
             {ateliersL.map(a => {
-              const done = analyse.atelierCourant > a.num || analyse.statut === 'TERMINE'
-              const active = analyse.atelierCourant === a.num && analyse.statut !== 'TERMINE'
-              const accessible = analyse.atelierCourant >= a.num || analyse.statut === 'TERMINE'
+              const { fait: done, actif: active, accessible } = etatAtelier(a.num, analyse.statut, analyse.atelierCourant)
               return (
                 <Link
                   key={a.num}
@@ -374,9 +400,9 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 min-w-0">
           {/* Colonne principale */}
-          <div className="lg:col-span-2 space-y-6">
+          <div className="lg:col-span-2 space-y-6 min-w-0">
             {/* Résumé en chiffres */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
               {[
@@ -452,7 +478,7 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
                     .sort((a, b) => b.niveauRisque - a.niveauRisque)
                     .slice(0, 5)
                     .map(r => {
-                      const niveau = getNiveauRisqueLabel(r.niveauRisque)
+                      const niveau = getNiveauRisqueLabel(r.niveauRisque, riskTierLabels(t))
                       return (
                         <Link
                           key={r.id}
@@ -516,7 +542,7 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
           </div>
 
           {/* Colonne latérale — Accès & Approbation */}
-          <div className="space-y-4">
+          <div className="space-y-4 min-w-0">
             {/* Socle toggle — visible pour le propriétaire et l'admin */}
             {isOwner && (
               <SocleToggle
@@ -535,6 +561,7 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
               currentUserRole={userRole}
               canManage={canManage}
               canSubmit={canSubmit}
+              canEdit={editable}
               canApprove={canApprove}
               canAutoValidate={canAutoValidate}
               commentaireApprobation={analyse.commentaireApprobation ?? null}
@@ -554,7 +581,7 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
                 risquesHref={riskTreatmentHref(analyse.id, analyse.methode)}
                 canAct={canAcceptResidualRisks(userWorkflow, orgConfig.acceptationRisquesActive)}
                 gelActive={orgConfig.gelApresAcceptationActive}
-                canReopen={editable}
+                canReopen={nouvelleVersion}
                 locale={locale}
               />
             )}

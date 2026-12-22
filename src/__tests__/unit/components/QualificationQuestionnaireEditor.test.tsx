@@ -10,7 +10,7 @@ vi.mock('@/lib/i18n/context', async () => {
   useTranslation: () => ({
     t: {
       save: 'Enregistrer', saving: '…', delete: 'Supprimer',
-      qualification: fr.qualification, risquesDirects: fr.risquesDirects,
+      qualification: fr.qualification, risquesDirects: fr.risquesDirects, a11y: fr.a11y,
       qualifEditor: {
         ...fr.qualifEditor,
         sectionTitle: 'Q', sectionDesc: 'd', builtinTitle: 'Natives', builtinHint: 'h', enabledHint: 'a',

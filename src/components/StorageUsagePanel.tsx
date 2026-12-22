@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AlertTriangle, HardDrive, RefreshCw } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n/context'
+import { useModalA11y } from '@/lib/use-modal-a11y'
 import { formatBytes, validateThresholds, storageAlertCauses, type Thresholds } from '@/lib/storage-usage'
 import { defaultAutoCategories, CLEANUP_CATEGORIES, type CleanupId } from '@/lib/cache-cleanup'
 import type { StorageReport } from '@/lib/storage-usage.server'
@@ -29,6 +30,8 @@ export default function StorageUsagePanel() {
   const [preview, setPreview] = useState<Array<{ id: string; count: number; bytes: number }>>([])
   const [clMessage, setClMessage] = useState<string | null>(null)
   const [vacMessage, setVacMessage] = useState<string | null>(null)
+  // Panneau en ligne (sans voile) : non modal ; focus à l'ouverture, Échap le ferme, focus rendu au bouton (audit UX B2).
+  const { dialogProps } = useModalA11y<HTMLDivElement>({ onClose: () => setOpen(false), active: open, modal: false })
 
   const size = (n: number) => formatBytes(n, locale)
   const load = useCallback(async (fresh = false) => {
@@ -179,7 +182,7 @@ export default function StorageUsagePanel() {
         <button type="button" className="btn-secondary ml-2 text-sm disabled:opacity-50" disabled>{s.reportsButton}</button>
         <p className="text-xs text-gray-500">{s.reportsNone}</p>
         {open && (
-          <div role="dialog" aria-label={s.clModal} className="mt-2 space-y-2 rounded-md border border-gray-200 p-3">
+          <div {...dialogProps} aria-label={s.clModal} className="mt-2 space-y-2 rounded-md border border-gray-200 p-3">
             <p className="text-xs text-gray-500">{s.clIntro}</p>
             <ul className="space-y-1">
               {CLEANUP_CATEGORIES.map(c => (

@@ -8,7 +8,7 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { withAccess } from '@/lib/with-access.server'
 import { auditLog, getClientIp } from '@/lib/logger'
-import { guardDirectRisk } from '@/lib/analyse-direct-risk.server'
+import { guardDirectRisk, HORS_CONTENU } from '@/lib/analyse-direct-risk.server'
 import { sanitizeRiskMesure, isRiskMesureValid, RISK_MESURE_SELECT } from '@/lib/risque-mesure'
 
 export const dynamic = 'force-dynamic'
@@ -21,7 +21,7 @@ async function riskInAnalyse(riskId: string, analyseId: string): Promise<boolean
 // GET /api/analyses/:id/risques/:riskId/mesures
 // Garde déléguée à guardDirectRisk (accès, méthode, édition, gel) avec le rôle d'instance.
 export const GET = withAccess({ org: 'none' }, async (_req, { user, params: { id, riskId } }) => {
-  const g = await guardDirectRisk(id, user.id, user.role)
+  const g = await guardDirectRisk(id, user.id, user.role, HORS_CONTENU)
   if (!g.ok) return NextResponse.json({ error: g.error }, { status: g.status })
   if (!(await riskInAnalyse(riskId, g.analyse.id))) return NextResponse.json({ error: 'Risque introuvable' }, { status: 404 })
 

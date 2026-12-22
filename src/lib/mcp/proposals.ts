@@ -109,7 +109,8 @@ export function isRiskProposalValid(p: RiskProposalPayload): boolean {
 export function riskProposalToCreate(payload: RiskProposalPayload, analyseId: string) {
   const { mesures: _m, plans: _p, ...risque } = payload
   void _m; void _p
-  return { analyseId, ...risque }
+  // Tampon MCP (spec golden §5) : une donnée acceptée entre en BROUILLON, jamais VALIDE ni VALIDE_4_YEUX d'office.
+  return { analyseId, ...risque, statutQualite: 'BROUILLON' as const }
 }
 
 // ── Propositions de MESURE (atelier 5 — traitement) ──────────────────────────

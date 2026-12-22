@@ -23,8 +23,10 @@ export interface CleActivite {
 export function parseAppelMcp(details: string | null, createdAt: Date): AppelMcp | null {
   if (!details) return null
   try {
-    const d = JSON.parse(details) as { keyId?: unknown; tool?: unknown; ok?: unknown }
+    const d = JSON.parse(details) as { keyId?: unknown; tool?: unknown; ok?: unknown; methode?: unknown }
     if (typeof d.keyId !== 'string' || typeof d.tool !== 'string') return null
+    // Découverte du catalogue (tools/list) : journalisée mais hors du décompte des outils appelés.
+    if (d.methode === 'tools/list') return null
     return { keyId: d.keyId, tool: d.tool, ok: d.ok !== false, createdAt }
   } catch { return null }
 }
@@ -43,7 +45,11 @@ export function syntheseActiviteMcp(input: {
       const parOutil = new Map<string, number>()
       for (const a of siens) parOutil.set(a.tool, (parOutil.get(a.tool) ?? 0) + 1)
       const propositions = { EN_ATTENTE: 0, ACCEPTEE: 0, REJETEE: 0 }
-      for (const p of input.propositions) if (p.apiKeyId === c.id && p.statut in propositions) propositions[p.statut as StatutProposition]++
+      for (const p of input.propositions) {
+        // EN_COURS : acceptation en cours (ou interrompue, libérée au délai) — toujours en attente de décision.
+        const statut = p.statut === 'EN_COURS' ? 'EN_ATTENTE' : p.statut
+        if (p.apiKeyId === c.id && statut in propositions) propositions[statut as StatutProposition]++
+      }
       const etat: EtatCle = c.revokedAt ? 'REVOQUEE' : c.expiresAt && c.expiresAt <= input.maintenant ? 'EXPIREE' : 'ACTIVE'
       return {
         id: c.id, nom: c.name, masque: maskApiKey(c.prefix), etat,

@@ -3,8 +3,9 @@ import { prisma } from '@/lib/prisma'
 import { getAnalyseScope } from '@/lib/org-context.server'
 import { isAdminRole } from '@/lib/permissions'
 import { withAccess } from '@/lib/with-access.server'
-import { generateApiKey, hashApiKey, cleanScopes, maskApiKey } from '@/lib/api-key'
+import { generateApiKey, hashApiKey, validerScopes, expirationParDefaut, maskApiKey } from '@/lib/api-key'
 import { auditLog, getClientIp } from '@/lib/logger'
+import { gardeFonctionDemo } from '@/lib/demo-garde-fous.server'
 
 export const dynamic = 'force-dynamic'
 
@@ -30,13 +31,21 @@ export const GET = withAccess({ org: 'none' }, async (_req, { user }) => {
 
 // POST /api/config/api-keys — crée une clé ; renvoie le SECRET une seule fois (ADMIN).
 export const POST = withAccess({ org: 'active', allow: isAdminRole, rateLimit: { bucket: 'api-keys' } }, async (req, { user, role: userRole, orgId }) => {
+  // Site de démonstration : pas de clé d'accès machine (surface d'abus, cf. spec site de test § 6).
+  const refusDemo = await gardeFonctionDemo('CLES_API')
+  if (refusDemo) return refusDemo
   const userId = user.id
   const body = await req.json().catch(() => ({}))
   const name = typeof body.name === 'string' && body.name.trim() ? body.name.trim().slice(0, 80) : 'Clé d\'API'
-  const scopes = cleanScopes(body.scopes)
-  const expiresAt = typeof body.expiresAt === 'string' && body.expiresAt
+  // Une clé `mcp` ne porte jamais `write` ni `provision` : un agent n'écrit pas sans validation humaine (MCP-2).
+  const valides = validerScopes(body.scopes)
+  if (!valides.ok) return NextResponse.json({ error: valides.error }, { status: 400 })
+  const scopes = valides.scopes
+  const demandee = typeof body.expiresAt === 'string' && body.expiresAt
     ? (Number.isNaN(new Date(body.expiresAt).getTime()) ? null : new Date(body.expiresAt))
     : null
+  // Clé `mcp` : 90 jours par défaut, 365 jours au plus (MCP-11).
+  const expiresAt = expirationParDefaut(scopes, demandee)
 
   const gen = generateApiKey()
   const hashedKey = await hashApiKey(gen.plaintext)

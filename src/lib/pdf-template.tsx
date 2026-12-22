@@ -60,6 +60,7 @@ import {
   expositionLevel,
   type EcosystemZone,
 } from '@/lib/ecosystem-radar'
+import { cleLibelleStatut } from '@/lib/analyse-statut-affichage'
 
 // ─── Colour palette ────────────────────────────────────────────────────────────
 const C = {
@@ -248,8 +249,10 @@ function DataTable({ headers, rows, color, colFlex }: TableProps) {
 // ─── Cover page ────────────────────────────────────────────────────────────────
 
 function CoverPage({ analyse, date, tp }: { analyse: any; date: string; tp: PdfStrings }) {
-  const statut = analyse.statut === 'TERMINE' ? tp.cover.statutTermine
-               : analyse.statut === 'APPROUVE' ? tp.cover.statutApprouve
+  // Fusion visuelle (2026-12-18) : APPROUVE et TERMINE issue d'une approbation → « Approuvée ».
+  const cleStatut = cleLibelleStatut(String(analyse.statut ?? ''), !!analyse.approuveLe)
+  const statut = cleStatut === 'TERMINE' ? tp.cover.statutTermine
+               : cleStatut === 'APPROUVE' ? tp.cover.statutApprouve
                : tp.cover.statutEnCours
   const mention = normalizeMentionProtection(analyse.mentionProtection)
   const mentionProtected = isProtectedMention(mention)

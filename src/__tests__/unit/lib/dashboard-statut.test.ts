@@ -14,6 +14,12 @@ describe('statutAnalyseAffiche', () => {
     expect(teintes.size).toBe(4)
     expect(statutAnalyseAffiche('APPROUVE').ton).toBe(statutAnalyseAffiche('TERMINE').ton)
   })
+  it('fusion visuelle : une TERMINE approuvée s’affiche « Approuvée », une TERMINE jamais approuvée reste « Terminée »', () => {
+    expect(statutAnalyseAffiche('TERMINE', true).cle).toBe('APPROUVE')
+    expect(statutAnalyseAffiche('TERMINE', false).cle).toBe('TERMINE')
+    expect(statutAnalyseAffiche('TERMINE').cle).toBe('TERMINE')
+    expect(statutAnalyseAffiche('APPROUVE', false).cle).toBe('APPROUVE')
+  })
   it('replie un statut inconnu sur EN_COURS', () => {
     expect(statutAnalyseAffiche('XYZ').cle).toBe('EN_COURS')
     expect(statutAnalyseAffiche(null).cle).toBe('EN_COURS')
@@ -42,5 +48,11 @@ describe('compterStatutsAnalyses', () => {
     expect(s.soumises).toBe(1)
     expect(s.rejetees).toBe(1)
     expect(s.finalisees).toBe(2)
+  })
+  it('fusion visuelle : « approuvées » = APPROUVE + TERMINE approuvée, « terminées » = TERMINE jamais approuvées', () => {
+    const s = compterStatutsAnalyses([{ statut: 'APPROUVE' }, { statut: 'TERMINE', approuveLe: '2026-12-01' }, { statut: 'TERMINE', approuveLe: null }])
+    expect(s.approuvees).toBe(2)
+    expect(s.terminees).toBe(1)
+    expect(s.finalisees).toBe(3)
   })
 })

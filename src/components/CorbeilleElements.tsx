@@ -64,6 +64,7 @@ export default function CorbeilleElements({ initial }: { initial: ElementCorbeil
         </div>
       )}
       {confirm && <ConfirmDialog message={confirm.message} confirmLabel={confirm.label} variant={confirm.label === r.restore ? 'primary' : 'danger'}
+        title={confirm.label === r.restore ? r.restoreTitle : undefined}
         onConfirm={() => { confirm.action(); setConfirm(null) }} onCancel={() => setConfirm(null)} />}
     </section>
   )

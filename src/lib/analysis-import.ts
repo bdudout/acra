@@ -159,7 +159,8 @@ async function writeImportContent(tx: Prisma.TransactionClient, input: AnalysisI
 }
 
 /** Écrit une analyse historique et son reçu d'idempotence dans une seule transaction. */
-export async function executeAnalysisImport(input: AnalysisImportRequest, ctx: { organizationId: string; userId: string; source: 'API_V2' | 'EXCEL_WEB' | 'MCP' }) {
+/** `avantCommit` (tampon MCP) : écriture exécutée dans la transaction de création, avant le reçu ; une erreur l'annule. */
+export async function executeAnalysisImport(input: AnalysisImportRequest, ctx: { organizationId: string; userId: string; source: 'API_V2' | 'EXCEL_WEB' | 'MCP'; avantCommit?: (tx: Prisma.TransactionClient, analyseId: string) => Promise<void> }) {
   const payloadHash = analysisImportPayloadHash(input)
   const previous = await prisma.analysisImport.findUnique({ where: { organizationId_idempotencyKey: { organizationId: ctx.organizationId, idempotencyKey: input.idempotencyKey } } })
   if (previous) {
@@ -187,6 +188,7 @@ export async function executeAnalysisImport(input: AnalysisImportRequest, ctx: {
     const ateliers = methode === 'EBIOS_RM' ? await writeAtelierContent(tx, input, { analyseId: analyse.id, riskRefs: input.risks.flatMap(risk => (risk.externalId ? [risk.externalId] : [])) }) : { counts: {}, warnings: hasAtelierContent(input) ? ['atelier_content_ignored_method'] : [] }
     await writeImportContent(tx, input, { analyseId: analyse.id, organizationId: ctx.organizationId, userId: ctx.userId })
     const data = { analyseId: analyse.id, nom: analyse.nom, created: summary.created, warnings: [...summary.warnings, ...ateliers.warnings], ...(Object.keys(ateliers.counts).length ? { ateliers: ateliers.counts } : {}) }
+    if (ctx.avantCommit) await ctx.avantCommit(tx, analyse.id)
     const receipt = await tx.analysisImport.create({ data: { organizationId: ctx.organizationId, idempotencyKey: input.idempotencyKey, source: ctx.source, payloadHash, analyseId: analyse.id, response: data }, select: { id: true } })
     return { ...data, importId: receipt.id }
     }, IMPORT_TX_OPTIONS)
@@ -203,10 +205,22 @@ export async function executeAnalysisImport(input: AnalysisImportRequest, ctx: {
   }
 }
 
-/** Applique uniquement le contenu d'un paquet sur une analyse existante (MCP validé). */
-export async function applyAnalysisImportContent(input: AnalysisImportRequest, ctx: { organizationId: string; userId: string; analyseId: string }) {
+/**
+ * Applique uniquement le contenu d'un paquet sur une analyse existante (MCP validé).
+ * `opts.avantEcriture` s'exécute en tête de la même transaction (décision de la proposition, gel relu sous verrou) : s'il
+ * lève, rien n'est écrit. `ctx.avantCommit` s'exécute après l'écriture, toujours dans la transaction (tampon MCP :
+ * marquage de la proposition ; une course l'annule entièrement).
+ */
+export async function applyAnalysisImportContent(
+  input: AnalysisImportRequest,
+  ctx: { organizationId: string; userId: string; analyseId: string; avantCommit?: (tx: Prisma.TransactionClient) => Promise<void> },
+  opts: { avantEcriture?: (tx: Prisma.TransactionClient) => Promise<void> } = {},
+) {
   return prisma.$transaction(async tx => {
+    await opts.avantEcriture?.(tx)
     await writeImportContent(tx, input, ctx)
+    // Tampon MCP : marquage de la proposition dans la même transaction (une course l'annule entièrement).
+    if (ctx.avantCommit) await ctx.avantCommit(tx)
     const summary = summarizeAnalysisImport(input, await getEffectiveScaleConfig(ctx.organizationId))
     return { analyseId: ctx.analyseId, created: summary.created, warnings: summary.warnings }
   }, IMPORT_TX_OPTIONS)

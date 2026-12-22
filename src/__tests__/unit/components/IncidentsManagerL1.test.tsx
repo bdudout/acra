@@ -60,7 +60,7 @@ describe('IncidentsManager — lot L1', () => {
     render(<IncidentsManager canQualify />)
     await screen.findByText('Rançongiciel sur le SI de paie')
     fireEvent.click(screen.getByRole('button', { name: '+ Déclarer un incident' }))
-    fireEvent.change(screen.getByPlaceholderText('Que s\'est-il passé ?'), { target: { value: 'Clé USB trouvée' } })
+    fireEvent.change(screen.getByLabelText('Que s\'est-il passé ?'), { target: { value: 'Clé USB trouvée' } })
     fireEvent.change(screen.getByLabelText('Type d’événement'), { target: { value: 'CYBER' } })
     fireEvent.click(screen.getByLabelText('Données personnelles concernées'))
     fireEvent.click(screen.getByLabelText('Quasi-incident (aucune perte réalisée)'))
@@ -72,8 +72,9 @@ describe('IncidentsManager — lot L1', () => {
   it('la qualification envoie les lignes de perte et de récupération', async () => {
     render(<IncidentsManager canQualify />)
     const ligne = (await screen.findByText('Rançongiciel sur le SI de paie')).closest('tr')!
-    fireEvent.click(within(ligne).getByRole('button', { name: 'Qualifier' }))
-    fireEvent.change(await screen.findByLabelText('Montant — perte 1'), { target: { value: '8000' } })
+    fireEvent.click(within(ligne).getByRole('button', { name: 'Actions' }))
+    fireEvent.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Qualifier' }))
+    fireEvent.change(await screen.findByLabelText('Montant — Pertes (composantes) 1'), { target: { value: '8000' } })
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
     await waitFor(() => expect(fetchMock.mock.calls.some(c => c[1]?.method === 'PATCH')).toBe(true))
     const body = JSON.parse(fetchMock.mock.calls.find(c => c[1]?.method === 'PATCH')![1].body)

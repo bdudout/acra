@@ -7,6 +7,7 @@ import { peutLireRapports } from '@/lib/rapport-acces'
 import Navbar from '@/components/Navbar'
 import RapportView from '@/components/RapportView'
 import { getOrgConfig } from '@/lib/org-config.server'
+import { accesModuleRapports } from '@/lib/rapport-model'
 import { superAdminSansOrganisation } from '@/lib/choisir-organisation'
 import ChoisirOrganisation from '@/components/ChoisirOrganisation'
 
@@ -21,7 +22,7 @@ export default async function RapportEditionPage({ params }: { params: Promise<{
   // Super-administrateur en vue « toutes les organisations » : page propre à une organisation → message d'information.
   if (superAdminSansOrganisation(((session.user as { role?: string }).role), scope.activeOrgId)) return <ChoisirOrganisation />
   if (!scope.activeOrgId || !peutLireRapports(scope.role as UserRole)) redirect('/dashboard')
-  if (!(await getOrgConfig(scope.activeOrgId)).rapportsGrcActive) redirect('/dashboard')
+  if (!accesModuleRapports(await getOrgConfig(scope.activeOrgId))) redirect('/dashboard')
   const { id } = await params
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">

@@ -11,6 +11,7 @@ import { patternsOf } from '@/lib/patterns-archi'
 import { cotations } from '@/lib/cotation-risque'
 import { refsRisquesCotes } from '@/lib/risque-refs'
 import { getEffectiveScaleConfig } from '@/lib/configuration-server'
+import { analysesVisibles } from './acteur.server'
 
 const METHODES = ['EBIOS_RM', 'ISO_27005', 'NIST_800_30', 'ISO_31000', 'PROJET_360'] as const
 const jour = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null)
@@ -37,6 +38,8 @@ export const readAnalysesTool: McpTool<McpContext> = {
     const rows = await prisma.analyse.findMany({
       where: {
         organizationId: ctx.organizationId, deletedAt: null,
+        // Même visibilité que les écrans pour le créateur de la clé (brouillons d'autrui exclus).
+        AND: [analysesVisibles(ctx)],
         ...(methode ? { methode: methode as never } : {}),
         ...(recherche ? { nom: { contains: recherche, mode: 'insensitive' as const } } : {}),
       },
@@ -69,7 +72,7 @@ export const readProjetTool: McpTool<McpContext> = {
   async handler(args, ctx): Promise<McpToolResult> {
     const analyseId = typeof args.analyseId === 'string' ? args.analyseId : ''
     const a = analyseId ? await prisma.analyse.findFirst({
-      where: { id: analyseId, organizationId: ctx.organizationId, deletedAt: null },
+      where: { id: analyseId, organizationId: ctx.organizationId, deletedAt: null, AND: [analysesVisibles(ctx)] },
       select: {
         id: true, nom: true, methode: true, statut: true, description: true, secteur: true, sousSecteur: true, sousSecteurs: true, patternsArchi: true,
         dateEcheance: true, meteoProjet: true,

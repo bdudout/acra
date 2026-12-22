@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { comparerParRisque, filtrerAnalyses, statutDepuisParam, trierAnalyses } from '@/lib/analyses-liste'
 import { ajusterCompteurs, compterParFiltre, filtrerRegistre, lireFiltreRegistre, trierRegistre, type RegistreRow } from '@/lib/derogations-registre'
 
-const an = (nom: string, o: { statut?: string; tags?: string[]; max?: number; risques?: number; maj?: string; organisation?: string | null } = {}) => ({
-  nom, organisation: o.organisation ?? null, statut: o.statut ?? 'EN_COURS', tags: o.tags ?? [], atelierCourant: 1,
+const an = (nom: string, o: { statut?: string; tags?: string[]; max?: number; risques?: number; maj?: string; organisation?: string | null; approuveLe?: string | null } = {}) => ({
+  nom, organisation: o.organisation ?? null, statut: o.statut ?? 'EN_COURS', tags: o.tags ?? [], atelierCourant: 1, approuveLe: o.approuveLe ?? null,
   updatedAt: o.maj ?? '2026-10-01', _count: { risques: o.risques ?? 0 }, riskSummary: { maxRisk: o.max ?? 0 },
 })
 
@@ -27,6 +27,12 @@ describe('analyses-liste', () => {
     expect(filtrerAnalyses(l, { statut: 'TERMINE' }).map(x => x.nom)).toEqual(['Écoles'])
     expect(filtrerAnalyses(l, { q: 'region' }).map(x => x.nom)).toEqual(['Portail'])
     expect(filtrerAnalyses(l, { q: 'ecol' }).map(x => x.nom)).toEqual(['Écoles'])
+  })
+  it('fusion visuelle : « Approuvées » = APPROUVE + TERMINE approuvée ; « termine » = TERMINE jamais approuvée', () => {
+    const l = [an('A', { statut: 'APPROUVE', approuveLe: '2026-12-01' }), an('B', { statut: 'TERMINE', approuveLe: '2026-12-02' }), an('C', { statut: 'TERMINE' }), an('D', { statut: 'SOUMIS' })]
+    expect(filtrerAnalyses(l, { statut: 'APPROUVE' }).map(x => x.nom)).toEqual(['A', 'B'])
+    expect(filtrerAnalyses(l, { statut: 'TERMINE' }).map(x => x.nom)).toEqual(['C'])
+    expect(statutDepuisParam('termine')).toBe('TERMINE')
   })
 })
 

@@ -2,18 +2,15 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getAnalyseScope, roleSurRessource } from '@/lib/org-context.server'
 import { getOrgConfig } from '@/lib/org-config.server'
-import { type UserRole } from '@/lib/permissions'
+import { peutMesurerKri } from '@/lib/permissions'
 import { withAccess } from '@/lib/with-access.server'
 import { validateMesureInput, cleanMesureInput } from '@/lib/kri'
 import { auditLog, getClientIp } from '@/lib/logger'
 
 export const dynamic = 'force-dynamic'
 
-// La SAISIE d'une mesure relève de la 1ʳᵉ ligne (le propriétaire relève la valeur).
-// Ouverte à tous sauf le LECTEUR (consultation seule).
-function peutMesurerKri(role: UserRole): boolean {
-  return role !== 'LECTEUR'
-}
+// La SAISIE d'une mesure relève de la 1ʳᵉ ligne (le propriétaire relève la valeur) : peutMesurerKri (ni LECTEUR,
+// ni AUDITEUR, ni DIRECTION_METIER — recette 2026-12-16 B-K5).
 
 // POST /api/kri/[id]/mesures — relever une valeur (1ʳᵉ ligne).
 // org: 'none' — le KRI est cherché dans tout le périmètre visible (pas d'organisation active exigée).
@@ -29,7 +26,7 @@ export const POST = withAccess({ org: 'none', rateLimit: { bucket: 'kri-mesures'
   if (!kri) return NextResponse.json({ error: 'Introuvable' }, { status: 404 })
   // Rôle EFFECTIF dans l'organisation DE LA RESSOURCE, jamais celui de l'org active (CWE-863).
   const userRole = await roleSurRessource(userId, user.role, kri.organizationId)
-  if (!peutMesurerKri(userRole)) return NextResponse.json({ error: 'Rôle non autorisé' }, { status: 403 })
+  if (!peutMesurerKri(userRole)) return NextResponse.json({ error: 'forbidden' }, { status: 403 })
   const cfg = await getOrgConfig(kri.organizationId)
   if (!cfg.kriActive) return NextResponse.json({ error: 'Module non activé' }, { status: 403 })
 

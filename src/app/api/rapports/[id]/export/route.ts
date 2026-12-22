@@ -6,7 +6,7 @@ import { prisma } from '@/lib/prisma'
 import { getAnalyseScope } from '@/lib/org-context.server'
 import type { UserRole } from '@/lib/permissions'
 import { peutLireRapports } from '@/lib/rapport-acces'
-import type { RapportContenu } from '@/lib/rapport-model'
+import { accesEditionRapport, accesModuleRapports, type RapportContenu } from '@/lib/rapport-model'
 import { contenuVersFeuilles, contenuVersDocument } from '@/lib/rapport-render'
 import { loadPdfRuntime } from '@/lib/pdf-runtime'
 import { getOrgConfig } from '@/lib/org-config.server'
@@ -26,14 +26,17 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!scope.activeOrgId) return NextResponse.json({ error: 'Aucune organisation active' }, { status: 400 })
   const role = scope.role as UserRole
   if (!peutLireRapports(role)) return NextResponse.json({ error: 'Rôle non autorisé' }, { status: 403 })
-  if (!(await getOrgConfig(scope.activeOrgId)).rapportsGrcActive) return NextResponse.json({ error: 'module_inactif' }, { status: 404 })
+  // D14d : sans le module Rapports GRC, seuls les arrêtés réglementaires de leur module s'exportent.
+  const cfgModules = await getOrgConfig(scope.activeOrgId)
+  if (!accesModuleRapports(cfgModules)) return NextResponse.json({ error: 'module_inactif' }, { status: 404 })
   const { id } = await params
   const edition = await prisma.rapportEdition.findFirst({ where: { id, organizationId: scope.activeOrgId } })
   if (!edition) return NextResponse.json({ error: 'Introuvable' }, { status: 404 })
+  if (!accesEditionRapport(cfgModules, edition.code)) return NextResponse.json({ error: 'module_inactif' }, { status: 404 })
 
   const langParam = new URL(req.url).searchParams.get('lang')
   const locale = ['fr', 'en', 'de', 'es', 'it'].includes(langParam ?? '') ? (langParam as string) : edition.langue
-  const orgCfg = await getOrgConfig(scope.activeOrgId)
+  const orgCfg = cfgModules
   const t = getTOrg(locale, orgCfg.vocabulaire)
   const tr = (key: string) => key.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown>)?.[k], t) as string | undefined
   // Gabarit de l'organisation (sections masquées) ; `masque=1` : pseudonymisation pour diffusion externe.

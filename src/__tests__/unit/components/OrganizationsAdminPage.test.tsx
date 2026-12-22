@@ -8,7 +8,7 @@ vi.mock('@/components/Navbar', () => ({ default: () => null }))
 vi.mock('@/components/AdminNav', () => ({ default: () => null }))
 vi.mock('@/components/OrgLogo', () => ({ default: () => null }))
 vi.mock('@/lib/i18n/context', () => ({
-  useTranslation: () => ({ t: { admin: { org: {
+  useTranslation: () => ({ t: { roles: { LECTEUR: 'Lecteur', ANALYSTE: 'Analyste Risque', RISK_MANAGER: 'Risk Manager', RSSI: 'RSSI', ADMIN: 'Administrateur', SUPER_ADMIN: 'Super-administrateur', DIRECTION_METIER: 'Direction métier', AUDITEUR: 'Auditeur', CONTROLEUR: 'Contrôleur', METIER: 'Métier', CONFORMITE: 'Conformité', DPO: 'DPO' }, admin: { org: {
     title: 'Organisations', subtitle: 'Sous-titre', create: 'Créer', name: 'Nom', parent: 'Parent', noParent: 'Racine', rootBadge: 'Racine',
     members: 'Membres', addMember: 'Ajouter', email: 'E-mail', role: 'Rôle', scope: 'Portée', scopeNode: 'Nœud', scopeSubtree: 'Sous-arbre',
     remove: 'Retirer', analyses: 'analyses', empty: 'Vide', selectHint: 'Sélectionnez', removeConfirm: 'Confirmer',

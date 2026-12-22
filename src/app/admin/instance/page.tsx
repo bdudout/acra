@@ -47,6 +47,13 @@ export default function AdminInstancePage() {
     if (status === 'authenticated' && !isAdmin) router.replace('/dashboard')
   }, [status, isAdmin, router])
 
+  // Site de démonstration : clés d'API et webhooks fermés (aucune sortie réelle), cf. lib/demo-garde-fous.
+  const [demo, setDemo] = useState(false)
+  useEffect(() => {
+    if (!isAdmin) return
+    fetch('/api/demo/status').then(r => r.ok ? r.json() : null).then(s => setDemo(s?.demo === true)).catch(() => {})
+  }, [isAdmin])
+
   useEffect(() => {
     if (!isSuperAdmin) return
     fetch('/api/admin/branding').then(r => r.ok ? r.json() : null)
@@ -137,6 +144,12 @@ export default function AdminInstancePage() {
     { key: 'appetence', label: t.features.appetenceTitle },
     { key: 'rapportsGrc', label: t.features.rapportsGrcTitle },
     { key: 'ropaSousTraitant', label: t.features.ropaSousTraitantTitle },
+    { key: 'strategie', label: t.features.strategieTitle },
+    { key: 'quatreYeux', label: t.features.quatreYeuxTitle },
+    { key: 'adminValideurRisques', label: t.features.adminValideurRisquesTitle },
+    { key: 'soaLectureSeule', label: t.features.soaLectureSeuleTitle },
+    { key: 'plansPrivesSecondeLigne', label: t.features.plansPrivesSecondeLigneTitle },
+    { key: 'memeValideurDeuxNiveaux', label: t.features.memeValideurDeuxNiveauxTitle },
   ]
 
   if (status === 'loading' || !isAdmin) {
@@ -146,7 +159,7 @@ export default function AdminInstancePage() {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       <Navbar />
-      <div className="max-w-4xl mx-auto px-4 py-8 space-y-6">
+      <main id="main-content" tabIndex={-1} className="max-w-4xl mx-auto px-4 py-8 space-y-6">
         <AdminNav active="instance" />
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mt-2"><Server size={22} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {t.instanceAdmin.title}</h1>
@@ -170,7 +183,7 @@ export default function AdminInstancePage() {
               </label>
               <button onClick={saveBranding} className="btn-primary text-sm">{brandSaved ? t.config.savedLabel : t.config.saveShort}</button>
             </div>
-            <p className="text-xs text-gray-400 mt-2">{t.branding.hint}</p>
+            <p className="text-xs text-gray-600 dark:text-gray-300 mt-2">{t.branding.hint}</p>
           </section>
         )}
 
@@ -186,7 +199,7 @@ export default function AdminInstancePage() {
               {g.items.map(m => (
                 <div key={m.key} className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800">
                   <span className="text-sm font-medium text-gray-800 dark:text-gray-100">{m.label}</span>
-                  <select value={modulesPolicy[m.key] ?? 'PER_ORG'} onChange={e => saveModulesPolicy(m.key, e.target.value)}
+                  <select value={modulesPolicy[m.key] ?? 'PER_ORG'} aria-label={t.a11y.policyFor.replace('{module}', m.label)} onChange={e => saveModulesPolicy(m.key, e.target.value)}
                     className="px-2 py-1.5 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm">
                     <option value="PER_ORG">{t.modulesPolicy.perOrg}</option>
                     <option value="FORCE_ON">{t.modulesPolicy.forceOn}</option>
@@ -198,7 +211,7 @@ export default function AdminInstancePage() {
                 </div>
               ))}
             </div>
-            <p className="text-xs text-gray-400 mt-2">{t.modulesPolicy.hint}</p>
+            <p className="text-xs text-gray-600 dark:text-gray-300 mt-2">{t.modulesPolicy.hint}</p>
           </section>
         )}
 
@@ -217,14 +230,14 @@ export default function AdminInstancePage() {
                     <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{row.desc}</div>
                   </div>
                   <label className="inline-flex items-center gap-2 shrink-0 cursor-pointer">
-                    <input type="checkbox" checked={row.value} onChange={e => saveInterfaceToggle(row.key, e.target.checked)}
+                    <input type="checkbox" checked={row.value} aria-label={row.title} onChange={e => saveInterfaceToggle(row.key, e.target.checked)}
                       className="h-4 w-4 rounded-sm border-gray-300 dark:border-gray-600" />
                     <span className="text-sm text-gray-700 dark:text-gray-300">{row.value ? t.interfacesConfig.enabled : t.interfacesConfig.disabled}</span>
                   </label>
                 </div>
               ))}
             </div>
-            <p className="text-xs text-gray-400 mt-2">{t.interfacesConfig.hint}</p>
+            <p className="text-xs text-gray-600 dark:text-gray-300 mt-2">{t.interfacesConfig.hint}</p>
           </section>
         )}
 
@@ -245,7 +258,7 @@ export default function AdminInstancePage() {
                         {rank === 0 && <span className="rounded-full bg-ebios-100 px-2 py-0.5 text-xs font-semibold text-ebios-800 dark:bg-ebios-900/40 dark:text-ebios-200">{t.methodesConfig.defaultBadge}</span>}
                         {rank >= 0 && <span className="text-xs font-normal text-gray-500">{t.methodesConfig.rank.replace('{n}', String(rank + 1))}</span>}
                       </div>
-                      {locked && <div className="text-xs text-gray-400 mt-0.5">{t.methodesConfig.ebiosLocked}</div>}
+                      {locked && <div className="text-xs text-gray-600 dark:text-gray-300 mt-0.5">{t.methodesConfig.ebiosLocked}</div>}
                     </div>
                     {rank >= 0 && (
                       <div className="flex shrink-0 gap-1">
@@ -254,7 +267,7 @@ export default function AdminInstancePage() {
                       </div>
                     )}
                     <label className={`inline-flex items-center gap-2 shrink-0 ${locked ? 'opacity-60' : 'cursor-pointer'}`}>
-                      <input type="checkbox" checked={on} disabled={locked} onChange={e => toggleMethode(mk, e.target.checked)}
+                      <input type="checkbox" checked={on} aria-label={name} disabled={locked} onChange={e => toggleMethode(mk, e.target.checked)}
                         className="h-4 w-4 rounded-sm border-gray-300 dark:border-gray-600" />
                       <span className="text-sm text-gray-700 dark:text-gray-300">{on ? t.interfacesConfig.enabled : t.interfacesConfig.disabled}</span>
                     </label>
@@ -262,7 +275,7 @@ export default function AdminInstancePage() {
                 )
               })}
             </div>
-            <p className="text-xs text-gray-400 mt-2">{t.methodesConfig.hint}</p>
+            <p className="text-xs text-gray-600 dark:text-gray-300 mt-2">{t.methodesConfig.hint}</p>
           </section>
         )}
 
@@ -299,13 +312,13 @@ export default function AdminInstancePage() {
                 className="h-4 w-4 rounded-sm border-gray-300 dark:border-gray-600" />
               <span className="text-sm text-gray-700 dark:text-gray-300">{t.membershipConfig.notify}</span>
             </label>
-            <p className="text-xs text-gray-400 mt-2">{t.membershipConfig.hint}</p>
+            <p className="text-xs text-gray-600 dark:text-gray-300 mt-2">{t.membershipConfig.hint}</p>
           </section>
         )}
 
-        {isAdmin && <ApiKeysManager />}
-        {isAdmin && <WebhooksManager />}
-      </div>
+        {isAdmin && <ApiKeysManager demo={demo} />}
+        {isAdmin && <WebhooksManager demo={demo} />}
+      </main>
     </div>
   )
 }

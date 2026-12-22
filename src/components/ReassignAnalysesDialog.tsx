@@ -1,7 +1,8 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { UserCog } from 'lucide-react'
+import { useModalA11y } from '@/lib/use-modal-a11y'
 
 export interface ReassignLabels {
   title: string
@@ -24,22 +25,18 @@ interface Props {
 /**
  * Choix du successeur avant suppression d'un compte propriétaire d'analyses
  * (audit 2026-10-01, T2 : une analyse ne disparaît plus avec son auteur).
- * Dialog accessible : role="dialog", aria-modal, fermeture par Échap, focus initial sur la liste.
+ * Dialog accessible (hook partagé useModalA11y) : role="dialog", aria-modal, focus piégé, fermeture par Échap,
+ * focus initial sur la liste, focus rendu au déclencheur.
  */
 export default function ReassignAnalysesDialog({ candidates, labels, busy, onConfirm, onCancel }: Props) {
   const [to, setTo] = useState('')
   const selectRef = useRef<HTMLSelectElement>(null)
 
-  useEffect(() => { selectRef.current?.focus() }, [])
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onCancel() }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [onCancel])
+  const { dialogProps } = useModalA11y({ onClose: onCancel, initialFocus: selectRef })
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div role="dialog" aria-modal="true" aria-labelledby="reassign-dialog-title" className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
+      <div {...dialogProps} aria-labelledby="reassign-dialog-title" className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
         <h2 id="reassign-dialog-title" className="flex items-center gap-2 text-lg font-semibold text-gray-900">
           <UserCog size={20} aria-hidden="true" /> {labels.title}
         </h2>

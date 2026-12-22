@@ -1,4 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { useState } from 'react'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import DeclarationModal, { type DeclarationIncidentView } from '@/components/DeclarationModal'
 
@@ -157,5 +159,41 @@ describe('DeclarationModal — lien vers l’évaluation DORA (n° 46)', () => {
   it('module réglementaire inactif (pas de lien fourni) : texte seul', () => {
     render(<DeclarationModal {...props({ incident: nonMajeur })} />)
     expect(screen.queryByRole('link', { name: 'Évaluer la classification DORA' })).toBeNull()
+  })
+})
+
+describe('DeclarationModal — accessibilité clavier (audit UX 2026-12-15, B2)', () => {
+  function Banc({ onClose = vi.fn() }: { onClose?: () => void }) {
+    const [open, setOpen] = useState(false)
+    return <>
+      <button type="button" onClick={() => setOpen(true)}>Déclaration</button>
+      <button type="button">Suppr.</button>
+      {open && <DeclarationModal {...props({ onClose: () => { onClose(); setOpen(false) } })} />}
+    </>
+  }
+  it('boîte modale nommée, focus initial dans la boîte, Tab ne sort jamais vers la page', async () => {
+    const user = userEvent.setup()
+    render(<Banc />)
+    await user.click(screen.getByRole('button', { name: 'Déclaration' }))
+    const dlg = screen.getByRole('dialog', { name: 'Déclaration réglementaire' })
+    expect(dlg).toHaveAttribute('aria-modal', 'true')
+    expect(dlg).toContainElement(document.activeElement as HTMLElement)
+    for (let k = 0; k < 60; k++) {
+      await user.tab()
+      expect(dlg).toContainElement(document.activeElement as HTMLElement)
+    }
+    await user.tab({ shift: true })
+    expect(dlg).toContainElement(document.activeElement as HTMLElement)
+    expect(screen.getByRole('button', { name: 'Suppr.' })).not.toHaveFocus()
+  })
+  it('Échap ferme la boîte et le focus revient sur « Déclaration »', async () => {
+    const user = userEvent.setup()
+    const onClose = vi.fn()
+    render(<Banc onClose={onClose} />)
+    await user.click(screen.getByRole('button', { name: 'Déclaration' }))
+    await user.keyboard('{Escape}')
+    expect(onClose).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Déclaration' })).toHaveFocus()
   })
 })

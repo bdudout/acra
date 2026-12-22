@@ -5,8 +5,8 @@
 //        transaction, idempotent par règle (contrainte unique analyse × règle).
 // EBIOS RM : les risques naissent en atelier 5 (état local de l'atelier, persisté
 // par son auto-save) → POST refusé ici pour ne pas être écrasé par cet auto-save.
-// Gardes : accès (404 sans divulgation), édition (403), gel après acceptation (403) —
-// `withAccess` (mode analyse ; `write` pour le POST : rôle EFFECTIF de l'org de l'analyse).
+// Gardes : accès (404 sans divulgation), édition (403), gel après acceptation (403), statut figé (SOUMIS,
+// approuvée : 403, KO-R1) — `withAccess` (mode analyse ; `write` + `contenu` pour le POST : rôle EFFECTIF de l'org).
 
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
@@ -68,8 +68,9 @@ export const GET = withAccess({ org: { analyse: 'id' } }, async (_req, { analyse
 })
 
 // POST /api/analyses/:id/qualification-risks — { ruleIds: string[] }
-// Édition (403) et gel après acceptation (403 ANALYSE_GELEE) : withAccess (`write`).
-export const POST = withAccess({ org: { analyse: 'id', write: true }, rateLimit: { bucket: 'qualification-risks' } }, async (req, { user, analyse: acces }) => {
+// Édition (403), gel après acceptation (403 ANALYSE_GELEE) et statut figé (403 ANALYSE_SOUMISE / ANALYSE_APPROUVEE,
+// KO-R1) : withAccess (`write`, `contenu`).
+export const POST = withAccess({ org: { analyse: 'id', write: true, contenu: true }, rateLimit: { bucket: 'qualification-risks' } }, async (req, { user, analyse: acces }) => {
   const ctx = await load(acces.id)
   if (!ctx.ok) return ctx.res
   const { analyse } = ctx

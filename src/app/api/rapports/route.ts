@@ -4,8 +4,12 @@ import { prisma } from '@/lib/prisma'
 import { getOrgConfig } from '@/lib/org-config.server'
 import { withAccess } from '@/lib/with-access.server'
 import { peutLireRapports, peutEcrireRapports } from '@/lib/rapport-acces'
-import { rapportsDisponibles, validerPeriode, RAPPORT_CODES, type RapportCode } from '@/lib/rapport-model'
+import { accesModuleRapports, rapportsDisponibles, validerPeriode, RAPPORT_CODES, type RapportCode } from '@/lib/rapport-model'
 import { genererContenuRapport } from '@/lib/rapports.server'
+import { EditionBloqueeQualite } from '@/lib/rapport-arretes'
+import { lignesCatalogue } from '@/lib/rapport-catalogue'
+import { sanitizeRapportsConfig } from '@/lib/rapport-masquage'
+import { isAdminRole } from '@/lib/permissions'
 import { auditLog, getClientIp } from '@/lib/logger'
 
 export const dynamic = 'force-dynamic'
@@ -14,12 +18,16 @@ export const dynamic = 'force-dynamic'
 export const GET = withAccess({ org: 'active', allow: peutLireRapports }, async (_req, { role, orgId }) => {
   const c = { role, orgId }
   const cfg = await getOrgConfig(c.orgId)
-  if (!cfg.rapportsGrcActive) return NextResponse.json({ error: 'module_inactif' }, { status: 404 })
+  // D14d : sans le module Rapports GRC, l'écran reste ouvert aux arrêtés réglementaires de leur module (R-TIC : DORA).
+  if (!accesModuleRapports(cfg)) return NextResponse.json({ error: 'module_inactif' }, { status: 404 })
+  // Sans le module Rapports GRC : seules les éditions des rapports encore disponibles (arrêtés réglementaires, D14d).
+  const codes = cfg.rapportsGrcActive ? null : rapportsDisponibles(cfg).map(r => r.code)
   const editions = await prisma.rapportEdition.findMany({
-    where: { organizationId: c.orgId }, orderBy: { createdAt: 'desc' }, take: 200,
+    where: { organizationId: c.orgId, ...(codes ? { code: { in: codes } } : {}) }, orderBy: { createdAt: 'desc' }, take: 200,
     select: { id: true, code: true, statut: true, periodeDebut: true, periodeFin: true, langue: true, createdAt: true, createdById: true, valideLe: true, diffuseLe: true },
   })
-  return NextResponse.json({ editions, disponibles: rapportsDisponibles(cfg), canWrite: peutEcrireRapports(c.role), livrableDora: !!cfg.reglementaireActive })
+  const catalogue = lignesCatalogue(cfg, sanitizeRapportsConfig(cfg.rapportsConfig).frequences, editions, new Date())
+  return NextResponse.json({ editions, disponibles: rapportsDisponibles(cfg), canWrite: peutEcrireRapports(c.role), isAdmin: isAdminRole(c.role), catalogue, livrableDora: !!cfg.reglementaireActive })
 })
 
 // POST /api/rapports — génère une édition (BROUILLON) : contenu calculé et figé pour la période.
@@ -36,7 +44,14 @@ export const POST = withAccess({ org: 'active', allow: peutEcrireRapports, rateL
   const periode = { debut: body.periode.debut as string, fin: body.periode.fin as string }
 
   const now = new Date()
-  const contenu = await genererContenuRapport(code, c.orgId, cfg, periode, langue, now)
+  let contenu
+  try {
+    contenu = await genererContenuRapport(code, c.orgId, cfg, periode, langue, now)
+  } catch (e) {
+    // Édition réglementaire (G3b) : données du périmètre non validées ou contestées → liste + lien vers chaque fiche.
+    if (e instanceof EditionBloqueeQualite) return NextResponse.json({ error: e.code, bloquants: e.bloquants }, { status: 409 })
+    throw e
+  }
   const edition = await prisma.rapportEdition.create({
     data: {
       organizationId: c.orgId, code, langue, statut: 'BROUILLON', createdById: c.userId,

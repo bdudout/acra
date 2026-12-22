@@ -2,6 +2,7 @@
 // GET : réglage, mode effectif et ouverture de l'instance. PUT { mode?, notify? }.
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { updateGlobalConfiguration } from '@/lib/configuration-server'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { requireInstanceAdmin } from '@/lib/route-guard.server'
 import { isSignupOpen } from '@/lib/demo-server'
@@ -38,7 +39,7 @@ export async function PUT(req: NextRequest) {
     data.membershipNotify = body.notify
   }
   if (Object.keys(data).length === 0) return NextResponse.json({ error: 'Aucun réglage fourni' }, { status: 400 })
-  await prisma.configuration.update({ where: { id: 'global' }, data })
+  await updateGlobalConfiguration(data)
   await auditLog('ORGANIZATION_CONFIG_UPDATED', {
     userId: user.id, ip: getClientIp(req), targetType: 'configuration', details: { scope: 'membership-config', ...data },
   })

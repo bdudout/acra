@@ -3,13 +3,16 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { getAnalyseScope } from '@/lib/org-context.server'
+import { getAnalyseScope, getEffectiveRoleForOrg } from '@/lib/org-context.server'
+import { getOrgConfig } from '@/lib/org-config.server'
+import { motifRefusSoa } from '@/lib/soa-acces'
 import { type UserRole } from '@/lib/permissions'
 import { sanitizeConformite, conformiteStats } from '@/lib/conformite'
 import { getExigencesFor, listReferentiels } from '@/lib/referentiel.server'
 import { getServerT, getServerLocale } from '@/lib/i18n'
 import { toCsvCell } from '@/lib/spreadsheet-safe'
-import { buildSoaExport, type SoaControleLite } from '@/lib/soa-export'
+import { buildSoaExport, libellerCategoriesSoa, type SoaControleLite } from '@/lib/soa-export'
+import { getFrameworkCategories } from '@/lib/frameworks-data'
 import { renderSoaPptx } from '@/lib/soa-pptx'
 import { loadPdfRuntime } from '@/lib/pdf-runtime'
 
@@ -17,7 +20,8 @@ import { loadPdfRuntime } from '@/lib/pdf-runtime'
  * GET /api/organizations/[orgId]/conformite/soa?referentiel=ISO27001
  * Exporte la déclaration d'applicabilité (SoA) : TOUS les contrôles du référentiel
  * avec leur statut de conformité et commentaire. CSV durci (anti-injection).
- * Lecture : utilisateur authentifié dont le périmètre couvre l'organisation.
+ * Lecture : utilisateur authentifié dont le périmètre couvre l'organisation ; rôles en lecture seule (Lecteur,
+ * Métier) seulement si l'ADMIN de l'organisation l'autorise (lib/soa-acces, arbitrage 1.0.6).
  */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ orgId: string }> }) {
   const { orgId } = await params
@@ -30,6 +34,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ orgI
   if (!canReadOrgResource(orgId, scope.scope)) {
     return NextResponse.json({ error: 'Organisation hors périmètre' }, { status: 403 })
   }
+  // Arbitrage 1.0.6 : rôles en lecture seule (Lecteur, Métier) seulement si l'organisation l'autorise
+  // (`soaLectureSeuleActive`) ; règle unique `motifRefusSoa`, sur le rôle EFFECTIF dans l'organisation de la SoA.
+  const roleEffectif = (await getEffectiveRoleForOrg(userId, userRole, orgId)) ?? scope.role
+  const refusSoa = motifRefusSoa(roleEffectif, await getOrgConfig(orgId))
+  if (refusSoa) return NextResponse.json({ error: refusSoa }, { status: 403 })
 
   const referentiel = new URL(req.url).searchParams.get('referentiel') ?? ''
   // Suivi ciblé : "" (socle org-wide, défaut) ou un libellé d'entité/socle.
@@ -56,6 +65,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ orgI
   // Contrôles résolus par le résolveur unifié (cyber livré + GRC + custom).
   const controles = await getExigencesFor(referentiel, orgId, locale)
   const stats = conformiteStats(entries, controles.length)
+  // Catégorie affichée = libellé localisé (ex. DORA : intitulé officiel du chapitre), pas le code (« ICT »).
+  const categories = getFrameworkCategories(referentiel, locale)
+  const libelleCategorie = (code: string | null | undefined) => (code ? categories[code]?.label ?? code : null)
 
   const orgNom = conf?.organization?.nom ?? orgId
   // Nom versionné (ex. « ISO/IEC 27001 (2022) », « PCI-DSS (v4.0.1) ») pour un
@@ -71,7 +83,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ orgI
       const soaControles: SoaControleLite[] = controles.map(c => ({
         ref: c.ref, nom: c.nom, categorie: (c as { categorie?: string | null }).categorie ?? null,
       }))
-      const soaData = buildSoaExport(soaControles, entries)
+      const soaData = buildSoaExport(libellerCategoriesSoa(soaControles, categories), entries)
       const buffer = await renderSoaPptx(
         soaData,
         { tauxConformite: stats.tauxConformite, evalues: stats.evalues, total: stats.total },
@@ -102,7 +114,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ orgI
       const soaControles: SoaControleLite[] = controles.map(c => ({
         ref: c.ref, nom: c.nom, categorie: (c as { categorie?: string | null }).categorie ?? null,
       }))
-      const soaData = buildSoaExport(soaControles, entries)
+      const soaData = buildSoaExport(libellerCategoriesSoa(soaControles, categories), entries)
 
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const { renderSoaPDF } = loadPdfRuntime('soa-pdf-template')
@@ -138,7 +150,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ orgI
     lines.push([
       toCsvCell(c.ref),
       toCsvCell(c.nom),
-      toCsvCell((c as any).categorie ?? ''),
+      toCsvCell(libelleCategorie((c as { categorie?: string | null }).categorie) ?? ''),
       toCsvCell((c as any).type ?? ''),
       toCsvCell(e ? (statutLabels[e.statut] ?? e.statut) : soa.notEvaluated),
       toCsvCell(e?.commentaire ?? ''),

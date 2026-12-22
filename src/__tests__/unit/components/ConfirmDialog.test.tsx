@@ -64,3 +64,29 @@ describe('ConfirmDialog — confirmation par saisie (requireText)', () => {
     expect(onConfirm).not.toHaveBeenCalled()
   })
 })
+
+// Recette v2-rejeu-4 K3 : « Suspendre » (warning) 2,13:1 et « Marquer comme terminée » (success) 3,21:1.
+// Le bouton garde text-white dans les deux thèmes (fond coloré non remappé) : chaque fond, au repos
+// et au survol, doit offrir ≥ 4,5:1 avec le blanc.
+describe('ConfirmDialog — contraste WCAG AA de toutes les variantes', () => {
+  const HEX: Record<string, string> = {
+    'red-600': '#e7000b', 'red-700': '#c10007', 'red-800': '#9f0712',
+    'amber-700': '#bb4d00', 'amber-800': '#973c00',
+    'green-700': '#008236', 'green-800': '#016630',
+    'ebios-600': '#4f46e5', 'ebios-700': '#4338ca',
+  }
+  for (const variant of ['danger', 'warning', 'primary', 'success'] as const) {
+    it(`variante ${variant} : texte blanc ≥ 4,5:1 au repos et au survol`, async () => {
+      const { contrastRatio } = await import('@/lib/contrast-color')
+      render(<ConfirmDialog message="?" confirmLabel="OK" variant={variant} onConfirm={vi.fn()} onCancel={vi.fn()} />)
+      const cls = screen.getByRole('button', { name: 'OK' }).className.split(/\s+/)
+      expect(cls).toContain('text-white')
+      const fonds = cls.filter(c => /^(hover:)?bg-[a-z]+-\d{3}$/.test(c)).map(c => c.replace(/^hover:bg-|^bg-/, ''))
+      expect(fonds.length, cls.join(' ')).toBe(2)
+      for (const f of fonds) {
+        expect(HEX[f], `couleur ${f} non répertoriée ou non conforme`).toBeDefined()
+        expect(contrastRatio('#ffffff', HEX[f]), f).toBeGreaterThanOrEqual(4.5)
+      }
+    })
+  }
+})

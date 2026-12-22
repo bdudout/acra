@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import DerogationsRegistre, { type RegistreRow } from '@/components/DerogationsRegistre'
 
@@ -57,5 +58,22 @@ describe('DerogationsRegistre — actions en place', () => {
     const zones = screen.getAllByRole('textbox') as HTMLTextAreaElement[]
     expect(zones.some(z => z.value.length > 20)).toBe(true)
     expect(zones.filter(z => z.value.length > 20).length).toBe(2)
+  })
+})
+
+describe('DerogationsRegistre — boîte de création au clavier (audit UX B2)', () => {
+  it('boîte modale nommée : focus dedans, Tab y reste, Échap = fermer, focus rendu au bouton', async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal('fetch', vi.fn(async (u: string) => ({ ok: true, json: async () => (u.startsWith('/api/derogations?') ? page([]) : { referentiels: [] }) })))
+    render(<DerogationsRegistre locale="fr" canCreate userId="dem" userRole="ANALYSTE" secondeLigneActive />)
+    const bouton = screen.getByRole('button', { name: /Demander une dérogation/ })
+    await user.click(bouton)
+    const dialogue = screen.getByRole('dialog', { name: /Demander une dérogation/ })
+    expect(dialogue).toHaveAttribute('aria-modal', 'true')
+    expect(dialogue).toContainElement(document.activeElement as HTMLElement)
+    for (let k = 0; k < 25; k++) { await user.tab(); expect(dialogue).toContainElement(document.activeElement as HTMLElement) }
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(bouton).toHaveFocus()
   })
 })

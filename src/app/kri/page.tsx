@@ -2,7 +2,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 import Navbar from '@/components/Navbar'
-import { peutDefinir2eLigne, type UserRole, optionsDefinition } from '@/lib/permissions'
+import { peutDefinir2eLigne, peutMesurerKri, type UserRole, optionsDefinition } from '@/lib/permissions'
 import { getAnalyseScope } from '@/lib/org-context.server'
 import { getOrgConfig } from '@/lib/org-config.server'
 import KriManager from '@/components/KriManager'
@@ -20,10 +20,10 @@ export default async function KriPage() {
   const orgConfig = await getOrgConfig(scope.activeOrgId)
   if (!orgConfig.kriActive) redirect('/dashboard')
 
-  // Définition = 2ᵉ ligne (gouvernance) ; saisie de mesure = 1ʳᵉ ligne (tout sauf lecteur).
+  // Définition = 2ᵉ ligne (gouvernance) ; saisie de mesure = 1ʳᵉ ligne (peutMesurerKri, rôle effectif dans l'org active).
   // Aligné sur le garde de l'API POST /api/kri (peutDefinir2eLigne).
   const canDefine = peutDefinir2eLigne(userRole, optionsDefinition(orgConfig))
-  const canMeasure = userRole !== 'LECTEUR'
+  const canMeasure = peutMesurerKri((scope.role ?? userRole) as UserRole)
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">

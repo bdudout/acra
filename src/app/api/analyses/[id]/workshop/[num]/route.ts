@@ -11,11 +11,16 @@ import {
   cleanPartiePrenante,
   cleanScenarioStrategique,
   cleanScenarioOperationnel,
+  cleanCadrage,
+  normaliserTypeMesure,
+  normaliserStatutMesure,
 } from '@/lib/workshop-sanitize'
+import { verrouStatut } from '@/lib/analyse-statut-transition'
 import { normalizeCategorieMesure } from '@/lib/mesure-categorie'
 import { touchOrgActivity } from '@/lib/demo-server'
 import { atelierApresAvancement } from '@/lib/analyse-avancement'
 import { sanitizeTierLinks } from '@/lib/tier-registry.server'
+import { patchQualiteSurEdition } from '@/lib/double-validation'
 
 /**
  * PUT /api/analyses/[id]/workshop/[num]
@@ -43,7 +48,8 @@ import { sanitizeTierLinks } from '@/lib/tier-registry.server'
  * Requires:
  *  - Valid session (401 otherwise)
  *  - EDITION or APPROBATION permission on the analyse (403 otherwise)
- *  - Analyse must not be in APPROUVE status unless caller is ADMIN (403)
+ *  - Analyse must not be SOUMIS (403 ANALYSE_SOUMISE) nor approved — APPROUVE, or TERMINE / ARCHIVE after approval (KO-A) —
+ *    unless caller is ADMIN (403 ANALYSE_APPROUVEE)
  */
 /**
  * Contrôles communs à la sauvegarde et à l'avancement. withAccess (write) : session (401), analyse dans le
@@ -52,12 +58,14 @@ import { sanitizeTierLinks } from '@/lib/tier-registry.server'
  */
 const access = { org: { analyse: 'id', write: true }, rateLimit: { bucket: 'analyse-workshop' } } as const
 
-/** Contrôle complémentaire : analyse approuvée non modifiable, sauf ADMIN (rôle d'INSTANCE, inchangé). */
+/**
+ * Contrôle complémentaire (lib/analyse-statut-transition, recette 2026-12-16 KO-3/KO-8) : analyse SOUMISE non modifiable
+ * (le contenu approuvé est celui qui a été soumis ; le retrait de la soumission la rouvre) ; approuvée non modifiable,
+ * sauf ADMIN (rôle d'INSTANCE, inchangé). Codes traduits côté interface (`t.apiErrors`).
+ */
 function controleStatut({ user, analyse, params }: AccessContext<typeof access.org, undefined>) {
-  // Bloquer les modifications si l'analyse est approuvée
-  if (analyse.statut === 'APPROUVE' && user.role !== 'ADMIN') {
-    return { ok: false as const, error: NextResponse.json({ error: 'L\'analyse est approuvée et ne peut plus être modifiée' }, { status: 403 }) }
-  }
+  const motif = verrouStatut(analyse.statut, user.role, { approuvee: !!analyse.approuveLe })
+  if (motif) return { ok: false as const, error: NextResponse.json({ error: motif }, { status: 403 }) }
   return { ok: true as const, analyseId: analyse.id, atelierNum: parseInt(params.num), analyse }
 }
 
@@ -66,7 +74,9 @@ export const PUT = withAccess(access, async (req, ctx) => {
   if (!c.ok) return c.error
   const { analyseId, atelierNum, analyse } = c
 
-  const body = await req.json()
+  // KO-9 : corps illisible → 400 (et non 500).
+  const body = await req.json().catch(() => null)
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return NextResponse.json({ error: 'invalid_body' }, { status: 400 })
 
   // Borne la cardinalité des tableaux persistés en masse (audit R03 / CWE-400) :
   // un createMany sur un tableau non borné = DoS mémoire/CPU. 2000 items/atelier
@@ -74,15 +84,6 @@ export const PUT = withAccess(access, async (req, ctx) => {
   const MAX_ENTITIES = 2000
   for (const k of ['sourcesRisque', 'partiesPrenantes', 'scenariosStrategiques', 'scenariosOperationnels', 'risques', 'mesures'] as const) {
     if (Array.isArray(body[k]) && body[k].length > MAX_ENTITIES) body[k] = body[k].slice(0, MAX_ENTITIES)
-  }
-
-  // Normalise les types de mesures provenant des référentiels (ControlType → TypeMesure).
-  // HUMAINE et PHYSIQUE → ORGANISATIONNELLE, TECHNOLOGIQUE → TECHNIQUE.
-  // Defense-in-depth : le frontend fait déjà ce mapping, mais on l'assure côté serveur.
-  function normalizeMesureType(type: string): string {
-    if (type === 'HUMAINE' || type === 'PHYSIQUE') return 'ORGANISATIONNELLE'
-    if (type === 'TECHNOLOGIQUE') return 'TECHNIQUE'
-    return type
   }
 
   // Verrou optimiste (T9) : la révision attendue (`If-Match`) est comparée et incrémentée atomiquement ;
@@ -107,7 +108,9 @@ export const PUT = withAccess(access, async (req, ctx) => {
     switch (atelierNum) {
       case 1: {
         // A1 : upsert simple — pas de delete, pas besoin de transaction
-        const { referentielMesures, ...cadrageData } = body
+        // Allowlist (CWE-915) : une saisie peut venir d'un fichier réimporté (#298) — jamais id / analyseId.
+        const { referentielMesures } = body
+        const cadrageData = cleanCadrage(body) as Record<string, any>
         if (missingExclusionJustifications(cadrageData.socleSecurite).length) {
           return NextResponse.json({ error: 'NA_JUSTIFICATION_REQUIRED' }, { status: 400 })
         }
@@ -203,9 +206,18 @@ export const PUT = withAccess(access, async (req, ctx) => {
           owned:   new Set(connusRows.filter(r => r.analyseId === analyseId).map(r => r.id)),
           foreign: new Set(connusRows.filter(r => r.analyseId !== analyseId).map(r => r.id)),
         }, randomUUID)
+        // Donnée golden (G2d) : un risque validé dont un champ non neutre change réellement redescend en BROUILLON.
+        const avantA5 = plan.toUpdate.length
+          ? new Map((await prisma.risque.findMany({ where: { analyseId, id: { in: plan.toUpdate.map(u => u.id) } } })).map(r => [r.id, r]))
+          : new Map<string, never>()
+        const qualiteA5 = (u: { id: string; data: Record<string, unknown> }) => {
+          const a = avantA5.get(u.id)
+          return a ? patchQualiteSurEdition(a.statutQualite, a, u.data) : {}
+        }
         await prisma.$transaction([
           prisma.risque.deleteMany({ where: { analyseId, id: { notIn: plan.keptIds } } }),
-          ...plan.toUpdate.map(u => prisma.risque.update({ where: { id: u.id, analyseId }, data: u.data as any })),
+          // Mise à jour conditionnée au statut qualité lu : changé entre-temps → P2025, transaction annulée (→ 409).
+          ...plan.toUpdate.map(u => prisma.risque.update({ where: { id: u.id, analyseId, ...(avantA5.has(u.id) ? { statutQualite: avantA5.get(u.id)!.statutQualite } : {}) }, data: { ...u.data, ...qualiteA5(u) } as any })),
           ...(plan.toCreate.length
             ? [prisma.risque.createMany({ data: plan.toCreate.map(r => ({ ...r, analyseId }) as any) })]
             : []),
@@ -218,9 +230,10 @@ export const PUT = withAccess(access, async (req, ctx) => {
                     analyseId,
                     nom:         String(m.nom        ?? '').slice(0, 255),
                     description: m.description != null ? String(m.description).slice(0, 2000) : undefined,
-                    type:        normalizeMesureType(m.type),
+                    // Types des référentiels ramenés à TypeMesure ; valeur inconnue → défaut (KO-9).
+                    type:        normaliserTypeMesure(m.type),
                     priorite:    Number(m.priorite)    || 2,
-                    statut:      String(m.statut       ?? 'A_FAIRE'),
+                    statut:      normaliserStatutMesure(m.statut),
                     responsable: m.responsable != null ? String(m.responsable).slice(0, 200) : undefined,
                     entite:      m.entite      != null ? String(m.entite).trim().slice(0, 100) : undefined,
                     echeance:    m.echeance             ? new Date(m.echeance) : undefined,
@@ -251,6 +264,10 @@ export const PUT = withAccess(access, async (req, ctx) => {
 
     return NextResponse.json({ ok: true })
   } catch (err) {
+    // Atelier 5 : un risque modifié ou validé entre la lecture et l'écriture (mise à jour conditionnée, G2d).
+    if ((err as { code?: unknown } | null)?.code === 'P2025') return NextResponse.json({ error: 'conflit_concurrent' }, { status: 409 })
+    // KO-9 : une saisie que Prisma refuse (type, champ requis) est une erreur du client → 400 traduit, pas 500.
+    if ((err as { name?: unknown } | null)?.name === 'PrismaClientValidationError') return NextResponse.json({ error: 'invalid_body' }, { status: 400 })
     console.error(err)
     return NextResponse.json({ error: 'Erreur lors de la sauvegarde' }, { status: 500 })
   }

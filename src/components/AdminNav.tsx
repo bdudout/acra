@@ -44,7 +44,7 @@ export default function AdminNav({ active }: { active: AdminTab }) {
   ] as const
 
   return (
-    <nav className="flex flex-wrap gap-2 mb-6" aria-label="Navigation administration">
+    <nav className="flex flex-wrap gap-2 mb-6" aria-label={t.a11y.adminNav}>
       {items.map(({ key, href, Icon, label }) => {
         const isActive = key === active
         return (

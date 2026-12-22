@@ -18,6 +18,7 @@ import { buildRapportPlanAudit, buildRapportMissions, buildRapportRecommandation
 import { dansPeriode, type Periode, type RapportCode, type RapportContenu } from '@/lib/rapport-model'
 import { gatherGrcConsolide } from '@/lib/grc-consolide.server'
 import type { OrgConfigResolved } from '@/lib/org-config'
+import { genererContenuArrete } from '@/lib/rapport-arretes.server'
 
 const MAX_INCIDENTS = 5000
 
@@ -57,6 +58,8 @@ async function chargerAudit(orgId: string, cfg: OrgConfigResolved): Promise<Audi
 }
 
 export async function genererContenuRapport(code: RapportCode, orgId: string, cfg: OrgConfigResolved, periode: Periode, locale: string, now: Date): Promise<RapportContenu> {
+  // Éditions arrêtées (G3b) : instantanés des exports RAD / RAS, registre TIC, dossier de comité.
+  if (code === 'R-RAD' || code === 'R-TIC' || code === 'R-COM') return genererContenuArrete(code, orgId, cfg, periode, locale, now)
   const t = getTOrg(locale, cfg.vocabulaire)
   const tr = (key: string) => key.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown>)?.[k], t) as string ?? key
   // Rapports du contrôle permanent (L3) : pas besoin des incidents.

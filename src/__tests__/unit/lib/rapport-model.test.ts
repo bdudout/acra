@@ -1,19 +1,36 @@
 /** Modèle de rapport (éditions figées) : périodes, cycle de validation quatre-yeux. */
 import { describe, expect, it } from 'vitest'
-import { RAPPORT_CATALOGUE, periodePreset, validerPeriode, transitionRapport, rapportsDisponibles, peutRegenerer } from '@/lib/rapport-model'
+import { RAPPORT_CATALOGUE, periodePreset, validerPeriode, transitionRapport, rapportsDisponibles, peutRegenerer, accesModuleRapports, accesEditionRapport } from '@/lib/rapport-model'
 
 const now = new Date('2026-09-29T10:00:00Z')
 
 describe('catalogue', () => {
   it('trois rapports livrés dans ce lot, chacun rattaché à un module', () => {
-    expect(RAPPORT_CATALOGUE.map(r => r.code)).toEqual(['R-INC-1', 'R-INC-2', 'R-PER-2', 'R-GRC-3', 'R-CTL-1', 'R-CTL-2', 'R-CTL-3', 'R-AUD-1', 'R-AUD-2', 'R-AUD-3'])
+    expect(RAPPORT_CATALOGUE.map(r => r.code)).toEqual(['R-INC-1', 'R-INC-2', 'R-PER-2', 'R-GRC-3', 'R-CTL-1', 'R-CTL-2', 'R-CTL-3', 'R-AUD-1', 'R-AUD-2', 'R-AUD-3', 'R-RAD', 'R-TIC', 'R-COM'])
   })
   it('disponibilité selon les modules actifs de l’organisation', () => {
     expect(rapportsDisponibles({ rapportsGrcActive: true, incidentsActive: true }).map(r => r.code)).toEqual(['R-INC-1', 'R-INC-2', 'R-PER-2'])
-    expect(rapportsDisponibles({ rapportsGrcActive: true, registreRisquesActive: true }).map(r => r.code)).toEqual(['R-GRC-3'])
+    expect(rapportsDisponibles({ rapportsGrcActive: true, registreRisquesActive: true }).map(r => r.code)).toEqual(['R-GRC-3', 'R-COM'])
     expect(rapportsDisponibles({ rapportsGrcActive: true, controlePermanentActive: true }).map(r => r.code)).toEqual(['R-GRC-3', 'R-CTL-1', 'R-CTL-2', 'R-CTL-3'])
     expect(rapportsDisponibles({ rapportsGrcActive: true, auditInterneActive: true }).map(r => r.code)).toEqual(['R-GRC-3', 'R-AUD-1', 'R-AUD-2', 'R-AUD-3'])
     expect(rapportsDisponibles({}).length).toBe(0)
+  })
+  it('D14d : arrêté réglementaire (R-TIC) disponible dès que le module réglementaire est actif, sans le module Rapports GRC', () => {
+    expect(rapportsDisponibles({ reglementaireActive: true, registreRisquesActive: true, incidentsActive: true }).map(r => r.code)).toEqual(['R-TIC'])
+    expect(rapportsDisponibles({ registreRisquesActive: true, incidentsActive: true })).toEqual([])
+  })
+  it('D14d : accès à l\'écran des rapports et à une édition', () => {
+    expect(accesModuleRapports({ rapportsGrcActive: true })).toBe(true)
+    expect(accesModuleRapports({ reglementaireActive: true })).toBe(true)
+    expect(accesModuleRapports({ incidentsActive: true })).toBe(false)
+    expect(accesEditionRapport({ reglementaireActive: true }, 'R-TIC')).toBe(true)
+    expect(accesEditionRapport({ reglementaireActive: true, incidentsActive: true }, 'R-INC-1')).toBe(false)
+    expect(accesEditionRapport({ rapportsGrcActive: true }, 'R-INC-1')).toBe(true)
+    expect(accesEditionRapport({}, 'R-TIC')).toBe(false)
+    // Interdit par l'instance (FORCE_OFF) : rien n'est ouvert, même réglementaire.
+    expect(rapportsDisponibles({ reglementaireActive: true, rapportsGrcInterdit: true })).toEqual([])
+    expect(accesModuleRapports({ reglementaireActive: true, rapportsGrcInterdit: true })).toBe(false)
+    expect(accesEditionRapport({ reglementaireActive: true, rapportsGrcInterdit: true }, 'R-TIC')).toBe(false)
   })
 })
 

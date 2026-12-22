@@ -10,7 +10,10 @@ export interface TierCandidate { tierId: string; reason: CandidateReason; streng
 export type TierCoverage = 'CYBER_ONLY' | 'TIC_ONLY' | 'CYBER_AND_TIC' | 'UNUSED'
 
 export const MAX_TIER_NAME = 200
-const LEGAL_FORMS = new Set(['sa', 'sas', 'sarl', 'inc', 'ltd', 'llc', 'gmbh', 'corp', 'ag', 'spa', 'srl', 'bv', 'nv', 'plc', 'se'])
+const LEGAL_FORMS = new Set([
+  'sa', 'sas', 'sasu', 'sarl', 'eurl', 'snc', 'sca', 'scs', 'inc', 'ltd', 'limited', 'llc', 'gmbh', 'kg', 'corp', 'ag', 'spa', 'srl', 'sl',
+  'bv', 'nv', 'plc', 'se',
+])
 
 /** LEI normalisé : 20 caractères alphanumériques en majuscules ; `null` sinon. */
 export function normalizeLei(value: unknown): string | null {
@@ -18,9 +21,25 @@ export function normalizeLei(value: unknown): string | null {
   return /^[A-Z0-9]{20}$/.test(v) ? v : null
 }
 
-/** Nom comparable : accents, casse, ponctuation et forme juridique ignorés (« Société Générale SA » = « societe generale »). */
+/**
+ * Nom comparable : accents, casse, ponctuation et forme juridique ignorés (« Société Générale SA » = « societe generale »).
+ * Les sigles à points ou espacés sont recollés avant (« S.A.S. », « s. a. s. », « S.à r.l. » → sas, sarl ; « I.B.M. » → ibm).
+ * La forme juridique n'est retirée qu'en tête ou en fin de nom, jamais au milieu ni si le nom s'y réduit (« SA » reste « sa »).
+ */
 export function comparableTierName(nom: string): string {
-  return normalizeTierName(nom).replace(/[^a-z0-9]+/g, ' ').split(' ').filter(t => t && !LEGAL_FORMS.has(t)).join(' ')
+  const tokens = normalizeTierName(nom).replace(/[^a-z0-9]+/g, ' ').split(' ').filter(Boolean)
+  const mots: string[] = []
+  let sigle = ''
+  for (const t of tokens) {
+    if (/^[a-z]$/.test(t)) { sigle += t; continue }
+    if (sigle) { mots.push(sigle); sigle = '' }
+    mots.push(t)
+  }
+  if (sigle) mots.push(sigle)
+  let debut = 0, fin = mots.length
+  while (fin - debut > 1 && LEGAL_FORMS.has(mots[fin - 1])) fin--
+  while (fin - debut > 1 && LEGAL_FORMS.has(mots[debut])) debut++
+  return mots.slice(debut, fin).join(' ')
 }
 
 /** Candidats de rapprochement parmi `tiers` : fort (LEI) d'abord, puis faibles (nom, alias). Un LEI différent écarte le nom. */

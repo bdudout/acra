@@ -21,7 +21,7 @@ export default function HistoriqueEntites() {
   return (
     <section aria-labelledby="historique-entites-titre" className="pt-2">
       <h3 id="historique-entites-titre" className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 flex items-center gap-1.5"><History size={13} aria-hidden="true" />{r.historique}</h3>
-      {evenements.length === 0 ? <p className="text-sm italic text-gray-400 mt-1">{r.aucunHistorique}</p> : (
+      {evenements.length === 0 ? <p className="text-sm italic text-gray-600 mt-1">{r.aucunHistorique}</p> : (
         <ul className="mt-1 space-y-1">
           {evenements.map(e => (
             <li key={e.id} className="text-sm text-gray-700 dark:text-gray-200">

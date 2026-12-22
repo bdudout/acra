@@ -86,6 +86,7 @@ export default function QualificationQuestionnaireEditor({ initial, builtins }: 
               <div key={b.id} className="flex items-center gap-2">
                 <input type="checkbox" checked={enabled} onChange={ev => setOverride(b.id, { enabled: ev.target.checked })} title={e.enabledHint} />
                 <input className={`${inp} flex-1 ${enabled ? '' : 'opacity-50'}`} value={ov.label ?? ''} placeholder={b.label}
+                  aria-label={t.a11y.qualifRename.replace('{q}', b.label)}
                   disabled={!enabled} onChange={ev => setOverride(b.id, { label: ev.target.value })} />
               </div>
             )
@@ -103,7 +104,8 @@ export default function QualificationQuestionnaireEditor({ initial, builtins }: 
           <div className="space-y-1.5 mb-2">
             {custom.map((c, i) => (
               <div key={i} className="flex items-center gap-2">
-                <input className={`${inp} flex-1`} value={c.label} onChange={ev => setCustomLabel(i, ev.target.value)} />
+                <input className={`${inp} flex-1`} value={c.label} onChange={ev => setCustomLabel(i, ev.target.value)}
+                  aria-label={t.a11y.qualifCustomLabel.replace('{n}', String(i + 1))} />
                 <span className="text-[11px] text-gray-400 w-16">{c.type === 'choice' ? e.typeChoice : e.typeBool}</span>
                 <button onClick={() => removeCustom(i)} className="text-gray-400 hover:text-red-600 p-1" aria-label={t.delete}><Trash2 size={14} aria-hidden="true" /></button>
               </div>

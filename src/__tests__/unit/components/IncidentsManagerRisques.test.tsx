@@ -39,10 +39,11 @@ describe('IncidentsManager — risques associés', () => {
     expect(within(row).getByText('Déni de service sur les services en ligne')).toBeTruthy()
     // Tableau compact : le processus est repris sous l'intitulé ; les actions sont regroupées dans un menu.
     expect(within(row.querySelector('td')!).getByText(/Service bancaire/)).toBeTruthy()
-    expect(within(row).getByText('Actions', { selector: 'summary' })).toBeTruthy()
+    fireEvent.click(within(row).getByRole('button', { name: 'Actions' }))
+    const menu = await screen.findByRole('menu')
     // Déjà rattaché : « Créer le risque » n'est plus proposé.
-    expect(within(row).queryByRole('button', { name: 'Créer le risque' })).toBeNull()
-    fireEvent.click(within(row).getByRole('button', { name: 'Associer des risques' }))
+    expect(within(menu).queryByRole('menuitem', { name: 'Créer le risque' })).toBeNull()
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Associer des risques' }))
     const panel = await screen.findByRole('region', { name: 'Risques du registre associés' })
     fireEvent.click(within(panel).getByRole('checkbox', { name: 'Indisponibilité du centre de données' }))
     fireEvent.click(within(panel).getByRole('button', { name: 'Enregistrer les associations' }))

@@ -16,7 +16,13 @@ import type { NavModules } from './navigation'
 
 export const NAV_MODULES_STORAGE_KEY = 'acra:navModules'
 
+// Recette 2026-12-16 E-K2 : le cache est LIÉ au compte (`proprietaire` = id de l'utilisateur) : un cache écrit pour un
+// compte n'est jamais relu pour un autre sur le même navigateur, et il est vidé à la déconnexion et au changement
+// d'organisation (clearNavModulesCache). Le changement d'organisation recharge la page : la mémoire repart à vide.
+
 const MODULE_KEYS = ['registre', 'incidents', 'controles', 'audit', 'kri', 'reglementaire', 'profilsOperationnels', 'projets'] as const
+/** Modules facultatifs de NavModules : conservés s'ils sont présents (sinon ils disparaissaient au rechargement). */
+const MODULE_KEYS_FACULTATIFS = ['homologations', 'recertification', 'registreIa', 'campagnesRcsa', 'appetence', 'rapportsGrc', 'rapportsAccessibles', 'strategie', 'soaLectureSeule'] as const
 
 /** Valide/normalise un objet en NavModules (ou null si non reconnaissable). */
 export function parseNavModules(raw: unknown): NavModules | null {
@@ -24,7 +30,7 @@ export function parseNavModules(raw: unknown): NavModules | null {
   const o = raw as Record<string, unknown>
   // Au moins une clé connue doit être un booléen, sinon ce n'est pas notre payload.
   if (!MODULE_KEYS.some((k) => typeof o[k] === 'boolean')) return null
-  return {
+  const m: NavModules = {
     registre: Boolean(o.registre),
     incidents: Boolean(o.incidents),
     controles: Boolean(o.controles),
@@ -34,36 +40,54 @@ export function parseNavModules(raw: unknown): NavModules | null {
     profilsOperationnels: Boolean(o.profilsOperationnels),
     projets: Boolean(o.projets),
   }
+  for (const k of MODULE_KEYS_FACULTATIFS) if (typeof o[k] === 'boolean') (m as unknown as Record<string, boolean>)[k] = o[k] as boolean
+  return m
 }
 
-let mem: NavModules | null = null
+let mem: { proprietaire: string | null; modules: NavModules } | null = null
 
-/** Lecture SÛRE pour le rendu (SSR + 1er rendu client) : cache mémoire uniquement. */
+/** Lecture SÛRE pour le rendu (SSR + 1er rendu client) : cache mémoire uniquement (vidé à la déconnexion). */
 export function peekNavModules(): NavModules | null {
-  return mem
+  return mem?.modules ?? null
 }
 
-/** Lecture COMPLÈTE (effect client seulement) : mémoire, sinon localStorage. */
-export function loadNavModules(): NavModules | null {
-  if (mem) return mem
-  if (typeof window === 'undefined') return null
+/**
+ * Lecture COMPLÈTE (effect client seulement) : mémoire, sinon localStorage — seulement si le cache appartient à
+ * `proprietaire` (id de l'utilisateur connecté). Sans propriétaire connu, rien n'est relu du localStorage.
+ */
+export function loadNavModules(proprietaire?: string | null): NavModules | null {
+  if (mem) return !proprietaire || mem.proprietaire === proprietaire ? mem.modules : null
+  if (typeof window === 'undefined' || !proprietaire) return null
   try {
-    const parsed = parseNavModules(JSON.parse(localStorage.getItem(NAV_MODULES_STORAGE_KEY) ?? 'null'))
-    if (parsed) mem = parsed
+    const brut = JSON.parse(localStorage.getItem(NAV_MODULES_STORAGE_KEY) ?? 'null') as { proprietaire?: unknown; modules?: unknown } | null
+    if (!brut || brut.proprietaire !== proprietaire) return null
+    const parsed = parseNavModules(brut.modules)
+    if (parsed) mem = { proprietaire, modules: parsed }
     return parsed
   } catch {
     return null
   }
 }
 
-/** Mémorise le dernier état connu (mémoire + localStorage). */
-export function setCachedNavModules(m: NavModules): void {
-  mem = m
-  if (typeof window === 'undefined') return
+/** Mémorise le dernier état connu pour le compte `proprietaire` (mémoire + localStorage). */
+export function setCachedNavModules(m: NavModules, proprietaire?: string | null): void {
+  mem = { proprietaire: proprietaire ?? null, modules: m }
+  if (typeof window === 'undefined' || !proprietaire) return
   try {
-    localStorage.setItem(NAV_MODULES_STORAGE_KEY, JSON.stringify(m))
+    localStorage.setItem(NAV_MODULES_STORAGE_KEY, JSON.stringify({ proprietaire, modules: m }))
   } catch {
     /* stockage indisponible (mode privé, quota) → cache mémoire seul */
+  }
+}
+
+/** Vide le cache (mémoire + localStorage) : déconnexion, changement d'organisation. */
+export function clearNavModulesCache(): void {
+  mem = null
+  if (typeof window === 'undefined') return
+  try {
+    localStorage.removeItem(NAV_MODULES_STORAGE_KEY)
+  } catch {
+    /* stockage indisponible */
   }
 }
 

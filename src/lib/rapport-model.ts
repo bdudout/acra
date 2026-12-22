@@ -8,7 +8,9 @@
  * à la génération. Cycle : brouillon → relu → validé → diffusé, avec quatre-yeux.
  */
 
-export const RAPPORT_CODES = ['R-INC-1', 'R-INC-2', 'R-PER-2', 'R-GRC-3', 'R-CTL-1', 'R-CTL-2', 'R-CTL-3', 'R-AUD-1', 'R-AUD-2', 'R-AUD-3'] as const
+import type { PartNonValidee } from './qualite-donnee'
+
+export const RAPPORT_CODES = ['R-INC-1', 'R-INC-2', 'R-PER-2', 'R-GRC-3', 'R-CTL-1', 'R-CTL-2', 'R-CTL-3', 'R-AUD-1', 'R-AUD-2', 'R-AUD-3', 'R-RAD', 'R-TIC', 'R-COM'] as const
 export type RapportCode = (typeof RAPPORT_CODES)[number]
 
 export const RAPPORT_STATUTS = ['BROUILLON', 'RELU', 'VALIDE', 'DIFFUSE'] as const
@@ -28,12 +30,16 @@ export interface RapportContenu {
   genereLe: string
   deviseReference: string
   sections: RapportSection[]
+  /** Part des données non validées au moment de l'arrêté (lot G3b, affichée, non bloquante). */
+  qualite?: PartNonValidee
 }
 
 // ─── Catalogue ───────────────────────────────────────────────────────────────
 
-export interface ModulesRapport { incidentsActive?: boolean; registreRisquesActive?: boolean; controlePermanentActive?: boolean; auditInterneActive?: boolean; kriActive?: boolean; reglementaireActive?: boolean; profilsOperationnelsActive?: boolean; rapportsGrcActive?: boolean }
-export interface RapportDef { code: RapportCode; module: 'incidents' | 'grc' | 'controle' | 'audit'; destinataires: string }
+export interface ModulesRapport { incidentsActive?: boolean; registreRisquesActive?: boolean; controlePermanentActive?: boolean; auditInterneActive?: boolean; kriActive?: boolean; reglementaireActive?: boolean; profilsOperationnelsActive?: boolean; rapportsGrcActive?: boolean; appetenceActive?: boolean
+  /** Rapports GRC interdits par la politique d'instance (FORCE_OFF) : aucun rapport, arrêtés réglementaires compris. */
+  rapportsGrcInterdit?: boolean }
+export interface RapportDef { code: RapportCode; module: 'incidents' | 'grc' | 'controle' | 'audit' | 'appetence' | 'comite' | 'reglementaire'; destinataires: string }
 
 export const RAPPORT_CATALOGUE: RapportDef[] = [
   { code: 'R-INC-1', module: 'incidents', destinataires: 'Direction, RSSI' },
@@ -46,14 +52,39 @@ export const RAPPORT_CATALOGUE: RapportDef[] = [
   { code: 'R-AUD-1', module: 'audit', destinataires: "Comité d'audit" },
   { code: 'R-AUD-2', module: 'audit', destinataires: 'Audité, direction' },
   { code: 'R-AUD-3', module: 'audit', destinataires: "Comité d'audit" },
+  // Éditions arrêtées (lot G3b) : instantanés figés des exports existants (RAD / RAS, registre TIC, dossier de comité).
+  { code: 'R-RAD', module: 'appetence', destinataires: 'Direction générale, RM, RSSI' },
+  { code: 'R-TIC', module: 'reglementaire', destinataires: 'Autorité compétente, RSSI' },
+  { code: 'R-COM', module: 'comite', destinataires: 'Comité, direction générale' },
 ]
+
+/** Éditions réglementaires (garde qualité §4.1 ; disponibles avec leur seul module réglementaire, D14d). */
+export const EDITIONS_REGLEMENTAIRES: readonly RapportCode[] = ['R-TIC']
 
 /** Rapports proposés selon les modules actifs (incidents pour R-INC/R-PER, un module GRC pour R-GRC). */
 export function rapportsDisponibles(m: ModulesRapport): RapportDef[] {
-  // Module « Rapports GRC » coupé : aucun rapport proposé, quels que soient les modules sources.
-  if (!m.rapportsGrcActive) return []
+  // Module « Rapports GRC » coupé : seuls les arrêtés réglementaires restent proposés, avec leur module (D14d).
+  // Interdit par l'instance (FORCE_OFF) : rien n'est ouvert.
+  if (!m.rapportsGrcActive) return m.rapportsGrcInterdit ? [] : RAPPORT_CATALOGUE.filter(r => EDITIONS_REGLEMENTAIRES.includes(r.code) && r.module === 'reglementaire' && !!m.reglementaireActive)
   const grc = !!(m.registreRisquesActive || m.controlePermanentActive || m.auditInterneActive || m.kriActive || m.reglementaireActive || m.profilsOperationnelsActive)
-  return RAPPORT_CATALOGUE.filter(r => (r.module === 'incidents' ? !!m.incidentsActive : r.module === 'controle' ? !!m.controlePermanentActive : r.module === 'audit' ? !!m.auditInterneActive : grc))
+  // Appétence : interrupteur actif ET au moins une source (registre, KRI, maturité) — cf. org-config.appetenceDisponible.
+  const appetence = !!m.appetenceActive && !!(m.registreRisquesActive || m.kriActive || m.profilsOperationnelsActive)
+  const actif: Record<RapportDef['module'], boolean> = {
+    incidents: !!m.incidentsActive, controle: !!m.controlePermanentActive, audit: !!m.auditInterneActive, grc,
+    appetence, comite: !!m.registreRisquesActive, reglementaire: !!m.reglementaireActive,
+  }
+  return RAPPORT_CATALOGUE.filter(r => actif[r.module])
+}
+
+/** Écran et API des rapports accessibles : module Rapports GRC actif, ou au moins un arrêté réglementaire disponible (D14d). */
+export function accesModuleRapports(m: ModulesRapport): boolean {
+  return !!m.rapportsGrcActive || rapportsDisponibles(m).length > 0
+}
+
+/** Édition d'un code donné accessible : module Rapports GRC actif, ou arrêté réglementaire disponible (D14d). */
+export function accesEditionRapport(m: ModulesRapport, code: string): boolean {
+  if (m.rapportsGrcActive) return true
+  return rapportsDisponibles(m).some(r => r.code === code)
 }
 
 // ─── Périodes ────────────────────────────────────────────────────────────────

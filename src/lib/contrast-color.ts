@@ -42,3 +42,19 @@ export function readableTextColor(hexBg: string): typeof DARK_TEXT | typeof LIGH
   const contrastWithDark = (L + 0.05) / (0.0066 + 0.05)  // gray-900 (L ≈ 0.0066)
   return contrastWithDark >= contrastWithLight ? DARK_TEXT : LIGHT_TEXT
 }
+
+/**
+ * Rapport de contraste WCAG 2.1 entre un texte `hexFg` et son fond `hexBg` (1 à 21).
+ * `opacite` (0 à 1) : texte atténué (classe `opacity-*`), mélangé au fond avant le calcul.
+ * Couleur invalide → 1 (aucun contraste garanti).
+ */
+export function contrastRatio(hexFg: string, hexBg: string, opacite = 1): number {
+  const fg = hexToRgb(hexFg)
+  const bg = hexToRgb(hexBg)
+  if (!fg || !bg) return 1
+  const a = Math.min(1, Math.max(0, opacite))
+  const mix = (f: number, b: number) => Math.round(a * f + (1 - a) * b)
+  const L1 = relativeLuminance({ r: mix(fg.r, bg.r), g: mix(fg.g, bg.g), b: mix(fg.b, bg.b) })
+  const L2 = relativeLuminance(bg)
+  return (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05)
+}

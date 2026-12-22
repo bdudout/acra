@@ -30,3 +30,7 @@
 www.{$DOMAIN} {
 	redir https://{$DOMAIN}{uri} permanent
 }
+
+# Autres sites hébergés sur le même serveur : déposer des fichiers *.caddy dans ./caddy-sites/
+# (hors dépôt). Ils survivent aux mises à jour ; un dossier vide est accepté.
+import /etc/caddy/sites-locaux/*.caddy

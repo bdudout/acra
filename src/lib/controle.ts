@@ -5,6 +5,8 @@
 // le taux de conformité observé alimente l'efficacité du contrôle, qui suggère
 // une vraisemblance résiduelle (boucle RCSA). Logique PURE et testée.
 
+import type { AccesResultats } from '@/lib/acces-resultats'
+
 export const CONTROLE_NIVEAUX = ['N1', 'N2'] as const
 /** Niveau d'un contrôle permanent : N1 (1ʳᵉ ligne) ou N2 (2ᵉ ligne). */
 export type ControleNiveau = (typeof CONTROLE_NIVEAUX)[number]
@@ -355,6 +357,17 @@ export function evaluerEfficacite(executions: ExecutionLite[]): ControleEfficaci
   return { evaluees: evaluables.length, conformes, anomalies, tauxConformite: taux, efficacite, vraisemblanceSuggeree }
 }
 
+/**
+ * Même résultat qu'`evaluerEfficacite`, à partir des COMPTES calculés par la base (exécutions évaluées et conformes) :
+ * les listes paginées n'ont plus à charger toutes les exécutions de tous les contrôles (mesures de charge du 03/11).
+ */
+export function efficaciteDepuisComptes(c: { evaluees: number; conformes: number }): ControleEfficacite {
+  if (c.evaluees === 0) return { evaluees: 0, conformes: 0, anomalies: 0, tauxConformite: null, efficacite: null, vraisemblanceSuggeree: null }
+  const taux = Math.round((c.conformes / c.evaluees) * 100)
+  const efficacite = taux >= 95 ? 'FORTE' as const : taux >= 80 ? 'MOYENNE' as const : 'FAIBLE' as const
+  return { evaluees: c.evaluees, conformes: c.conformes, anomalies: c.evaluees - c.conformes, tauxConformite: taux, efficacite, vraisemblanceSuggeree: efficacite === 'FORTE' ? 1 : efficacite === 'MOYENNE' ? 3 : 5 }
+}
+
 // ─── Efficacité établie (recette n° 36) ───
 /** En dessous de 3 exécutions évaluées, l'efficacité n'est qu'indicative (pas de « 0 % · Faible » sur une seule exécution). */
 export const SEUIL_EXECUTIONS_EFFICACITE = 3
@@ -376,4 +389,19 @@ export function resumeEfficaciteProvisoire(eff: { evaluees: number; anomalies: n
 /** Intitulé du plan d'action généré automatiquement sur anomalie. */
 export function libelleActionAnomalie(intituleControle: string): string {
   return `Traiter l'anomalie : ${intituleControle}`
+}
+
+// ─── Visibilité d'un contrôle (liste ET exécution) ───────────────────────────
+// Recette 2026-12-16 (rejeu droits, obs. 1) : une seule règle pour GET /api/controles et POST …/executions — la lecture
+// globale du dispositif voit tout ; la 1re ligne et la lecture seule ne voient que les contrôles dont elles sont
+// responsables (`acces.concerne(responsable)`).
+
+/** Le contrôle est-il visible (donc exécutable, si le rôle le permet) pour cet accès ? */
+export function controleVisible(controle: { responsable: string | null }, acces: AccesResultats): boolean {
+  return acces.tout || acces.concerne(controle.responsable)
+}
+
+/** Filtre une liste de contrôles selon `controleVisible`. */
+export function filtrerControlesVisibles<T extends { responsable: string | null }>(liste: T[], acces: AccesResultats): T[] {
+  return acces.tout ? liste : liste.filter(c => controleVisible(c, acces))
 }

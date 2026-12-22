@@ -45,3 +45,18 @@ describe('ResidualRisksPanel — résumé et préconditions (n° 56)', () => {
     expect(screen.queryByText(r.blocked.RISQUES_NON_COTES)).toBeNull()
   })
 })
+
+// Recette 2026-12-16 (KO-5) : une acceptation hors appétit part en double validation (202) — la Direction métier doit le voir.
+import { fireEvent, waitFor } from '@testing-library/react'
+describe('ResidualRisksPanel — double validation (KO-5)', () => {
+  it('202 doubleValidation : message « transmise », décision masquée, statut inchangé', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ doubleValidation: true, demandeId: 'd1' }), { status: 202 })))
+    render(<ResidualRisksPanel {...base} statutAnalyse="APPROUVE" resume={resumeRisquesResiduels([{ niveauResiduel: 8 }])} risquesHref="/x" />)
+    fireEvent.click(screen.getByRole('button', { name: r.accept }))
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(fr.doubleValidation.transmise))
+    expect(screen.queryByRole('button', { name: r.accept })).toBeNull()
+    expect(screen.queryByRole('button', { name: r.reset })).toBeNull()
+    expect(screen.getByText(r.pendingBadge)).toBeInTheDocument()
+    vi.unstubAllGlobals()
+  })
+})

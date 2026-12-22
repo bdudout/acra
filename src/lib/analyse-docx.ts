@@ -10,6 +10,7 @@ import {
 } from 'docx'
 
 import { buildMatrixGrid, matrixModelFromConfig, type MatrixGrid } from './risk-matrix-grid'
+import { cleLibelleStatut } from '@/lib/analyse-statut-affichage'
 
 type Any = Record<string, unknown> // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -195,7 +196,8 @@ export async function renderAnalyseDocx(analyse: Any, config: Any | null, locale
   if (analyse.organisation) metaLine.push(`${L.org} : ${s(analyse.organisation)}`)
   if (analyse.secteur) metaLine.push(`${L.secteur} : ${s(analyse.secteur)}`)
   metaLine.push(`${L.version} ${num(analyse.versionMajeure) || 1}.${num(analyse.versionMineure)}`)
-  const statutLbl = L.statutAnalyse[s(analyse.statut)] ?? s(analyse.statut)
+  // Fusion visuelle (2026-12-18) : une TERMINE issue d'une approbation s'exporte « Approuvé ».
+  const statutLbl = L.statutAnalyse[cleLibelleStatut(s(analyse.statut), !!analyse.approuveLe)] ?? s(analyse.statut)
   if (statutLbl) metaLine.push(`${L.statut} : ${statutLbl}`)
   const mention = s(analyse.mentionProtection)
   if (mention && mention !== 'NON_PROTEGEE') metaLine.push(L.mentionLabels[mention] ?? mention)

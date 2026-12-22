@@ -21,7 +21,7 @@ const DESTRUCTIVE: Array<[RegExp, string]> = [
   [/\bDROP\s+COLUMN\b/i, 'DROP COLUMN'],
   [/\bDROP\s+TYPE\b/i, 'DROP TYPE'],
   [/\bDROP\s+SCHEMA\b/i, 'DROP SCHEMA'],
-  [/\bTRUNCATE\b/i, 'TRUNCATE'],
+  [/(^|;)\s*TRUNCATE\b/i, 'TRUNCATE'], // en tête d'instruction : « BEFORE TRUNCATE » d'un déclencheur n'est pas un vidage
   [/\bALTER\s+COLUMN\b[^;]*\bTYPE\b/i, 'changement de type de colonne'],
   [/\bRENAME\s+(COLUMN|TO)\b/i, 'renommage (incompatible avec l’ancien code)'],
   [/\bRENAME\s+VALUE\b/i, 'renommage d’une valeur d’enum (incompatible avec l’ancien code)'],

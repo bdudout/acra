@@ -11,6 +11,7 @@ import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useTranslation } from '@/lib/i18n/context'
+import { useModalA11y } from '@/lib/use-modal-a11y'
 import { apiErrorMessage } from '@/lib/api-error'
 import { formatDate } from '@/lib/format'
 import AutocompleteInput from '@/components/AutocompleteInput'
@@ -20,7 +21,7 @@ import Pagination from '@/components/Pagination'
 import { useListePaginee } from '@/lib/use-liste-paginee'
 import type { MetaPagination } from '@/lib/pagination'
 import {
-  FILTRE_REGISTRE_DEFAUT, ajusterCompteurs, etatLigne, lireFiltreRegistre,
+  FILTRE_REGISTRE_DEFAUT, ajusterCompteurs, etatLigne, filtreApresCreation, lireFiltreRegistre,
   type CompteursRegistre, type FiltreRegistre, type RegistreRow,
 } from '@/lib/derogations-registre'
 import {
@@ -67,6 +68,8 @@ export default function DerogationsRegistre({ locale, canCreate = false, dureeDe
   const liste = useListePaginee<RegistrePage>('/api/derogations', DEFAUTS_LISTE)
   const filtre: FiltreRegistre = lireFiltreRegistre(liste.param('filtre'))
   const [creating, setCreating] = useState(false)
+  // Boîte de création : focus piégé, Échap = fermer (comme « × » et le voile), focus rendu au bouton (audit UX B2).
+  const { dialogProps: creationDialogProps } = useModalA11y({ onClose: () => setCreating(false), active: creating && canCreate })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // Vue détail / actions de workflow.
@@ -166,6 +169,9 @@ export default function DerogationsRegistre({ locale, canCreate = false, dureeDe
     setBusy(false)
     if (!res.ok) { setError((d.errors as Record<string, string>)[data.error] ?? apiErrorMessage(data.error, t, 'Erreur')); return }
     setCreating(false); setForm({ referentiel: '', ref: '', intitule: '', motif: '', mesures: '', dureeJours: '' })
+    // La demande envoyée doit être visible : bascule sur l'onglet qui la contient (« En revue »), KO-R9-7.
+    const cible = filtreApresCreation(filtre, { statut: typeof data.statut === 'string' ? data.statut : '', dateFin: data.dateFin ?? null })
+    if (cible !== filtre) { setOpenId(null); setDetail(null); liste.definir({ filtre: cible }) }
     liste.recharger()
     router.refresh()
   }
@@ -200,7 +206,7 @@ export default function DerogationsRegistre({ locale, canCreate = false, dureeDe
 
   return (
     <div>
-      <div className="flex items-start justify-between gap-4 mb-1">
+      <div className="flex flex-wrap items-start justify-between gap-4 mb-1">
         <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100"><IdCard size={22} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {d.title}</h1>
         {canCreate && (
           <button onClick={() => setCreating(v => !v)} className="btn-primary text-sm whitespace-nowrap">
@@ -214,7 +220,7 @@ export default function DerogationsRegistre({ locale, canCreate = false, dureeDe
 
       {/* Création d'une dérogation autonome (niveau organisation) — MODALE, ne pousse plus le tableau. */}
       {creating && canCreate && (
-        <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/40 p-4 sm:p-8" role="dialog" aria-modal="true" onClick={() => setCreating(false)}>
+        <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/40 p-4 sm:p-8" {...creationDialogProps} aria-label={d.newBtn} onClick={() => setCreating(false)}>
           <div className="card p-5 space-y-2 w-full max-w-2xl mt-8" onClick={e => e.stopPropagation()}>
             <div className="flex items-start justify-between gap-3">
               <h2 className="font-semibold text-gray-800 dark:text-gray-100">{d.newBtn}</h2>
@@ -316,9 +322,12 @@ export default function DerogationsRegistre({ locale, canCreate = false, dureeDe
                   </span>
                 </td>
                 <td className="px-4 py-3" onClick={e => e.stopPropagation()}>
-                  {r.analyseId
+                  {r.analyseId && r.analyseLisible === false
+                    // Valideur sans lecture de l'analyse (EN_COURS, règle n° 63) : nom seul, lecture minimale (C-1).
+                    ? <span className="text-gray-600 dark:text-gray-300" title={d.analyseNonLisible}>{r.analyseNom}</span>
+                    : r.analyseId
                     ? <Link href={`/analyses/${r.analyseId}`} className="text-ebios-600 dark:text-ebios-300 hover:underline">{r.analyseNom}</Link>
-                    : <span className="text-gray-400 dark:text-gray-500 italic">{d.orgLevel}</span>}
+                    : <span className="text-gray-500 dark:text-gray-400 italic">{d.orgLevel}</span>}
                 </td>
                 <td className="px-4 py-3 text-gray-500 dark:text-gray-400">
                   {(d.portees as Record<string, string>)[r.portee] ?? r.portee}
