@@ -3,7 +3,7 @@ import { authOptions } from '@/lib/auth'
 import { Suspense } from 'react'
 import { redirect } from 'next/navigation'
 import Navbar from '@/components/Navbar'
-import { type UserRole } from '@/lib/permissions'
+import { peutEcrireRegistreRisques, type UserRole } from '@/lib/permissions'
 import { getAnalyseScope } from '@/lib/org-context.server'
 import { getOrgConfig } from '@/lib/org-config.server'
 import { getEffectiveScaleConfig } from '@/lib/configuration-server'
@@ -38,7 +38,7 @@ export default async function CartographiePage() {
             <Workflow size={15} aria-hidden="true" />{t.processusCarto.linkLabel}
           </Link>
         </div>
-        <Suspense fallback={null}><Cartographie canPublish={userRole !== 'LECTEUR'} scaleConfig={scaleConfig} /></Suspense>
+        <Suspense fallback={null}><Cartographie canPublish={peutEcrireRegistreRisques(scope.role)} scaleConfig={scaleConfig} /></Suspense>
       </main>
     </div>
   )

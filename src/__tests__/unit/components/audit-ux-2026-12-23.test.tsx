@@ -22,7 +22,7 @@ vi.mock('@/components/ATraiterClient', () => ({ default: () => null }))
 vi.mock('@/components/EbiosGuide', () => ({ default: () => null }))
 vi.mock('@/lib/org-context.server', () => ({ getAnalyseScope: vi.fn(async () => ({ activeOrgId: 'o1', role: 'ADMIN', scope: { visibleOrgIds: ['o1'] } })) }))
 vi.mock('@/lib/org-config.server', () => ({ getOrgConfig: vi.fn(async () => ({})) }))
-vi.mock('@/lib/conformite-lecture.server', () => ({ orgIdsDonneesConformiteLisibles: vi.fn(async () => []) }))
+vi.mock('@/lib/conformite-lecture.server', () => ({ orgIdsDonneesConformiteLisibles: vi.fn(async () => []), rolesEffectifsParOrg: vi.fn(async () => new Map()) }))
 vi.mock('@/lib/demo-server', () => ({ isDemoInstance: vi.fn(async () => m.demo) }))
 vi.mock('@/lib/i18n', async (orig) => {
   const { fr } = await import('@/lib/i18n/fr')

@@ -19,9 +19,9 @@ import ExpressAnalyseButton from '@/components/ExpressAnalyseButton'
 import NouvelleAnalyseMenu from '@/components/NouvelleAnalyseMenu'
 import { getOrgConfig } from '@/lib/org-config.server'
 import { isDemoInstance } from '@/lib/demo-server'
-import { analyseWhereClause, canCreateAnalyse, canEditAnalyse, isAdminRole, type UserRole } from '@/lib/permissions'
+import { analyseWhereClause, canCreateAnalyse, canEditAnalyse, isAdminRole, peutGererConformite, resolveAnalyseRole, type UserRole } from '@/lib/permissions'
 import { getAnalyseScope } from '@/lib/org-context.server'
-import { orgIdsDonneesConformiteLisibles } from '@/lib/conformite-lecture.server'
+import { orgIdsDonneesConformiteLisibles, rolesEffectifsParOrg } from '@/lib/conformite-lecture.server'
 import { getServerT, getServerLocale } from '@/lib/i18n'
 import { formatDate } from '@/lib/format'
 import { sanitizeConformite, conformiteStats, deriveNonConformites } from '@/lib/conformite'
@@ -51,12 +51,14 @@ export default async function DashboardPage() {
   const __org = await getAnalyseScope(userId, userRole)
   // Compteur « À approuver » et raccourci d'approbation : rôle EFFECTIF dans l'organisation active, comme l'API d'approbation.
   const roleEffectif = __org.role
+  // L'espace /admin exige aussi le rôle de compte (app/admin/layout) : sans lui, le lien ramènerait ici.
+  const lienAdmin = isAdminRole(userRole) && isAdminRole(roleEffectif)
   const peutApprouver = isAdminRole(roleEffectif) || roleEffectif === 'RSSI' || roleEffectif === 'RISK_MANAGER'
   // Entrée « Nouveau projet 360 » du menu de création : seulement si le module est actif pour l'organisation.
   const __cfg = __org.activeOrgId ? await getOrgConfig(__org.activeOrgId) : null
   const projets360Active = __cfg?.projets360Active ?? false
   // Rôle EFFECTIF dans l'organisation active (et cumul des rôles en petite structure).
-  const peutCreerAnalyse = canCreateAnalyse({ id: userId, role: __org.role ?? userRole }, { petiteStructure: __cfg?.petiteStructure ?? false })
+  const peutCreerAnalyse = canCreateAnalyse({ id: userId, role: roleEffectif }, { petiteStructure: __cfg?.petiteStructure ?? false })
 
   const analyses = await prisma.analyse.findMany({
     where: analyseWhereClause(userId, __org.role, __org.scope),
@@ -73,7 +75,7 @@ export default async function DashboardPage() {
   })
   // Recette n° 32 : accueil selon le rôle (Métier, Contrôleur, Auditeur, Direction métier sans analyse).
   // Rôle EFFECTIF dans l'entité active (recette n° 32, option a : un rôle par entité, pas de cumul).
-  const accueil = accueilRole(__org.role ?? userRole, analyses.length, {
+  const accueil = accueilRole(roleEffectif, analyses.length, {
     incidentsActive: !!__cfg?.incidentsActive, controlePermanentActive: !!__cfg?.controlePermanentActive, auditInterneActive: !!__cfg?.auditInterneActive,
     conformiteActive: !!__cfg?.conformiteActive, registreRisquesActive: !!__cfg?.registreRisquesActive, kriActive: !!__cfg?.kriActive, grcActive: __cfg ? isGrcActive(__cfg) : false,
   })
@@ -123,6 +125,8 @@ export default async function DashboardPage() {
   // Suivi de conformité du socle de sécurité (fiche Club EBIOS) : analyses ayant un
   // socle renseigné — priorité aux analyses SOCLE, puis au nombre de non-conformités.
   // Les non-conformités sont éditables inline (cf. ConformiteTrackingCard + API).
+  // Édition : rôle EFFECTIF dans l'organisation de chaque ligne, comme les routes PATCH (vue consolidée comprise).
+  const rolesParOrg = await rolesEffectifsParOrg(userId, userRole, [...new Set([...analyses.flatMap(a => a.organizationId ?? []), ...(__org.scope.visibleOrgIds ?? [])])])
   const conformiteRows: ConformiteCardRow[] = analyses
     .map((a): ConformiteCardRow | null => {
       const entries = sanitizeConformite((a as any).cadrage?.socleSecurite)
@@ -131,7 +135,7 @@ export default async function DashboardPage() {
       const controles = getFrameworkControles(ref, (a as any).cadrage?.customControles as any[], locale)
       const nomByRef = new Map(controles.map(c => [c.ref, c.nom]))
       const canEdit = canEditAnalyse(
-        { id: userId, role: userRole },
+        { id: userId, role: resolveAnalyseRole(userRole, a.organizationId, rolesParOrg.get(a.organizationId ?? '') ?? null) },
         { userId: (a as any).userId, accesUtilisateurs: (a as any).accesUtilisateurs },
       )
       return {
@@ -155,7 +159,6 @@ export default async function DashboardPage() {
 
   // Palier 2 — conformité au niveau ORGANISATION : entités Conformite des organisations
   // visibles, éditables inline par les rôles de gouvernance (via l'API org).
-  const canGovern = isAdminRole(userRole) || userRole === 'RSSI' || userRole === 'RISK_MANAGER'
   // Rejeu 16 : ni chargées ni affichées là où l'utilisateur n'est que Lecteur ou Métier (rôle effectif par organisation).
   const orgIdsConformite = await orgIdsDonneesConformiteLisibles(userId, userRole, __org.scope.visibleOrgIds ?? [])
   const orgConformites = orgIdsConformite.length > 0
@@ -177,7 +180,7 @@ export default async function DashboardPage() {
       nom: oc.organization?.nom ?? oc.organizationId,
       isSocle: false,
       frameworkNom: FRAMEWORK_META[ref]?.nom ?? String(ref),
-      canEdit: canGovern,
+      canEdit: peutGererConformite(rolesParOrg.get(oc.organizationId) ?? 'LECTEUR'),
       total: controles.length,
       stats: conformiteStats(entries, controles.length),
       nonConformites: deriveNonConformites(entries).map(e => ({ ref: e.ref, nom: nomByRef.get(e.ref) ?? e.ref, statut: e.statut })),
@@ -201,16 +204,16 @@ export default async function DashboardPage() {
             </h1>
             <div className="flex flex-wrap items-center gap-2 mt-1">
               <p className="text-gray-500">{t.dashboard.subtitle}</p>
-              {userRole === 'RISK_MANAGER' && (
+              {roleEffectif === 'RISK_MANAGER' && (
                 <span className="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-medium">{t.roles.RISK_MANAGER}</span>
               )}
-              {userRole === 'RSSI' && (
+              {roleEffectif === 'RSSI' && (
                 <span className="text-xs px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 font-medium">{t.roles.RSSI}</span>
               )}
-              {isAdminRole(userRole) && (
+              {isAdminRole(roleEffectif) && (
                 <span className="text-xs px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-medium">{t.roles.ADMIN}</span>
               )}
-              {userRole === 'LECTEUR' && (
+              {roleEffectif === 'LECTEUR' && (
                 <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 font-medium">{t.roles.LECTEUR}</span>
               )}
             </div>
@@ -222,7 +225,7 @@ export default async function DashboardPage() {
                 labels={{ trigger: t.dashboard.newAnalysis, analyse: t.dashboard.newAnalysis, projet360: t.dashboard.newProjet360, importer: t.dashboard.importAnalyse }}
               />
             )}
-            {isAdminRole(userRole) && (
+            {lienAdmin && (
               <Link href="/admin/users" className="btn-secondary hidden sm:inline-flex items-center gap-2">
                 <KeyRound size={16} aria-hidden="true" /> {t.nav.admin}
               </Link>
@@ -463,12 +466,12 @@ export default async function DashboardPage() {
                   <Upload size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {stats.soumises} {t.dashboard.quickApprove}
                 </Link>
               )}
-              {isAdminRole(__org.role ?? userRole) && accueil.centreAnalyses && (
+              {isAdminRole(roleEffectif) && accueil.centreAnalyses && (
                 <Link href="/configuration" className="flex items-center gap-2 p-2 rounded-lg hover:bg-gray-50 text-sm text-gray-700">
                   <Settings size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.dashboard.quickConfig}
                 </Link>
               )}
-              {isAdminRole(userRole) && (
+              {lienAdmin && (
                 <Link href="/admin/users" className="flex items-center gap-2 p-2 rounded-lg hover:bg-red-50 text-sm text-red-700">
                   <KeyRound size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.dashboard.quickAdmin}
                 </Link>
