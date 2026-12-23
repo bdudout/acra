@@ -579,6 +579,47 @@ cmd_list() {
   done
 }
 
+# ── Documents : lecture de l'archive (déchiffrée à la volée, jamais écrite en clair à côté du point) et remise en place ──
+docs_stream() { case "$1" in *.age) age -d -i "$ACRA_BACKUP_AGE_IDENTITY" "$1" ;; *) cat "$1" ;; esac; }
+# Script POSIX exécuté dans le conteneur app (volume) ou sur l'hôte (ACRA_DOCUMENTS_DIR), archive sur l'entrée standard :
+#   $1 dossier des documents · $2 suffixe · $3 nombre de fichiers du manifeste · $4 propriétaire (uid:gid, facultatif).
+# Extraction dans un sous-dossier temporaire (même volume), contrôle, puis permutation par renommage : les documents courants
+# ne sont supprimés qu'une fois les documents restaurés en place, et sont remis en place si la permutation échoue.
+# shellcheck disable=SC2016
+DOCS_RESTORE_SH='
+set -u
+d="$1"; s="$1/.acra-restore-$2"; want="$3"; own="$4"
+move_all() {
+  for e in "$1"/* "$1"/.[!.]* "$1"/..?*; do
+    [ -e "$e" ] || [ -L "$e" ] || continue
+    case "${e##*/}" in lost+found|"${s##*/}") continue ;; esac
+    mv "$e" "$2/" || return 1
+  done
+}
+abandon() { echo "documents : $1" >&2; rm -rf "$s"; exit 1; }
+mkdir -p "$d" && mkdir "$s" "$s/new" "$s/old" || abandon "dossier temporaire impossible"
+tar -xzf - -C "$s/new" || abandon "extraction en erreur"
+cat >/dev/null
+set -- "$s"/new/*
+[ $# -eq 1 ] && [ -d "$1" ] && [ ! -L "$1" ] || abandon "contenu inattendu"
+root="$1"
+if [ "$want" -gt 0 ] && [ -z "$(find "$root" -type f | head -n 1)" ]; then abandon "aucun fichier extrait, $want attendus"; fi
+if [ -n "$own" ]; then chown -R "$own" "$root" && chown "$own" "$d" || abandon "changement de proprietaire impossible"; fi
+if ! move_all "$d" "$s/old"; then
+  move_all "$s/old" "$d" && rm -rf "$s"
+  echo "documents : permutation impossible" >&2; exit 1
+fi
+if ! move_all "$root" "$d"; then
+  move_all "$d" "$root" && move_all "$s/old" "$d" && rm -rf "$s"
+  echo "documents : permutation impossible" >&2; exit 1
+fi
+rm -rf "$s" || echo "documents : reste a supprimer $s" >&2
+'
+docs_restore() { # archive suffixe nombre-de-fichiers
+  if [ -n "${ACRA_DOCUMENTS_DIR:-}" ]; then docs_stream "$1" | sh -c "$DOCS_RESTORE_SH" acra-docs-restore "$ACRA_DOCUMENTS_DIR" "$2" "$3" ""
+  else docs_stream "$1" | "${COMPOSE[@]}" run --rm --no-deps -T -u 0 --entrypoint sh app -c "$DOCS_RESTORE_SH" acra-docs-restore /app/.data/documents "$2" "$3" 1001:1001; fi
+}
+
 # ── restore ───────────────────────────────────────────────────────────────────────────────────────
 cmd_restore() {
   local id="${1:-}" yes=0 keep=0 ts db dir cur
@@ -593,6 +634,22 @@ cmd_restore() {
   init_db
   take_lock; trap 'release_lock' EXIT
   check_sums "$dir" || die 21 "Empreintes SHA-256 invalides : point corrompu."
+
+  # Documents : archive présente, déchiffrable et lisible — contrôlé AVANT de toucher à la base ou aux documents courants.
+  : >> "$dir/restore.log"; chmod 600 "$dir/restore.log"
+  local arc="" docsFiles=0
+  if [ "$(mget "$dir/manifest.json" included)" = "true" ]; then
+    arc="$(mget "$dir/manifest.json" archive)"
+    case "$arc" in documents.tar.gz|documents.tar.gz.age) ;; *) die 21 "Archive des documents inconnue au manifeste." ;; esac
+    [ -f "$dir/$arc" ] || die 21 "Archive des documents absente du point ($arc) : rien n'a été modifié."
+    if [ "$arc" = "documents.tar.gz.age" ]; then
+      [ -n "${ACRA_BACKUP_AGE_IDENTITY:-}" ] || die 10 "Point chiffré : ACRA_BACKUP_AGE_IDENTITY requis (documents) : rien n'a été modifié."
+      command -v age >/dev/null 2>&1 || die 10 "Point chiffré : « age » est introuvable : rien n'a été modifié."
+    fi
+    docs_stream "$dir/$arc" 2>>"$dir/restore.log" | { tar -tzf - >/dev/null 2>>"$dir/restore.log" && cat >/dev/null; } \
+      || die 21 "Archive des documents illisible ou indéchiffrable (voir restore.log) : rien n'a été modifié."
+    docsFiles="$(mget "$dir/manifest.json" files)"; case "$docsFiles" in ''|*[!0-9]*) docsFiles=0 ;; esac
+  fi
 
   local want have key=""; want="$(mget "$dir/manifest.json" secretsKeyFingerprint)"
   [ -f .env ] && key="$(sed -n 's/^SECRETS_ENCRYPTION_KEY=//p' .env | head -1 | tr -d '"'"'"'\r')"
@@ -610,7 +667,6 @@ cmd_restore() {
   fi
 
   ts="$(now_stamp)"; local failed; failed="$(printf '%.40s__failed_%s' "$db" "$ts")"
-  : >> "$dir/restore.log"; chmod 600 "$dir/restore.log"
   # shellcheck disable=SC2046
   "${COMPOSE[@]}" stop $(existing_services app scheduler backup cron | tr '\n' ' ') >>"$dir/restore.log" 2>&1 || true
   dbq postgres "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '$db' AND pid <> pg_backend_pid()" >>"$dir/restore.log" 2>&1 || true
@@ -643,18 +699,13 @@ cmd_restore() {
   done
   if [ "$bad" -eq 1 ]; then rollback_rename; die 30 "Les comptes de lignes restaurés divergent du manifeste : base précédente remise en place."; fi
 
+  # Documents (contrôlés plus haut) : en cas d'échec, documents courants gardés et base précédente remise en place.
+  if [ -n "$arc" ]; then
+    docs_restore "$dir/$arc" "$ts" "$docsFiles" >>"$dir/restore.log" 2>&1 || { rollback_rename; die 30 "Restauration des documents en échec (voir restore.log) : base précédente remise en place."; }
+  fi
+
   # Le clone est consommé : le point garde son dump.
   if [ "$used_clone" -eq 1 ]; then sed -i.bak "s/\"clone\": \"[^\"]*\"/\"clone\": null/" "$dir/manifest.json" && rm -f "$dir/manifest.json.bak"; fi
-
-  # Documents.
-  if [ "$(mget "$dir/manifest.json" included)" = "true" ]; then
-    local arc; arc="$(mget "$dir/manifest.json" archive)"
-    if [ -f "$dir/$arc" ] && [ -n "${ACRA_DOCUMENTS_DIR:-}" ]; then
-      mkdir -p "$ACRA_DOCUMENTS_DIR" && find "$ACRA_DOCUMENTS_DIR" -mindepth 1 -delete 2>/dev/null; tar -xzf "$dir/$arc" -C "$(dirname "$ACRA_DOCUMENTS_DIR")" >>"$dir/restore.log" 2>&1 || note "Avertissement : restauration des documents en échec (voir restore.log)."
-    elif [ -f "$dir/$arc" ]; then
-      "${COMPOSE[@]}" run --rm --no-deps -T -u 0 --entrypoint sh app -c 'rm -rf /app/.data/documents/* && tar -xzf - -C /app/.data && chown -R 1001:1001 /app/.data/documents' < "$dir/$arc" >>"$dir/restore.log" 2>&1 || note "Avertissement : restauration des documents en échec (voir restore.log)."
-    fi
-  fi
   mkdir -p "$UPDATE_DIR"; printf 'RESTORED %s %s\n' "$id" "$(now_iso)" >> "$UPDATE_DIR/events.log"; chmod 644 "$UPDATE_DIR/events.log" 2>/dev/null || true
   cmd_index
   echo "Restauré : $id (base courante conservée sous $failed)."

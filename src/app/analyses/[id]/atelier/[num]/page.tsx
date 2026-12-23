@@ -230,7 +230,9 @@ export default async function AtelierPage({
               answers: sanitizeAnswers360((analyse as { qualification?: unknown }).qualification) as Record<string, boolean>,
               sources: sanitizeSources360((analyse as { qualification?: unknown }).qualification),
               appetitSeuil: directAppetit.seuilGlobal ?? null,
-              tiers: analyse.partiesPrenantes.map(p => ({ id: p.id, nom: p.nom, type: p.type })),
+              // Ordre de création : une mise à jour en place ne doit pas déplacer les lignes à l'écran.
+              tiers: [...analyse.partiesPrenantes].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()).map(p => ({ id: p.id, nom: p.nom, type: p.type })),
+              tiersRevision: analyse.revisionAtelier3,
               suppression: { role: suppressionRole, validationActive: directOrgConfig.projetSuppressionValidation, petiteStructure: directOrgConfig.petiteStructure },
               miseEnService: analyse.dateEcheance ? analyse.dateEcheance.toISOString().slice(0, 10) : null,
               contexte: {
