@@ -93,8 +93,13 @@ export function planOrganizationReparenting(
   }
 }
 
-/** `path` appartient-il au sous-arbre de `ancestorPath` (le nœud lui-même inclus) ? */
+/**
+ * `path` appartient-il au sous-arbre de `ancestorPath` (le nœud lui-même inclus) ?
+ * Un chemin d'ancêtre vide ou `/` (organisation dont le chemin n'est pas encore calculé) ne couvre RIEN :
+ * il préfixe tous les chemins et ouvrirait toute l'instance.
+ */
 export function isInSubtree(path: string, ancestorPath: string): boolean {
+  if (ancestorPath === '' || ancestorPath === '/') return false
   return path === ancestorPath || path.startsWith(ancestorPath)
 }
 
@@ -118,24 +123,36 @@ export function visibleOrgIds(membership: Membership, orgs: OrgNode[]): string[]
   const node = orgs.find(o => o.id === membership.organizationId)
   if (!node) return []
   if (membership.scope === 'NODE') return [node.id]
-  return subtreeIds(orgs, node.path)
+  return [...new Set([node.id, ...subtreeIds(orgs, node.path)])]
+}
+
+/**
+ * Appartenance qui fait foi dans une organisation : la directe, sinon l'appartenance SUBTREE de l'ancêtre le PLUS
+ * PROCHE (indépendamment de l'ordre des lignes en base). `null` si rien ne couvre l'organisation.
+ */
+export function appartenanceCouvrante<M extends { organizationId: string; scope: string }>(
+  orgId: string, memberships: readonly M[], orgs: readonly Pick<OrgNode, 'id' | 'path'>[],
+): M | null {
+  const target = orgs.find(o => o.id === orgId)
+  if (!target) return null
+  const direct = memberships.find(m => m.organizationId === orgId)
+  if (direct) return direct
+  let retenue: { m: M; path: string } | null = null
+  for (const m of memberships) {
+    if (m.scope !== 'SUBTREE') continue
+    const n = orgs.find(o => o.id === m.organizationId)
+    // Ancêtres d'un même nœud : leurs chemins sont préfixes l'un de l'autre, le plus long est le plus proche.
+    if (n && isInSubtree(target.path, n.path) && (!retenue || n.path.length > retenue.path.length)) retenue = { m, path: n.path }
+  }
+  return retenue?.m ?? null
 }
 
 /**
  * Rôle EFFECTIF dans une organisation donnée (règle de `getEffectiveRoleForOrg`, version pure pour plusieurs
- * organisations à la fois) : appartenance directe, sinon appartenance SUBTREE ancêtre qui la couvre, sinon `null`.
+ * organisations à la fois) : appartenance directe, sinon appartenance SUBTREE de l'ancêtre le plus proche, sinon `null`.
  */
 export function roleEffectifDansOrg(orgId: string, memberships: Membership[], orgs: OrgNode[]): UserRole | null {
-  const target = orgs.find(o => o.id === orgId)
-  if (!target) return null
-  const direct = memberships.find(m => m.organizationId === orgId)
-  if (direct) return direct.role
-  const covering = memberships.find(m => {
-    if (m.scope !== 'SUBTREE') return false
-    const n = orgs.find(o => o.id === m.organizationId)
-    return n ? isInSubtree(target.path, n.path) : false
-  })
-  return covering ? covering.role : null
+  return appartenanceCouvrante(orgId, memberships, orgs)?.role ?? null
 }
 
 /**

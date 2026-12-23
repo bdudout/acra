@@ -11,12 +11,15 @@
  */
 
 import { cookies } from 'next/headers'
+import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { ancetresDepuisChemin } from '@/lib/changement-role'
 import { isAdminRole, type UserRole, type OrgScopeContext } from '@/lib/permissions'
 import {
   visibleOrgIds,
   subtreeIds,
-  isInSubtree,
+  appartenanceCouvrante,
+  roleEffectifDansOrg,
   type Membership,
   type OrgNode,
 } from '@/lib/org-context'
@@ -129,18 +132,13 @@ export async function resolveOrgContext(
   // Périmètre = sous-arbre de l'org active, restreint à l'accessible.
   const visible = activeNode ? subtreeIds(orgs, activeNode.path).filter(id => accessible.has(id)) : [activeId]
 
-  // Rôle effectif : appartenance directe sur l'org active, sinon appartenance SUBTREE
-  // ancêtre qui la couvre, sinon repli sur la principale.
-  const direct = memberships.find(m => m.organizationId === activeId)
-  const covering = direct ?? memberships.find(m => {
-    const n = orgs.find(o => o.id === m.organizationId)
-    return m.scope === 'SUBTREE' && n && activeNode ? isInSubtree(activeNode.path, n.path) : false
-  })
+  // Rôle effectif : appartenance directe sur l'org active, sinon SUBTREE de l'ancêtre le plus proche.
+  const covering = appartenanceCouvrante(activeId, memberships, orgs)
 
   return {
     memberships,
     activeOrgId: activeId,
-    role: (covering?.role ?? memberships[0].role),
+    role: covering?.role ?? 'LECTEUR',
     visibleOrgIds: visible,
     isSuperAdmin: false,
   }
@@ -148,7 +146,7 @@ export async function resolveOrgContext(
 
 /**
  * Rôle EFFECTIF d'un utilisateur dans une organisation DONNÉE (pas l'org active) :
- * appartenance directe sur l'org, sinon appartenance SUBTREE ancêtre qui la couvre,
+ * appartenance directe sur l'org, sinon appartenance SUBTREE de l'ancêtre le plus proche,
  * sinon `null` (aucun accès). SUPER_ADMIN → 'SUPER_ADMIN'. Sert aux routes ciblant
  * un orgId en PARAMÈTRE (A01/CWE-863) : le gate doit refléter le rôle DANS cet org,
  * pas le rôle d'instance ni celui de l'organisation active.
@@ -161,16 +159,7 @@ export async function getEffectiveRoleForOrg(userId: string, instanceRole: UserR
     where: { id: { in: [orgId, ...memberRows.map(m => m.organizationId)] } },
     select: ORG_NODE_SELECT,
   })
-  const target = orgs.find(o => o.id === orgId)
-  if (!target) return null
-  const direct = memberRows.find(m => m.organizationId === orgId)
-  if (direct) return direct.role as UserRole
-  const covering = memberRows.find(m => {
-    if (m.scope !== 'SUBTREE') return false
-    const n = orgs.find(o => o.id === m.organizationId)
-    return n ? isInSubtree(target.path, n.path) : false
-  })
-  return covering ? (covering.role as UserRole) : null
+  return (appartenanceCouvrante(orgId, memberRows, orgs)?.role as UserRole | undefined) ?? null
 }
 
 /**
@@ -202,10 +191,35 @@ export async function getAccessibleOrgIds(userId: string, instanceRole: UserRole
 }
 
 /**
+ * Clause WHERE des COMPTES partageant le périmètre d'organisation du demandeur (annuaire
+ * d'invitation, partage d'analyse) : membres d'une organisation qui lui est accessible, ou membres
+ * « sous-arbre » d'un ancêtre de celle-ci (ils y ont déjà accès). Jamais une organisation sœur ni
+ * un autre client. SUPER_ADMIN → `{}` (vue instance) ; aucune organisation → `null` (aucun compte).
+ */
+export async function comptesDuPerimetreWhere(userId: string, instanceRole: UserRole): Promise<Prisma.UserWhereInput | null> {
+  const { all, ids } = await getAccessibleOrgIds(userId, instanceRole)
+  if (all) return {}
+  if (ids.length === 0) return null
+  const orgs = await prisma.organization.findMany({ where: { id: { in: ids } }, select: { id: true, path: true } })
+  const ancetres = [...new Set(orgs.flatMap(o => ancetresDepuisChemin(o.path, o.id)))]
+  return {
+    memberships: {
+      some: {
+        OR: [
+          { organizationId: { in: ids } },
+          ...(ancetres.length ? [{ organizationId: { in: ancetres }, scope: 'SUBTREE' as const }] : []),
+        ],
+      },
+    },
+  }
+}
+
+/**
  * Clause WHERE pour charger UNE analyse par id en respectant l'isolation
  * multi-organisation : l'analyse doit appartenir à une organisation accessible,
- * OU être détenue/partagée explicitement avec l'utilisateur (collaboration
- * inter-organisations volontaire). SUPER_ADMIN : aucun filtre d'organisation.
+ * OU être partagée explicitement avec l'utilisateur (collaboration inter-organisations
+ * volontaire). En être propriétaire ne suffit PAS : un compte détaché de l'organisation
+ * perd ses analyses (audit 2026-12-23). SUPER_ADMIN : aucun filtre d'organisation.
  */
 export async function analyseAccessWhere(userId: string, instanceRole: UserRole, id: string): Promise<Record<string, unknown>> {
   const { all, ids } = await getAccessibleOrgIds(userId, instanceRole)
@@ -214,14 +228,13 @@ export async function analyseAccessWhere(userId: string, instanceRole: UserRole,
     id,
     OR: [
       { organizationId: { in: ids } },
-      { userId },
       { accesUtilisateurs: { some: { userId } } },
     ],
   }
 }
 
 /**
- * Raccourci pour les vues : rôle EFFECTIF (dans l'org active) + portée prête pour
+ * Raccourci pour les vues : rôle EFFECTIF (dans l'org active ; LECTEUR sans appartenance) + portée prête pour
  * `analyseWhereClause(userId, role, scope)`, et organisation active (pour créer).
  */
 export async function getAnalyseScope(userId: string, instanceRole: UserRole): Promise<{
@@ -235,7 +248,8 @@ export async function getAnalyseScope(userId: string, instanceRole: UserRole): P
   // périmètre restreint (drill-down) ; sans focalisation, il voit tout (isSuperAdmin).
   const noOrgRestriction = ctx.isSuperAdmin && ctx.activeOrgId == null
   return {
-    role: (ctx.role ?? instanceRole),
+    // Sans appartenance : moindre privilège, jamais le rôle d'instance (posable par un ADMIN d'organisation).
+    role: ctx.role ?? 'LECTEUR',
     activeOrgId: ctx.activeOrgId,
     scope: { visibleOrgIds: ctx.visibleOrgIds, isSuperAdmin: noOrgRestriction },
     memberships: ctx.memberships,
@@ -263,14 +277,12 @@ export async function countOrgMembers(organizationId: string | null | undefined)
 export async function getAdminOrgIds(userId: string, instanceRole: UserRole): Promise<{ all: boolean; ids: string[] }> {
   if (instanceRole === 'SUPER_ADMIN') return { all: true, ids: [] }
   const memberRows = await prisma.orgMembership.findMany({ where: { userId }, select: { organizationId: true, role: true, scope: true } })
-  const adminRows = memberRows.filter(m => isAdminRole(m.role as UserRole))
-  if (adminRows.length === 0) return { all: false, ids: [] }
-  const orgs = await loadRelevantOrgs(adminRows)
-  const set = new Set<string>()
-  for (const m of adminRows) {
-    visibleOrgIds({ organizationId: m.organizationId, role: m.role as UserRole, scope: m.scope as Membership['scope'] }, orgs).forEach(id => set.add(id))
-  }
-  return { all: false, ids: [...set] }
+  if (!memberRows.some(m => isAdminRole(m.role as UserRole))) return { all: false, ids: [] }
+  const memberships = memberRows as Membership[]
+  const orgs = await loadRelevantOrgs(memberRows)
+  // Rôle EFFECTIF : une filiale où l'administrateur du groupe a une appartenance plus proche non ADMIN est exclue.
+  const accessibles = new Set(memberships.flatMap(m => visibleOrgIds(m, orgs)))
+  return { all: false, ids: [...accessibles].filter(id => { const r = roleEffectifDansOrg(id, memberships, orgs); return !!r && isAdminRole(r) }) }
 }
 
 /**
@@ -283,4 +295,16 @@ export async function getAdminScope(userId: string, instanceRole: UserRole): Pro
   if (instanceRole === 'SUPER_ADMIN') return { all: s.scope.isSuperAdmin === true, orgIds: s.scope.visibleOrgIds, activeOrgId: s.activeOrgId }
   const admin = new Set((await getAdminOrgIds(userId, instanceRole)).ids)
   return { all: false, orgIds: s.scope.visibleOrgIds.filter(id => admin.has(id)), activeOrgId: s.activeOrgId }
+}
+
+/**
+ * Organisations que l'utilisateur ne pourra PLUS atteindre une fois ses appartenances directes à `retirees` supprimées
+ * (sous-arbres compris). SUPER_ADMIN → aucune.
+ */
+export async function orgsPerduesApresRetrait(userId: string, instanceRole: UserRole, retirees: readonly string[]): Promise<string[]> {
+  if (instanceRole === 'SUPER_ADMIN') return []
+  const rows = (await prisma.orgMembership.findMany({ where: { userId }, select: { organizationId: true, role: true, scope: true } })) as Membership[]
+  const orgs = await loadRelevantOrgs(rows)
+  const restantes = new Set(rows.filter(m => !retirees.includes(m.organizationId)).flatMap(m => visibleOrgIds(m, orgs)))
+  return [...new Set(rows.flatMap(m => visibleOrgIds(m, orgs)))].filter(id => !restantes.has(id))
 }

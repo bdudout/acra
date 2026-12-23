@@ -11,6 +11,7 @@ import { configConnecteur, lireConnecteur } from '@/lib/entity-sync.server'
 import { rateLimitHeaders } from '@/lib/rate-limit'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { childPath } from '@/lib/org-context'
+import { rattacherCreateurEntite } from '@/lib/createur-entite.server'
 import { upsertOrgConfig } from '@/lib/org-config.server'
 import { gardeFonctionDemo } from '@/lib/demo-garde-fous.server'
 
@@ -60,6 +61,7 @@ export const POST = withAccess({ org: { param: 'orgId' }, allow: isAdminRole, ra
         await tx.organization.update({ where: { id: newEntity.id }, data: { path: childPath(org.path, newEntity.id) } })
         return newEntity
       })
+      await rattacherCreateurEntite(user, entity.id)
       created.push(entity.nom)
     }
     await auditLog('ORG_CREATED', { userId: user.id, userEmail: user.email ?? undefined, organizationId: orgId, targetId: orgId, targetType: 'entity-sync-import', ip: getClientIp(req), details: { selected: selected.length, created: created.length } })

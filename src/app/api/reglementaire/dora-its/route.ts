@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { refusDebitExport } from '@/lib/export-debit.server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
@@ -26,6 +27,8 @@ export async function GET() {
   if (role === 'LECTEUR' || role === 'METIER') return NextResponse.json({ error: 'Rôle non autorisé' }, { status: 403 })
   const cfg = await getOrgConfig(orgId)
   if (!cfg.reglementaireActive) return NextResponse.json({ error: 'Module non activé' }, { status: 403 })
+  const refusDebit = await refusDebitExport('dora-its', userId)
+  if (refusDebit) return refusDebit
 
   const rows = await prisma.incident.findMany({
     where: { organizationId: orgId, statut: { not: 'REJETE' } },

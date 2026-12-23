@@ -38,9 +38,6 @@ const NON_TRANSMISES: Record<string, string> = {
   GITHUB_REPO: 'dépôt des releases, défaut correct', ACRA_ISSUES_REPO: 'fork éventuel, défaut correct',
   SSO_DEBUG: 'journalise des données d’authentification : à activer à la main, jamais par défaut',
   SSO_SAML_ENABLED: 'fonction expérimentale désactivée par défaut',
-  // Transmise par le seul overlay démo (et ha). L'ajouter à la base changerait la clé de chiffrement des secrets
-  // d'une installation de production qui l'aurait dans .env sans qu'elle soit lue (repli NEXTAUTH_SECRET).
-  SECRETS_ENCRYPTION_KEY: 'overlays demo et ha ; à la base, changerait la clé des secrets déjà chiffrés',
 }
 
 function lisVariables(dir: string, out = new Set<string>()): Set<string> {
@@ -60,7 +57,7 @@ describe('Variables d’environnement transmises au service app', () => {
     .map(f => appEnvironment(compose(f))).join('\n')
 
   it('SIEM_ALLOWED_HOSTS et les réglages sans risque sont transmis par la base, vides par défaut', () => {
-    for (const v of ['SIEM_ALLOWED_HOSTS', 'LOGIN_IP_MAX_FAILURES', 'DB_POOL_MAX', 'DB_POOL_TIMEOUT_MS', 'DB_POOL_IDLE_MS', 'DB_STATEMENT_TIMEOUT_MS', 'ACRA_FAILED_DB_RETENTION_DAYS', 'ACRA_OFFSITE_MAX_AGE_HOURS', 'AUDIT_CHAIN_KEY']) {
+    for (const v of ['SIEM_ALLOWED_HOSTS', 'LOGIN_IP_MAX_FAILURES', 'DB_POOL_MAX', 'DB_POOL_TIMEOUT_MS', 'DB_POOL_IDLE_MS', 'DB_STATEMENT_TIMEOUT_MS', 'ACRA_FAILED_DB_RETENTION_DAYS', 'ACRA_OFFSITE_MAX_AGE_HOURS', 'AUDIT_CHAIN_KEY', 'SECRETS_ENCRYPTION_KEY']) {
       expect(base, v).toContain(`${v}: \${${v}:-}`)
     }
   })

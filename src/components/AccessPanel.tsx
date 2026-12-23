@@ -13,10 +13,11 @@ import { useTranslation } from '@/lib/i18n/context'
 import { apiErrorMessage } from '@/lib/api-error'
 import { useFormatDate } from '@/lib/useFormatDate'
 import { peutSoumettreDepuis, peutRetirerSoumission } from '@/lib/analyse-statut-transition'
+import ConfirmDialog from '@/components/ConfirmDialog'
 import RetirerSoumission from '@/components/workshops/RetirerSoumission'
 import { cleLibelleStatut, clotureeApresApprobation, statutAffiche } from '@/lib/analyse-statut-affichage'
 import {
-  ROLE_COLORS, PERMISSION_LABELS, PERMISSION_DESCRIPTIONS,
+  PERMISSION_LABELS, PERMISSION_DESCRIPTIONS,
   STATUT_APPROBATION_LABELS,
   type UserRole, type AnalysePermission,
 } from '@/lib/permissions'
@@ -25,7 +26,7 @@ interface AccessEntry {
   id: string
   userId: string
   permission: AnalysePermission
-  user: { id: string; name: string | null; email: string; role: UserRole }
+  user: { id: string; name: string | null; email: string }
 }
 
 interface Props {
@@ -42,6 +43,8 @@ interface Props {
   canEdit?: boolean
   canApprove: boolean      // peut approuver/rejeter
   canAutoValidate?: boolean // org mono-utilisateur : valider directement (sans SOUMIS)
+  /** L'utilisateur est l'auteur et personne d'autre ne peut approuver (`droitsApprobation`) : avertir avant de soumettre. */
+  sansAutreValideur?: boolean
   commentaireApprobation?: string | null
   approuveLe?: string | null
   approbateurId?: string | null
@@ -53,7 +56,7 @@ interface Props {
 export default function AccessPanel({
   analyseId, statut: statutInit, ownerId, ownerName, ownerEmail,
   currentUserId, currentUserRole,
-  canManage, canSubmit, canEdit, canApprove, canAutoValidate = false,
+  canManage, canSubmit, canEdit, canApprove, canAutoValidate = false, sansAutreValideur = false,
   commentaireApprobation: commentaireInit, approuveLe, approbateurId, approbations: approbationsInit,
   onStatutChange,
 }: Props) {
@@ -82,6 +85,7 @@ export default function AccessPanel({
   // Workflow approbation
   const [commentaire, setCommentaire] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [confirmeValidation, setConfirmeValidation] = useState(false)
   const [approvalError, setApprovalError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -229,12 +233,25 @@ export default function AccessPanel({
           <div className="border-t border-gray-100 pt-4">
             <p className="text-sm text-gray-600 mb-3">{t.access.autoValidateHint}</p>
             <button
-              onClick={() => handleApprobation('VALIDER')}
+              onClick={() => setConfirmeValidation(true)}
               disabled={submitting}
               className="btn-primary disabled:opacity-50"
             >
               {submitting ? t.access.submitting : t.access.autoValidateBtn}
             </button>
+            {approvalError && <p role="alert" className="mt-2 text-sm text-red-600">{approvalError}</p>}
+            {/* B2 : la validation directe rend l'analyse non modifiable → l'annoncer avant, avec la voie de réouverture. */}
+            {confirmeValidation && (
+              <ConfirmDialog
+                title={t.access.autoValidateConfirmTitle}
+                message={t.access.autoValidateConfirmMsg}
+                confirmLabel={t.access.autoValidateConfirmBtn}
+                icon={<AlertTriangle size={24} aria-hidden="true" />}
+                variant="warning"
+                onCancel={() => setConfirmeValidation(false)}
+                onConfirm={() => { setConfirmeValidation(false); void handleApprobation('VALIDER') }}
+              />
+            )}
           </div>
         )}
 
@@ -245,6 +262,9 @@ export default function AccessPanel({
             <p className="text-sm text-gray-600 mb-3">
               {statut === 'REJETE' ? t.access.submitRejected : t.access.submitHint}
             </p>
+            {sansAutreValideur && !canApprove && (
+              <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{t.access.submitNoValidator}</p>
+            )}
             <button
               onClick={() => handleApprobation('SOUMETTRE')}
               disabled={submitting}
@@ -351,14 +371,11 @@ export default function AccessPanel({
                   <div className="w-8 h-8 rounded-full bg-gray-200 text-gray-600 flex items-center justify-center text-sm font-bold shrink-0">
                     {(a.user.name ?? a.user.email)[0].toUpperCase()}
                   </div>
-                  {/* Sous 640 px, le nom et l'e-mail occupent la ligne à côté de l'avatar ; rôle et permission passent dessous. */}
+                  {/* Sous 640 px, le nom et l'e-mail occupent la ligne à côté de l'avatar ; la permission passe dessous. */}
                   <div className="flex-1 min-w-[8rem] basis-[calc(100%-2.75rem)] sm:basis-0">
                     <div className="text-sm font-medium text-gray-800 break-words">{a.user.name || a.user.email}</div>
                     <div className="text-xs text-gray-600 break-words">{a.user.email}</div>
                   </div>
-                  <span className={`text-xs px-2 py-0.5 rounded-full font-medium shrink-0 ${ROLE_COLORS[a.user.role]}`}>
-                    {t.roles[a.user.role] ?? a.user.role}
-                  </span>
                   <span className="text-xs text-gray-500 shrink-0">
                     {permLabel(a.permission)}
                   </span>

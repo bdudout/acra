@@ -77,13 +77,14 @@ export function buildSsoProvider(cfg: SsoOidcConfig): OAuthConfig<Record<string,
     idToken: true,
     checks: ['pkce', 'state'] as const,
     // Lie une identité OIDC à un compte existant de MÊME e-mail (cas JIT « link »).
-    // Le risque « dangerous » est borné par l'allowlist de domaines + email_verified.
+    // Borné par ssoSignInDecision : allowlist de domaines + email_verified = true exigé pour toute nouvelle identité.
     allowDangerousEmailAccountLinking: true,
     // Le rôle par défaut est persisté dès la création (évite un décalage de session).
     profile(profile: Record<string, unknown>) {
       return {
         id: String(profile.sub ?? ''),
-        email: typeof profile.email === 'string' ? profile.email : '',
+        // Même normalisation que ssoSignInDecision : NextAuth doit chercher le compte qui a été contrôlé.
+        email: typeof profile.email === 'string' ? profile.email.toLowerCase().trim() : '',
         name: typeof profile.name === 'string' ? profile.name : null,
         role: cfg.defaultRole,
       }
@@ -102,12 +103,21 @@ export async function ssoSignInDecision(claims: OidcClaims, providerAccountId?: 
   if (!cfg) return { ok: false, reason: 'sso_desactive' }
   const email = typeof claims.email === 'string' ? claims.email.toLowerCase().trim() : ''
   let userExists = false
+  let alreadyLinked = false
   if (email) {
+    let lectureEnErreur = false
     const u = await prisma.user.findUnique({
       where: { email },
       select: { id: true, role: true, accounts: { where: { provider: SSO_PROVIDER_ID }, select: { providerAccountId: true } } },
-    }).catch(() => null)
+    }).catch(() => { lectureEnErreur = true; return null })
+    // Compte illisible : on ne sait pas si une liaison aurait lieu → refus.
+    if (lectureEnErreur) return { ok: false, reason: 'lecture_compte_impossible' }
     userExists = !!u
+    // NextAuth reconnaît d'abord l'identité (provider + sub) : si elle est déjà rattachée, aucune liaison par e-mail.
+    alreadyLinked = !!providerAccountId && !!(await prisma.account.findUnique({
+      where: { provider_providerAccountId: { provider: SSO_PROVIDER_ID, providerAccountId } },
+      select: { userId: true },
+    }).catch(() => null))
     // Audit 2026-10-01 (T24) : la liaison automatique par e-mail (allowDangerousEmailAccountLinking)
     // ne capture jamais un compte SUPER_ADMIN. Seule une identité DÉJÀ liée à ce compte est admise ;
     // sinon un IdP mal configuré (e-mail modifiable) donnerait l'administration de l'instance.
@@ -117,9 +127,10 @@ export async function ssoSignInDecision(claims: OidcClaims, providerAccountId?: 
     }
   }
   const decision = resolveJitProvisioning(
-    { autoProvision: cfg.autoProvision, defaultRole: cfg.defaultRole, allowedDomains: cfg.allowedDomains },
+    { autoProvision: cfg.autoProvision, defaultRole: cfg.defaultRole, allowedDomains: cfg.allowedDomains, trustMissingEmailVerified: process.env.SSO_TRUST_UNVERIFIED_EMAIL === '1' },
     claims,
     userExists,
+    alreadyLinked,
   )
   if (decision.action === 'deny') {
     await auditLog('LOGIN_FAILED', { userEmail: email || undefined, details: { reason: `sso_${decision.reason}` } })
@@ -147,18 +158,14 @@ export async function syncSsoRoleFromClaims(userId: string, profile: Record<stri
 }
 
 /**
- * Finalise un utilisateur provisionné par SSO (événement createUser NextAuth) :
- * force le rôle par défaut de la config et marque l'e-mail vérifié. No-op si le
- * SSO est désactivé (donc aucun effet sur les autres créations d'utilisateurs).
+ * Données d'un compte CRÉÉ par SSO : rôle par défaut de la config (validé) et e-mail vérifié — l'admission
+ * (ssoSignInDecision) a déjà exigé email_verified ou l'option de l'exploitant. À appliquer à la création seulement :
+ * l'événement `createUser` de next-auth part aussi lors d'une liaison et écraserait le rôle du compte existant.
  */
-export async function finalizeSsoProvisionedUser(userId: string): Promise<void> {
+export async function donneesCompteSso<T extends object>(data: T): Promise<T & { role?: UserRole; emailVerified?: Date | null }> {
   const cfg = await loadSsoOidcConfig()
-  if (!cfg) return
-  await prisma.user.update({
-    where: { id: userId },
-    data: { role: asSsoAssignableRole(cfg.defaultRole) ?? 'ANALYSTE', emailVerified: new Date() },
-  }).catch(() => { /* best-effort */ })
-  await auditLog('LOGIN_SUCCESS', { userId, details: { via: 'sso', provisioned: true } })
+  if (!cfg) return data
+  return { ...data, role: asSsoAssignableRole(cfg.defaultRole) ?? 'ANALYSTE', emailVerified: new Date() }
 }
 
 /** Rôle global assignable par le SSO (jamais SUPER_ADMIN), validé à l'exécution. */

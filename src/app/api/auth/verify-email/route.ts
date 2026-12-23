@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { after, NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { rateLimit, rateLimitHeaders } from '@/lib/rate-limit'
@@ -23,6 +23,34 @@ const schema = z.object({
   action: z.enum(['verify', 'resend']).default('verify'),
 })
 
+/**
+ * Compte éligible à la vérification, ou null. F07 (CWE-841) : le parcours est ouvert à tout compte qui l'EXIGE
+ * (inscription publique) OU sur une instance de démo. Un compte déjà vérifié ou provisionné (admin/IdP) n'y a pas droit.
+ */
+async function compteEligible(email: string) {
+  const [demo, user] = await Promise.all([
+    isDemoInstance(),
+    prisma.user.findUnique({
+      where: { email },
+      select: { id: true, email: true, emailVerified: true, emailVerificationRequired: true },
+    }),
+  ])
+  return user && !user.emailVerified && (demo || user.emailVerificationRequired === true) ? user : null
+}
+
+/** Envoi du code après la réponse : son temps ne dépend plus de l'existence du compte. Ne lève jamais. */
+async function renvoyerCode(email: string, ip: string): Promise<void> {
+  try {
+    const user = await compteEligible(email)
+    if (!user) return
+    const sent = await createAndSendChallenge({ userId: user.id, channel: 'EMAIL', destination: user.email })
+    if (sent.ok) await auditLog('EMAIL_VERIFICATION_SENT', { userId: user.id, userEmail: user.email, ip })
+    else console.error('[verify-email] envoi du code impossible :', sent.error)
+  } catch (e) {
+    console.error('[verify-email] renvoi du code en échec :', e instanceof Error ? e.message : e)
+  }
+}
+
 // POST /api/auth/verify-email — vérifie un e-mail via son code OTP et active le compte.
 export async function POST(req: NextRequest) {
   let parsed: z.infer<typeof schema>
@@ -33,33 +61,19 @@ export async function POST(req: NextRequest) {
   }
   const email = parsed.email.toLowerCase().trim()
   const ip = getClientIp(req)
-  const demo = await isDemoInstance()
-
-  const user = await prisma.user.findUnique({
-    where: { email },
-    select: { id: true, email: true, emailVerified: true, emailVerificationRequired: true },
-  })
-
-  // F07 (CWE-841) : le parcours de vérification est ouvert à tout compte qui
-  // l'EXIGE (inscription publique) OU sur une instance de démo — plus seulement
-  // en démo. Un compte déjà vérifié ou provisionné (admin/IdP) n'est pas éligible.
-  const eligible = !!user && !user.emailVerified && (demo || user.emailVerificationRequired === true)
 
   if (parsed.action === 'resend') {
     // Anti mail-bombing : par adresse (3 / 15 min) ET par IP (5 / 15 min).
-    const byDest = await rateLimit(`emailverif:${email}`, 3, 15 * 60 * 1000)
+    // IP d'abord : une adresse IP bloquée n'épuise pas le quota du destinataire.
     const byIp = await rateLimit(`emailverif-ip:${ip}`, 5, 15 * 60 * 1000)
-    if (!byDest.allowed || !byIp.allowed) {
-      const rl = !byDest.allowed ? byDest : byIp
+    const rl = byIp.allowed ? await rateLimit(`emailverif:${email}`, 3, 15 * 60 * 1000) : byIp
+    if (!rl.allowed) {
       return NextResponse.json(
         { error: 'Trop de demandes. Réessayez plus tard.' },
         { status: 429, headers: rateLimitHeaders(rl.remaining, rl.resetAt) },
       )
     }
-    if (eligible && user) {
-      const sent = await createAndSendChallenge({ userId: user.id, channel: 'EMAIL', destination: user.email })
-      if (sent.ok) await auditLog('EMAIL_VERIFICATION_SENT', { userId: user.id, userEmail: user.email, ip })
-    }
+    after(() => renvoyerCode(email, ip))
     // Réponse générique (ne révèle ni l'existence ni l'état du compte).
     return NextResponse.json({ ok: true })
   }
@@ -75,7 +89,8 @@ export async function POST(req: NextRequest) {
   if (!parsed.code) return NextResponse.json({ error: 'CODE_REQUIRED' }, { status: 400 })
   // F06 (CWE-204) : réponse UNIFORME (400 INVALID_CODE) pour compte absent, déjà
   // vérifié ou non éligible — aucune distinction observable de l'existence/état.
-  if (!eligible || !user) return NextResponse.json({ error: 'INVALID_CODE' }, { status: 400 })
+  const user = await compteEligible(email)
+  if (!user) return NextResponse.json({ error: 'INVALID_CODE' }, { status: 400 })
 
   const result = await verifyChallenge(user.id, parsed.code.trim())
   if (!result.ok) {

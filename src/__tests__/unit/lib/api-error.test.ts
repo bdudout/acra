@@ -26,6 +26,11 @@ describe('apiErrorMessage', () => {
     for (const t of [fr, en, de, es, itLocale]) expect(apiErrorMessage('LAST_ORG_ADMIN', t, 'x')).toBe(t.apiErrors.LAST_ORG_ADMIN)
     expect(en.apiErrors.LAST_ORG_ADMIN).not.toBe(fr.apiErrors.LAST_ORG_ADMIN)
   })
+  it('quota_stockage_depasse traduit dans les 5 langues', () => {
+    const l = [fr, en, de, es, itLocale].map(t => apiErrorMessage('quota_stockage_depasse', t, 'x'))
+    expect(l).not.toContain('quota_stockage_depasse')
+    expect(new Set(l).size).toBe(5)
+  })
   it('chaque code a un libellé non vide dans les 5 langues', () => {
     for (const t of [fr, en, de, es, itLocale]) for (const c of API_ERROR_CODES) expect(t.apiErrors[c]).toMatch(/\S/)
   })

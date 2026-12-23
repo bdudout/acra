@@ -7,7 +7,8 @@ import { beforeEach, describe, it, expect, vi } from 'vitest'
 
 const { updateMany, state } = vi.hoisted(() => {
   const state = { consumed: false }
-  const updateMany = vi.fn(async ({ where }: { where: { consumedAt: unknown } }) => {
+  const updateMany = vi.fn(async ({ where, data }: { where: { consumedAt: unknown }; data: { attempts?: unknown } }) => {
+    if (data.attempts) return { count: 1 } // réservation d'un essai (plafond testé dans mfa-service-plafonds)
     // Simule l'écriture conditionnelle Postgres : ne bascule consumedAt (null→date)
     // qu'une seule fois. Toute course perdante voit consumedAt déjà posé → count 0.
     if (where?.consumedAt === null && !state.consumed) { state.consumed = true; return { count: 1 } }
@@ -48,7 +49,7 @@ describe('verifyChallenge — usage unique atomique (F05)', () => {
       verifyChallenge('u', '123456'),
     ])
     expect([a.ok, b.ok].filter(Boolean).length).toBe(1)
-    expect(updateMany).toHaveBeenCalledTimes(2) // les deux tentent, une seule bascule
+    expect(updateMany.mock.calls.filter(([a]) => !a.data.attempts)).toHaveLength(2) // les deux tentent, une seule bascule
   })
 
   it('une vérification unique du bon code réussit', async () => {

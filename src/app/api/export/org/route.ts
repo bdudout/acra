@@ -4,6 +4,7 @@ import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { analyseWhereClause, type UserRole } from '@/lib/permissions'
 import { getAnalyseScope } from '@/lib/org-context.server'
+import { auditLog, getClientIp } from '@/lib/logger'
 import { rateLimit, rateLimitHeaders } from '@/lib/rate-limit'
 
 /**
@@ -40,6 +41,12 @@ export async function GET(req: NextRequest) {
       revisions: { orderBy: { createdAt: 'desc' } },
     },
     orderBy: { updatedAt: 'desc' },
+  })
+
+  // Extraction en masse de données de risque : tracée comme l'export unitaire.
+  await auditLog('EXPORT', {
+    userId, userRole: scope.role, ...(scope.activeOrgId ? { organizationId: scope.activeOrgId } : {}), targetType: 'analyse', ip: getClientIp(req),
+    details: { format: 'json', portee: 'organisation', nombre: analyses.length, analyseIds: analyses.slice(0, 500).map(a => a.id) },
   })
 
   const body = JSON.stringify({ exportedAt: new Date().toISOString(), count: analyses.length, analyses }, null, 2)

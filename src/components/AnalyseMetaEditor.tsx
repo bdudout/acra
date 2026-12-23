@@ -1,10 +1,11 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Pencil, X } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n/context'
 import { apiErrorMessage } from '@/lib/api-error'
+import { useModalA11y } from '@/lib/use-modal-a11y'
 import { useEbiosData } from '@/lib/i18n/use-ebios-data'
 import { secteursVisibles } from '@/lib/secteurs-masques'
 import { normalizeSousSecteurs } from '@/lib/sous-secteurs'
@@ -41,6 +42,10 @@ export default function AnalyseMetaEditor({ analyseId, nom, organisation, secteu
   const [form, setForm] = useState({ nom, organisation: organisation ?? '', secteur: secteur ?? '', sousSecteurs: initialSS, patternsArchi: initialPatterns })
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const titreId = useId()
+  const nomRef = useRef<HTMLInputElement>(null)
+  // Focus sur le nom à l'ouverture, focus piégé, Échap = Annuler, focus rendu au crayon (hook partagé).
+  const { dialogProps } = useModalA11y({ onClose: () => setOpen(false), active: open, initialFocus: nomRef })
 
   // Plafond de sélection de l'organisation (lu à l'ouverture du formulaire).
   useEffect(() => {
@@ -77,18 +82,21 @@ export default function AnalyseMetaEditor({ analyseId, nom, organisation, secteu
 
       {open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setOpen(false)}>
-          <form onSubmit={save} onClick={e => e.stopPropagation()}
-            className="bg-white dark:bg-gray-800 rounded-xl shadow-xl max-w-lg w-full p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-gray-800 dark:text-gray-100">{t.analysis.editMeta}</h2>
+          {/* Hauteur bornée à l'écran : seuls les champs défilent, titre, erreur et boutons restent visibles. */}
+          <div {...dialogProps} aria-labelledby={titreId} onClick={e => e.stopPropagation()}
+            className="bg-white dark:bg-gray-800 rounded-xl shadow-xl max-w-lg w-full max-h-[calc(100dvh-2rem)] flex flex-col">
+          <form onSubmit={save} className="flex min-h-0 flex-1 flex-col">
+            <div className="flex shrink-0 items-center justify-between p-5 pb-3">
+              <h2 id={titreId} className="text-sm font-semibold text-gray-800 dark:text-gray-100">{t.analysis.editMeta}</h2>
               <button type="button" onClick={() => setOpen(false)} className="text-gray-400 hover:text-gray-600" aria-label={t.cancel}><X size={18} aria-hidden="true" /></button>
             </div>
 
-            {error && <div className="bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-red-700 dark:text-red-300 rounded-lg px-3 py-2 text-sm">{error}</div>}
+            {error && <div role="alert" className="mx-5 mb-3 shrink-0 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-red-700 dark:text-red-300 rounded-lg px-3 py-2 text-sm">{error}</div>}
 
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 pb-4">
             <label className="block">
               <span className="text-sm text-gray-700 dark:text-gray-300">{t.newAnalysis.name} <span className="text-red-500">*</span></span>
-              <input className={`mt-1 ${inputCls}`} value={form.nom} onChange={e => setForm({ ...form, nom: e.target.value })} required />
+              <input ref={nomRef} className={`mt-1 ${inputCls}`} value={form.nom} onChange={e => setForm({ ...form, nom: e.target.value })} required />
             </label>
 
             <label className="block">
@@ -109,12 +117,14 @@ export default function AnalyseMetaEditor({ analyseId, nom, organisation, secteu
             <SousSecteursPicker secteur={form.secteur} value={form.sousSecteurs} onChange={v => setForm({ ...form, sousSecteurs: v })} />
 
             <PatternsArchiPicker value={form.patternsArchi} max={patternsMax} hiddenCodes={hiddenPatterns} onChange={v => setForm({ ...form, patternsArchi: v })} />
+            </div>
 
-            <div className="flex justify-end gap-2 pt-1">
+            <div className="flex shrink-0 justify-end gap-2 border-t border-gray-100 px-5 py-3 dark:border-gray-700">
               <button type="button" onClick={() => setOpen(false)} className="px-3 py-2 text-sm rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700">{t.cancel}</button>
               <button type="submit" disabled={saving} className="px-3 py-2 text-sm rounded-lg bg-ebios-600 hover:bg-ebios-700 text-white font-medium disabled:opacity-50">{saving ? t.workshop.saving : t.save}</button>
             </div>
           </form>
+          </div>
         </div>
       )}
     </>

@@ -23,7 +23,7 @@ export type EtatQualiteLigne = { validationEnAttente: boolean; blocageDemande: B
 type CfgQualite = { quatreYeuxNiveau: string; quatreYeuxActions: readonly string[]; secondeLigneActive: boolean; validationAnalyseSystematique?: boolean; adminValideurRisquesActive?: boolean; memeValideurDeuxNiveauxActive?: boolean }
 
 /** Membres actifs de l'organisation avec leur rôle effectif (appartenance directe, sinon SUBTREE d'un ancêtre). */
-async function membresOrganisation(orgId: string): Promise<{ userId: string; role: string }[]> {
+export async function membresOrganisation(orgId: string): Promise<{ userId: string; role: string }[]> {
   const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { path: true } })
   if (!org) return []
   const rows = await prisma.orgMembership.findMany({

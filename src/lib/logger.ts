@@ -19,14 +19,18 @@ const LOG_DIR = IS_PROD
   ? '/tmp/logs'
   : join(process.cwd(), 'logs')
 
+// Plafond par journal (error, combined) : 3 fichiers de 10 Mo, le courant gardant son nom. Sans lui, /tmp/logs
+// grossissait sans limite dans la couche du conteneur.
+const FILE_LIMITS = { maxsize: 10 * 1024 * 1024, maxFiles: 3, tailable: true }
+
 // Créer le répertoire si nécessaire — best-effort, ne jamais crasher l'app
 const fileTransports: InstanceType<typeof transports.File>[] = []
 if (IS_PROD) {
   try {
     mkdirSync(LOG_DIR, { recursive: true })
     fileTransports.push(
-      new transports.File({ filename: join(LOG_DIR, 'error.log'), level: 'error' }),
-      new transports.File({ filename: join(LOG_DIR, 'combined.log') }),
+      new transports.File({ filename: join(LOG_DIR, 'error.log'), level: 'error', ...FILE_LIMITS }),
+      new transports.File({ filename: join(LOG_DIR, 'combined.log'), ...FILE_LIMITS }),
     )
   } catch {
     // Pas de droits sur le FS — log console uniquement (ex: environnement read-only)

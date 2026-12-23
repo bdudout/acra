@@ -153,9 +153,21 @@ function slugify(s: string): string {
   return dashed.slice(debut, fin).slice(0, 32) || 'org'
 }
 
-/** Nombre d'organisations démo actives (hors organisation racine « global »). */
+/** Inscription publique jamais confirmée : e-mail à vérifier, aucune connexion. */
+const COMPTE_EN_ATTENTE = { emailVerificationRequired: true, emailVerified: null, lastLoginAt: null } as const
+
+/** Délai laissé pour confirmer l'e-mail avant suppression du compte en attente (démo). */
+const DELAI_VERIFICATION_MS = 24 * 60 * 60 * 1000
+
+/**
+ * Nombre d'organisations démo actives (hors organisation racine « global »). Celles dont tous les membres
+ * sont des inscriptions jamais confirmées ne comptent pas : sinon, des inscriptions en masse avec de
+ * fausses adresses fermaient la démo à tous (plafond atteint sans aucun utilisateur réel).
+ */
 export function activeDemoOrgCount(): Promise<number> {
-  return prisma.organization.count({ where: { actif: true, id: { not: 'global' } } })
+  return prisma.organization.count({
+    where: { actif: true, id: { not: 'global' }, NOT: { membres: { some: {}, every: { user: COMPTE_EN_ATTENTE } } } },
+  })
 }
 
 /** Vrai si l'instance de démo a atteint son plafond d'organisations actives. */
@@ -346,4 +358,41 @@ export async function purgeExpiredDemoOrgs(now: Date = new Date()): Promise<Demo
     orgIds.push(...unit.orgIds)
   }
   return { purged: orgIds.length, orgIds, failed }
+}
+
+/**
+ * Supprime les inscriptions publiques jamais confirmées après 24 h, avec leur organisation (démo prouvée
+ * uniquement). Prudence : un compte ayant une analyse, ou rattaché à « global », à une organisation partagée,
+ * ou pourvue de sous-organisations ou d'analyses, est laissé intact. Le compte part d'abord, SOUS CONDITION
+ * qu'il soit toujours en attente : une confirmation simultanée l'emporte et conserve l'organisation.
+ */
+export async function purgeComptesNonVerifies(now: Date = new Date()): Promise<{ comptes: number; orgIds: string[]; failed: string[] }> {
+  if (!(await isDemoInstance())) return { comptes: 0, orgIds: [], failed: [] }
+  const where = { ...COMPTE_EN_ATTENTE, createdAt: { lt: new Date(now.getTime() - DELAI_VERIFICATION_MS) }, analyses: { none: {} } }
+  const users = await prisma.user.findMany({
+    where: { ...where, memberships: { every: { organization: { id: { not: 'global' }, enfants: { none: {} }, analyses: { none: {} } } } } },
+    select: { id: true, memberships: { select: { organization: { select: { id: true, membres: { select: { userId: true } } } } } } },
+    orderBy: { createdAt: 'asc' },
+    take: 500, // borne par passage (toutes les heures)
+  })
+  let comptes = 0
+  const orgIds: string[] = []
+  const failed: string[] = []
+  for (const u of users) {
+    const orgs = u.memberships.map(m => m.organization)
+    if (orgs.some(o => o.membres.some(m => m.userId !== u.id))) continue
+    const { count } = await prisma.user.deleteMany({ where: { ...where, id: u.id } })
+    if (count === 0) continue
+    comptes++
+    for (const o of orgs) {
+      try {
+        await purgeOrgSubtree([o.id])
+        orgIds.push(o.id)
+      } catch (e) {
+        logger.error('Purge démo : échec de suppression d\'une organisation non vérifiée', { organizationId: o.id, error: e instanceof Error ? e.name : 'Error' })
+        failed.push(o.id)
+      }
+    }
+  }
+  return { comptes, orgIds, failed }
 }

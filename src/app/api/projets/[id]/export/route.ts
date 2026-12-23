@@ -10,6 +10,7 @@ import { getT, LOCALES, type Locale } from '@/lib/i18n'
 import { chargerVueProjet } from '@/lib/projet-vue.server'
 import { donneesProjetPptx, labelsProjetPptx, renderProjetPptx } from '@/lib/projet-pptx'
 import { auditLog, getClientIp } from '@/lib/logger'
+import { refusDebitExport } from '@/lib/export-debit.server'
 
 export const dynamic = 'force-dynamic'
 type Params = { params: Promise<{ id: string }> }
@@ -24,6 +25,8 @@ export async function GET(req: NextRequest, { params }: Params) {
   const locale: Locale = (LOCALES as string[]).includes(lang) ? lang as Locale : 'fr'
   const role = (u.role ?? 'ANALYSTE') as UserRole
   const { id } = await params
+  const refusDebit = await refusDebitExport('projet', u.id)
+  if (refusDebit) return refusDebit
   const v = await chargerVueProjet(id, u.id, role, locale)
   if (!v) return NextResponse.json({ error: 'Projet introuvable' }, { status: 404 })
 

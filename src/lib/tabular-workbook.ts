@@ -2,7 +2,7 @@
 // Point unique pour l'aperçu et l'exécution de l'assistant d'import : mêmes bornes, mêmes verdicts.
 
 import ExcelJS from 'exceljs'
-import { checkXlsxArchive } from '@/lib/xlsx-guard'
+import { verifyXlsxArchive } from '@/lib/xlsx-guard'
 import { csvToWorkbook } from '@/lib/csv-workbook'
 import { jsonToWorkbook } from '@/lib/json-workbook'
 import { diagnoseJsonText } from '@/lib/import-json-diagnostic'
@@ -23,7 +23,7 @@ export async function loadTabularWorkbook(buffer: Buffer, filename: string): Pro
     if (!diag.ok) return { ok: false, status: 400, error: diag.code, details: { line: diag.line, column: diag.column, snippet: diag.snippet, hint: diag.hint } }
     return { ok: true, workbook: jsonToWorkbook(buffer, filename) }
   }
-  const archive = checkXlsxArchive(buffer)
+  const archive = await verifyXlsxArchive(buffer)
   if (!archive.ok) return { ok: false, status: archive.reason === 'NOT_ZIP' ? 422 : 413, error: archive.reason === 'NOT_ZIP' ? 'excel_workbook_unreadable' : 'excel_file_too_large' }
   const workbook = new ExcelJS.Workbook()
   await workbook.xlsx.load(buffer as never)

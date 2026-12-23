@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { refusDebitExport } from '@/lib/export-debit.server'
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { type UserRole } from '@/lib/permissions'
@@ -33,6 +34,10 @@ export const GET = withAccess({ org: 'none' }, async (req, { user, params }) => 
   const g = await garde(user, params.id)
   if ('error' in g) return g.error as NextResponse
   const { c, id } = g
+  if (new URL(req.url).searchParams.has('regime')) {
+    const refusDebit = await refusDebitExport('declaration', user.id)
+    if (refusDebit) return refusDebit
+  }
   const row = await prisma.incident.findUnique({
     where: { id },
     select: {

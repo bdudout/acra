@@ -15,6 +15,9 @@ vi.mock('@/lib/prisma', () => ({
 }))
 vi.mock('@/lib/document-storage', () => ({ getDocumentStorage: async () => ({ put: m.put, delete: m.del }) }))
 
+const quota = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/stockage-quota.server', () => ({ quotaDepasse: quota }))
+
 import { importerPssi } from '@/lib/mcp/pssi-import.server'
 import { sanitizePssiProposal } from '@/lib/mcp/pssi-proposal'
 
@@ -22,6 +25,7 @@ const p = sanitizePssiProposal({ titre: 'PSSI groupe', version: '3.2', date: '20
 const ctx = { organizationId: 'orgA', userId: 'admin', proposalId: 'prop1', suiviConformite: true }
 
 beforeEach(() => {
+  quota.mockReset().mockResolvedValue(false)
   Object.values(m).forEach(f => f.mockReset())
   m.refFind.mockResolvedValue(null); m.propUpdate.mockResolvedValue({ count: 1 }); m.refCreate.mockResolvedValue({ id: 'ref1' }); m.confUpsert.mockResolvedValue({ id: 'conf1' }); m.del.mockResolvedValue(undefined)
 })
@@ -51,6 +55,13 @@ describe('importerPssi', () => {
     m.propUpdate.mockResolvedValueOnce({ count: 0 })
     expect(await importerPssi(p, ctx)).toEqual({ ok: false, error: 'conflit_concurrent', status: 409 })
     expect(m.del).toHaveBeenCalledWith(m.put.mock.calls[1][0])
+  })
+  it('quota de stockage de l’organisation atteint → 413 sans rien déposer ni créer', async () => {
+    quota.mockResolvedValueOnce(true)
+    expect(await importerPssi(p, ctx)).toEqual({ ok: false, error: 'quota_stockage_depasse', status: 413 })
+    expect(quota).toHaveBeenCalledWith('orgA', expect.any(Number))
+    expect(m.put).not.toHaveBeenCalled()
+    expect(m.refCreate).not.toHaveBeenCalled()
   })
   it('sans suivi demandé : aucun suivi de conformité créé', async () => {
     await importerPssi(p, { ...ctx, suiviConformite: false })

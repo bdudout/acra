@@ -11,6 +11,7 @@ import { Prisma } from '@prisma/client'
 import { lirePagination, paginer } from '@/lib/pagination'
 import { TRIS_ANALYSES, compterTermineesSansApprobation, filtrerAnalyses, statutDepuisParam, trierAnalyses } from '@/lib/analyses-liste'
 import { analyseWhereClause } from '@/lib/permissions'
+import { soclesWhere } from '@/lib/socles.server'
 import { getAnalyseScope } from '@/lib/org-context.server'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { MAX_SOUS_SECTEURS, resolveSousSecteursUpdate } from '@/lib/sous-secteurs'
@@ -156,14 +157,7 @@ export const POST = withAccess({ org: 'none', rateLimit: { bucket: 'analyses' } 
     let socleData: { cadrage?: any; sourcesRisque?: any[] } = {}
     if (data.socleId) {
       const socle = await prisma.analyse.findFirst({
-        where: {
-          id: data.socleId,
-          isSocle: true,
-          OR: [
-            { userId },
-            { accesUtilisateurs: { some: { userId } } },
-          ],
-        },
+        where: { ...(await soclesWhere(userId, orgId, __org.scope)), id: data.socleId },
         include: {
           cadrage: true,
           sourcesRisque: true,

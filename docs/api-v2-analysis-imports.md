@@ -99,8 +99,10 @@ lectures de classeur par 10 min et par clé), `profil_introuvable`,
 
 ## Erreurs et sécurité
 
-- `400 Import invalide` : JSON ou contrat invalide ; le détail explique le champ
-  rejeté et aucune donnée n'est créée.
+- `400 Import invalide` : JSON ou contrat invalide ; `details` donne un code
+  (`invalid_json`, `duplicate_external_id:…`) ou les champs rejetés
+  (`risks.0.title:too_small`) et aucune donnée n'est créée.
+- `500 import_failed` : erreur interne, sans détail (consignée dans le journal du serveur).
 - `401` / `403` : clé API absente, invalide ou sans le scope nécessaire (`write`
   pour aperçu/import, `read` pour le reçu).
 - `404 import_not_found` : reçu inexistant ou hors organisation de la clé, sans

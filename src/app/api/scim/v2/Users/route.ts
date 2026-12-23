@@ -3,6 +3,9 @@ import { authenticateApiRequest } from '@/lib/api-auth.server'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { scimUserToAcra, parseScimUserNameFilter, scimListResponse, scimError } from '@/lib/scim'
 import { scimFindByEmail, scimProvision } from '@/lib/scim.server'
+import { rateLimit, rateLimitHeaders } from '@/lib/rate-limit'
+import { getMembershipMode } from '@/lib/org-invitation.server'
+import { gardeInvitationDemo } from '@/lib/demo-garde-fous.server'
 
 export const dynamic = 'force-dynamic'
 
@@ -21,7 +24,8 @@ export async function GET(req: NextRequest) {
   return scimJson(scimListResponse(resources, resources.length))
 }
 
-// POST /api/scim/v2/Users — provisionne un compte dans l'org de la clé.
+// POST /api/scim/v2/Users — provisionne un compte dans l'org de la clé (201), ou l'invite si l'instance exige le
+// consentement (202, ressource inactive jusqu'à l'acceptation).
 export async function POST(req: NextRequest) {
   const auth = await authenticateApiRequest(req, 'provision')
   if (!auth.ok) return scimJson(scimError(auth.status, auth.error), auth.status)
@@ -30,11 +34,23 @@ export async function POST(req: NextRequest) {
   const fields = scimUserToAcra(body)
   if (!fields) return scimJson(scimError(400, 'userName (e-mail) requis'), 400)
 
-  const { conflict, resource } = await scimProvision(auth.organizationId, fields)
+  // Mode INVITATION : chaque appel envoie un e-mail, mêmes plafonds que l'écran des membres.
+  if ((await getMembershipMode()).mode === 'INVITATION') {
+    const [parCle, parDest] = await Promise.all([
+      rateLimit(`org-invite:apikey:${auth.keyId}`, 30, 60 * 60 * 1000),
+      rateLimit(`org-invite-dest:${fields.email.toLowerCase().trim()}`, 3, 60 * 60 * 1000),
+    ])
+    const refus = !parCle.allowed ? parCle : !parDest.allowed ? parDest : null
+    if (refus) return NextResponse.json(scimError(429, 'trop d’invitations, réessayez plus tard'), { status: 429, headers: { ...SCIM_CT, ...rateLimitHeaders(refus.remaining, refus.resetAt) } })
+    const refusDemo = await gardeInvitationDemo(auth.organizationId)
+    if (refusDemo) return scimJson(scimError(403, 'plafond d’invitations du site de démonstration atteint'), 403)
+  }
+
+  const { conflict, invited, resource } = await scimProvision(auth.organizationId, fields, auth.actorUserId ?? `apikey:${auth.keyId}`)
   if (conflict) return scimJson(scimError(409, 'utilisateur déjà présent dans l’organisation'), 409)
   await auditLog('ORGANIZATION_CONFIG_UPDATED', {
     userId: `apikey:${auth.keyId}`, userRole: 'API', organizationId: auth.organizationId, ip: getClientIp(req),
-    details: { scope: 'scim', action: 'provision', email: fields.email },
+    details: { scope: 'scim', action: invited ? 'invite' : 'provision', email: fields.email },
   })
-  return scimJson(resource, 201)
+  return scimJson(resource, invited ? 202 : 201)
 }

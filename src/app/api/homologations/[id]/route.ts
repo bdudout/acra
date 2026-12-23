@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/prisma'
-import { analyseAccessWhere, getAccessibleOrgIds, getEffectiveRoleForOrg } from '@/lib/org-context.server'
+import { analyseAccessWhere, getAccessibleOrgIds, roleSurRessource } from '@/lib/org-context.server'
 import { getOrgConfig } from '@/lib/org-config.server'
 import { type UserRole } from '@/lib/permissions'
 import { withAccess } from '@/lib/with-access.server'
@@ -20,7 +20,7 @@ async function charger(userId: string, instanceRole: UserRole, id: string) {
   if (!all && !ids.includes(h.organizationId)) return { error: NextResponse.json({ error: 'Introuvable' }, { status: 404 }) }
   if (!(await getOrgConfig(h.organizationId)).homologationsActive) return { error: NextResponse.json({ error: 'Module inactif' }, { status: 403 }) }
   // Rôle EFFECTIF dans l'organisation de l'homologation (pas le rôle d'instance).
-  const role = ((await getEffectiveRoleForOrg(userId, instanceRole, h.organizationId)) ?? instanceRole) as UserRole
+  const role = await roleSurRessource(userId, instanceRole, h.organizationId)
   return { h, role }
 }
 

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { refusDebitExport } from '@/lib/export-debit.server'
 import { prisma } from '@/lib/prisma'
 import { Prisma } from '@prisma/client'
 import { getAnalyseScope } from '@/lib/org-context.server'
@@ -35,6 +36,10 @@ export async function GET(req: NextRequest) {
   const cfg = await getOrgConfig(orgId)
   if (!cfg.reglementaireActive) return NextResponse.json({ active: false, arrangements: [] })
 
+  if (new URL(req.url).searchParams.get('format') === 'csv') {
+    const refusDebit = await refusDebitExport('registre-tic', g.user.id)
+    if (refusDebit) return refusDebit
+  }
   const rows = await chargerArrangementsTic(orgId)
   const asLib = rows as unknown as ArrangementTic[]
 

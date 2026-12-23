@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { getAccessibleOrgIds, getEffectiveRoleForOrg } from '@/lib/org-context.server'
+import { getAccessibleOrgIds, roleSurRessource } from '@/lib/org-context.server'
 import { getOrgConfig } from '@/lib/org-config.server'
 import { peutDefinir, type UserRole, optionsDefinition } from '@/lib/permissions'
 import { donneesDeclinaison, planDeclinaison } from '@/lib/controle-reseau'
@@ -26,7 +26,7 @@ export const POST = withAccess({ org: 'none', rateLimit: { bucket: 'controles-de
   const cfg = await getOrgConfig(ref.organizationId)
   if (!cfg.controlePermanentActive) return NextResponse.json({ error: 'Module inactif' }, { status: 403 })
   // Rôle EFFECTIF dans l'organisation mère : définir le plan de contrôle du réseau relève de la 2ᵉ ligne.
-  const role = ((await getEffectiveRoleForOrg(userId, instanceRole, ref.organizationId)) ?? instanceRole) as UserRole
+  const role = await roleSurRessource(userId, instanceRole, ref.organizationId)
   if (!peutDefinir(role, optionsDefinition(cfg))) return NextResponse.json({ error: 'Action non autorisée' }, { status: 403 })
   if (ref.referenceId) return NextResponse.json({ error: 'deja_declinaison' }, { status: 409 })
 

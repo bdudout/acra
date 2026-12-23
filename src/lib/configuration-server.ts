@@ -4,8 +4,9 @@
  * Isolé de `risk-scale.ts` (pur, importable côté client) car ce module dépend de
  * Prisma et ne doit jamais être embarqué dans un bundle client.
  *
- * L'échelle/seuils sont un singleton global (`Configuration` id="global") défini
- * par l'ADMIN et partagé par toutes les analyses. À défaut, valeurs par défaut.
+ * L'échelle/seuils partagés sont un singleton (`Configuration` id="global") réglé par le
+ * SUPER_ADMIN, ou par l'ADMIN d'une instance à une seule organisation (la ligne porte aussi les réglages d'instance) ; en portée PER_ORG, chaque
+ * organisation a sa propre ligne, réglée par son ADMIN. À défaut, valeurs par défaut.
  */
 
 import type { Prisma } from '@prisma/client'

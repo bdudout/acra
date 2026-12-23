@@ -1,9 +1,8 @@
 import { prisma } from '@/lib/prisma'
 import { lockAnalyse } from '@/lib/row-lock.server'
-import { countOrgMembers } from '@/lib/org-context.server'
 import { getOrgConfig, optionsStructure } from '@/lib/org-config.server'
 import { NextResponse } from 'next/server'
-import { canSubmitAnalyse, canApproveAnalyse, canAutoValidateAnalyse } from '@/lib/permissions'
+import { canSubmitAnalyse, canApproveAnalyse } from '@/lib/permissions'
 import { withAccess } from '@/lib/with-access.server'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { applyApprobation, sanitizeApprobations } from '@/lib/projet360'
@@ -14,6 +13,7 @@ import { quatreYeuxCouvre } from '@/lib/quatre-yeux-config'
 import { exigeQuatreYeux } from '@/lib/qualite-donnee'
 import { getEffectiveScaleConfig } from '@/lib/configuration-server'
 import { approbationBloqueeParValidationGlobale } from '@/lib/options-golden'
+import { chargerDroitsApprobation } from '@/lib/droits-approbation.server'
 import { peutApprouverAnalyse, peutSoumettreDepuis, transitionStatutPatch } from '@/lib/analyse-statut-transition'
 
 // POST /api/analyses/[id]/approbation
@@ -42,10 +42,10 @@ export const POST = withAccess({ org: { analyse: 'id' }, rateLimit: { bucket: 'a
   // Auto-validation (organisation MONO-UTILISATEUR) : le propriétaire valide
   // directement son analyse (EN_COURS/REJETE → APPROUVE) car il n'existe aucun
   // second compte pour approuver. Journalisée `autoValidation`. La séparation des
-  // tâches (#120) reprend dès qu'un 2e membre existe.
+  // tâches (#120) reprend dès qu'un 2e membre, ou un valideur hérité d'une organisation parente (B2), existe.
   if (action === 'VALIDER') {
-    const memberCount = await countOrgMembers(analyse.organizationId)
-    if (!canAutoValidateAnalyse(sessionUser, ownership, memberCount, structure)) {
+    const droits = await chargerDroitsApprobation(sessionUser, { ...ownership, organizationId: analyse.organizationId }, structure)
+    if (!droits.autoValider) {
       return NextResponse.json({ error: 'Auto-validation réservée aux organisations mono-utilisateur' }, { status: 403 })
     }
     if (!peutSoumettreDepuis(analyse.statut, lue?.approuveLe)) {
@@ -197,8 +197,10 @@ export const POST = withAccess({ org: { analyse: 'id' }, rateLimit: { bucket: 'a
 
   // Annulation d'une approbation (recette 2026-12-16, KO-4) : réservée à qui peut approuver (rôle effectif),
   // depuis APPROUVE (ou TERMINE / ARCHIVE approuvée) ; l'analyse repart EN_COURS ; journalisée comme l'approbation.
+  // B2 (recette 2026-12-23) : ouverte aussi à l'auteur quand aucun autre valideur n'existe (journalisé `sansAutreValideur`).
   if (action === 'ANNULER') {
-    if (!peutApprouverAnalyse(sessionUser, ownership, structure)) {
+    const droits = await chargerDroitsApprobation(sessionUser, { ...ownership, organizationId: analyse.organizationId }, structure)
+    if (!droits.revenir) {
       return NextResponse.json({ error: 'annulation_approbation_reservee' }, { status: 403 })
     }
     const decision = transitionStatutPatch(analyse.statut, 'EN_COURS', { peutApprouver: true, approuvee: lue?.approuveLe != null })
@@ -209,7 +211,7 @@ export const POST = withAccess({ org: { analyse: 'id' }, rateLimit: { bucket: 'a
       where: { id },
       data: { statut: 'EN_COURS', approbateurId: null, approuveLe: null, commentaireApprobation: null, approbations: [] },
     })
-    await auditLog('ANALYSE_APPROVAL_REVOKED', { userId, userRole, organizationId: analyse.organizationId, targetId: id, targetType: 'analyse', ip: getClientIp(req), details: { nom, de: analyse.statut, vers: 'EN_COURS', role: effRole, approbateurPrecedent: lue?.approbateurId ?? null, commentaire: commentaire ?? null } })
+    await auditLog('ANALYSE_APPROVAL_REVOKED', { userId, userRole, organizationId: analyse.organizationId, targetId: id, targetType: 'analyse', ip: getClientIp(req), details: { nom, de: analyse.statut, vers: 'EN_COURS', role: effRole, approbateurPrecedent: lue?.approbateurId ?? null, commentaire: commentaire ?? null, ...(droits.revenirSansAutreValideur ? { sansAutreValideur: true } : {}) } })
     return NextResponse.json(updated)
   }
 

@@ -4,11 +4,11 @@
 // leurs risques à traiter non importés, droits de validation (mêmes règles que la page de l'analyse : rôle effectif
 // dans l'organisation, petite structure, auto-validation mono-utilisateur).
 import { prisma } from '@/lib/prisma'
-import { analyseAccessWhere, countOrgMembers, getEffectiveRoleForOrg } from '@/lib/org-context.server'
+import { analyseAccessWhere, getEffectiveRoleForOrg } from '@/lib/org-context.server'
 import { getOrgConfig, optionsStructure } from '@/lib/org-config.server'
 import { getEffectiveScaleConfig } from '@/lib/configuration-server'
 import {
-  canAcceptResidualRisks, canAutoValidateAnalyse, canCreateAnalyse, canEditAnalyse, canManageAccess,
+  canAcceptResidualRisks, canCreateAnalyse, canEditAnalyse, canManageAccess,
   canSubmitAnalyse, canViewAnalyse, resolveAnalyseRole, type UserRole,
 } from '@/lib/permissions'
 import { syntheseProjet } from '@/lib/projet-synthese'
@@ -22,7 +22,7 @@ import { getEbiosData } from '@/lib/ebios-data-i18n'
 import type { Locale } from '@/lib/i18n'
 import { burndownPlans } from '@/lib/projet-burndown'
 import { sanitizeApprobations } from '@/lib/projet360'
-import { peutApprouverAnalyse } from '@/lib/analyse-statut-transition'
+import { chargerDroitsApprobation } from '@/lib/droits-approbation.server'
 import { analysesCyberDuProjet } from '@/lib/projet360-sources.server'
 import { normalizePatterns, PATTERNS_MAX_MAX } from '@/lib/patterns-archi'
 import { resumeRisquesResiduels } from '@/lib/acceptation-residuels'
@@ -90,6 +90,7 @@ export async function chargerVueProjet(id: string, userId: string, instanceRole:
   const userWorkflow = { id: userId, role }
   const structure = await optionsStructure(analyse.organizationId)
   const canEdit = canEditAnalyse(userWorkflow, ownership)
+  const droits = await chargerDroitsApprobation(userWorkflow, { ...ownership, organizationId: analyse.organizationId }, structure)
   const canCreateCyber = !!analyse.organizationId && canCreateAnalyse(userWorkflow, structure)
   const validation = {
     access: {
@@ -98,8 +99,9 @@ export async function chargerVueProjet(id: string, userId: string, instanceRole:
       canManage: canManageAccess(sessionUser, ownership),
       canSubmit: canSubmitAnalyse(userWorkflow, ownership, structure),
       canEdit,
-      canApprove: peutApprouverAnalyse(userWorkflow, ownership, structure),
-      canAutoValidate: canAutoValidateAnalyse(userWorkflow, ownership, await countOrgMembers(analyse.organizationId), structure),
+      canApprove: droits.approuver,
+      canAutoValidate: droits.autoValider,
+      sansAutreValideur: droits.sansAutreValideur,
       commentaireApprobation: analyse.commentaireApprobation ?? null,
       approuveLe: analyse.approuveLe ? analyse.approuveLe.toISOString() : null,
       approbateurId: analyse.approbateurId ?? null,

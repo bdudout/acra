@@ -15,6 +15,7 @@ import { buildSoaExport, libellerCategoriesSoa, type SoaControleLite } from '@/l
 import { getFrameworkCategories } from '@/lib/frameworks-data'
 import { renderSoaPptx } from '@/lib/soa-pptx'
 import { loadPdfRuntime } from '@/lib/pdf-runtime'
+import { refusDebitExport } from '@/lib/export-debit.server'
 
 /**
  * GET /api/organizations/[orgId]/conformite/soa?referentiel=ISO27001
@@ -39,6 +40,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ orgI
   const roleEffectif = (await getEffectiveRoleForOrg(userId, userRole, orgId)) ?? scope.role
   const refusSoa = motifRefusSoa(roleEffectif, await getOrgConfig(orgId))
   if (refusSoa) return NextResponse.json({ error: refusSoa }, { status: 403 })
+  const refusDebit = await refusDebitExport('soa', userId)
+  if (refusDebit) return refusDebit
 
   const referentiel = new URL(req.url).searchParams.get('referentiel') ?? ''
   // Suivi ciblé : "" (socle org-wide, défaut) ou un libellé d'entité/socle.

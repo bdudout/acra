@@ -1,19 +1,21 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 
 // Mocks : Prisma (SSOConfig + User) et déchiffrement du secret.
 const ssoFindUnique = vi.fn()
 const userFindUnique = vi.fn()
 const userUpdate = vi.fn()
+const accountFindUnique = vi.fn()
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     sSOConfig: { findUnique: (...a: unknown[]) => ssoFindUnique(...a) },
+    account: { findUnique: (...a: unknown[]) => accountFindUnique(...a) },
     user: { findUnique: (...a: unknown[]) => userFindUnique(...a), update: (...a: unknown[]) => userUpdate(...a), updateMany: (...a: unknown[]) => userUpdate(...a) },
   },
 }))
 vi.mock('@/lib/secret-crypto', () => ({ decryptSecret: (v: string | null) => v }))
 vi.mock('@/lib/logger', () => ({ auditLog: vi.fn() }))
 
-import { loadSsoOidcConfig, ssoEnabled, ssoSignInDecision, syncSsoRoleFromClaims, isSsoLinkRefused } from '@/lib/sso.server'
+import { buildSsoProvider, loadSsoOidcConfig, ssoEnabled, ssoSignInDecision, syncSsoRoleFromClaims, isSsoLinkRefused } from '@/lib/sso.server'
 
 const VALID = {
   id: 'global', enabled: true, protocol: 'OIDC',
@@ -46,7 +48,42 @@ describe('loadSsoOidcConfig', () => {
 })
 
 describe('ssoSignInDecision', () => {
-  beforeEach(() => { ssoFindUnique.mockReset(); userFindUnique.mockReset(); ssoFindUnique.mockResolvedValue(VALID) })
+  beforeEach(() => { ssoFindUnique.mockReset(); userFindUnique.mockReset(); accountFindUnique.mockReset(); ssoFindUnique.mockResolvedValue(VALID); accountFindUnique.mockResolvedValue(null) })
+  afterEach(() => vi.unstubAllEnvs())
+
+  it('compte existant non lié : liaison refusée si email_verified est absent ou faux', async () => {
+    userFindUnique.mockResolvedValue({ id: 'u1', role: 'RSSI', accounts: [] })
+    for (const email_verified of [undefined, false, 'false', null, 1]) {
+      expect(await ssoSignInDecision({ email: 'a@acme.com', email_verified }, 'idp-1')).toEqual({ ok: false, reason: 'email_non_verifie' })
+    }
+    expect(await ssoSignInDecision({ email: 'a@acme.com', email_verified: 'true' }, 'idp-1')).toEqual({ ok: true })
+  })
+  it('identité DÉJÀ liée : la connexion ne dépend pas de email_verified absent', async () => {
+    userFindUnique.mockResolvedValue({ id: 'u1', role: 'RSSI', accounts: [{ providerAccountId: 'idp-1' }] })
+    accountFindUnique.mockResolvedValue({ userId: 'u1' })
+    expect(await ssoSignInDecision({ email: 'a@acme.com' }, 'idp-1')).toEqual({ ok: true })
+  })
+  it('SSO_TRUST_UNVERIFIED_EMAIL=1 : claim absent accepté, claim faux toujours refusé', async () => {
+    userFindUnique.mockResolvedValue({ id: 'u1', role: 'RSSI', accounts: [] })
+    vi.stubEnv('SSO_TRUST_UNVERIFIED_EMAIL', '1')
+    expect(await ssoSignInDecision({ email: 'a@acme.com' }, 'idp-1')).toEqual({ ok: true })
+    expect(await ssoSignInDecision({ email: 'a@acme.com', email_verified: false }, 'idp-1')).toEqual({ ok: false, reason: 'email_non_verifie' })
+  })
+  it('création de compte : même exigence sur email_verified, même option', async () => {
+    userFindUnique.mockResolvedValue(null)
+    expect(await ssoSignInDecision({ email: 'new@acme.com' }, 'idp-2')).toEqual({ ok: false, reason: 'email_non_verifie' })
+    vi.stubEnv('SSO_TRUST_UNVERIFIED_EMAIL', '1')
+    expect(await ssoSignInDecision({ email: 'new@acme.com' }, 'idp-2')).toEqual({ ok: true })
+  })
+  it('lecture du compte en erreur : refus (jamais une liaison non contrôlée)', async () => {
+    userFindUnique.mockRejectedValue(new Error('db'))
+    expect((await ssoSignInDecision({ email: 'a@acme.com' }, 'idp-1')).ok).toBe(false)
+  })
+  it('le provider transmet à NextAuth la même adresse normalisée que celle contrôlée', async () => {
+    const cfg = await loadSsoOidcConfig()
+    const p = buildSsoProvider(cfg!) as unknown as { profile: (x: object) => { email: string } }
+    expect(p.profile({ sub: '1', email: ' Boss@Acme.COM ' }).email).toBe('boss@acme.com')
+  })
 
   it('autorise un utilisateur existant du bon domaine', async () => {
     userFindUnique.mockResolvedValue({ id: 'u1' })

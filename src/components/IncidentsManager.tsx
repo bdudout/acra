@@ -36,6 +36,7 @@ import type { ChampsValeurs } from '@/lib/champs-perso'
 import IncidentAnalysePanel, { type AnalyseValue } from '@/components/IncidentAnalysePanel'
 import NotificationsPanel, { type HorlogeRegimeJson } from '@/components/NotificationsPanel'
 import DeclarationModal from '@/components/DeclarationModal'
+import FenetreModale from '@/components/FenetreModale'
 import IncidentTypePicker from '@/components/IncidentTypePicker'
 import { incidentTypeByKey } from '@/lib/incident-types-catalogue'
 import PertesEditor from '@/components/PertesEditor'
@@ -761,17 +762,15 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
         const i = incidents.find(x => x.id === notifId)
         if (!i?.l1) return null
         return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setNotifId(null)}>
-            <div className="bg-white dark:bg-gray-800 rounded-xl shadow-xl max-w-2xl w-full max-h-[85vh] overflow-y-auto p-5 space-y-3" onClick={e => e.stopPropagation()}>
-              <div className="flex items-start justify-between gap-3">
-                <div><p className="text-sm font-semibold text-gray-800 dark:text-gray-100">{n.notifTitle}</p><p className="text-xs text-gray-500 dark:text-gray-400">{i.intitule}</p></div>
-                <button onClick={() => setNotifId(null)} className="text-gray-600 hover:text-gray-600 text-lg leading-none" aria-label={n.cancel}>×</button>
-              </div>
-              {error && <p className="text-xs text-red-600">{error}</p>}
-              <NotificationsPanel horloges={i.l1.horloges} canQualify={canQualify} busy={busy}
-                onMark={(r, ph, ref) => marquerNotification(i.id, r, ph, ref)} onUnmark={(r, ph) => annulerNotification(i.id, r, ph)} />
+          <FenetreModale titre={n.notifTitle} onClose={() => setNotifId(null)} className="max-w-2xl p-5 space-y-3">
+            <div className="flex items-start justify-between gap-3">
+              <div><p className="text-sm font-semibold text-gray-800 dark:text-gray-100">{n.notifTitle}</p><p className="text-xs text-gray-500 dark:text-gray-400">{i.intitule}</p></div>
+              <button onClick={() => setNotifId(null)} className="text-gray-600 hover:text-gray-600 text-lg leading-none" aria-label={n.cancel}>×</button>
             </div>
-          </div>
+            {error && <p className="text-xs text-red-600">{error}</p>}
+            <NotificationsPanel horloges={i.l1.horloges} canQualify={canQualify} busy={busy}
+              onMark={(r, ph, ref) => marquerNotification(i.id, r, ph, ref)} onUnmark={(r, ph) => annulerNotification(i.id, r, ph)} />
+          </FenetreModale>
         )
       })()}
 
@@ -792,53 +791,51 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
         if (!i || !d) return null
         const classeMajeur = d.classe === 'MAJEUR'
         return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setDoraDetailId(null)}>
-            <div className="bg-white dark:bg-gray-800 rounded-xl shadow-xl max-w-lg w-full p-5 space-y-4" onClick={e => e.stopPropagation()}>
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-sm font-semibold text-gray-800 dark:text-gray-100">{n.doraDetailTitle}</p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">{i.intitule} — {n.doraClasse} : {(n.doraClasses as Record<string, string>)[d.classe] ?? d.classe}</p>
-                </div>
-                <button onClick={() => setDoraDetailId(null)} className="text-gray-600 hover:text-gray-600 text-lg leading-none" aria-label={n.cancel}>×</button>
+          <FenetreModale titre={n.doraDetailTitle} onClose={() => setDoraDetailId(null)} className="max-w-lg p-5 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-sm font-semibold text-gray-800 dark:text-gray-100">{n.doraDetailTitle}</p>
+                <p className="text-xs text-gray-500 dark:text-gray-400">{i.intitule} — {n.doraClasse} : {(n.doraClasses as Record<string, string>)[d.classe] ?? d.classe}</p>
               </div>
-              {error && <p className="text-xs text-red-600">{error}</p>}
-
-              {!i.doraReporting?.echeances.some(e => e.phase === 'INITIALE' && e.statut !== 'INAPPLICABLE') && (
-                <p className="text-xs text-gray-500 dark:text-gray-400 italic">{n.doraNonApplicable}</p>
-              )}
-
-              <div className="space-y-2">
-                {d.echeances.map(e => (
-                  <div key={e.phase} className="flex items-center justify-between gap-2 border border-gray-100 dark:border-gray-700 rounded-lg px-3 py-2">
-                    <div>
-                      <p className="text-sm text-gray-700 dark:text-gray-200">{DORA_PHASE_LABEL[e.phase] ?? e.phase}</p>
-                      <p className="text-[11px] text-gray-600">
-                        {e.echeance ? `${n.doraEcheance} : ${new Date(e.echeance).toLocaleString(locale)}` : '—'}
-                        {e.soumiseLe && ` · ${n.doraSoumisLe} ${new Date(e.soumiseLe).toLocaleDateString(locale)}`}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${DORA_STATUT_BADGE[e.statut] ?? DORA_STATUT_BADGE.INAPPLICABLE}`}>
-                        {(n.doraStatuts as Record<string, string>)[e.statut] ?? e.statut}
-                      </span>
-                      {canQualify && classeMajeur && !e.soumiseLe && (
-                        <button onClick={() => setDoraTimestamp(i.id, DORA_PHASE_FIELD[e.phase])} disabled={busy}
-                          className="btn-secondary text-[11px] disabled:opacity-50">{n.doraMarquerSoumis}</button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {canQualify && classeMajeur && (
-                <div className="pt-1 border-t border-gray-100 dark:border-gray-700">
-                  <button onClick={() => setDoraTimestamp(i.id, 'doraClasseMajeurLe')} disabled={busy}
-                    className="btn-secondary text-xs disabled:opacity-50">{n.doraClasserMajeur}</button>
-                  <p className="text-[11px] text-gray-500 mt-1">{n.doraClasserMajeurHint}</p>
-                </div>
-              )}
+              <button onClick={() => setDoraDetailId(null)} className="text-gray-600 hover:text-gray-600 text-lg leading-none" aria-label={n.cancel}>×</button>
             </div>
-          </div>
+            {error && <p className="text-xs text-red-600">{error}</p>}
+
+            {!i.doraReporting?.echeances.some(e => e.phase === 'INITIALE' && e.statut !== 'INAPPLICABLE') && (
+              <p className="text-xs text-gray-500 dark:text-gray-400 italic">{n.doraNonApplicable}</p>
+            )}
+
+            <div className="space-y-2">
+              {d.echeances.map(e => (
+                <div key={e.phase} className="flex items-center justify-between gap-2 border border-gray-100 dark:border-gray-700 rounded-lg px-3 py-2">
+                  <div>
+                    <p className="text-sm text-gray-700 dark:text-gray-200">{DORA_PHASE_LABEL[e.phase] ?? e.phase}</p>
+                    <p className="text-[11px] text-gray-600">
+                      {e.echeance ? `${n.doraEcheance} : ${new Date(e.echeance).toLocaleString(locale)}` : '—'}
+                      {e.soumiseLe && ` · ${n.doraSoumisLe} ${new Date(e.soumiseLe).toLocaleDateString(locale)}`}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${DORA_STATUT_BADGE[e.statut] ?? DORA_STATUT_BADGE.INAPPLICABLE}`}>
+                      {(n.doraStatuts as Record<string, string>)[e.statut] ?? e.statut}
+                    </span>
+                    {canQualify && classeMajeur && !e.soumiseLe && (
+                      <button onClick={() => setDoraTimestamp(i.id, DORA_PHASE_FIELD[e.phase])} disabled={busy}
+                        className="btn-secondary text-[11px] disabled:opacity-50">{n.doraMarquerSoumis}</button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {canQualify && classeMajeur && (
+              <div className="pt-1 border-t border-gray-100 dark:border-gray-700">
+                <button onClick={() => setDoraTimestamp(i.id, 'doraClasseMajeurLe')} disabled={busy}
+                  className="btn-secondary text-xs disabled:opacity-50">{n.doraClasserMajeur}</button>
+                <p className="text-[11px] text-gray-500 mt-1">{n.doraClasserMajeurHint}</p>
+              </div>
+            )}
+          </FenetreModale>
         )
       })()}
     </div>

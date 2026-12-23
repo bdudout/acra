@@ -15,6 +15,8 @@ import { getOrgConfig } from '@/lib/org-config.server'
 import { peutEcrireAudit } from '@/lib/permissions'
 import { mimeAutorise, contentMatchesMime, sanitizeFilename, storageKeyFor, MAX_DOCUMENT_SIZE } from '@/lib/document'
 import { getDocumentStorage } from '@/lib/document-storage'
+import { LIMIT_UPLOAD } from '@/lib/rate-limit'
+import { refusQuotaStockage } from '@/lib/stockage-quota.server'
 import { auditLog, getClientIp } from '@/lib/logger'
 
 export const dynamic = 'force-dynamic'
@@ -38,7 +40,7 @@ async function loadInScope(user: SessionUser, id: string) {
 }
 
 // POST /api/audit/missions/[id]/rapports — archive (téléverse) un rapport pour une mission d'audit.
-export const POST = withAccess({ org: 'none', rateLimit: { bucket: 'audit-rapports' } }, async (req, { user, params: { id } }) => {
+export const POST = withAccess({ org: 'none', rateLimit: { bucket: 'depot-fichier', ...LIMIT_UPLOAD } }, async (req, { user, params: { id } }) => {
   const c = await loadInScope(user, id)
   if (c.error) return c.error
 
@@ -49,6 +51,8 @@ export const POST = withAccess({ org: 'none', rateLimit: { bucket: 'audit-rappor
   if (!mimeAutorise(file.type)) return NextResponse.json({ error: 'mime_interdit' }, { status: 400 })
 
   const rapportId = randomUUID()
+  const refusQuota = await refusQuotaStockage(c.mission.organizationId, file.size)
+  if (refusQuota) return refusQuota
   const bytes = Buffer.from(await file.arrayBuffer())
   if (!contentMatchesMime(file.type, bytes.subarray(0, 1024))) return NextResponse.json({ error: 'mime_interdit' }, { status: 400 })
   const checksum = createHash('sha256').update(bytes).digest('hex')

@@ -84,12 +84,12 @@ export function roleValideurQualite(cibleType: CibleQualite, role: string, secon
 export type AppartenanceOrg = { userId: string; role: string; scope: string; path: string }
 /**
  * Rôle effectif de chaque membre dans l'organisation de chemin `path` (même règle que getEffectiveRoleForOrg) :
- * appartenance directe, sinon appartenance SUBTREE d'un ancêtre.
+ * appartenance directe, sinon appartenance SUBTREE de l'ancêtre le plus proche.
  */
 export function membresEffectifs(path: string, appartenances: readonly AppartenanceOrg[]): { userId: string; role: string }[] {
   const out = new Map<string, string>()
   for (const a of appartenances) if (a.path === path) out.set(a.userId, a.role)
-  for (const a of appartenances) {
+  for (const a of [...appartenances].sort((x, y) => y.path.length - x.path.length)) {
     if (!out.has(a.userId) && a.scope === 'SUBTREE' && a.path !== path && isInSubtree(path, a.path)) out.set(a.userId, a.role)
   }
   return [...out].map(([userId, role]) => ({ userId, role }))

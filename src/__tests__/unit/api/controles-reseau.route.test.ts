@@ -17,6 +17,7 @@ vi.mock('@/lib/prisma', () => ({ prisma: db }))
 vi.mock('@/lib/org-context.server', () => ({
   getAccessibleOrgIds: vi.fn(async () => ({ all: state.all, ids: state.ids })),
   getEffectiveRoleForOrg: vi.fn(async () => state.orgRole),
+  roleSurRessource: vi.fn(async () => state.orgRole ?? 'LECTEUR'),
   getAnalyseScope: vi.fn(async () => ({ role: state.orgRole ?? state.role, activeOrgId: 'mere', scope: { isSuperAdmin: false, visibleOrgIds: state.ids }, memberships: [] })),
 }))
 vi.mock('@/lib/org-config.server', () => ({ getOrgConfig: vi.fn(async (id: string) => ({ controlePermanentActive: state.modules[id] ?? false, secondeLigneActive: true })) }))

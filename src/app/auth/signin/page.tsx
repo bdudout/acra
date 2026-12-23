@@ -7,6 +7,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { useTranslation } from '@/lib/i18n/context'
 import { useBranding } from '@/components/BrandingProvider'
+import { cheminRetourSur } from '@/lib/callback-url'
 import LanguageSwitcher from '@/components/LanguageSwitcher'
 
 function SignInForm() {
@@ -25,7 +26,8 @@ function SignInForm() {
   const [mfaTrustEligible, setMfaTrustEligible] = useState(false)
   const [trustDevice, setTrustDevice] = useState(false)
 
-  const callbackUrl = params.get('callbackUrl') || '/dashboard'
+  // Évalué au clic (navigateur) : jamais d'adresse externe après la connexion.
+  const destination = () => cheminRetourSur(params.get('callbackUrl'), window.location.origin)
 
   // SSO d'entreprise : bouton affiché seulement si un provider est configuré et actif.
   const [ssoOn, setSsoOn] = useState(false)
@@ -68,7 +70,7 @@ function SignInForm() {
       const blocked = ['ACCOUNT_LOCKED', 'ACCOUNT_SUSPENDED', 'TOO_MANY_ATTEMPTS']
       setError(blocked.some(c => err.includes(c)) ? t.auth.signIn.errorBlocked : t.auth.signIn.error)
     } else {
-      router.push(callbackUrl)
+      router.push(destination())
     }
   }
 
@@ -84,7 +86,7 @@ function SignInForm() {
     setLoading(false)
     if (!res?.error) {
       if (trustDevice) await fetch('/api/auth/trusted-device', { method: 'POST' }).catch(() => {})
-      router.push(callbackUrl)
+      router.push(destination())
       return
     }
     handleResult(res)
@@ -218,7 +220,7 @@ function SignInForm() {
           </div>
           <button
             type="button"
-            onClick={() => signIn('sso', { callbackUrl })}
+            onClick={() => signIn('sso', { callbackUrl: destination() })}
             className="w-full border border-gray-300 hover:bg-gray-50 text-gray-700 font-medium py-2.5 rounded-lg transition-colors"
           >
             {t.auth.signIn.ssoButton}

@@ -2,6 +2,7 @@
  * Les connecteurs ne créent jamais une entité sans aperçu/validation explicite. */
 
 import { isInternalHostname } from '@/lib/ip-safety'
+import { destinationModifiee, secretARessaisir } from '@/lib/secret-destination'
 
 const MAX_REST_RESPONSE_BYTES = 1_048_576
 
@@ -39,17 +40,25 @@ export type EntitySyncConfig = {
   sourceVerite?: 'ACRA' | 'ANNUAIRE'
 }
 
+/** Vrai si le secret stocké du connecteur choisi serait envoyé à un autre serveur : l'administrateur doit le ressaisir. */
+export function entitySyncSecretARessaisir(existing: EntitySyncConfig, submitted: EntitySyncConfig): boolean {
+  const champ = submitted.type === 'LDAP' ? 'password' : 'token'
+  return secretARessaisir({ saisi: submitted[champ]?.trim(), stocke: existing[champ], avant: existing.endpoint, apres: submitted.endpoint })
+}
+
 /** Fusionne la saisie avec la configuration stockée : un champ secret vide
- * signifie « conserver le secret », jamais « l'effacer silencieusement ». */
+ * signifie « conserver le secret », jamais « l'effacer silencieusement ».
+ * Exception : si le serveur change, aucun secret stocké n'est repris. */
 export function mergeEntitySyncConfig(existing: EntitySyncConfig, submitted: EntitySyncConfig): EntitySyncConfig {
-  const submittedToken = submitted.token?.trim()
-  const submittedPassword = submitted.password?.trim()
+  const autreServeur = destinationModifiee(existing.endpoint, submitted.endpoint)
+  // [CONFIGURED] est uniquement une projection publique de l'API ; il ne doit
+  // jamais être chiffré ni remplacer un secret existant.
+  const fusion = (saisi: string | undefined, stocke: string | undefined) =>
+    !saisi || saisi === '[CONFIGURED]' ? (autreServeur ? '' : stocke || '') : saisi
   return {
     ...submitted,
-    // [CONFIGURED] est uniquement une projection publique de l'API ; il ne doit
-    // jamais être chiffré ni remplacer un secret existant.
-    token: !submittedToken || submittedToken === '[CONFIGURED]' ? existing.token || '' : submittedToken,
-    password: !submittedPassword || submittedPassword === '[CONFIGURED]' ? existing.password || '' : submittedPassword,
+    token: fusion(submitted.token?.trim(), existing.token),
+    password: fusion(submitted.password?.trim(), existing.password),
   }
 }
 

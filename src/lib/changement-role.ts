@@ -52,6 +52,17 @@ export function planChangementRole(input: {
   return { ok: true, majRoleGlobal, orgIds }
 }
 
+/**
+ * Rôle d'instance (`User.role`) d'un compte après le retrait d'appartenances (audit 2026-12-23). Un ADMIN d'organisation
+ * peut l'avoir posé (création du compte, changement de rôle) : il ne doit pas survivre à l'appartenance qui le portait.
+ * Ne fait qu'ABAISSER : SUPER_ADMIN (posé au niveau instance), ANALYSTE et LECTEUR (rôles de base) inchangés ; un autre
+ * rôle est gardé s'il est encore porté par une appartenance, sinon un ADMIN prend son premier rôle restant ; à défaut LECTEUR.
+ */
+export function roleInstanceApresRetrait(roleInstance: string, rolesRestants: readonly string[]): string {
+  if (['SUPER_ADMIN', 'ANALYSTE', 'LECTEUR'].includes(roleInstance) || rolesRestants.includes(roleInstance)) return roleInstance
+  return (roleInstance === 'ADMIN' ? rolesRestants[0] : undefined) ?? 'LECTEUR'
+}
+
 /** Identifiants des ancêtres STRICTS d'une organisation, d'après son chemin matérialisé "/<racine>/…/<id>/". */
 export function ancetresDepuisChemin(path: string, orgId: string): string[] {
   return path.split('/').filter(Boolean).filter(id => id !== orgId)

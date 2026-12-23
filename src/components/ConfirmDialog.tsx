@@ -68,7 +68,7 @@ export default function ConfirmDialog({ message, onConfirm, onCancel, title, con
       <div
         {...dialogProps}
         aria-labelledby={titleId}
-        className="bg-white rounded-2xl shadow-xl max-w-sm w-full mx-4 p-6"
+        className="bg-white rounded-2xl shadow-xl max-w-sm w-full mx-4 max-h-[calc(100dvh-2rem)] overflow-y-auto p-6"
         onClick={e => e.stopPropagation()}
       >
         <div className="flex items-start gap-3 mb-5">

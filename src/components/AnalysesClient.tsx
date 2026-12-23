@@ -505,7 +505,7 @@ export default function AnalysesClient({ demo = false, projets360 = false, canCr
 
       {saisie && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div {...saisieDialogProps} aria-labelledby="reimport-saisie-titre" className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl dark:bg-gray-900">
+          <div {...saisieDialogProps} aria-labelledby="reimport-saisie-titre" className="w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-xl bg-white p-5 shadow-xl dark:bg-gray-900">
             <h2 id="reimport-saisie-titre" className="text-base font-semibold text-gray-900 dark:text-gray-100">{t.brouillonAtelier.reimportTitre}</h2>
             {saisie.atelier ? (
               <>

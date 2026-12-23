@@ -14,6 +14,7 @@ import { appliquerGabarit, masquerContenu, sanitizeRapportsConfig } from '@/lib/
 import { getTOrg } from '@/lib/i18n-org'
 import { sanitizeForSpreadsheet } from '@/lib/spreadsheet-safe'
 import { auditLog, getClientIp } from '@/lib/logger'
+import { refusDebitExport } from '@/lib/export-debit.server'
 
 export const dynamic = 'force-dynamic'
 
@@ -29,6 +30,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   // D14d : sans le module Rapports GRC, seuls les arrêtés réglementaires de leur module s'exportent.
   const cfgModules = await getOrgConfig(scope.activeOrgId)
   if (!accesModuleRapports(cfgModules)) return NextResponse.json({ error: 'module_inactif' }, { status: 404 })
+  const refusDebit = await refusDebitExport('rapport', userId)
+  if (refusDebit) return refusDebit
   const { id } = await params
   const edition = await prisma.rapportEdition.findFirst({ where: { id, organizationId: scope.activeOrgId } })
   if (!edition) return NextResponse.json({ error: 'Introuvable' }, { status: 404 })

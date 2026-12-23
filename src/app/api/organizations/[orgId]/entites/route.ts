@@ -1,6 +1,7 @@
 /**
  * Gestion des ENTITÉS (sous-organisations) par l'ADMIN d'une organisation.
- *  GET  /api/organizations/[orgId]/entites — sous-arbre de l'org (racine incluse).
+ *  GET  /api/organizations/[orgId]/entites — sous-arbre de l'org (racine incluse),
+ *         limité aux entités dont l'utilisateur est ADMIN effectif (portée NODE : la racine).
  *  POST { nom, parentId? } — crée une entité enfant DANS le sous-arbre de l'org.
  *
  * Sécurité : réservé au rôle EFFECTIF ADMIN dans l'org cible ; toute création est
@@ -12,6 +13,8 @@ import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
 import { isAdminRole } from '@/lib/permissions'
 import { withAccess, type OrgTarget } from '@/lib/with-access.server'
+import { getAdminOrgIds, getEffectiveRoleForOrg } from '@/lib/org-context.server'
+import { rattacherCreateurEntite } from '@/lib/createur-entite.server'
 import { rootPath, childPath, isInSubtree } from '@/lib/org-context'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { gardeSousOrgsDemo } from '@/lib/demo-garde-fous.server'
@@ -39,12 +42,13 @@ const introuvable = () => NextResponse.json({ error: 'Organisation introuvable' 
 
 // GET — sous-arbre de l'organisation (racine + descendants), avec compteurs.
 // Réservé au rôle EFFECTIF ADMIN dans l'org cible.
-export const GET = withAccess({ org: ORG, allow: isAdminRole }, async (_req, { orgId }) => {
+export const GET = withAccess({ org: ORG, allow: isAdminRole }, async (_req, { user, orgId }) => {
   const org = await chargerOrg(orgId)
   if (!org) return introuvable()
+  const { all, ids } = await getAdminOrgIds(user.id, user.role)
 
   const rows = await prisma.organization.findMany({
-    where: { path: { startsWith: org.path } },
+    where: { path: { startsWith: org.path }, ...(all ? {} : { id: { in: ids } }) },
     orderBy: { path: 'asc' },
     select: {
       id: true, nom: true, parentId: true, path: true, actif: true,
@@ -71,10 +75,11 @@ export const POST = withAccess({ org: ORG, allow: isAdminRole, rateLimit: { buck
   const org = await chargerOrg(orgId)
   if (!org) return introuvable()
 
-  // Parent = org elle-même par défaut ; sinon il DOIT être dans le sous-arbre de l'org.
+  // Parent = org elle-même par défaut ; sinon il DOIT être dans le sous-arbre de l'org ET administré par l'acteur.
   const parentId = data.parentId ?? orgId
   const parent = await prisma.organization.findUnique({ where: { id: parentId }, select: { path: true } })
-  if (!parent || !isInSubtree(parent.path, org.path)) {
+  const roleParent = parentId === orgId ? 'ADMIN' : await getEffectiveRoleForOrg(user.id, user.role, parentId)
+  if (!parent || !isInSubtree(parent.path, org.path) || !roleParent || !isAdminRole(roleParent)) {
     return NextResponse.json({ error: 'Entité parente hors de votre périmètre' }, { status: 403 })
   }
   // Site de démonstration : plafond de sous-organisations par organisation de démo.
@@ -91,6 +96,8 @@ export const POST = withAccess({ org: ORG, allow: isAdminRole, rateLimit: { buck
     where: { id: created.id }, data: { path },
     select: { id: true, nom: true, parentId: true, actif: true },
   })
+
+  await rattacherCreateurEntite(user, entite.id)
 
   await auditLog('ORG_CREATED', {
     userId: user.id, targetId: entite.id, targetType: 'organization',

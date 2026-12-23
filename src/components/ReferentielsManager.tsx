@@ -12,6 +12,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from '@/lib/i18n/context'
 import { apiErrorMessage } from '@/lib/api-error'
 import ConfirmDialog from '@/components/ConfirmDialog'
+import FenetreModale from '@/components/FenetreModale'
 import { parseExigences, parseMissions, REFERENTIEL_TYPES } from '@/lib/referentiel'
 import { DOMAINES, DOMAINE_META } from '@/lib/referentiel-domaines'
 
@@ -50,7 +51,8 @@ export default function ReferentielsManager({ canManage }: { canManage: boolean 
     setCouvLoading(true)
     const d = await fetch(`/api/referentiels/couverture?code=${encodeURIComponent(code)}`).then(x => x.ok ? x.json() : null).catch(() => null)
     setCouvLoading(false)
-    if (d?.active) setCouv({ code, nom, parExigence: d.parExigence ?? [], synthese: d.synthese, application: d.application })
+    // Fenêtre fermée (ou autre référentiel ouvert) avant la réponse : ne pas la rouvrir.
+    if (d?.active) setCouv(c => (c?.code === code ? { code, nom, parExigence: d.parExigence ?? [], synthese: d.synthese, application: d.application } : c))
   }
 
   async function reload() {
@@ -316,64 +318,62 @@ export default function ReferentielsManager({ canManage }: { canManage: boolean 
       </div>
 
       {couv && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setCouv(null)}>
-          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-xl max-w-2xl w-full max-h-[85vh] flex flex-col" onClick={e => e.stopPropagation()}>
-            <div className="flex items-start justify-between gap-3 p-5 pb-3 border-b border-gray-100 dark:border-gray-700">
-              <div>
-                <p className="text-sm font-semibold text-gray-800 dark:text-gray-100 flex items-center gap-1.5"><Gauge size={16} aria-hidden="true" /> {r.couvertureTitle}</p>
-                <p className="text-xs text-gray-500 dark:text-gray-400">{couv.nom}</p>
-              </div>
-              <button onClick={() => setCouv(null)} className="text-gray-400 hover:text-gray-600 text-lg leading-none" aria-label={t.cancel}>×</button>
+        <FenetreModale titre={r.couvertureTitle} onClose={() => setCouv(null)} className="max-w-2xl flex flex-col">
+          <div className="flex items-start justify-between gap-3 p-5 pb-3 border-b border-gray-100 dark:border-gray-700">
+            <div>
+              <p className="text-sm font-semibold text-gray-800 dark:text-gray-100 flex items-center gap-1.5"><Gauge size={16} aria-hidden="true" /> {r.couvertureTitle}</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400">{couv.nom}</p>
             </div>
-            <div className="p-5 overflow-y-auto">
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4">
-                <div className="card p-3"><div className="text-xl font-bold tabular-nums">{couv.synthese.couverts}/{couv.synthese.total}</div><div className="text-[11px] text-gray-500">{r.covKpi.couverts}</div></div>
-                <div className="card p-3"><div className="text-xl font-bold tabular-nums text-green-600 dark:text-green-400">{couv.synthese.conformes}</div><div className="text-[11px] text-gray-500">{r.covKpi.conformes}</div></div>
-                <div className="card p-3"><div className={`text-xl font-bold tabular-nums ${couv.synthese.anomalies > 0 ? 'text-red-600 dark:text-red-400' : ''}`}>{couv.synthese.anomalies}</div><div className="text-[11px] text-gray-500">{r.covKpi.anomalies}</div></div>
-                <div className="card p-3"><div className="text-xl font-bold tabular-nums">{couv.synthese.tauxCouverture}%</div><div className="text-[11px] text-gray-500">{r.covKpi.taux}</div></div>
+            <button onClick={() => setCouv(null)} className="text-gray-400 hover:text-gray-600 text-lg leading-none" aria-label={t.cancel}>×</button>
+          </div>
+          <div className="p-5 overflow-y-auto" role="region" aria-label={couv.nom} tabIndex={0}>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4">
+              <div className="card p-3"><div className="text-xl font-bold tabular-nums">{couv.synthese.couverts}/{couv.synthese.total}</div><div className="text-[11px] text-gray-500">{r.covKpi.couverts}</div></div>
+              <div className="card p-3"><div className="text-xl font-bold tabular-nums text-green-600 dark:text-green-400">{couv.synthese.conformes}</div><div className="text-[11px] text-gray-500">{r.covKpi.conformes}</div></div>
+              <div className="card p-3"><div className={`text-xl font-bold tabular-nums ${couv.synthese.anomalies > 0 ? 'text-red-600 dark:text-red-400' : ''}`}>{couv.synthese.anomalies}</div><div className="text-[11px] text-gray-500">{r.covKpi.anomalies}</div></div>
+              <div className="card p-3"><div className="text-xl font-bold tabular-nums">{couv.synthese.tauxCouverture}%</div><div className="text-[11px] text-gray-500">{r.covKpi.taux}</div></div>
+            </div>
+            {/* Jointure visible : application du référentiel dans les analyses de risques */}
+            {couv.application && !couvLoading && (
+              <div className="mb-4 border border-gray-100 dark:border-gray-700 rounded-lg p-3">
+                <p className="text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">{r.covApp.title}</p>
+                {couv.application.total === 0 ? (
+                  <p className="text-xs text-gray-400">{r.covApp.none}</p>
+                ) : (
+                  <>
+                    <div className="flex flex-wrap gap-1.5 text-[11px] mb-2">
+                      <span className="px-2 py-0.5 rounded-full bg-green-100 text-green-700 dark:bg-green-500/15 dark:text-green-300">{r.covApp.applique} · {couv.application.appliques}</span>
+                      <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">{r.covApp.partiel} · {couv.application.partiels}</span>
+                      <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300">{r.covApp.nonApplique} · {couv.application.nonAppliques}</span>
+                    </div>
+                    <div className="space-y-1">
+                      {couv.application.analyses.map(a => (
+                        <div key={a.analyseId} className="flex items-center gap-2 text-sm">
+                          <span className={`w-2 h-2 rounded-full shrink-0 ${APP_DOT[a.etat] ?? 'bg-gray-300'}`} aria-hidden="true" />
+                          <span className="flex-1 truncate text-gray-700 dark:text-gray-200" title={a.nom}>{a.nom}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
               </div>
-              {/* Jointure visible : application du référentiel dans les analyses de risques */}
-              {couv.application && !couvLoading && (
-                <div className="mb-4 border border-gray-100 dark:border-gray-700 rounded-lg p-3">
-                  <p className="text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">{r.covApp.title}</p>
-                  {couv.application.total === 0 ? (
-                    <p className="text-xs text-gray-400">{r.covApp.none}</p>
-                  ) : (
-                    <>
-                      <div className="flex flex-wrap gap-1.5 text-[11px] mb-2">
-                        <span className="px-2 py-0.5 rounded-full bg-green-100 text-green-700 dark:bg-green-500/15 dark:text-green-300">{r.covApp.applique} · {couv.application.appliques}</span>
-                        <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">{r.covApp.partiel} · {couv.application.partiels}</span>
-                        <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300">{r.covApp.nonApplique} · {couv.application.nonAppliques}</span>
-                      </div>
-                      <div className="space-y-1">
-                        {couv.application.analyses.map(a => (
-                          <div key={a.analyseId} className="flex items-center gap-2 text-sm">
-                            <span className={`w-2 h-2 rounded-full shrink-0 ${APP_DOT[a.etat] ?? 'bg-gray-300'}`} aria-hidden="true" />
-                            <span className="flex-1 truncate text-gray-700 dark:text-gray-200" title={a.nom}>{a.nom}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </>
-                  )}
+            )}
+            {couvLoading ? <div className="text-center py-6 text-gray-400 text-sm">{t.loading}</div>
+              : couv.parExigence.length === 0 ? <div className="text-center py-6 text-gray-400 text-sm">{r.covEmpty}</div>
+              : (
+                <div className="space-y-1">
+                  {couv.parExigence.map(e => (
+                    <div key={e.ref} className="flex items-center gap-2 text-sm border border-gray-100 dark:border-gray-700 rounded-lg px-3 py-1.5">
+                      <span className="font-mono text-[11px] text-gray-400 w-16 shrink-0">{e.ref}</span>
+                      <span className="flex-1 text-gray-700 dark:text-gray-200 truncate" title={e.nom}>{e.nom}</span>
+                      {e.nbControles > 0 && <span className="text-[10px] text-gray-400 shrink-0">{r.covControles.replace('{n}', String(e.nbControles))}</span>}
+                      <span className={`text-[11px] px-2 py-0.5 rounded-full font-medium shrink-0 ${COV_BADGE[e.statut] ?? COV_BADGE.NON_COUVERT}`}>{r.covStatut[e.statut as keyof typeof r.covStatut] ?? e.statut}</span>
+                    </div>
+                  ))}
                 </div>
               )}
-              {couvLoading ? <div className="text-center py-6 text-gray-400 text-sm">{t.loading}</div>
-                : couv.parExigence.length === 0 ? <div className="text-center py-6 text-gray-400 text-sm">{r.covEmpty}</div>
-                : (
-                  <div className="space-y-1">
-                    {couv.parExigence.map(e => (
-                      <div key={e.ref} className="flex items-center gap-2 text-sm border border-gray-100 dark:border-gray-700 rounded-lg px-3 py-1.5">
-                        <span className="font-mono text-[11px] text-gray-400 w-16 shrink-0">{e.ref}</span>
-                        <span className="flex-1 text-gray-700 dark:text-gray-200 truncate" title={e.nom}>{e.nom}</span>
-                        {e.nbControles > 0 && <span className="text-[10px] text-gray-400 shrink-0">{r.covControles.replace('{n}', String(e.nbControles))}</span>}
-                        <span className={`text-[11px] px-2 py-0.5 rounded-full font-medium shrink-0 ${COV_BADGE[e.statut] ?? COV_BADGE.NON_COUVERT}`}>{r.covStatut[e.statut as keyof typeof r.covStatut] ?? e.statut}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-            </div>
           </div>
-        </div>
+        </FenetreModale>
       )}
 
       {confirmDel && (

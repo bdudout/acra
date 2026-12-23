@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { refusDebitExport } from '@/lib/export-debit.server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
@@ -13,6 +14,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!canManageOrganizations({ id: (session.user as { id: string }).id, role })) {
     return NextResponse.json({ error: 'Réservé au super-administrateur' }, { status: 403 })
   }
+  const refusDebit = await refusDebitExport('cloture', (session.user as { id: string }).id)
+  if (refusDebit) return refusDebit
   const { id } = await params
   const organization = await prisma.organization.findUnique({ where: { id }, select: { id: true, nom: true, slug: true, parentId: true, path: true } })
   if (!organization) return NextResponse.json({ error: 'Organisation introuvable' }, { status: 404 })

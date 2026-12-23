@@ -7,10 +7,9 @@
  * Désormais : un risque déjà présent dans l'analyse est MIS À JOUR (id conservé), un
  * nouveau risque est créé avec l'id client (stable entre deux autosaves) ; seul un id
  * absent, invalide, dupliqué ou appartenant à une AUTRE analyse est régénéré, et les
- * mesures suivent ce remappage.
+ * mesures suivent ce remappage (règle commune à tous les ateliers : lib/atelier-ids-stables).
  */
-
-const ID_VALIDE = /^[A-Za-z0-9_-]{1,64}$/
+import { resoudreIds } from '@/lib/atelier-ids-stables'
 
 export interface RisqueIdsConnus {
   /** Ids des risques de CETTE analyse. */
@@ -29,38 +28,38 @@ export interface PlanRisquesA5<D> {
 }
 
 /**
- * Retire les champs que le client ne doit pas écrire (relation, dates, libellés UI) ni ceux de la donnée golden, écrits
- * seulement par le circuit de validation (lib/double-validation.server) : statut qualité, valideurs, drapeau « contestée ».
+ * Champs scalaires du risque que l'écran peut écrire (allowlist, CWE-915). Sont donc ignorés : la relation `derogations` (une
+ * écriture imbriquée `connect` permettait de s'approprier la dérogation d'une autre analyse), analyseId, les dates, les
+ * libellés d'écran, et la donnée golden écrite par le seul circuit de validation (lib/double-validation.server).
  */
+const CHAMPS_RISQUE = [
+  'nom', 'scenarioOpId', 'description', 'taxonomieCode', 'gravite', 'vraisemblance', 'niveauRisque', 'strategie',
+  'evenementRedouteRef', 'vulnerabilitesResiduelles', 'vulnerabilites', 'facteursAggravants',
+  'graviteActuelle', 'vraisemblanceActuelle', 'niveauActuel',
+  'graviteResiduelle', 'vraisemblanceResiduelle', 'niveauResiduel', 'justificationResiduelle',
+  'reporteRegulateur', 'proprietaire', 'qualificationRuleId', 'domaine', 'sourceRisqueId', 'sourceAnalyseId',
+  'suppressionDemandeePar', 'suppressionDemandeeLe', 'suppressionRappelLe',
+] as const
+
 function champsPersistables(r: Record<string, unknown>) {
-  const {
-    id: _id, analyseId: _aid, analyse: _rel,
-    createdAt: _ca, updatedAt: _ua, scenarioOpNom: _son,
-    statutQualite: _sq, qualiteValideurIds: _qv, qualiteValideLe: _ql, contestee: _ct,
-    ...rest
-  } = r
-  return rest
+  const out: Record<string, unknown> = {}
+  for (const k of CHAMPS_RISQUE) if (k in r) out[k] = r[k]
+  return out
 }
 
 export function planRisquesA5<R extends Record<string, unknown>>(
   risques: R[],
   connus: RisqueIdsConnus,
-  newId: () => string,
+  newId: (brut: string, n: number) => string,
 ): PlanRisquesA5<Record<string, unknown>> {
-  const plan: PlanRisquesA5<Record<string, unknown>> = { toUpdate: [], toCreate: [], idMap: new Map(), keptIds: [] }
-  const vus = new Set<string>()
-  for (const r of risques) {
+  const { ids, idMap } = resoudreIds(risques.map(r => r.id), connus.foreign, newId)
+  const plan: PlanRisquesA5<Record<string, unknown>> = { toUpdate: [], toCreate: [], idMap, keptIds: ids }
+  risques.forEach((r, i) => {
+    const id = ids[i]
     const data = champsPersistables(r)
-    const brut = typeof r.id === 'string' ? r.id : ''
-    const reutilisable = ID_VALIDE.test(brut) && !vus.has(brut) && !connus.foreign.has(brut)
-    const id = reutilisable ? brut : newId()
-    if (!reutilisable && brut && !plan.idMap.has(brut) && !vus.has(brut)) plan.idMap.set(brut, id)
-    vus.add(id)
-    if (brut) vus.add(brut)
-    plan.keptIds.push(id)
-    if (reutilisable && connus.owned.has(id)) plan.toUpdate.push({ id, data })
+    if (connus.owned.has(id)) plan.toUpdate.push({ id, data })
     else plan.toCreate.push({ ...data, id })
-  }
+  })
   return plan
 }
 

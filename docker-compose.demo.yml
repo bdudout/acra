@@ -41,6 +41,10 @@ services:
     container_name: ebios_caddy
     restart: unless-stopped
     logging: *logging
+    # DAC_OVERRIDE : lire un Caddyfile ou des certificats aux droits restreints (propriétaire non root), comme avant.
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    cap_add: ["NET_BIND_SERVICE", "DAC_OVERRIDE"]
     ports:
       - "80:80"
       - "443:443"
@@ -64,6 +68,8 @@ services:
     container_name: ebios_democron
     restart: unless-stopped
     logging: *logging
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
     environment:
       CRON_SECRET: ${CRON_SECRET}
       CRON_INTERVAL: ${CRON_INTERVAL:-3600}

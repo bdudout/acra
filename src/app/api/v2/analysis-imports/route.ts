@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { authenticateApiRequest } from '@/lib/api-auth.server'
 import { executeAnalysisImport, parseAnalysisImportRequest } from '@/lib/analysis-import'
-import { auditLog, getClientIp } from '@/lib/logger'
+import { auditLog, getClientIp, logger } from '@/lib/logger'
+import { detailErreurContrat } from '@/lib/import-v2-erreurs'
 import { estMultipart, traiterFichierV2 } from '@/lib/import-v2-fichier.server'
 
 export const dynamic = 'force-dynamic'
@@ -22,7 +23,12 @@ export async function POST(req: NextRequest) {
     await auditLog('ANALYSE_CREATED', { userId: `apikey:${auth.keyId}`, userRole: 'API', organizationId: auth.organizationId, targetId: imported.analyseId, targetType: 'analysis-import', ip: getClientIp(req), details: { source: 'API_V2', replayed: result.replayed } })
     return NextResponse.json(result, { status: result.replayed ? 200 : 201 })
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Import invalide'
-    return NextResponse.json({ error: message === 'IDEMPOTENCY_KEY_REUSED' ? message : 'Import invalide', details: message === 'IDEMPOTENCY_KEY_REUSED' ? undefined : message }, { status: message === 'IDEMPOTENCY_KEY_REUSED' ? 409 : 400 })
+    const message = error instanceof Error ? error.message : ''
+    if (message === 'IDEMPOTENCY_KEY_REUSED') return NextResponse.json({ error: message }, { status: 409 })
+    const details = detailErreurContrat(error)
+    if (details) return NextResponse.json({ error: 'Import invalide', details }, { status: 400 })
+    // Erreur interne (base, code) : le message peut révéler la requête ou la configuration, il reste dans le journal.
+    logger.error('[api v2] import d’analyse en échec', { error, organizationId: auth.organizationId })
+    return NextResponse.json({ error: 'import_failed' }, { status: 500 })
   }
 }

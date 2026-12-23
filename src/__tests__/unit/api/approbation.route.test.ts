@@ -15,6 +15,8 @@ vi.mock('@/lib/prisma', () => {
   prisma.$transaction = vi.fn(async (fn: (tx: unknown) => unknown) => fn(prisma))
   return { prisma }
 })
+// B2 (2026-12-23) : un autre valideur éligible existe dans l'organisation → le quatre yeux s'applique en entier.
+vi.mock('@/lib/qualite-liste.server', () => ({ membresOrganisation: vi.fn(async () => [{ userId: 'auteur', role: 'ANALYSTE' }, { userId: 'rssi0', role: 'RSSI' }]) }))
 vi.mock('@/lib/org-context.server', () => ({
   analyseAccessWhere: vi.fn(async () => ({})),
   countOrgMembers: vi.fn(async () => 3),

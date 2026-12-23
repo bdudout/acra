@@ -14,12 +14,14 @@ vi.mock('@/lib/prisma', () => ({
   prisma: {
     analyse: { findFirst: m.find, update: m.update, updateMany: vi.fn(async () => ({ count: 1 })), findUnique: vi.fn(async () => ({ revisionAtelier1: 1, revisionAtelier2: 1 })) },
     cadrage: { upsert: m.upsert },
-    sourceRisque: { deleteMany: m.srDelete, createMany: m.srCreate },
+    sourceRisque: { findMany: vi.fn(async () => []), deleteMany: m.srDelete, createMany: m.srCreate },
     revisionAnalyse: { create: vi.fn((x: unknown) => x), findMany: vi.fn(async () => []) },
     $transaction: m.tx,
   },
 }))
-vi.mock('@/lib/org-context.server', () => ({ analyseAccessWhere: vi.fn(async () => ({})), getEffectiveRoleForOrg: m.role }))
+// B2 (2026-12-23) : un autre valideur éligible existe dans l'organisation → le quatre yeux s'applique en entier.
+vi.mock('@/lib/qualite-liste.server', () => ({ membresOrganisation: vi.fn(async () => [{ userId: 'auteur', role: 'ANALYSTE' }, { userId: 'rssi0', role: 'RSSI' }]) }))
+vi.mock('@/lib/org-context.server', () => ({ analyseAccessWhere: vi.fn(async () => ({})), getEffectiveRoleForOrg: m.role, countOrgMembers: vi.fn(async () => 3) }))
 vi.mock('@/lib/org-config.server', () => ({ getOrgConfig: vi.fn(async () => ({ gelApresAcceptationActive: false })), optionsStructure: vi.fn(async () => ({})) }))
 vi.mock('@/lib/demo-server', () => ({ touchOrgActivity: vi.fn(async () => {}) }))
 vi.mock('@/lib/logger', () => ({ auditLog: m.audit, getClientIp: vi.fn(() => '') }))

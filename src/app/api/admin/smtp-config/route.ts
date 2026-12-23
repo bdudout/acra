@@ -10,6 +10,7 @@ import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { maskSecret, resolveSubmittedSecret, SECRET_PLACEHOLDER } from '@/lib/secret-crypto'
+import { ERREUR_SECRET_A_RESSAISIR, secretARessaisir } from '@/lib/secret-destination'
 import { requireInstanceAdmin } from '@/lib/route-guard.server'
 
 const SMTPSchema = z.object({
@@ -54,7 +55,10 @@ export async function PUT(req: NextRequest) {
 
   const auditData = { ...data, password: data.password && data.password !== SECRET_PLACEHOLDER ? '[REDACTED]' : undefined }
   // Toute modification de config invalide le dernier test (re-test requis avant usage).
-  const current = await prisma.sMTPConfig.findUnique({ where: { id: 'global' }, select: { password: true } })
+  const current = await prisma.sMTPConfig.findUnique({ where: { id: 'global' }, select: { host: true, password: true } })
+  if (secretARessaisir({ saisi: data.password, stocke: current?.password, avant: current?.host, apres: data.host })) {
+    return NextResponse.json(ERREUR_SECRET_A_RESSAISIR, { status: 400 })
+  }
   const toStore = { ...data, password: resolveSubmittedSecret(data.password, current?.password), lastTestOk: false, lastTestAt: null }
 
   const config = await prisma.sMTPConfig.upsert({

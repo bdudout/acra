@@ -178,7 +178,7 @@ export default async function AtelierPage({
     const directOrgConfig = await getOrgConfig(directOrgId)
     const directAppetit = directOrgConfig.appetitRisque
     // Rôle EFFECTIF dans l'organisation de l'analyse (validation des demandes de suppression d'un projet 360).
-    const suppressionRole = directOrgId ? ((await getEffectiveRoleForOrg(userId, userRole, directOrgId)) ?? userRole) : userRole
+    const suppressionRole = directOrgId ? ((await getEffectiveRoleForOrg(userId, userRole, directOrgId)) ?? 'LECTEUR') : userRole
     // Propriétaires suggérés (P3) : NOMS des membres de l'organisation (pas les e-mails) + entités.
     const directMembers = directOrgId
       ? await prisma.orgMembership.findMany({ where: { organizationId: directOrgId }, select: { user: { select: { name: true } } }, take: 500 })

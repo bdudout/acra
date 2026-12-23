@@ -6,12 +6,13 @@
 // à l'identité globale (F02) : une clé d'org ne suspend ni ne réactive un compte
 // d'instance, et n'écrase pas son profil global.
 
-import { revoquerClesHorsPerimetre } from '@/lib/api-key-revocation.server'
+import { detacherMembre } from '@/lib/detachement-membre.server'
+import { getMembershipMode, inviteToOrganization } from '@/lib/org-invitation.server'
 import { prisma } from '@/lib/prisma'
 import { acraUserToScim, type AcraUserFields } from '@/lib/scim'
 
 /** Rôle par défaut des comptes provisionnés par SCIM (moindre privilège). */
-export const SCIM_DEFAULT_ROLE = 'LECTEUR'
+export const SCIM_DEFAULT_ROLE = 'LECTEUR' as const
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = prisma as any
@@ -35,8 +36,18 @@ export async function scimFindByEmail(orgId: string, email: string) {
  * (identité alors née de cette org). S'il EXISTE déjà (compte global partagé),
  * on ajoute seulement l'appartenance — sans modifier son identité globale (F02).
  * Renvoie { conflict, resource }. Appartenance déjà présente → conflit.
+ *
+ * Mode d'adhésion de l'instance (T23, audit 2026-12-23) : en INVITATION, une clé d'organisation ne rattache ni ne crée
+ * de compte sans consentement. Une invitation part (même réponse que l'e-mail ait un compte ou non), `invited: true` et
+ * la ressource reste inactive tant que la personne n'a pas accepté.
  */
-export async function scimProvision(orgId: string, fields: AcraUserFields): Promise<{ conflict: boolean; resource: ReturnType<typeof acraUserToScim> }> {
+export async function scimProvision(orgId: string, fields: AcraUserFields, invitePar: string): Promise<{ conflict: boolean; invited?: boolean; resource: ReturnType<typeof acraUserToScim> }> {
+  if ((await getMembershipMode()).mode === 'INVITATION') {
+    const membre = (await scimFindByEmail(orgId, fields.email)) ?? (await scimFindByEmail(orgId, fields.email.trim().toLowerCase()))
+    if (membre) return { conflict: true, resource: membre }
+    const { invitationId } = await inviteToOrganization({ organizationId: orgId, email: fields.email, role: SCIM_DEFAULT_ROLE, scope: 'NODE', invitedById: invitePar })
+    return { conflict: false, invited: true, resource: acraUserToScim({ id: invitationId, email: fields.email, name: fields.name, isActive: false }) }
+  }
   const existingUser = await db.user.findUnique({ where: { email: fields.email } })
   if (existingUser) {
     const membership = await db.orgMembership.findUnique({ where: { userId_organizationId: { userId: existingUser.id, organizationId: orgId } } })
@@ -69,18 +80,14 @@ export async function scimUpdate(orgId: string, id: string, fields: { active: bo
 }
 
 /**
- * Déprovisionne : retire l'appartenance à CETTE org. Si c'était la dernière,
- * désactive le compte globalement. Renvoie false si l'utilisateur n'était pas
- * dans l'org.
+ * Déprovisionne : retire l'appartenance à CETTE org, ses accès nominatifs et ses analyses (réattribuées à un ADMIN),
+ * et révoque ses clés d'API hors périmètre (MCP-11). Un départ constaté par l'annuaire coupe toujours l'accès, même
+ * pour le dernier ADMIN. F02 (CWE-863) : l'identité GLOBALE n'est pas suspendue (décision d'administrateur
+ * d'instance). Renvoie false si l'utilisateur n'était pas dans l'org.
  */
 export async function scimDeprovision(orgId: string, id: string): Promise<boolean> {
   const m = await db.orgMembership.findFirst({ where: { organizationId: orgId, userId: id } })
   if (!m) return false
-  await db.orgMembership.delete({ where: { userId_organizationId: { userId: id, organizationId: orgId } } })
-  // Clés d'API du membre dans les organisations qui ne lui sont plus accessibles (cette org et ses sous-arbres) révoquées (MCP-11).
-  await revoquerClesHorsPerimetre(id)
-  // F02 (CWE-863) : retirer l'appartenance à CETTE org ne doit PAS suspendre
-  // l'identité GLOBALE (qui peut être utilisée hors SCIM / par un admin d'instance).
-  // La suspension d'instance reste une décision d'administrateur d'instance.
+  await detacherMembre({ userId: id, organizationIds: [orgId], dernierAdmin: 'autoriser' })
   return true
 }

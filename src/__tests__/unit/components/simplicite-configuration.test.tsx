@@ -49,4 +49,14 @@ describe('/configuration (C7)', () => {
     await rendre()
     expect(screen.getByText(fr.config.readOnlyDesc)).toBeTruthy()
   })
+  it('échelle commune à l’instance (non modifiable) : lecture seule, délais d’échéance toujours réglables', async () => {
+    reponses = { '/api/org/active': { activeOrgId: 'o1', activeRole: 'ADMIN' }, '/api/configuration': { modifiable: false } }
+    await rendre()
+    expect(screen.queryByText(fr.config.saveShort)).toBeNull()
+    expect(screen.getByText(fr.config.echelleCommuneDesc)).toBeTruthy()
+    await act(async () => { screen.getByText(fr.config.tabMatrixFull).click() })
+    const delais = screen.getByText(fr.actionDelais.title).parentElement!.querySelectorAll('input')
+    expect(delais).toHaveLength(3)
+    expect([...delais].some(i => i.matches(':disabled'))).toBe(false)
+  })
 })

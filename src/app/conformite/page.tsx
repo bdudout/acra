@@ -29,8 +29,12 @@ export default async function ConformiteGlobalPage() {
   const userId = (session.user as { id: string }).id
   const userRole: UserRole = ((session.user as { role?: UserRole }).role) ?? 'ANALYSTE'
   const scope = await getAnalyseScope(userId, userRole)
+  // Aucune organisation dans le périmètre : rien à consulter. Seul le SUPER_ADMIN a la vue de toutes les organisations.
+  const toutes = scope.scope.isSuperAdmin === true
+  const visibleOrgIds = scope.scope.visibleOrgIds
+  if (!toutes && !scope.activeOrgId) redirect('/dashboard')
   // Rôle EFFECTIF dans l'organisation active (même règle que l'API de conformité).
-  const role = scope.role ?? userRole
+  const role = scope.role
   // Règle unique (lib/soa-acces) : écran complet, écran restreint à la SoA (Lecteur, Métier, si l'organisation active
   // le permet), sinon redirection (comportement historique).
   const acces = accesEcranSoa(role, await getOrgConfig(scope.activeOrgId))
@@ -52,12 +56,11 @@ export default async function ConformiteGlobalPage() {
 
   const t = await getServerT()
   const locale = await getServerLocale()
-  const visibleOrgIds = scope.scope.visibleOrgIds ?? []
 
-  // Entités de conformité des organisations visibles (ou toutes en mono-organisation).
+  // Entités de conformité des organisations visibles (toutes pour le SUPER_ADMIN non focalisé).
   const confs = await prisma.conformite.findMany({
     // (Les profils opérationnels US/UK ont leur propre table : OperationalProfile.)
-    where: visibleOrgIds.length > 0 ? { organizationId: { in: visibleOrgIds } } : {},
+    where: toutes ? {} : { organizationId: { in: visibleOrgIds } },
     select: {
       organizationId: true, referentiel: true, entries: true, updatedAt: true,
       organization: { select: { nom: true, path: true } },

@@ -10,6 +10,7 @@
 
 import { prisma } from '@/lib/prisma'
 import { canEditAnalyse, resolveAnalyseRole, type UserRole } from '@/lib/permissions'
+import { droitLectureAnalyse } from '@/lib/analyse-lecture.server'
 import { analyseAccessWhere, getEffectiveRoleForOrg } from '@/lib/org-context.server'
 import { getOrgConfig } from '@/lib/org-config.server'
 import { analyseGelee } from '@/lib/gel-analyse'
@@ -82,10 +83,11 @@ export async function guardValidationSuppression(analyseId: string, userId: stri
   return { ok: true, analyse: { id: analyse.id, organizationId: analyse.organizationId, methode: analyse.methode }, role, petiteStructure: orgConfig.petiteStructure, projetSuppressionValidation: orgConfig.projetSuppressionValidation }
 }
 
-/** Garde de LECTURE d'un projet 360 (vue des plans par priorité) : accès à l'analyse, sans droit d'édition requis. */
+/** Garde de LECTURE d'un projet 360 (plans, actifs, fichiers) : même visibilité que l'analyse (403 sinon), sans droit d'édition requis. */
 export async function guardLectureProjet360(analyseId: string, userId: string, instanceRole: UserRole): Promise<{ ok: true; analyse: { id: string; organizationId: string | null } } | { ok: false; status: number; error: string }> {
-  const analyse = await prisma.analyse.findFirst({ where: await analyseAccessWhere(userId, instanceRole, analyseId), select: { id: true, organizationId: true, methode: true, deletedAt: true } })
+  const analyse = await prisma.analyse.findFirst({ where: await analyseAccessWhere(userId, instanceRole, analyseId), select: { id: true, organizationId: true, userId: true, statut: true, methode: true, deletedAt: true, accesUtilisateurs: { select: { userId: true, permission: true } } } })
   if (!analyse || analyse.deletedAt || analyse.methode !== 'PROJET_360') return { ok: false, status: 404, error: 'Analyse introuvable' }
+  if (!(await droitLectureAnalyse({ id: userId, role: instanceRole }, analyse)).lisible) return { ok: false, status: 403, error: 'ACCES_ANALYSE_REFUSE' }
   return { ok: true, analyse: { id: analyse.id, organizationId: analyse.organizationId } }
 }
 

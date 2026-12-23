@@ -1,41 +1,17 @@
 import { NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { getAnalyseScope } from '@/lib/org-context.server'
+import { soclesWhere } from '@/lib/socles.server'
+import { withAccess } from '@/lib/with-access.server'
 
-/**
- * GET /api/analyses/socles
- *
- * Returns all analyses marked as socle (isSocle = true) that the current user
- * has access to (owns or has been granted any permission on).
- *
- * Used to populate the "inherit from socle" dropdown on the new analysis form.
- */
-export async function GET() {
-  const session = await getServerSession(authOptions)
-  if (!session?.user) return NextResponse.json({ error: 'Non autorisé' }, { status: 401 })
-
-  const userId = (session.user as any).id
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+// GET /api/analyses/socles — analyses socles dont l'utilisateur peut hériter dans l'organisation active (menu « hériter
+// d'un socle » de la création). Même périmètre que la création (lib/socles.server).
+export const GET = withAccess({ org: 'none' }, async (_req, { user }) => {
+  const { activeOrgId, scope } = await getAnalyseScope(user.id, user.role)
   const socles = await prisma.analyse.findMany({
-    where: {
-      isSocle: true,
-      OR: [
-        { userId },
-        { accesUtilisateurs: { some: { userId } } },
-      ],
-    },
-    select: {
-      id: true,
-      nom: true,
-      organisation: true,
-      secteur: true,
-      statut: true,
-      updatedAt: true,
-    },
+    where: await soclesWhere(user.id, activeOrgId, scope),
+    select: { id: true, nom: true, organisation: true, secteur: true, statut: true, updatedAt: true },
     orderBy: { updatedAt: 'desc' },
   })
-
   return NextResponse.json({ socles })
-}
+})

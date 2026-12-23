@@ -25,6 +25,36 @@ describe('journaux des conteneurs bornés', () => {
   }
 })
 
+describe('durcissement des conteneurs', () => {
+  const FICHIERS = ['docker-compose.yml', 'docker-compose.demo.yml', 'docker-compose.ha.yml']
+  const propres = (f: string) => Object.entries(services(f)).filter(([, b]) => /^    image:/m.test(b))
+  it.each(FICHIERS)('%s : no-new-privileges sur tous les services déclarés', f => {
+    expect(propres(f).length).toBeGreaterThan(0)
+    for (const [n, b] of propres(f)) expect(b, n).toMatch(/^    security_opt: \["no-new-privileges:true"\]$/m)
+  })
+  it('aucune capacité pour les conteneurs non root ; Caddy garde le strict nécessaire', () => {
+    const base = services('docker-compose.yml')
+    for (const n of ['app', 'migrator', 'scheduler']) expect(base[n], n).toMatch(/^    cap_drop: \["ALL"\]$/m)
+    expect(services('docker-compose.demo.yml').cron).toMatch(/^    cap_drop: \["ALL"\]$/m)
+    for (const f of ['docker-compose.demo.yml', 'docker-compose.ha.yml']) {
+      expect(services(f).caddy, f).toMatch(/^    cap_drop: \["ALL"\]\n    cap_add: \["NET_BIND_SERVICE", "DAC_OVERRIDE"\]$/m)
+    }
+    // Images démarrant en root puis changeant d'utilisateur (gosu) : pas de cap_drop.
+    for (const n of ['db', 'backup']) expect(base[n], n).not.toContain('cap_drop')
+  })
+  it('port publié : défaut inchangé, surchargeable par ACRA_APP_PORT (documentée)', () => {
+    expect(services('docker-compose.yml').app).toContain('- "${ACRA_APP_PORT:-3000}:3000"')
+    expect(read('.env.example')).toMatch(/^# ACRA_APP_PORT=127\.0\.0\.1:3000/m)
+  })
+})
+
+describe('mémoire de l’application bornée', () => {
+  it('le service app a une limite surchargeable : une requête coûteuse n’épuise pas le serveur (audit 2026-12-23)', () => {
+    expect(services('docker-compose.yml').app).toMatch(/^    mem_limit: \$\{ACRA_APP_MEM_LIMIT:-\d+[mg]\}$/m)
+    expect(read('.env.example')).toContain('ACRA_APP_MEM_LIMIT')
+  })
+})
+
 describe('image applicative unique', () => {
   it('app et migrator partagent le même tag et la même construction', () => {
     const s = services('docker-compose.yml')

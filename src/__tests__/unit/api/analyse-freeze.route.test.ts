@@ -4,7 +4,9 @@ vi.mock('@/lib/auth', () => ({ authOptions: {} }))
 vi.mock('@/lib/prisma', () => ({ prisma: { analyse: { findFirst: vi.fn(), update: vi.fn(async () => ({})) } } }))
 // F01 : les décisions RBAC utilisent le rôle EFFECTIF dans l'org de l'analyse.
 // Ici le propriétaire est ANALYSTE dans son org → peut éditer (on atteint le gel).
-vi.mock('@/lib/org-context.server', () => ({ analyseAccessWhere: vi.fn(async () => ({})), getEffectiveRoleForOrg: vi.fn(async () => 'ANALYSTE') }))
+// B2 (2026-12-23) : un autre valideur éligible existe → le quatre yeux s'applique en entier.
+vi.mock('@/lib/qualite-liste.server', () => ({ membresOrganisation: vi.fn(async () => [{ userId: 'rssi-b2', role: 'RSSI' }]) }))
+vi.mock('@/lib/org-context.server', () => ({ countOrgMembers: vi.fn(async () => 3), analyseAccessWhere: vi.fn(async () => ({})), getEffectiveRoleForOrg: vi.fn(async () => 'ANALYSTE') }))
 vi.mock('@/lib/org-config.server', () => ({ getOrgConfig: vi.fn(async () => ({ gelApresAcceptationActive: true })), optionsStructure: vi.fn(async () => ({ petiteStructure: false })) }))
 vi.mock('@/lib/logger', () => ({ auditLog: vi.fn(), getClientIp: vi.fn() }))
 import { PATCH } from '@/app/api/analyses/[id]/route'

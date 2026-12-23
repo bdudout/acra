@@ -1,11 +1,13 @@
 import { prisma } from '@/lib/prisma'
 import { analyseAccessWhere, getAccessibleOrgIds, roleSurRessource } from '@/lib/org-context.server'
+import { droitLectureAnalyse } from '@/lib/analyse-lecture.server'
+import { aTrancheDerogation } from '@/lib/derogations-registre'
 import { getOrgConfig } from '@/lib/org-config.server'
 import { canEditAnalyse } from '@/lib/permissions'
 import { withAccess } from '@/lib/with-access.server'
 import {
   calcDateFin, dateFinActivation, depasseDelaiMax, statutApresAvisRssi, statutApresDoubleRegard, prolongationEntry,
-  canAvisRssiDerogation, canDoubleRegardDerogation, canValiderDerogation,
+  canTrancherDerogation, canAvisRssiDerogation, canDoubleRegardDerogation, canValiderDerogation,
   canRevoquerDerogation, canCloturerDerogation, canModifierDerogation, canRetirerDerogation, validateDerogationInput,
   type DerogationStatut, type DerogationWorkflow,
 } from '@/lib/derogation'
@@ -15,7 +17,7 @@ import { NextResponse } from 'next/server'
 
 // GET /api/derogations/[id] — détail complet d'une dérogation (motif, mesures
 // compensatoires, dates, avis RSSI…), pour la vue « voir le contenu » du registre.
-// Pas d'organisation ciblée par la route : périmètre contrôlé ci-dessous (rôle d'instance, inchangé).
+// Pas d'organisation ciblée par la route : périmètre contrôlé ci-dessous (rôle effectif).
 export const GET = withAccess({ org: 'none' }, async (_req, { user, params: { id } }) => {
   const userId = user.id
   const userRole = user.role
@@ -26,13 +28,20 @@ export const GET = withAccess({ org: 'none' }, async (_req, { user, params: { id
   })
   if (!derog) return NextResponse.json({ error: 'Introuvable' }, { status: 404 })
 
-  // Contrôle d'accès en LECTURE : analyse accessible OU organisation visible.
+  // Contrôle d'accès en LECTURE : organisation visible (dérogation autonome) ou, comme le registre, analyse lisible,
+  // demande faite par l'utilisateur, à trancher ou déjà tranchée par lui (même si l'analyse est EN_COURS).
   if (derog.analyseId) {
     const analyse = await prisma.analyse.findFirst({
       where: await analyseAccessWhere(userId, userRole, derog.analyseId),
-      select: { id: true, deletedAt: true },
+      select: { organizationId: true, userId: true, statut: true, deletedAt: true, accesUtilisateurs: { select: { userId: true, permission: true } } },
     })
     if (!analyse || analyse.deletedAt) return NextResponse.json({ error: 'Introuvable' }, { status: 404 })
+    if (derog.demandeurId !== userId && !aTrancheDerogation(userId, derog) && !(await droitLectureAnalyse(user, analyse)).lisible) {
+      const cfg = await getOrgConfig(derog.organizationId)
+      const decideur = { id: userId, role: await roleSurRessource(userId, userRole, derog.organizationId) }
+      const rbac = { statut: derog.statut as DerogationStatut, demandeurId: derog.demandeurId, avisRssiPar: derog.avisRssiPar }
+      if (!canTrancherDerogation(decideur, rbac, cfg)) return NextResponse.json({ error: 'Introuvable' }, { status: 404 })
+    }
   } else {
     const { all, ids } = await getAccessibleOrgIds(userId, userRole)
     if (!all && !ids.includes(derog.organizationId)) return NextResponse.json({ error: 'Introuvable' }, { status: 404 })

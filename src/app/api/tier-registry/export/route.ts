@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { refusDebitExport } from '@/lib/export-debit.server'
 import { prisma } from '@/lib/prisma'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { tierContext } from '@/lib/tier-registry.server'
@@ -17,6 +18,8 @@ const LANGUES: LangueExport[] = ['fr', 'en', 'de', 'es', 'it']
 export async function GET(req: NextRequest): Promise<NextResponse> {
   const got = await tierContext(); if ('error' in got) return got.error
   const { ctx } = got
+  const refusDebit = await refusDebitExport('tiers', ctx.userId)
+  if (refusDebit) return refusDebit
   const lang = (LANGUES.find(l => l === req.nextUrl.searchParams.get('lang')) ?? 'fr') as LangueExport
   const org = await prisma.organization.findUnique({ where: { id: ctx.orgId }, select: { path: true } })
   const sousArbre = org ? await prisma.organization.findMany({ where: { path: { startsWith: org.path }, actif: true }, select: { id: true, nom: true } }) : []

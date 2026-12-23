@@ -5,6 +5,7 @@ import { getOrgConfig } from '@/lib/org-config.server'
 import { withAccess } from '@/lib/with-access.server'
 import { storageKeyFor } from '@/lib/document'
 import { getDocumentStorage } from '@/lib/document-storage'
+import { refusQuotaStockage } from '@/lib/stockage-quota.server'
 import { getDocumentTemplate, templateFilename, DOCX_MIME } from '@/lib/document-templates'
 import { markdownToDocxBuffer } from '@/lib/markdown-docx'
 import { peutGererDocuments } from '@/lib/permissions'
@@ -35,6 +36,8 @@ export const POST = withAccess({ org: 'active', allow: peutGererDocuments, rateL
   const id = randomUUID()
   // Génère un vrai .docx (annexe joignable à un contrat) à partir du Markdown du modèle.
   const bytes = await markdownToDocxBuffer(template.titre, template.contenu)
+  const refusQuota = await refusQuotaStockage(orgId, bytes.length)
+  if (refusQuota) return refusQuota
   const checksum = createHash('sha256').update(bytes).digest('hex')
   const fichierNom = templateFilename(template)
   const storageKey = storageKeyFor(orgId, id, fichierNom)

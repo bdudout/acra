@@ -37,6 +37,14 @@ describe('planRisquesA5', () => {
     expect(plan.toCreate.map(r => r.id)).toEqual(['gen1', 'gen2', 'r1', 'gen3'])
   })
 
+  it('ignore la relation derogations et tout champ hors liste (écriture imbriquée sur une autre analyse)', () => {
+    const plan = planRisquesA5(
+      [{ id: 'r1', nom: 'A', derogations: { connect: [{ id: 'autre' }] }, inconnu: 1 }],
+      { owned: new Set(['r1']), foreign: new Set() }, newId,
+    )
+    expect(plan.toUpdate[0].data).toEqual({ nom: 'A' })
+  })
+
   it('retire les champs non persistables (analyseId, dates, libellés UI)', () => {
     const plan = planRisquesA5(
       [{ id: 'r1', nom: 'A', analyseId: 'pirate', analyse: {}, createdAt: 'x', updatedAt: 'y', scenarioOpNom: 'z' }],

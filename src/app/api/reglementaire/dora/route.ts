@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { refusDebitExport } from '@/lib/export-debit.server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
@@ -31,6 +32,10 @@ export async function GET(req: NextRequest) {
   if (!cfg.reglementaireActive) return NextResponse.json({ active: false, incidents: [] })
 
   const orgId = scope.activeOrgId
+  if (new URL(req.url).searchParams.get('format') === 'csv') {
+    const refusDebit = await refusDebitExport('dora', userId)
+    if (refusDebit) return refusDebit
+  }
   const rows = await prisma.incident.findMany({
     where: { organizationId: orgId },
     orderBy: [{ createdAt: 'desc' }],

@@ -9,7 +9,7 @@ import { makeOrg, makeUser, jsonRequest } from './helpers'
 const session = vi.hoisted(() => ({ user: null as null | { id: string; role: string }, activeOrg: undefined as string | undefined }))
 vi.mock('next-auth', () => ({ getServerSession: vi.fn(async () => (session.user ? { user: session.user } : null)) }))
 vi.mock('@/lib/auth', () => ({ authOptions: {} }))
-vi.mock('@/lib/email', () => ({ sendEmail: vi.fn(async () => ({ ok: false })) }))
+vi.mock('@/lib/email', () => ({ sendEmail: vi.fn(async () => ({ ok: true })) }))
 // Cookie d'organisation active : l'attaquant sélectionne B (il en est membre) avant d'agir.
 vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => (session.activeOrg ? { value: session.activeOrg } : undefined) }), headers: async () => new Headers() }))
 
@@ -35,11 +35,14 @@ describe('T25 — périmètre d\'administration = rôle effectif', () => {
     expect((await res.json()).tempPassword).toBeUndefined()
   })
 
-  it('réinitialise toujours le mot de passe d\'un compte de A (qu\'il administre)', async () => {
+  it('envoie toujours un lien de réinitialisation à un compte de A (qu\'il administre), sans mot de passe', async () => {
+    vi.stubEnv('NEXTAUTH_URL', 'https://acra.test')
     session.activeOrg = A.id
     const member = await makeUser('ANALYSTE', [A])
     const res = await patchUser(jsonRequest({ userId: member.id, action: 'reset-password' }))
     expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ resetLinkSent: true, emailed: true })
+    expect(await prisma.passwordResetToken.count({ where: { userId: member.id, usedAt: null } })).toBe(1)
   })
 
   it('ne voit pas la corbeille de B', async () => {

@@ -9,7 +9,8 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { redirect, notFound } from 'next/navigation'
 import { prisma } from '@/lib/prisma'
-import { analyseAccessWhere, countOrgMembers, getEffectiveRoleForOrg } from '@/lib/org-context.server'
+import { chargerDroitsApprobation } from '@/lib/droits-approbation.server'
+import { analyseAccessWhere, getEffectiveRoleForOrg } from '@/lib/org-context.server'
 import Link from 'next/link'
 import Navbar from '@/components/Navbar'
 import AccesAnalyseRefuse from '@/components/AccesAnalyseRefuse'
@@ -23,7 +24,7 @@ import EcosystemRadar from '@/components/EcosystemRadar'
 import { getEffectiveScaleConfig } from '@/lib/configuration-server'
 import { getOrgConfig, optionsStructure } from '@/lib/org-config.server'
 import { analyseGelee } from '@/lib/gel-analyse'
-import { verrouStatut, peutOuvrirNouvelleVersion, peutApprouverAnalyse } from '@/lib/analyse-statut-transition'
+import { verrouStatut, peutOuvrirNouvelleVersion } from '@/lib/analyse-statut-transition'
 import { avancementAnalyse, cleLibelleStatut, clotureeApresApprobation, estCloturee, etatAtelier } from '@/lib/analyse-statut-affichage'
 import AccessPanel from '@/components/AccessPanel'
 import PDFExportButton from '@/components/PDFExportButton'
@@ -50,7 +51,7 @@ import { qualiteListe } from '@/lib/qualite-liste.server'
 import { formatDate } from '@/lib/format'
 import {
   canViewAnalyse, canEditAnalyse, canSubmitAnalyse, peutDemanderValidationQualite,
-  canAutoValidateAnalyse, canManageAccess, canAcceptResidualRisks, STATUT_APPROBATION_LABELS, resolveAnalyseRole,
+  canManageAccess, canAcceptResidualRisks, STATUT_APPROBATION_LABELS, resolveAnalyseRole,
   type UserRole,
 } from '@/lib/permissions'
 import ResidualRisksPanel from '@/components/ResidualRisksPanel'
@@ -114,11 +115,9 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
   const structure = await optionsStructure(orgAnalyse)
   const canSubmit = canSubmitAnalyse(userWorkflow, ownership, structure)
   // A7 : même règle que /approbation et le PATCH {statut} (auto-approbation de l'org comprise).
-  const canApprove = peutApprouverAnalyse(userWorkflow, ownership, structure)
+  // B2 : `revenir` inclut l'auteur quand aucun autre valideur n'existe ; auto-validation directe (mono-utilisateur, petite structure).
+  const droits = await chargerDroitsApprobation(userWorkflow, { ...ownership, organizationId: orgAnalyse }, structure)
   const canManage = canManageAccess(sessionUser, ownership)
-  // Organisation mono-utilisateur (cabinet libéral) ou petite structure → auto-validation directe.
-  const orgMemberCount = await countOrgMembers(orgAnalyse)
-  const canAutoValidate = canAutoValidateAnalyse(userWorkflow, ownership, orgMemberCount, structure)
 
   // Échelle/seuils configurés (admin) pour piloter la matrice des risques
   const scaleConfig = await getEffectiveScaleConfig((analyse as any).organizationId)
@@ -180,7 +179,7 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
   const locked = verrouStatut(analyse.statut, userRole, { approuvee: !!analyse.approuveLe }) !== null || gelee
   const isOwner = analyse.userId === userId
   // KO-B (recette v2) : « Nouvelle révision » et « Rouvrir en nouvelle version » suivent la règle de POST /revisions.
-  const nouvelleVersion = peutOuvrirNouvelleVersion(analyse.statut, analyse.approuveLe, { editable, peutApprouver: canApprove })
+  const nouvelleVersion = peutOuvrirNouvelleVersion(analyse.statut, analyse.approuveLe, { editable, peutApprouver: droits.revenir })
   // Fusion visuelle (2026-12-18) : plus de bouton « Marquer comme terminée » — une analyse approuvée est terminée
   // (le PATCH {statut:'TERMINE'} reste accepté par le serveur).
 
@@ -562,8 +561,9 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
               canManage={canManage}
               canSubmit={canSubmit}
               canEdit={editable}
-              canApprove={canApprove}
-              canAutoValidate={canAutoValidate}
+              canApprove={droits.approuver}
+              canAutoValidate={droits.autoValider}
+              sansAutreValideur={droits.sansAutreValideur}
               commentaireApprobation={analyse.commentaireApprobation ?? null}
               approuveLe={analyse.approuveLe ? analyse.approuveLe.toISOString() : null}
               approbateurId={analyse.approbateurId ?? null}

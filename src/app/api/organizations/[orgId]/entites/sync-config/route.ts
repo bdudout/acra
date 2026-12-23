@@ -3,8 +3,9 @@ import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
 import { isAdminRole } from '@/lib/permissions'
 import { withAccess } from '@/lib/with-access.server'
-import { encryptSecret } from '@/lib/secret-crypto'
-import { mergeEntitySyncConfig, publicEntitySyncConfig, validateLdapEndpoint, validateSyncEndpoint, type EntitySyncConfig } from '@/lib/entity-sync'
+import { reencryptSecret } from '@/lib/secret-crypto'
+import { entitySyncSecretARessaisir, mergeEntitySyncConfig, publicEntitySyncConfig, validateLdapEndpoint, validateSyncEndpoint, type EntitySyncConfig } from '@/lib/entity-sync'
+import { ERREUR_SECRET_A_RESSAISIR } from '@/lib/secret-destination'
 import { rateLimitHeaders } from '@/lib/rate-limit'
 import { auditLog } from '@/lib/logger'
 import { redactSecrets } from '@/lib/audit-redact'
@@ -26,9 +27,11 @@ export const GET = withAccess(ADMIN_ORG, async (_req, { orgId }) => {
 export const PUT = withAccess({ ...ADMIN_ORG, rateLimit: { bucket: 'entites-sync-config' }, body: schema }, async (_req, { user, orgId, body: data, rl }) => {
   if ((data.type === 'REST' && !validateSyncEndpoint(data.endpoint)) || (data.type === 'LDAP' && !validateLdapEndpoint(data.endpoint))) return NextResponse.json({ error: 'Endpoint invalide' }, { status: 400 })
   const previous = await prisma.organizationConfig.findUnique({ where: { id: orgId }, select: { entitesSyncConfig: true } })
-  const merged = mergeEntitySyncConfig(storedConfig(previous?.entitesSyncConfig), data)
+  const stored = storedConfig(previous?.entitesSyncConfig)
+  if (entitySyncSecretARessaisir(stored, data)) return NextResponse.json(ERREUR_SECRET_A_RESSAISIR, { status: 400 })
+  const merged = mergeEntitySyncConfig(stored, data)
   if (data.type === 'LDAP' && (!merged.bindDN?.trim() || !merged.password || !merged.baseDN?.trim())) return NextResponse.json({ error: 'Configuration LDAP incomplète' }, { status: 400 })
-  const config = { ...merged, token: encryptSecret(merged.token), password: encryptSecret(merged.password) }
+  const config = { ...merged, token: reencryptSecret(merged.token), password: reencryptSecret(merged.password) }
   await upsertOrgConfig(orgId, { entitesSyncConfig: config })
   await auditLog('ORGANIZATION_CONFIG_UPDATED', { userId: user.id, userEmail: user.email ?? undefined, organizationId: orgId, targetId: orgId, targetType: 'entity-sync-config', details: redactSecrets(data, ['token', 'password']) })
   return NextResponse.json(publicEntitySyncConfig(config), { headers: rl ? rateLimitHeaders(rl.remaining, rl.resetAt) : {} })

@@ -3,11 +3,12 @@
  *
  * Confirme manuellement que la configuration MFA est opérationnelle.
  * Annule la fenêtre de confirmation (mfaPendingConfirmation=false).
- * Accessible aux ADMIN uniquement.
+ * Accessible au SUPER_ADMIN uniquement.
  */
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { auditLog, getClientIp } from '@/lib/logger'
+import { maskSecret } from '@/lib/secret-crypto'
 import { requireInstanceAdmin } from '@/lib/route-guard.server'
 
 // POST /api/admin/password-policy/confirm — confirme un changement de politique de mot de passe en attente (MFA) — SUPER_ADMIN.
@@ -32,9 +33,10 @@ export async function POST(req: NextRequest) {
     },
   })
 
-  const userId   = (session.user as any).id
-  const userRole = (session.user as any).role ?? 'ADMIN'
+  const userId   = (session.user as { id: string }).id
+  const userRole = (session.user as { role?: string }).role ?? 'SUPER_ADMIN'
   await auditLog('MFA_CONFIRMED', { userId, userRole, ip: getClientIp(req) })
 
-  return NextResponse.json({ ok: true, policy })
+  // Secrets SMS masqués, comme GET / PUT password-policy : jamais renvoyés, même chiffrés.
+  return NextResponse.json({ ok: true, policy: { ...policy, smsApiKey: maskSecret(policy.smsApiKey), smsApiSecret: maskSecret(policy.smsApiSecret) } })
 }
