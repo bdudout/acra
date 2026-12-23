@@ -36,7 +36,7 @@ import AnalyseMetaEditor from '@/components/AnalyseMetaEditor'
 import SocleToggle from '@/components/SocleToggle'
 import QualificationPanel from '@/components/QualificationPanel'
 import ConformitePie from '@/components/ConformitePie'
-import { isQualificationComplete, sanitizeQualification, type QualificationAnswers } from '@/lib/qualification'
+import { isQualificationComplete, qualificationEnTete, sanitizeQualification, type QualificationAnswers } from '@/lib/qualification'
 import { sanitizeConformite, conformiteStats, marquerDerogations } from '@/lib/conformite'
 import { getConformiteContext } from '@/lib/conformite.server'
 import { derogRefsActives } from '@/lib/derogation.server'
@@ -82,7 +82,7 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
       accesUtilisateurs: true,
       user: { select: { id: true, name: true, email: true } },
       socle: { select: { id: true, nom: true, referentielMesures: true, cadrage: { select: { socleSecurite: true, customControles: true } } } },
-      _count: { select: { heritiers: true } },
+      _count: { select: { heritiers: true, revisions: true } },
     },
   })
 
@@ -191,8 +191,12 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
     ? completerQualification(qualificationSaisie, qualificationDepuisProjet(projet.qualification))
     : { answers: qualificationSaisie, reprises: [] as string[] }
 
-  // Mettre la qualification en avant (avant les ateliers) tant qu'elle est incomplète.
-  const qualificationPrompt = qualificationActive && editable && !locked && !qualificationComplete
+  // Mettre la qualification en avant (avant les ateliers) tant qu'elle est incomplète ; si elle est facultative,
+  // elle se replie sur une ligne une fois l'atelier 1 passé, pour laisser voir les résultats.
+  const qualificationPrompt = qualificationEnTete({
+    active: qualificationActive, modifiable: editable && !locked, complete: qualificationComplete,
+    obligatoire: qualificationObligatoire, atelierCourant: analyse.atelierCourant,
+  })
 
   // Une analyse APPROUVE compte comme terminée (fusion visuelle) : 100 %, tous les ateliers consultables.
   const pct = avancementAnalyse(analyse.statut, analyse.atelierCourant)
@@ -201,6 +205,19 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
   const currentAtelier = ateliersL[analyse.atelierCourant - 1]
   const statutVu = cleLibelleStatut(analyse.statut, !!analyse.approuveLe)
   const statutInfo = STATUT_APPROBATION_LABELS[statutVu] ?? STATUT_APPROBATION_LABELS.EN_COURS
+
+  // Versions & révisions (label EBIOS RM §3.4) : en bas de page tant qu'il n'y a pas d'historique, sauf quand
+  // « Nouvelle révision » est le moyen de rouvrir une analyse approuvée ou gelée.
+  const versionsEnHaut = analyse._count.revisions > 0 || (locked && nouvelleVersion)
+  const versions = (
+    <RevisionPanel
+      analyseId={analyse.id}
+      initialVersion={formatVersion((analyse as any).versionMajeure ?? 1, (analyse as any).versionMineure ?? 0)}
+      // KO-7 : la nouvelle version est le moyen de rouvrir une analyse approuvée ou gelée ; pas pendant la soumission.
+      // Suite N-1 : sur une analyse approuvée, réservée à qui peut approuver (même règle que POST /revisions).
+      canRevise={nouvelleVersion}
+    />
+  )
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -311,16 +328,7 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
           </div>
         </div>
 
-        {/* Versions & révisions (label EBIOS RM §3.4) */}
-        <div className="mb-6">
-          <RevisionPanel
-            analyseId={analyse.id}
-            initialVersion={formatVersion((analyse as any).versionMajeure ?? 1, (analyse as any).versionMineure ?? 0)}
-            // KO-7 : la nouvelle version est le moyen de rouvrir une analyse approuvée ou gelée ; pas pendant la soumission.
-            // Suite N-1 : sur une analyse approuvée, réservée à qui peut approuver (même règle que POST /revisions).
-            canRevise={nouvelleVersion}
-          />
-        </div>
+        {versionsEnHaut && <div className="mb-6">{versions}</div>}
 
         {/* Qualification mise en avant AVANT les ateliers tant qu'incomplète
             (facultative ou — si configuré — obligatoire avant l'atelier 1). */}
@@ -521,8 +529,8 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
                       >
                         <span className={`text-xs font-bold w-6 shrink-0 ${
                           m.priorite === 1 ? 'text-red-600' :
-                          m.priorite === 2 ? 'text-orange-600' :
-                          m.priorite === 3 ? 'text-yellow-600' : 'text-gray-500'
+                          m.priorite === 2 ? 'text-orange-700' :
+                          m.priorite === 3 ? 'text-yellow-700' : 'text-gray-500'
                         }`}>P{m.priorite}</span>
                         <span className="text-sm text-gray-800 flex-1">{m.nom}</span>
                         <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
@@ -599,6 +607,7 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
             )}
           </div>
         </div>
+        {!versionsEnHaut && <div className="mt-6">{versions}</div>}
       </main>
     </div>
   )

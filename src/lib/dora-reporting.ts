@@ -6,13 +6,14 @@
 // Délais (paramétrables) alignés sur DORA + ses RTS/ITS de reporting :
 //   - initiale     : ≤ 4 h après classification « majeur » ET ≤ 24 h après détection
 //                    → l'échéance retenue est la PLUS TÔT (les deux contraintes valent) ;
+//                    classement postérieur à ces 24 h → 4 h après le classement (RTS (UE) 2025/301, art. 5 § 2) ;
 //   - intermédiaire: ≤ 72 h après la notification initiale ;
 //   - finale       : ≤ 1 mois après le rapport intermédiaire (ou après sa dernière mise à jour) — RTS 2025/301 art. 5.
 //
 // Ne s'applique QU'AUX incidents MAJEURS. Outil d'aide à la décision — ne vaut pas
 // obligation réglementaire officielle. Logique PURE et testée.
 
-import { classifierIncident, DORA_SEUILS_DEFAUT, type DoraClasse, type DoraCriteres, type DoraSeuils } from './dora'
+import { classifierIncident, criteresAvantRts, DORA_SEUILS_DEFAUT, type DoraClasse, type DoraCriteres, type DoraSeuils } from './dora'
 
 export const DORA_PHASES = ['INITIALE', 'INTERMEDIAIRE', 'FINALE'] as const
 /** Phase de déclaration DORA d'un incident : initiale, intermédiaire, finale. */
@@ -68,6 +69,15 @@ function parseDate(v: Date | string | null | undefined): Date | null {
   return Number.isNaN(d.getTime()) ? null : d
 }
 
+/** Ajoute des mois civils ; quantième absent du mois d'arrivée → dernier jour de ce mois (31 janvier + 1 mois = 28/29 février). */
+function ajouterMois(base: Date, mois: number): Date {
+  const d = new Date(base.getTime())
+  const jour = d.getUTCDate()
+  d.setUTCMonth(d.getUTCMonth() + mois)
+  if (d.getUTCDate() !== jour) d.setUTCDate(0)
+  return d
+}
+
 /**
  * Planifie les trois phases de déclaration d'un incident TIC pour DORA art. 19.
  * Renvoie toujours les trois phases (dans l'ordre), avec échéance et statut.
@@ -84,10 +94,13 @@ export function planifierDeclarationDora(
   const interSoumise = parseDate(input.intermediaireSoumiseLe)
   const finaleSoumise = parseDate(input.finaleSoumiseLe)
 
-  // Échéance initiale = la PLUS TÔT des contraintes disponibles (les deux valent).
+  // Échéance initiale = la PLUS TÔT des contraintes disponibles (les deux valent), sauf classement
+  // au-delà des 24 h suivant la détection : seul le délai de 4 h court (RTS (UE) 2025/301, art. 5 § 2).
   const bornes: number[] = []
   if (classification) bornes.push(classification.getTime() + cfg.initialeApresClassifH * H)
-  if (detection) bornes.push(detection.getTime() + cfg.initialeApresDetectionH * H)
+  const plafondDetection = detection ? detection.getTime() + cfg.initialeApresDetectionH * H : null
+  const classementTardif = classification != null && plafondDetection != null && classification.getTime() > plafondDetection
+  if (plafondDetection != null && !classementTardif) bornes.push(plafondDetection)
   const initEcheance = estMajeur && bornes.length ? new Date(Math.min(...bornes)) : null
 
   // Base des phases suivantes : la soumission initiale si faite, sinon son échéance.
@@ -95,7 +108,7 @@ export function planifierDeclarationDora(
   const interEcheance = estMajeur && base ? new Date(base.getTime() + cfg.intermediaireApresInitialeH * H) : null
   // Rapport final : un mois après la soumission du rapport intermédiaire (la dernière mise à jour fait foi), à défaut après son échéance.
   const baseFinale = interSoumise ?? interEcheance
-  const finaleEcheance = estMajeur && baseFinale ? (() => { const d = new Date(baseFinale.getTime()); d.setUTCMonth(d.getUTCMonth() + cfg.finaleApresIntermediaireMois); return d })() : null
+  const finaleEcheance = estMajeur && baseFinale ? ajouterMois(baseFinale, cfg.finaleApresIntermediaireMois) : null
 
   const build = (phase: DoraPhase, echeance: Date | null, soumiseLe: Date | null): DoraEcheance => {
     let statut: DoraPhaseStatut
@@ -160,6 +173,11 @@ export interface IncidentReporting {
   classe: DoraClasse
   echeances: DoraEcheance[]
   synthese: DoraReportingSynthese
+  /**
+   * Incident horodaté « majeur » ou déjà notifié sur d'anciens critères, que la règle du RTS (UE) 2024/1772 ne classe
+   * plus majeur : à réévaluer par une personne (les horodatages restent en base). Une nouvelle évaluation lève le signal.
+   */
+  aReevaluer: boolean
 }
 
 /** Évalue les obligations de déclaration DORA d'un incident : phases dues, échéances et retards selon seuils et délais réglementaires. */
@@ -178,5 +196,7 @@ export function evaluerReportingIncident(
     intermediaireSoumiseLe: rec.doraIntermediaireSoumiseLe,
     finaleSoumiseLe: rec.doraFinaleSoumiseLe,
   }, maintenant, cfg)
-  return { classe, echeances, synthese: synthetiserDeclarationDora(echeances, maintenant) }
+  const dejaMajeurOuNotifie = [rec.doraClasseMajeurLe, rec.doraInitialeSoumiseLe, rec.doraIntermediaireSoumiseLe, rec.doraFinaleSoumiseLe].some(d => d != null)
+  const aReevaluer = classe !== 'MAJEUR' && dejaMajeurOuNotifie && criteresAvantRts(rec.doraCriteres)
+  return { classe, echeances, synthese: synthetiserDeclarationDora(echeances, maintenant), aReevaluer }
 }

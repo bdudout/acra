@@ -1,12 +1,24 @@
 'use client'
 
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useTranslation } from '@/lib/i18n/context'
+
+/** Délais de purge effectifs d'une instance de démo (GET /api/demo/status). */
+interface PurgeDemo { inactivityDays: number; hardCapDays: number; warningDays: number; unverifiedHours: number }
 
 export default function PrivacyPage() {
   const { t } = useTranslation()
   const p = t.legal.privacy
   const l = t.legal
+  // Démo : la conservation décrit la purge réelle, avec les délais configurés de l'instance.
+  const [purge, setPurge] = useState<PurgeDemo | null>(null)
+  useEffect(() => {
+    fetch('/api/demo/status')
+      .then(r => r.ok ? r.json() : null)
+      .then(s => { if (s?.demo && s.purge) setPurge(s.purge) })
+      .catch(() => {})
+  }, [])
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -77,9 +89,20 @@ export default function PrivacyPage() {
 
           <section>
             <h2 className="text-lg font-semibold text-gray-900 mb-3">{p.s5}</h2>
+            {purge && (
+              <div data-testid="privacy-demo-retention" className="mb-1">
+                <p className="mb-2">{p.demoIntro}</p>
+                <ul className="list-disc pl-5 space-y-1">
+                  <li>{p.demoInactivity.replace('{n}', String(purge.inactivityDays))}</li>
+                  <li>{p.demoLifetime.replace('{n}', String(purge.hardCapDays))}</li>
+                  <li>{p.demoAccounts.replace('{n}', String(purge.unverifiedHours))}</li>
+                  <li>{p.demoNotice.replace('{n}', String(purge.warningDays))}</li>
+                </ul>
+              </div>
+            )}
             <ul className="list-disc pl-5 space-y-1">
-              <li><strong>Comptes utilisateurs :</strong> conservés tant que le compte est actif. Supprimables par l'administrateur.</li>
-              <li><strong>Analyses de risques :</strong> conservées jusqu'à suppression explicite par le propriétaire ou l'administrateur.</li>
+              {!purge && <li><strong>Comptes utilisateurs :</strong> conservés tant que le compte est actif. Supprimables par l'administrateur.</li>}
+              {!purge && <li><strong>Analyses de risques :</strong> conservées jusqu'à suppression explicite par le propriétaire ou l'administrateur.</li>}
               <li><strong>Journaux de connexion :</strong> durée déterminée par la politique de journalisation de l'organisation (recommandé : 12 mois).</li>
             </ul>
           </section>

@@ -307,10 +307,10 @@ export interface DeclarationIncident {
 }
 export interface DeclarationContext { organisationNom: string; devise: string; now: Date }
 
-/** Critères de classification (DORA art. 18) → valeurs du champ 2.5 (« clients, contreparties et transactions » regroupés). */
+/** Critères de classification (DORA art. 18 ; RTS 2024/1772 art. 6 et 9) → valeurs du champ 2.5. L'accès malveillant (art. 9 § 5 b) relève du critère « pertes de données ». */
 const CRITERE_VALUE: Record<DoraCritere, string> = {
-  clients: CRITERIA_OPTIONS[0], transactions: CRITERIA_OPTIONS[0], reputation: CRITERIA_OPTIONS[1],
-  duree: CRITERIA_OPTIONS[2], geo: CRITERIA_OPTIONS[3], donnees: CRITERIA_OPTIONS[4], serviceCritique: CRITERIA_OPTIONS[5], economique: CRITERIA_OPTIONS[6],
+  clients: CRITERIA_OPTIONS[0], reputation: CRITERIA_OPTIONS[1],
+  duree: CRITERIA_OPTIONS[2], geo: CRITERIA_OPTIONS[3], donnees: CRITERIA_OPTIONS[4], accesMalveillant: CRITERIA_OPTIONS[4], serviceCritique: CRITERIA_OPTIONS[5], economique: CRITERIA_OPTIONS[6],
 }
 const iso = (d?: Date | null) => (d && !Number.isNaN(d.getTime()) ? d.toISOString() : undefined)
 /** Montants en MILLIERS d'unités (ITS : précision minimale équivalente aux milliers ; instruction opérationnelle des AES). */
@@ -355,7 +355,9 @@ export function deriveDeclaration(inc: DeclarationIncident, ctx: DeclarationCont
   if (typeof c.clientsAffectes === 'number') set('3.4', Math.round(c.clientsAffectes))
   if (typeof c.transactionsAffectees === 'number') set('3.9', Math.round(c.transactionsAffectees))
   if (typeof c.dureeIndispoMinutes === 'number') set('3.16', itsDuration(c.dureeIndispoMinutes))
-  if (inc.dateSurvenance && inc.clotureLe && inc.clotureLe.getTime() >= inc.dateSurvenance.getTime()) set('3.15', itsDuration((inc.clotureLe.getTime() - inc.dateSurvenance.getTime()) / 60000))
+  // 3.15 : durée de l'incident saisie (RTS 2024/1772 art. 3 § 1), sinon déduite de la survenance à la clôture.
+  if (typeof c.dureeIncidentMinutes === 'number') set('3.15', itsDuration(c.dureeIncidentMinutes))
+  else if (inc.dateSurvenance && inc.clotureLe && inc.clotureLe.getTime() >= inc.dateSurvenance.getTime()) set('3.15', itsDuration((inc.clotureLe.getTime() - inc.dateSurvenance.getTime()) / 60000))
   const t = incidentTypeByKey(inc.catalogueKey)
   if (t?.itsType) set('3.23', t.itsType)
   if (t?.itsThreats?.length) set('3.25', t.itsThreats)

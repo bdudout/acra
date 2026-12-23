@@ -16,7 +16,7 @@ const put = (body: unknown) => PUT(new NextRequest('http://x/api/incidents/i1/de
 const row = {
   catalogueKey: null,
   id: 'i1', intitule: 'Rançongiciel sur le SI', description: 'Chiffrement des serveurs', dateSurvenance: new Date('2026-10-05T06:00:00Z'), dateDetection: new Date('2026-10-05T07:00:00Z'),
-  doraClasseMajeurLe: new Date('2026-10-05T08:00:00Z'), doraCriteres: { clientsAffectes: 5000, serviceCritique: true }, montantBrut: 1_500_000, recuperations: null,
+  doraClasseMajeurLe: new Date('2026-10-05T08:00:00Z'), doraCriteres: { clientsAffectes: 150_000, serviceCritique: true }, montantBrut: 1_500_000, recuperations: null,
   clotureLe: null, clotureCommentaire: null, causeRacine: 'EXTERNE', causeDetail: null, typeEvenement: 'CYBER', statut: 'QUALIFIE',
   attributs: { significatif: true }, notifications: [], declaration: { '2.8': 'Prestataire X;LEI123;LEI;', '9.9': 'inconnu' }, organization: { nom: 'Banque Exemple' },
 }
@@ -40,7 +40,7 @@ describe('GET declaration', () => {
   it('sans paramètre : compléments saisis (nettoyés) et valeurs que le fichier reprendrait de l’incident', async () => {
     const j = await (await get()).json()
     expect(j.declaration).toEqual({ '2.8': 'Prestataire X;LEI123;LEI;' })
-    expect(j.derived).toMatchObject({ '1.5': 'Banque Exemple', '2.1': 'ACRA-i1', '2.2': '2026-10-05T07:00:00Z', '3.4': 5000 })
+    expect(j.derived).toMatchObject({ '1.5': 'Banque Exemple', '2.1': 'ACRA-i1', '2.2': '2026-10-05T07:00:00Z', '3.4': 150000 })
   })
   it('DORA initiale : JSON prérempli (organisation, critères, devise), compléments pris en compte, export journalisé', async () => {
     const res = await get('?regime=DORA&stage=INITIAL&download=1')

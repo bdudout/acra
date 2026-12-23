@@ -99,6 +99,9 @@ const ECRANS_MESURES = [
   'src/components/HistoriqueEntites.tsx', 'src/components/EntitySyncManager.tsx', 'src/app/admin/security/page.tsx',
   // v2-rejeu-16 : écran complet /conformite en clair.
   'src/components/ConformiteHeatmap.tsx', 'src/app/conformite/page.tsx',
+  // Audit UX 2026-12-23, n° 9 : ateliers, page d'analyse, projets, profil.
+  ...[1, 2, 3, 4, 5].map(n => `src/components/workshops/Atelier${n}.tsx`), 'src/components/workshops/SectorMeasuresPanel.tsx',
+  'src/app/analyses/[id]/page.tsx', 'src/app/profile/page.tsx', 'src/components/ProjetsManager.tsx',
 ]
 
 describe('textes pâles (KO-R6-4)', () => {

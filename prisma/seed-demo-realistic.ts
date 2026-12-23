@@ -18,7 +18,7 @@ import { PrismaPg } from '@prisma/adapter-pg'
 import bcrypt from 'bcryptjs'
 import { buildPolitiqueDefaut } from '../src/lib/politique-defaut'
 import { cleanReferentielInput } from '../src/lib/referentiel'
-import { classifierIncident, type DoraCriteres } from '../src/lib/dora'
+import { classifierIncident, cleanDoraCriteres, type DoraCriteres } from '../src/lib/dora'
 
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) })
 const PWD = 'Demo@Acra2026!'
@@ -37,8 +37,8 @@ const SECTEURS: SectorSeed[] = [
     nom: 'StarBank', codePol: 'PSSI-STARBANK',
     incidents: [
       { intitule: 'Attaque DDoS sur la banque en ligne', description: 'Indisponibilité du portail et de l\'application mobile pendant 4 h — vague DDoS volumétrique (source : mode opératoire ENISA, DDoS = majorité des incidents du secteur).', joursAvant: 12, detectionJours: 0, montantBrut: 80000, criteres: { serviceCritique: true, clientsAffectes: 50000, dureeIndispoMinutes: 240, reputation: true } },
-      { intitule: 'Fuite de données clients (base CRM)', description: 'Exfiltration de données personnelles de clients suite à un accès non autorisé — les fuites de données concernent ~64 % des incidents bancaires (ENISA). Notification RGPD engagée.', joursAvant: 34, detectionJours: 3, montantBrut: 450000, criteres: { pertesDonnees: true, clientsAffectes: 120000, reputation: true } },
-      { intitule: 'Rançongiciel sur un serveur de fichiers interne', description: 'Chiffrement d\'un serveur de partage bureautique, restauration depuis sauvegardes. Aucune donnée client compromise.', joursAvant: 58, detectionJours: 1, montantBrut: 120000, criteres: { pertesDonnees: true, dureeIndispoMinutes: 600 } },
+      { intitule: 'Fuite de données clients (base CRM)', description: 'Exfiltration de données personnelles de clients suite à un accès non autorisé — les fuites de données concernent ~64 % des incidents bancaires (ENISA). Notification RGPD engagée.', joursAvant: 34, detectionJours: 3, montantBrut: 450000, criteres: { accesMalveillant: true, pertesDonnees: true, clientsAffectes: 120000, reputation: true } },
+      { intitule: 'Rançongiciel sur un serveur de fichiers interne', description: 'Chiffrement d\'un serveur de partage bureautique, restauration depuis sauvegardes. Aucune donnée client compromise.', joursAvant: 58, detectionJours: 1, montantBrut: 120000, criteres: { accesMalveillant: true, pertesDonnees: true, dureeIndispoMinutes: 600 } },
       { intitule: 'Fraude au virement par hameçonnage (BEC)', description: 'Compromission d\'une boîte mail comptable, tentative de virement frauduleux détectée et bloquée par le contrôle 4-yeux.', joursAvant: 20, detectionJours: 0, montantBrut: 60000, criteres: { impactEconomique: 60000 } },
       { intitule: 'Cheval de Troie bancaire mobile détecté', description: 'Campagne de malware mobile visant les clients (type Medusa/BingoMod, cf. ENISA). Alerte clients et durcissement de l\'app.', joursAvant: 7, detectionJours: 0, montantBrut: 5000, criteres: {} },
       { intitule: 'Incident chez un prestataire cloud critique (tiers TIC)', description: 'Interruption de service chez un hébergeur cloud supportant une fonction critique — dépendance tiers TIC (DORA art. 28/chapitre V).', joursAvant: 45, detectionJours: 0, montantBrut: 30000, criteres: { serviceCritique: true, dureeIndispoMinutes: 90 } },
@@ -47,8 +47,8 @@ const SECTEURS: SectorSeed[] = [
   {
     nom: 'GalaxyInsurance', codePol: 'PSSI-GALAXY',
     incidents: [
-      { intitule: 'Vol de données d\'assurés (sinistres et santé)', description: 'Exfiltration de dossiers de sinistres incluant des données de santé — actif le plus ciblé du secteur. Notification RGPD (données sensibles art. 9).', joursAvant: 28, detectionJours: 5, montantBrut: 380000, criteres: { pertesDonnees: true, clientsAffectes: 40000, reputation: true } },
-      { intitule: 'Rançongiciel sur la plateforme de gestion des sinistres', description: 'Chiffrement de la plateforme métier, indisponibilité 8 h, activation du PRA.', joursAvant: 40, detectionJours: 1, montantBrut: 260000, criteres: { serviceCritique: true, dureeIndispoMinutes: 480 } },
+      { intitule: 'Vol de données d\'assurés (sinistres et santé)', description: 'Exfiltration de dossiers de sinistres incluant des données de santé — actif le plus ciblé du secteur. Notification RGPD (données sensibles art. 9).', joursAvant: 28, detectionJours: 5, montantBrut: 380000, criteres: { accesMalveillant: true, pertesDonnees: true, clientsAffectes: 40000, reputation: true } },
+      { intitule: 'Rançongiciel sur la plateforme de gestion des sinistres', description: 'Chiffrement de la plateforme métier, indisponibilité 8 h, activation du PRA.', joursAvant: 40, detectionJours: 1, montantBrut: 260000, criteres: { serviceCritique: true, accesMalveillant: true, dureeIndispoMinutes: 480 } },
       { intitule: 'Hameçonnage ciblé des gestionnaires', description: 'Campagne de spear-phishing visant les gestionnaires de contrats, une compromission de compte, fraude limitée.', joursAvant: 15, detectionJours: 2, montantBrut: 25000, criteres: { impactEconomique: 25000 } },
       { intitule: 'Panne d\'un prestataire de tarification (tiers TIC)', description: 'Indisponibilité d\'un service de scoring externe, dégradation temporaire de la souscription en ligne.', joursAvant: 9, detectionJours: 0, montantBrut: 12000, criteres: { dureeIndispoMinutes: 120 } },
     ],
@@ -56,8 +56,8 @@ const SECTEURS: SectorSeed[] = [
   {
     nom: 'Hydroclinical', codePol: 'PSSI-HYDRO',
     incidents: [
-      { intitule: 'Rançongiciel bloquant le SIH (dossier patient informatisé)', description: 'Chiffrement du système d\'information hospitalier, bascule en mode dégradé papier pendant 24 h — le rançongiciel représente 54 % des menaces santé (ENISA).', joursAvant: 30, detectionJours: 0, montantBrut: 300000, criteres: { serviceCritique: true, pertesDonnees: true, dureeIndispoMinutes: 1440, reputation: true } },
-      { intitule: 'Vol de dossiers patients (exfiltration)', description: 'Exfiltration de dossiers médicaux — les données patients sont l\'actif #1 ciblé (30 %). Notification RGPD + information des patients.', joursAvant: 52, detectionJours: 7, montantBrut: 220000, criteres: { pertesDonnees: true, clientsAffectes: 25000, reputation: true } },
+      { intitule: 'Rançongiciel bloquant le SIH (dossier patient informatisé)', description: 'Chiffrement du système d\'information hospitalier, bascule en mode dégradé papier pendant 24 h — le rançongiciel représente 54 % des menaces santé (ENISA).', joursAvant: 30, detectionJours: 0, montantBrut: 300000, criteres: { serviceCritique: true, accesMalveillant: true, pertesDonnees: true, dureeIndispoMinutes: 1440, reputation: true } },
+      { intitule: 'Vol de dossiers patients (exfiltration)', description: 'Exfiltration de dossiers médicaux — les données patients sont l\'actif #1 ciblé (30 %). Notification RGPD + information des patients.', joursAvant: 52, detectionJours: 7, montantBrut: 220000, criteres: { accesMalveillant: true, pertesDonnees: true, clientsAffectes: 25000, reputation: true } },
       { intitule: 'Attaque DDoS hacktiviste sur le portail patient', description: 'Indisponibilité du portail de prise de rendez-vous suite à une attaque revendiquée par un groupe hacktiviste.', joursAvant: 11, detectionJours: 0, montantBrut: 15000, criteres: { dureeIndispoMinutes: 180 } },
       { intitule: 'Vulnérabilité critique sur un équipement biomédical', description: 'CVE critique non corrigée sur un dispositif connecté (80 % des incidents santé liés à des vulnérabilités logicielles/matérielles). Correctif appliqué avant exploitation.', joursAvant: 5, detectionJours: 0, montantBrut: 3000, criteres: {} },
     ],
@@ -201,7 +201,8 @@ async function main() {
     for (const inc of sec.incidents) {
       const dup = await prisma.incident.findFirst({ where: { organizationId: orgId, intitule: inc.intitule }, select: { id: true } })
       if (dup) continue
-      const evalDora = classifierIncident(inc.criteres)
+      const criteres = cleanDoraCriteres(inc.criteres) // forme enregistrée par l'application (RTS 2024/1772)
+      const evalDora = classifierIncident(criteres)
       const dateSurv = new Date(now - inc.joursAvant * 86_400_000)
       const dateDet = new Date(dateSurv.getTime() + inc.detectionJours * 86_400_000)
       if (!rssi) break // le déclarant est requis
@@ -211,7 +212,7 @@ async function main() {
         dateSurvenance: dateSurv, dateDetection: dateDet,
         montantBrut: inc.montantBrut, statut: 'QUALIFIE',
         qualifiePar: rssi?.id ?? null, qualifieLe: new Date(),
-        doraCriteres: inc.criteres as unknown as object,
+        doraCriteres: criteres as unknown as object,
         doraClasseMajeurLe: evalDora.classe === 'MAJEUR' ? dateDet : null,
       } })
       created++

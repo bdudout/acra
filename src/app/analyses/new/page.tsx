@@ -1,7 +1,7 @@
 'use client'
 
 import { CheckCircle2, ChevronDown, ChevronRight, Factory, Landmark, Lightbulb } from 'lucide-react'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Navbar from '@/components/Navbar'
 import { useTranslation } from '@/lib/i18n/context'
@@ -26,6 +26,13 @@ import { appliquerQualificationPatterns, aDesSousEntites } from '@/lib/qualifica
 // Clé i18n du nom de chaque méthode (t.methodes.*).
 const METHODE_I18N: Record<string, string> = {
   EBIOS_RM: 'ebiosRm', ISO_27005: 'iso27005', NIST_800_30: 'nist80030', ISO_31000: 'iso31000', PROJET_360: 'projet360',
+}
+
+type ChampErreur = 'nom' | 'organisation' | 'secteur' | 'patterns' | 'envoi'
+/** Élément qui reçoit le focus quand son champ est refusé. */
+const CIBLE_ERREUR: Record<ChampErreur, string> = {
+  nom: '#analyse-nom', organisation: '#analyse-organisation', secteur: '#analyse-secteur',
+  patterns: '[data-pattern-code]:not(:disabled)', envoi: '#analyse-erreur-envoi',
 }
 
 export default function NewAnalysePage() {
@@ -54,7 +61,9 @@ export default function NewAnalysePage() {
     } else setReprises([])
   }
   const [socles, setSocles] = useState<{ id: string; nom: string; organisation?: string }[]>([])
-  const [error, setError] = useState('')
+  // Erreur affichée sous le champ concerné (ou près du bouton pour un refus du serveur), qui reçoit le focus.
+  const [error, setError] = useState<{ champ: ChampErreur; message: string } | null>(null)
+  const formRef = useRef<HTMLFormElement>(null)
   const [loading, setLoading] = useState(false)
   // Méthode d'analyse (config avancée) : proposée seulement si l'instance en active
   // plus d'une. Défaut EBIOS RM. cf. lib/methodes.ts.
@@ -125,6 +134,7 @@ export default function NewAnalysePage() {
 
   function changerPatterns(v: string[]) {
     setForm(f => ({ ...f, patternsArchi: v }))
+    setError(e => (e?.champ === 'patterns' ? null : e))
     const r = appliquerQualificationPatterns(qualification, qualifAuto, v)
     setQualification(r.answers); setQualifAuto(r.auto)
   }
@@ -152,14 +162,27 @@ export default function NewAnalysePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  useEffect(() => {
+    if (!error) return
+    const cible = formRef.current?.querySelector<HTMLElement>(CIBLE_ERREUR[error.champ])
+    cible?.focus({ preventScroll: true })
+    cible?.scrollIntoView?.({ block: 'center' })
+  }, [error])
+
+  const erreurDe = (champ: ChampErreur) => (error?.champ === champ ? error.message : undefined)
+  const aria = (champ: ChampErreur) => erreurDe(champ) ? { 'aria-invalid': true, 'aria-describedby': `analyse-erreur-${champ}` } : {}
+  const erreurSous = (champ: ChampErreur) => erreurDe(champ) && (
+    <p id={`analyse-erreur-${champ}`} role="alert" tabIndex={-1} className="mt-1 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{erreurDe(champ)}</p>
+  )
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!form.nom.trim()) { setError(t.newAnalysis.nameRequired); return }
-    if (!form.organisation.trim()) { setError(t.newAnalysis.orgRequired); return }
-    if (!form.secteur) { setError(t.newAnalysis.sectorRequired); return }
-    if (!form.patternsArchi.length) { setError(t.patternsArchi.required); return }
+    if (!form.nom.trim()) { setError({ champ: 'nom', message: t.newAnalysis.nameRequired }); return }
+    if (!form.organisation.trim()) { setError({ champ: 'organisation', message: t.newAnalysis.orgRequired }); return }
+    if (!form.secteur) { setError({ champ: 'secteur', message: t.newAnalysis.sectorRequired }); return }
+    if (!form.patternsArchi.length) { setError({ champ: 'patterns', message: t.patternsArchi.required }); return }
     setLoading(true)
-    setError('')
+    setError(null)
 
     const res = await fetch('/api/analyses', {
       method: 'POST',
@@ -168,7 +191,7 @@ export default function NewAnalysePage() {
     })
 
     const data = await res.json()
-    if (!res.ok) { setError(apiErrorMessage(data.error, t, t.error)); setLoading(false); return }
+    if (!res.ok) { setError({ champ: 'envoi', message: apiErrorMessage(data.error, t, t.error) }); setLoading(false); return }
 
     // Risques proposés/imposés par la qualification : traduits et filtrés côté
     // serveur. Méthodes à saisie directe → proposition immédiate ; EBIOS RM → atelier 5.
@@ -197,42 +220,39 @@ export default function NewAnalysePage() {
           <p className="text-sm text-indigo-800">{(t.newAnalysis.howDescByMethode as Record<string, string>)?.[methode] ?? t.newAnalysis.howDesc}</p>
         </div>
 
-        {error && (
-          <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-3 text-sm mb-6">
-            {error}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="card p-6 space-y-5">
+        <form ref={formRef} onSubmit={handleSubmit} className="card p-6 space-y-5">
           <ProjetSourcePicker projets={projets} value={projetId} onChange={choisirProjet} />
           <div>
             <label className="label" htmlFor="analyse-nom">{t.newAnalysis.name} <span className="text-red-500">*</span></label>
             <input id="analyse-nom" type="text" required value={form.nom}
               onChange={e => setForm({ ...form, nom: e.target.value })}
-              className="input" placeholder={t.newAnalysis.namePh} />
+              className="input" placeholder={t.newAnalysis.namePh} {...aria('nom')} />
+            {erreurSous('nom')}
             <p className="text-xs text-gray-500 mt-1">{t.newAnalysis.nameHint}</p>
           </div>
 
           <div>
-            <label className="label">{t.newAnalysis.org} <span className="text-red-500">*</span></label>
-            <AutocompleteInput field="organisation" value={form.organisation}
+            <label className="label" htmlFor="analyse-organisation">{t.newAnalysis.org} <span className="text-red-500">*</span></label>
+            <AutocompleteInput id="analyse-organisation" field="organisation" value={form.organisation}
               onChange={v => setForm({ ...form, organisation: v })}
-              className="input" placeholder={t.newAnalysis.orgPh} />
+              className="input" placeholder={t.newAnalysis.orgPh} {...aria('organisation')} />
+            {erreurSous('organisation')}
           </div>
 
           <div>
             <label className="label" htmlFor="analyse-secteur">{t.newAnalysis.sector} <span className="text-red-500">*</span></label>
             <select id="analyse-secteur" value={form.secteur} required
               onChange={e => setForm({ ...form, secteur: e.target.value, sousSecteurs: normalizeSousSecteurs(e.target.value, form.sousSecteurs) })}
-              className="input">
+              className="input" {...aria('secteur')}>
               <option value="">{t.newAnalysis.sectorPh}</option>
               {secteursVisibles(SECTEURS_ACTIVITE, hiddenSecteurs, form.secteur).map(s => <option key={s} value={s}>{s}</option>)}
             </select>
+            {erreurSous('secteur')}
             <p className="text-xs text-gray-500 mt-1">{t.newAnalysis.sectorHint}</p>
             {/* Sous-secteurs (optionnels) — seulement ceux cohérents avec le secteur, plus les interconnexions */}
             <div className="mt-3">
               <SousSecteursPicker secteur={form.secteur} value={form.sousSecteurs} onChange={v => setForm({ ...form, sousSecteurs: v })} />
-              <div className="mt-4"><PatternsArchiPicker value={form.patternsArchi} max={patternsMax} hiddenCodes={hiddenPatterns} required onChange={changerPatterns} /></div>
+              <div className="mt-4"><PatternsArchiPicker value={form.patternsArchi} max={patternsMax} hiddenCodes={hiddenPatterns} required error={erreurDe('patterns')} onChange={changerPatterns} /></div>
             </div>
             {/* Note de périmètre OT/IT pour les secteurs industriels */}
             {/(énergie|energie|industrie|industry|transport|eau|utilities|scada|manufactur|agro|agricol)/i.test(form.secteur) && (
@@ -243,15 +263,15 @@ export default function NewAnalysePage() {
           </div>
 
           <div>
-            <label className="label">{t.newAnalysis.tagsLabel}</label>
-            <input value={form.tags} onChange={e => setForm({ ...form, tags: e.target.value })}
+            <label className="label" htmlFor="analyse-tags">{t.newAnalysis.tagsLabel}</label>
+            <input id="analyse-tags" value={form.tags} onChange={e => setForm({ ...form, tags: e.target.value })}
               placeholder={t.newAnalysis.tagsPlaceholder} className="input" />
             <p className="text-xs text-gray-500 mt-1">{t.newAnalysis.tagsHint}</p>
           </div>
 
           <div>
-            <label className="label">{t.mentionProtection.label}</label>
-            <select value={form.mentionProtection}
+            <label className="label" htmlFor="analyse-mention">{t.mentionProtection.label}</label>
+            <select id="analyse-mention" value={form.mentionProtection}
               onChange={e => setForm({ ...form, mentionProtection: e.target.value })}
               className="input">
               {MENTIONS_PROTECTION.map(m => (
@@ -262,8 +282,8 @@ export default function NewAnalysePage() {
           </div>
 
           <div>
-            <label className="label">{t.newAnalysis.description}</label>
-            <textarea value={form.description}
+            <label className="label" htmlFor="analyse-description">{t.newAnalysis.description}</label>
+            <textarea id="analyse-description" value={form.description}
               onChange={e => setForm({ ...form, description: e.target.value })}
               className="input resize-none" rows={3}
               placeholder={t.newAnalysis.descPh} />
@@ -281,8 +301,9 @@ export default function NewAnalysePage() {
           {/* Héritage depuis un socle */}
           {socles.length > 0 && (
             <div>
-              <label className="label"><Landmark size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.socleHeritage.inheritLabel} <span className="text-gray-400 font-normal">{t.socleHeritage.optional}</span></label>
+              <label className="label" htmlFor="analyse-socle"><Landmark size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.socleHeritage.inheritLabel} <span className="text-gray-400 font-normal">{t.socleHeritage.optional}</span></label>
               <select
+                id="analyse-socle"
                 value={socleId}
                 onChange={e => setSocleId(e.target.value)}
                 className="input"
@@ -311,7 +332,7 @@ export default function NewAnalysePage() {
               <button type="button" onClick={() => setAdvOpen(o => !o)} className="text-sm text-gray-600 hover:text-gray-800 font-medium dark:text-slate-200">
                 {advOpen ? '▾' : '▸'} {t.newAnalysis.advanced}
               </button>
-              {advOpen && <div className="mt-3"><label className="label">{t.newAnalysis.methodLabel}</label><select value={methode} onChange={e => setMethode(e.target.value)} className="input">{methodes.map(mk => <option key={mk} value={mk}>{(t.methodes as Record<string, string>)[METHODE_I18N[mk] ?? ''] ?? mk}</option>)}</select><p className="text-xs text-gray-500 mt-1">{t.newAnalysis.methodHint}</p></div>}
+              {advOpen && <div className="mt-3"><label className="label" htmlFor="analyse-methode">{t.newAnalysis.methodLabel}</label><select id="analyse-methode" value={methode} onChange={e => setMethode(e.target.value)} className="input">{methodes.map(mk => <option key={mk} value={mk}>{(t.methodes as Record<string, string>)[METHODE_I18N[mk] ?? ''] ?? mk}</option>)}</select><p className="text-xs text-gray-500 mt-1">{t.newAnalysis.methodHint}</p></div>}
             </> : <><p className="label mb-1">{t.newAnalysis.methodLabel}</p><p className="text-sm text-gray-600">{(t.methodes as Record<string, string>)[METHODE_I18N[methode] ?? ''] ?? methode}</p><p className="text-xs text-gray-500 mt-1">{t.newAnalysis.methodHint}</p></>}
           </div>
 
@@ -323,6 +344,7 @@ export default function NewAnalysePage() {
             {qualificationOpen && <div className="border-t border-ebios-200 p-4 dark:border-ebios-800">{reprises.length > 0 && <p className="mb-3 rounded-md bg-white/70 px-3 py-2 text-xs text-ebios-800 dark:bg-ebios-900/20 dark:text-ebios-200">{t.qualification.reprisesProjetCreation.replace('{n}', String(reprises.length))}</p>}<QualificationQuestions answers={qualification} onChange={setQualification} config={qualificationConfig} labels={{ questions: t.qualification.questions as Record<string, string>, criticiteOptions: t.qualification.criticiteOptions as Record<string, string>, statutOptions: t.qualification.statutOptions as Record<string, string>, yes: t.qualification.yes, no: t.qualification.no }} /></div>}
           </div>
 
+          {erreurSous('envoi')}
           <div className="flex gap-3 pt-2">
             <button type="button" onClick={() => router.back()} className="btn-secondary flex-1">
               {t.newAnalysis.cancelBtn}

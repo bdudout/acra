@@ -26,7 +26,7 @@
 import { Fragment, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useTranslation } from '@/lib/i18n/context'
-import { ACTION_ORIGINES, ACTION_CATEGORIES, AXE_NON_RATTACHE, categorieAction, type ActionItem, type ActionOrigine, type ActionCategorie, type AxeRattache } from '@/lib/action-items'
+import { ACTION_ORIGINES, ACTION_CATEGORIES, AXE_NON_RATTACHE, type ActionItem, type ActionOrigine, type ActionCategorie, type AxeRattache } from '@/lib/action-items'
 import { isFamilleRisqueTic } from '@/lib/famille-risque-tic'
 import RattacherAxeMenu, { type AxeDisponibleVue } from '@/components/RattacherAxeMenu'
 import { effectiveStatut, ACTION_PRIORITES, type ActionPriorite } from '@/lib/risk-action'
@@ -338,7 +338,7 @@ export default function PlansActionsView({ orgId }: Props) {
             </div>
             <div className="mt-3 flex flex-wrap gap-1.5 text-xs">
               <span className={`rounded-sm border px-2 py-0.5 ${ORIGINE_STYLE[it.origine]}`}>{t.plansActions.origines[it.origine]}</span>
-              <span className="rounded-sm bg-gray-50 px-2 py-0.5 text-gray-600 border border-gray-200">{libelleCategorie(it.categorie ?? categorieAction(it))}</span>
+              {isFamilleRisqueTic(it.familleRisqueTic) && <span className="rounded-sm bg-gray-50 px-2 py-0.5 text-gray-600 border border-gray-200">{libelleCategorie(it.familleRisqueTic)}</span>}
               <span className={`rounded-full px-2 py-0.5 ${STATUT_STYLE[eff]}`}>{t.plansActions.statuts[eff]}</span>
               <span className="rounded-sm bg-gray-100 px-2 py-0.5 text-gray-600">{it.porteur ?? t.plansActions.sansPorteur}</span>
               <span className="rounded-sm bg-gray-100 px-2 py-0.5 text-gray-600">{fmtDate(it.echeance)}</span>
@@ -393,7 +393,8 @@ export default function PlansActionsView({ orgId }: Props) {
                       {it.origine === 'orpheline' && <span aria-hidden="true">⚠ </span>}
                       {t.plansActions.origines[it.origine]}
                     </span>
-                    <div className="mt-0.5 text-xs text-gray-500">{libelleCategorie(it.categorie ?? categorieAction(it))}</div>
+                    {/* Famille TIC seulement si elle est connue : la catégorie déduite répéterait l'origine. */}
+                    {isFamilleRisqueTic(it.familleRisqueTic) && <div className="mt-0.5 text-xs text-gray-500">{libelleCategorie(it.familleRisqueTic)}</div>}
                   </td>
                   <td className="px-3 py-2 text-gray-700">{it.porteur ?? <span className="text-gray-600">{t.plansActions.sansPorteur}</span>}</td>
                   <td className="px-3 py-2">

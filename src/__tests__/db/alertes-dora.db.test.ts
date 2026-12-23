@@ -17,7 +17,7 @@ const h = (n: number) => new Date(Date.now() + n * H)
 const req = () => new Request('http://t/api/cron/alertes-dora', { method: 'POST', headers: { authorization: 'Bearer s3cret-s3cret-s3cret' } }) as never
 type Envoye = { to: string; subject: string; text: string }
 const envoyes = (u: { email: string }) => (mail.send.mock.calls as unknown as [Envoye][]).map(c => c[0]).filter(m => m.to === u.email)
-const majeur = { serviceCritique: true, clientsAffectes: 5000 }
+const majeur = { serviceCritique: true, clientsAffectes: 150_000, reputation: true } // RTS 2024/1772 art. 8 § 1 b
 
 let rssi: { email: string }, rm: { email: string }, analyste: { email: string }, rssiInactif: { email: string }, incidentId = ''
 

@@ -7,7 +7,7 @@
  */
 import { prisma } from '@/lib/prisma'
 import { rootPath } from '@/lib/org-context'
-import { DEMO_DEFAULTS, isDemoMode, selectPurgeUnits, selectWarningUnits, demoWarningContent, decideInstanceMode, resolveDemoConfig, type DemoConfig, type InstanceMode, type PurgeReason } from '@/lib/demo'
+import { DEMO_DEFAULTS, DEMO_VERIFICATION_HEURES, isDemoMode, selectPurgeUnits, selectWarningUnits, demoWarningContent, decideInstanceMode, resolveDemoConfig, type DemoConfig, type InstanceMode, type PurgeReason } from '@/lib/demo'
 import { auditLog, logger } from '@/lib/logger'
 import { sendEmail } from '@/lib/email'
 import { emailLayout } from '@/lib/email-html'
@@ -157,7 +157,7 @@ function slugify(s: string): string {
 const COMPTE_EN_ATTENTE = { emailVerificationRequired: true, emailVerified: null, lastLoginAt: null } as const
 
 /** Délai laissé pour confirmer l'e-mail avant suppression du compte en attente (démo). */
-const DELAI_VERIFICATION_MS = 24 * 60 * 60 * 1000
+const DELAI_VERIFICATION_MS = DEMO_VERIFICATION_HEURES * 60 * 60 * 1000
 
 /**
  * Nombre d'organisations démo actives (hors organisation racine « global »). Celles dont tous les membres

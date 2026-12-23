@@ -76,6 +76,7 @@ interface DoraReporting {
   classe: 'MAJEUR' | 'SIGNIFICATIF' | 'MINEUR'
   echeances: { phase: string; echeance: string | null; statut: string; soumiseLe: string | null }[]
   synthese: { applicable: boolean; prochaineEcheance: string | null; enRetard: number; soumises: number }
+  aReevaluer?: boolean
 }
 type Proc = { id: string; nom: string }
 type Risk = { id: string; intitule: string }
@@ -190,6 +191,13 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
   // trois phases par incident majeur.
   function doraCell(i: Incident) {
     const d = i.doraReporting
+    // Horodaté « majeur » ou notifié, mais plus majeur selon le RTS (UE) 2024/1772 : reste visible, à réévaluer.
+    if (d?.aReevaluer) return (
+      <button onClick={() => setDoraDetailId(i.id)} title={t.reglementaire.aReevaluerAide}
+        className="text-[11px] px-2 py-0.5 rounded-full font-medium bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 whitespace-nowrap hover:underline focus:underline">
+        {t.reglementaire.aReevaluer}
+      </button>
+    )
     if (!d || !d.synthese.applicable) return <span className="text-gray-300 dark:text-gray-600">—</span>
     let chip
     if (d.synthese.enRetard > 0) chip = (
@@ -801,7 +809,13 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
             </div>
             {error && <p className="text-xs text-red-600">{error}</p>}
 
-            {!i.doraReporting?.echeances.some(e => e.phase === 'INITIALE' && e.statut !== 'INAPPLICABLE') && (
+            {d.aReevaluer && (
+              <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
+                <p>{t.reglementaire.aReevaluerAide}</p>
+                {reglementaireActive && <a href={`/reglementaire?incident=${encodeURIComponent(i.id)}`} className="mt-1 inline-block font-medium underline">{t.reglementaire.assess}</a>}
+              </div>
+            )}
+            {!d.aReevaluer && !i.doraReporting?.echeances.some(e => e.phase === 'INITIALE' && e.statut !== 'INAPPLICABLE') && (
               <p className="text-xs text-gray-500 dark:text-gray-400 italic">{n.doraNonApplicable}</p>
             )}
 

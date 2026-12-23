@@ -49,7 +49,8 @@ describe('buildDoraReportJson', () => {
     expect(r.fields['2.1']).toBe('ACRA-inc123')
     expect(r.fields['2.2']).toBe('2026-10-05T07:00:00Z'); expect(r.fields['2.3']).toBe('2026-10-05T09:00:00Z')
     expect(r.fields['2.4']).toContain('Panne du SI de paiement')
-    expect(r.fields['2.5']).toEqual(['clients, financial counterparts and transactions affected', 'duration and service downtime', 'reputational impact', 'critical services affected'])
+    // 5 000 clients < 100 000 (RTS 2024/1772 art. 9 § 1 b) : le critère clients n'est plus atteint
+    expect(r.fields['2.5']).toEqual(['duration and service downtime', 'reputational impact', 'critical services affected'])
     expect(r.fields['2.8']).toBeUndefined(); expect(r.fields['1.6']).toBeUndefined(); expect(r.fields['3.4']).toBeUndefined()
     // obligatoires manquants (glossaire) vs conditionnels à examiner
     expect(r.missing).toEqual(expect.arrayContaining(['1.3', '1.4', '1.7', '1.8', '1.9', '2.7', '2.9'])); expect(r.missing).not.toContain('2.8')
@@ -64,6 +65,11 @@ describe('buildDoraReportJson', () => {
     expect(r.fields['3.13']).toBeUndefined(); expect(r.fields['3.22']).toBeUndefined() // pas de déduction hasardeuse
     expect(r.missing).toEqual(expect.arrayContaining(['3.5', '3.6', '3.12', '3.22', '3.27', '3.28', '3.30', '3.33']))
     expect(r.fields['4.13']).toBeUndefined() // champ d'une étape suivante
+  })
+  it('durée 3.15 : la durée saisie (RTS 2024/1772 art. 3 § 1) prime sur la déduction survenance → clôture ; accès malveillant → « data losses »', () => {
+    const r = buildDoraReportJson({ ...incident, doraCriteres: { dureeIncidentMinutes: 1500, accesMalveillant: true } }, 'INTERMEDIATE', {}, ctx)
+    expect(r.fields['3.15']).toBe(itsDuration(1500))
+    expect(r.fields['2.5']).toEqual(['duration and service downtime', 'data losses', 'critical services affected']) // 1 500 min > 24 h (art. 9 § 3 a)
   })
   it('rapport final : cumule 1 à 4 ; montants en MILLIERS d’unités ; cause, résolution, clôture ; durée 3.15 depuis survenance et clôture', () => {
     const r = buildDoraReportJson(incident, 'FINAL', {}, ctx)

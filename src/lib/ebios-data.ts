@@ -628,7 +628,7 @@ export const ACTIONS_ELEMENTAIRES_EXEMPLES = [
   { type: 'ACCES_INITIAL', nom: 'Exploitation d\'une vulnérabilité web', description: 'Exploitation de failles (SQLi, XSS, RCE) sur une application exposée', vulnerabiliteDefaut: 'Application web non corrigée / défaut de validation des entrées' },
   { type: 'ACCES_INITIAL', nom: 'Credential stuffing / brute force', description: 'Utilisation de listes de credentials divulguées sur des services exposés', vulnerabiliteDefaut: 'Absence de MFA / mots de passe faibles ou réutilisés' },
   { type: 'ACCES_INITIAL', nom: 'Compromission de la supply chain', description: 'Injection de code malveillant via un prestataire ou une mise à jour logicielle', vulnerabiliteDefaut: 'Dépendance non vérifiée / absence de contrôle d\'intégrité des composants' },
-  { type: 'ACCES_INITIAL', nom: 'VPN/RDP exposé non patché', description: 'Exploitation d\'une vulnérabilité sur un accès distant (Citrix, Pulse, ProxyLogon)', vulnerabiliteDefaut: 'Accès distant exposé non corrigé / absence de MFA' },
+  { type: 'ACCES_INITIAL', nom: 'VPN/RDP exposé non patché', description: 'Exploitation d\'une vulnérabilité sur un accès distant (Citrix, Pulse)', vulnerabiliteDefaut: 'Accès distant exposé non corrigé / absence de MFA' },
   // Persistance
   { type: 'PERSISTANCE', nom: 'Installation d\'un backdoor / RAT', description: 'Mise en place d\'un accès persistant (Cobalt Strike, Meterpreter)', vulnerabiliteDefaut: 'Absence d\'EDR / exécution non maîtrisée sur les postes' },
   { type: 'PERSISTANCE', nom: 'Création de comptes privilégiés', description: 'Ajout de comptes administrateurs locaux ou AD', vulnerabiliteDefaut: 'Gestion des comptes à privilèges insuffisante / pas de revue des accès' },
@@ -687,8 +687,8 @@ export const MESURES_SECURITE_EXEMPLES = [
   { nom: 'Chiffrement des données sensibles (repos + transit)', type: 'TECHNIQUE', prioriteDefaut: 2, iso27005: '8.24', description: 'TLS 1.3 pour les flux, chiffrement des disques (BitLocker, LUKS) et des bases de données' },
   { nom: 'Sauvegarde 3-2-1 avec tests de restauration', type: 'TECHNIQUE', prioriteDefaut: 1, iso27005: '8.13', description: '3 copies sur 2 supports différents dont 1 hors site (ou air-gapped). Tests mensuels de restauration' },
   { nom: 'SIEM — surveillance et détection centralisée', type: 'TECHNIQUE', prioriteDefaut: 2, iso27005: '8.15', description: 'Centralisation et analyse des logs (Splunk, ELK, Microsoft Sentinel) avec règles de détection' },
-  { nom: 'Filtrage de messagerie (anti-phishing, anti-spam)', type: 'TECHNIQUE', prioriteDefaut: 1, iso27005: '8.23', description: 'Solution de sécurité email avec analyse des pièces jointes et des URLs' },
-  { nom: 'WAF (Web Application Firewall)', type: 'TECHNIQUE', prioriteDefaut: 2, iso27005: '8.31', description: 'Protection des applications web exposées contre les attaques OWASP Top 10' },
+  { nom: 'Filtrage de messagerie (anti-phishing, anti-spam)', type: 'TECHNIQUE', prioriteDefaut: 1, iso27005: '8.7',  description: 'Solution de sécurité email avec analyse des pièces jointes et des URLs' },
+  { nom: 'WAF (Web Application Firewall)', type: 'TECHNIQUE', prioriteDefaut: 2, iso27005: '8.26', description: 'Protection des applications web exposées contre les attaques OWASP Top 10' },
   { nom: 'Gestion des accès à privilèges (PAM)', type: 'TECHNIQUE', prioriteDefaut: 2, iso27005: '8.2',  description: 'Solution PAM (CyberArk, BeyondTrust) pour gérer et auditer les comptes administrateurs' },
   // Organisationnelles (5.x)
   { nom: 'Politique de sécurité des SI (PSSI)', type: 'ORGANISATIONNELLE', prioriteDefaut: 1, iso27005: '5.1',  description: 'Rédiger et approuver une PSSI adaptée au contexte, révisée annuellement' },

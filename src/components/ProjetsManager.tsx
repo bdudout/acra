@@ -74,7 +74,7 @@ export default function ProjetsManager({ projets, canCreate }: { projets: Projet
         </>}
       </div>
       <div className="card overflow-x-auto">
-        {projets.length === 0 ? <p className="p-5 text-sm italic text-gray-400">{p.empty}</p> : visibles.length === 0 ? <p className="p-5 text-sm italic text-gray-400">{p.noMatch}</p> : modeVue === 'detail' ? (
+        {projets.length === 0 ? <p className="p-5 text-sm italic text-gray-500">{p.empty}</p> : visibles.length === 0 ? <p className="p-5 text-sm italic text-gray-500">{p.noMatch}</p> : modeVue === 'detail' ? (
           <div className="grid gap-4 p-4 sm:grid-cols-2 xl:grid-cols-3">
             {visibles.map(pr => {
               const Meteo = pr.meteo ? METEO_ICONE[pr.meteo] : null
@@ -94,7 +94,7 @@ export default function ProjetsManager({ projets, canCreate }: { projets: Projet
                     {(pr.analyses ?? []).map(a => <Link key={a.id} href={`/analyses/${a.id}`} className="block text-ebios-700 hover:underline">{a.nom}</Link>)}
                     {canCreate && (pr.analyses ?? []).length === 0 && <AssocierAnalyseCyber compact projetId={pr.id} canCreate={canCreate} onLinked={a => setLiees(m => ({ ...m, [pr.id]: [...(m[pr.id] ?? []), a] }))} />}
                   </div>
-                  <p className="mt-3 text-[11px] text-gray-400">{p.colMaj} {new Date(pr.updatedAt).toLocaleDateString(locale)}</p>
+                  <p className="mt-3 text-[11px] text-gray-500">{p.colMaj} {new Date(pr.updatedAt).toLocaleDateString(locale)}</p>
                 </article>
               )
             })}

@@ -125,6 +125,9 @@ export function requiresEmailVerification(opts: {
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
+/** Délai (heures) laissé pour confirmer l'e-mail avant suppression du compte en attente (démo). */
+export const DEMO_VERIFICATION_HEURES = 24
+
 interface OrgLifecycle {
   createdAt: Date
   lastActivityAt?: Date | null

@@ -13,6 +13,7 @@ import {
   evaluerReportingIncident,
   type DoraEcheance,
 } from '@/lib/dora-reporting'
+import { cleanDoraCriteres } from '@/lib/dora'
 
 const at = (iso: string) => new Date(iso)
 const phase = (r: DoraEcheance[], p: string) => r.find(e => e.phase === p)!
@@ -44,6 +45,14 @@ describe('planifierDeclarationDora — échéance de la notification initiale', 
     expect(phase(r, 'INITIALE').echeance).toEqual(at('2026-03-02T08:00:00Z'))
   })
 
+  it('classée majeure plus de 24 h après la détection → 4 h après le classement seulement (RTS 2025/301 art. 5 § 2)', () => {
+    const r = planifierDeclarationDora({
+      classe: 'MAJEUR', dateDetection: '2026-03-01T08:00:00Z', dateClassification: '2026-03-03T08:00:00Z', // +48 h
+    }, at('2026-03-03T09:00:00Z'))
+    expect(phase(r, 'INITIALE').echeance).toEqual(at('2026-03-03T12:00:00Z'))
+    expect(phase(r, 'INITIALE').statut).toBe('A_FAIRE')
+  })
+
   it('EN_RETARD quand l’échéance initiale est dépassée et rien de soumis', () => {
     const r = planifierDeclarationDora({
       classe: 'MAJEUR', dateDetection: '2026-03-01T08:00:00Z', dateClassification: '2026-03-01T08:00:00Z',
@@ -63,6 +72,14 @@ describe('planifierDeclarationDora — phases intermédiaire & finale', () => {
     expect(phase(r, 'INTERMEDIAIRE').echeance).toEqual(at('2026-03-04T10:00:00Z')) // +72 h
     // RTS 2025/301 art. 5 : rapport final au plus tard UN MOIS après le rapport intermédiaire (ici projeté depuis son échéance)
     expect(phase(r, 'FINALE').echeance).toEqual(at('2026-04-04T10:00:00Z'))
+  })
+
+  it('« un mois après » le 31 janvier → dernier jour de février, sans débordement sur mars', () => {
+    const r = planifierDeclarationDora({
+      classe: 'MAJEUR', dateDetection: '2026-01-28T08:00:00Z', dateClassification: '2026-01-28T08:00:00Z',
+      initialeSoumiseLe: '2026-01-28T10:00:00Z', intermediaireSoumiseLe: '2026-01-31T09:00:00Z',
+    }, at('2026-02-01T00:00:00Z'))
+    expect(phase(r, 'FINALE').echeance).toEqual(at('2026-02-28T09:00:00Z'))
   })
 
   it('le rapport final court un mois après la soumission du rapport intermédiaire, puis après sa dernière mise à jour', () => {
@@ -112,8 +129,8 @@ describe('synthetiserDeclarationDora', () => {
 describe('evaluerReportingIncident — pont classification → planification', () => {
   it('un incident classé MAJEUR déclenche le workflow (échéance initiale calculée)', () => {
     const rep = evaluerReportingIncident({
-      // serviceCritique + 1 critère secondaire (réputation) → MAJEUR
-      doraCriteres: { serviceCritique: true, reputation: true },
+      // services critiques + 2 seuils (réputation, interruption > 2 h) → MAJEUR (RTS 2024/1772 art. 8 § 1 b)
+      doraCriteres: { serviceCritique: true, reputation: true, dureeIndispoMinutes: 180 },
       dateDetection: '2026-03-01T08:00:00Z',
       doraClasseMajeurLe: '2026-03-01T08:00:00Z',
     }, at('2026-03-01T09:00:00Z'))
@@ -124,7 +141,7 @@ describe('evaluerReportingIncident — pont classification → planification', (
 
   it('un incident non majeur → phases INAPPLICABLE, non applicable', () => {
     const rep = evaluerReportingIncident({
-      doraCriteres: { reputation: true }, // 1 seul signal → SIGNIFICATIF
+      doraCriteres: { serviceCritique: true, reputation: true }, // service critique + 1 seul seuil → non majeur (SIGNIFICATIF)
       dateDetection: '2026-03-01T08:00:00Z',
     })
     expect(rep.classe).toBe('SIGNIFICATIF')
@@ -133,11 +150,29 @@ describe('evaluerReportingIncident — pont classification → planification', (
 
   it('reflète les soumissions de phase déjà enregistrées', () => {
     const rep = evaluerReportingIncident({
-      doraCriteres: { serviceCritique: true, reputation: true },
+      doraCriteres: { serviceCritique: true, accesMalveillant: true },
       dateDetection: '2026-03-01T08:00:00Z', doraClasseMajeurLe: '2026-03-01T08:00:00Z',
       doraInitialeSoumiseLe: '2026-03-01T10:00:00Z',
     }, at('2026-03-01T11:00:00Z'))
     expect(rep.synthese.soumises).toBe(1)
     expect(phase(rep.echeances, 'INITIALE').statut).toBe('SOUMIS')
+  })
+})
+
+describe('aReevaluer — incident déjà horodaté « majeur » ou notifié que la règle du RTS 2024/1772 ne classe plus majeur', () => {
+  const ancien = { serviceCritique: true, clientsAffectes: 5000 } // majeur selon l'ancienne règle
+  const ev = (rec: Parameters<typeof evaluerReportingIncident>[0]) => evaluerReportingIncident({ dateDetection: '2026-03-01T08:00:00Z', ...rec }, at('2026-03-02T08:00:00Z')).aReevaluer
+  it('horodaté majeur, ou une phase soumise, et désormais non majeur → à réévaluer', () => {
+    expect(ev({ doraCriteres: ancien, doraClasseMajeurLe: '2026-03-01T08:00:00Z' })).toBe(true)
+    expect(ev({ doraCriteres: ancien, doraInitialeSoumiseLe: '2026-03-01T10:00:00Z' })).toBe(true)
+    expect(ev({ doraCriteres: ancien, doraIntermediaireSoumiseLe: '2026-03-01T10:00:00Z' })).toBe(true)
+    expect(ev({ doraCriteres: ancien, doraFinaleSoumiseLe: '2026-03-01T10:00:00Z' })).toBe(true)
+  })
+  it('ni horodaté ni notifié, ou toujours majeur → rien à signaler', () => {
+    expect(ev({ doraCriteres: ancien })).toBe(false)
+    expect(ev({ doraCriteres: { serviceCritique: true, reputation: true, pertesDonnees: true }, doraClasseMajeurLe: '2026-03-01T08:00:00Z' })).toBe(false)
+  })
+  it('réévalué avec les critères du RTS (enregistrement normalisé) → décision humaine, plus signalé', () => {
+    expect(ev({ doraCriteres: cleanDoraCriteres(ancien), doraClasseMajeurLe: '2026-03-01T08:00:00Z' })).toBe(false)
   })
 })

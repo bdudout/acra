@@ -14,9 +14,11 @@ import { rankEcosystemTiers } from '@/lib/ecosystem-rank'
 /** Nombre maximal de tiers affichés sur le radar du tableau de bord (lisibilité). */
 const ECOSYSTEM_DASHBOARD_MAX = 40
 import EbiosGuide from '@/components/EbiosGuide'
+import LoadExampleButton from '@/components/LoadExampleButton'
 import ExpressAnalyseButton from '@/components/ExpressAnalyseButton'
 import NouvelleAnalyseMenu from '@/components/NouvelleAnalyseMenu'
 import { getOrgConfig } from '@/lib/org-config.server'
+import { isDemoInstance } from '@/lib/demo-server'
 import { analyseWhereClause, canCreateAnalyse, canEditAnalyse, isAdminRole, type UserRole } from '@/lib/permissions'
 import { getAnalyseScope } from '@/lib/org-context.server'
 import { orgIdsDonneesConformiteLisibles } from '@/lib/conformite-lecture.server'
@@ -72,6 +74,9 @@ export default async function DashboardPage() {
     incidentsActive: !!__cfg?.incidentsActive, controlePermanentActive: !!__cfg?.controlePermanentActive, auditInterneActive: !!__cfg?.auditInterneActive,
     conformiteActive: !!__cfg?.conformiteActive, registreRisquesActive: !!__cfg?.registreRisquesActive, kriActive: !!__cfg?.kriActive, grcActive: __cfg ? isGrcActive(__cfg) : false,
   })
+
+  // Exemple prêt à ouvrir : seulement sur une instance de démo, pour un compte encore sans analyse.
+  const proposerExemple = analyses.length === 0 && peutCreerAnalyse && await isDemoInstance()
 
   // Vue consolidée : le périmètre couvre plusieurs organisations (ex. RSSI groupe)
   // → on indique l'entité d'origine de chaque analyse.
@@ -236,8 +241,8 @@ export default async function DashboardPage() {
           </section>
         )}
 
-        {/* Stats KPI */}
-        {accueil.centreAnalyses && <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-8">
+        {/* Stats KPI — inutiles tant qu'il n'y a aucune analyse (cinq zéros). */}
+        {accueil.centreAnalyses && analyses.length > 0 && <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-8">
           {[
             { label: t.dashboard.kpi.total,      value: stats.total,             Icon: ClipboardList, color: 'text-ebios-600',  bg: 'bg-ebios-50',  href: '/analyses' },
             ...(userRole === 'RISK_MANAGER' || userRole === 'RSSI' || isAdminRole(userRole)
@@ -307,9 +312,12 @@ export default async function DashboardPage() {
                   <p className="text-gray-500 text-sm mb-6">{peutCreerAnalyse ? t.dashboard.noAnalysesDesc : t.dashboard.noAnalysesPartageDesc}</p>
                   {/* Seuls les rôles qui peuvent créer une analyse voient l'invitation à en créer une. */}
                   {peutCreerAnalyse && (
-                    <Link href="/analyses/new" className="btn-primary inline-block">
-                      {t.dashboard.createFirst}
-                    </Link>
+                    <div className="flex flex-wrap items-center justify-center gap-3">
+                      <Link href="/analyses/new" className="btn-primary inline-block">
+                        {t.dashboard.createFirst}
+                      </Link>
+                      {proposerExemple && <LoadExampleButton />}
+                    </div>
                   )}
                 </div>
               ) : (

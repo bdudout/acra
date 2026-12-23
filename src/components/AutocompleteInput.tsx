@@ -11,6 +11,8 @@ interface Props {
   required?: boolean
   id?: string
   'aria-label'?: string
+  'aria-invalid'?: boolean
+  'aria-describedby'?: string
   /** Locale (pour les suggestions issues des référentiels). */
   lang?: string
 }
@@ -23,7 +25,7 @@ interface Props {
  * ramener les meilleures correspondances (et pas seulement 8 items alphabétiques).
  * Dégrade proprement en simple <input> si le fetch échoue.
  */
-export default function AutocompleteInput({ field, value, onChange, className, placeholder, required, id, 'aria-label': ariaLabel, lang }: Props) {
+export default function AutocompleteInput({ field, value, onChange, className, placeholder, required, id, 'aria-label': ariaLabel, 'aria-invalid': ariaInvalid, 'aria-describedby': ariaDescribedby, lang }: Props) {
   const listId = useId()
   const [options, setOptions] = useState<string[]>([])
   const [active, setActive] = useState(false) // le champ a reçu le focus au moins une fois
@@ -61,6 +63,8 @@ export default function AutocompleteInput({ field, value, onChange, className, p
         className={className}
         placeholder={placeholder}
         aria-label={ariaLabel}
+        aria-invalid={ariaInvalid}
+        aria-describedby={ariaDescribedby}
       />
       <datalist id={listId}>
         {options.map(o => <option key={o} value={o} />)}

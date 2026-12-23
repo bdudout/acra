@@ -47,14 +47,14 @@ export default function SectorMeasuresPanel({ items, existingNames, onAdd }: {
                 {!done && <PertinenceBadge ex={m} className="text-[11px] mb-0.5" />}
                 <span className="text-xs font-semibold text-indigo-700 mr-1.5">P{Number(m.prioriteDefaut) || 2}</span>
                 <span className="font-medium">{String(m.nom ?? '')}</span>
-                <span className="ml-1.5 text-xs text-gray-400">
+                <span className="ml-1.5 text-xs text-gray-500">
                   {cats[String(m.categorieEbios)] ?? String(m.categorieEbios ?? '')} · {types[String(m.type)] ?? String(m.type ?? '')}
                 </span>
                 {m.description ? <p className="text-xs text-gray-500">{String(m.description)}</p> : null}
-                {refs.length > 0 && <p className="text-xs text-gray-400">{a5.sectorMeasRefs} : {refs.join(' ; ')}</p>}
+                {refs.length > 0 && <p className="text-xs text-gray-500">{a5.sectorMeasRefs} : {refs.join(' ; ')}</p>}
               </div>
               {done ? (
-                <span className="text-xs text-green-600 font-medium shrink-0 mt-0.5">✓ {a5.sectorMeasAdded}</span>
+                <span className="text-xs text-green-700 font-medium shrink-0 mt-0.5">✓ {a5.sectorMeasAdded}</span>
               ) : (
                 <button type="button" onClick={() => onAdd(m)} className="text-xs text-ebios-600 hover:text-ebios-800 font-medium shrink-0 mt-0.5 whitespace-nowrap">
                   + {a5.sectorMeasAdd}
