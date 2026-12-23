@@ -116,6 +116,9 @@ const DEFAUT_5: Config = {
 
 // ─── Composant principal ──────────────────────────────────────────────────────
 
+const SECTIONS_CONFIG = ['echelles', 'options', 'exemples', 'ecosysteme', 'tiers', 'projets'] as const
+type SectionConfig = (typeof SECTIONS_CONFIG)[number]
+
 export default function ConfigurationPage() {
   const router = useRouter()
   const { t, locale } = useTranslation()
@@ -141,9 +144,11 @@ export default function ConfigurationPage() {
   const [saved, setSaved] = useState(false)
   const [activeTab, setActiveTab] = useState<'gravite' | 'vraisemblance' | 'matrice' | 'apercu'>('gravite')
   // Onglet principal de la configuration (4 sections)
-  const [section, setSection] = useState<'echelles' | 'options' | 'exemples' | 'ecosysteme' | 'tiers' | 'projets'>('echelles')
+  const [sectionChoisie, setSection] = useState<SectionConfig>('echelles')
+  // Onglet « options » réservé à l'administrateur : pour les autres, un lien direct ouvre « Échelles ».
+  const section: SectionConfig = sectionChoisie === 'options' && !isAdmin ? 'echelles' : sectionChoisie
   // Lien direct vers un onglet (ex. /configuration?section=tiers depuis la page Tiers), lu après le montage.
-  useEffect(() => { { const sec = new URLSearchParams(window.location.search).get('section'); if (sec === 'tiers' || sec === 'projets') setSection(sec) } }, [])
+  useEffect(() => { { const sec = new URLSearchParams(window.location.search).get('section'); const cible = SECTIONS_CONFIG.find(s => s === sec); if (cible) setSection(cible) } }, [])
 
   const [config, setConfig] = useState<Config>(DEFAUT_4)
   // Échelle commune à l'instance : seul le SUPER_ADMIN la modifie dès qu'il y a plusieurs organisations (`modifiable`, renvoyé par l'API).

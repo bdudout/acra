@@ -190,7 +190,7 @@ export default function EntitesRolesManager({ orgId, demo = false }: { orgId: st
                 <div className="flex flex-wrap gap-2">
                   <label className="text-xs text-gray-500 flex-1 min-w-36">
                     <span className="block font-medium mb-1">{e.roleLabel}</span>
-                    <select value={mRole} onChange={ev => setMRole(ev.target.value as AssignableRole)}
+                    <select value={mRole} aria-describedby="invitation-role-description" onChange={ev => setMRole(ev.target.value as AssignableRole)}
                       className="w-full border border-gray-300 rounded-md px-2 py-1.5 text-sm bg-white text-gray-800">
                       {ASSIGNABLE_ROLES.map(r => <option key={r} value={r}>{t.roles[r]}</option>)}
                     </select>
@@ -204,6 +204,7 @@ export default function EntitesRolesManager({ orgId, demo = false }: { orgId: st
                     </select>
                   </label>
                 </div>
+                <p id="invitation-role-description" aria-live="polite" className="text-xs text-gray-600 dark:text-gray-300">{t.roleDescriptions[mRole]}</p>
                 <button onClick={ajouterMembre} disabled={addingMember || !mEmail.trim()}
                   className="btn-secondary text-sm py-1.5 px-3 inline-flex items-center gap-1.5 disabled:opacity-50">
                   <UserPlus size={14} aria-hidden="true" /> {e.addMember}

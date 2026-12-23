@@ -150,7 +150,7 @@ export default function PilotageGrc({ canCreateAnalyse = false, projets360 = fal
     regulateurEchues: '/reglementaire/suivi-regulateur',
     incidentsAQualifier: '/incidents',
     horsAppetit: '/cartographie',
-    conformiteSousSeuil: '/conformite',
+    conformiteSousSeuil: '/controles', // mesure les contrôles permanents
     actionsEnRetard: '/plans-actions?statut=EN_RETARD',
   }
 
@@ -195,18 +195,11 @@ export default function PilotageGrc({ canCreateAnalyse = false, projets360 = fal
           <ul className="mt-2 flex flex-wrap gap-2">
             {alertesActives.map(k => (
               <li key={k}>
-                {k === 'conformiteSousSeuil' && !lireConformite ? (
-                  <span className="inline-flex items-center gap-1.5 bg-white/15 text-white text-xs px-2.5 py-1 rounded-full">
-                    <AlertTriangle size={12} aria-hidden="true" />
-                    {(p.verdictSignaux as Record<string, string>)[k] ?? k}
-                  </span>
-                ) : (
                 <Link href={SIGNAL_HREF[k]}
                   className="inline-flex items-center gap-1.5 bg-white/15 hover:bg-white/25 text-white text-xs px-2.5 py-1 rounded-full">
                   <AlertTriangle size={12} aria-hidden="true" />
                   {(p.verdictSignaux as Record<string, string>)[k] ?? k}
                 </Link>
-                )}
               </li>
             ))}
           </ul>
@@ -276,7 +269,7 @@ export default function PilotageGrc({ canCreateAnalyse = false, projets360 = fal
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
           {ci && <>
             <Tile label={p.perteNette} value={euros(ci.perteNette)} href="/incidents" />
-            <Tile label={p.incidentsOuverts} value={ci.ouverts} tone={ci.ouverts > 0 ? 'amber' : undefined} href="/incidents?statut=DECLARE" />
+            <Tile label={p.incidentsOuverts} value={ci.ouverts} tone={ci.ouverts > 0 ? 'amber' : undefined} href="/incidents?statut=OUVERTS" />
           </>}
           {cc && <>
             <Tile label={p.tauxConformite} value={cc.tauxConformite == null ? '—' : `${cc.tauxConformite}%`} tone={cc.tauxConformite != null && cc.tauxConformite < 80 ? 'red' : undefined} href="/controles" />

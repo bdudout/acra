@@ -2724,7 +2724,7 @@ export const en: Translations = {
       kriCritique: 'KRIs at critical threshold',
       regulateurEchues: 'Overdue regulator deadlines',
       horsAppetit: 'Risks outside appetite',
-      conformiteSousSeuil: 'Compliance below threshold',
+      conformiteSousSeuil: 'Controls below 80% compliance',
       actionsEnRetard: 'Overdue action plans',
     },
     title: 'GRC steering',

@@ -49,6 +49,9 @@ export default async function DashboardPage() {
   const userId = (session.user as any).id
   const userRole: UserRole = (session.user as any).role ?? 'ANALYSTE'
   const __org = await getAnalyseScope(userId, userRole)
+  // Compteur « À approuver » et raccourci d'approbation : rôle EFFECTIF dans l'organisation active, comme l'API d'approbation.
+  const roleEffectif = __org.role
+  const peutApprouver = isAdminRole(roleEffectif) || roleEffectif === 'RSSI' || roleEffectif === 'RISK_MANAGER'
   // Entrée « Nouveau projet 360 » du menu de création : seulement si le module est actif pour l'organisation.
   const __cfg = __org.activeOrgId ? await getOrgConfig(__org.activeOrgId) : null
   const projets360Active = __cfg?.projets360Active ?? false
@@ -245,7 +248,7 @@ export default async function DashboardPage() {
         {accueil.centreAnalyses && analyses.length > 0 && <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-8">
           {[
             { label: t.dashboard.kpi.total,      value: stats.total,             Icon: ClipboardList, color: 'text-ebios-600',  bg: 'bg-ebios-50',  href: '/analyses' },
-            ...(userRole === 'RISK_MANAGER' || userRole === 'RSSI' || isAdminRole(userRole)
+            ...(peutApprouver
               ? [{ label: t.dashboard.kpi.toApprove,  value: stats.soumises,      Icon: Send,     color: 'text-blue-600',   bg: 'bg-blue-50',   href: '/analyses?filter=soumis' }]
               : [{ label: t.dashboard.kpi.inProgress, value: stats.enCours,       Icon: Settings, color: 'text-orange-600', bg: 'bg-orange-50', href: '/analyses?filter=en_cours' }]
             ),
@@ -455,7 +458,7 @@ export default async function DashboardPage() {
                   <ExpressAnalyseButton variant="link" />
                 </>
               )}
-              {stats.soumises > 0 && (userRole === 'RISK_MANAGER' || userRole === 'RSSI' || isAdminRole(userRole)) && (
+              {stats.soumises > 0 && peutApprouver && (
                 <Link href="/analyses?filter=soumis" className="flex items-center gap-2 p-2 rounded-lg hover:bg-blue-50 text-sm text-blue-700 font-medium">
                   <Upload size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {stats.soumises} {t.dashboard.quickApprove}
                 </Link>

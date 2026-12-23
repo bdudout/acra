@@ -19,7 +19,7 @@ export default function RgpdOnglets({ sousTraitant, estAdmin = false }: { sousTr
       <RopaManager />
       <p className="mt-6 text-xs text-gray-500 dark:text-gray-400">
         {r.inactif}{' '}
-        {estAdmin && <Link href="/configuration" className="text-ebios-700 dark:text-ebios-300 underline">{r.activer}</Link>}
+        {estAdmin && <Link href="/configuration?section=options" className="text-ebios-700 dark:text-ebios-300 underline">{r.activer}</Link>}
       </p>
     </div>
   )

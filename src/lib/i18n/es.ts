@@ -2724,7 +2724,7 @@ export const es: Translations = {
       kriCritique: 'KRI en umbral crítico',
       regulateurEchues: 'Plazos del regulador vencidos',
       horsAppetit: 'Riesgos fuera del apetito',
-      conformiteSousSeuil: 'Cumplimiento bajo el umbral',
+      conformiteSousSeuil: 'Controles por debajo del 80 % de conformidad',
       actionsEnRetard: 'Planes de acción atrasados',
     },
     title: 'Pilotaje GRC',

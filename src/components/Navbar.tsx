@@ -45,9 +45,21 @@ export default function Navbar() {
   const menuBtnRef = useRef<HTMLButtonElement>(null)
   const navRowRef  = useRef<HTMLDivElement>(null)
 
-  const userRole: UserRole = (session?.user as any)?.role ?? 'ANALYSTE'
+  // Modules GRC actifs (état effectif) → alimentent le modèle de navigation.
+  // Initialisé depuis le cache MÉMOIRE (peek) : null au 1er rendu (SSR + 1re
+  // hydratation → mode cyber par défaut, cohérent avec le HTML SSR), mais déjà
+  // renseigné lors des RE-montages (navigation SPA) → plus de « réorganisation »
+  // des entrées à chaque clic. Cf. lib/nav-modules-cache.
+  const [modules, setModules] = useState<NavModules>(
+    () => peekNavModules() ?? { registre: false, incidents: false, controles: false, audit: false, kri: false, reglementaire: false, profilsOperationnels: false, projets: false },
+  )
+  // Rôle EFFECTIF dans l'organisation active (/api/modules) : un ADMIN ou RSSI d'organisation au rôle de compte « Analyste »
+  // voit ses modules. Le rôle de compte ne sert qu'avant la réponse, et pour l'espace d'instance (super-admin).
+  // Affichage seulement : les droits sont vérifiés par le serveur.
+  const roleCompte: UserRole = (session?.user as { role?: UserRole } | undefined)?.role ?? 'ANALYSTE'
+  const userRole: UserRole = modules.role ?? roleCompte
   const isAdmin        = isAdminRole(userRole)
-  const isSuperAdmin   = userRole === 'SUPER_ADMIN'
+  const isSuperAdmin   = roleCompte === 'SUPER_ADMIN'
   const isLecteur      = userRole === 'LECTEUR'
 
   // File d'attente du valideur : dérogations en attente de l'action de l'utilisateur
@@ -78,14 +90,6 @@ export default function Navbar() {
     return () => window.removeEventListener(VALIDATIONS_CHANGEES, lire)
   }, [isLecteur, session?.user, pathname])
 
-  // Modules GRC actifs (état effectif) → alimentent le modèle de navigation.
-  // Initialisé depuis le cache MÉMOIRE (peek) : null au 1er rendu (SSR + 1re
-  // hydratation → mode cyber par défaut, cohérent avec le HTML SSR), mais déjà
-  // renseigné lors des RE-montages (navigation SPA) → plus de « réorganisation »
-  // des entrées à chaque clic. Cf. lib/nav-modules-cache.
-  const [modules, setModules] = useState<NavModules>(
-    () => peekNavModules() ?? { registre: false, incidents: false, controles: false, audit: false, kri: false, reglementaire: false, profilsOperationnels: false, projets: false },
-  )
   // Rechargement complet : réhydrater depuis localStorage AVANT le fetch, pour
   // afficher la bonne mise en page au plus tôt (sans attendre le réseau).
   // Recette 2026-12-16 E-K2 : cache lié au compte connecté (jamais celui d'un autre compte du même navigateur).
@@ -117,6 +121,7 @@ export default function Navbar() {
           rapportsAccessibles: Boolean(d.rapportsAccessibles),
           strategie: Boolean(d.strategieActive),
           soaLectureSeule: Boolean(d.soaLectureSeuleActive),
+          role: d.role,
         }
         setModules(next)
         setCachedNavModules(next, navUserId)

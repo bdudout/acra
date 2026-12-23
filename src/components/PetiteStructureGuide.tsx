@@ -45,7 +45,7 @@ export default function PetiteStructureGuide() {
       </div>
     </div>
     <p className="mt-4 flex gap-1.5 rounded-md bg-amber-50 p-2.5 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-300"><AlertTriangle size={15} className="mt-0.5 shrink-0" aria-hidden="true" />{g.attention}</p>
-    <p className="mt-3"><Link href="/configuration" className="text-sm font-medium text-ebios-700 hover:underline">{g.configurer} →</Link></p>
+    <p className="mt-3"><Link href="/configuration?section=options" className="text-sm font-medium text-ebios-700 hover:underline">{g.configurer} →</Link></p>
     </div>}
   </section>
 }

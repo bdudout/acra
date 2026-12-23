@@ -2723,7 +2723,7 @@ export const de: Translations = {
       kriCritique: 'KRIs an kritischer Schwelle',
       regulateurEchues: 'Überfällige Aufsichtsfristen',
       horsAppetit: 'Risiken außerhalb der Toleranz',
-      conformiteSousSeuil: 'Konformität unter Schwelle',
+      conformiteSousSeuil: 'Kontrollen unter 80 % Konformität',
       actionsEnRetard: 'Überfällige Aktionspläne',
     },
     title: 'GRC-Steuerung',

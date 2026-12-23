@@ -2748,7 +2748,7 @@ export const fr = {
       kriCritique: 'KRI en seuil critique',
       regulateurEchues: 'Échéances régulateur dépassées',
       horsAppetit: "Risques hors appétit",
-      conformiteSousSeuil: 'Conformité sous le seuil',
+      conformiteSousSeuil: 'Contrôles sous 80 % de conformité',
       actionsEnRetard: "Plans d'action en retard",
     },
     title: 'Pilotage GRC',

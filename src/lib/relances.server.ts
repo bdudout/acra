@@ -17,7 +17,8 @@ import { resolveAuditConfig, type AuditConfig } from './audit-config'
 import { calculerRappels } from './audit-rappels'
 import { prochaineEcheance, etatEcheance, type Periodicite } from './controle'
 import { needsExpiryAlert, joursAvantExpiration, type DerogationStatut } from './derogation'
-import { cheminRelance } from '@/lib/relances-chemins'
+import { cheminPlanAction, cheminRelance } from '@/lib/relances-chemins'
+import type { CorrespondanceMesActions } from '@/lib/mes-actions'
 import { sanitizeApprobations } from './projet360'
 import { relanceHomologation } from './homologation'
 import { validateurSuppression } from './projet360-suppression'
@@ -47,6 +48,7 @@ type Config = {
   relances: RelancesConfig; controle: boolean; audit: boolean; auditConfig: AuditConfig; derogations: boolean; derogationAlerteJours: number; secondeLigne: boolean; auditeurHorsDefinition: boolean
   reglementaire: boolean; kri: boolean; homologations: boolean; conformite: boolean; acceptationRisques: boolean; petiteStructure: boolean
   incidents: boolean; mcp: boolean; planification: ReturnType<typeof sanitizePlanificationConfig>; registreIa: boolean
+  correspondance?: CorrespondanceMesActions
 }
 
 export interface ResultatRelances {
@@ -174,6 +176,7 @@ async function passageRelances(now: Date, apercu: boolean): Promise<ResultatRela
         derogations: c.derogationsActive, derogationAlerteJours: c.derogationAlerteJours ?? 30, secondeLigne: c.secondeLigneActive, auditeurHorsDefinition: c.auditeurHorsDefinition === true,
         reglementaire: !!c.reglementaireActive, kri: !!c.kriActive, homologations: !!c.homologationsActive, conformite: c.conformiteActive, acceptationRisques: c.acceptationRisquesActive, petiteStructure: c.petiteStructure,
         incidents: !!c.incidentsActive, mcp: c.mcpActive, planification: sanitizePlanificationConfig(c.planificationConfig), registreIa: !!c.registreIaActive,
+        correspondance: c.optionsGolden?.mesActions?.correspondance,
       })
     }
     return cfgCache.get(orgId)!
@@ -206,7 +209,7 @@ async function passageRelances(now: Date, apercu: boolean): Promise<ResultatRela
     ...reponses.map(r => r.repondantId), ...preconisations.map(p => p.responsableId), ...derogationsActives.map(d => d.demandeurId),
     ...analysesEcheance.map(a => a.userId), ...invitations.map(i => i.invitedById), ...documents.map(d => d.uploadedBy),
   ].filter((v): v is string => !!v))]
-  const users = new Map((userIds.length ? await prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, email: true, isActive: true, locale: true } }) : []).map(u => [u.id, u]))
+  const users = new Map((userIds.length ? await prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, email: true, name: true, isActive: true, locale: true } }) : []).map(u => [u.id, u]))
   const responsablePreco = new Map(preconisations.map(p => [p.id, p.responsableId]))
 
   // ─── Boîte d'envoi : une entrée par personne (e-mail), toutes organisations confondues ───
@@ -250,13 +253,18 @@ async function passageRelances(now: Date, apercu: boolean): Promise<ResultatRela
     if (!type) continue
     // Responsable : celui de la préconisation liée, sinon le porteur reconnu (e-mail ou nom), sinon la gouvernance.
     const viaPreco = pa.liens.map(l => responsablePreco.get(l.targetId)).filter((v): v is string => !!v)
-    let dests: Destinataire[] = viaPreco.flatMap(id => versDest(users.get(id)))
-    if (!dests.length && pa.porteur) {
+    let responsables: Membre['user'][] = viaPreco.flatMap(id => users.get(id) ?? []).filter(u => versDest(u).length)
+    if (!responsables.length && pa.porteur) {
       const cle = pa.porteur.trim().toLowerCase()
-      dests = (await membres(pa.organizationId)).filter(m => m.user.email.toLowerCase() === cle || (m.user.name ?? '').trim().toLowerCase() === cle).flatMap(m => versDest(m.user))
+      responsables = (await membres(pa.organizationId)).map(m => m.user).filter(u => versDest(u).length && (u.email.toLowerCase() === cle || (u.name ?? '').trim().toLowerCase() === cle))
     }
-    if (!dests.length) dests = await parRoles(pa.organizationId, GOUVERNANCE)
-    ajouter(pa.organizationId, dests, { categorie: 'PLAN_ACTION', intitule: pa.titre, type, echeance: jour(pa.echeance) })
+    const item: RelanceItem = { categorie: 'PLAN_ACTION', intitule: pa.titre, type, echeance: jour(pa.echeance) }
+    // Le porteur arrive sur « Mes actions » ; les autres destinataires, sur la liste complète.
+    for (const u of new Map(responsables.map(x => [x.email.toLowerCase(), x])).values()) {
+      const chemin = cheminPlanAction(pa.porteur, u, cfg.correspondance)
+      ajouter(pa.organizationId, versDest(u), chemin ? { ...item, chemin } : item)
+    }
+    if (!responsables.length) ajouter(pa.organizationId, await parRoles(pa.organizationId, GOUVERNANCE), item)
     marques.plansAction.push(pa.id)
   }
   // Recommandations d'audit : règles et paramétrage de l'audit interne (auditConfig).

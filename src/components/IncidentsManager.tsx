@@ -29,7 +29,7 @@ import { useListePaginee } from '@/lib/use-liste-paginee'
 import Pagination from '@/components/Pagination'
 import type { MetaPagination } from '@/lib/pagination'
 import { PREFIXE_COLONNE, lireFiltreColonne, ecrireFiltreColonne, libellesColonne, libellesDepuisCles, clesDepuisLibelles } from '@/lib/liste-colonnes'
-import { COLONNES_INCIDENTS, lireStatut, type SyntheseIncidents } from '@/lib/incidents-liste'
+import { COLONNES_INCIDENTS, STATUT_OUVERTS, lireStatut, type SyntheseIncidents } from '@/lib/incidents-liste'
 import ChampsPersonnalisesFields from '@/components/ChampsPersonnalisesFields'
 import { usePersonnalisationChamps } from '@/components/usePersonnalisationChamps'
 import type { ChampsValeurs } from '@/lib/champs-perso'
@@ -588,7 +588,7 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
       </div>
       {filtreStatut && (
         <div className="mb-3 flex items-center gap-2 text-sm">
-          <span className="px-2 py-0.5 rounded-full bg-ebios-100 text-ebios-800 dark:bg-ebios-500/15 dark:text-ebios-300 font-medium">{(n.statuts as Record<string,string>)[filtreStatut] ?? filtreStatut}</span>
+          <span className="px-2 py-0.5 rounded-full bg-ebios-100 text-ebios-800 dark:bg-ebios-500/15 dark:text-ebios-300 font-medium">{filtreStatut === STATUT_OUVERTS ? t.pilotage.incidentsOuverts : (n.statuts as Record<string,string>)[filtreStatut] ?? filtreStatut}</span>
           <button onClick={() => setFiltreStatut('')} className="inline-flex items-center gap-1 text-gray-500 hover:text-gray-800 dark:hover:text-gray-200"><X size={14} /> {t.actions.clearFilters}</button>
         </div>
       )}

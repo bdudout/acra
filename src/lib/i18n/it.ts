@@ -2724,7 +2724,7 @@ export const it: Translations = {
       kriCritique: 'KRI a soglia critica',
       regulateurEchues: 'Scadenze del regolatore superate',
       horsAppetit: 'Rischi fuori appetito',
-      conformiteSousSeuil: 'Conformità sotto la soglia',
+      conformiteSousSeuil: 'Controlli sotto l’80 % di conformità',
       actionsEnRetard: 'Piani d\'azione in ritardo',
     },
     title: 'Pilotaggio GRC',

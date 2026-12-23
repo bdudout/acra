@@ -29,4 +29,8 @@ describe('GET /api/modules — option SoA en lecture seule', () => {
     m.session.mockResolvedValue(null)
     expect((await (await GET()).json()).soaLectureSeuleActive).toBe(false)
   })
+  it('rôle EFFECTIF dans l’organisation active, pas le rôle de compte (menu)', async () => {
+    m.scope.mockResolvedValue({ activeOrgId: 'orgA', role: 'RSSI', scope: { visibleOrgIds: ['orgA'] } })
+    expect((await (await GET()).json()).role).toBe('RSSI')
+  })
 })

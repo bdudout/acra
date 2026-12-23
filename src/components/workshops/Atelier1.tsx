@@ -1141,7 +1141,7 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
             <div className="bg-sky-50 border border-sky-300 rounded-xl p-4">
               <p className="text-sm font-semibold text-sky-900"><ShieldCheck size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.workshop.a1.complianceSuggestTitle}</p>
               <p className="text-sm text-sky-800 mt-1">{t.workshop.a1.complianceSuggestText}</p>
-              <a href="/configuration" className="text-sm text-sky-700 underline font-medium mt-1 inline-block">
+              <a href="/configuration?section=options" className="text-sm text-sky-700 underline font-medium mt-1 inline-block">
                 {t.workshop.a1.complianceSuggestLink} →
               </a>
             </div>
