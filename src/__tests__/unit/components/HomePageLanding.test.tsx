@@ -1,103 +1,170 @@
 /**
  * HomePageLanding.test.tsx — page de présentation publique (landing).
  *
- * Défaut corrigé : la FAQ et les libellés de statistiques étaient codés EN DUR en
- * français dans le composant → un visiteur EN/DE/ES/IT voyait une FAQ française sur
- * une page par ailleurs traduite (violation de la règle i18n absolue du projet).
- * Ce test verrouille le fait que ces contenus proviennent bien de l'i18n.
+ * Verrouille : les textes viennent de l'i18n (jamais de français en dur pour un visiteur EN/DE/ES/IT),
+ * le catalogue reflète les modules réels, l'aperçu est annoncé comme illustratif, et les avertissements
+ * de démonstration restent visibles.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import HomePage from '@/app/page'
-import { fr, getT, type Locale } from '@/lib/i18n'
+import { fr, getT, LOCALES, type Locale } from '@/lib/i18n'
+import { LANDING_GROUPES, LANDING_MODULES } from '@/lib/landing-modules'
 
-vi.mock('next-auth/react', () => ({ useSession: () => ({ data: null, status: 'unauthenticated' }) }))
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))
+const session = vi.hoisted(() => ({ status: 'unauthenticated' }))
+const push = vi.hoisted(() => vi.fn())
+vi.mock('next-auth/react', () => ({ useSession: () => ({ data: null, status: session.status }) }))
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }))
 
 let locale: Locale = 'fr'
 vi.mock('@/lib/i18n/context', () => ({
   useTranslation: () => ({ locale, setLocale: vi.fn(), t: getT(locale) }),
 }))
 
+const repondreDemo = (demo: boolean) => {
+  global.fetch = vi.fn(() =>
+    Promise.resolve({ ok: true, json: () => Promise.resolve({ demo }) } as Response),
+  ) as unknown as typeof fetch
+}
+
 beforeEach(() => {
   locale = 'fr'
-  global.fetch = vi.fn(() =>
-    Promise.resolve({ ok: true, json: () => Promise.resolve({ demo: false }) } as Response),
-  ) as unknown as typeof fetch
+  session.status = 'unauthenticated'
+  push.mockClear()
+  repondreDemo(false)
 })
 
-describe('Landing — FAQ et stats internationalisées', () => {
-  it('utilise la palette claire de l’application par défaut', () => {
+describe('Landing — hero et navigation', () => {
+  it('annonce la plateforme GRC et propose les deux actions', () => {
     render(<HomePage />)
-    expect(screen.getByTestId('landing-shell')).toHaveClass('bg-[#f7f9fc]')
-    expect(screen.getByTestId('landing-shell')).toHaveClass('text-slate-900')
+    const h1 = screen.getAllByRole('heading', { level: 1 })
+    expect(h1).toHaveLength(1)
+    expect(h1[0]).toHaveTextContent('Pilotez vos risques. Maîtrisez votre cyber.')
+    expect(screen.getAllByRole('link', { name: fr.landing.startFree })[0]).toHaveAttribute('href', '/auth/register')
+    expect(screen.getByRole('link', { name: fr.landing.explore })).toHaveAttribute('href', '#modules')
   })
 
-  it('garde les actions de l’en-tête lisibles sur un téléphone', () => {
+  it('garde connexion, inscription et langue dans l’en-tête, nommées même en icône', () => {
     render(<HomePage />)
+    const entete = within(screen.getByTestId('landing-header'))
+    expect(entete.getByRole('link', { name: fr.landing.connect })).toHaveAttribute('href', '/auth/signin')
+    expect(entete.getByRole('link', { name: fr.auth.register.submit })).toHaveAttribute('href', '/auth/register')
+    expect(entete.getByRole('button')).toBeInTheDocument()
     expect(screen.getByTestId('landing-actions')).toHaveClass('shrink-0')
-    expect(screen.getByTestId('landing-header')).toHaveClass('from-ebios-900')
-    expect(screen.getByTestId('landing-header').querySelector('a[href="/auth/signin"]')).toHaveClass('bg-white/15')
-    expect(screen.getByTestId('landing-workshops')).toHaveClass('items-center')
   })
 
-  it('réserve le drapeau français à la référence française et localise la méthode', () => {
+  it('toutes les ancres mènent à une section existante', () => {
+    const { container } = render(<HomePage />)
+    const ancres = [...container.querySelectorAll('a[href^="#"]')].map(a => a.getAttribute('href')!)
+    expect(ancres.length).toBeGreaterThanOrEqual(4)
+    for (const a of ancres) expect(container.querySelector(a), a).not.toBeNull()
+  })
+
+  it('ne crée aucun lien vers une page réservée aux utilisateurs connectés', () => {
+    const { container } = render(<HomePage />)
+    const internes = [...container.querySelectorAll('a[href^="/"]')].map(a => a.getAttribute('href'))
+    expect([...new Set(internes)].sort()).toEqual(['/auth/register', '/auth/signin', '/deployer'])
+  })
+
+  it('redirige un utilisateur connecté vers le tableau de bord', () => {
+    session.status = 'authenticated'
+    render(<HomePage />)
+    expect(push).toHaveBeenCalledWith('/dashboard')
+  })
+})
+
+describe('Landing — thème', () => {
+  it('reste claire avec des couleurs explicites, même si le visiteur est en mode sombre', () => {
+    render(<HomePage />)
+    expect(screen.getByTestId('landing-shell')).toHaveClass('landing', 'bg-acra-fond', 'text-acra-encre')
+    // Classes surchargées par « .dark … !important » dans globals.css : elles donneraient du sombre sur sombre.
+    const html = screen.getByTestId('landing-shell').innerHTML
+    expect(html).not.toMatch(/class="[^"]*(?<![\w:-])(bg-white|bg-gray-\d+|text-gray-\d+|bg-ebios-(50|100|200)|text-ebios-\d+)(?![\w/-])/)
+  })
+})
+
+describe('Landing — catalogue des modules', () => {
+  it('montre chaque module réel dans son groupe et signale ceux à activer', () => {
+    render(<HomePage />)
+    for (const g of LANDING_GROUPES) {
+      const groupe = within(screen.getByRole('region', { name: fr.landing.modules.groupes[g] }))
+      const attendus = LANDING_MODULES.filter(m => m.groupe === g)
+      expect(groupe.getAllByRole('heading', { level: 4 }).map(h => h.textContent)).toEqual(attendus.map(m => fr.landing.modules.items[m.id].nom))
+      expect(groupe.queryAllByText(fr.landing.modules.aActiver)).toHaveLength(attendus.filter(m => m.aActiver).length)
+    }
+  })
+})
+
+describe('Landing — aperçu', () => {
+  it('est légendé comme illustratif, décrit en texte, sans élément focalisable', () => {
+    render(<HomePage />)
+    const figure = screen.getByRole('figure')
+    expect(figure).toHaveTextContent(fr.landing.apercu.legende)
+    expect(within(figure).getByText(fr.landing.apercu.description)).toBeInTheDocument()
+    expect(figure.querySelectorAll('a, button, input, [tabindex]')).toHaveLength(0)
+    // Aucune capture d'écran : la seule image admise est le logo, déjà chargé par l'en-tête.
+    for (const img of figure.querySelectorAll('img')) expect(img.getAttribute('src')).toContain('logo-mark.png')
+  })
+})
+
+describe('Landing — démonstration', () => {
+  it('place les quatre avertissements après le bouton principal et avant le catalogue', async () => {
+    repondreDemo(true)
+    render(<HomePage />)
+    const notice = await screen.findByTestId('demo-notice')
+    for (const r of [fr.demo.homeTitle, fr.demo.homeRule1, fr.demo.homeRule2, fr.demo.homeRule3, fr.demo.homeRule4]) {
+      expect(notice).toHaveTextContent(r)
+    }
+    const bouton = screen.getAllByRole('link', { name: fr.landing.startFree })[0]
+    const catalogue = screen.getByRole('heading', { name: fr.landing.modules.title })
+    expect(bouton.compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(notice.compareDocumentPosition(catalogue) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('n’affiche pas ces avertissements sur une installation auto-hébergée', async () => {
+    render(<HomePage />)
+    await vi.waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/demo/status'))
+    expect(screen.queryByTestId('demo-notice')).not.toBeInTheDocument()
+  })
+})
+
+describe('Landing — méthodes, usages, installation, FAQ', () => {
+  it('présente les 5 ateliers EBIOS RM et cite la version des autres méthodes', () => {
+    render(<HomePage />)
+    const ateliers = within(screen.getByTestId('landing-workshops'))
+    expect(ateliers.getAllByRole('listitem')).toHaveLength(5)
+    for (const a of fr.ateliersMeta) expect(ateliers.getByText(a.titre)).toBeInTheDocument()
+    const methodes = screen.getByTestId('landing-methodes')
+    for (const v of ['ISO/IEC 27005:2022', 'NIST SP 800-30 Rev. 1', 'ISO 31000:2018']) expect(methodes).toHaveTextContent(v)
+  })
+
+  it('réserve le drapeau français à la version française', () => {
     const { unmount } = render(<HomePage />)
     expect(screen.getByTestId('fr-method-flag')).toBeInTheDocument()
     expect(screen.getByTestId('method-badge')).toHaveTextContent('EBIOS Risk Manager')
     unmount()
-
     locale = 'en'
     render(<HomePage />)
     expect(screen.queryByTestId('fr-method-flag')).not.toBeInTheDocument()
-    expect(screen.getByTestId('method-badge')).toHaveTextContent('ISO/IEC 27001')
   })
 
-  it('place l’avertissement de démonstration sous le bouton principal, avant le contenu de la méthode', async () => {
-    global.fetch = vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({ demo: true }) } as Response)) as unknown as typeof fetch
+  it('annonce les cas d’usage comme illustratifs et garde les mentions de bas de page', () => {
     render(<HomePage />)
-    const notice = await screen.findByTestId('demo-notice')
-    const method = screen.getByTestId('method-badge')
-    const bouton = screen.getAllByRole('link', { name: fr.landing.startFree })[0]
-    expect(bouton.compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(notice.compareDocumentPosition(method) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(notice).toHaveClass('border-indigo-300')
+    expect(screen.getByText(fr.landing.usages.subtitle)).toBeInTheDocument()
+    for (const u of fr.landing.usages.items) expect(screen.getByText(u.titre)).toBeInTheDocument()
+    expect(screen.getByText(fr.landing.footerDisclaim)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: fr.landing.footerGuideLink })).toHaveAttribute('href', expect.stringContaining('cyber.gouv.fr'))
+    expect(screen.getByRole('link', { name: fr.landing.deploiement.cta })).toHaveAttribute('href', '/deployer')
   })
 
-  it('rend la FAQ depuis l’i18n (titre + toutes les questions)', () => {
+  it.each(LOCALES)('rend titres et FAQ depuis l’i18n (%s)', l => {
+    locale = l
     render(<HomePage />)
-    expect(screen.getByText(fr.landing.faq.title)).toBeInTheDocument()
-    for (const item of fr.landing.faq.items) {
-      expect(screen.getByText(item.q)).toBeInTheDocument()
+    const t = getT(l)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(`${t.landing.heroLine1} ${t.landing.heroLine2}`)
+    for (const titre of [t.landing.modules.title, t.landing.methodes.title, t.landing.usages.title, t.landing.deploiement.title, t.landing.faq.title]) {
+      expect(screen.getByRole('heading', { level: 2, name: titre })).toBeInTheDocument()
     }
-  })
-
-  it('rend les libellés de statistiques depuis l’i18n', () => {
-    render(<HomePage />)
-    for (const label of fr.landing.statLabels) {
-      expect(screen.getByText(label)).toBeInTheDocument()
-    }
-  })
-
-  it('rend la bande de chiffres réels avec leurs sources (pas de faux témoignages)', () => {
-    render(<HomePage />)
-    expect(screen.getByText(fr.landing.facts.title)).toBeInTheDocument()
-    for (const fact of fr.landing.facts.items) {
-      expect(screen.getByText(fact.value)).toBeInTheDocument()
-      expect(screen.getByText(fact.label)).toBeInTheDocument()
-    }
-    // La note de sources doit être visible.
-    expect(screen.getByText(fr.landing.facts.note)).toBeInTheDocument()
-  })
-
-  it('présente les exemples comme des scénarios illustratifs, pas des témoignages', () => {
-    render(<HomePage />)
-    // Le tag « Scénario illustratif » doit apparaître (une fois par exemple).
-    expect(screen.getAllByText(fr.landing.examplesScenarioTag).length).toBe(fr.landing.examples.length)
-  })
-
-  it('affiche la 6e carte « évolutif vers le GRC »', () => {
-    render(<HomePage />)
-    expect(screen.getByText(fr.landing.features.grc.title)).toBeInTheDocument()
+    for (const item of t.landing.faq.items) expect(screen.getByText(item.q)).toBeInTheDocument()
   })
 })

@@ -20,6 +20,23 @@
   --color-risk-medium: #ca8a04;
   --color-risk-low: #16a34a;
   --color-risk-negligible: #6b7280;
+
+  /* Vitrine publique (direction « Indigo produit ») : bg-acra-*, text-acra-*, border-acra-*. */
+  --color-acra-encre: #17243a;
+  --color-acra-secondaire: #56657b;
+  --color-acra-primaire: #4338ca;
+  --color-acra-primaire-fonce: #3730a3;
+  --color-acra-doux: #eeedff;
+  --color-acra-cyan: #0891b2;
+  --color-acra-fond: #f8fafc;
+  --color-acra-bande: #eef3fb;
+  --color-acra-surface: #ffffff;
+  --color-acra-bordure: #dce4ef;
+  /* Niveaux de risque de l'aperçu : distincts de la marque, toujours accompagnés d'un libellé. */
+  --color-acra-faible: #bfe5cf;
+  --color-acra-modere: #ffe08a;
+  --color-acra-eleve: #fdba74;
+  --color-acra-critique: #f5a3ab;
 }
 
 /*
@@ -392,3 +409,15 @@
   caret-color: #f3f4f6;
   transition: background-color 9999s ease-in-out 0s;
 }
+
+/* ── Vitrine publique ──────────────────────────────────────────────────────────
+ * La page d'accueil reste claire quel que soit le thème du visiteur : ces règles
+ * neutralisent ce que `.dark` changerait sur ses fonds blancs (contrôles natifs,
+ * contour de focus, bouton de langue). Hors @layer pour primer sur les utilitaires. */
+.landing { color-scheme: light; }
+.landing *:focus-visible { outline: 3px solid var(--color-acra-primaire); outline-offset: 3px; }
+.landing .landing-inverse *:focus-visible { outline-color: #ffffff; }
+.landing .landing-langue > div > button,
+.landing .landing-langue > div > button svg { color: var(--color-acra-encre); }
+.landing .landing-langue > div > button { min-height: 2.75rem; }
+.landing .landing-langue > div > button:hover { background-color: var(--color-acra-doux); }
