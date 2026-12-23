@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { refusDebitExport } from '@/lib/export-debit.server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
@@ -21,6 +22,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Accès réservé aux administrateurs' }, { status: 403 })
   }
 
+  const refusDebit = await refusDebitExport('audit', userId)
+  if (refusDebit) return refusDebit
   const { searchParams } = new URL(req.url)
   const action = searchParams.get('action') ?? undefined
   const from   = searchParams.get('from')   ?? undefined

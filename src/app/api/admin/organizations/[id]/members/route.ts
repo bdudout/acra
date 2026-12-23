@@ -1,11 +1,13 @@
-import { revoquerClesHorsPerimetre } from '@/lib/api-key-revocation.server'
+import { detacherMembre, orgsSansAutreAdmin } from '@/lib/detachement-membre.server'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
 import { auditLog, getClientIp } from '@/lib/logger'
-import { ROLES_ATTRIBUABLES } from '@/lib/permissions'
+import { isAdminRole, ROLES_ATTRIBUABLES } from '@/lib/permissions'
 import { requireInstanceAdmin } from '@/lib/route-guard.server'
 
+/** Code d'API traduit par l'écran (`t.apiErrors.LAST_ORG_ADMIN`). */
+const dernierAdmin = () => NextResponse.json({ error: 'LAST_ORG_ADMIN', code: 'LAST_ORG_ADMIN' }, { status: 400 })
 
 // GET — membres d'une organisation
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -46,6 +48,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const user = await prisma.user.findUnique({ where: { email: data.email.toLowerCase().trim() }, select: { id: true } })
   if (!user) return NextResponse.json({ error: 'Aucun compte avec cet e-mail' }, { status: 404 })
 
+  // Une organisation ne perd pas son dernier ADMIN, y compris par rétrogradation.
+  const existing = await prisma.orgMembership.findUnique({ where: { userId_organizationId: { userId: user.id, organizationId: id } }, select: { role: true } })
+  if (existing?.role === 'ADMIN' && !isAdminRole(data.role) && (await orgsSansAutreAdmin(user.id, [id])).length) return dernierAdmin()
+
   const membership = await prisma.orgMembership.upsert({
     where: { userId_organizationId: { userId: user.id, organizationId: id } },
     create: { userId: user.id, organizationId: id, role: data.role, scope: data.scope },
@@ -54,7 +60,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   })
 
   await auditLog('ORG_MEMBER_ADDED', {
-    userId: (auth.session!.user as any).id,
+    userId: auth.user.id,
     targetId: id, targetType: 'organization',
     ip: getClientIp(req),
     details: { memberEmail: data.email, role: data.role, scope: data.scope },
@@ -73,14 +79,14 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   const m = await prisma.orgMembership.findFirst({ where: { id: membershipId, organizationId: id }, select: { id: true, userId: true } })
   if (!m) return NextResponse.json({ error: 'Appartenance introuvable' }, { status: 404 })
 
-  await prisma.orgMembership.delete({ where: { id: membershipId } })
-  // Sortie de l'organisation : clés d'API du membre révoquées dans les organisations (sous-arbres compris) qui ne lui sont plus accessibles (MCP-11).
-  await revoquerClesHorsPerimetre(m.userId)
+  // Le dernier ADMIN n'est retirable que s'il est aussi le dernier membre (organisation vidée avant sa suppression).
+  const sortie = await detacherMembre({ userId: m.userId, organizationIds: [id], acteur: auth.user, dernierAdmin: 'si-seul-membre', ip: getClientIp(req) })
+  if (!sortie.ok) return dernierAdmin()
   await auditLog('ORG_MEMBER_REMOVED', {
-    userId: (auth.session!.user as any).id,
+    userId: auth.user.id,
     targetId: id, targetType: 'organization',
     ip: getClientIp(req),
-    details: { membershipId },
+    details: { membershipId, memberId: m.userId, analysesReattribuees: sortie.analysesReattribuees, analysesSansRepreneur: sortie.analysesSansRepreneur, accesSupprimes: sortie.accesSupprimes, roleInstance: sortie.roleInstanceAbaisse },
   })
   return NextResponse.json({ ok: true })
 }

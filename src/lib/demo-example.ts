@@ -51,8 +51,8 @@ export async function createExampleAnalyse(
   const SR_CYBER = id(), SR_APT = id()
   const PP_BIOMEDICAL = id(), PP_EDITEUR = id()
   const SS_RANSOMWARE = id(), SS_EXFIL = id()
-  const SO_PHISHING = id(), SO_VULN_VPN = id()
-  const R_RANSOMWARE = id(), R_FUITE_DATA = id()
+  const SO_PHISHING = id(), SO_VULN_VPN = id(), SO_EXFIL = id()
+  const R_RANSOMWARE = id(), R_VPN = id(), R_FUITE_DATA = id()
 
   const analyse = await tx.analyse.create({
     data: {
@@ -143,7 +143,7 @@ export async function createExampleAnalyse(
       ],
       referentiels: [
         { nom: 'ISO 27001:2022', version: '2022', applicable: true, ecarts: 'Absence de SMSI formalisé' },
-        { nom: 'HDS (Hébergeur de Données de Santé)', version: '2018', applicable: true, ecarts: 'Certification en cours' },
+        { nom: 'HDS (Hébergeur de Données de Santé)', version: '2024', applicable: true, ecarts: 'Certification en cours' },
         { nom: 'RGPD', version: 'Règl. 2016/679', applicable: true, ecarts: 'Registre des traitements incomplet' },
       ],
       socleSecurite: [
@@ -162,7 +162,7 @@ export async function createExampleAnalyse(
         categorie: 'CYBERCRIMINEL',
         description: 'Groupes cybercriminels ciblant le secteur hospitalier (rançongiciels).',
         motivationScore: 4, ressourcesScore: 3, activiteScore: 4, pertinence: 4, retenu: true,
-        justification: 'Secteur santé premier ciblé en France. Gains financiers élevés.',
+        justification: 'La dépendance des soins au système d\'information et la sensibilité des données de santé sont des leviers d\'extorsion.',
         objectifsVises: [
           { id: id(), nom: 'Extorsion financière via chiffrement du SIH', description: 'Chiffrement complet + rançon', priorite: 'P1', pertinenceOV: 4 },
           { id: id(), nom: 'Exfiltration et vente de données patients', description: 'Double extorsion', priorite: 'P1', pertinenceOV: 3 },
@@ -233,7 +233,7 @@ export async function createExampleAnalyse(
         mesuresEcosysteme: [
           { id: id(), partiePrenante: 'Chercheurs', mesure: 'Formation anti-phishing ciblée', type: 'ORGANISATIONNELLE', statut: 'A_FAIRE' },
         ],
-        vraisemblance: 2, gravite: 3, niveauRisque: 6, retenu: true,
+        vraisemblance: 2, gravite: 4, niveauRisque: 8, retenu: true,
       },
     ],
   })
@@ -246,9 +246,9 @@ export async function createExampleAnalyse(
         scenarioStrategiqueId: SS_RANSOMWARE,
         description: 'Email de phishing imitant une alerte VPN, credential harvesting puis mouvement latéral.',
         actionsElementaires: [
-          { id: id(), nom: 'Email phishing credential harvesting', type: 'SOCIAL_ENGINEERING', bienSupport: 'Poste technicien', vulnerabilite: 'Absence de formation anti-phishing', description: 'Portail VPN frauduleux' },
+          { id: id(), nom: 'Email phishing credential harvesting', type: 'ACCES_INITIAL', bienSupport: 'Poste technicien', vulnerabilite: 'Absence de formation anti-phishing', description: 'Portail VPN frauduleux' },
           { id: id(), nom: 'Connexion VPN avec credentials volés', type: 'ACCES_INITIAL', bienSupport: BS_RESEAU, vulnerabilite: 'VPN sans MFA', description: 'Connexion au concentrateur VPN' },
-          { id: id(), nom: 'Kerberoasting Active Directory', type: 'ELEVATION_PRIVILEGES', bienSupport: BS_AD, vulnerabilite: 'Comptes de service à mots de passe faibles', description: 'Crackage offline des hashes Kerberos' },
+          { id: id(), nom: 'Kerberoasting Active Directory', type: 'ESCALADE_PRIVILEGES', bienSupport: BS_AD, vulnerabilite: 'Comptes de service à mots de passe faibles', description: 'Crackage offline des hashes Kerberos' },
           { id: id(), nom: 'Déploiement ransomware via GPO', type: 'IMPACT', bienSupport: BS_SIH, vulnerabilite: 'Droits GPO non restreints', description: 'Chiffrement de tous les serveurs' },
         ],
         vraisemblance: 3, gravite: 4,
@@ -259,8 +259,19 @@ export async function createExampleAnalyse(
         description: 'Exploitation d\'une vulnérabilité critique du concentrateur VPN permettant une RCE non authentifiée.',
         actionsElementaires: [
           { id: id(), nom: 'Reconnaissance du VPN exposé', type: 'RECONNAISSANCE', bienSupport: BS_RESEAU, vulnerabilite: 'VPN exposé sans WAF', description: 'Identification du firmware vulnérable' },
-          { id: id(), nom: 'Exploitation RCE', type: 'EXPLOITATION', bienSupport: BS_RESEAU, vulnerabilite: 'Patch non appliqué (> 45 j)', description: 'Shell root sur le concentrateur' },
+          { id: id(), nom: 'Exploitation RCE', type: 'ACCES_INITIAL', bienSupport: BS_RESEAU, vulnerabilite: 'Patch non appliqué (> 45 j)', description: 'Shell root sur le concentrateur' },
           { id: id(), nom: 'Pivot vers le réseau interne', type: 'MOUVEMENT_LATERAL', bienSupport: BS_AD, vulnerabilite: 'Pas de micro-segmentation', description: 'Rebond vers AD et SIH' },
+        ],
+        vraisemblance: 2, gravite: 4,
+      },
+      {
+        id: SO_EXFIL, analyseId: analyse.id, nom: 'Spear-phishing d\'un chercheur → exfiltration progressive',
+        scenarioStrategiqueId: SS_EXFIL,
+        description: 'Compromission du compte d\'un chercheur, accès aux dossiers d\'essais cliniques puis exfiltration chiffrée à bas débit.',
+        actionsElementaires: [
+          { id: id(), nom: 'Spear-phishing d\'un chercheur', type: 'ACCES_INITIAL', bienSupport: 'Messagerie', vulnerabilite: 'Messagerie sans MFA', description: 'Vol des identifiants du compte de messagerie' },
+          { id: id(), nom: 'Accès au module recherche du SIH', type: 'MOUVEMENT_LATERAL', bienSupport: BS_SIH, vulnerabilite: 'Journalisation insuffisante des accès recherche', description: 'Consultation des dossiers avec le compte compromis' },
+          { id: id(), nom: 'Exfiltration via HTTPS', type: 'EXFILTRATION', bienSupport: BS_RESEAU, vulnerabilite: 'Absence de DLP sur les flux sortants', description: 'Envoi progressif de données chiffrées vers un serveur externe' },
         ],
         vraisemblance: 2, gravite: 4,
       },
@@ -288,10 +299,21 @@ export async function createExampleAnalyse(
         justificationResiduelle: 'Après MFA, bastion et sauvegarde offline, la vraisemblance passe de 3 à 2.',
       },
       {
-        id: R_FUITE_DATA, analyseId: analyse.id, nom: 'Exfiltration de données patients et de recherche',
+        id: R_VPN, analyseId: analyse.id, nom: 'Indisponibilité des soins par compromission du concentrateur VPN',
         scenarioOpId: SO_VULN_VPN,
+        description: 'Exploitation d\'une vulnérabilité non corrigée du VPN, puis rebond vers l\'Active Directory et le SIH.',
+        gravite: 4, vraisemblance: 2, niveauRisque: 8, strategie: 'REDUIRE',
+        evenementRedouteRef: 'Indisponibilité des systèmes de soins critiques',
+        vulnerabilitesResiduelles: [{ description: 'Vulnérabilité exploitée avant la publication du correctif', niveau: 2 }],
+        facteursAggravants: [{ description: 'Délai de patching trop long (> 45 jours)' }],
+        graviteResiduelle: 4, vraisemblanceResiduelle: 1, niveauResiduel: 4,
+        justificationResiduelle: 'Avec des correctifs critiques appliqués rapidement, la vraisemblance passe de 2 à 1.',
+      },
+      {
+        id: R_FUITE_DATA, analyseId: analyse.id, nom: 'Exfiltration de données patients et de recherche',
+        scenarioOpId: SO_EXFIL,
         description: 'Exfiltration silencieuse de dossiers patients et de données d\'essais cliniques.',
-        gravite: 3, vraisemblance: 2, niveauRisque: 6, strategie: 'REDUIRE',
+        gravite: 4, vraisemblance: 2, niveauRisque: 8, strategie: 'REDUIRE',
         evenementRedouteRef: 'Divulgation non autorisée de données médicales patients',
         vulnerabilitesResiduelles: [
           { description: 'Absence de DLP sur les flux sortants', niveau: 3 },
@@ -301,8 +323,8 @@ export async function createExampleAnalyse(
           { description: 'Données de recherche hautement valorisables' },
           { description: 'SIEM non déployé — détection tardive' },
         ],
-        graviteResiduelle: 3, vraisemblanceResiduelle: 1, niveauResiduel: 3,
-        justificationResiduelle: 'Avec SIEM + DLP, la vraisemblance tombe à 1 (détection précoce).',
+        graviteResiduelle: 4, vraisemblanceResiduelle: 1, niveauResiduel: 4,
+        justificationResiduelle: 'Avec SIEM et supervision SOC, la vraisemblance tombe à 1 (détection précoce).',
       },
     ],
   })
@@ -312,17 +334,22 @@ export async function createExampleAnalyse(
       {
         id: id(), analyseId: analyse.id, risqueId: R_RANSOMWARE, nom: 'Déploiement MFA sur tous les accès VPN',
         description: 'Authentification à deux facteurs pour tous les accès VPN, prestataires inclus.',
-        type: 'PREVENTIVE', priorite: 4, statut: 'EN_COURS', responsable: 'DSI — équipe réseau', efficacite: 4,
+        type: 'PREVENTIVE', priorite: 1, statut: 'EN_COURS', responsable: 'DSI — équipe réseau', efficacite: 4,
       },
       {
         id: id(), analyseId: analyse.id, risqueId: R_RANSOMWARE, nom: 'Bastion PAM pour les accès prestataires',
         description: 'Privileged Access Management : enregistrement de session, rotation des mots de passe.',
-        type: 'PREVENTIVE', priorite: 4, statut: 'A_FAIRE', responsable: 'DSI — Sécurité', efficacite: 4,
+        type: 'PREVENTIVE', priorite: 1, statut: 'A_FAIRE', responsable: 'DSI — Sécurité', efficacite: 4,
       },
       {
         id: id(), analyseId: analyse.id, risqueId: R_RANSOMWARE, nom: 'Sauvegarde offline immuable (3-2-1-1)',
         description: 'Sauvegardes immuables hors-ligne (air-gap ou Object Lock) + test de restauration mensuel.',
-        type: 'CORRECTIVE', priorite: 4, statut: 'A_FAIRE', responsable: 'DSI — Exploitation', efficacite: 3,
+        type: 'CORRECTIVE', priorite: 1, statut: 'A_FAIRE', responsable: 'DSI — Exploitation', efficacite: 3,
+      },
+      {
+        id: id(), analyseId: analyse.id, risqueId: R_VPN, nom: 'Correctifs critiques des équipements exposés',
+        description: 'Processus de correction accélérée pour les équipements exposés à Internet, VPN en premier.',
+        type: 'PREVENTIVE', priorite: 1, statut: 'A_FAIRE', responsable: 'DSI — équipe réseau', efficacite: 4,
       },
       {
         id: id(), analyseId: analyse.id, risqueId: R_FUITE_DATA, nom: 'Déploiement SIEM + SOC 24/7',

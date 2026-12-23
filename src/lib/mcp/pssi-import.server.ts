@@ -8,6 +8,7 @@ import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { storageKeyFor } from '@/lib/document'
 import { getDocumentStorage } from '@/lib/document-storage'
+import { quotaDepasse } from '@/lib/stockage-quota.server'
 import { pssiDocument, type PssiProposalPayload } from './pssi-proposal'
 import { champsAcceptation, type AcceptationLot } from './tampon'
 import { erreurConflitConcurrent, estConflitConcurrent } from '@/lib/double-validation'
@@ -26,6 +27,7 @@ export async function importerPssi(
 
   const doc = pssiDocument(p)
   const bytes = Buffer.from(doc.contenu, 'utf8')
+  if (await quotaDepasse(ctx.organizationId, bytes.length)) return { ok: false, error: 'quota_stockage_depasse', status: 413 }
   const documentId = randomUUID()
   const storageKey = storageKeyFor(ctx.organizationId, documentId, doc.nom)
   const storage = await getDocumentStorage()

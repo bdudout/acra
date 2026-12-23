@@ -4,9 +4,10 @@ import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { canAdmin } from '@/lib/permissions'
 import { getAdminOrgIds } from '@/lib/org-context.server'
-import { purgeThreshold, daysRemaining, RECOVERY_RETENTION_DAYS } from '@/lib/recovery'
+import { daysRemaining, RECOVERY_RETENTION_DAYS } from '@/lib/recovery'
 
-// GET /api/admin/recovery — corbeille des analyses et des éléments supprimés (incidents) (ADMIN). Purge paresseuse > 30 j.
+// GET /api/admin/recovery — corbeille des analyses et des éléments supprimés (incidents) (ADMIN).
+// Lecture seule : la purge à 30 jours est faite par la tâche quotidienne (lib/recovery-purge.server).
 export async function GET(_req: NextRequest) {
   const session = await getServerSession(authOptions)
   if (!session?.user) return NextResponse.json({ error: 'Non autorisé' }, { status: 401 })
@@ -18,8 +19,6 @@ export async function GET(_req: NextRequest) {
   }
 
   const now = new Date()
-  // Purge définitive des analyses supprimées depuis plus de 30 jours (cascade).
-  await prisma.analyse.deleteMany({ where: { deletedAt: { not: null, lte: purgeThreshold(now) } } })
 
   // Isolation multi-organisation : un admin ne voit que la corbeille des organisations
   // qu'il ADMINISTRE (rôle effectif, T25) ; SUPER_ADMIN voit tout.
@@ -40,8 +39,7 @@ export async function GET(_req: NextRequest) {
     daysRemaining: a.deletedAt ? daysRemaining(a.deletedAt, now) : 0,
   }))
 
-  // Éléments supprimés (incidents) : même rétention, même périmètre ; purge paresseuse au-delà.
-  await prisma.elementSupprime.deleteMany({ where: { supprimeLe: { lte: purgeThreshold(now) } } })
+  // Éléments supprimés (incidents) : même rétention, même périmètre.
   const elements = (await prisma.elementSupprime.findMany({
     where: orgFilter, select: { id: true, type: true, intitule: true, supprimeLe: true, supprimeParId: true, organizationId: true },
     orderBy: { supprimeLe: 'desc' }, take: 500,

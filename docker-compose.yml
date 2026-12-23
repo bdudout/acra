@@ -37,6 +37,7 @@ services:
     container_name: ebios_db
     restart: unless-stopped
     logging: *logging
+    security_opt: ["no-new-privileges:true"]
     environment:
       # Ces variables sont lues depuis le fichier .env
       # Générez .env avec : ./scripts/setup.sh
@@ -65,6 +66,8 @@ services:
     container_name: ebios_migrator
     restart: "no"
     logging: *logging
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
     environment:
       DATABASE_URL: ${DATABASE_URL}
       # 0 pendant une mise à jour (scripts/update.sh) : jamais de « migrate resolve » automatique.
@@ -84,12 +87,19 @@ services:
     build: *app-build
     container_name: ebios_app
     restart: unless-stopped
+    # Mémoire bornée : une requête coûteuse redémarre l'app au lieu d'étouffer la base et le serveur (VPS de 8 Go ou moins).
+    mem_limit: ${ACRA_APP_MEM_LIMIT:-2g}
     logging: *logging
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
     environment:
       # Connexion à la base — doit correspondre aux variables du service "db" ci-dessus
       DATABASE_URL: ${DATABASE_URL}
       # Secret JWT pour NextAuth — générez avec : openssl rand -base64 48
       NEXTAUTH_SECRET: ${NEXTAUTH_SECRET}
+      # Clé dédiée au chiffrement des secrets en base (SMTP, SSO, SIEM, SMS). Les secrets déjà chiffrés avec
+      # NEXTAUTH_SECRET (≤ 1.0.6) restent lisibles et sont rechiffrés à leur prochain enregistrement.
+      SECRETS_ENCRYPTION_KEY: ${SECRETS_ENCRYPTION_KEY:-}
       # URL publique de l'application (ex: https://votre-domaine.com en prod)
       NEXTAUTH_URL: ${NEXTAUTH_URL:-http://localhost:3000}
       # Jeton protégeant les endpoints planifiés /api/cron/* (voir service "scheduler").
@@ -106,14 +116,20 @@ services:
       # Réglages facultatifs (vide = défaut de l'application, cf. .env.example) :
       # verrou d'IP après N échecs de connexion, pool PostgreSQL, rétention des bases en échec, âge max. de la copie hors site.
       LOGIN_IP_MAX_FAILURES: ${LOGIN_IP_MAX_FAILURES:-}
+      # Vides = comportement sûr (TLS exigé, email_verified exigé) ; 1 = dérogation explicite (voir .env.example et runbook).
+      SMTP_ALLOW_PLAINTEXT: ${SMTP_ALLOW_PLAINTEXT:-}
+      SSO_TRUST_UNVERIFIED_EMAIL: ${SSO_TRUST_UNVERIFIED_EMAIL:-}
       DB_POOL_MAX: ${DB_POOL_MAX:-}
       DB_POOL_TIMEOUT_MS: ${DB_POOL_TIMEOUT_MS:-}
       DB_POOL_IDLE_MS: ${DB_POOL_IDLE_MS:-}
       DB_STATEMENT_TIMEOUT_MS: ${DB_STATEMENT_TIMEOUT_MS:-}
       ACRA_FAILED_DB_RETENTION_DAYS: ${ACRA_FAILED_DB_RETENTION_DAYS:-}
       ACRA_OFFSITE_MAX_AGE_HOURS: ${ACRA_OFFSITE_MAX_AGE_HOURS:-}
+      # Stockage de fichiers par organisation, en Mo (vide : 5120, ou 100 en mode démo).
+      DOCUMENT_QUOTA_MO: ${DOCUMENT_QUOTA_MO:-}
     ports:
-      - "3000:3000"
+      # ACRA_APP_PORT : port, ou adresse:port (127.0.0.1:3000 = cette machine seulement, derrière un proxy local).
+      - "${ACRA_APP_PORT:-3000}:3000"
     depends_on:
       db:
         condition: service_healthy
@@ -154,6 +170,8 @@ services:
     container_name: ebios_scheduler
     restart: unless-stopped
     logging: *logging
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
     environment:
       CRON_SECRET: ${CRON_SECRET:-}
       SCHEDULER_TICK: ${SCHEDULER_TICK:-900}
@@ -178,6 +196,7 @@ services:
     container_name: ebios_backup
     restart: unless-stopped
     logging: *logging
+    security_opt: ["no-new-privileges:true"]
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}

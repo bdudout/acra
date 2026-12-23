@@ -25,7 +25,7 @@ export default function JustificationDialog({ onConfirm, onCancel }: { onConfirm
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={onCancel}>
       <div {...dialogProps} aria-labelledby={titreId} aria-describedby={aideId}
         onClick={e => e.stopPropagation()}
-        className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl max-w-md w-full mx-4 p-6 space-y-3">
+        className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl max-w-md w-full mx-4 max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 space-y-3">
         <h3 id={titreId} className="font-semibold text-gray-900 dark:text-gray-100">{j.titre}</h3>
         <p id={aideId} className="text-sm text-gray-600 dark:text-gray-300">{j.aide}</p>
         <div>

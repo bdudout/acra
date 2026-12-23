@@ -332,3 +332,11 @@ export function deriveOrientations(answers: QualificationAnswers | null | undefi
 
   return out
 }
+
+/**
+ * Questionnaire déplié en tête de la fiche d'analyse : tant qu'il est incomplet et modifiable, avant ou pendant
+ * l'atelier 1 ; ensuite seulement s'il est obligatoire. Facultatif, il se replie pour laisser voir les résultats.
+ */
+export function qualificationEnTete(p: { active: boolean; modifiable: boolean; complete: boolean; obligatoire: boolean; atelierCourant: number }): boolean {
+  return p.active && p.modifiable && !p.complete && (p.obligatoire || p.atelierCourant <= 1)
+}

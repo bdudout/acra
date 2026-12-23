@@ -287,7 +287,7 @@ export default function ProfilePage() {
                 >
                   <Icon size={20} aria-hidden="true" />
                   <span>{label}</span>
-                  <span className={`text-xs text-center leading-tight font-normal ${value === theme ? 'text-ebios-500' : 'text-gray-400'}`}>{desc}</span>
+                  <span className={`text-xs text-center leading-tight font-normal ${value === theme ? 'text-ebios-500' : 'text-gray-500'}`}>{desc}</span>
                   {value === theme && <span className="text-ebios-500 text-xs">✓</span>}
                 </button>
               )
@@ -344,7 +344,7 @@ export default function ProfilePage() {
               {newPassword && (
                 <div className="mt-2 space-y-1">
                   {pwdChecks.map((c, i) => (
-                    <div key={i} className={`flex items-center gap-2 text-xs ${c.ok ? 'text-green-600' : 'text-orange-600'}`}>
+                    <div key={i} className={`flex items-center gap-2 text-xs ${c.ok ? 'text-green-700' : 'text-orange-700'}`}>
                       <span>{c.ok ? '✓' : '✗'}</span>
                       <span>{c.label}</span>
                     </div>

@@ -29,7 +29,7 @@ afterEach(() => { cleanup(); i18n.locale = 'fr' })
 
 describe('KO-R4 — /configuration à 375 px', () => {
   it('Échelles : le fieldset des onglets (dont l’Aperçu) peut rétrécir (min-w-0)', () => {
-    expect(src('src/app/configuration/page.tsx')).toMatch(/<fieldset disabled=\{!isAdmin\} className=\{`min-w-0\b/)
+    expect(src('src/app/configuration/page.tsx')).toMatch(/<fieldset disabled=\{!peutEditerEchelles\} className=\{`min-w-0\b/)
   })
   it('Référentiels et options : le fieldset des patterns peut rétrécir, ses libellés passent à la ligne', () => {
     const s = src('src/app/configuration/page.tsx')

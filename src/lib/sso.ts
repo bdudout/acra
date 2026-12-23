@@ -112,26 +112,40 @@ export function resolveSsoRole(groups: unknown, mapping: unknown, defaultRole: s
 }
 
 /** Claims OIDC utiles issus du fournisseur SSO (email, nom, email vérifié). */
-export interface OidcClaims { email?: string; name?: string; email_verified?: boolean }
+export interface OidcClaims { email?: string; name?: string; email_verified?: unknown }
 /** Configuration du provisioning à la volée (JIT) au premier login SSO : auto-création, rôle par défaut, domaines autorisés. */
-export interface SsoJitConfig { autoProvision: boolean; defaultRole: string; allowedDomains: string | null }
+export interface SsoJitConfig { autoProvision: boolean; defaultRole: string; allowedDomains: string | null
+  /** Option de l'exploitant : l'IdP n'envoie pas email_verified mais garantit ses adresses. */
+  trustMissingEmailVerified?: boolean
+}
 /** Décision de provisioning JIT après login SSO : lier un compte, en créer un, ou refuser. */
 export type JitDecision =
   | { action: 'link'; email: string; name: string | null }
   | { action: 'create'; email: string; name: string | null; role: string }
   | { action: 'deny'; reason: string }
 
+/** Lit `email_verified` : certains IdP l'envoient en texte. undefined = absent ou illisible. */
+export function claimEmailVerifie(v: unknown): boolean | undefined {
+  if (v === true || v === 'true') return true
+  if (v === false || v === 'false') return false
+  return undefined
+}
+
 /**
  * Décide le provisioning JIT à partir des claims OIDC et de l'existence d'un
  * utilisateur. Refuse : e-mail absent/invalide, domaine non autorisé, e-mail non
  * vérifié, ou création interdite (autoProvision off) sans utilisateur existant.
+ * Toute NOUVELLE identité (liaison à un compte existant ou création) exige email_verified = true (sinon quiconque
+ * choisit son adresse dans l'IdP prend ou réserve le compte d'autrui) ; `alreadyLinked` : identité déjà rattachée, rien à prouver.
  */
-export function resolveJitProvisioning(config: SsoJitConfig, claims: OidcClaims, userExists: boolean): JitDecision {
+export function resolveJitProvisioning(config: SsoJitConfig, claims: OidcClaims, userExists: boolean, alreadyLinked = false): JitDecision {
   const dom = emailDomain(claims.email)
   if (!dom) return { action: 'deny', reason: 'email_absent' }
   const email = (claims.email as string).trim().toLowerCase()
   if (!emailDomainAllowed(email, config.allowedDomains)) return { action: 'deny', reason: 'domaine_non_autorise' }
-  if (claims.email_verified === false) return { action: 'deny', reason: 'email_non_verifie' }
+  const verifie = claimEmailVerifie(claims.email_verified)
+  if (verifie === false) return { action: 'deny', reason: 'email_non_verifie' }
+  if (!alreadyLinked && verifie !== true && !config.trustMissingEmailVerified) return { action: 'deny', reason: 'email_non_verifie' }
   const name = typeof claims.name === 'string' && claims.name.trim() ? claims.name.trim() : null
   if (userExists) return { action: 'link', email, name }
   if (!config.autoProvision) return { action: 'deny', reason: 'provisioning_desactive' }

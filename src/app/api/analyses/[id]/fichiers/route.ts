@@ -11,6 +11,8 @@ import { guardDirectRisk, guardLectureProjet360 } from '@/lib/analyse-direct-ris
 import { mimeAutorise, contentMatchesMime, storageKeyFor, sanitizeFilename, MAX_DOCUMENT_SIZE } from '@/lib/document'
 import { nettoyerFichierProjet } from '@/lib/fichiers-projet'
 import { getDocumentStorage } from '@/lib/document-storage'
+import { LIMIT_UPLOAD } from '@/lib/rate-limit'
+import { refusQuotaStockage } from '@/lib/stockage-quota.server'
 import { auditLog, getClientIp } from '@/lib/logger'
 
 export const dynamic = 'force-dynamic'
@@ -25,7 +27,7 @@ export const GET = withAccess({ org: 'none' }, async (_req, { user, params }) =>
   return NextResponse.json({ fichiers })
 })
 
-export const POST = withAccess({ org: 'none', rateLimit: { bucket: 'fichiers-projet' } }, async (req, { user, params }) => {
+export const POST = withAccess({ org: 'none', rateLimit: { bucket: 'depot-fichier', ...LIMIT_UPLOAD } }, async (req, { user, params }) => {
   const g = await guardDirectRisk(params.id, user.id, user.role)
   if (!g.ok) return NextResponse.json({ error: g.error }, { status: g.status })
   const orgId = g.analyse.organizationId
@@ -36,6 +38,8 @@ export const POST = withAccess({ org: 'none', rateLimit: { bucket: 'fichiers-pro
   if (!(file instanceof File) || file.size === 0) return NextResponse.json({ error: 'fichier_requis' }, { status: 400 })
   if (file.size > MAX_DOCUMENT_SIZE) return NextResponse.json({ error: 'fichier_trop_gros' }, { status: 400 })
   if (!mimeAutorise(file.type)) return NextResponse.json({ error: 'mime_interdit' }, { status: 400 })
+  const refusQuota = await refusQuotaStockage(orgId, file.size)
+  if (refusQuota) return refusQuota
   const bytes = Buffer.from(await file.arrayBuffer())
   if (!contentMatchesMime(file.type, bytes.subarray(0, 1024))) return NextResponse.json({ error: 'mime_interdit' }, { status: 400 })
 

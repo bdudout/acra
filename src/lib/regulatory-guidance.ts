@@ -64,9 +64,10 @@ export function reportUsageNotes(frameworks?: string[] | null, secteur?: string 
 // Transports (annexe I, secteur 2) : aérien, ferroviaire, par eau et, pour la route, les seules autorités routières et
 // exploitants de systèmes de transport intelligents — le fret routier pur n'est pas visé ; les services postaux et
 // d'expédition relèvent de l'annexe II (secteur 1). « logistique » seul ne suffit donc pas à déduire « essentielle ».
+// L'assurance ne figure dans aucune des deux annexes : aucun statut déduit, l'interface renvoie vers DORA.
 const NIS2_ESSENTIELLE_KW = [
   'administration', 'public', 'collectivit', 'état', 'etat', 'government',
-  'banque', 'bancaire', 'finance', 'financ', 'assur', 'fintech',
+  'banque', 'bancaire', 'finance', 'financ', 'fintech',
   'énergie', 'energie', 'utilities', 'energy', 'eau', 'assainissement', 'water',
   'santé', 'sante', 'médico', 'medico', 'hospital', 'health',
   'télécom', 'telecom', 'communication',
@@ -87,7 +88,7 @@ const NIS2_EXCLUS_KW = ['défense', 'defense', 'militaire', 'defence', 'sécurit
 /**
  * Statut NIS2 probable de l'entité selon son secteur (issues #85/#92) :
  * 'essentielle' (Annexe I), 'importante' (Annexe II) ou null (hors NIS2).
- * Pur, testé. Ne présume pas de la taille (à confirmer par l'utilisateur).
+ * Pur, testé. Indicatif : le statut dépend aussi de la taille de l'entité (art. 2 et 3), à confirmer par l'utilisateur.
  */
 export function nis2Classification(secteur?: string | null, sousSecteurs?: readonly string[] | null): 'essentielle' | 'importante' | null {
   const s = (secteur ?? '').toLowerCase()
@@ -96,6 +97,8 @@ export function nis2Classification(secteur?: string | null, sousSecteurs?: reado
   if (ids.some(x => x.startsWith('postal-'))) return 'importante' // annexe II, 1. Services postaux et d'expédition
   if (ids.includes('numerique-confiance')) return 'essentielle' // annexe I, 8. Infrastructure numérique ; qualifiés : art. 3, § 1, b
   if (ids.some(x => ['transport-ferroviaire', 'transport-aerien', 'transport-maritime'].includes(x))) return 'essentielle' // annexe I, 2. Transports
+  const finance = ids.filter(x => x.startsWith('banque-'))
+  if (finance.length > 0 && finance.every(x => x === 'banque-assurance')) return null // assurance seule : hors annexes, DORA
   if (ids.includes('transport-logistique')) return null // fret : à confirmer par l'utilisateur (route : autorités et STI seulement)
   if (!s) return null
   if (NIS2_EXCLUS_KW.some(k => s.includes(k))) return null

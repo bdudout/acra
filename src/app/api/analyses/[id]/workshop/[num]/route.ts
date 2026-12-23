@@ -1,7 +1,7 @@
 import { missingExclusionJustifications } from '@/lib/conformite'
 import { NextResponse } from 'next/server'
-import { randomUUID } from 'node:crypto'
 import { dedupeQualificationRuleIds } from '@/lib/qualification-risks'
+import { candidatsIds, generateurIds, resoudreIds } from '@/lib/atelier-ids-stables'
 import { planRisquesA5, remapRisqueIdMesure } from '@/lib/atelier5-risques-save'
 import { prisma } from '@/lib/prisma'
 import { withAccess, type AccessContext } from '@/lib/with-access.server'
@@ -34,10 +34,10 @@ import { patchQualiteSurEdition } from '@/lib/double-validation'
  *
  * Strategy per workshop:
  *  - A1 : upsert Cadrage record; referentielMesures is stored on Analyse directly
- *  - A2 : delete-all + createMany for SourceRisque
- *  - A3 : delete-all + createMany for PartiePrenante + ScenarioStrategique
- *  - A4 : delete-all + createMany for ScenarioOperationnel
- *  - A5 : upsert Risque (ids stables, #279) + delete-all/createMany for Mesure
+ *  - A2 : SourceRisque ; A3 : PartiePrenante + ScenarioStrategique ; A4 : ScenarioOperationnel ;
+ *    A5 : Mesure — rewritten (delete-all + createMany, keeps the order sent) with STABLE ids and
+ *    creation dates (lib/atelier-ids-stables): the next workshops keep pointing at the same rows
+ *  - A5 : Risque updated in place (#279), because Derogation.risqueId is a SetNull foreign key
  *
  * UI-only fields (labels, computed names) are stripped before DB writes via
  * destructuring to avoid Prisma "Unknown argument" errors.
@@ -68,6 +68,28 @@ function controleStatut({ user, analyse, params }: AccessContext<typeof access.o
   if (motif) return { ok: false as const, error: NextResponse.json({ error: motif }, { status: 403 }) }
   return { ok: true as const, analyseId: analyse.id, atelierNum: parseInt(params.num), analyse }
 }
+
+type LigneConnue = { id: string; analyseId: string; createdAt: Date }
+
+/**
+ * Lignes d'un atelier prêtes à être réécrites : id stable et date de création d'origine (lib/atelier-ids-stables).
+ * Un id appartenant à une autre analyse est remplacé : la ligne d'origine n'est ni lue en détail, ni modifiée.
+ */
+async function avecIdsStables<T extends object>(
+  analyseId: string,
+  recues: unknown[],
+  lignes: T[],
+  chercher: (ids: string[]) => Promise<LigneConnue[]>,
+): Promise<(T & { id: string; createdAt?: Date })[]> {
+  const bruts = recues.map(r => (r as { id?: unknown } | null)?.id)
+  const candidats = candidatsIds(bruts, analyseId)
+  const connues = candidats.length ? await chercher(candidats) : []
+  const creeLe = new Map(connues.filter(c => c.analyseId === analyseId).map(c => [c.id, c.createdAt]))
+  const { ids } = resoudreIds(bruts, new Set(connues.filter(c => c.analyseId !== analyseId).map(c => c.id)), generateurIds(analyseId))
+  return lignes.map((l, i) => ({ ...l, id: ids[i], ...(creeLe.has(ids[i]) ? { createdAt: creeLe.get(ids[i]) } : {}) }))
+}
+const LIGNE_CONNUE = { id: true, analyseId: true, createdAt: true } as const
+const liste = (v: unknown): any[] => (Array.isArray(v) ? v : [])
 
 export const PUT = withAccess(access, async (req, ctx) => {
   const c = controleStatut(ctx)
@@ -133,14 +155,13 @@ export const PUT = withAccess(access, async (req, ctx) => {
       // (src/lib/workshop-sanitize.ts), comme A5 et import/route.ts : seuls les champs du
       // schéma Prisma sont retenus, typés et bornés. Tout champ hors-schéma est ignoré.
       case 2: {
-        // A2 : delete+create dans une transaction atomique
+        // A2 : delete+create dans une transaction atomique, ids conservés (ScenarioStrategique.sourceRisqueId)
+        const recues = liste(body.sourcesRisque)
+        const sources = await avecIdsStables(analyseId, recues, recues.map(s => cleanSourceRisque(s, analyseId)),
+          ids => prisma.sourceRisque.findMany({ where: { id: { in: ids } }, select: LIGNE_CONNUE }))
         await prisma.$transaction([
           prisma.sourceRisque.deleteMany({ where: { analyseId } }),
-          ...(body.sourcesRisque?.length
-            ? [prisma.sourceRisque.createMany({
-                data: body.sourcesRisque.map((s: any) => cleanSourceRisque(s, analyseId)),
-              })]
-            : []),
+          ...(sources.length ? [prisma.sourceRisque.createMany({ data: sources })] : []),
           prisma.analyse.update({
             where: { id: analyseId },
             data: { updatedAt: new Date() },
@@ -152,20 +173,19 @@ export const PUT = withAccess(access, async (req, ctx) => {
       case 3: {
         // A3 : parties prenantes + scénarios stratégiques en une seule transaction
         // Liens vers les identités de tiers : seuls ceux autorisés pour l'organisation de l'analyse sont conservés.
-        const parties = await sanitizeTierLinks<ReturnType<typeof cleanPartiePrenante>>((body.partiesPrenantes ?? []).map((p: any) => cleanPartiePrenante(p, analyseId)), analyse.organizationId)
+        const partiesRecues = liste(body.partiesPrenantes)
+        const parties = await sanitizeTierLinks<ReturnType<typeof cleanPartiePrenante>>(partiesRecues.map(p => cleanPartiePrenante(p, analyseId)), analyse.organizationId)
+        const partiesStables = await avecIdsStables(analyseId, partiesRecues, parties.rows,
+          ids => prisma.partiePrenante.findMany({ where: { id: { in: ids } }, select: LIGNE_CONNUE }))
+        // Ids conservés : ScenarioOperationnel.scenarioStrategiqueId (atelier 4) pointe dessus.
+        const scenariosRecus = liste(body.scenariosStrategiques)
+        const scenarios = await avecIdsStables(analyseId, scenariosRecus, scenariosRecus.map(s => cleanScenarioStrategique(s, analyseId)),
+          ids => prisma.scenarioStrategique.findMany({ where: { id: { in: ids } }, select: LIGNE_CONNUE }))
         await prisma.$transaction([
           prisma.partiePrenante.deleteMany({ where: { analyseId } }),
-          ...(parties.rows.length
-            ? [prisma.partiePrenante.createMany({
-                data: parties.rows,
-              })]
-            : []),
+          ...(partiesStables.length ? [prisma.partiePrenante.createMany({ data: partiesStables })] : []),
           prisma.scenarioStrategique.deleteMany({ where: { analyseId } }),
-          ...(body.scenariosStrategiques?.length
-            ? [prisma.scenarioStrategique.createMany({
-                data: body.scenariosStrategiques.map((s: any) => cleanScenarioStrategique(s, analyseId)),
-              })]
-            : []),
+          ...(scenarios.length ? [prisma.scenarioStrategique.createMany({ data: scenarios })] : []),
           prisma.analyse.update({
             where: { id: analyseId },
             data: { updatedAt: new Date() },
@@ -175,14 +195,13 @@ export const PUT = withAccess(access, async (req, ctx) => {
       }
 
       case 4: {
-        // A4 : scénarios opérationnels en transaction
+        // A4 : scénarios opérationnels en transaction, ids conservés (Risque.scenarioOpId, atelier 5)
+        const recus = liste(body.scenariosOperationnels)
+        const scenarios = await avecIdsStables(analyseId, recus, recus.map(s => cleanScenarioOperationnel(s, analyseId)),
+          ids => prisma.scenarioOperationnel.findMany({ where: { id: { in: ids } }, select: LIGNE_CONNUE }))
         await prisma.$transaction([
           prisma.scenarioOperationnel.deleteMany({ where: { analyseId } }),
-          ...(body.scenariosOperationnels?.length
-            ? [prisma.scenarioOperationnel.createMany({
-                data: body.scenariosOperationnels.map((s: any) => cleanScenarioOperationnel(s, analyseId)),
-              })]
-            : []),
+          ...(scenarios.length ? [prisma.scenarioOperationnel.createMany({ data: scenarios })] : []),
           prisma.analyse.update({
             where: { id: analyseId },
             data: { updatedAt: new Date() },
@@ -198,14 +217,44 @@ export const PUT = withAccess(access, async (req, ctx) => {
         // Règle de qualification unique par analyse : dédoublonnée pour ne
         // jamais faire échouer la sauvegarde sur la contrainte unique.
         const risquesIn = dedupeQualificationRuleIds((Array.isArray(body.risques) ? body.risques : []) as Record<string, unknown>[])
-        const idsIn = risquesIn.map(r => r.id).filter((id): id is string => typeof id === 'string' && id !== '')
+        const idsIn = candidatsIds(risquesIn.map(r => r.id), analyseId)
         const connusRows = idsIn.length
           ? await prisma.risque.findMany({ where: { id: { in: idsIn } }, select: { id: true, analyseId: true } })
           : []
         const plan = planRisquesA5(risquesIn, {
           owned:   new Set(connusRows.filter(r => r.analyseId === analyseId).map(r => r.id)),
           foreign: new Set(connusRows.filter(r => r.analyseId !== analyseId).map(r => r.id)),
-        }, randomUUID)
+        }, generateurIds(analyseId))
+        const mesuresRecues = liste(body.mesures)
+        const mesuresStables = await avecIdsStables(analyseId, mesuresRecues, mesuresRecues.map((m: any) => {
+          // Allowlist explicite des champs acceptés (sécurité : évite mass assignment)
+          return {
+            analyseId,
+            nom:         String(m.nom        ?? '').slice(0, 255),
+            description: m.description != null ? String(m.description).slice(0, 2000) : undefined,
+            // Types des référentiels ramenés à TypeMesure ; valeur inconnue → défaut (KO-9).
+            type:        normaliserTypeMesure(m.type),
+            priorite:    Number(m.priorite)    || 2,
+            statut:      normaliserStatutMesure(m.statut),
+            responsable: m.responsable != null ? String(m.responsable).slice(0, 200) : undefined,
+            entite:      m.entite      != null ? String(m.entite).trim().slice(0, 100) : undefined,
+            echeance:    m.echeance             ? new Date(m.echeance) : undefined,
+            risqueId:    remapRisqueIdMesure(m.risqueId, plan),
+            cout:        m.cout        != null ? String(m.cout).slice(0, 100) : undefined,
+            efficacite:  m.efficacite  != null ? Number(m.efficacite) : undefined,
+            categorieEbios: normalizeCategorieMesure(m.categorieEbios),
+            referentiel: m.referentiel != null ? String(m.referentiel).slice(0, 100) : undefined,
+            codeRef:     m.codeRef     != null ? String(m.codeRef).slice(0, 50) : undefined,
+          }
+        }), ids => prisma.mesure.findMany({ where: { id: { in: ids } }, select: LIGNE_CONNUE }))
+        // Rattachement au référentiel des entités (absent de l'écran) : gardé tant que le libellé de l'entité ne change pas.
+        const rattachees = mesuresStables.length
+          ? new Map((await prisma.mesure.findMany({ where: { analyseId, entiteId: { not: null } }, select: { id: true, entite: true, entiteId: true } })).map(m => [m.id, m]))
+          : new Map<string, never>()
+        const mesures = mesuresStables.map(m => {
+          const avant = rattachees.get(m.id)
+          return avant && (avant.entite ?? '') === (m.entite ?? '') ? { ...m, entiteId: avant.entiteId } : m
+        })
         // Donnée golden (G2d) : un risque validé dont un champ non neutre change réellement redescend en BROUILLON.
         const avantA5 = plan.toUpdate.length
           ? new Map((await prisma.risque.findMany({ where: { analyseId, id: { in: plan.toUpdate.map(u => u.id) } } })).map(r => [r.id, r]))
@@ -222,31 +271,7 @@ export const PUT = withAccess(access, async (req, ctx) => {
             ? [prisma.risque.createMany({ data: plan.toCreate.map(r => ({ ...r, analyseId }) as any) })]
             : []),
           prisma.mesure.deleteMany({ where: { analyseId } }),
-          ...(body.mesures?.length
-            ? [prisma.mesure.createMany({
-                data: body.mesures.map((m: any) => {
-                  // Allowlist explicite des champs acceptés (sécurité : évite mass assignment)
-                  return {
-                    analyseId,
-                    nom:         String(m.nom        ?? '').slice(0, 255),
-                    description: m.description != null ? String(m.description).slice(0, 2000) : undefined,
-                    // Types des référentiels ramenés à TypeMesure ; valeur inconnue → défaut (KO-9).
-                    type:        normaliserTypeMesure(m.type),
-                    priorite:    Number(m.priorite)    || 2,
-                    statut:      normaliserStatutMesure(m.statut),
-                    responsable: m.responsable != null ? String(m.responsable).slice(0, 200) : undefined,
-                    entite:      m.entite      != null ? String(m.entite).trim().slice(0, 100) : undefined,
-                    echeance:    m.echeance             ? new Date(m.echeance) : undefined,
-                    risqueId:    remapRisqueIdMesure(m.risqueId, plan),
-                    cout:        m.cout        != null ? String(m.cout).slice(0, 100) : undefined,
-                    efficacite:  m.efficacite  != null ? Number(m.efficacite) : undefined,
-                    categorieEbios: normalizeCategorieMesure(m.categorieEbios),
-                    referentiel: m.referentiel != null ? String(m.referentiel).slice(0, 100) : undefined,
-                    codeRef:     m.codeRef     != null ? String(m.codeRef).slice(0, 50) : undefined,
-                  }
-                }),
-              })]
-            : []),
+          ...(mesures.length ? [prisma.mesure.createMany({ data: mesures })] : []),
           prisma.analyse.update({
             where: { id: analyseId },
             data: { updatedAt: new Date() },

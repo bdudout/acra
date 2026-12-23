@@ -9,6 +9,7 @@ import { gatherGrcConsolide } from '@/lib/grc-consolide.server'
 import { buildRapportControleInterne } from '@/lib/rapport-controle-interne'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { loadPdfRuntime } from '@/lib/pdf-runtime'
+import { refusDebitExport } from '@/lib/export-debit.server'
 
 export const dynamic = 'force-dynamic'
 
@@ -27,6 +28,8 @@ export async function GET(req: NextRequest) {
   if (role === 'LECTEUR' || role === 'METIER') return NextResponse.json({ error: 'Rôle non autorisé' }, { status: 403 })
   const cfg = await getOrgConfig(orgId)
   if (!cfg.registreRisquesActive) return NextResponse.json({ error: 'Module non activé' }, { status: 403 })
+  const refusDebit = await refusDebitExport('controle-interne', userId)
+  if (refusDebit) return refusDebit
 
   const { searchParams } = new URL(req.url)
   const langParam = searchParams.get('lang')

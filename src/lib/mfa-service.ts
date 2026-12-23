@@ -2,15 +2,21 @@
  * mfa-service.ts — Couche d'orchestration MFA (DB + envoi). Crée un challenge
  * OTP, l'envoie par le canal demandé (SMS/e-mail) et le vérifie. S'appuie sur
  * les primitives pures de `mfa.ts`, l'envoi `sms.ts` / `email.ts`.
- *
- * NB : non encore branché sur le flux d'authentification (`authorize`). C'est la
- * brique appelée lors de l'intégration du challenge MFA au login.
+ * Appelée par la connexion (`authorize`) et par la vérification d'e-mail.
  */
 import { prisma } from '@/lib/prisma'
 import { generateCode, hashCode, verifyCode, isExpired, MFA_TTL_MS, MFA_MAX_ATTEMPTS } from '@/lib/mfa'
 import { sendSms } from '@/lib/sms'
 import { sendEmail } from '@/lib/email'
 import { emailLayout } from '@/lib/email-html'
+import { getRateLimitStore, rateLimit } from '@/lib/rate-limit'
+
+// Plafonds par UTILISATEUR, indépendants du défi : redemander un code ne redonne pas d'essais.
+export const MFA_FENETRE_MS = 15 * 60 * 1000
+export const MFA_MAX_ESSAIS_UTILISATEUR = 10
+export const MFA_MAX_ENVOIS = 5
+const cleEssais = (userId: string) => `mfa:essais:${userId}`
+const cleEnvois = (userId: string) => `mfa:envois:${userId}`
 
 /** Canal d'envoi d'un défi MFA : SMS ou e-mail. */
 export type MfaChannel = 'SMS' | 'EMAIL'
@@ -35,6 +41,8 @@ export interface CreateChallengeResult {
   ok: boolean
   masked?: string
   error?: string
+  /** true si le plafond d'envois de l'utilisateur est atteint (rien n'a été envoyé). */
+  limited?: boolean
 }
 
 /**
@@ -50,6 +58,9 @@ export async function createAndSendChallenge(opts: {
 }): Promise<CreateChallengeResult> {
   const { userId, channel, destination, appName = 'ACRA' } = opts
   if (!destination) return { ok: false, error: 'Destination manquante' }
+  if (!(await rateLimit(cleEnvois(userId), MFA_MAX_ENVOIS, MFA_FENETRE_MS)).allowed) {
+    return { ok: false, limited: true, error: 'too_many_sends' }
+  }
 
   const code = generateCode()
   const codeHash = hashCode(code, secret())
@@ -96,11 +107,18 @@ export async function verifyChallenge(userId: string, code: string): Promise<Ver
   const ch = await p.mfaChallenge.findFirst({ where: { userId, consumedAt: null }, orderBy: { createdAt: 'desc' } })
   if (!ch) return { ok: false, error: 'no_challenge' }
   if (isExpired(ch.expiresAt)) return { ok: false, error: 'expired' }
-  if (ch.attempts >= MFA_MAX_ATTEMPTS) return { ok: false, error: 'too_many_attempts' }
+  if (!(await rateLimit(cleEssais(userId), MFA_MAX_ESSAIS_UTILISATEUR, MFA_FENETRE_MS)).allowed) return { ok: false, error: 'too_many_attempts' }
+
+  // L'essai est RÉSERVÉ avant la comparaison, en une écriture conditionnelle : des requêtes simultanées
+  // ne peuvent pas comparer plus de MFA_MAX_ATTEMPTS codes (CWE-362).
+  const reserve = await p.mfaChallenge.updateMany({
+    where: { id: ch.id, consumedAt: null, attempts: { lt: MFA_MAX_ATTEMPTS } },
+    data: { attempts: { increment: 1 } },
+  })
+  if (reserve.count !== 1) return { ok: false, error: 'too_many_attempts' }
 
   if (!verifyCode(code, ch.codeHash, secret())) {
-    const updated = await p.mfaChallenge.update({ where: { id: ch.id }, data: { attempts: { increment: 1 } } })
-    return { ok: false, error: 'invalid', remaining: Math.max(0, MFA_MAX_ATTEMPTS - updated.attempts) }
+    return { ok: false, error: 'invalid', remaining: Math.max(0, MFA_MAX_ATTEMPTS - ch.attempts - 1) }
   }
 
   // F05 (CWE-362) : consommation ATOMIQUE et conditionnelle → usage unique garanti
@@ -111,5 +129,6 @@ export async function verifyChallenge(userId: string, code: string): Promise<Ver
     data: { consumedAt: new Date() },
   })
   if (consumed.count !== 1) return { ok: false, error: 'invalid' }
+  await Promise.all([getRateLimitStore().reset(cleEssais(userId)), getRateLimitStore().reset(cleEnvois(userId))])
   return { ok: true }
 }

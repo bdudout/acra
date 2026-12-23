@@ -212,6 +212,8 @@ export default function AdminUsersPage() {
       })
       const data = await res.json()
       if (!res.ok) { setError(apiErrorMessage(data.error, t, t.networkError)); return }
+      // ADMIN d'organisation : un lien est parti à la personne, aucun mot de passe à communiquer.
+      if (data.resetLinkSent) { showSuccess(t.auth.forgot.sent); return }
       setCreatedCreds({ email: user.email, password: data.tempPassword })
       setCopied(false)
       showSuccess(t.admin.resetPwdSuccessMsg)

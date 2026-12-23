@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { refusDebitExport } from '@/lib/export-debit.server'
 import { authenticateApiRequest } from '@/lib/api-auth.server'
 import { prisma } from '@/lib/prisma'
 import { toCsvCell } from '@/lib/spreadsheet-safe'
@@ -10,6 +11,10 @@ export async function GET(req: NextRequest, { params }: Params) {
   const auth = await authenticateApiRequest(req, 'read')
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status })
   const { id } = await params
+  if (req.nextUrl.searchParams.get('format') === 'csv') {
+    const refusDebit = await refusDebitExport('import-v2', `apikey:${auth.keyId}`)
+    if (refusDebit) return refusDebit
+  }
   const receipt = await prisma.analysisImport.findFirst({ where: { id, organizationId: auth.organizationId }, select: { id: true, source: true, analyseId: true, response: true, createdAt: true } })
   if (!receipt) return NextResponse.json({ error: 'import_not_found' }, { status: 404 })
   if (req.nextUrl.searchParams.get('format') === 'csv') {

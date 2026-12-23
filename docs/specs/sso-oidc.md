@@ -28,7 +28,7 @@ domaines**). API `GET/PUT /api/admin/sso-config` (déjà en place).
 - **Gate d'admission** (`callbacks.signIn` → `ssoSignInDecision`) : n'affecte QUE
   le provider `sso`. Applique allowlist de domaines, `email_verified`, et la règle
   d'auto-provisioning (lier / créer / refuser). Refus ⇒ `false` (motif audité).
-- **Provisioning JIT** (`events.createUser` → `finalizeSsoProvisionedUser`) : force
+- **Provisioning JIT** (`adapter.createUser` → `donneesCompteSso`, création seulement) : force
   `defaultRole` + `emailVerified` pour le compte créé par SSO. No-op si SSO off.
 - **Garde SSRF** : `isSafeIssuerUrl` (issuer https public, pas d'IP privée/loopback)
   vérifiée au chargement de la config.
@@ -60,7 +60,7 @@ connexion**.
 `isSafeIssuerUrl`, `emailDomain`, `parseAllowedDomains`, `emailDomainAllowed`
 (liste vide = tout), `resolveJitProvisioning`. Server (`lib/sso.server.ts`) :
 `loadSsoOidcConfig` (gating enabled/protocole/complétude/SSRF), `ssoSignInDecision`,
-`finalizeSsoProvisionedUser` — testés avec Prisma mocké.
+`donneesCompteSso` — testés avec Prisma mocké.
 
 ## Vérification
 

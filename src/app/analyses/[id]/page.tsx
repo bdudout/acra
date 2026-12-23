@@ -9,7 +9,8 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { redirect, notFound } from 'next/navigation'
 import { prisma } from '@/lib/prisma'
-import { analyseAccessWhere, countOrgMembers, getEffectiveRoleForOrg } from '@/lib/org-context.server'
+import { chargerDroitsApprobation } from '@/lib/droits-approbation.server'
+import { analyseAccessWhere, getEffectiveRoleForOrg } from '@/lib/org-context.server'
 import Link from 'next/link'
 import Navbar from '@/components/Navbar'
 import AccesAnalyseRefuse from '@/components/AccesAnalyseRefuse'
@@ -23,7 +24,7 @@ import EcosystemRadar from '@/components/EcosystemRadar'
 import { getEffectiveScaleConfig } from '@/lib/configuration-server'
 import { getOrgConfig, optionsStructure } from '@/lib/org-config.server'
 import { analyseGelee } from '@/lib/gel-analyse'
-import { verrouStatut, peutOuvrirNouvelleVersion, peutApprouverAnalyse } from '@/lib/analyse-statut-transition'
+import { verrouStatut, peutOuvrirNouvelleVersion } from '@/lib/analyse-statut-transition'
 import { avancementAnalyse, cleLibelleStatut, clotureeApresApprobation, estCloturee, etatAtelier } from '@/lib/analyse-statut-affichage'
 import AccessPanel from '@/components/AccessPanel'
 import PDFExportButton from '@/components/PDFExportButton'
@@ -35,7 +36,7 @@ import AnalyseMetaEditor from '@/components/AnalyseMetaEditor'
 import SocleToggle from '@/components/SocleToggle'
 import QualificationPanel from '@/components/QualificationPanel'
 import ConformitePie from '@/components/ConformitePie'
-import { isQualificationComplete, sanitizeQualification, type QualificationAnswers } from '@/lib/qualification'
+import { isQualificationComplete, qualificationEnTete, sanitizeQualification, type QualificationAnswers } from '@/lib/qualification'
 import { sanitizeConformite, conformiteStats, marquerDerogations } from '@/lib/conformite'
 import { getConformiteContext } from '@/lib/conformite.server'
 import { derogRefsActives } from '@/lib/derogation.server'
@@ -50,7 +51,7 @@ import { qualiteListe } from '@/lib/qualite-liste.server'
 import { formatDate } from '@/lib/format'
 import {
   canViewAnalyse, canEditAnalyse, canSubmitAnalyse, peutDemanderValidationQualite,
-  canAutoValidateAnalyse, canManageAccess, canAcceptResidualRisks, STATUT_APPROBATION_LABELS, resolveAnalyseRole,
+  canManageAccess, canAcceptResidualRisks, STATUT_APPROBATION_LABELS, resolveAnalyseRole,
   type UserRole,
 } from '@/lib/permissions'
 import ResidualRisksPanel from '@/components/ResidualRisksPanel'
@@ -81,7 +82,7 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
       accesUtilisateurs: true,
       user: { select: { id: true, name: true, email: true } },
       socle: { select: { id: true, nom: true, referentielMesures: true, cadrage: { select: { socleSecurite: true, customControles: true } } } },
-      _count: { select: { heritiers: true } },
+      _count: { select: { heritiers: true, revisions: true } },
     },
   })
 
@@ -114,11 +115,9 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
   const structure = await optionsStructure(orgAnalyse)
   const canSubmit = canSubmitAnalyse(userWorkflow, ownership, structure)
   // A7 : même règle que /approbation et le PATCH {statut} (auto-approbation de l'org comprise).
-  const canApprove = peutApprouverAnalyse(userWorkflow, ownership, structure)
+  // B2 : `revenir` inclut l'auteur quand aucun autre valideur n'existe ; auto-validation directe (mono-utilisateur, petite structure).
+  const droits = await chargerDroitsApprobation(userWorkflow, { ...ownership, organizationId: orgAnalyse }, structure)
   const canManage = canManageAccess(sessionUser, ownership)
-  // Organisation mono-utilisateur (cabinet libéral) ou petite structure → auto-validation directe.
-  const orgMemberCount = await countOrgMembers(orgAnalyse)
-  const canAutoValidate = canAutoValidateAnalyse(userWorkflow, ownership, orgMemberCount, structure)
 
   // Échelle/seuils configurés (admin) pour piloter la matrice des risques
   const scaleConfig = await getEffectiveScaleConfig((analyse as any).organizationId)
@@ -180,7 +179,7 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
   const locked = verrouStatut(analyse.statut, userRole, { approuvee: !!analyse.approuveLe }) !== null || gelee
   const isOwner = analyse.userId === userId
   // KO-B (recette v2) : « Nouvelle révision » et « Rouvrir en nouvelle version » suivent la règle de POST /revisions.
-  const nouvelleVersion = peutOuvrirNouvelleVersion(analyse.statut, analyse.approuveLe, { editable, peutApprouver: canApprove })
+  const nouvelleVersion = peutOuvrirNouvelleVersion(analyse.statut, analyse.approuveLe, { editable, peutApprouver: droits.revenir })
   // Fusion visuelle (2026-12-18) : plus de bouton « Marquer comme terminée » — une analyse approuvée est terminée
   // (le PATCH {statut:'TERMINE'} reste accepté par le serveur).
 
@@ -192,8 +191,12 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
     ? completerQualification(qualificationSaisie, qualificationDepuisProjet(projet.qualification))
     : { answers: qualificationSaisie, reprises: [] as string[] }
 
-  // Mettre la qualification en avant (avant les ateliers) tant qu'elle est incomplète.
-  const qualificationPrompt = qualificationActive && editable && !locked && !qualificationComplete
+  // Mettre la qualification en avant (avant les ateliers) tant qu'elle est incomplète ; si elle est facultative,
+  // elle se replie sur une ligne une fois l'atelier 1 passé, pour laisser voir les résultats.
+  const qualificationPrompt = qualificationEnTete({
+    active: qualificationActive, modifiable: editable && !locked, complete: qualificationComplete,
+    obligatoire: qualificationObligatoire, atelierCourant: analyse.atelierCourant,
+  })
 
   // Une analyse APPROUVE compte comme terminée (fusion visuelle) : 100 %, tous les ateliers consultables.
   const pct = avancementAnalyse(analyse.statut, analyse.atelierCourant)
@@ -202,6 +205,19 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
   const currentAtelier = ateliersL[analyse.atelierCourant - 1]
   const statutVu = cleLibelleStatut(analyse.statut, !!analyse.approuveLe)
   const statutInfo = STATUT_APPROBATION_LABELS[statutVu] ?? STATUT_APPROBATION_LABELS.EN_COURS
+
+  // Versions & révisions (label EBIOS RM §3.4) : en bas de page tant qu'il n'y a pas d'historique, sauf quand
+  // « Nouvelle révision » est le moyen de rouvrir une analyse approuvée ou gelée.
+  const versionsEnHaut = analyse._count.revisions > 0 || (locked && nouvelleVersion)
+  const versions = (
+    <RevisionPanel
+      analyseId={analyse.id}
+      initialVersion={formatVersion((analyse as any).versionMajeure ?? 1, (analyse as any).versionMineure ?? 0)}
+      // KO-7 : la nouvelle version est le moyen de rouvrir une analyse approuvée ou gelée ; pas pendant la soumission.
+      // Suite N-1 : sur une analyse approuvée, réservée à qui peut approuver (même règle que POST /revisions).
+      canRevise={nouvelleVersion}
+    />
+  )
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -312,16 +328,7 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
           </div>
         </div>
 
-        {/* Versions & révisions (label EBIOS RM §3.4) */}
-        <div className="mb-6">
-          <RevisionPanel
-            analyseId={analyse.id}
-            initialVersion={formatVersion((analyse as any).versionMajeure ?? 1, (analyse as any).versionMineure ?? 0)}
-            // KO-7 : la nouvelle version est le moyen de rouvrir une analyse approuvée ou gelée ; pas pendant la soumission.
-            // Suite N-1 : sur une analyse approuvée, réservée à qui peut approuver (même règle que POST /revisions).
-            canRevise={nouvelleVersion}
-          />
-        </div>
+        {versionsEnHaut && <div className="mb-6">{versions}</div>}
 
         {/* Qualification mise en avant AVANT les ateliers tant qu'incomplète
             (facultative ou — si configuré — obligatoire avant l'atelier 1). */}
@@ -522,8 +529,8 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
                       >
                         <span className={`text-xs font-bold w-6 shrink-0 ${
                           m.priorite === 1 ? 'text-red-600' :
-                          m.priorite === 2 ? 'text-orange-600' :
-                          m.priorite === 3 ? 'text-yellow-600' : 'text-gray-500'
+                          m.priorite === 2 ? 'text-orange-700' :
+                          m.priorite === 3 ? 'text-yellow-700' : 'text-gray-500'
                         }`}>P{m.priorite}</span>
                         <span className="text-sm text-gray-800 flex-1">{m.nom}</span>
                         <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
@@ -562,8 +569,9 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
               canManage={canManage}
               canSubmit={canSubmit}
               canEdit={editable}
-              canApprove={canApprove}
-              canAutoValidate={canAutoValidate}
+              canApprove={droits.approuver}
+              canAutoValidate={droits.autoValider}
+              sansAutreValideur={droits.sansAutreValideur}
               commentaireApprobation={analyse.commentaireApprobation ?? null}
               approuveLe={analyse.approuveLe ? analyse.approuveLe.toISOString() : null}
               approbateurId={analyse.approbateurId ?? null}
@@ -599,6 +607,7 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
             )}
           </div>
         </div>
+        {!versionsEnHaut && <div className="mt-6">{versions}</div>}
       </main>
     </div>
   )

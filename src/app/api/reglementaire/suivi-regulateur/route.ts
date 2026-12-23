@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { refusDebitExport } from '@/lib/export-debit.server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
@@ -25,11 +26,15 @@ async function ctx(session: { user: { id: string; role?: string } }) {
 export async function GET(req: NextRequest) {
   const session = await getServerSession(authOptions)
   if (!session?.user) return NextResponse.json({ error: 'Non autorisé' }, { status: 401 })
-  const { orgId } = await ctx(session as unknown as { user: { id: string; role?: string } })
+  const { userId, orgId } = await ctx(session as unknown as { user: { id: string; role?: string } })
   if (!orgId) return NextResponse.json({ active: false, constats: [] })
   const cfg = await getOrgConfig(orgId)
   if (!cfg.reglementaireActive) return NextResponse.json({ active: false, constats: [] })
 
+  if (new URL(req.url).searchParams.get('format') === 'csv') {
+    const refusDebit = await refusDebitExport('suivi-regulateur', userId)
+    if (refusDebit) return refusDebit
+  }
   const rows = await prisma.auditConstat.findMany({
     // Contrôle EXTERNE (4ᵉ niveau) : autorité de contrôle + auditeur externe.
     where: { organizationId: orgId, source: { in: ['REGULATEUR', 'AUDITEUR_EXTERNE'] } },

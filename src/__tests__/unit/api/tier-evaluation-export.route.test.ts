@@ -8,7 +8,7 @@ const m = vi.hoisted(() => ({ session: vi.fn(), scope: vi.fn(), audit: vi.fn(), 
 vi.mock('next-auth', () => ({ getServerSession: m.session }))
 vi.mock('@/lib/auth', () => ({ authOptions: {} }))
 vi.mock('@/lib/org-context.server', () => ({ getAnalyseScope: m.scope }))
-vi.mock('@/lib/rate-limit', () => ({ rateLimit: vi.fn(async () => ({ allowed: true })), rateLimitHeaders: () => ({}), LIMIT_API_WRITE: { limit: 60, windowMs: 60_000 } }))
+vi.mock('@/lib/rate-limit', () => ({ rateLimit: vi.fn(async () => ({ allowed: true })), rateLimitHeaders: () => ({}), LIMIT_EXPORT: { limit: 20, windowMs: 1 }, LIMIT_API_WRITE: { limit: 60, windowMs: 60_000 } }))
 vi.mock('@/lib/logger', () => ({ auditLog: m.audit, getClientIp: () => '127.0.0.1' }))
 vi.mock('@/lib/org-config.server', () => ({ getOrgConfig: m.cfg }))
 vi.mock('@/lib/prisma', () => ({ prisma: { organization: { findUnique: m.org, findMany: m.orgs }, tierServiceUsage: { findMany: m.usages } } }))

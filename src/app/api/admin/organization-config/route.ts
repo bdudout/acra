@@ -29,7 +29,8 @@ import { optionsGoldenDepuisCorps, avantApresOptionsGolden, ecrireOptionsGolden,
 const DEFAULT_ENTITES = ['DSI', 'Métier', 'Risques', 'RH', 'Juridique']
 
 // Organisation active (multi-organisation) : la config éditée/lue lui est rattachée.
-// Sans organisation active, repli sur la config 'global' (d'où `org: 'none'` + getAnalyseScope).
+// Sans organisation active : lecture des valeurs par défaut, écriture refusée (jamais la config de l'organisation
+// « global », audit 2026-12-23, constat 3) — d'où `org: 'none'` + getAnalyseScope.
 
 function slugify(s: string): string {
   return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'impact'
@@ -40,7 +41,7 @@ function slugify(s: string): string {
 export const GET = withAccess({ org: 'none', rateLimit: { bucket: 'org-config', limit: LIMIT_SEARCH.limit, windowMs: LIMIT_SEARCH.windowMs } }, async (_req, { user }) => {
   // Config EFFECTIVE de l'organisation active (héritage des ancêtres + défauts).
   const { activeOrgId } = await getAnalyseScope(user.id, user.role)
-  const cfg = await getOrgConfig(activeOrgId ?? 'global')
+  const cfg = await getOrgConfig(activeOrgId)
   // Politique d'instance (lecture seule ici) : permet à l'UI de verrouiller les
   // toggles de module imposés/interdits au niveau instance. Best-effort.
   let modulesPolicy: Record<string, string> = {}
@@ -136,7 +137,8 @@ export const PUT = withAccess({ org: 'none', rateLimit: { bucket: 'org-config-wr
   if (!userRole || !isAdminRole(userRole)) {
     return NextResponse.json({ error: 'Réservé aux administrateurs' }, { status: 403 })
   }
-  const orgId = scope.activeOrgId ?? 'global'
+  const orgId = scope.activeOrgId
+  if (!orgId) return NextResponse.json({ error: 'organization_required' }, { status: 400 })
 
   const body = await req.json()
 

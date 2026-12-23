@@ -146,6 +146,10 @@ export default function ConfigurationPage() {
   useEffect(() => { { const sec = new URLSearchParams(window.location.search).get('section'); if (sec === 'tiers' || sec === 'projets') setSection(sec) } }, [])
 
   const [config, setConfig] = useState<Config>(DEFAUT_4)
+  // Échelle commune à l'instance : seul le SUPER_ADMIN la modifie dès qu'il y a plusieurs organisations (`modifiable`, renvoyé par l'API).
+  const [echellesModifiables, setEchellesModifiables] = useState(true)
+  const peutEditerEchelles = isAdmin && echellesModifiables
+  const [echellesErreur, setEchellesErreur] = useState(false)
 
   // ── Entités responsables de mesures ──────────────────────────────────────
   const [entites, setEntites] = useState<string[]>([])
@@ -241,6 +245,7 @@ export default function ConfigurationPage() {
     fetch('/api/configuration')
       .then(r => r.json())
       .then(data => {
+        setEchellesModifiables(data?.modifiable !== false)
         if (data && data.echelleGravite) {
           setConfig({
             nbNiveaux: data.nbNiveaux ?? 4,
@@ -737,11 +742,14 @@ export default function ConfigurationPage() {
       body: JSON.stringify(config),
     })
     setSaving(false)
+    setEchellesErreur(!res.ok)
     if (res.ok) setSaved(true)
   }
 
   async function doResetToDefault() {
-    await fetch('/api/configuration', { method: 'DELETE' })
+    const res = await fetch('/api/configuration', { method: 'DELETE' })
+    setEchellesErreur(!res.ok)
+    if (!res.ok) return
     setConfig({ ...DEFAUT_4 })
     setSaved(true)
   }
@@ -868,7 +876,7 @@ export default function ConfigurationPage() {
             <h1 className="text-2xl font-bold text-gray-900">{t.config.pageTitle}</h1>
             <p className="text-gray-500 mt-1">{t.config.pageSubtitle}</p>
           </div>
-          {isAdmin && section === 'echelles' && (
+          {peutEditerEchelles && section === 'echelles' && (
             <div className="flex flex-wrap gap-2">
               <button onClick={resetToDefault} className="btn-secondary text-sm">
                 {t.config.resetBtnLabel}
@@ -930,6 +938,9 @@ export default function ConfigurationPage() {
         {/* ═══ Section 1 — Échelles et matrices ═══════════════════════════════ */}
         <div className={section === 'echelles' ? '' : 'hidden'}>
 
+        {echellesErreur && <p role="alert" className="mb-4 text-sm text-red-700">{t.features.featureSaveError}</p>}
+        {isAdmin && !echellesModifiables && <p className="mb-4 text-sm font-medium text-amber-800">{t.config.echelleCommuneDesc}</p>}
+
         {/* Choix du nombre de niveaux */}
         <div className="card p-5 mb-6">
           <h2 className="font-semibold text-gray-800 mb-3">{t.config.levelsSectionTitle}</h2>
@@ -938,11 +949,11 @@ export default function ConfigurationPage() {
             {([4, 5] as const).map(n => (
               <button
                 key={n}
-                onClick={() => isAdmin && switchNiveaux(n)}
-                disabled={!isAdmin}
+                onClick={() => peutEditerEchelles && switchNiveaux(n)}
+                disabled={!peutEditerEchelles}
                 aria-pressed={config.nbNiveaux === n}
                 className={`flex-1 p-4 rounded-xl border-2 transition-colors text-center ${
-                  !isAdmin ? 'cursor-default opacity-80' :
+                  !peutEditerEchelles ? 'cursor-default opacity-80' :
                   config.nbNiveaux === n
                     ? 'border-ebios-500 bg-ebios-50'
                     : 'border-gray-200 hover:border-gray-300'
@@ -984,7 +995,7 @@ export default function ConfigurationPage() {
         </div>
 
         {/* fieldset disable tous les inputs quand non-ADMIN */}
-        <fieldset disabled={!isAdmin} className={`min-w-0 ${!isAdmin ? 'opacity-70' : ''}`}>
+        <fieldset disabled={!peutEditerEchelles} className={`min-w-0 ${!peutEditerEchelles ? 'opacity-70' : ''}`}>
 
         {/* ── GRAVITÉ ─────────────────────────────────────────────────────── */}
         {activeTab === 'gravite' && (
@@ -1127,13 +1138,13 @@ export default function ConfigurationPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <button
                 type="button"
-                onClick={() => isAdmin && setMatriceMode('QUANTITATIVE')}
-                disabled={!isAdmin}
+                onClick={() => peutEditerEchelles && setMatriceMode('QUANTITATIVE')}
+                disabled={!peutEditerEchelles}
                 className={`text-left p-4 rounded-xl border-2 transition-colors ${
                   config.matriceMode === 'QUANTITATIVE'
                     ? 'border-ebios-500 bg-ebios-50'
                     : 'border-gray-200 hover:border-gray-300'
-                } ${!isAdmin ? 'opacity-60 cursor-not-allowed' : ''}`}
+                } ${!peutEditerEchelles ? 'opacity-60 cursor-not-allowed' : ''}`}
               >
                 <div className="font-semibold text-gray-800 flex items-center gap-2">
                   <X size={15} className="inline align-[-0.15em] mr-1" aria-hidden="true" />{t.config.modeQuantitativeTitle}
@@ -1142,13 +1153,13 @@ export default function ConfigurationPage() {
               </button>
               <button
                 type="button"
-                onClick={() => isAdmin && setMatriceMode('QUALITATIVE')}
-                disabled={!isAdmin}
+                onClick={() => peutEditerEchelles && setMatriceMode('QUALITATIVE')}
+                disabled={!peutEditerEchelles}
                 className={`text-left p-4 rounded-xl border-2 transition-colors ${
                   config.matriceMode === 'QUALITATIVE'
                     ? 'border-ebios-500 bg-ebios-50'
                     : 'border-gray-200 hover:border-gray-300'
-                } ${!isAdmin ? 'opacity-60 cursor-not-allowed' : ''}`}
+                } ${!peutEditerEchelles ? 'opacity-60 cursor-not-allowed' : ''}`}
               >
                 <div className="font-semibold text-gray-800 flex items-center gap-2">
                   <span><Palette size={18} aria-hidden="true" /></span> {t.config.modeQualitativeTitle}
@@ -1250,7 +1261,7 @@ export default function ConfigurationPage() {
                               <select
                                 value={getLabelForScore(g.niveau, v.niveau)}
                                 onChange={e => setCellLevel(g.niveau, v.niveau, e.target.value)}
-                                disabled={!isAdmin}
+                                disabled={!peutEditerEchelles}
                                 className="text-xs rounded-md border-2 px-1.5 py-1 font-medium cursor-pointer disabled:cursor-not-allowed"
                                 style={{ borderColor: couleur, backgroundColor: `${couleur}22`, color: couleur }}
                                 aria-label={`${trL(v.label)} / ${trL(g.label)}`}
@@ -1279,26 +1290,6 @@ export default function ConfigurationPage() {
               </div>
             )}
 
-            {/* Délais d'échéance par défaut d'une action selon sa priorité — ADMIN (en dernier) */}
-            {isAdmin && (
-              <div className="pt-6 mt-2 border-t border-gray-200 dark:border-gray-700">
-                <h3 className="text-base font-semibold text-gray-800 dark:text-gray-100 mb-1">{t.actionDelais.title}</h3>
-                <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">{t.actionDelais.subtitle}</p>
-                <div className="flex flex-wrap gap-4">
-                  {(['CRITIQUE', 'MAJEUR', 'MODERE'] as const).map(k => (
-                    <label key={k} className="text-xs text-gray-500 dark:text-gray-400">
-                      {(t.riskActions.priorites as Record<string, string>)[k]}
-                      <span className="flex items-center gap-1.5 mt-1">
-                        <input type="number" min={1} max={600} defaultValue={actionDelais[k]}
-                          onBlur={e => saveActionDelai(k, Math.max(1, Math.min(600, Number(e.target.value) || actionDelais[k])))}
-                          className="px-2 py-1.5 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm w-20" />
-                        <span className="text-xs text-gray-500">{t.actionDelais.monthsUnit}</span>
-                      </span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-            )}
           </div>
         )}
 
@@ -1424,6 +1415,27 @@ export default function ConfigurationPage() {
         )}
 
         </fieldset>
+
+        {/* Délais d'échéance par défaut d'une action selon sa priorité — ADMIN (hors du fieldset : réglage de l'organisation, modifiable même quand l'échelle est commune) */}
+        {isAdmin && activeTab === 'matrice' && (
+          <div className="pt-6 mt-2 border-t border-gray-200 dark:border-gray-700">
+            <h3 className="text-base font-semibold text-gray-800 dark:text-gray-100 mb-1">{t.actionDelais.title}</h3>
+            <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">{t.actionDelais.subtitle}</p>
+            <div className="flex flex-wrap gap-4">
+              {(['CRITIQUE', 'MAJEUR', 'MODERE'] as const).map(k => (
+                <label key={k} className="text-xs text-gray-500 dark:text-gray-400">
+                  {(t.riskActions.priorites as Record<string, string>)[k]}
+                  <span className="flex items-center gap-1.5 mt-1">
+                    <input type="number" min={1} max={600} defaultValue={actionDelais[k]}
+                      onBlur={e => saveActionDelai(k, Math.max(1, Math.min(600, Number(e.target.value) || actionDelais[k])))}
+                      className="px-2 py-1.5 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm w-20" />
+                    <span className="text-xs text-gray-500">{t.actionDelais.monthsUnit}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
 
         </div>{/* ═══ fin Section 1 — Échelles et matrices ═══ */}
 

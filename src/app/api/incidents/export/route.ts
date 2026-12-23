@@ -14,6 +14,7 @@ import { resolveIncidentsConfig } from '@/lib/incidents-config'
 import { colonnesLdcL1, enTetesLdcL1 } from '@/lib/incident-vue'
 import { auditLog, getClientIp } from '@/lib/logger'
 import ExcelJS from 'exceljs'
+import { refusDebitExport } from '@/lib/export-debit.server'
 
 export const dynamic = 'force-dynamic'
 
@@ -39,6 +40,8 @@ export async function GET(req: NextRequest) {
   if (!orgId) return NextResponse.json({ error: 'Aucune organisation active' }, { status: 400 })
   const orgConfig = await getOrgConfig(orgId)
   if (!orgConfig.incidentsActive) return NextResponse.json({ error: 'Module non activé' }, { status: 403 })
+  const refusDebit = await refusDebitExport('incidents', userId)
+  if (refusDebit) return refusDebit
 
   const { searchParams } = new URL(req.url)
   const format = (searchParams.get('format') ?? 'csv').toLowerCase()

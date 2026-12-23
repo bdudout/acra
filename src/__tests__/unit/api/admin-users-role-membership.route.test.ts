@@ -16,7 +16,7 @@ const target = vi.hoisted(() => ({
 const db = vi.hoisted(() => ({
   userUpdate: vi.fn(async (a: { data: Record<string, unknown> }) => ({ id: 'target1', name: 'T', email: 't@ex.com', role: a.data.role, isActive: true })),
   membershipUpdateMany: vi.fn(async () => ({ count: 1 })),
-  membershipCount: vi.fn(async () => target.autresAdmins),
+  autresAdmins: vi.fn(async () => Array.from({ length: target.autresAdmins }, (_, i) => ({ userId: `adm${i}`, role: 'ADMIN', scope: 'NODE', organization: { path: '/A/' } }))),
   transaction: vi.fn(),
 }))
 vi.mock('@/lib/prisma', () => ({
@@ -25,7 +25,7 @@ vi.mock('@/lib/prisma', () => ({
       findUnique: vi.fn(async () => ({ email: 't@ex.com', role: target.role, memberships: target.memberships })),
       update: db.userUpdate, count: vi.fn(async () => 1),
     },
-    orgMembership: { updateMany: db.membershipUpdateMany, count: db.membershipCount },
+    orgMembership: { updateMany: db.membershipUpdateMany, findMany: db.autresAdmins },
     organization: { findMany: vi.fn(async (a: { where: { id: { in: string[] } } }) => a.where.id.in.map(id => ({ id, path: `/${id}/` }))) },
     passwordPolicy: { findUnique: vi.fn(async () => null) },
     $transaction: db.transaction,

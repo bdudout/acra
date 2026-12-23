@@ -20,6 +20,8 @@ vi.mock('@/lib/org-context.server', () => ({
   getAnalyseScope: vi.fn(async () => ({ role: state.role, activeOrgId: 'org1', scope: { isSuperAdmin: false, visibleOrgIds: ['org1'] }, memberships: [] })),
   getAccessibleOrgIds: vi.fn(async () => ({ all: false, ids: ['org1'] })),
   getEffectiveRoleForOrg: vi.fn(async () => state.orgRole),
+  // Membre de org1 : son rôle d'appartenance est `state.role`.
+  roleSurRessource: vi.fn(async () => state.orgRole ?? state.role),
   analyseAccessWhere: vi.fn(async (_u: string, _r: string, id: string) => ({ id })),
 }))
 vi.mock('@/lib/org-config.server', () => ({ getOrgConfig: vi.fn(async () => ({ homologationsActive: state.module })) }))

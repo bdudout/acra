@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { authenticateApiRequest } from '@/lib/api-auth.server'
 import { parseAnalysisImportRequest, summarizeAnalysisImport } from '@/lib/analysis-import'
 import { getEffectiveScaleConfig } from '@/lib/configuration-server'
+import { detailErreurContrat } from '@/lib/import-v2-erreurs'
+import { logger } from '@/lib/logger'
 import { estMultipart, traiterFichierV2 } from '@/lib/import-v2-fichier.server'
 import { hasAtelierContent, summarizeAtelierContent } from '@/lib/analysis-import-ateliers'
 
@@ -18,5 +20,10 @@ export async function POST(req: NextRequest) {
     // Format v3 : volumes et références orphelines des ateliers 1 à 4 (aucune écriture).
     return NextResponse.json({ valid: true, ...summarizeAnalysisImport(parsed, await getEffectiveScaleConfig(auth.organizationId)), ...(hasAtelierContent(parsed) ? { ateliers: summarizeAtelierContent(parsed, parsed.risks.flatMap(r => (r.externalId ? [r.externalId] : []))) } : {}) })
   }
-  catch (error) { return NextResponse.json({ valid: false, error: 'Import invalide', details: error instanceof Error ? error.message : undefined }, { status: 400 }) }
+  catch (error) {
+    const details = detailErreurContrat(error)
+    if (details) return NextResponse.json({ valid: false, error: 'Import invalide', details }, { status: 400 })
+    logger.error('[api v2] aperçu d’import en échec', { error, organizationId: auth.organizationId })
+    return NextResponse.json({ valid: false, error: 'import_failed' }, { status: 500 })
+  }
 }

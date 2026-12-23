@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { refusDebitExport } from '@/lib/export-debit.server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { type UserRole } from '@/lib/permissions'
@@ -12,6 +13,8 @@ export const dynamic = 'force-dynamic'
 export async function GET(_req: NextRequest) {
   const session = await getServerSession(authOptions)
   if (!session?.user) return NextResponse.json({ error: 'Non autorisé' }, { status: 401 })
+  const refusDebit = await refusDebitExport('reseau', (session.user as { id: string }).id)
+  if (refusDebit) return refusDebit
   const data = await chargerReseau((session.user as { id: string }).id, ((session.user as { role?: string }).role ?? 'ANALYSTE') as UserRole)
   if (!data) return NextResponse.json({ error: 'Module inactif' }, { status: 403 })
   const t = await getServerT()

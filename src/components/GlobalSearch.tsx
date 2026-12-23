@@ -29,7 +29,8 @@ function niveauLabel(n: number) {
 function prioriteLabel(p: number) {
   if (p === 1) return { label: 'P1', cls: 'bg-red-100 text-red-700' }
   if (p === 2) return { label: 'P2', cls: 'bg-orange-100 text-orange-700' }
-  return              { label: 'P3', cls: 'bg-yellow-100 text-yellow-700' }
+  if (p === 3) return { label: 'P3', cls: 'bg-yellow-100 text-yellow-700' }
+  return              { label: 'P4', cls: 'bg-gray-100 text-gray-600' }
 }
 
 export default function GlobalSearch() {

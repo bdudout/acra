@@ -1,4 +1,6 @@
-import { revoquerClesApiUtilisateur, revoquerClesHorsPerimetre } from '@/lib/api-key-revocation.server'
+import { revoquerClesApiUtilisateur } from '@/lib/api-key-revocation.server'
+import { detacherMembre, orgsSansAutreAdmin } from '@/lib/detachement-membre.server'
+import { envoyerLienReinitialisationAdmin } from '@/lib/password-reset-admin.server'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { isAdminRole, ROLES_ATTRIBUABLES } from '@/lib/permissions'
@@ -14,7 +16,7 @@ import { emailLayout } from '@/lib/email-html'
 import { getAdminScope, getAccessibleOrgIds } from '@/lib/org-context.server'
 import { decideUserDeletion, decideUserManagement, planAnalysesReassignment } from '@/lib/user-deletion'
 import { withAccess } from '@/lib/with-access.server'
-import { ancetresDepuisChemin, planChangementRole, type AppartenanceRole } from '@/lib/changement-role'
+import { planChangementRole, type AppartenanceRole } from '@/lib/changement-role'
 import { roleOrganisation, rolesAvantApres } from '@/lib/admin-users-stats'
 import { isApiErrorCode } from '@/lib/api-error'
 
@@ -37,28 +39,6 @@ async function usersScope(userId: string, role: UserRole) {
       ? {}
       : { memberships: { some: { organizationId: { in: s.orgIds } } } },
   }
-}
-
-/**
- * Organisations (parmi celles où la cible est ADMIN) qui n'auraient plus aucun ADMIN actif si la cible perdait ce rôle :
- * ni autre ADMIN direct, ni ADMIN « sous-arbre » d'un ancêtre. Vide si le nouveau rôle reste administrateur.
- */
-async function orgsSansAutreAdmin(targetId: string, appartenances: AppartenanceRole[], nouveauRole: UserRole): Promise<string[]> {
-  if (isAdminRole(nouveauRole)) return []
-  const adminOrgIds = appartenances.filter(a => a.role === 'ADMIN').map(a => a.organizationId)
-  if (!adminOrgIds.length) return []
-  const orgs = await prisma.organization.findMany({ where: { id: { in: adminOrgIds } }, select: { id: true, path: true } })
-  const seules: string[] = []
-  for (const o of orgs) {
-    const autres = await prisma.orgMembership.count({
-      where: {
-        userId: { not: targetId }, role: 'ADMIN', user: { isActive: true },
-        OR: [{ organizationId: o.id }, { organizationId: { in: ancetresDepuisChemin(o.path, o.id) }, scope: 'SUBTREE' }],
-      },
-    })
-    if (autres === 0) seules.push(o.id)
-  }
-  return seules
 }
 
 const createSchema = z.object({
@@ -240,10 +220,22 @@ export const PATCH = withAccess({ ...ADMIN, rateLimit: { bucket: 'admin-users' }
   }
 
   // ── Réinitialisation du mot de passe (#6) ──
-  // Génère un MDP temporaire conforme, force le changement, et le renvoie 1× à l'admin.
+  // SUPER_ADMIN : génère un MDP temporaire conforme, force le changement, et le renvoie 1×.
+  // ADMIN d'organisation : lien envoyé à la personne, aucun mot de passe émis (audit 2026-12-23).
   if (action === 'reset-password') {
     const target = await prisma.user.findUnique({ where: { id: targetId }, select: { email: true } })
     if (!target) return NextResponse.json({ error: 'Utilisateur introuvable' }, { status: 404 })
+
+    if (userRole !== 'SUPER_ADMIN') {
+      if (!(await envoyerLienReinitialisationAdmin({ id: targetId, email: target.email }))) {
+        return NextResponse.json({ error: 'Lien de réinitialisation non envoyé : la messagerie de l\'instance est indisponible. Demandez au super-administrateur.', code: 'RESET_LINK_NOT_SENT' }, { status: 503 })
+      }
+      await auditLog('PASSWORD_RESET_REQUESTED', {
+        userId: currentUserId, userRole, targetId, targetType: 'user', ip: getClientIp(req),
+        details: { targetEmail: target.email, reason: 'admin_reset_link' },
+      })
+      return NextResponse.json({ resetLinkSent: true, emailed: true })
+    }
 
     const policy = await loadPasswordPolicy()
     const tempPassword = generateCompliantPassword(policy)
@@ -358,7 +350,7 @@ export const PATCH = withAccess({ ...ADMIN, rateLimit: { bucket: 'admin-users' }
   const plan = planChangementRole({
     actorRole: userRole, actorAll: scope.all, actorVisibleOrgIds: scope.visibleOrgIds, activeOrgId: scope.activeOrgId,
     targetRole: target.role, nouveauRole: role, appartenances,
-    orgsSansAutreAdmin: await orgsSansAutreAdmin(targetId, appartenances, role),
+    orgsSansAutreAdmin: isAdminRole(role) ? [] : await orgsSansAutreAdmin(targetId, appartenances.filter(a => a.role === 'ADMIN').map(a => a.organizationId)),
   })
   if (!plan.ok) {
     const messages = {
@@ -436,11 +428,12 @@ export const DELETE = withAccess({ ...ADMIN, rateLimit: { bucket: 'admin-users' 
   if (decision.action === 'DETACH') {
     // Le compte appartient aussi à d'autres organisations : on ne retire que les
     // appartenances du périmètre de l'administrateur ; le compte et ses données survivent.
-    await prisma.orgMembership.deleteMany({ where: { userId: targetId, organizationId: { in: decision.organizationIds } } })
-    await revoquerClesHorsPerimetre(targetId)
+    // Accès nominatifs supprimés, analyses de ces organisations réattribuées, dernier ADMIN conservé.
+    const sortie = await detacherMembre({ userId: targetId, organizationIds: decision.organizationIds, acteur: { id: currentUserId, role: userRole }, ip: getClientIp(req) })
+    if (!sortie.ok) return NextResponse.json({ error: sortie.code, code: sortie.code }, { status: sortie.status })
     await auditLog('ORG_MEMBER_REMOVED', {
       userId: currentUserId, userRole, targetId, targetType: 'user', ip: getClientIp(req),
-      details: { targetEmail: target.email, organizationIds: decision.organizationIds, reason: 'user-delete-out-of-scope' },
+      details: { targetEmail: target.email, organizationIds: decision.organizationIds, reason: 'user-delete-out-of-scope', analysesReattribuees: sortie.analysesReattribuees, analysesSansRepreneur: sortie.analysesSansRepreneur, accesSupprimes: sortie.accesSupprimes, roleInstance: sortie.roleInstanceAbaisse },
     })
     return NextResponse.json({ success: true, detached: true })
   }

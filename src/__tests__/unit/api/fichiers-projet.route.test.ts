@@ -2,7 +2,7 @@
 /** Fichiers d'un projet 360 : rattachés au projet, accès selon le projet, exclus de la bibliothèque documentaire. */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const db = vi.hoisted(() => ({ document: { findMany: vi.fn(), findFirst: vi.fn(), create: vi.fn(), delete: vi.fn() } }))
+const db = vi.hoisted(() => ({ document: { findMany: vi.fn(), findFirst: vi.fn(), create: vi.fn(), delete: vi.fn(), aggregate: vi.fn(async () => ({ _sum: { taille: 0 } })) }, auditMission: { findMany: vi.fn(async () => []) }, campagneControle: { findMany: vi.fn(async () => []) } }))
 const store = vi.hoisted(() => ({ put: vi.fn(async () => {}), get: vi.fn(async () => Buffer.from('%PDF-1.7')), delete: vi.fn(async () => {}) }))
 const guards = vi.hoisted(() => ({
   lecture: vi.fn(async () => ({ ok: true, analyse: { id: 'p', organizationId: 'o' } })),
@@ -14,7 +14,7 @@ vi.mock('@/lib/prisma', () => ({ prisma: db }))
 vi.mock('@/lib/document-storage', () => ({ getDocumentStorage: async () => store }))
 vi.mock('@/lib/analyse-direct-risk.server', () => ({ guardLectureProjet360: guards.lecture, guardDirectRisk: guards.edition }))
 vi.mock('@/lib/logger', () => ({ auditLog: vi.fn(), getClientIp: () => '' }))
-vi.mock('@/lib/rate-limit', () => ({ rateLimit: vi.fn(async () => ({ allowed: true })), rateLimitHeaders: () => ({}), LIMIT_API_WRITE: { limit: 1, windowMs: 1 } }))
+vi.mock('@/lib/rate-limit', () => ({ rateLimit: vi.fn(async () => ({ allowed: true })), rateLimitHeaders: () => ({}), LIMIT_API_WRITE: { limit: 1, windowMs: 1 }, LIMIT_UPLOAD: { limit: 1, windowMs: 1 } }))
 
 import { GET, POST } from '@/app/api/analyses/[id]/fichiers/route'
 import { GET as DOWNLOAD, DELETE } from '@/app/api/analyses/[id]/fichiers/[docId]/route'
@@ -42,6 +42,13 @@ describe('fichiers d’un projet 360', () => {
     expect(exe.status).toBe(400)
     const faux = await POST(upload(new File(['MZ pas un pdf'], 'faux.pdf', { type: 'application/pdf' })), params)
     expect(faux.status).toBe(400)
+  })
+  it('dépôt refusé quand le quota de stockage de l’organisation est atteint : rien n’est écrit', async () => {
+    db.document.aggregate.mockResolvedValueOnce({ _sum: { taille: 10 ** 12 } })
+    const r = await POST(upload(new File(['%PDF-1.7'], 'a.pdf', { type: 'application/pdf' })), params)
+    expect(r.status).toBe(413)
+    expect(await r.json()).toEqual({ error: 'quota_stockage_depasse' })
+    expect(store.put).not.toHaveBeenCalled()
   })
   it('dépôt refusé sans droit d’édition', async () => {
     guards.edition.mockResolvedValueOnce({ ok: false, status: 403, error: 'Édition non autorisée' } as never)

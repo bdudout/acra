@@ -10,7 +10,7 @@ import ExcelJS from 'exceljs'
 vi.mock('next-auth', () => ({ getServerSession: vi.fn(async () => ({ user: { id: 'u1', role: 'ANALYSTE' } })) }))
 vi.mock('@/lib/auth', () => ({ authOptions: {} }))
 vi.mock('@/lib/rate-limit', () => ({ rateLimit: vi.fn(async () => ({ allowed: true, remaining: 10, resetAt: 0 })), rateLimitHeaders: vi.fn(() => ({})), LIMIT_EXPORT: { limit: 20, windowMs: 1 } }))
-vi.mock('@/lib/org-context.server', () => ({ analyseAccessWhere: vi.fn(async () => ({})) }))
+vi.mock('@/lib/org-context.server', () => ({ analyseAccessWhere: vi.fn(async () => ({})), getEffectiveRoleForOrg: vi.fn(async () => 'ANALYSTE') }))
 const analyseFindFirst = vi.fn()
 const planFindMany = vi.fn(async (..._a: unknown[]) => [{ titre: 'MFA', statut: 'A_FAIRE', priorite: 'MAJEUR', echeance: null, porteur: 'RSSI', liens: [{ targetId: 'r1' }] }])
 vi.mock('@/lib/prisma', () => ({ prisma: { analyse: { findFirst: (...a: unknown[]) => analyseFindFirst(...a) }, planAction: { findMany: (...a: unknown[]) => planFindMany(...a) } } }))

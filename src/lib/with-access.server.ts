@@ -14,6 +14,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import type { ZodType } from 'zod'
 import { authOptions } from '@/lib/auth'
+import { droitLectureAnalyse } from '@/lib/analyse-lecture.server'
 import { analyseAccessWhere, getAnalyseScope, getEffectiveRoleForOrg } from '@/lib/org-context.server'
 import { prisma } from '@/lib/prisma'
 import { getOrgConfig } from '@/lib/org-config.server'
@@ -21,7 +22,7 @@ import { analyseGelee, STATUT_GEL } from '@/lib/gel-analyse'
 import { verrouStatut } from '@/lib/analyse-statut-transition'
 import { rateLimit, rateLimitHeaders, LIMIT_API_WRITE, type RateLimitResult } from '@/lib/rate-limit'
 import { sessionUser, type SessionUser } from '@/lib/route-guard.server'
-import { canEditAnalyse, canViewAnalyse, resolveAnalyseRole, type AnalysePermission, type OrgScopeContext, type UserRole } from '@/lib/permissions'
+import { canEditAnalyse, type AnalysePermission, type OrgScopeContext, type UserRole } from '@/lib/permissions'
 
 /**
  * Organisation dont le rôle effectif est résolu :
@@ -128,10 +129,11 @@ export function withAccess<O extends OrgTarget, B = undefined>(
       const { deletedAt: _deleted, ...a } = row
       analyse = a
       orgId = a.organizationId
-      role = resolveAnalyseRole(user.role, a.organizationId, await getEffectiveRoleForOrg(user.id, user.role, a.organizationId))
+      const droit = await droitLectureAnalyse(user, a)
+      role = droit.role
       // Même règle de visibilité que la liste (n° 63) : l'analyse existe dans l'organisation mais
       // n'est pas ouverte à ce rôle → 403 explicite (l'écran propose de demander l'accès).
-      if (!canViewAnalyse({ id: user.id, role }, { userId: a.userId, accesUtilisateurs: a.accesUtilisateurs, statut: a.statut })) {
+      if (!droit.lisible) {
         return fail(403, 'ACCES_ANALYSE_REFUSE')
       }
       if (target.write) {

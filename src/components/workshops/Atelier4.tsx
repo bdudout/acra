@@ -269,8 +269,8 @@ export default function Atelier4({ analyseId, initialData, analyse, flashMode, e
           </h3>
           <div className="space-y-2">
             {byStrat.map(({ ss, ops }) => (
-              <div key={ss.id} className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
-                <div className="flex-1">
+              <div key={ss.id} className="flex flex-wrap items-center gap-3 p-3 bg-gray-50 rounded-lg">
+                <div className="flex-1 min-w-48">
                   <span className="text-sm font-medium text-gray-800">{ss.nom}</span>
                   {ss.coupleLabel && <span className="ml-2 text-xs text-gray-500">({ss.coupleLabel})</span>}
                 </div>
@@ -315,30 +315,27 @@ export default function Atelier4({ analyseId, initialData, analyse, flashMode, e
         <div className="space-y-3">
           {scenarios.map(s => (
             <div key={s.id} className="border border-gray-200 rounded-xl overflow-hidden">
-              <div
-                role="button"
-                tabIndex={0}
-                className="flex items-center gap-3 p-4 cursor-pointer hover:bg-gray-50"
-                aria-expanded={expanded === s.id}
-                onClick={() => setExpanded(expanded === s.id ? null : s.id)}
-                onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpanded(expanded === s.id ? null : s.id) } }}
-              >
-                <div className="flex-1 min-w-0">
+              {/* Suppression à côté du bouton de dépliage, jamais dedans (axe nested-interactive). */}
+              <div className="flex items-center gap-3 px-4 hover:bg-gray-50">
+                <BoutonConsultation onClick={() => setExpanded(expanded === s.id ? null : s.id)} aria-expanded={expanded === s.id}
+                  className="flex min-w-0 flex-1 flex-wrap items-center gap-3 py-4 text-left">
+                <span className="flex-1 min-w-48">
                   <span className="font-medium text-gray-800">
                     {s.nom || <em className="text-gray-500">{t.workshop.a4.scenNoTitle}</em>}
                   </span>
                   {s.scenarioStrategiqueNom && (
-                    <div className="text-xs text-gray-500 mt-0.5 truncate">
+                    <span className="block text-xs text-gray-500 mt-0.5">
                       <ClipboardList size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.workshop.a4.scenSSPrefix} {s.scenarioStrategiqueNom}
-                    </div>
+                    </span>
                   )}
-                </div>
+                </span>
                 <span className="text-xs text-gray-500 shrink-0">{(s.actionsElementaires || []).length} {t.workshop.a4.scenAE}</span>
                 <span className={`text-xs px-2 py-0.5 rounded-full font-medium border shrink-0 ${getNiveauRisqueColor(s.vraisemblance * s.gravite)}`}>
                   {s.vraisemblance * s.gravite}/16
                 </span>
                 <span className="text-gray-500" aria-hidden="true">{expanded === s.id ? '▲' : '▼'}</span>
-                <button aria-label={t.delete} onClick={e => { e.stopPropagation(); setPendingDelete({ msg: t.deleteDialog.scenOp, action: () => setScenarios(prev => prev.filter(x => x.id !== s.id)) }) }}
+                </BoutonConsultation>
+                <button aria-label={t.delete} onClick={() => { setPendingDelete({ msg: t.deleteDialog.scenOp, action: () => setScenarios(prev => prev.filter(x => x.id !== s.id)) }) }}
                   className="text-gray-500 hover:text-red-500"><span aria-hidden="true">✕</span></button>
               </div>
 
@@ -360,7 +357,7 @@ export default function Atelier4({ analyseId, initialData, analyse, flashMode, e
                         </select>
                       </>
                     ) : (
-                      <p className="text-xs text-orange-600 italic">{t.workshop.a4.completeA3}</p>
+                      <p className="text-xs text-orange-700 italic">{t.workshop.a4.completeA3}</p>
                     )}
                   </div>
 
@@ -509,14 +506,14 @@ export default function Atelier4({ analyseId, initialData, analyse, flashMode, e
                           <span className="ml-2 text-xs font-normal text-indigo-600">{t.workshop.a4.vraisComputed}</span>
                         )}
                       </label>
-                      <input type="range" min={1} max={4} value={s.vraisemblance}
+                      <input type="range" min={1} max={4} value={s.vraisemblance} aria-label={t.workshop.a4.vraisLabel}
                         onChange={e => updateScenario(s.id, 'vraisemblance', parseInt(e.target.value))}
                         className="w-full accent-ebios-600" />
                       <p className="text-xs text-gray-500 mt-1">{NIVEAUX_VRAISEMBLANCE[s.vraisemblance - 1]?.description}</p>
                     </div>
                     <div>
-                      <label className="label">Gravité G{s.gravite} — {NIVEAUX_GRAVITE[s.gravite - 1]?.label}</label>
-                      <input type="range" min={1} max={4} value={s.gravite}
+                      <label className="label">{t.workshop.a4.scenGLabel} G{s.gravite} — {NIVEAUX_GRAVITE[s.gravite - 1]?.label}</label>
+                      <input type="range" min={1} max={4} value={s.gravite} aria-label={t.workshop.a4.scenGLabel}
                         onChange={e => updateScenario(s.id, 'gravite', parseInt(e.target.value))}
                         className="w-full accent-red-500" />
                       <p className="text-xs text-gray-500 mt-1 italic">

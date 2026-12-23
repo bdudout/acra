@@ -27,7 +27,7 @@ const dict: Record<string, string> = {
   "ACTIONS_ELEMENTAIRES_EXEMPLES.4.nom": "Credential stuffing / brute force",
   "ACTIONS_ELEMENTAIRES_EXEMPLES.5.description": "Injection de code malveillant via un prestataire ou une mise à jour logicielle",
   "ACTIONS_ELEMENTAIRES_EXEMPLES.5.nom": "Compromission de la supply chain",
-  "ACTIONS_ELEMENTAIRES_EXEMPLES.6.description": "Exploitation d'une vulnérabilité sur un accès distant (Citrix, Pulse, ProxyLogon)",
+  "ACTIONS_ELEMENTAIRES_EXEMPLES.6.description": "Exploitation d'une vulnérabilité sur un accès distant (Citrix, Pulse)",
   "ACTIONS_ELEMENTAIRES_EXEMPLES.6.nom": "VPN/RDP exposé non patché",
   "ACTIONS_ELEMENTAIRES_EXEMPLES.7.description": "Mise en place d'un accès persistant (Cobalt Strike, Meterpreter)",
   "ACTIONS_ELEMENTAIRES_EXEMPLES.7.nom": "Installation d'un backdoor / RAT",

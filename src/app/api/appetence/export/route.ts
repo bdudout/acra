@@ -10,6 +10,7 @@ import { loadRasRad } from '@/lib/ras-rad.server'
 import { loadPdfRuntime } from '@/lib/pdf-runtime'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { appetenceDisponible } from '@/lib/org-config'
+import { refusDebitExport } from '@/lib/export-debit.server'
 
 export const dynamic = 'force-dynamic'
 
@@ -20,6 +21,8 @@ export async function GET(req: NextRequest) {
   const instanceRole = ((session.user as { role?: string }).role ?? 'ANALYSTE') as UserRole
   const scope = await getAnalyseScope(userId, instanceRole)
   if (!scope.activeOrgId || !hasGlobalReadDispositif(scope.role)) return NextResponse.json({ error: 'Accès refusé' }, { status: 403 })
+  const refusDebit = await refusDebitExport('ras-rad', userId)
+  if (refusDebit) return refusDebit
   const [locale, t] = await Promise.all([getServerLocale(), getServerT()])
   const data = await loadRasRad(scope.activeOrgId, locale, t)
   if (!appetenceDisponible(data.modules)) return NextResponse.json({ error: 'Module non activé' }, { status: 404 })

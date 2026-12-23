@@ -2,6 +2,7 @@
 // Art. 30 §4 : le registre est mis à la disposition de l'autorité de contrôle sur demande. Réservé au DPO (+ ADMIN),
 // borné à l'organisation active ; export journalisé. Classeur : lib/ropa-xlsx.
 import { NextRequest, NextResponse } from 'next/server'
+import { refusDebitExport } from '@/lib/export-debit.server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
@@ -25,6 +26,8 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   if (!scope.activeOrgId) return NextResponse.json({ error: 'Aucune organisation active' }, { status: 400 })
   if (!canManageRopa(scope.role as UserRole)) return NextResponse.json({ error: 'Rôle non autorisé' }, { status: 403 })
 
+  const refusDebit = await refusDebitExport('ropa', user.id)
+  if (refusDebit) return refusDebit
   const [rows, org, identite] = await Promise.all([
     prisma.traitement.findMany({ where: { organizationId: scope.activeOrgId }, orderBy: [{ nom: 'asc' }], include: { aipdAnalyse: { select: { nom: true } } } }),
     prisma.organization.findUnique({ where: { id: scope.activeOrgId }, select: { nom: true } }),

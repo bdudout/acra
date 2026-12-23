@@ -1,5 +1,5 @@
 import { randomBytes } from 'crypto'
-import { NextRequest, NextResponse } from 'next/server'
+import { after, NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { auditLog, getClientIp } from '@/lib/logger'
@@ -22,15 +22,31 @@ function resetUrl(token: string): string | null {
   } catch { return null }
 }
 
-/** Requests always return the same body, preventing account enumeration. */
+const FENETRE_MS = 15 * 60 * 1000
+const MAX_PAR_IP = 20
+const MAX_PAR_DESTINATAIRE = 3
+
+/** Même réponse, dans le même délai, que le compte existe ou non : tout ce qui en dépend s'exécute après la réponse. */
 export async function POST(req: NextRequest) {
   const parsed = schema.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return NextResponse.json(SUCCESS)
   const email = parsed.data.email.toLowerCase().trim()
   const ip = getClientIp(req)
-  const limit = await rateLimit(`password-reset:${email}`, 3, 15 * 60 * 1000)
+  // IP d'abord : une adresse IP bloquée n'épuise pas le quota des destinataires. IP inconnue (pas de proxy) :
+  // non limitée, sinon tous les utilisateurs partageraient un seul compteur.
+  if (ip !== 'unknown') {
+    const parIp = await rateLimit(`password-reset-ip:${ip}`, MAX_PAR_IP, FENETRE_MS)
+    if (!parIp.allowed) return NextResponse.json(SUCCESS, { headers: rateLimitHeaders(parIp.remaining, parIp.resetAt) })
+  }
+  const limit = await rateLimit(`password-reset:${email}`, MAX_PAR_DESTINATAIRE, FENETRE_MS)
   if (!limit.allowed) return NextResponse.json(SUCCESS, { headers: rateLimitHeaders(limit.remaining, limit.resetAt) })
 
+  after(() => envoyerLien(email, ip))
+  return NextResponse.json(SUCCESS)
+}
+
+/** Crée le lien et l'envoie si le compte y a droit. Ne lève jamais : un échec est journalisé. */
+async function envoyerLien(email: string, ip: string): Promise<void> {
   try {
     const [user, policy, demo] = await Promise.all([
       prisma.user.findUnique({ where: { email }, select: { id: true, email: true, isActive: true } }),
@@ -38,7 +54,7 @@ export async function POST(req: NextRequest) {
       isDemoInstance(),
     ])
     const mode = resolvePasswordResetMode((policy?.passwordResetMode === 'EMAIL' ? 'EMAIL' : 'ADMIN') as PasswordResetMode, demo)
-    if (!user || !user.isActive || mode !== 'EMAIL') return NextResponse.json(SUCCESS)
+    if (!user || !user.isActive || mode !== 'EMAIL') return
 
     const clearToken = randomBytes(32).toString('base64url')
     const tokenHash = hashResetToken(clearToken)
@@ -69,8 +85,6 @@ export async function POST(req: NextRequest) {
     }
     await auditLog('PASSWORD_RESET_REQUESTED', { userId: user.id, userEmail: user.email, ip })
   } catch {
-    // Same public response; audit failures are deliberately not exposed to an anonymous caller.
     await auditLog('PASSWORD_RESET_REQUEST_FAILED', { userEmail: email, ip }).catch(() => {})
   }
-  return NextResponse.json(SUCCESS)
 }

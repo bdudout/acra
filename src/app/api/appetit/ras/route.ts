@@ -12,6 +12,7 @@ import { cleanAppetitConfig } from '@/lib/appetit'
 import { buildRasExport, type RasRiskLite } from '@/lib/ras-export'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { loadPdfRuntime } from '@/lib/pdf-runtime'
+import { refusDebitExport } from '@/lib/export-debit.server'
 
 export const dynamic = 'force-dynamic'
 
@@ -31,6 +32,8 @@ export async function GET(req: NextRequest) {
   const orgConfig = await getOrgConfig(orgId)
   // Document RAS : registre des risques ET module « Appétence » actifs.
   if (!orgConfig.registreRisquesActive || !orgConfig.appetenceActive) return NextResponse.json({ error: 'Module non activé' }, { status: 403 })
+  const refusDebit = await refusDebitExport('ras', userId)
+  if (refusDebit) return refusDebit
 
   const rows = await prisma.riskItem.findMany({
     where: { organizationId: orgId },

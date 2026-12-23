@@ -21,8 +21,8 @@ export default async function ReglementairePage() {
   const orgConfig = await getOrgConfig(scope.activeOrgId)
   if (!orgConfig.reglementaireActive) redirect('/dashboard')
 
-  // L'évaluation DORA (classification) est une décision de gouvernance.
-  const canAssess = isAdminRole(userRole) || userRole === 'RISK_MANAGER' || userRole === 'RSSI'
+  // L'évaluation DORA (classification) est une décision de gouvernance : rôle EFFECTIF dans l'organisation active.
+  const canAssess = isAdminRole(scope.role) || scope.role === 'RISK_MANAGER' || scope.role === 'RSSI'
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">

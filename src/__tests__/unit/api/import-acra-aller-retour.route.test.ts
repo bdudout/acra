@@ -13,7 +13,7 @@ const m = vi.hoisted(() => ({ findFirst: vi.fn(), count: vi.fn(), create: vi.fn(
 vi.mock('next-auth', () => ({ getServerSession: vi.fn(async () => ({ user: { id: 'u1', role: 'ANALYSTE' } })) }))
 vi.mock('@/lib/auth', () => ({ authOptions: {} }))
 vi.mock('@/lib/prisma', () => ({ prisma: { analyse: { findFirst: m.findFirst, count: m.count, create: m.create }, configuration: { findUnique: vi.fn(async () => null) } } }))
-vi.mock('@/lib/org-context.server', () => ({ analyseAccessWhere: vi.fn(async () => ({})) }))
+vi.mock('@/lib/org-context.server', () => ({ analyseAccessWhere: vi.fn(async () => ({})), getEffectiveRoleForOrg: vi.fn(async () => 'ANALYSTE') }))
 vi.mock('@/lib/rate-limit', () => ({
   rateLimit: vi.fn(async () => ({ allowed: true, remaining: 9, resetAt: 0 })), rateLimitHeaders: () => ({}),
   LIMIT_EXPORT: { limit: 20, windowMs: 1 }, LIMIT_IMPORT: { limit: 10, windowMs: 1 },

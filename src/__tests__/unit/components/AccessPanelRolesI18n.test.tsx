@@ -33,12 +33,14 @@ function rendre() {
     currentUserId="u1" currentUserRole="ANALYSTE" canManage canSubmit={false} canApprove={false} />)
 }
 
-describe('AccessPanel — rôles des collaborateurs traduits (KO-R7-2)', () => {
-  it('en allemand : libellés de t.roles, aucun libellé français', async () => {
+describe('AccessPanel — rôle d\'instance des collaborateurs non affiché (sécurité 1.0.7)', () => {
+  it('seule la permission sur l\'analyse est affichée, traduite ; jamais le rôle d\'instance, même si une réponse le contenait', async () => {
     rendre()
-    for (const r of ROLES) expect(await screen.findByText(de.roles[r])).toBeInTheDocument()
+    await screen.findByText(NOM_LONG)
+    expect(screen.getAllByText(de.access.permLabels.LECTURE).length).toBeGreaterThanOrEqual(ROLES.length)
     for (const r of ROLES) {
-      if (ROLE_LABELS[r] !== de.roles[r]) expect(screen.queryByText(ROLE_LABELS[r])).toBeNull()
+      expect(screen.queryByText(de.roles[r])).toBeNull()
+      expect(screen.queryByText(ROLE_LABELS[r])).toBeNull()
     }
   })
 

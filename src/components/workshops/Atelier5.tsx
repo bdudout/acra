@@ -61,6 +61,7 @@ import { qualificationRiskToAtelier5Risk } from '@/lib/qualification-risks'
 import type { ProposedRisk } from '@/components/QualificationRiskProposal'
 import { sousSecteursOf } from '@/lib/sous-secteurs'
 import { patternsOf } from '@/lib/patterns-archi'
+import { PRIORITES_MESURE } from '@/lib/ecosystem-measures'
 import SectorMeasuresPanel, { type SectorMeasure } from '@/components/workshops/SectorMeasuresPanel'
 import { sectorExemplesFor } from '@/lib/exemples-sectoriels'
 
@@ -466,7 +467,7 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
                       <span className="text-sm font-medium text-gray-700 flex-1">{so.nom}</span>
                       <span className="text-xs text-gray-500">{(so.vraisemblance || 2) * (so.gravite || 3)}/16</span>
                       {alreadyLinked ? (
-                        <span className="text-xs text-green-600 font-medium">{t.workshop.a5.soImported}</span>
+                        <span className="text-xs text-green-700 font-medium">{t.workshop.a5.soImported}</span>
                       ) : (
                         <button onClick={() => addRisque(so)}
                           className="text-xs px-3 py-1 bg-ebios-600 text-white rounded-sm hover:bg-ebios-700">
@@ -504,15 +505,11 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
                       ? 'border-amber-400 ring-1 ring-amber-300 dark:border-amber-500/60 dark:ring-amber-500/40'
                       : 'border-gray-200'
                   }`}>
-                    <div
-                      role="button"
-                      tabIndex={0}
-                      className="flex items-center gap-3 p-4 cursor-pointer hover:bg-gray-50"
-                      aria-expanded={expandedId === r.id}
-                      onClick={() => setExpandedId(expandedId === r.id ? null : r.id)}
-                      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpandedId(expandedId === r.id ? null : r.id) } }}
-                    >
-                      <span className="font-medium text-gray-800 flex-1 min-w-0 truncate">
+                    {/* Suppression à côté du bouton de dépliage, jamais dedans (axe nested-interactive). */}
+                    <div className="flex items-center gap-3 px-4 hover:bg-gray-50">
+                      <BoutonConsultation onClick={() => setExpandedId(expandedId === r.id ? null : r.id)} aria-expanded={expandedId === r.id}
+                        className="flex min-w-0 flex-1 flex-wrap items-center gap-3 py-4 text-left">
+                      <span className="font-medium text-gray-800 flex-1 min-w-40">
                         {r.nom || <em className="text-gray-500">{t.workshop.a5.riskNoTitle}</em>}
                       </span>
                       <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${niveau.bg} ${niveau.color}`}>
@@ -524,14 +521,15 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
                           <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${niveauResiduel.bg} ${niveauResiduel.color}`}>
                             {niveauResiduel.label} ({r.niveauResiduel})
                           </span>
-                          {reduction > 0 && <span className="text-xs text-green-600 font-medium">-{reduction}%</span>}
+                          {reduction > 0 && <span className="text-xs text-green-700 font-medium">-{reduction}%</span>}
                         </>
                       )}
                       <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${stratColors[r.strategie] || ''}`}>
                         {t.workshop.a5.stratLabels[r.strategie as keyof typeof t.workshop.a5.stratLabels]}
                       </span>
                       <span className="text-gray-500" aria-hidden="true">{expandedId === r.id ? '▲' : '▼'}</span>
-                      <button aria-label={t.delete} onClick={e => { e.stopPropagation(); setPendingDelete({ msg: t.deleteDialog.risque, action: () => setRisques(prev => prev.filter(x => x.id !== r.id)) }) }}
+                      </BoutonConsultation>
+                      <button aria-label={t.delete} onClick={() => { setPendingDelete({ msg: t.deleteDialog.risque, action: () => setRisques(prev => prev.filter(x => x.id !== r.id)) }) }}
                         className="text-gray-500 hover:text-red-500"><span aria-hidden="true">✕</span></button>
                     </div>
 
@@ -620,13 +618,13 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
                             <div className="space-y-2">
                               <div>
                                 <label className="label text-xs">{t.workshop.a5.graviteLabel} G{r.gravite} — {NIVEAUX_GRAVITE[r.gravite - 1]?.label}</label>
-                                <input type="range" min={1} max={4} value={r.gravite}
+                                <input type="range" min={1} max={4} value={r.gravite} aria-label={t.workshop.a5.graviteLabel}
                                   onChange={e => updateRisque(r.id, 'gravite', parseInt(e.target.value))}
                                   className="w-full accent-red-500" />
                               </div>
                               <div>
                                 <label className="label text-xs">{t.workshop.a5.vraisLabel} V{r.vraisemblance} — {NIVEAUX_VRAISEMBLANCE[r.vraisemblance - 1]?.label}</label>
-                                <input type="range" min={1} max={4} value={r.vraisemblance}
+                                <input type="range" min={1} max={4} value={r.vraisemblance} aria-label={t.workshop.a5.vraisLabel}
                                   onChange={e => updateRisque(r.id, 'vraisemblance', parseInt(e.target.value))}
                                   className="w-full accent-ebios-600" />
                               </div>
@@ -641,20 +639,20 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
                             <div className="space-y-2">
                               <div>
                                 <label className="label text-xs">{t.workshop.a5.graviteResLabel} G{r.graviteResiduelle || 2}</label>
-                                <input type="range" min={1} max={4} value={r.graviteResiduelle || 2}
+                                <input type="range" min={1} max={4} value={r.graviteResiduelle || 2} aria-label={t.workshop.a5.graviteResLabel}
                                   onChange={e => updateRisque(r.id, 'graviteResiduelle', parseInt(e.target.value))}
                                   className="w-full accent-red-300" />
                               </div>
                               <div>
                                 <label className="label text-xs">{t.workshop.a5.vraisResLabel} V{r.vraisemblanceResiduelle || 1}</label>
-                                <input type="range" min={1} max={4} value={r.vraisemblanceResiduelle || 1}
+                                <input type="range" min={1} max={4} value={r.vraisemblanceResiduelle || 1} aria-label={t.workshop.a5.vraisResLabel}
                                   onChange={e => updateRisque(r.id, 'vraisemblanceResiduelle', parseInt(e.target.value))}
                                   className="w-full accent-indigo-300" />
                               </div>
                               {niveauResiduel && (
                                 <div className={`text-sm font-bold ${niveauResiduel.color}`}>
                                   {r.niveauResiduel}/16 — {niveauResiduel.label}
-                                  {reduction > 0 && <span className="ml-2 text-xs text-green-600">(-{reduction}%)</span>}
+                                  {reduction > 0 && <span className="ml-2 text-xs text-green-700">(-{reduction}%)</span>}
                                 </div>
                               )}
                             </div>
@@ -674,7 +672,7 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
                                 <div key={v.id} className="flex gap-2">
                                   <input value={v.description}
                                     onChange={e => updateVulnResiduelle(r.id, v.id, 'description', e.target.value)}
-                                    className="input text-xs flex-1" placeholder={t.workshop.a5.vulnResPh} />
+                                    aria-label={t.workshop.a5.vulnResPh} className="input text-xs flex-1" placeholder={t.workshop.a5.vulnResPh} />
                                   <button aria-label={t.delete} onClick={() => setRisques(prev => prev.map(rr => rr.id === r.id ? {
                                     ...rr, vulnerabilitesResiduelles: rr.vulnerabilitesResiduelles.filter((x: any) => x.id !== v.id)
                                   } : rr))} className="text-gray-500 hover:text-red-500"><span aria-hidden="true">✕</span></button>
@@ -697,7 +695,7 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
                                     onChange={e => setRisques(prev => prev.map(rr => rr.id === r.id ? {
                                       ...rr, facteursAggravants: rr.facteursAggravants.map((x: any) => x.id === f.id ? { ...x, description: e.target.value } : x)
                                     } : rr))}
-                                    className="input text-xs flex-1" placeholder={t.workshop.a5.facteurPh} />
+                                    aria-label={t.workshop.a5.facteurPh} className="input text-xs flex-1" placeholder={t.workshop.a5.facteurPh} />
                                   <button aria-label={t.delete} onClick={() => setRisques(prev => prev.map(rr => rr.id === r.id ? {
                                     ...rr, facteursAggravants: rr.facteursAggravants.filter((x: any) => x.id !== f.id)
                                   } : rr))} className="text-gray-500 hover:text-red-500"><span aria-hidden="true">✕</span></button>
@@ -783,12 +781,12 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
                         <span className="text-sm text-gray-700 flex gap-2">
                           <span className={`mt-1.5 h-2 w-2 rounded-full shrink-0 ${nc.statut === 'non_conforme' ? 'bg-red-500' : 'bg-amber-500'}`} />
                           <span>
-                            <span className="text-gray-400 mr-1">{nc.ref}</span>{nc.nom}
-                            <span className="ml-1 text-xs text-gray-400">({(t.conformite.statuts as Record<string, string>)[nc.statut] ?? nc.statut})</span>
+                            <span className="text-gray-500 mr-1">{nc.ref}</span>{nc.nom}
+                            <span className="ml-1 text-xs text-gray-500">({(t.conformite.statuts as Record<string, string>)[nc.statut] ?? nc.statut})</span>
                           </span>
                         </span>
                         {done ? (
-                          <span className="text-xs text-green-600 font-medium shrink-0 mt-0.5">✓ {t.workshop.a5.ecartImported}</span>
+                          <span className="text-xs text-green-700 font-medium shrink-0 mt-0.5">✓ {t.workshop.a5.ecartImported}</span>
                         ) : (
                           <button type="button" onClick={() => addMesureFromEcart(nc)} className="text-xs text-ebios-600 hover:text-ebios-800 font-medium shrink-0 mt-0.5 whitespace-nowrap">
                             + {t.workshop.a5.ecartAddBtn}
@@ -858,7 +856,7 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
                   <span className="text-sm font-semibold text-gray-700">
                     {FRAMEWORK_META[activeFramework].icon} {FRAMEWORK_META[activeFramework].nom}
                   </span>
-                  <span className="text-xs text-gray-400">{FRAMEWORK_META[activeFramework].version}</span>
+                  <span className="text-xs text-gray-500">{FRAMEWORK_META[activeFramework].version}</span>
                 </div>
                 <p className="text-xs text-gray-500 mb-2">
                   {t.workshop.a5.frameworkAddDesc}
@@ -892,10 +890,10 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
                     <ul className="space-y-1">
                       {nis2Coverage.map(m => (
                         <li key={m.id} className="flex items-start gap-2 text-xs">
-                          <span className={m.covered ? 'text-emerald-600' : 'text-gray-400'}>
+                          <span className={m.covered ? 'text-emerald-700' : 'text-gray-500'}>
                             {m.covered ? '✓' : '○'}
                           </span>
-                          <span className={m.covered ? 'text-gray-700' : 'text-gray-400'}>
+                          <span className={m.covered ? 'text-gray-700' : 'text-gray-500'}>
                             <span className="font-semibold uppercase">{m.id})</span> {nis2LabelFor(m, locale)}
                           </span>
                         </li>
@@ -996,17 +994,11 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
                             </>
                           )}
                           {m.statut !== 'REALISE' && (
-                            <div className="flex items-center gap-1">
-                              <span className="text-xs text-gray-500" aria-hidden="true">P:</span>
-                              <input type="range" min={1} max={4} value={m.priorite}
-                                aria-label={`${t.a11y.measurePriority} P${m.priorite}`}
-                                onChange={e => updateMesure(m.id, 'priorite', parseInt(e.target.value))}
-                                className="w-20 accent-ebios-600" />
-                              <span className={`text-xs font-bold ${
-                                m.priorite === 1 ? 'text-red-600' : m.priorite === 2 ? 'text-orange-600' :
-                                m.priorite === 3 ? 'text-yellow-600' : 'text-gray-500'
-                              }`}>P{m.priorite}</span>
-                            </div>
+                            <select value={m.priorite} onChange={e => updateMesure(m.id, 'priorite', parseInt(e.target.value))}
+                              aria-label={t.a11y.measurePriority}
+                              className="input text-xs w-40">
+                              {PRIORITES_MESURE.map((p, i) => <option key={p} value={i + 1}>{t.workshop.a3.measPriorites[p]}</option>)}
+                            </select>
                           )}
                         </div>
                       </div>
@@ -1032,7 +1024,7 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
               { label: t.workshop.a5.synthStatRisks,    value: risques.length, color: 'text-gray-800' },
               { label: t.workshop.a5.synthStatCritical, value: risques.filter(r => getRiskTier(r.niveauRisque) === 'critique').length, color: 'text-red-600' },
               { label: t.workshop.a5.synthStatMeas,     value: mesures.length, color: 'text-blue-600' },
-              { label: t.workshop.a5.synthStatP1,       value: mesures.filter(m => m.priorite === 1).length, color: 'text-orange-600' },
+              { label: t.workshop.a5.synthStatP1,       value: mesures.filter(m => m.priorite === 1).length, color: 'text-orange-700' },
             ].map((s, i) => (
               <div key={i} className="card p-4 text-center">
                 <div className={`text-3xl font-bold ${s.color}`}>{s.value}</div>
@@ -1062,7 +1054,7 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
                           <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${residuel.bg} ${residuel.color}`}>
                             {r.niveauResiduel}/16
                           </span>
-                          <span className={`text-xs font-bold ${reduction > 50 ? 'text-green-600' : reduction > 0 ? 'text-yellow-600' : 'text-gray-500'}`}>
+                          <span className={`text-xs font-bold ${reduction > 50 ? 'text-green-700' : reduction > 0 ? 'text-yellow-700' : 'text-gray-500'}`}>
                             {reduction > 0 ? `-${reduction}%` : '±0%'}
                           </span>
                         </>
@@ -1131,7 +1123,7 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
                     <tr key={m.id}>
                       <td className="p-2 text-gray-800">{m.nom}</td>
                       <td className="p-2 text-center">
-                        <span className={`text-xs font-bold ${m.priorite === 1 ? 'text-red-600' : 'text-orange-600'}`}>P{m.priorite}</span>
+                        <span className={`text-xs font-bold ${m.priorite === 1 ? 'text-red-600' : 'text-orange-700'}`}>P{m.priorite}</span>
                       </td>
                       <td className="p-2 text-gray-600">{m.responsable || '—'}</td>
                       <td className="p-2 text-gray-600">{m.entite || '—'}</td>

@@ -66,9 +66,9 @@ interface Props {
 
 // Couleur par zone de dangerosité (statique, 3 zones : danger=orange, contrôle=jaune, veille=vert).
 const ZONE_COLOR: Record<EcosystemZone, { color: string; dot: string }> = {
-  danger:   { color: 'text-orange-600', dot: 'bg-orange-500' },
-  controle: { color: 'text-yellow-600', dot: 'bg-yellow-500' },
-  veille:   { color: 'text-green-600',  dot: 'bg-green-500' },
+  danger:   { color: 'text-orange-700', dot: 'bg-orange-500' },
+  controle: { color: 'text-yellow-700', dot: 'bg-yellow-500' },
+  veille:   { color: 'text-green-700',  dot: 'bg-green-500' },
 }
 
 /**
@@ -96,9 +96,9 @@ function CritereSlider({ label, value, max, levelName, accent, onChange }: {
     <div>
       <div className="text-xs text-gray-500 mb-0.5">
         {label} <span className="font-medium text-gray-700">{levelName}</span>
-        <span className="text-gray-400"> ({Number(value).toFixed(1)})</span>
+        <span className="text-gray-500"> ({Number(value).toFixed(1)})</span>
       </div>
-      <input type="range" min={1} max={max} step={0.1} value={value}
+      <input type="range" min={1} max={max} step={0.1} value={value} aria-label={label} aria-valuetext={`${levelName} (${Number(value).toFixed(1)})`}
         onChange={e => onChange(parseFloat(e.target.value))}
         className={`w-full ${accent}`} />
     </div>
@@ -604,7 +604,7 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
                           ? 'border-green-400 bg-green-50 opacity-70 cursor-default'
                           : 'border-dashed border-gray-300 hover:border-ebios-300 hover:bg-ebios-50'
                       }`}>
-                      {added && <div className="text-xs text-green-600 font-semibold mb-1">{t.workshop.addedLabel}</div>}
+                      {added && <div className="text-xs text-green-700 font-semibold mb-1">{t.workshop.addedLabel}</div>}
                       {!added && <PertinenceBadge ex={p} className="text-xs mb-1" />}
                       <div className="flex items-center justify-between mb-1">
                         <span className="text-xs font-medium text-gray-700">{p.nom}</span>
@@ -676,13 +676,13 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <input value={p.nom} onChange={e => updatePP(p.id, 'nom', e.target.value)}
                           list="acra-tiers-known"
-                          className="input text-sm" placeholder="Nom" />
-                        <select value={p.type} onChange={e => updatePP(p.id, 'type', e.target.value)} className="input text-sm">
+                          aria-label={t.workshop.nameLabel} className="input text-sm" placeholder={t.workshop.nameLabel} />
+                        <select value={p.type} onChange={e => updatePP(p.id, 'type', e.target.value)} aria-label={t.workshop.typeLabel} className="input text-sm">
                           {TYPES_PP.map(tp => <option key={tp.value} value={tp.value}>{tp.label}</option>)}
                         </select>
                         {/* Nom court : libellé affiché sur le radar (sinon réf T1, T2…). */}
                         <input value={p.nomCourt ?? ''} onChange={e => updatePP(p.id, 'nomCourt', e.target.value.slice(0, 12))}
-                          maxLength={12} className="input text-sm sm:col-span-2"
+                          maxLength={12} aria-label={t.workshop.a3.ppNomCourtPlaceholder} className="input text-sm sm:col-span-2"
                           placeholder={t.workshop.a3.ppNomCourtPlaceholder} />
                         <PartyTierLink name={p.nom} tierId={p.tierId} tiers={tierIdentities} disabled={editable === false} onChange={v => updatePP(p.id, 'tierId', v)} />
                       </div>
@@ -711,7 +711,7 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
                         <label className="ml-auto flex items-center gap-1.5 cursor-pointer text-gray-600">
                           <input type="checkbox" checked={!!p.critique} onChange={e => updatePP(p.id, 'critique', e.target.checked)}
                             className="accent-red-600" />
-                          <span className={p.critique ? 'font-semibold text-amber-600' : ''}><span className="text-amber-500">★</span> {t.workshop.a3.ppCritiqueLabel}</span>
+                          <span className={p.critique ? 'font-semibold text-amber-700' : ''}><span className="text-amber-500">★</span> {t.workshop.a3.ppCritiqueLabel}</span>
                         </label>
                       </div>
                     </div>
@@ -764,10 +764,10 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
                     T: 'border-yellow-200 bg-yellow-50 dark:border-yellow-500/30 dark:bg-yellow-500/10',
                   }
                   const critLabels: Record<string, string> = {
-                    D: 'D — Disponibilité',
-                    I: 'I — Intégrité',
-                    C: 'C — Confidentialité',
-                    T: 'T — Traçabilité',
+                    D: t.workshop.a1.vmDictD,
+                    I: t.workshop.a1.vmDictI,
+                    C: t.workshop.a1.vmDictC,
+                    T: t.workshop.a1.vmDictT,
                   }
                   const exemples = scExamplesRanked.filter(e => e.critere === critere)
                   const alreadyHas = scenarios.some(s => s.nom && exemples.some(e => e.nom === s.nom))
@@ -775,7 +775,7 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
                     <div key={critere} className={`mb-3 border rounded-lg p-3 ${critColors[critere]}`}>
                       <div className="flex items-center justify-between mb-2">
                         <span className="text-xs font-semibold text-gray-700 dark:text-gray-100">{critLabels[critere]}</span>
-                        {alreadyHas && <span className="text-xs text-green-600 dark:text-green-400 font-medium">✓ {t.workshop.a3.scenExCritere} couvert</span>}
+                        {alreadyHas && <span className="text-xs text-green-700 dark:text-green-400 font-medium">✓ {t.workshop.a3.scenExCritere} couvert</span>}
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                         {exemples.map((ex, i) => {
@@ -797,10 +797,10 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
                               <div className="flex gap-2 mt-1.5">
                                 <span className="text-gray-500 dark:text-gray-400">V{ex.vraisemblanceDefaut}</span>
                                 <span className="text-gray-500 dark:text-gray-400">G{ex.graviteDefaut}</span>
-                                <span className={`font-medium ${ex.vraisemblanceDefaut * ex.graviteDefaut >= 8 ? 'text-red-600' : 'text-yellow-600'}`}>
+                                <span className={`font-medium ${ex.vraisemblanceDefaut * ex.graviteDefaut >= 8 ? 'text-red-600' : 'text-yellow-700'}`}>
                                   ={ex.vraisemblanceDefaut * ex.graviteDefaut}
                                 </span>
-                                {alreadyAdded && <span className="text-green-600 ml-auto">✓ ajouté</span>}
+                                {alreadyAdded && <span className="text-green-700 ml-auto">✓ ajouté</span>}
                               </div>
                             </button>
                           )
@@ -832,17 +832,14 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
                     ? 'border-amber-400 ring-1 ring-amber-300 dark:border-amber-500/60 dark:ring-amber-500/40'
                     : s.retenu ? 'border-gray-200' : 'border-gray-100 opacity-60'
                 }`}>
-                  <div
-                    role="button"
-                    tabIndex={0}
-                    className="flex items-center gap-3 p-4 cursor-pointer hover:bg-gray-50"
-                    aria-expanded={expanded === s.id}
-                    onClick={() => setExpanded(expanded === s.id ? null : s.id)}
-                    onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpanded(expanded === s.id ? null : s.id) } }}
-                  >
+                  {/* Case à cocher et suppression à côté du bouton de dépliage, jamais dedans (axe nested-interactive). */}
+                  <div className="flex items-center gap-3 px-4 hover:bg-gray-50">
                     <input type="checkbox" checked={s.retenu}
                       onChange={e => { e.stopPropagation(); updateScenario(s.id, 'retenu', e.target.checked) }}
+                      aria-label={`${t.workshop.retained} : ${s.nom || t.workshop.a3.scenNoTitle}`}
                       className="w-4 h-4 accent-ebios-600" />
+                    <BoutonConsultation onClick={() => setExpanded(expanded === s.id ? null : s.id)} aria-expanded={expanded === s.id}
+                      className="flex min-w-0 flex-1 flex-wrap items-center gap-3 py-4 text-left">
                     <span className="font-medium text-gray-800 flex-1">
                       {s.nom || <em className="text-gray-500">{t.workshop.a3.scenNoTitle}</em>}
                     </span>
@@ -853,7 +850,8 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
                       {t.workshop.a3.scenRiskBadge} {s.niveauRisque}/16
                     </span>
                     <span className="text-gray-500" aria-hidden="true">{expanded === s.id ? '▲' : '▼'}</span>
-                    <button aria-label={t.delete} onClick={e => { e.stopPropagation(); setPendingDelete({ msg: t.deleteDialog.scenStrat, action: () => setScenarios(prev => prev.filter(x => x.id !== s.id)) }) }}
+                    </BoutonConsultation>
+                    <button aria-label={t.delete} onClick={() => { setPendingDelete({ msg: t.deleteDialog.scenStrat, action: () => setScenarios(prev => prev.filter(x => x.id !== s.id)) }) }}
                       className="text-gray-500 hover:text-red-500"><span aria-hidden="true">✕</span></button>
                   </div>
 
@@ -863,7 +861,7 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
                       <div className="border border-indigo-200 rounded-lg p-3 bg-indigo-50">
                         <h4 className="text-xs font-semibold text-indigo-700 mb-2">{t.workshop.a3.traceTitle}</h4>
                         {couplesDisponibles.length > 0 ? (
-                          <select value={s.coupleLabel || ''}
+                          <select value={s.coupleLabel || ''} aria-label={t.workshop.a3.selectCouplePh}
                             onChange={e => updateScenario(s.id, 'coupleLabel', e.target.value)}
                             className="input text-sm">
                             <option value="">{t.workshop.a3.selectCouplePh}</option>
@@ -937,7 +935,7 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
                         <div>
                           <label className="label" htmlFor={`ss-vrais-${s.id}`}>{t.workshop.a3.vraisLabel} V{s.vraisemblance} — {NIVEAUX_VRAISEMBLANCE[s.vraisemblance - 1]?.label}</label>
                           <input type="range" min={1} max={4} value={s.vraisemblance}
-                          aria-label={`ss-vrais-${s.id}`}
+                          id={`ss-vrais-${s.id}`}
                             onChange={e => updateScenario(s.id, 'vraisemblance', parseInt(e.target.value))}
                             className="w-full accent-ebios-600" />
                           <p className="text-xs text-gray-500 mt-1">{NIVEAUX_VRAISEMBLANCE[s.vraisemblance - 1]?.description}</p>
@@ -945,7 +943,7 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
                         <div>
                           <label className="label" htmlFor={`ss-grav-${s.id}`}>{t.workshop.a3.scenGLabel} G{s.gravite} — {NIVEAUX_GRAVITE[s.gravite - 1]?.label}{erIdsOf(s).length > 0 && <span className="ml-1 text-xs text-ebios-600">({t.workshop.a3.graviteHeriteeBadge})</span>}</label>
                           <input type="range" min={1} max={4} value={s.gravite}
-                          aria-label={`ss-grav-${s.id}`}
+                          id={`ss-grav-${s.id}`}
                             onChange={e => updateScenario(s.id, 'gravite', parseInt(e.target.value))}
                             className="w-full accent-red-500" />
                           <p className="text-xs text-gray-500 mt-1">{NIVEAUX_GRAVITE[s.gravite - 1]?.description}</p>
@@ -1001,7 +999,7 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
                                         ? 'bg-green-50 border-green-400 opacity-70 cursor-default'
                                         : 'bg-white border-dashed border-gray-200 hover:border-blue-300 hover:bg-blue-50'
                                     }`}>
-                                    {added && <div className="text-xs text-green-600 font-semibold mb-0.5">{t.workshop.addedLabel}</div>}
+                                    {added && <div className="text-xs text-green-700 font-semibold mb-0.5">{t.workshop.addedLabel}</div>}
                                     {!added && <PertinenceBadge ex={ex} className="text-[11px] mb-0.5" />}
                                     <div className="flex items-center gap-1.5 mb-0.5">
                                       <span className={`text-xs px-1 py-0.5 rounded font-medium ${
@@ -1059,7 +1057,7 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
                                   <div className="flex-1">
                                     <AutocompleteInput field="mesure" lang={locale} value={m.mesure}
                                       onChange={v => updateMesure(s.id, m.id, 'mesure', v)}
-                                      className="input text-xs w-full" placeholder={t.workshop.a3.measPh} />
+                                      aria-label={t.workshop.a3.measPh} className="input text-xs w-full" placeholder={t.workshop.a3.measPh} />
                                   </div>
                                   <select value={m.priorite || 'P2'}
                                     onChange={e => updateMesure(s.id, m.id, 'priorite', e.target.value)}
@@ -1068,7 +1066,7 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
                                       <option key={pr} value={pr}>{t.workshop.a3.measPriorites[pr]}</option>
                                     ))}
                                   </select>
-                                  <select value={m.statut}
+                                  <select value={m.statut} aria-label={t.a11y.measureStatus}
                                     onChange={e => updateMesure(s.id, m.id, 'statut', e.target.value)}
                                     className="input text-xs w-28">
                                     <option value="A_FAIRE">{t.workshop.a3.statutFaire}</option>
@@ -1080,7 +1078,7 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
                                 <div className="flex gap-2 items-center">
                                   <input value={m.description || ''}
                                     onChange={e => updateMesure(s.id, m.id, 'description', e.target.value)}
-                                    className="input text-xs flex-1" placeholder={t.workshop.a3.measDescPh} />
+                                    aria-label={t.workshop.a3.measDescPh} className="input text-xs flex-1" placeholder={t.workshop.a3.measDescPh} />
                                   <select value={ppKnown ? m.partiePrenante : (m.partiePrenante ? '__legacy__' : '')}
                                     onChange={e => updateMesure(s.id, m.id, 'partiePrenante', e.target.value === '__legacy__' ? m.partiePrenante : e.target.value)}
                                     className="input text-xs w-44" title={t.workshop.a3.measPPPh}>
@@ -1095,7 +1093,7 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
                                 </div>
                                 {scenarios.length > 1 && (
                                   <div className="flex flex-wrap gap-1 items-center">
-                                    <span className="text-[11px] text-gray-400">{t.workshop.a3.measAlsoApply}</span>
+                                    <span className="text-[11px] text-gray-500">{t.workshop.a3.measAlsoApply}</span>
                                     {scenarios.filter((sc: any) => sc.id !== s.id).map((sc: any) => {
                                       const on = Array.isArray(m.scenarioIds) && m.scenarioIds.includes(sc.id)
                                       return (
@@ -1178,16 +1176,16 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
                   <div>
-                    <label className="label">{t.workshop.a3.measComposerScenario}</label>
-                    <select className="input" value={composerTarget} onChange={e => setComposerScenarioId(e.target.value)}>
+                    <label className="label" htmlFor="mes-scenario">{t.workshop.a3.measComposerScenario}</label>
+                    <select id="mes-scenario" className="input" value={composerTarget} onChange={e => setComposerScenarioId(e.target.value)}>
                       {retained.map(s => (
                         <option key={s.id} value={s.id}>{s.nom || t.workshop.a3.scenNoTitle}</option>
                       ))}
                     </select>
                   </div>
                   <div>
-                    <label className="label">{t.workshop.a3.measComposerPP}</label>
-                    <select className="input" value={composerPP} onChange={e => setComposerPP(e.target.value)}>
+                    <label className="label" htmlFor="mes-partie">{t.workshop.a3.measComposerPP}</label>
+                    <select id="mes-partie" className="input" value={composerPP} onChange={e => setComposerPP(e.target.value)}>
                       <option value="">{t.workshop.a3.measComposerPPNone}</option>
                       {parties.map((p: any) => (
                         <option key={p.cle} value={p.nom}>{p.nom}</option>
@@ -1201,6 +1199,7 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
                   <input
                     className="input flex-1"
                     placeholder={t.workshop.a3.measComposerManualPh}
+                    aria-label={t.workshop.a3.measComposerManualPh}
                     value={composerManual}
                     onChange={e => setComposerManual(e.target.value)}
                     onKeyDown={e => {
@@ -1269,9 +1268,9 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
                                 : 'bg-white border-dashed border-gray-200 hover:border-purple-300 hover:bg-purple-50'
                           }`}
                         >
-                          {added && <div className="text-xs text-green-600 font-semibold mb-0.5">{t.workshop.addedLabel}</div>}
+                          {added && <div className="text-xs text-green-700 font-semibold mb-0.5">{t.workshop.addedLabel}</div>}
                           <div className="text-xs font-medium text-gray-700">{label}</div>
-                          <div className="text-xs text-gray-400">{(t.workshop.a3.measClauseDescs as Record<string, string>)[key]}</div>
+                          <div className="text-xs text-gray-500">{(t.workshop.a3.measClauseDescs as Record<string, string>)[key]}</div>
                         </button>
                       )
                     })}
@@ -1309,7 +1308,7 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
           {groupByPP && ppGroups.map(g => (
             <div key={g.partiePrenante || '__none__'} className="card p-5">
               <h3 className="font-semibold text-gray-800 mb-3"><Handshake size={18} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {g.partiePrenante || <span className="italic text-gray-400">{t.workshop.a3.measGroupPPUnassigned}</span>}
-                <span className="ml-2 text-xs font-normal text-gray-400">({g.measures.length})</span>
+                <span className="ml-2 text-xs font-normal text-gray-500">({g.measures.length})</span>
               </h3>
               <ul className="space-y-1.5">
                 {g.measures.sort((a, b) => comparePriorite(a, b)).map((m: any) => (
@@ -1318,14 +1317,14 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
                     <span className="flex-1">
                       <span className="text-gray-800">{m.mesure}</span>
                       {isContractualMeasure(m) && <span className="ml-1 text-[10px] px-1 py-0.5 rounded-sm bg-purple-100 text-purple-700 align-middle">{t.workshop.a3.measTypeContractuelle}</span>}
-                      <span className="ml-1 text-xs text-gray-400">· {m._ownerNom}</span>
-                      {m.description ? <span className="block text-xs text-gray-400">{m.description}</span> : null}
+                      <span className="ml-1 text-xs text-gray-500">· {m._ownerNom}</span>
+                      {m.description ? <span className="block text-xs text-gray-500">{m.description}</span> : null}
                     </span>
                     <select value={m.priorite || 'P2'} onChange={e => updateMesureEcoAny(m.id, 'priorite', e.target.value)}
                       className="input text-xs py-1 w-auto min-w-38 shrink-0" title={t.workshop.a3.measPrioriteLabel}>
                       {PRIORITES_MESURE.map(pr => <option key={pr} value={pr}>{t.workshop.a3.measPriorites[pr]}</option>)}
                     </select>
-                    <select value={m.statut || 'A_FAIRE'} onChange={e => updateMesureEcoAny(m.id, 'statut', e.target.value)}
+                    <select value={m.statut || 'A_FAIRE'} aria-label={t.a11y.measureStatus} onChange={e => updateMesureEcoAny(m.id, 'statut', e.target.value)}
                       className="input text-xs py-1 w-auto min-w-26 shrink-0">
                       <option value="A_FAIRE">{t.workshop.a3.statutFaire}</option>
                       <option value="EN_COURS">{t.workshop.a3.statutEnCours}</option>
@@ -1357,7 +1356,7 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
                       <td className="p-2 text-gray-800">
                         {m.mesure}
                         {m._mutualisee ? <span className="ml-1 text-[10px] px-1 py-0.5 rounded-sm bg-ebios-100 text-ebios-700 align-middle">{t.workshop.a3.measMutualisee}</span> : null}
-                        {m.description ? <span className="block text-xs text-gray-400">{m.description}</span> : null}
+                        {m.description ? <span className="block text-xs text-gray-500">{m.description}</span> : null}
                       </td>
                       <td className="p-2 whitespace-nowrap">
                         <select value={m.priorite || 'P2'} onChange={e => updateMesureEcoAny(m.id, 'priorite', e.target.value)}
@@ -1367,7 +1366,7 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
                       </td>
                       <td className="p-2 text-gray-600">{m.partiePrenante || '—'}</td>
                       <td className="p-2 whitespace-nowrap">
-                        <select value={m.statut || 'A_FAIRE'} onChange={e => updateMesureEcoAny(m.id, 'statut', e.target.value)}
+                        <select value={m.statut || 'A_FAIRE'} aria-label={t.a11y.measureStatus} onChange={e => updateMesureEcoAny(m.id, 'statut', e.target.value)}
                           className="input text-xs py-1 w-auto min-w-26">
                           <option value="A_FAIRE">{t.workshop.a3.statutFaire}</option>
                           <option value="EN_COURS">{t.workshop.a3.statutEnCours}</option>

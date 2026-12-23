@@ -12,6 +12,8 @@ import { peutDefinir2eLigne, type UserRole, optionsDefinition } from '@/lib/perm
 import { withAccess } from '@/lib/with-access.server'
 import { mimeAutorise, contentMatchesMime, sanitizeFilename, storageKeyFor, MAX_DOCUMENT_SIZE } from '@/lib/document'
 import { getDocumentStorage } from '@/lib/document-storage'
+import { LIMIT_UPLOAD } from '@/lib/rate-limit'
+import { refusQuotaStockage } from '@/lib/stockage-quota.server'
 import { auditLog, getClientIp } from '@/lib/logger'
 
 export const dynamic = 'force-dynamic'
@@ -26,7 +28,7 @@ async function loadInScope(userId: string, role: UserRole, orgId: string, id: st
 }
 
 // POST /api/controles/campagnes/[id]/rapports — archive (téléverse) un rapport pour une campagne de contrôle.
-export const POST = withAccess({ org: 'active', rateLimit: { bucket: 'campagne-rapports' } }, async (req, { user, role, orgId, params: { id } }) => {
+export const POST = withAccess({ org: 'active', rateLimit: { bucket: 'depot-fichier', ...LIMIT_UPLOAD } }, async (req, { user, role, orgId, params: { id } }) => {
   const c = await loadInScope(user.id, role, orgId, id)
   if (c.error) return c.error
 
@@ -37,6 +39,8 @@ export const POST = withAccess({ org: 'active', rateLimit: { bucket: 'campagne-r
   if (!mimeAutorise(file.type)) return NextResponse.json({ error: 'mime_interdit' }, { status: 400 })
 
   const rapportId = randomUUID()
+  const refusQuota = await refusQuotaStockage(c.orgId, file.size)
+  if (refusQuota) return refusQuota
   const bytes = Buffer.from(await file.arrayBuffer())
   if (!contentMatchesMime(file.type, bytes.subarray(0, 1024))) return NextResponse.json({ error: 'mime_interdit' }, { status: 400 })
   const checksum = createHash('sha256').update(bytes).digest('hex')

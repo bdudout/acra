@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fetchRestEntities, mergeEntitySyncConfig, normalizeExternalEntities, publicEntitySyncConfig, validateLdapEndpoint, validateSyncEndpoint } from '@/lib/entity-sync'
+import { entitySyncSecretARessaisir, fetchRestEntities, mergeEntitySyncConfig, normalizeExternalEntities, publicEntitySyncConfig, validateLdapEndpoint, validateSyncEndpoint } from '@/lib/entity-sync'
 
 describe('entity-sync', () => {
   it('refuse les destinations privées ou non HTTPS afin de prévenir le SSRF', () => {
@@ -41,5 +41,15 @@ describe('entity-sync', () => {
   it('expose le choix de la source de vérité (ACRA par défaut, annuaire si l’administrateur l’a choisi)', () => {
     const saved = mergeEntitySyncConfig({}, { type: 'LDAP', endpoint: 'ldaps://d.example.test', sourceVerite: 'ANNUAIRE' })
     expect(publicEntitySyncConfig(saved).sourceVerite).toBe('ANNUAIRE')
+  })
+
+  it('hôte modifié : aucun secret stocké n’est réutilisé, et celui du connecteur doit être ressaisi', () => {
+    const avant = { type: 'REST' as const, endpoint: 'https://a.example.test/v1', token: 'enc:v1:t', password: 'enc:v1:p' }
+    const vers = { type: 'REST' as const, endpoint: 'https://pirate.example.test/v1', token: '[CONFIGURED]', password: '[CONFIGURED]' }
+    expect(entitySyncSecretARessaisir(avant, vers)).toBe(true)
+    expect(mergeEntitySyncConfig(avant, vers)).toMatchObject({ token: '', password: '' })
+    expect(entitySyncSecretARessaisir(avant, { ...vers, token: 'neuf' })).toBe(false)
+    expect(entitySyncSecretARessaisir(avant, { ...vers, endpoint: 'https://a.example.test/v2' })).toBe(false)
+    expect(entitySyncSecretARessaisir(avant, { ...vers, type: 'LDAP', endpoint: 'ldaps://pirate.example.test' })).toBe(true)
   })
 })

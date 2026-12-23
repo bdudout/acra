@@ -22,7 +22,7 @@ vi.mock('@/lib/logger', () => ({ auditLog: vi.fn(async () => {}) }))
 vi.mock('@/lib/demo-server', () => ({ touchOrgActivityForUser: vi.fn(), isDemoInstance: vi.fn(async () => false) }))
 vi.mock('@/lib/mfa-service', () => ({ createAndSendChallenge: vi.fn(), verifyChallenge: vi.fn() }))
 vi.mock('@/lib/trusted-device.server', () => ({ hasValidTrustedDevice: vi.fn(async () => false) }))
-vi.mock('@/lib/sso.server', () => ({ ssoSignInDecision: vi.fn(), finalizeSsoProvisionedUser: vi.fn(), syncSsoRoleFromClaims: vi.fn() }))
+vi.mock('@/lib/sso.server', () => ({ ssoSignInDecision: vi.fn(), donneesCompteSso: vi.fn(), syncSsoRoleFromClaims: vi.fn() }))
 
 import { authOptions } from '@/lib/auth'
 import { __resetLockoutStore } from '@/lib/login-lockout'

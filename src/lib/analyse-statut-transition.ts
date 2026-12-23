@@ -14,7 +14,7 @@
 //  - archivage d'une analyse approuvée (APPROUVE, ou TERMINE approuvée) : réservé à qui peut approuver (ADMIN compris),
 //    sinon un simple éditeur la soustrait aux approbateurs (ARCHIVE n'est pas un statut publié ; recette N-1).
 
-import { canApproveAnalyse, type AnalyseOwnership, type OptionsStructure, type SessionUser } from './permissions'
+import { canApproveAnalyse, canAutoValidateAnalyse, canEditAnalyse, type AnalyseOwnership, type OptionsStructure, type SessionUser, type UserRole } from './permissions'
 
 /** Statuts qu'un PATCH de l'analyse peut demander. */
 export const STATUTS_PATCH = ['EN_COURS', 'TERMINE', 'ARCHIVE'] as const
@@ -26,7 +26,7 @@ export type TransitionStatut =
   | { ok: false; status: 400 | 403; code: 'statut_transition_interdite' | 'annulation_approbation_reservee' | 'statut_approuvee_reserve' | 'forbidden' }
 
 export interface ContexteTransition {
-  /** L'utilisateur peut approuver l'analyse (`canApproveAnalyse` sur son rôle effectif). */
+  /** L'utilisateur peut revenir sur l'approbation (`droitsApprobation().revenir`, sur son rôle effectif). */
   peutApprouver: boolean
   /** L'analyse porte une approbation (utile pour une analyse archivée). */
   approuvee: boolean
@@ -90,6 +90,51 @@ export function peutApprouverAnalyse(user: SessionUser, analyse: AnalyseOwnershi
   if (!canApproveAnalyse(user, analyse, opts)) return false
   if (analyse.userId === user.id && opts.interdireAutoApprobation && !opts.petiteStructure) return false
   return true
+}
+
+// ─── B2 (recette 2026-12-23) : ne pas coincer l'auteur quand personne d'autre ne peut valider ───────────
+// Un ADMIN seul dans son organisation validait directement son analyse, puis ne pouvait plus la rouvrir. Règle : tant
+// qu'un autre valideur éligible existe, le quatre yeux s'applique en entier ; sinon l'auteur (avec droit d'édition)
+// peut revenir sur l'approbation — ce qui la retire, n'en accorde aucune — et l'action est journalisée
+// (`sansAutreValideur`). Réglage : les options d'organisation existantes (quatre yeux, petite structure).
+
+/**
+ * Un autre membre que `userId` peut-il approuver l'analyse (rôle EFFECTIF, partage restrictif compris) ?
+ * Liste vide = organisation illisible : par prudence, on suppose qu'il en existe un.
+ */
+export function autreValideurEligible(userId: string, analyse: AnalyseOwnership, membres: readonly { userId: string; role: UserRole }[], opts: OptionsApprobation = {}): boolean {
+  if (membres.length === 0) return true
+  return membres.some(m => m.userId !== userId && peutApprouverAnalyse({ id: m.userId, role: m.role }, analyse, opts))
+}
+
+export interface DroitsApprobation {
+  /** Approuver une analyse soumise (`peutApprouverAnalyse`, inchangé). */
+  approuver: boolean
+  /** Valider directement sa propre analyse, sans soumission. */
+  autoValider: boolean
+  /** Revenir sur une approbation : rouvrir, annuler, nouvelle version, clôturer, archiver. */
+  revenir: boolean
+  /** `revenir` ne tient qu'à l'absence d'autre valideur : à journaliser. */
+  revenirSansAutreValideur: boolean
+  /** L'utilisateur est l'auteur et personne d'autre ne peut approuver : à annoncer avant de valider ou de soumettre. */
+  sansAutreValideur: boolean
+}
+
+/** Décision unique (serveur et interface) sur l'approbation d'une analyse. Pure ; chargement : droits-approbation.server. */
+export function droitsApprobation(
+  user: SessionUser, analyse: AnalyseOwnership, ctx: { structure: OptionsApprobation; nbMembres: number; autreValideur: boolean },
+): DroitsApprobation {
+  const approuver = peutApprouverAnalyse(user, analyse, ctx.structure)
+  const sansAutreValideur = analyse.userId === user.id && !ctx.autreValideur
+  const revenirSansAutreValideur = !approuver && sansAutreValideur && canEditAnalyse(user, analyse)
+  return {
+    approuver,
+    // Un valideur hérité d'une organisation parente n'est pas compté dans `nbMembres` : il ferme aussi l'auto-validation.
+    autoValider: canAutoValidateAnalyse(user, analyse, ctx.nbMembres, ctx.structure) && (sansAutreValideur || ctx.structure.petiteStructure === true),
+    revenir: approuver || revenirSansAutreValideur,
+    revenirSansAutreValideur,
+    sansAutreValideur,
+  }
 }
 
 /** La transition relève-t-elle de l'approbateur (TERMINE, ou archivage / retour EN_COURS d'une analyse approuvée) ? */

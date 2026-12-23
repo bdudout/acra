@@ -2,10 +2,10 @@
 
 // ─── Classification réglementaire des incidents (DORA) ────────────────────────
 //
-// Qualifie les incidents au regard des critères DORA (clients affectés, durée
-// d'indisponibilité, impact économique, réputation, services critiques…) →
-// classe MAJEUR / SIGNIFICATIF / MINEUR et obligations de notification
-// déclenchées. Cf. lib/dora et lib/dora-reporting.
+// Qualifie les incidents au regard des critères du RTS (UE) 2024/1772 (art. 6 :
+// services critiques ; art. 9 § 1 à 6 : seuils d'importance significative) →
+// classe MAJEUR (art. 8 § 1) / SIGNIFICATIF (non majeur, à surveiller) / MINEUR
+// et obligations de notification déclenchées. Cf. lib/dora et lib/dora-reporting.
 // `?incident=<id>` (lien de la fenêtre Déclaration d'un incident, n° 46) ouvre son évaluation.
 
 import { Landmark } from 'lucide-react'
@@ -13,14 +13,16 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import { useTranslation } from '@/lib/i18n/context'
 
 type DoraClasse = 'MAJEUR' | 'SIGNIFICATIF' | 'MINEUR'
-interface Criteres {
-  clientsAffectes?: number | null; transactionsAffectees?: number | null; dureeIndispoMinutes?: number | null; impactEconomique?: number | null
-  reputation?: boolean; etendueGeo?: boolean; pertesDonnees?: boolean; serviceCritique?: boolean
-}
+// Champs de lib/dora DoraCriteres, ordonnés selon le RTS 2024/1772 : art. 9 § 1 a–f, § 3 a–b, § 6 ; art. 6.
+const NUM_FIELDS = ['clientsPct', 'clientsAffectes', 'contrepartiesPct', 'transactionsNombrePct', 'transactionsValeurPct', 'transactionsAffectees', 'dureeIncidentMinutes', 'dureeIndispoMinutes', 'impactEconomique'] as const
+const BOOL_FIELDS = ['serviceCritique', 'clientsImportants', 'reputation', 'etendueGeo', 'pertesDonnees', 'accesMalveillant'] as const
+type Criteres = Partial<Record<(typeof NUM_FIELDS)[number], number | null> & Record<(typeof BOOL_FIELDS)[number], boolean>>
 interface IncidentRow {
   id: string; intitule: string; statut: string; dateSurvenance: string | null
   montantBrut: number | null; recuperations: number | null
   criteres: Criteres; evalue: boolean; classe: DoraClasse | null; declenches: string[]
+  /** Horodaté « majeur » ou notifié, mais plus majeur selon le RTS 2024/1772. */
+  aReevaluer?: boolean
 }
 interface Data {
   active: boolean; incidents: IncidentRow[]
@@ -34,8 +36,6 @@ const CLASSE_BADGE: Record<DoraClasse, string> = {
   SIGNIFICATIF: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
   MINEUR: 'bg-green-100 text-green-800 dark:bg-green-500/15 dark:text-green-300',
 }
-const NUM_FIELDS = ['clientsAffectes', 'transactionsAffectees', 'dureeIndispoMinutes', 'impactEconomique'] as const
-const BOOL_FIELDS = ['reputation', 'etendueGeo', 'pertesDonnees', 'serviceCritique'] as const
 
 export default function ReglementaireManager({ canAssess }: { canAssess: boolean }) {
   const { t, locale } = useTranslation()
@@ -84,6 +84,7 @@ export default function ReglementaireManager({ canAssess }: { canAssess: boolean
   if (loading) return <p className="text-gray-400">…</p>
   if (!data?.active) return <p className="text-gray-400">{r.inactive}</p>
   const s = data.synthese, l = data.ldc
+  const nbAReevaluer = data.incidents.filter(i => i.aReevaluer).length
 
   return (
     <div>
@@ -94,6 +95,13 @@ export default function ReglementaireManager({ canAssess }: { canAssess: boolean
       </div>
       <p className="text-sm text-gray-500 dark:text-gray-400 mb-1">{r.subtitle}</p>
       <p className="text-xs text-gray-400 italic mb-5">{r.disclaimer}</p>
+
+      {nbAReevaluer > 0 && (
+        <div role="status" className="mb-5 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
+          <p className="font-semibold">{r.aReevaluerBandeau.replace('{n}', String(nbAReevaluer))}</p>
+          <p className="text-xs mt-1">{r.aReevaluerAide}</p>
+        </div>
+      )}
 
       {/* KPI DORA */}
       <p className="text-sm font-semibold text-gray-700 dark:text-gray-200 mb-2">{r.doraTitle}</p>
@@ -137,6 +145,7 @@ export default function ReglementaireManager({ canAssess }: { canAssess: boolean
                       {row.classe
                         ? <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${CLASSE_BADGE[row.classe]}`}>{r.classeLabels[row.classe]}</span>
                         : <span className="text-xs text-gray-400 italic">{r.nonEvalue}</span>}
+                      {row.aReevaluer && <span className="ml-1 text-xs px-2 py-0.5 rounded-full font-medium border border-amber-400 text-amber-800 dark:text-amber-300 whitespace-nowrap" title={r.aReevaluerAide}>{r.aReevaluer}</span>}
                     </td>
                     <td className="px-4 py-3 text-xs text-gray-500 dark:text-gray-400">
                       {row.declenches.length > 0 ? row.declenches.map(d => (r.critereLabels as Record<string, string>)[d] ?? d).join(', ') : '—'}
@@ -149,16 +158,17 @@ export default function ReglementaireManager({ canAssess }: { canAssess: boolean
                     <tr className="bg-gray-50 dark:bg-gray-800/40 border-b border-gray-100 dark:border-gray-800">
                       <td colSpan={4} className="px-4 py-3">
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-3">
+                          <p className="text-xs text-gray-500 dark:text-gray-400 sm:col-span-2 lg:col-span-4">{r.regleMajeur}</p>
                           {NUM_FIELDS.map(f => (
                             <label key={f} className="text-xs text-gray-600 dark:text-gray-300 flex flex-col gap-1">
-                              {(r.criteres as Record<string, string>)[f]}
-                              <input type="number" min={0} className="input" value={String(form[f] ?? '')} onChange={e => setForm(x => ({ ...x, [f]: e.target.value }))} />
+                              {r.criteres[f]}
+                              <input type="number" min={0} max={f.endsWith('Pct') ? 100 : undefined} step="any" className="input" value={String(form[f] ?? '')} onChange={e => setForm(x => ({ ...x, [f]: e.target.value }))} />
                             </label>
                           ))}
                           {BOOL_FIELDS.map(f => (
                             <label key={f} className="text-xs text-gray-600 dark:text-gray-300 flex items-center gap-2 mt-4">
                               <input type="checkbox" checked={form[f] === true} onChange={e => setForm(x => ({ ...x, [f]: e.target.checked }))} />
-                              {(r.criteres as Record<string, string>)[f]}
+                              {r.criteres[f]}
                             </label>
                           ))}
                         </div>

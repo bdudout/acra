@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { refusDebitExport } from '@/lib/export-debit.server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
@@ -6,6 +7,7 @@ import { getAnalyseScope } from '@/lib/org-context.server'
 import { getOrgConfig } from '@/lib/org-config.server'
 import { isAdminRole, type UserRole } from '@/lib/permissions'
 import { classifierIncident, estEvalueDora, synthetiserDora, synthetiserLdc, type DoraCriteres, type DoraClasse } from '@/lib/dora'
+import { evaluerReportingIncident } from '@/lib/dora-reporting'
 import { toCsvCell } from '@/lib/spreadsheet-safe'
 
 export const dynamic = 'force-dynamic'
@@ -31,12 +33,17 @@ export async function GET(req: NextRequest) {
   if (!cfg.reglementaireActive) return NextResponse.json({ active: false, incidents: [] })
 
   const orgId = scope.activeOrgId
+  if (new URL(req.url).searchParams.get('format') === 'csv') {
+    const refusDebit = await refusDebitExport('dora', userId)
+    if (refusDebit) return refusDebit
+  }
   const rows = await prisma.incident.findMany({
     where: { organizationId: orgId },
     orderBy: [{ createdAt: 'desc' }],
     select: {
       id: true, intitule: true, statut: true, dateSurvenance: true, createdAt: true,
-      montantBrut: true, recuperations: true, doraCriteres: true,
+      montantBrut: true, recuperations: true, doraCriteres: true, dateDetection: true, doraClasseMajeurLe: true,
+      doraInitialeSoumiseLe: true, doraIntermediaireSoumiseLe: true, doraFinaleSoumiseLe: true,
     },
   })
 
@@ -51,6 +58,8 @@ export async function GET(req: NextRequest) {
       criteres, evalue,
       classe: evalue ? ev.classe : null,
       declenches: evalue ? ev.declenches : [],
+      // Horodaté « majeur » ou notifié, mais plus majeur selon le RTS 2024/1772 : signalé, jamais retiré en silence.
+      aReevaluer: evaluerReportingIncident({ ...r, doraCriteres: criteres }).aReevaluer,
     }
   })
 
@@ -60,11 +69,11 @@ export async function GET(req: NextRequest) {
 
   // Export CSV du registre classé (incidents évalués).
   if (new URL(req.url).searchParams.get('format') === 'csv') {
-    const head = ['id', 'intitule', 'statut', 'dateSurvenance', 'classeDORA', 'criteresDeclenches', 'montantBrut', 'recuperations']
+    const head = ['id', 'intitule', 'statut', 'dateSurvenance', 'classeDORA', 'criteresDeclenches', 'montantBrut', 'recuperations', 'aReevaluer']
     const jour = (d: Date | null) => (d ? new Date(d).toISOString().slice(0, 10) : '')
-    const lignes = incidents.filter(i => i.evalue).map(i => [
+    const lignes = incidents.filter(i => i.evalue || i.aReevaluer).map(i => [
       i.id, i.intitule, i.statut, jour(i.dateSurvenance), i.classe ?? '',
-      i.declenches.join('|'), i.montantBrut ?? '', i.recuperations ?? '',
+      i.declenches.join('|'), i.montantBrut ?? '', i.recuperations ?? '', i.aReevaluer ? 'OUI' : '',
     ].map(toCsvCell).join(','))
     const csv = '﻿' + [head.join(','), ...lignes].join('\r\n')
     return new NextResponse(csv, {

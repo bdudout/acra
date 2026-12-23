@@ -8,7 +8,7 @@ import { NextRequest } from 'next/server'
 
 const db = vi.hoisted(() => ({
   analyse: { findFirst: vi.fn() },
-  user: { findUnique: vi.fn() },
+  user: { findFirst: vi.fn() },
   analyseAcces: { upsert: vi.fn(), deleteMany: vi.fn() },
 }))
 vi.mock('next-auth', () => ({ getServerSession: vi.fn(async () => ({ user: { id: 'owner', role: 'ANALYSTE' } })) }))
@@ -17,6 +17,7 @@ vi.mock('@/lib/prisma', () => ({ prisma: db }))
 vi.mock('@/lib/org-context.server', () => ({
   analyseAccessWhere: vi.fn(async (_u: string, _r: string, id: string) => ({ id })),
   getEffectiveRoleForOrg: vi.fn(async () => 'ADMIN'),
+  comptesDuPerimetreWhere: vi.fn(async () => ({})),
 }))
 vi.mock('@/lib/org-config.server', () => ({ getOrgConfig: vi.fn(async () => ({ gelApresAcceptationActive: false })) }))
 vi.mock('@/lib/logger', () => ({ auditLog: vi.fn(), getClientIp: () => '10.0.0.2' }))
@@ -30,7 +31,7 @@ const post = (body: unknown) => POST(new NextRequest('http://localhost/api/analy
 beforeEach(() => {
   vi.clearAllMocks()
   db.analyse.findFirst.mockResolvedValue({ id: 'an1', organizationId: 'orgA', userId: 'owner', statut: 'BROUILLON', methode: 'EBIOS_RM', risquesResiduelsStatut: null, deletedAt: null, accesUtilisateurs: [] })
-  db.user.findUnique.mockResolvedValue({ id: 'invite' })
+  db.user.findFirst.mockResolvedValue({ id: 'invite' })
   db.analyseAcces.upsert.mockResolvedValue({ id: 'acc1', permission: 'EDITION' })
   db.analyseAcces.deleteMany.mockResolvedValue({ count: 1 })
 })

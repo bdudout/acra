@@ -6,8 +6,9 @@ import { prisma } from '@/lib/prisma'
 import { canViewAnalyse, canEditAnalyse, isAdminRole } from '@/lib/permissions'
 import { analyseGelee, STATUT_GEL } from '@/lib/gel-analyse'
 import { withAccess } from '@/lib/with-access.server'
-import { getOrgConfig, optionsStructure } from '@/lib/org-config.server'
-import { decisionStatutPatch, peutApprouverAnalyse, patchBloqueParStatut, type AuditTransition } from '@/lib/analyse-statut-transition'
+import { getOrgConfig } from '@/lib/org-config.server'
+import { chargerDroitsApprobation } from '@/lib/droits-approbation.server'
+import { decisionStatutPatch, patchBloqueParStatut, transitionDApprobateur, type AuditTransition } from '@/lib/analyse-statut-transition'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { sanitizeQualification } from '@/lib/qualification'
 import { resolveSousSecteursUpdate } from '@/lib/sous-secteurs'
@@ -31,7 +32,7 @@ export const GET = withAccess({ org: { analyse: 'id' } }, async (_req, { user, r
       risques: true,
       mesures: true,
       accesUtilisateurs: {
-        include: { user: { select: { id: true, name: true, email: true, role: true } } },
+        include: { user: { select: { id: true, name: true, email: true } } },
       },
     },
   })
@@ -55,7 +56,7 @@ export const GET = withAccess({ org: { analyse: 'id' } }, async (_req, { user, r
 // PATCH /api/analyses/:id — modifier les infos générales ou le statut
 // withAccess : analyse dans le périmètre (404), rôle EFFECTIF dans l'organisation de l'analyse (F01, CWE-863).
 // A7 (arbitrage 1.0.6) : le droit d'édition (403 forbidden) n'est plus exigé d'office — un changement de statut qui
-// relève de l'approbateur (terminer, archiver ou annuler une analyse approuvée) se décide sur `peutApprouverAnalyse`,
+// relève de l'approbateur (terminer, archiver ou annuler une analyse approuvée) se décide sur `droitsApprobation`,
 // même règle que /approbation ; tout autre champ, et toute autre transition, exige toujours `canEditAnalyse`.
 // Analyse gelée : 403 ANALYSE_GELEE pour tout PATCH, comme avant.
 export const PATCH = withAccess({ org: { analyse: 'id' }, rateLimit: { bucket: 'analyses' } }, async (req, { user, role, analyse: acces, params: { id } }) => {
@@ -126,12 +127,15 @@ export const PATCH = withAccess({ org: { analyse: 'id' }, rateLimit: { bucket: '
   // Statut (recette 2026-12-16, KO-2/KO-4) : tableau de transitions de lib/analyse-statut-transition —
   // TERMINE seulement après approbation ; annuler une approbation est réservé à qui peut approuver
   // (rôle EFFECTIF, `canApproveAnalyse`) ; tout changement est journalisé. SOUMIS/APPROUVE/REJETE : /approbation.
-  let transition: { de: string; vers: string; audit: AuditTransition } | null = null
+  let transition: { de: string; vers: string; audit: AuditTransition; sansAutreValideur: boolean } | null = null
   if ('statut' in body && body.statut !== undefined) {
     const vers = String(body.statut)
-    const structure = await optionsStructure(existing.organizationId)
-    const peutApprouver = peutApprouverAnalyse({ id: user.id, role }, ownership, structure)
-    const decision = decisionStatutPatch(existing.statut, vers, { peutApprouver, editable, approuvee: existing.approuveLe != null })
+    // B2 : `revenir` = approbateur habilité, ou auteur quand aucun autre valideur n'existe (journalisé).
+    const approuvee = existing.approuveLe != null
+    const droits = transitionDApprobateur(existing.statut, vers, approuvee)
+      ? await chargerDroitsApprobation({ id: user.id, role }, { ...ownership, organizationId: existing.organizationId })
+      : null
+    const decision = decisionStatutPatch(existing.statut, vers, { peutApprouver: droits?.revenir ?? false, editable, approuvee })
     if (!decision.ok) return NextResponse.json({ error: decision.code }, { status: decision.status })
     if (decision.changement) {
       data.statut = vers
@@ -141,7 +145,7 @@ export const PATCH = withAccess({ org: { analyse: 'id' }, rateLimit: { bucket: '
         data.commentaireApprobation = null
         data.approbations = []
       }
-      if (decision.audit) transition = { de: existing.statut, vers, audit: decision.audit }
+      if (decision.audit) transition = { de: existing.statut, vers, audit: decision.audit, sansAutreValideur: droits?.revenirSansAutreValideur ?? false }
     }
   }
   // Questionnaire de qualification (optionnel) — filtré aux questions effectives
@@ -170,7 +174,7 @@ export const PATCH = withAccess({ org: { analyse: 'id' }, rateLimit: { bucket: '
     await auditLog(transition.audit, {
       userId: user.id, userRole: user.role, organizationId: existing.organizationId, targetId: id, targetType: 'analyse',
       ip: getClientIp(req),
-      details: { nom: existing.nom, de: transition.de, vers: transition.vers, role, approbateurPrecedent: existing.approbateurId ?? null },
+      details: { nom: existing.nom, de: transition.de, vers: transition.vers, role, approbateurPrecedent: existing.approbateurId ?? null, ...(transition.sansAutreValideur ? { sansAutreValideur: true } : {}) },
     })
   }
   return NextResponse.json({ analyse: updated })

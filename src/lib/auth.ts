@@ -8,6 +8,7 @@
 // Point d'entrée unique consommé par la route [...nextauth] et getServerSession.
 
 import type { NextAuthOptions } from 'next-auth'
+import type { Adapter, AdapterUser } from 'next-auth/adapters'
 import CredentialsProvider from 'next-auth/providers/credentials'
 import { PrismaAdapter } from '@auth/prisma-adapter'
 import bcrypt from 'bcryptjs'
@@ -26,7 +27,7 @@ import { createAndSendChallenge, verifyChallenge } from '@/lib/mfa-service'
 import { TRUSTED_DEVICE_COOKIE, cookieValue } from '@/lib/trusted-device'
 import { hasValidTrustedDevice } from '@/lib/trusted-device.server'
 import { SSO_PROVIDER_ID } from '@/lib/sso'
-import { ssoSignInDecision, finalizeSsoProvisionedUser, syncSsoRoleFromClaims } from '@/lib/sso.server'
+import { ssoSignInDecision, donneesCompteSso, syncSsoRoleFromClaims } from '@/lib/sso.server'
 
 // 🔴 Cookie de session aligné sur le défaut de getToken (middleware) : sa
 // sécurité dépend du SCHÉMA de NEXTAUTH_URL, pas de NODE_ENV. Sans cet
@@ -57,8 +58,19 @@ async function loadLoginPolicy(): Promise<LoginPolicy> {
   }
 }
 
+const adaptateur = PrismaAdapter(prisma) as Adapter & { createUser: (data: object) => Promise<AdapterUser> }
+
 export const authOptions: NextAuthOptions = {
-  adapter: PrismaAdapter(prisma) as any,
+  adapter: {
+    ...adaptateur,
+    // Compte provisionné par SSO (rôle par défaut + e-mail vérifié) : initialisé ici, à la création, et non dans
+    // events.createUser que next-auth émet aussi en LIANT un compte existant (son rôle serait remplacé).
+    async createUser(data: Omit<AdapterUser, 'id'>) {
+      const user = await adaptateur.createUser(await donneesCompteSso(data))
+      await auditLog('LOGIN_SUCCESS', { userId: user.id, details: { via: 'sso', provisioned: true } })
+      return user
+    },
+  },
   session: { strategy: 'jwt', maxAge: 8 * 60 * 60 }, // 8h au lieu de 30j
   pages: {
     signIn: '/auth/signin',
@@ -89,7 +101,10 @@ export const authOptions: NextAuthOptions = {
         mfaChannel: { label: 'Canal MFA',    type: 'text' },
       },
       async authorize(credentials: Record<string, string> | undefined, req?: { headers?: Record<string, string> } | undefined) {
-        if (!credentials?.email || !credentials.password) return null
+        // Adresse normalisée UNE fois : la même valeur sert aux compteurs, au verrouillage et à la recherche du
+        // compte. Sinon « a@x », « a@x␠ »… désignent le même compte avec un compteur chacun (CWE-307).
+        const email = typeof credentials?.email === 'string' ? credentials.email.toLowerCase().trim() : ''
+        if (!credentials || !email || typeof credentials.password !== 'string' || !credentials.password) return null
 
         // Anti-brute-force à DEUX clés (audit R01 / CWE-307 / A07:2021) :
         //   (1) par EMAIL   : 10 tentatives / 15 min (bloque le ciblage d'un compte) ;
@@ -98,10 +113,10 @@ export const authOptions: NextAuthOptions = {
         // Le store est abstrait (rate-limit.ts, Redis-ready) : en multi-instance,
         // brancher un RedisRateLimitStore. L'IP provient des en-têtes de proxy — à
         // n'utiliser que derrière un reverse-proxy de confiance (voir README/ops).
-        const emailKey = `login:email:${credentials.email.toLowerCase()}`
+        const emailKey = `login:email:${email}`
         const rl = await rateLimit(emailKey, 10, 15 * 60 * 1000)
         if (!rl.allowed) {
-          await auditLog('LOGIN_RATE_LIMITED', { userEmail: credentials.email })
+          await auditLog('LOGIN_RATE_LIMITED', { userEmail: email })
           throw new Error('TOO_MANY_ATTEMPTS')
         }
 
@@ -113,7 +128,7 @@ export const authOptions: NextAuthOptions = {
         // Seuls les ÉCHECS comptent (lib/login-ip-guard) : une entreprise derrière une même IP de sortie
         // (NAT) n'est plus bloquée par ses propres connexions réussies.
         if (await loginIpBloquee(ip)) {
-          await auditLog('LOGIN_RATE_LIMITED', { userEmail: credentials.email, ip })
+          await auditLog('LOGIN_RATE_LIMITED', { userEmail: email, ip })
           throw new Error('TOO_MANY_ATTEMPTS')
         }
 
@@ -121,14 +136,14 @@ export const authOptions: NextAuthOptions = {
         const loginPolicy = await loadLoginPolicy()
         const lockoutPolicy = loginPolicy
         const lockoutEnabled = lockoutPolicy.maxFailedAttempts > 0
-        const existingLockout = lockoutEnabled ? await checkLockout(credentials.email) : null
+        const existingLockout = lockoutEnabled ? await checkLockout(email) : null
         if (existingLockout?.locked) {
-          await auditLog('LOGIN_LOCKED', { userEmail: credentials.email })
+          await auditLog('LOGIN_LOCKED', { userEmail: email })
           throw new Error(`ACCOUNT_LOCKED::${existingLockout.retryAfterMs}`)
         }
 
         const user = await prisma.user.findUnique({
-          where: { email: credentials.email.toLowerCase().trim() },
+          where: { email },
           select: {
             id: true, email: true, name: true, role: true, phone: true,
             passwordHash: true, isActive: true, emailVerified: true,
@@ -144,15 +159,15 @@ export const authOptions: NextAuthOptions = {
         if (!user?.passwordHash || !valid) {
           // Incrémente le compteur d'échecs et verrouille si le seuil est atteint
           if (lockoutEnabled) {
-            const state = await recordFailure(credentials.email, lockoutPolicy)
+            const state = await recordFailure(email, lockoutPolicy)
             if (state.lockedUntil != null) {
-              await auditLog('LOGIN_LOCKED', { userId: user?.id, userEmail: user?.email ?? credentials.email, details: { reason: 'max_failed_attempts' } })
+              await auditLog('LOGIN_LOCKED', { userId: user?.id, userEmail: user?.email ?? email, details: { reason: 'max_failed_attempts' } })
               throw new Error(`ACCOUNT_LOCKED::${Math.max(0, state.lockedUntil - Date.now())}`)
             }
           }
           await auditLog('LOGIN_FAILED', user?.passwordHash
             ? { userId: user.id, userEmail: user.email, details: { reason: 'bad_password' } }
-            : { userEmail: credentials.email, details: { reason: 'user_not_found' } })
+            : { userEmail: email, details: { reason: 'user_not_found' } })
           await enregistrerEchecConnexionIp(ip)
           return null
         }
@@ -164,7 +179,7 @@ export const authOptions: NextAuthOptions = {
         }
 
         // Connexion réussie : on réinitialise le compteur d'échecs
-        if (lockoutEnabled) await recordSuccess(credentials.email)
+        if (lockoutEnabled) await recordSuccess(email)
 
         // ── Vérification d'e-mail obligatoire en mode démo ────────────────────────
         // Le mot de passe est correct, mais tant que l'adresse n'est pas validée
@@ -199,6 +214,10 @@ export const authOptions: NextAuthOptions = {
             }
             const destination = channel === 'SMS' ? (user.phone as string) : user.email
             const sent = await createAndSendChallenge({ userId: user.id, channel, destination })
+            if (sent.limited) {
+              await auditLog('LOGIN_RATE_LIMITED', { userId: user.id, userEmail: user.email, details: { reason: 'mfa_sends' } })
+              throw new Error('TOO_MANY_ATTEMPTS')
+            }
             if (!sent.ok) {
               await auditLog('LOGIN_FAILED', { userId: user.id, userEmail: user.email, details: { reason: 'mfa_send_failed', error: sent.error } })
               throw new Error('MFA_SEND_FAILED')
@@ -240,13 +259,6 @@ export const authOptions: NextAuthOptions = {
       },
     }),
   ],
-  // Finalise un compte provisionné par SSO (rôle par défaut + e-mail vérifié).
-  // No-op si le SSO est désactivé → aucun effet sur les autres créations.
-  events: {
-    async createUser({ user }: { user: any }) {
-      await finalizeSsoProvisionedUser(user.id)
-    },
-  },
   callbacks: {
     // Gate d'admission SSO : n'affecte QUE le provider 'sso' (login classique
     // et Credentials inchangés). Applique allowlist de domaines + email vérifié

@@ -23,21 +23,23 @@ export default function ZoneEdition({ editable, children }: { editable: boolean;
 }
 
 /** Bouton de navigation ou de consultation : reste utilisable dans une zone d'édition en lecture seule. */
-export function BoutonConsultation({ onClick, className = '', children, title }: {
+export function BoutonConsultation({ onClick, className = '', children, title, ...aria }: {
   onClick: () => void
   className?: string
   children: ReactNode
   title?: string
+  'aria-expanded'?: boolean
+  'aria-controls'?: string
 }) {
   const { editable } = useContext(ZoneEditionContext)
   if (editable) {
-    return <button type="button" onClick={onClick} className={className} title={title}>{children}</button>
+    return <button type="button" onClick={onClick} className={className} title={title} {...aria}>{children}</button>
   }
   const onKeyDown = (e: KeyboardEvent<HTMLSpanElement>) => {
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick() }
   }
   return (
-    <span role="button" tabIndex={0} data-consultation="" onClick={onClick} onKeyDown={onKeyDown} title={title}
+    <span role="button" tabIndex={0} data-consultation="" onClick={onClick} onKeyDown={onKeyDown} title={title} {...aria}
       className={`${/\b(inline-)?(flex|block)\b/.test(className) ? '' : 'inline-block text-center '}cursor-pointer select-none ${className}`}>
       {children}
     </span>

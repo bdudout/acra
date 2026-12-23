@@ -153,7 +153,7 @@ export default function UpdateRestorePanel({ status, run, snapshots, impacts, re
 
       {target && (
         <div {...dialogProps} aria-labelledby="restore-dialog-title" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-md rounded-lg bg-white p-5 shadow-xl">
+          <div className="w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-lg bg-white p-5 shadow-xl">
             <h3 id="restore-dialog-title" className="text-base font-semibold text-gray-900">{v.restore.dialogTitle}</h3>
             <p className="mt-2 text-sm text-gray-700">{fill(v.restore.dialogIntro, { version: target.version, date: date(target.createdAt) })}</p>
             <div className="mt-2 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">

@@ -6,6 +6,8 @@ import { getOrgConfig } from '@/lib/org-config.server'
 import { withAccess } from '@/lib/with-access.server'
 import { validateDocumentMeta, cleanDocumentMeta, mimeAutorise, contentMatchesMime, storageKeyFor, MAX_DOCUMENT_SIZE } from '@/lib/document'
 import { getDocumentStorage } from '@/lib/document-storage'
+import { LIMIT_UPLOAD } from '@/lib/rate-limit'
+import { refusQuotaStockage } from '@/lib/stockage-quota.server'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { lirePagination, paginer, trier, correspond } from '@/lib/pagination'
 import { DOCUMENT_TEMPLATES } from '@/lib/document-templates'
@@ -76,7 +78,7 @@ export const GET = withAccess({ org: 'none' }, async (req, { user }) => {
 })
 
 // POST /api/documents — dépôt d'un document (multipart/form-data : champ `file` + métadonnées).
-export const POST = withAccess({ org: 'active', allow: peutGererDocuments, rateLimit: { bucket: 'documents' } }, async (req, { user, role: userRole, orgId }) => {
+export const POST = withAccess({ org: 'active', allow: peutGererDocuments, rateLimit: { bucket: 'depot-fichier', ...LIMIT_UPLOAD } }, async (req, { user, role: userRole, orgId }) => {
   const userId = user.id
   const cfg = await getOrgConfig(orgId)
   if (!cfg.conformiteActive) return NextResponse.json({ error: 'module_inactif' }, { status: 403 })
@@ -110,6 +112,8 @@ export const POST = withAccess({ org: 'active', allow: peutGererDocuments, rateL
   }
 
   const id = randomUUID()
+  const refusQuota = await refusQuotaStockage(orgId, file.size)
+  if (refusQuota) return refusQuota
   const bytes = Buffer.from(await file.arrayBuffer())
   if (!contentMatchesMime(file.type, bytes.subarray(0, 1024))) return NextResponse.json({ error: 'mime_interdit' }, { status: 400 })
   const checksum = createHash('sha256').update(bytes).digest('hex')

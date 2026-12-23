@@ -32,7 +32,7 @@ function ExpressDialog({ onClose, children }: { onClose: () => void; children: R
       <div
         {...dialogProps}
         aria-labelledby="express-analyse-title"
-        className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6"
+        className="bg-white rounded-2xl shadow-xl max-w-md w-full max-h-[calc(100dvh-2rem)] overflow-y-auto p-6"
         onClick={ev => ev.stopPropagation()}
       >
         {children}

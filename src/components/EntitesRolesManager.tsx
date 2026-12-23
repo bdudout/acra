@@ -89,7 +89,7 @@ export default function EntitesRolesManager({ orgId, demo = false }: { orgId: st
   async function retirerMembre(membershipId: string) {
     if (!selId || !confirm(e.removeConfirm)) return
     const res = await fetch(`${base}/${selId}/membres?membershipId=${encodeURIComponent(membershipId)}`, { method: 'DELETE' })
-    if (!res.ok) { setError(e.error); return }
+    if (!res.ok) { setError(await messageRefus(res)); return }
     await Promise.all([loadMembers(selId), loadEntites()])
   }
 

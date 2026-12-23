@@ -169,3 +169,15 @@ describe('nis2Classification — services de confiance', () => {
   })
 })
 
+
+// L'assurance ne figure ni à l'annexe I ni à l'annexe II de NIS2 : aucun statut déduit, DORA s'applique.
+describe('nis2Classification — assurance', () => {
+  it('secteur ou sous-secteur assurance → null, avec renvoi DORA', () => {
+    expect(nis2Classification('Assurance')).toBeNull()
+    expect(nis2Classification('Banque / Finance', ['banque-assurance'])).toBeNull()
+    expect(doraPrevailsOverNis2('Banque / Finance')).toBe(true)
+  })
+  it('bancassurance : l\'activité bancaire reste classée', () => {
+    expect(nis2Classification('Banque / Finance', ['banque-detail', 'banque-assurance'])).toBe('essentielle')
+  })
+})

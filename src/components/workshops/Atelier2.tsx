@@ -348,7 +348,7 @@ export default function Atelier2({ analyseId, initialData, analyse, flashMode, e
                         : 'border-dashed border-gray-300 bg-white hover:border-red-300 hover:bg-red-50 dark:border-gray-600 dark:bg-gray-800 dark:hover:border-red-500 dark:hover:bg-red-500/10'
                       }`}
                     >
-                      {added && <div className="text-xs text-green-600 dark:text-green-300 font-semibold mb-1">{t.workshop.addedLabel}</div>}
+                      {added && <div className="text-xs text-green-700 dark:text-green-300 font-semibold mb-1">{t.workshop.addedLabel}</div>}
                       {!added && <PertinenceBadge ex={s} className="text-xs mb-1" />}
                       <div className="flex items-center gap-2 mb-1">
                         <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${cat?.color}`}>{cat?.label}</span>
@@ -391,30 +391,26 @@ export default function Atelier2({ analyseId, initialData, analyse, flashMode, e
                           : 'border-gray-200')
                       : 'border-gray-100 opacity-60'
                   }`}>
-                    <div
-                      role="button"
-                      tabIndex={0}
-                      className="flex items-center gap-3 p-4 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/60"
-                      aria-expanded={expanded}
-                      aria-controls={`sr-detail-${s.id}`}
-                      onClick={() => setExpandedId(expanded ? null : s.id)}
-                      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpandedId(expanded ? null : s.id) } }}
-                    >
+                    {/* Case à cocher et suppression à côté du bouton de dépliage, jamais dedans (axe nested-interactive). */}
+                    <div className="flex items-center gap-3 px-4 hover:bg-gray-50 dark:hover:bg-gray-800/60">
                       <input type="checkbox" checked={s.retenu}
                         onChange={e => { e.stopPropagation(); updateSource(s.id, 'retenu', e.target.checked) }}
-                        className="w-4 h-4 accent-ebios-600" title="Retenir cette source"
+                        className="w-4 h-4 accent-ebios-600" aria-label={`${t.workshop.retained} : ${s.nom || t.workshop.a2.srNoName}`}
                       />
+                      <BoutonConsultation onClick={() => setExpandedId(expanded ? null : s.id)}
+                        aria-expanded={expanded} aria-controls={expanded ? `sr-detail-${s.id}` : undefined}
+                        className="flex min-w-0 flex-1 flex-wrap items-center gap-3 py-4 text-left">
                       <span className={`text-xs px-2 py-0.5 rounded-full font-medium shrink-0 ${cat?.color}`}>
                         {cat?.label}
                       </span>
                       <span className="font-medium text-gray-800 dark:text-gray-100 flex-1">
                         {s.nom || <em className="text-gray-500 dark:text-gray-400">{t.workshop.a2.srNoName}</em>}
                       </span>
-                      <div className="flex items-center gap-2 text-xs text-gray-500">
+                      <span className="flex items-center gap-2 text-xs text-gray-500">
                         <span title={t.workshop.a2.pertGlobalLabel} className="px-2 py-0.5 bg-gray-100 rounded-sm font-medium dark:bg-gray-700 dark:text-gray-200">
                           {t.workshop.a2.srPertLabel} {s.pertinence}/4
                         </span>
-                        <span>{s.objectifsVises?.length || 0} OV
+                        <span>{t.workshop.a2.thOV} : {s.objectifsVises?.length || 0}
                           {(s.objectifsVises?.filter((o: any) => o.priorite === 'P1').length || 0) > 0 &&
                             <span className="ml-1 text-ebios-700 font-semibold">
                               ({s.objectifsVises.filter((o: any) => o.priorite === 'P1').length} P1)
@@ -422,12 +418,13 @@ export default function Atelier2({ analyseId, initialData, analyse, flashMode, e
                           }
                         </span>
                         <span className="text-gray-500" aria-hidden="true">{expanded ? '▲' : '▼'}</span>
-                      </div>
-                      <button aria-label={t.delete} onClick={e => { e.stopPropagation(); setPendingDelete({ msg: t.deleteDialog.source, action: () => removeSource(s.id) }) }} className="text-gray-500 hover:text-red-500"><span aria-hidden="true">✕</span></button>
+                      </span>
+                      </BoutonConsultation>
+                      <button aria-label={t.delete} onClick={() => { setPendingDelete({ msg: t.deleteDialog.source, action: () => removeSource(s.id) }) }} className="text-gray-500 hover:text-red-500"><span aria-hidden="true">✕</span></button>
                     </div>
 
                     {expanded && (
-                      <div className="p-4 border-t border-gray-100 bg-gray-50 space-y-5 dark:border-gray-700 dark:bg-gray-800/60">
+                      <div id={`sr-detail-${s.id}`} className="p-4 border-t border-gray-100 bg-gray-50 space-y-5 dark:border-gray-700 dark:bg-gray-800/60">
                         {/* Identification */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div>
@@ -457,41 +454,41 @@ export default function Atelier2({ analyseId, initialData, analyse, flashMode, e
                             <div>
                               <label className="label" htmlFor={`sr-motiv-${s.id}`}>{t.workshop.a2.motivLabel} — {SCORE_LABELS[s.motivationScore || 2]}</label>
                               <input type="range" min={1} max={4} value={s.motivationScore || 2}
-                          aria-label={`sr-motiv-${s.id}`}
+                          id={`sr-motiv-${s.id}`}
                                 onChange={e => updateSource(s.id, 'motivationScore', parseInt(e.target.value))}
                                 className="w-full accent-red-500 mb-1"
                               />
                               <input value={s.motivation} onChange={e => updateSource(s.id, 'motivation', e.target.value)}
-                                className="input text-xs" placeholder={t.ph.a2Objectif} />
+                                aria-label={t.workshop.a2.motivLabel} className="input text-xs" placeholder={t.ph.a2Objectif} />
                             </div>
                             {/* Ressources */}
                             <div>
                               <label className="label" htmlFor={`sr-res-${s.id}`}>{t.workshop.a2.resLabel} — {SCORE_LABELS[s.ressourcesScore || 2]}</label>
                               <input type="range" min={1} max={4} value={s.ressourcesScore || 2}
-                          aria-label={`sr-res-${s.id}`}
+                          id={`sr-res-${s.id}`}
                                 onChange={e => updateSource(s.id, 'ressourcesScore', parseInt(e.target.value))}
                                 className="w-full accent-orange-500 mb-1"
                               />
                               <input value={s.ressources} onChange={e => updateSource(s.id, 'ressources', e.target.value)}
-                                className="input text-xs" placeholder={t.ph.a2Ressources} />
+                                aria-label={t.workshop.a2.resLabel} className="input text-xs" placeholder={t.ph.a2Ressources} />
                             </div>
                             {/* Activité */}
                             <div>
                               <label className="label" htmlFor={`sr-act-${s.id}`}>{t.workshop.a2.actLabel} — {SCORE_LABELS[s.activiteScore || 2]}</label>
                               <input type="range" min={1} max={4} value={s.activiteScore || 2}
-                          aria-label={`sr-act-${s.id}`}
+                          id={`sr-act-${s.id}`}
                                 onChange={e => updateSource(s.id, 'activiteScore', parseInt(e.target.value))}
                                 className="w-full accent-yellow-500 mb-1"
                               />
                               <input value={s.activite} onChange={e => updateSource(s.id, 'activite', e.target.value)}
-                                className="input text-xs" placeholder={t.ph.a2Pertinence} />
+                                aria-label={t.workshop.a2.actLabel} className="input text-xs" placeholder={t.ph.a2Pertinence} />
                             </div>
                           </div>
                           <div className="mt-3 p-3 bg-gray-50 rounded-lg flex items-center gap-3">
                             <div className="text-sm">
                               <span className="font-medium text-gray-700">{t.workshop.a2.pertGlobalLabel} </span>
                               <span className={`font-bold text-lg ${
-                                s.pertinence >= 4 ? 'text-red-600' : s.pertinence >= 3 ? 'text-orange-500' : s.pertinence >= 2 ? 'text-yellow-600' : 'text-green-600'
+                                s.pertinence >= 4 ? 'text-red-600' : s.pertinence >= 3 ? 'text-orange-700' : s.pertinence >= 2 ? 'text-yellow-700' : 'text-green-700'
                               }`}>
                                 {s.pertinence}/4 — {SCORE_LABELS[s.pertinence]}
                               </span>
@@ -530,12 +527,12 @@ export default function Atelier2({ analyseId, initialData, analyse, flashMode, e
                                 <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-2">
                                   <input value={ov.nom}
                                     onChange={e => updateOV(s.id, ov.id, 'nom', e.target.value)}
-                                    className="input text-sm" placeholder={t.workshop.a2.ovNamePh} />
+                                    aria-label={t.workshop.a2.ovNamePh} className="input text-sm" placeholder={t.workshop.a2.ovNamePh} />
                                   <input value={ov.description || ''}
                                     onChange={e => updateOV(s.id, ov.id, 'description', e.target.value)}
-                                    className="input text-sm" placeholder={t.ph.a2ShortDesc} />
+                                    aria-label={t.ph.a2ShortDesc} className="input text-sm" placeholder={t.ph.a2ShortDesc} />
                                   <div className="flex gap-2">
-                                    <select value={ov.priorite || 'P2'}
+                                    <select value={ov.priorite || 'P2'} aria-label={t.workshop.a2.ovP1Hint}
                                       onChange={e => updateOV(s.id, ov.id, 'priorite', e.target.value)}
                                       className={`input text-sm flex-1 font-medium ${
                                         ov.priorite === 'P1' ? 'border-ebios-500 bg-ebios-50 text-ebios-800' : 'border-gray-300'
@@ -657,7 +654,7 @@ export default function Atelier2({ analyseId, initialData, analyse, flashMode, e
               <div className="text-sm text-gray-500 mt-1">{t.workshop.a2.statCouples}</div>
             </div>
             <div className="card p-4 text-center">
-              <div className="text-3xl font-bold text-amber-600">{couplesP1}</div>
+              <div className="text-3xl font-bold text-amber-700">{couplesP1}</div>
               <div className="text-sm text-gray-500 mt-1">{t.workshop.a2.statP1}</div>
             </div>
           </div>
@@ -704,7 +701,7 @@ export default function Atelier2({ analyseId, initialData, analyse, flashMode, e
 }
 
 function ScoreCell({ value, big = false }: { value: number, big?: boolean }) {
-  const colors = ['', 'text-green-600 bg-green-50', 'text-yellow-600 bg-yellow-50', 'text-orange-600 bg-orange-50', 'text-red-600 bg-red-50']
+  const colors = ['', 'text-green-700 bg-green-50', 'text-yellow-700 bg-yellow-50', 'text-orange-700 bg-orange-50', 'text-red-600 bg-red-50']
   return (
     <span className={`inline-block px-2 py-0.5 rounded-sm font-bold ${big ? 'text-base' : 'text-xs'} ${colors[value] || colors[2]}`}>
       {value}/4

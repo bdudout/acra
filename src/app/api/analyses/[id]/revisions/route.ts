@@ -2,22 +2,20 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { canViewAnalyse, canEditAnalyse } from '@/lib/permissions'
 import { withAccess } from '@/lib/with-access.server'
-import { getOrgConfig, optionsStructure } from '@/lib/org-config.server'
+import { getOrgConfig } from '@/lib/org-config.server'
 import { analyseGelee } from '@/lib/gel-analyse'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { normalizeCycle, nextVersion, formatVersion } from '@/lib/version-analyse'
-import { reouvertureNouvelleVersion, nouvelleVersionPermise, estApprouvee, STATUT_APPROUVEE_RESERVE, peutApprouverAnalyse } from '@/lib/analyse-statut-transition'
+import { reouvertureNouvelleVersion, nouvelleVersionPermise, estApprouvee, STATUT_APPROUVEE_RESERVE } from '@/lib/analyse-statut-transition'
+import { chargerDroitsApprobation } from '@/lib/droits-approbation.server'
 
 // Accès à l'analyse (404 hors périmètre ou en corbeille) : `withAccess` (mode analyse, sans `write` :
 // ouvrir une révision doit rester possible sur une analyse gelée — c'est ce qui la rouvre).
 const lireVersion = (id: string) => prisma.analyse.findFirst({ where: { id }, select: { versionMajeure: true, versionMineure: true, statut: true, approuveLe: true, approbateurId: true } })
 
 // GET /api/analyses/:id/revisions — historique des révisions (label EBIOS RM §3.4)
-export const GET = withAccess({ org: { analyse: 'id' } }, async (_req, { user, analyse }) => {
-  // Lecture évaluée sur le rôle de SESSION (instance), comme avant la migration.
-  if (!canViewAnalyse({ id: user.id, role: user.role }, analyse)) {
-    return NextResponse.json({ error: 'Accès refusé' }, { status: 403 })
-  }
+export const GET = withAccess({ org: { analyse: 'id' } }, async (_req, { analyse }) => {
+  // Droit de lecture (rôle EFFECTIF) déjà vérifié par withAccess (droitLectureAnalyse) : 403 sinon.
   const id = analyse.id
   const v = await lireVersion(id)
   if (!v) return NextResponse.json({ error: 'Analyse introuvable' }, { status: 404 })
@@ -40,11 +38,13 @@ export const POST = withAccess({ org: { analyse: 'id' }, rateLimit: { bucket: 'r
   const v = await lireVersion(id)
   if (!v) return NextResponse.json({ error: 'Analyse introuvable' }, { status: 404 })
   // Suite N-1 (recette 2026-12-16) : sur une analyse approuvée, la nouvelle version annule l'approbation → réservée,
-  // comme l'annulation, à qui peut approuver (`peutApprouverAnalyse`, A7, ADMIN compris) ; sinon, droit d'édition comme avant.
+  // comme l'annulation, à qui peut approuver (`droitsApprobation`, A7, ADMIN compris), ou à
+  // l'auteur quand aucun autre valideur n'existe (B2, journalisé) ; sinon, droit d'édition comme avant.
   const sessionEff = { id: userId, role: effRole }
   const editable = canEditAnalyse(sessionEff, analyse)
   const approuvee = estApprouvee(v.statut, !!v.approuveLe)
-  const peutApprouver = approuvee && peutApprouverAnalyse(sessionEff, analyse, await optionsStructure(analyse.organizationId))
+  const droits = approuvee ? await chargerDroitsApprobation(sessionEff, analyse) : null
+  const peutApprouver = droits?.revenir ?? false
   if (!nouvelleVersionPermise(v.statut, v.approuveLe, { editable, peutApprouver })) {
     return approuvee
       ? NextResponse.json({ error: STATUT_APPROUVEE_RESERVE }, { status: 403 })
@@ -94,7 +94,7 @@ export const POST = withAccess({ org: { analyse: 'id' }, rateLimit: { bucket: 'r
     ip: getClientIp(req),
     details: {
       version, cycle, ateliers,
-      ...(reouverture ? { statutPrecedent: v.statut, approbateurPrecedent: v.approbateurId ?? null, approuveLePrecedent: v.approuveLe ?? null } : {}),
+      ...(reouverture ? { statutPrecedent: v.statut, approbateurPrecedent: v.approbateurId ?? null, approuveLePrecedent: v.approuveLe ?? null, ...(droits?.revenirSansAutreValideur ? { sansAutreValideur: true } : {}) } : {}),
     },
   })
 

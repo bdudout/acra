@@ -3,10 +3,10 @@ import { prisma } from '@/lib/prisma'
 import {
   analyseWhereClause,
   canEditAnalyse,
-  type SessionUser,
+  type UserRole,
 } from '@/lib/permissions'
 import { withAccess } from '@/lib/with-access.server'
-import { getAnalyseScope } from '@/lib/org-context.server'
+import { getAnalyseScope, roleSurRessource } from '@/lib/org-context.server'
 import { validateMergeRequest, planTierRename } from '@/lib/tiers'
 import { auditLog, getClientIp } from '@/lib/logger'
 
@@ -23,12 +23,12 @@ export const dynamic = 'force-dynamic'
  * Les PP situées dans des analyses verrouillées ou hors périmètre d'édition sont
  * laissées intactes et comptées dans `blocked`. Écriture auditée.
  */
-// `org: 'none'` : rôle d'instance (comme avant), périmètre résolu ci-dessous via getAnalyseScope.
+// `org: 'none'` : périmètre visible via getAnalyseScope ; droit d'édition sur le rôle EFFECTIF dans l'organisation de
+// chaque analyse (audit 2026-12-23, constat 8), jamais sur le rôle d'instance.
 // Rate limiting (#118) : borne la fréquence des fusions comme les autres écritures.
 export const POST = withAccess({ org: 'none', rateLimit: { bucket: 'tiers-merge' } }, async (request, { user: sessionUser }) => {
   const userId = sessionUser.id
   const userRole = sessionUser.role
-  const user: SessionUser = { id: userId, role: userRole }
 
   let body: { noms?: unknown; cible?: unknown }
   try {
@@ -60,11 +60,15 @@ export const POST = withAccess({ org: 'none', rateLimit: { bucket: 'tiers-merge'
         select: {
           statut: true,
           userId: true,
+          organizationId: true,
           accesUtilisateurs: { select: { userId: true, permission: true } },
         },
       },
     },
   })
+
+  const roles = new Map<string, UserRole>()
+  for (const orgId of new Set(rows.map(r => r.analyse.organizationId))) roles.set(orgId, await roleSurRessource(userId, userRole, orgId))
 
   const { renameIds, blocked } = planTierRename(
     rows,
@@ -72,7 +76,7 @@ export const POST = withAccess({ org: 'none', rateLimit: { bucket: 'tiers-merge'
     // Renommage cosmétique : autorisé sur toute analyse ÉDITABLE par l'utilisateur,
     // y compris finalisée (aucune cotation touchée).
     (r) =>
-      canEditAnalyse(user, {
+      canEditAnalyse({ id: userId, role: roles.get(r.analyse.organizationId) ?? 'LECTEUR' }, {
         userId: r.analyse.userId,
         accesUtilisateurs: r.analyse.accesUtilisateurs,
       }),

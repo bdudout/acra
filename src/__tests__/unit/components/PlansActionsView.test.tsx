@@ -272,6 +272,14 @@ describe('PlansActionsView — catégorie et axe stratégique (lot S2)', () => {
     expect(screen.getByRole('option', { name: 'Cybersécurité' })).toBeInTheDocument()
   })
 
+  it('audit UX n° 6 : la catégorie déduite de l’origine n’est pas affichée, la famille TIC connue l’est', async () => {
+    rendre({}, '', [{ ...mk({ id: 'a', titre: 'MFA' }), categorie: 'NON_CATEGORISEE', familleRisqueTic: null }, { ...mk({ id: 'b', titre: 'SIEM' }), categorie: 'CYBER', familleRisqueTic: 'CYBER' }])
+    const table = within(await screen.findByTestId('actions-desktop-table'))
+    await screen.findAllByText('MFA')
+    expect(table.queryByText('Non catégorisée')).toBeNull()
+    expect(table.getByText('Cybersécurité')).toBeInTheDocument()
+  })
+
   it('facette Axe stratégique : axes présents + « Non rattachée » ; filtre serveur', async () => {
     const ax = { strategieId: 's1', strategieTitre: 'Cyber 2027', axeId: 'ax1', axeTitre: 'Protéger' }
     rendre({}, '', [{ ...mk({ id: 'a', titre: 'Rattachée' }), axes: [ax] }, { ...mk({ id: 'b', titre: 'Libre' }), axes: [] }])

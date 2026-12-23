@@ -172,6 +172,8 @@ export const LIMIT_IMPORT   = { limit: 10,  windowMs: 60 * 60_000 } as const
  * import) : 30 / 10 min par userId — opération coûteuse en CPU/mémoire.
  */
 export const LIMIT_EXCEL_PARSE = { limit: 30, windowMs: 10 * 60_000 } as const
+/** Rate limit des dépôts de fichiers (documents, preuves, rapports) : 60 / heure par userId, toutes routes confondues */
+export const LIMIT_UPLOAD   = { limit: 60,  windowMs: 60 * 60_000 } as const
 /** Rate limit pour la recherche : 60 / minute par userId */
 export const LIMIT_SEARCH   = { limit: 60,  windowMs: 60_000 }       as const
 /** Rate limit pour les écritures API (auto-save workshop) : 200 / minute par userId */

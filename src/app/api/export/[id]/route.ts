@@ -3,7 +3,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { analyseAccessWhere } from '@/lib/org-context.server'
-import { canViewAnalyse } from '@/lib/permissions'
+import { droitLectureAnalyse } from '@/lib/analyse-lecture.server'
 import { rateLimit, rateLimitHeaders, LIMIT_EXPORT } from '@/lib/rate-limit'
 import { sanitizeForSpreadsheet } from '@/lib/spreadsheet-safe'
 import { loadPdfRuntime } from '@/lib/pdf-runtime'
@@ -18,7 +18,7 @@ import { getServerLocale } from '@/lib/i18n'
 // build standalone (le rendu réel passe par le CJS esbuild chargé au runtime).
 import '@react-pdf/renderer'
 
-// GET /api/export/[id] — exporte une analyse complète (format via ?format, défaut JSON) si l'utilisateur y a accès (canViewAnalyse) ; limité à 20 exports/h.
+// GET /api/export/[id] — exporte une analyse complète (format via ?format, défaut JSON) si l'utilisateur peut la lire (droitLectureAnalyse) ; limité à 20 exports/h.
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -41,7 +41,6 @@ export async function GET(
   const { searchParams } = new URL(req.url)
   const format = searchParams.get('format') || 'json'
 
-  // A01: utiliser canViewAnalyse — inclut propriétaire ET accès partagés
   const analyse = await prisma.analyse.findFirst({
     where: await analyseAccessWhere(userId, userRole, id),
     include: {
@@ -60,10 +59,8 @@ export async function GET(
   // Analyse en corbeille (soft delete) = introuvable : pas d'export.
   if (!analyse || analyse.deletedAt) return NextResponse.json({ error: 'Analyse introuvable' }, { status: 404 })
 
-  if (!canViewAnalyse(
-    { id: userId, role: userRole },
-    { userId: analyse.userId, accesUtilisateurs: analyse.accesUtilisateurs, statut: analyse.statut }
-  )) {
+  // A01 : rôle EFFECTIF dans l'organisation de l'analyse — qui peut la lire peut l'exporter, et personne d'autre.
+  if (!(await droitLectureAnalyse({ id: userId, role: userRole }, analyse)).lisible) {
     return NextResponse.json({ error: 'Accès refusé' }, { status: 403 })
   }
 

@@ -42,7 +42,7 @@ export function appUrl(path: string): string | null {
  */
 export async function inviteToOrganization(input: {
   organizationId: string; email: string; role: UserRole; scope: OrgScope; invitedById: string; locale?: string | null
-}): Promise<{ emailed: boolean }> {
+}): Promise<{ emailed: boolean; invitationId: string }> {
   const email = input.email.trim().toLowerCase()
   const { token, tokenHash } = newInvitationToken()
   const expiresAt = new Date(Date.now() + INVITATION_TTL_DAYS * 24 * 3600 * 1000)
@@ -50,15 +50,15 @@ export async function inviteToOrganization(input: {
     prisma.organization.findUniqueOrThrow({ where: { id: input.organizationId }, select: { nom: true } }),
     prisma.user.findUnique({ where: { email }, select: { locale: true } }),
   ])
-  await prisma.$transaction([
+  const [, invitation] = await prisma.$transaction([
     prisma.orgInvitation.deleteMany({ where: { organizationId: input.organizationId, email, acceptedAt: null } }),
-    prisma.orgInvitation.create({ data: { organizationId: input.organizationId, email, role: input.role, scope: input.scope, tokenHash, invitedById: input.invitedById, expiresAt } }),
+    prisma.orgInvitation.create({ data: { organizationId: input.organizationId, email, role: input.role, scope: input.scope, tokenHash, invitedById: input.invitedById, expiresAt }, select: { id: true } }),
   ])
   const url = appUrl(`/invitations/${encodeURIComponent(token)}`)
-  if (!url) return { emailed: false }
+  if (!url) return { emailed: false, invitationId: invitation.id }
   const mail = orgInvitationEmail(recipient?.locale ?? input.locale, { orgNom: org.nom, url, days: INVITATION_TTL_DAYS })
   const sent = await sendEmail({ to: email, subject: mail.subject, text: mail.text, html: mail.html })
-  return { emailed: sent.ok }
+  return { emailed: sent.ok, invitationId: invitation.id }
 }
 
 /** E-mail d'information après un rattachement DIRECT (best-effort). */

@@ -1,5 +1,6 @@
 'use client'
 
+import { apiErrorMessage } from '@/lib/api-error'
 import { useEffect, useState, useCallback } from 'react'
 import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
@@ -123,7 +124,8 @@ export default function OrganizationsAdminPage() {
     if (!selected) return
     if (!window.confirm(o.removeConfirm)) return
     const res = await fetch(`/api/admin/organizations/${selected}/members?membershipId=${mid}`, { method: 'DELETE' })
-    if (res.ok) { await loadMembers(selected); await loadOrgs() }
+    if (!res.ok) { setError(apiErrorMessage((await res.json().catch(() => ({}))).error, t, 'Erreur')); return }
+    await loadMembers(selected); await loadOrgs()
   }
 
   // Logo : redimensionne l'image choisie en 64×64 (data URL) puis l'enregistre.

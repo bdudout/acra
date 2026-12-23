@@ -36,7 +36,7 @@ export default function ReassignAnalysesDialog({ candidates, labels, busy, onCon
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div {...dialogProps} aria-labelledby="reassign-dialog-title" className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
+      <div {...dialogProps} aria-labelledby="reassign-dialog-title" className="w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-xl bg-white p-6 shadow-xl">
         <h2 id="reassign-dialog-title" className="flex items-center gap-2 text-lg font-semibold text-gray-900">
           <UserCog size={20} aria-hidden="true" /> {labels.title}
         </h2>

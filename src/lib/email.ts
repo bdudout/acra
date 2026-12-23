@@ -54,11 +54,21 @@ export function isUsable(s: SmtpSettings | null): s is SmtpSettings {
   return !!(s && s.enabled && s.host && s.port && s.fromAddress)
 }
 
+/**
+ * Envoi en clair toléré ? Option EXPLICITE de l'exploitant (SMTP_ALLOW_PLAINTEXT=1), réservée à un relais
+ * interne sans STARTTLS. Par défaut non : codes de connexion et liens de réinitialisation passent par ici.
+ */
+function envoiEnClairAutorise(): boolean {
+  return process.env.SMTP_ALLOW_PLAINTEXT === '1'
+}
+
 function buildTransport(s: SmtpSettings) {
   return nodemailer.createTransport({
     host: s.host!,
     port: s.port,
     secure: s.secure, // true => 465 (SSL/TLS) ; false => STARTTLS
+    // Sans cela, nodemailer envoie en clair dès que le serveur (ou un intermédiaire) n'annonce pas STARTTLS.
+    requireTLS: !s.secure && !envoiEnClairAutorise(),
     auth: s.username ? { user: s.username, pass: s.password ?? '' } : undefined,
   })
 }

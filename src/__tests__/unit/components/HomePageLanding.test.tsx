@@ -53,11 +53,13 @@ describe('Landing — FAQ et stats internationalisées', () => {
     expect(screen.getByTestId('method-badge')).toHaveTextContent('ISO/IEC 27001')
   })
 
-  it('place l’avertissement de démonstration avant le contenu de la méthode', async () => {
+  it('place l’avertissement de démonstration sous le bouton principal, avant le contenu de la méthode', async () => {
     global.fetch = vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({ demo: true }) } as Response)) as unknown as typeof fetch
     render(<HomePage />)
     const notice = await screen.findByTestId('demo-notice')
     const method = screen.getByTestId('method-badge')
+    const bouton = screen.getAllByRole('link', { name: fr.landing.startFree })[0]
+    expect(bouton.compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(notice.compareDocumentPosition(method) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(notice).toHaveClass('border-indigo-300')
   })

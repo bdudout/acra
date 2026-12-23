@@ -12,6 +12,7 @@ import { auditLog, getClientIp } from '@/lib/logger'
 import { maskSecret, resolveSubmittedSecret, SECRET_PLACEHOLDER } from '@/lib/secret-crypto'
 import { cleanSiemCategories, isValidSiemEndpoint, SIEM_CATEGORIES } from '@/lib/siem'
 import { invalidateSiemCache } from '@/lib/siem.server'
+import { ERREUR_SECRET_A_RESSAISIR, secretARessaisir } from '@/lib/secret-destination'
 import { requireInstanceAdmin } from '@/lib/route-guard.server'
 
 const SiemSchema = z.object({
@@ -50,7 +51,10 @@ export async function PUT(req: NextRequest) {
   if (d.enabled && !isValidSiemEndpoint(endpoint ?? '')) return NextResponse.json({ error: 'endpoint_invalide' }, { status: 400 })
 
   const categories = cleanSiemCategories(d.categories)
-  const current = await prisma.siemConfig.findUnique({ where: { id: 'global' }, select: { authHeader: true } })
+  const current = await prisma.siemConfig.findUnique({ where: { id: 'global' }, select: { endpoint: true, authHeader: true } })
+  if (secretARessaisir({ saisi: d.authHeader, stocke: current?.authHeader, avant: current?.endpoint, apres: endpoint })) {
+    return NextResponse.json(ERREUR_SECRET_A_RESSAISIR, { status: 400 })
+  }
   const toStore = {
     enabled: d.enabled, endpoint, authHeader: resolveSubmittedSecret(d.authHeader, current?.authHeader),
     categories, includeStdout: d.includeStdout,

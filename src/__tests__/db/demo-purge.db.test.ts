@@ -12,7 +12,7 @@ import { makeOrg, makeUser } from './helpers'
 const mails = vi.hoisted(() => ({ envois: [] as { to: string; text?: string }[] }))
 vi.mock('@/lib/email', () => ({ sendEmail: vi.fn(async (m: { to: string; text?: string }) => { mails.envois.push(m); return { ok: true } }) }))
 
-import { purgeExpiredDemoOrgs, warnExpiringDemoOrgs, touchOrgActivity, __resetInstanceModeCache } from '@/lib/demo-server'
+import { activeDemoOrgCount, createDemoOrgForUser, purgeComptesNonVerifies, purgeExpiredDemoOrgs, warnExpiringDemoOrgs, touchOrgActivity, __resetInstanceModeCache } from '@/lib/demo-server'
 
 const JOUR = 24 * 3600 * 1000
 const ilYa = (j: number) => new Date(Date.now() - j * JOUR)
@@ -256,5 +256,29 @@ describe('warnExpiringDemoOrgs — base réelle', () => {
     mails.envois.length = 0
     expect((await warnExpiringDemoOrgs()).orgIds).not.toContain(vieille.id)
     expect(mails.envois.map(m => m.to)).not.toContain(admin.email)
+  })
+})
+
+describe('inscriptions jamais vérifiées', () => {
+  it('hors plafond, puis supprimées après 24 h avec leur organisation ; comptes récents ou vérifiés conservés', async () => {
+    const avant = await activeDemoOrgCount()
+    const inscrit = async (suffixe: string, data: { createdAt: Date; emailVerified?: Date }) => {
+      const u = await prisma.user.create({ data: { email: `nv-${suffixe}-${Date.now()}@ex.test`, emailVerificationRequired: true, ...data } })
+      return { u, org: await createDemoOrgForUser(u.id, `nv ${suffixe}`) }
+    }
+    const ancien = await inscrit('ancien', { createdAt: ilYa(2) })
+    const recent = await inscrit('recent', { createdAt: new Date() })
+    const verifie = await inscrit('verifie', { createdAt: ilYa(2), emailVerified: ilYa(2) })
+    expect(await activeDemoOrgCount()).toBe(avant + 1)
+
+    const r = await purgeComptesNonVerifies()
+    expect(r.failed).toEqual([])
+    expect(r.orgIds).toContain(ancien.org.id)
+    const restants = await prisma.organization.findMany({ where: { id: { in: [ancien.org.id, recent.org.id, verifie.org.id] } }, select: { id: true } })
+    expect(restants.map(o => o.id).sort()).toEqual([recent.org.id, verifie.org.id].sort())
+    expect(await prisma.user.findUnique({ where: { id: ancien.u.id } })).toBeNull()
+
+    await prisma.organization.deleteMany({ where: { id: { in: [recent.org.id, verifie.org.id] } } })
+    await prisma.user.deleteMany({ where: { id: { in: [recent.u.id, verifie.u.id] } } })
   })
 })

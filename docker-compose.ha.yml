@@ -131,6 +131,7 @@ services:
     image: redis:7.4-alpine
     restart: unless-stopped
     logging: *logging
+    security_opt: ["no-new-privileges:true"]
     command:
       - sh
       - -c
@@ -151,6 +152,10 @@ services:
     image: caddy:2-alpine
     restart: unless-stopped
     logging: *logging
+    # DAC_OVERRIDE : lire un Caddyfile ou des certificats aux droits restreints (propriétaire non root), comme avant.
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    cap_add: ["NET_BIND_SERVICE", "DAC_OVERRIDE"]
     ports:
       - "80:80"
       - "443:443"

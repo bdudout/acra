@@ -5,18 +5,18 @@
  *
  * Référentiels inclus :
  *  • ISO 27001:2022 Annexe A       (93 contrôles)
- *  • NIST CSF 2.0                  (106 sous-catégories)
- *  • NIST SP 800-53 Rev 5          (~150 contrôles clés)
- *  • CIS Controls v8               (18 contrôles + safeguards clés)
- *  • ANSSI Guide d'hygiène v2      (42 mesures)
- *  • HDS (Hébergeur Données Santé) (30 exigences)
+ *  • NIST CSF 2.0                  (84 sous-catégories retenues)
+ *  • NIST SP 800-53 Rev 5          (61 contrôles clés)
+ *  • CIS Controls v8               (18 contrôles, 61 mesures retenues)
+ *  • ANSSI Guide d'hygiène v2 (2017) (42 mesures)
+ *  • HDS 2024 (Hébergeur Données Santé) (28 exigences)
  *  • PCI-DSS v4.0.1                (12 exigences × contrôles clés)
  *  • DORA (règlement (UE) 2022/2554) (5 piliers — banque/assurance/fintech)
  *  • IEC 62443 (+ ANSSI-PA-107)    (7 exigences fond. + zones/conduits — OT/ICS)
  *  • ReCyF (ANSSI 2026)            (20 objectifs — transposition NIS2 art. 21)
  *  • TISAX / VDA-ISA v6            (25 objectifs — filière automobile / OEM)
  *  • NCSC CAF v4.0                 (14 principes, objectifs A–D — Royaume-Uni)
- *  • eIDAS (UE 910/2014 mod. 2024/1183) (23 exigences — prestataires de services de confiance)
+ *  • eIDAS (UE 910/2014 mod. 2024/1183) (24 exigences — prestataires de services de confiance)
  *  • CUSTOM                        (contrôles définis par l'analyste)
  */
 import type { Locale } from '@/lib/i18n'
@@ -120,7 +120,7 @@ export const FRAMEWORK_META: Record<FrameworkId, { nom: string; version: string;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // ANSSI Guide d'hygiène informatique v2 — 42 mesures
-// Source : ANSSI — Guide d'hygiène informatique (2017, mis à jour 2022)
+// Source : ANSSI — Guide d'hygiène informatique (version 2, 2017)
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const ANSSI_HYG_CATEGORIES: Record<string, FrameworkCategory> = {
@@ -216,13 +216,13 @@ export const NCSC_CAF_CONTROLES: FrameworkControl[] = [
 
 // ─────────────────────────────────────────────────────────────────────────────
 // HDS — Hébergement de Données de Santé (France)
-// Source : ANS — Référentiel de certification HDS v2 (2023)
+// Source : ANS — Référentiel de certification HDS, version 2024
 // ─────────────────────────────────────────────────────────────────────────────
 
 
 // ─────────────────────────────────────────────────────────────────────────────
-// PCI-DSS v4.0
-// Source : PCI Security Standards Council — PCI Data Security Standard v4.0 (2022)
+// PCI-DSS v4.0.1
+// Source : PCI Security Standards Council — PCI Data Security Standard v4.0.1 (2024)
 // ─────────────────────────────────────────────────────────────────────────────
 
 

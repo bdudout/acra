@@ -281,6 +281,8 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
   const statutDeclare = analyse?.qualification?.statutReglementaire && analyse.qualification.statutReglementaire !== 'aucun'
   const nis2Probable = statutDeclare ? null : nis2Classification(analyse?.secteur, sousSecteursOf(analyse))
   const nis2DoraNote = !!nis2Probable && doraPrevailsOverNis2(analyse?.secteur)
+  // Entité financière sans statut NIS2 déduit (assurance) : renvoi vers DORA seul.
+  const assuranceDora = !statutDeclare && !nis2Probable && doraPrevailsOverNis2(analyse?.secteur)
   // Filtrage du sélecteur de référentiels par secteur (réduit la charge cognitive
   // pour un non-expert) — par défaut on n'affiche que les pertinents + CUSTOM + la
   // sélection courante ; « Afficher tous » dévoile le catalogue complet.
@@ -454,7 +456,8 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
     vms.length > 0,
     biens.length > 0,
     ers.length > 0,
-    referentiels.length > 0,
+    // Référentiels cochés d'office : une proposition, pas une saisie de l'utilisateur.
+    referentiels.length > 0 && referentiels !== referentielsPrecoches,
   ]
   const completionCount = completionSteps.filter(Boolean).length
 
@@ -659,7 +662,7 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
                           : 'border-dashed border-gray-300 hover:border-blue-400 hover:bg-blue-50 dark:border-gray-600 dark:hover:border-blue-500 dark:hover:bg-blue-500/10'
                     }`}
                   >
-                    {added && <div className="text-xs text-green-600 dark:text-green-300 font-semibold mb-1">{t.workshop.addedLabel}</div>}
+                    {added && <div className="text-xs text-green-700 dark:text-green-300 font-semibold mb-1">{t.workshop.addedLabel}</div>}
                     {!added && <PertinenceBadge ex={vm} className="text-xs mb-1" />}
                     <div className="flex items-center gap-2 mb-1">
                       <span className={`text-xs px-2 py-0.5 rounded font-medium ${
@@ -772,7 +775,7 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
                   <div className="border-t border-gray-200 pt-3">
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-xs font-semibold text-gray-600 uppercase tracking-wide">
-                        {vm.type === 'PROCESSUS' ? t.workshop.dictAcronymProcess : t.workshop.dictAcronymInfo} — {t.workshop.a1.vmDictTitle}
+                        {t.workshop.a1.vmDictTitle}
                       </span>
                       <span className="text-xs text-gray-500 italic">{t.workshop.a1.vmDictInfo}</span>
                     </div>
@@ -890,7 +893,7 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
                                 : `hover:shadow-xs group ${cat.color} border-opacity-60 hover:border-opacity-100`
                             }`}
                           >
-                            {added && <div className="text-xs text-green-600 dark:text-green-300 font-semibold mb-0.5">{t.workshop.addedLabel}</div>}
+                            {added && <div className="text-xs text-green-700 dark:text-green-300 font-semibold mb-0.5">{t.workshop.addedLabel}</div>}
                             {!added && <PertinenceBadge ex={b} className="text-xs mb-0.5" />}
                             <div className="text-xs font-medium">{b.nom}</div>
                             <div className="text-xs opacity-60 mt-0.5 line-clamp-1">{b.description}</div>
@@ -942,7 +945,7 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
                       const linked = bienValeurMetierIds(b)
                       return (
                         <div>
-                          <div className="text-[11px] text-gray-400 mb-0.5">{t.workshop.a1.bsVmSelect}</div>
+                          <div className="text-[11px] text-gray-500 mb-0.5">{t.workshop.a1.bsVmSelect}</div>
                           <div className="flex flex-wrap gap-1">
                             {vms.map(vm => {
                               const on = linked.includes(vm.id)
@@ -1007,7 +1010,7 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
                         : 'border-dashed border-gray-300 hover:border-red-300 hover:bg-red-50 dark:border-gray-600 dark:hover:border-red-500 dark:hover:bg-red-500/10'
                     }`}
                   >
-                    {added && <div className="text-xs text-green-600 dark:text-green-300 font-semibold mb-1">{t.workshop.addedLabel}</div>}
+                    {added && <div className="text-xs text-green-700 dark:text-green-300 font-semibold mb-1">{t.workshop.addedLabel}</div>}
                     {!added && <PertinenceBadge ex={er} className="text-xs mb-1" />}
                     <div className="text-xs font-medium text-gray-700">{er.description}</div>
                     <div className="flex items-center gap-2 mt-1">
@@ -1155,6 +1158,12 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
             </div>
           )}
 
+          {assuranceDora && (
+            <div className="bg-indigo-50 border border-indigo-300 rounded-xl p-4">
+              <p className="text-sm text-indigo-800">{t.workshop.a1.nis2AssuranceDora}</p>
+            </div>
+          )}
+
           {/* ── Référentiel de mesures ──────────────────────────────────── */}
           <div className="card p-5">
             <h3 className="font-semibold text-gray-800 mb-1">{t.workshop.a1.referentielMesTitle}</h3>
@@ -1195,7 +1204,7 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
                       {m.nom}
                     </div>
                     {m.version && (
-                      <div className="text-xs text-gray-400 mt-0.5">{m.version}</div>
+                      <div className="text-xs text-gray-500 mt-0.5">{m.version}</div>
                     )}
                     <div className="text-xs text-gray-500 mt-1 leading-tight hidden sm:block">{m.cible}</div>
                   </button>
@@ -1244,7 +1253,7 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
                           type="button"
                           aria-label={t.workshop.a1.customDeleteAriaLabel}
                           onClick={() => setCustomControles(prev => prev.filter((_, j) => j !== i))}
-                          className="text-gray-400 hover:text-red-500 shrink-0 text-sm"
+                          className="text-gray-500 hover:text-red-500 shrink-0 text-sm"
                         >✕</button>
                       </div>
                     ))}

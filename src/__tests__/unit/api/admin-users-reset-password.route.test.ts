@@ -13,14 +13,17 @@ vi.mock('@/lib/auth', () => ({ authOptions: {} }))
 
 const target = vi.hoisted(() => ({ role: 'ANALYSTE', orgs: ['A'] }))
 const userUpdate = vi.fn(async (_args: { data: Record<string, unknown> }) => ({ id: 'target1', name: 'T', email: 't@ex.com', role: 'ANALYSTE', isActive: true }))
+const tokenCreate = vi.fn(async () => ({}))
+const tokenUpdate = vi.fn(async () => ({ count: 0 }))
 const trustedDeleteMany = vi.fn(async () => ({ count: 2 }))
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     user: { findUnique: vi.fn(async () => ({ email: 't@ex.com', role: target.role, memberships: target.orgs.map(organizationId => ({ organizationId })) })), update: (a: { data: Record<string, unknown> }) => userUpdate(a), count: vi.fn(async () => 1) },
     passwordPolicy: { findUnique: vi.fn(async () => null) },
-    orgMembership: { count: vi.fn(async () => 1) },
+    orgMembership: { findMany: vi.fn(async () => []) },
+    passwordResetToken: { create: () => tokenCreate(), updateMany: () => tokenUpdate() },
     $transaction: vi.fn(async (cb: (tx: unknown) => unknown) =>
-      cb({ user: { update: userUpdate }, trustedDevice: { deleteMany: trustedDeleteMany }, orgMembership: { updateMany: vi.fn(async () => ({ count: 1 })) } })),
+      cb({ user: { update: userUpdate }, trustedDevice: { deleteMany: trustedDeleteMany }, passwordResetToken: { updateMany: tokenUpdate }, orgMembership: { updateMany: vi.fn(async () => ({ count: 1 })) } })),
   },
 }))
 vi.mock('@/lib/org-context.server', () => ({
@@ -29,7 +32,8 @@ vi.mock('@/lib/org-context.server', () => ({
   getAccessibleOrgIds: vi.fn(async () => ({ all: actor.all, ids: actor.all ? [] : ['A'] })),
 }))
 vi.mock('@/lib/logger', () => ({ auditLog: vi.fn(), getClientIp: vi.fn(() => '') }))
-vi.mock('@/lib/email', () => ({ sendEmail: vi.fn(async () => ({ ok: true })) }))
+const sendEmail = vi.hoisted(() => vi.fn(async (_m: { to: string; text: string }) => ({ ok: true })))
+vi.mock('@/lib/email', () => ({ sendEmail }))
 vi.mock('@/lib/email-html', () => ({ emailLayout: vi.fn(() => '') }))
 vi.mock('@/lib/account-lifecycle', () => ({ deactivateInactiveAccounts: vi.fn() }))
 
@@ -77,10 +81,27 @@ describe('T1 (audit 2026-10-01) — un ADMIN ne prend pas la main sur un compte 
     expect(userUpdate).not.toHaveBeenCalled()
   })
 
-  it('reset-password d\'un compte entièrement dans le périmètre de l\'ADMIN → autorisé', async () => {
+  it('compte entièrement dans le périmètre de l\'ADMIN → lien envoyé à la personne, aucun mot de passe renvoyé', async () => {
     Object.assign(actor, { role: 'ADMIN', all: false })
+    vi.stubEnv('NEXTAUTH_URL', 'https://acra.ex.fr')
     const res = await PATCH(req({ userId: 'target1', action: 'reset-password' }))
     expect(res.status).toBe(200)
+    const corps = await res.json()
+    expect(corps).toEqual({ resetLinkSent: true, emailed: true })
+    expect(sendEmail.mock.calls[0][0]).toMatchObject({ to: 't@ex.com', text: expect.stringContaining('https://acra.ex.fr/auth/reset-password?token=') })
+    // Sessions et appareils révoqués ; le mot de passe n'est pas remplacé.
+    expect(userUpdate.mock.calls[0][0].data).toEqual({ mustChangePassword: true, sessionVersion: { increment: 1 } })
+    expect(trustedDeleteMany).toHaveBeenCalled()
+  })
+
+  it('messagerie indisponible → 503 sans rien changer ni renvoyer de mot de passe', async () => {
+    Object.assign(actor, { role: 'ADMIN', all: false })
+    vi.stubEnv('NEXTAUTH_URL', 'https://acra.ex.fr')
+    sendEmail.mockResolvedValueOnce({ ok: false })
+    const res = await PATCH(req({ userId: 'target1', action: 'reset-password' }))
+    expect(res.status).toBe(503)
+    expect((await res.json()).tempPassword).toBeUndefined()
+    expect(userUpdate).not.toHaveBeenCalled()
   })
 })
 

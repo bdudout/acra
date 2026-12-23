@@ -16,6 +16,7 @@ import { toCsvCell, sanitizeForSpreadsheet } from '@/lib/spreadsheet-safe'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { loadPdfRuntime } from '@/lib/pdf-runtime'
 import ExcelJS from 'exceljs'
+import { refusDebitExport } from '@/lib/export-debit.server'
 
 export const dynamic = 'force-dynamic'
 
@@ -41,6 +42,8 @@ export async function GET(req: NextRequest) {
   if (!orgId) return NextResponse.json({ error: 'Aucune organisation active' }, { status: 400 })
   const orgConfig = await getOrgConfig(orgId)
   if (!orgConfig.registreRisquesActive) return NextResponse.json({ error: 'Module non activé' }, { status: 403 })
+  const refusDebit = await refusDebitExport('risques', userId)
+  if (refusDebit) return refusDebit
 
   const rows = await prisma.riskItem.findMany({
     where: { organizationId: orgId },
