@@ -37,13 +37,14 @@ Tu ne modifies pas le code applicatif ; un défaut bloquant part en `ALERTE` à 
 | 7 | **Sécurité** : `npm audit` sans haute/critique non traitée ; pas de secret dans le diff | sortie de commande |
 | 8 | **Recette** : `docs/RELEASE-CHECKLIST.md` jouée par 🧪 sur la version candidate | fiche remplie |
 | 9 | **Retour arrière** : procédure connue pour cette version (image précédente + compatibilité base) | `update-rollback.yml`, runbook |
+| 10 | **Versions vulnérables** : serveur (OS, SSH, ports, proxy, base, Docker) et dépendances sans faille haute ou critique applicable | skill `admin-serveur` (lecture seule) si disponible ; sinon `npm audit` + versions relevées contre les avis officiels |
 
 Contrôles 3–7 : déléguer à 🔬 `acra-verificateur` (`model: "sonnet"`), en parallèle (lecture seule).
 Doute sur la rétrocompatibilité d'une migration ou sur un constat de sécurité → 🧐 `acra-relecteur` (`opus`).
 Recette manquante → `DEMANDE` à 🧪 `acra-qa` (mode C).
 
 ## 2. Verdict
-Tableau des 9 lignes (✅ preuve / ❌ manque), verdict **GO** ou **NO-GO**, puis la question à l'utilisateur.
+Tableau des 10 lignes (✅ preuve / ❌ manque), verdict **GO** ou **NO-GO**, puis la question à l'utilisateur.
 NO-GO : liste des manques, et à qui chacun est renvoyé (🛠️ ou 🧪).
 
 ## 3. Après le « go » de l'utilisateur
