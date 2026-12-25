@@ -85,10 +85,14 @@ describe('IncidentsManager — lot L1', () => {
   it('la configuration n’est proposée qu’à l’administrateur', async () => {
     const { unmount } = render(<IncidentsManager canQualify canConfigure={false} />)
     await screen.findByText('Rançongiciel sur le SI de paie')
-    expect(screen.queryByRole('button', { name: 'Configuration' })).toBeNull()
+    // Refonte : la commande est rangée dans « Plus d’actions », avec le même droit.
+    fireEvent.click(screen.getByRole('button', { name: 'Plus d’actions' }))
+    expect((await screen.findAllByRole('menuitem')).some(m => m.textContent?.includes('Configuration'))).toBe(false)
     unmount()
     render(<IncidentsManager canQualify canConfigure />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Configuration' }))
+    await screen.findByText('Rançongiciel sur le SI de paie')
+    fireEvent.click(screen.getByRole('button', { name: 'Plus d’actions' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: /^Configuration/ }))
     expect(await screen.findByText('Configuration « Incidents & pertes »')).toBeTruthy()
   })
 })

@@ -45,6 +45,7 @@ describe('Incidents — liste vide (A4)', () => {
     render(<IncidentsManager canQualify canConfigure />)
     await screen.findByRole('button', { name: fr.incidents.declareBtn })
     await screen.findByText(fr.incidents.empty)
+    expect(screen.queryByRole('button', { name: fr.nav.exporter })).toBeNull()
     expect(screen.queryByRole('button', { name: fr.filtres.csv })).toBeNull()
     expect(screen.queryByRole('button', { name: fr.filtres.xlsx })).toBeNull()
     expect(screen.queryByRole('button', { name: fr.incidents.doraExportIts })).toBeNull()
@@ -54,7 +55,9 @@ describe('Incidents — liste vide (A4)', () => {
   it('au moins un incident : les exports sont proposés', async () => {
     total = 3
     render(<IncidentsManager canQualify canConfigure />)
-    expect(await screen.findByRole('button', { name: fr.filtres.csv })).toBeTruthy()
+    // Refonte : exports regroupés dans le menu « Exporter ».
+    fireEvent.click(await screen.findByRole('button', { name: fr.nav.exporter }))
+    expect((await screen.findAllByRole('menuitem')).some(m => m.textContent?.includes(fr.filtres.csv))).toBe(true)
     expect(screen.getByLabelText(fr.incidents.l1b.rapproBtn)).toBeTruthy()
   })
   it('les en-têtes DORA et Notifications sont en casse normale', async () => {

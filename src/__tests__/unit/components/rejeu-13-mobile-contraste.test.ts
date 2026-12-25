@@ -12,6 +12,7 @@ describe('rejeu 13', () => {
     const s = lire('src/components/DerogationsRegistre.tsx')
     const i = s.indexOf('<div className="flex items-start justify-between gap-4 mb-1">')
     expect(i).toBe(-1)
-    expect(s).toMatch(/flex flex-wrap items-start justify-between gap-4 mb-1/)
+    // Refonte : l'en-tête commun empile le titre et l'action sous 640 px.
+    expect(s).toContain('<EnTetePage')
   })
 })

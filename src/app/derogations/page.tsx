@@ -37,9 +37,9 @@ export default async function DerogationsPage() {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       <Navbar />
-      <main className="max-w-7xl mx-auto px-4 py-8">
-        <DerogationsDashboard dashboard={buildDerogationDashboard(rows, activeConfig?.derogationAlerteJours ?? 30)} labels={{ title: t.derogations.title, active: t.derogations.filterCurrent, expiringSoon: t.derogations.filterDue, expired: t.derogations.filterExpired, pending: t.derogations.filterReview }} />
+      <main className="cadre py-8">
         <DerogationsRegistre locale={locale} canCreate={canCreate}
+          indicateurs={<DerogationsDashboard dashboard={buildDerogationDashboard(rows, activeConfig?.derogationAlerteJours ?? 30)} labels={{ title: t.derogations.suivi, active: t.derogations.filterCurrent, expiringSoon: t.derogations.filterDue, expired: t.derogations.filterExpired, pending: t.derogations.filterReview }} />}
           dureeDefaut={activeConfig?.derogationDureeDefautJours ?? 180}
           dureeMax={activeConfig?.derogationDureeMaxJours ?? 365}
           userId={userId} userRole={scope.role} secondeLigneActive={activeConfig?.secondeLigneActive ?? true} petiteStructure={activeConfig?.petiteStructure ?? false} />

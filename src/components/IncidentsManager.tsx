@@ -11,8 +11,8 @@
 
 import QualiteDonnee from '@/components/QualiteDonnee'
 import type { BlocageDemandeValidation } from '@/lib/qualite-demande'
-import { Siren, Info, X, Copy } from 'lucide-react'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { AlertTriangle, ClipboardCheck, Copy, Download, FileSpreadsheet, FileText, Info, Landmark, Link2, Plus, Scale, Settings, Trash2, Upload, X, type LucideIcon } from 'lucide-react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from '@/lib/i18n/context'
 import { useModalA11y } from '@/lib/use-modal-a11y'
@@ -37,6 +37,10 @@ import IncidentAnalysePanel, { type AnalyseValue } from '@/components/IncidentAn
 import NotificationsPanel, { type HorlogeRegimeJson } from '@/components/NotificationsPanel'
 import DeclarationModal from '@/components/DeclarationModal'
 import FenetreModale from '@/components/FenetreModale'
+import EnTetePage from '@/components/ui/EnTetePage'
+import MenuActions from '@/components/ui/MenuActions'
+import SectionRepliable from '@/components/ui/SectionRepliable'
+import VoletSaisie from '@/components/VoletSaisie'
 import IncidentTypePicker from '@/components/IncidentTypePicker'
 import { incidentTypeByKey } from '@/lib/incident-types-catalogue'
 import PertesEditor from '@/components/PertesEditor'
@@ -108,7 +112,7 @@ const STATUT_BADGE: Record<string, string> = {
   DECLARE: 'bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300',
   QUALIFIE: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
   CLOTURE: 'bg-green-100 text-green-800 dark:bg-green-500/15 dark:text-green-300',
-  REJETE: 'bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-300',
+  REJETE: 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300',
 }
 
 export default function IncidentsManager({ canQualify, canConfigure = false, reglementaireActive = false, peutDemanderQualite = false }: {
@@ -161,8 +165,6 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
   // Association d'un incident à des risques du registre (action dédiée, sans requalifier).
   const [assocId, setAssocId] = useState<string | null>(null)
   const [assocIds, setAssocIds] = useState<string[]>([])
-  // À l'ouverture seulement, le panneau d'association est amené à l'écran (il s'affiche sous le tableau).
-  useEffect(() => { if (assocId) document.getElementById('incident-association')?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }) }, [assocId])
   const [qual, setQual] = useState<QualForm>(EMPTY_QUAL)
   const [qualPertes, setQualPertes] = useState<{ pertes: LignePerte[]; recups: LigneRecuperation[] }>({ pertes: [], recups: [] })
   const cfg: IncidentsConfig | null = liste.data?.config ?? null
@@ -172,7 +174,12 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
   const [declId, setDeclId] = useState<string | null>(null)
   const defsChamps = usePersonnalisationChamps('incident')
   const [analyse, setAnalyse] = useState<AnalyseValue>({ causeRacine: '', causeDetail: '', leconsApprises: '', chronologie: [], impactsNonFinanciers: [], allocations: [] })
+  // Valeurs à l'ouverture du volet : une saisie non enregistrée demande confirmation avant fermeture.
+  const [qualInitiale, setQualInitiale] = useState('')
   const [importMsg, setImportMsg] = useState<string | null>(null)
+  // Champs de fichier de l'import et du rapprochement, ouverts depuis le menu « Plus d'actions ».
+  const importRef = useRef<HTMLInputElement>(null)
+  const rapproRef = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [doraDetailId, setDoraDetailId] = useState<string | null>(null)
@@ -193,30 +200,30 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
     const d = i.doraReporting
     // Horodaté « majeur » ou notifié, mais plus majeur selon le RTS (UE) 2024/1772 : reste visible, à réévaluer.
     if (d?.aReevaluer) return (
-      <button onClick={() => setDoraDetailId(i.id)} title={t.reglementaire.aReevaluerAide}
-        className="text-[11px] px-2 py-0.5 rounded-full font-medium bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 whitespace-nowrap hover:underline focus:underline">
+      <button onClick={() => { setError(null); setDoraDetailId(i.id) }} title={t.reglementaire.aReevaluerAide}
+        className="text-sm px-2 py-0.5 rounded-full font-medium bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 whitespace-nowrap hover:underline focus:underline">
         {t.reglementaire.aReevaluer}
       </button>
     )
-    if (!d || !d.synthese.applicable) return <span className="text-gray-300 dark:text-gray-600">—</span>
+    if (!d || !d.synthese.applicable) return <span className="text-gray-600">—</span>
     let chip
     if (d.synthese.enRetard > 0) chip = (
-      <span className="text-[11px] px-2 py-0.5 rounded-full font-medium bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300 whitespace-nowrap">
-        ⚠ {d.synthese.enRetard} {n.doraEnRetard}
+      <span className="text-sm px-2 py-0.5 rounded-full font-medium bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300 whitespace-nowrap">
+        <AlertTriangle size={14} className="mr-1 inline align-[-0.15em]" aria-hidden="true" />{d.synthese.enRetard} {n.doraEnRetard}
       </span>
     )
     else if (d.synthese.prochaineEcheance) chip = (
-      <span className="text-xs text-gray-600 dark:text-gray-300 whitespace-nowrap">
+      <span className="text-sm text-gray-600 whitespace-nowrap">
         {n.doraEcheance} : {new Date(d.synthese.prochaineEcheance).toLocaleDateString(locale)}
       </span>
     )
     else chip = (
-      <span className="text-[11px] px-2 py-0.5 rounded-full font-medium bg-green-100 text-green-800 dark:bg-green-500/15 dark:text-green-300 whitespace-nowrap">
+      <span className="text-sm px-2 py-0.5 rounded-full font-medium bg-green-100 text-green-800 dark:bg-green-500/15 dark:text-green-300 whitespace-nowrap">
         {n.doraDeclare}
       </span>
     )
     return (
-      <button onClick={() => setDoraDetailId(i.id)} className="hover:underline focus:underline" title={n.doraDetailTitle}>
+      <button onClick={() => { setError(null); setDoraDetailId(i.id) }} className="min-h-6 text-left hover:underline focus:underline pointer-coarse:min-h-11" title={n.doraDetailTitle}>
         {chip}
       </button>
     )
@@ -229,7 +236,7 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
     SOUMIS: 'bg-green-100 text-green-800 dark:bg-green-500/15 dark:text-green-300',
     EN_RETARD: 'bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300',
     A_FAIRE: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
-    INAPPLICABLE: 'bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-300',
+    INAPPLICABLE: 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300',
   }
   const DORA_PHASE_FIELD: Record<string, 'doraInitialeSoumiseLe' | 'doraIntermediaireSoumiseLe' | 'doraFinaleSoumiseLe'> = {
     INITIALE: 'doraInitialeSoumiseLe', INTERMEDIAIRE: 'doraIntermediaireSoumiseLe', FINALE: 'doraFinaleSoumiseLe',
@@ -284,19 +291,22 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
   function startQual(i: Incident) {
     setQualId(i.id); setError(null)
     const a = i.attributs ?? {}
-    setQual({
+    const form: QualForm = {
       taxonomieCode: i.taxonomieCode ?? '', riskItemIds: (i.risques ?? []).map(r => r.id),
       statut: i.statut === 'DECLARE' ? 'QUALIFIE' : i.statut, clotureCommentaire: '',
       typeEvenement: i.typeEvenement ?? '', quasiIncident: !!i.quasiIncident,
       significatif: !!a.significatif, donneesPersonnelles: !!a.donneesPersonnelles, contractuel: !!a.contractuel,
       dateReglement: i.dateReglement ? i.dateReglement.slice(0, 10) : '', champs: i.champs ?? {},
-    })
+    }
+    setQual(form)
     // Lignes existantes ; à défaut, on amorce avec les agrégats historiques (montant brut / récupérations).
     const ref = cfg?.deviseReference ?? 'EUR'
     const pertes = i.pertes && i.pertes.length ? i.pertes : (i.montantBrut ? [{ type: 'PERTE_DIRECTE', montant: i.montantBrut, devise: ref, statut: 'ESTIME' as const }] : [])
     const recups = i.recuperationsLignes && i.recuperationsLignes.length ? i.recuperationsLignes : (i.recuperations ? [{ type: 'AUTRE', montant: i.recuperations, devise: ref }] : [])
     setQualPertes({ pertes, recups })
-    setAnalyse({ causeRacine: i.causeRacine ?? '', causeDetail: i.causeDetail ?? '', leconsApprises: i.leconsApprises ?? '', chronologie: i.chronologie ?? [], impactsNonFinanciers: i.impactsNonFinanciers ?? [], allocations: i.allocations ?? [] })
+    const analyseInitiale: AnalyseValue = { causeRacine: i.causeRacine ?? '', causeDetail: i.causeDetail ?? '', leconsApprises: i.leconsApprises ?? '', chronologie: i.chronologie ?? [], impactsNonFinanciers: i.impactsNonFinanciers ?? [], allocations: i.allocations ?? [] }
+    setAnalyse(analyseInitiale)
+    setQualInitiale(JSON.stringify([form, { pertes, recups }, analyseInitiale]))
   }
 
   async function enregistrerQual(i: Incident) {
@@ -333,11 +343,12 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
     const data = await res.json().catch(() => ({}))
     setBusy(false)
     if (!res.ok) { setError(err(data.error ?? 'erreur')); return }
+    const montant = (v: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(v)
     const s = data.synthese as { ok: number; ecarts: number; absentsLdc: number; absentsCompta: number; ecartTotal: number }
     const ecarts = (data.lignes as { reference: string; ldc: number; compta: number; statut: string }[]).filter(l => l.statut !== 'OK').slice(0, 5)
-      .map(l => n.l1b.rapproEcart.replace('{r}', l.reference).replace('{ldc}', String(l.ldc)).replace('{compta}', String(l.compta))).join(' · ')
+      .map(l => n.l1b.rapproEcart.replace('{r}', l.reference).replace('{ldc}', montant(l.ldc)).replace('{compta}', montant(l.compta))).join(' · ')
     const erreurs = (data.erreurs as { ligne: number; error: string }[]).slice(0, 3).map(x => n.l1b.rapproLigne.replace('{l}', String(x.ligne)).replace('{e}', err(x.error))).join(' · ')
-    setImportMsg([n.l1b.rapproResultat.replace('{ok}', String(s.ok)).replace('{e}', String(s.ecarts)).replace('{l}', String(s.absentsLdc)).replace('{c}', String(s.absentsCompta)).replace('{t}', String(s.ecartTotal)), ecarts, erreurs].filter(Boolean).join(' '))
+    setImportMsg([n.l1b.rapproResultat.replace('{ok}', String(s.ok)).replace('{e}', String(s.ecarts)).replace('{l}', String(s.absentsLdc)).replace('{c}', String(s.absentsCompta)).replace('{t}', montant(s.ecartTotal)), ecarts, erreurs].filter(Boolean).join(' '))
   }
 
   // Import CSV (historique, export SIEM/ITSM) : 2ᵉ ligne ; résultat par ligne.
@@ -479,62 +490,64 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-1 flex-wrap gap-2">
-        <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100"><Siren size={22} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {n.title}</h1>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {/* A4 (audit UX) : sans aucun incident, rien à exporter ni à rapprocher ; l'import reste proposé pour démarrer. */}
-          {!aucunIncident && <>
-            <span className="text-xs text-gray-500 dark:text-gray-400">{n.exportLdc}</span>
-            <button onClick={() => exportLdc('csv')} className="btn-secondary text-xs">{t.filtres.csv}</button>
-            <button onClick={() => exportLdc('xlsx')} className="btn-secondary text-xs">{t.filtres.xlsx}</button>
-            <button onClick={exportIts} className="btn-secondary text-xs" title={n.doraItsHint}>{n.doraExportIts}</button>
-          </>}
-          {canQualify && <label className="btn-secondary text-xs cursor-pointer" title={n.l1b.importHint}>{n.l1b.importBtn}<input type="file" accept=".csv,text/csv" className="sr-only" aria-label={n.l1b.importBtn} onChange={e => { const f = e.target.files?.[0]; if (f) importerCsv(f); e.target.value = '' }} /></label>}
-          {canQualify && !aucunIncident && <label className="btn-secondary text-xs cursor-pointer" title={n.l1b.rapproHint}>{n.l1b.rapproBtn}<input type="file" accept=".csv,text/csv" className="sr-only" aria-label={n.l1b.rapproBtn} onChange={e => { const f = e.target.files?.[0]; if (f) rapprocherCompta(f); e.target.value = '' }} /></label>}
-          {canConfigure && <button onClick={() => { setShowConfig(v => !v); setConfigMsg(null) }} className="btn-secondary text-xs">{n.configBtn}</button>}
-          {!showDecl && <button ref={declarerRef} onClick={() => { setDecl({ ...emptyDecl(), entite: defaultEntite }); setShowDecl(true) }} className="btn-primary text-sm ml-1.5">{n.declareBtn}</button>}
-        </div>
-      </div>
-      <p className="text-sm text-gray-500 dark:text-gray-400 mb-3">{n.subtitle}</p>
+      {canQualify && <input ref={importRef} type="file" accept=".csv,text/csv" hidden aria-label={n.l1b.importBtn} onChange={e => { const f = e.target.files?.[0]; if (f) importerCsv(f); e.target.value = '' }} />}
+      {canQualify && !aucunIncident && <input ref={rapproRef} type="file" accept=".csv,text/csv" hidden aria-label={n.l1b.rapproBtn} onChange={e => { const f = e.target.files?.[0]; if (f) rapprocherCompta(f); e.target.value = '' }} />}
+      <EnTetePage titre={n.title} sousTitre={n.subtitle} className="mb-4 sm:flex-wrap lg:flex-nowrap sm:[&>[data-actions]]:justify-start" actions={<>
+        {!showDecl && <button ref={declarerRef} onClick={() => { setDecl({ ...emptyDecl(), entite: defaultEntite }); setShowDecl(true) }} className="btn-primary text-sm">{n.declareBtn}</button>}
+        {/* A4 (audit UX) : sans aucun incident, rien à exporter ni à rapprocher ; l'import reste proposé, et visible, pour démarrer. */}
+        {!aucunIncident && <MenuActions libelle={t.nav.exporter} Icone={Download} actions={[
+          { libelle: `LDC — ${t.filtres.csv}`, Icone: FileText, onSelect: () => exportLdc('csv') },
+          { libelle: `LDC — ${t.filtres.xlsx}`, Icone: FileSpreadsheet, onSelect: () => exportLdc('xlsx') },
+          { libelle: n.doraExportIts, description: n.doraItsHint, Icone: Landmark, onSelect: exportIts },
+        ]} />}
+        {canQualify && aucunIncident && <button type="button" onClick={() => importRef.current?.click()} title={n.l1b.importHint} className="btn-secondary text-sm">{n.l1b.importBtn}</button>}
+        <MenuActions libelle={t.nav.plusActions} actions={[
+          canQualify && !aucunIncident && { libelle: n.l1b.importBtn, description: n.l1b.importHint, Icone: Upload, onSelect: () => importRef.current?.click() },
+          canQualify && !aucunIncident && { libelle: n.l1b.rapproBtn, description: n.l1b.rapproHint, Icone: Scale, onSelect: () => rapproRef.current?.click() },
+          canConfigure && { libelle: n.configBtn, description: n.configHint, Icone: Settings, onSelect: () => { setShowConfig(v => !v); setConfigMsg(null) } },
+        ]} />
+      </>} />
 
       {/* Note : qui déclare — ouvert à tous, mais attendu des risk managers / métiers gestion d'incident */}
-      <div className="flex items-start gap-2 bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 rounded-lg px-3 py-2 mb-5 text-xs text-gray-600 dark:text-gray-300">
-        <Info size={14} className="mt-0.5 shrink-0 text-blue-600 dark:text-blue-300" aria-hidden="true" />
+      <p className="mb-6 flex max-w-4xl items-start gap-2 text-sm text-gray-600">
+        <Info size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
         <span>{n.declareRolesNote}</span>
-      </div>
+      </p>
 
-      {importMsg && <p role="status" className="mb-3 text-xs text-gray-600 dark:text-gray-300">{importMsg}</p>}
+      {/* Échec d'un import, d'un rapprochement, d'une promotion : les panneaux et fenêtres affichent le leur. */}
+      {error && !showDecl && !qualId && !assocId && !notifId && !doraDetailId && <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+      {importMsg && <p role="status" className="mb-3 text-sm text-gray-600">{importMsg}</p>}
       {canConfigure && showConfig && cfg && (
         <div className="mb-5">
           <IncidentsConfigEditor key={JSON.stringify(cfg)} config={cfg} onSave={enregistrerConfig} busy={busy} />
-          {configMsg && <p role="status" className="mt-2 text-xs text-gray-600 dark:text-gray-300">{configMsg}</p>}
+          {configMsg && <p role="status" className="mt-2 text-sm text-gray-600">{configMsg}</p>}
         </div>
       )}
 
       {!loading && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6">
-          <button type="button" onClick={() => setFiltreStatut('')} className="text-left"><Tile label={n.total} value={synthese?.total ?? incidents.length} /></button>
-          <button type="button" onClick={() => setFiltreStatut(filtreStatut === 'DECLARE' ? '' : 'DECLARE')} className="text-left" title={n.dedup.queueHint}>
-            <Tile label={n.aQualifier} value={ouverts} tone={ouverts > 0 ? 'amber' : undefined} />
+        <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <button type="button" onClick={() => setFiltreStatut('')} aria-pressed={!filtreStatut} className="text-left"><Tile label={n.total} value={synthese?.total ?? incidents.length} /></button>
+          <button type="button" onClick={() => setFiltreStatut(filtreStatut === 'DECLARE' ? '' : 'DECLARE')} aria-pressed={filtreStatut === 'DECLARE'} className="text-left" title={n.dedup.queueHint}>
+            <Tile actif={filtreStatut === 'DECLARE'} label={n.aQualifier} value={ouverts} tone={ouverts > 0 ? 'amber' : undefined} />
           </button>
-          <Tile label={n.perteNetteTotale} value={euros(totalPertes)} />
+          <div className="max-sm:col-span-2"><Tile label={n.perteNetteTotale} value={euros(totalPertes)} /></div>
         </div>
       )}
 
       {/* Déclaration — ouverte à tous les rôles (1ʳᵉ ligne) */}
       {showDecl && (
         <div {...declDialogProps} aria-label={n.declareTitle} className="card p-4 mb-5 space-y-3">
-          <p className="text-sm font-semibold text-gray-700 dark:text-gray-200">{n.declareTitle}</p>
-          <p className="text-xs text-gray-500 dark:text-gray-400">{n.declareHint}</p>
-          {error && <p className="text-xs text-red-600">{error}</p>}
+          <h2 className="text-xl font-semibold text-gray-900">{n.declareTitle}</h2>
+          <p className="text-sm text-gray-600">{n.declareHint}</p>
+          {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
           <IncidentTypePicker selectedKey={decl.catalogueKey || null}
             onPick={tpl => setDecl(f => ({ ...f, catalogueKey: tpl.catalogueKey, intitule: tpl.intitule, description: tpl.description, typeEvenement: tpl.typeEvenement, donneesPersonnelles: tpl.donneesPersonnelles || f.donneesPersonnelles }))}
             onClear={() => setDecl(f => ({ ...f, catalogueKey: '' }))} />
-          <label htmlFor="incident-decl-intitule" className="block text-xs font-medium text-gray-700 dark:text-gray-200">{n.intitulePlaceholder}
+          <label htmlFor="incident-decl-intitule" className="block text-sm font-medium text-gray-700 dark:text-gray-200">{n.intitulePlaceholder}
             <input id="incident-decl-intitule" value={decl.intitule} onChange={e => setDecl(f => ({ ...f, intitule: e.target.value }))} className={`${inp} w-full mt-1 font-normal`} />
           </label>
           {declDoublons.length > 0 && (
-            <div className="rounded-lg border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
+            <div className="rounded-lg border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 px-3 py-2 text-sm text-amber-900 dark:text-amber-200">
               <p className="font-semibold flex items-center gap-1.5"><Copy size={13} aria-hidden="true" /> {n.dedup.warnTitle}</p>
               <ul className="mt-1 space-y-0.5">
                 {declDoublons.map(d => (
@@ -544,17 +557,17 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
               <p className="mt-1 text-amber-700 dark:text-amber-300/80">{n.dedup.warnHint}</p>
             </div>
           )}
-          <label htmlFor="incident-decl-description" className="block text-xs font-medium text-gray-700 dark:text-gray-200">{n.descriptionPlaceholder}
+          <label htmlFor="incident-decl-description" className="block text-sm font-medium text-gray-700 dark:text-gray-200">{n.descriptionPlaceholder}
             <textarea id="incident-decl-description" value={decl.description} onChange={e => setDecl(f => ({ ...f, description: e.target.value }))} rows={2} className={`${inp} w-full mt-1 font-normal`} />
           </label>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <label className="text-xs text-gray-500 dark:text-gray-400">{n.dateSurvenance}
+            <label className="text-sm text-gray-600">{n.dateSurvenance}
               <input type="date" value={decl.dateSurvenance} onChange={e => setDecl(f => ({ ...f, dateSurvenance: e.target.value }))} className={`${inp} w-full mt-1`} />
             </label>
-            <label className="text-xs text-gray-500 dark:text-gray-400">{n.dateDetection}
+            <label className="text-sm text-gray-600">{n.dateDetection}
               <input type="date" value={decl.dateDetection} onChange={e => setDecl(f => ({ ...f, dateDetection: e.target.value }))} className={`${inp} w-full mt-1`} />
             </label>
-            <label className="text-xs text-gray-500 dark:text-gray-400">{n.impactEstime}
+            <label className="text-sm text-gray-600">{n.impactEstime}
               <select value={decl.impactEstime} onChange={e => setDecl(f => ({ ...f, impactEstime: e.target.value }))} className={`${inp} w-full mt-1`}>
                 <option value="">—</option>
                 {[1, 2, 3, 4].map(v => <option key={v} value={v}>{(n.impacts as Record<string, string>)[String(v)] ?? v}</option>)}
@@ -562,13 +575,13 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
             </label>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label htmlFor="incident-decl-processus" className="text-xs text-gray-500 dark:text-gray-400">{t.a11y.process}
+            <label htmlFor="incident-decl-processus" className="text-sm text-gray-600">{t.a11y.process}
               <select id="incident-decl-processus" value={decl.processusId} onChange={e => setDecl(f => ({ ...f, processusId: e.target.value }))} className={`${inp} w-full mt-1`}>
                 <option value="">{n.processNone}</option>
                 {procs.map(p => <option key={p.id} value={p.id}>{p.nom}</option>)}
               </select>
             </label>
-            <div className="text-xs text-gray-500 dark:text-gray-400">
+            <div className="text-sm text-gray-600">
               <label htmlFor="incident-decl-entite">{t.a11y.entity}</label>
               <AutocompleteInput id="incident-decl-entite" field="entite" lang={locale} value={decl.entite} onChange={v => setDecl(f => ({ ...f, entite: v }))} placeholder={n.entityPlaceholder} className={`${inp} w-full mt-1`} />
             </div>
@@ -577,7 +590,7 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
           <ChampsPersonnalisesFields defs={defsChamps} values={decl.champs} onChange={v => setDecl(f => ({ ...f, champs: v }))} />
           <div className="flex gap-2">
             <button onClick={declarer} disabled={busy} className="btn-primary text-sm disabled:opacity-50">{n.declare}</button>
-            <button onClick={fermerDeclaration} className="text-sm text-gray-500 hover:text-gray-700">{n.cancel}</button>
+            <button onClick={fermerDeclaration} className="btn-secondary text-sm">{n.cancel}</button>
           </div>
         </div>
       )}
@@ -589,93 +602,94 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
       {filtreStatut && (
         <div className="mb-3 flex items-center gap-2 text-sm">
           <span className="px-2 py-0.5 rounded-full bg-ebios-100 text-ebios-800 dark:bg-ebios-500/15 dark:text-ebios-300 font-medium">{filtreStatut === STATUT_OUVERTS ? t.pilotage.incidentsOuverts : (n.statuts as Record<string,string>)[filtreStatut] ?? filtreStatut}</span>
-          <button onClick={() => setFiltreStatut('')} className="inline-flex items-center gap-1 text-gray-500 hover:text-gray-800 dark:hover:text-gray-200"><X size={14} /> {t.actions.clearFilters}</button>
+          <button onClick={() => setFiltreStatut('')} className="inline-flex items-center gap-1 text-gray-600 hover:text-gray-800 dark:hover:text-gray-200"><X size={14} /> {t.actions.clearFilters}</button>
         </div>
       )}
-      <div className="card overflow-x-auto">
-        {liste.loading && liste.data && <p role="status" className="px-4 pt-2 text-xs text-gray-500">{t.pagination.miseAJour}</p>}
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-left text-xs uppercase text-gray-500 dark:text-gray-400 border-b border-gray-200 dark:border-gray-700">
-              <ColumnMenu label={n.colIncident} sortKey="incident" sort={sort} onSortCycle={onSort} onSortDir={onSortDir} onSortClear={() => setSort(null)} className="px-4 py-3" />
+      <div className="card lg:overflow-x-auto">
+        {liste.loading && liste.data && <p role="status" className="px-4 pt-2 text-sm text-gray-600">{t.pagination.miseAJour}</p>}
+        {/* Sous 1024 px, chaque ligne devient une carte ; les en-têtes de tri et de filtre restent au-dessus. */}
+        <table role="table" aria-label={n.title} className="block w-full text-sm lg:table">
+          <thead role="rowgroup" className="block lg:table-header-group">
+            <tr role="row" className="grid grid-cols-2 border-b border-gray-200 text-left text-sm text-gray-600 lg:table-row">
+              <ColumnMenu label={n.colIncident} sortKey="incident" sort={sort} onSortCycle={onSort} onSortDir={onSortDir} onSortClear={() => setSort(null)} className="px-4 py-3 max-lg:py-2" />
               <ColumnMenu label={n.colCategory} sortKey="category" sort={sort} onSortCycle={onSort} onSortDir={onSortDir} onSortClear={() => setSort(null)} className="hidden px-3 py-3 2xl:table-cell"
                 values={distinctInc('category')} allowed={colFilters.category} onToggle={onColToggle} onOnly={onColOnly} onClearFilter={onColClear} />
               <ColumnMenu label={n.colProcess} sortKey="process" sort={sort} onSortCycle={onSort} onSortDir={onSortDir} onSortClear={() => setSort(null)} className="hidden px-3 py-3 2xl:table-cell"
                 values={distinctInc('process')} allowed={colFilters.process} onToggle={onColToggle} onOnly={onColOnly} onClearFilter={onColClear} />
-              <ColumnMenu label={n.colPerte} sortKey="perte" sort={sort} onSortCycle={onSort} onSortDir={onSortDir} onSortClear={() => setSort(null)} align="right" className="px-4 py-3" />
-              <ColumnMenu label={n.colRisque} sortKey="risque" sort={sort} onSortCycle={onSort} onSortDir={onSortDir} onSortClear={() => setSort(null)} className="px-4 py-3"
+              <ColumnMenu label={n.colPerte} sortKey="perte" sort={sort} onSortCycle={onSort} onSortDir={onSortDir} onSortClear={() => setSort(null)} align="right" className="px-4 py-3 text-right max-lg:py-2 max-lg:text-left max-lg:[&>div+div]:left-auto max-lg:[&>div+div]:right-0" />
+              <ColumnMenu label={n.colRisque} sortKey="risque" sort={sort} onSortCycle={onSort} onSortDir={onSortDir} onSortClear={() => setSort(null)} className="px-4 py-3 max-lg:py-2"
                 values={distinctInc('risque')} allowed={colFilters.risque} onToggle={onColToggle} onOnly={onColOnly} onClearFilter={onColClear} />
-              <ColumnMenu label={n.colStatut} sortKey="statut" sort={sort} onSortCycle={onSort} onSortDir={onSortDir} onSortClear={() => setSort(null)} className="px-4 py-3"
+              <ColumnMenu label={n.colStatut} sortKey="statut" sort={sort} onSortCycle={onSort} onSortDir={onSortDir} onSortClear={() => setSort(null)} className="px-4 py-3 max-lg:py-2 max-lg:text-left max-lg:[&>div+div]:left-auto max-lg:[&>div+div]:right-0"
                 values={distinctInc('statut')} allowed={colFilters.statut} onToggle={onColToggle} onOnly={onColOnly} onClearFilter={onColClear} />
-              <th className="hidden px-3 py-3 font-medium normal-case lg:table-cell">{n.colDora}</th>
-              <th className="hidden px-3 py-3 font-medium normal-case lg:table-cell">{n.colNotifs}</th>
-              {canQualify && <th className="px-4 py-3" />}
+              <th className="hidden px-4 py-3 font-medium normal-case lg:table-cell">{n.colDora}</th>
+              <th className="hidden px-4 py-3 font-medium normal-case lg:table-cell">{n.colNotifs}</th>
+              {canQualify && <th className="hidden px-4 py-3 lg:table-cell"><span className="sr-only">{n.actionsMenu}</span></th>}
             </tr>
           </thead>
-          <tbody>
-            {loading ? <tr><td colSpan={9} className="px-4 py-6 text-gray-600">…</td></tr>
-              : visibleIncidents.length === 0 ? <tr><td colSpan={9} className="px-4 py-6 text-center text-gray-500 italic">{n.empty}</td></tr>
+          <tbody role="rowgroup" className="block lg:table-row-group">
+            {loading ? <tr><td colSpan={9} className="px-4 py-6 text-gray-600">{t.loading}</td></tr>
+              : visibleIncidents.length === 0 ? <tr><td colSpan={9} className="px-4 py-6 text-center text-gray-600 italic">{n.empty}</td></tr>
               : visibleIncidents.map(i => (
-                <tr key={i.id} className="border-b border-gray-100 dark:border-gray-800 align-top">
-                  <td className="min-w-56 max-w-[24rem] px-4 py-3 font-medium text-gray-800 dark:text-gray-100">
-                    {i.intitule}
+                <tr key={i.id} role="row" className="block border-b border-gray-200 py-3 align-top lg:table-row lg:py-0">
+                  <td role="cell" className={`${cellule} lg:min-w-56 lg:max-w-[24rem]`}>
+                    <span className="block text-base font-medium text-gray-900 wrap-break-word">{i.intitule}</span>
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
                     {i.doublons && i.doublons.length > 0 && (
-                      <span className="ml-1.5 inline-flex items-center gap-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 px-1.5 py-px text-[10px] font-medium align-middle"
+                      <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 px-2 py-0.5 text-sm font-medium"
                         title={`${n.dedup.badgeHint} : ${i.doublons.map(d => d.intitule).join(' · ')}`}>
-                        <Copy size={9} aria-hidden="true" /> {n.dedup.badge} ({i.doublons.length})
+                        <Copy size={12} aria-hidden="true" /> {n.dedup.badge} ({i.doublons.length})
                       </span>
                     )}
-                    {i.typeEvenement && <span className="ml-1.5 inline-block rounded-full bg-gray-100 dark:bg-gray-700 px-1.5 py-px text-[10px] font-medium text-gray-600 dark:text-gray-300 align-middle">{cfg?.typesEvenement.find(x => x.code === i.typeEvenement)?.label ?? (n.typesEvenement as Record<string, string>)[i.typeEvenement] ?? i.typeEvenement}</span>}
-                    {i.quasiIncident && <span className="ml-1.5 inline-block rounded-full bg-sky-100 dark:bg-sky-500/15 px-1.5 py-px text-[10px] font-medium text-sky-800 dark:text-sky-300 align-middle">{n.quasiIncident.split(' (')[0]}</span>}
-                    {i.l1?.seuils.grandePerte && <span className="ml-1.5 inline-block rounded-full bg-red-100 dark:bg-red-500/20 px-1.5 py-px text-[10px] font-medium text-red-700 dark:text-red-300 align-middle">{n.grandePerte}</span>}
-                    <span className="block text-xs text-gray-600">
+                    {i.typeEvenement && <span className="inline-block rounded-full bg-gray-100 dark:bg-gray-700 px-2 py-0.5 text-sm font-medium text-gray-600">{cfg?.typesEvenement.find(x => x.code === i.typeEvenement)?.label ?? (n.typesEvenement as Record<string, string>)[i.typeEvenement] ?? i.typeEvenement}</span>}
+                    {i.quasiIncident && <span className="inline-block rounded-full bg-sky-100 dark:bg-sky-500/15 px-2 py-0.5 text-sm font-medium text-sky-800 dark:text-sky-300">{n.quasiIncident.split(' (')[0]}</span>}
+                    {i.l1?.seuils.grandePerte && <span className="inline-block rounded-full bg-red-100 dark:bg-red-500/20 px-2 py-0.5 text-sm font-medium text-red-700 dark:text-red-300">{n.grandePerte}</span>}
+                    <QualiteDonnee cibleType="INCIDENT" cibleId={i.id} statut={i.statutQualite} contestee={i.contestee} enValidation={i.validationEnAttente} blocageDemande={i.blocageDemande} peutDemander={peutDemanderQualite} onChange={reload} />
+                    </div>
+                    <span className="block text-sm text-gray-600">
                       {i.dateSurvenance ? new Date(i.dateSurvenance).toLocaleDateString(locale) : '—'}
                       {i.delaiDetection != null && ` · ${n.detectedIn.replace('{n}', String(i.delaiDetection))}`}
                       {i.entite && ` · ${i.entite}`}
                     </span>
                     {/* Catégorie et processus sous l'intitulé tant que leurs colonnes sont masquées (écrans < 2xl). */}
-                    {(i.taxonomieCode || i.processusNom) && <span className="block text-xs text-gray-500 2xl:hidden">{[i.taxonomieCode ? taxoLabel(i.taxonomieCode) : null, i.processusNom].filter(Boolean).join(' · ')}</span>}
-                    <div className="mt-1 font-normal"><QualiteDonnee cibleType="INCIDENT" cibleId={i.id} statut={i.statutQualite} contestee={i.contestee} enValidation={i.validationEnAttente} blocageDemande={i.blocageDemande} peutDemander={peutDemanderQualite} onChange={reload} /></div>
+                    {(i.taxonomieCode || i.processusNom) && <span className="block text-sm text-gray-600 2xl:hidden">{[i.taxonomieCode ? taxoLabel(i.taxonomieCode) : null, i.processusNom].filter(Boolean).join(' · ')}</span>}
                   </td>
-                  <td className="hidden px-3 py-3 text-gray-500 dark:text-gray-400 2xl:table-cell">{taxoLabel(i.taxonomieCode)}</td>
-                  <td className="hidden px-3 py-3 text-gray-500 dark:text-gray-400 2xl:table-cell">{i.processusNom ?? '—'}</td>
-                  <td className="px-4 py-3 text-right text-gray-700 dark:text-gray-200 whitespace-nowrap">{euros(i.perteNette)}</td>
-                  <td className="min-w-40 px-3 py-3 text-xs text-gray-500 dark:text-gray-400">
-                    {(i.risques ?? []).length === 0 ? '—' : (
-                      <ul className="space-y-0.5">
+                  <td className="hidden px-3 py-3 text-gray-600 2xl:table-cell">{taxoLabel(i.taxonomieCode)}</td>
+                  <td className="hidden px-3 py-3 text-gray-600 2xl:table-cell">{i.processusNom ?? '—'}</td>
+                  <td role="cell" className={`${cellule} whitespace-nowrap text-gray-700 tabular-nums lg:text-right`}>{intituleMobile(n.colPerte)}{euros(i.perteNette)}</td>
+                  <td role="cell" className={`${cellule} text-gray-600 lg:min-w-40`}>
+                    {intituleMobile(n.colRisque)}{(i.risques ?? []).length === 0 ? '—' : (
+                      <ul className="space-y-0.5 max-lg:inline-block max-lg:align-top">
                         {(i.risques ?? []).slice(0, 2).map(r => <li key={r.id} className="text-gray-700 dark:text-gray-200">{r.intitule}</li>)}
                         {(i.risques ?? []).length > 2 && <li title={(i.risques ?? []).slice(2).map(r => r.intitule).join(' · ')}>{n.autresRisques.replace('{n}', String((i.risques ?? []).length - 2))}</li>}
                       </ul>
                     )}
                   </td>
-                  <td className="px-4 py-3">
-                    <span className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${STATUT_BADGE[i.statut] ?? STATUT_BADGE.DECLARE}`}>
+                  <td role="cell" className={cellule}>
+                    {intituleMobile(n.colStatut)}<span className={`inline-block text-sm px-2 py-0.5 rounded-full font-medium ${STATUT_BADGE[i.statut] ?? STATUT_BADGE.DECLARE}`}>
                       {(n.statuts as Record<string, string>)[i.statut] ?? i.statut}
                     </span>
                   </td>
-                  <td className="hidden px-3 py-3 lg:table-cell">{doraCell(i)}</td>
-                  <td className="hidden px-3 py-3 lg:table-cell">
-                    {i.l1 && i.l1.horloges.length > 0 ? (
-                      <button onClick={() => setNotifId(i.id)} className="hover:underline focus:underline" title={n.notifTitle}>
+                  <td role="cell" className={`${cellule} ${i.doraReporting?.aReevaluer || i.doraReporting?.synthese.applicable ? '' : 'max-lg:hidden'}`}>{intituleMobile(n.colDora)}{doraCell(i)}</td>
+                  <td role="cell" className={`${cellule} ${i.l1?.horloges.length ? '' : 'max-lg:hidden'}`}>
+                    {intituleMobile(n.colNotifs)}{i.l1 && i.l1.horloges.length > 0 ? (
+                      <><button onClick={() => { setError(null); setNotifId(i.id) }} className="min-h-6 text-left hover:underline focus:underline pointer-coarse:min-h-11" title={n.notifTitle}>
                         {i.l1.nbEnRetard > 0
-                          ? <span className="text-[11px] px-2 py-0.5 rounded-full font-medium bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300 whitespace-nowrap">⚠ {n.notifEnRetard.replace('{n}', String(i.l1.nbEnRetard))}</span>
-                          : <span className="text-xs text-gray-600 dark:text-gray-300 whitespace-nowrap">{i.l1.horloges.length} · {n.notifTitle}</span>}
+                          ? <span className="text-sm px-2 py-0.5 rounded-full font-medium bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300 whitespace-nowrap"><AlertTriangle size={14} className="mr-1 inline align-[-0.15em]" aria-hidden="true" />{n.notifEnRetard.replace('{n}', String(i.l1.nbEnRetard))}</span>
+                          : <span className="text-sm text-gray-600 whitespace-nowrap">{i.l1.horloges.length} · {n.notifTitle}</span>}
                       </button>
-                    ) : <span className="text-gray-300 dark:text-gray-600">—</span>}
+                      {/* Obligations applicables, nommées en clair (nom court du régime). */}
+                      <span className="block text-sm text-gray-600">{i.l1.horloges.map(h => (h.label ?? (h.labelKey ? tr(h.labelKey) : h.regime)).split(' — ')[0]).join(', ')}</span></>
+                    ) : <span className="text-gray-600">—</span>}
                   </td>
                   {canQualify && (
-                    <td className="px-3 py-3 whitespace-nowrap text-right">
-                      {qualId === i.id ? (
-                        <span className="text-xs text-gray-600">…</span>
-                      ) : (
+                    <td role="cell" className={`${cellule} whitespace-nowrap max-lg:pt-2 lg:text-right`}>
                         <MenuActionsLigne label={n.actionsMenu} actions={[
-                          { label: n.qualify, onClick: () => startQual(i) },
-                          { label: n.associer, onClick: () => { setAssocId(i.id); setAssocIds((i.risques ?? []).map(r => r.id)); setError(null) } },
-                          ...(!i.riskItemId && (i.risques ?? []).length === 0 ? [{ label: n.promote, title: n.promoteHint, disabled: busy, onClick: () => { void promouvoir(i.id) } }] : []),
-                          { label: n.decl.button, onClick: () => setDeclId(i.id) },
-                          { label: n.delete, danger: true, onClick: () => { void supprimer(i.id) } },
+                          { label: n.qualify, Icone: ClipboardCheck, onClick: () => startQual(i) },
+                          { label: n.associer, Icone: Link2, onClick: () => { setAssocId(i.id); setAssocIds((i.risques ?? []).map(r => r.id)); setError(null) } },
+                          ...(!i.riskItemId && (i.risques ?? []).length === 0 ? [{ label: n.promote, Icone: Plus, title: n.promoteHint, disabled: busy, onClick: () => { void promouvoir(i.id) } }] : []),
+                          { label: n.decl.button, Icone: Landmark, onClick: () => setDeclId(i.id) },
+                          { label: n.delete, Icone: Trash2, danger: true, onClick: () => { void supprimer(i.id) } },
                         ]} />
-                      )}
                     </td>
                   )}
                 </tr>
@@ -690,16 +704,20 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
         const i = incidents.find(x => x.id === assocId)
         if (!i) return null
         return (
-          <div id="incident-association" className="card p-4 mt-5 space-y-3" role="region" aria-label={n.associerTitre}>
-            <p className="text-sm font-semibold text-gray-700 dark:text-gray-200">{n.associerTitre} — {i.intitule}</p>
-            <p className="text-xs text-gray-500 dark:text-gray-400">{n.associerHint}</p>
-            {error && <p className="text-xs text-red-600">{error}</p>}
-            <RisquesRegistrePicker risks={risks} value={assocIds} onChange={setAssocIds} />
-            <div className="flex gap-2">
-              <button type="button" onClick={associer} disabled={busy} className="btn-primary text-sm disabled:opacity-50">{n.enregistrerRisques}</button>
-              <button type="button" onClick={() => setAssocId(null)} className="btn-secondary text-sm">{n.annuler}</button>
-            </div>
-          </div>
+          <VoletSaisie titre={n.associerTitre} sousTitre={i.intitule} onClose={() => { setAssocId(null); setError(null) }}
+            modifie={JSON.stringify(assocIds) !== JSON.stringify((i.risques ?? []).map(r => r.id))}>
+            {fermer => (
+              <div role="region" aria-label={n.associerTitre} className="space-y-4">
+                <p className="text-sm text-gray-600">{n.associerHint}</p>
+                <RisquesRegistrePicker risks={risks} value={assocIds} onChange={setAssocIds} />
+                {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={associer} disabled={busy} className="btn-primary text-sm disabled:opacity-50">{n.enregistrerRisques}</button>
+                  <button type="button" onClick={fermer} className="btn-secondary text-sm">{n.annuler}</button>
+                </div>
+              </div>
+            )}
+          </VoletSaisie>
         )
       })()}
 
@@ -709,11 +727,28 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
         if (!i) return null
         const depuis = i.statut as IncidentStatut
         return (
-          <div className="card p-4 mt-5 space-y-3">
-            <p className="text-sm font-semibold text-gray-700 dark:text-gray-200">{n.qualifyTitle} — {i.intitule}</p>
-            {error && <p className="text-xs text-red-600">{error}</p>}
+          <VoletSaisie titre={`${n.qualifyTitle} — ${i.intitule}`} onClose={() => { setQualId(null); setError(null) }}
+            modifie={JSON.stringify([qual, qualPertes, analyse]) !== qualInitiale}
+            pied={fermer => <>
+              {error && <p role="alert" className="basis-full text-sm text-red-700">{error}</p>}
+              {(qual.statut === 'REJETE' || qual.statut === 'CLOTURE') && (
+                <input value={qual.clotureCommentaire} onChange={e => setQual(f => ({ ...f, clotureCommentaire: e.target.value }))}
+                  aria-label={qual.statut === 'REJETE' ? n.dedup.rejetPlaceholder : n.cloturePlaceholder}
+                  placeholder={qual.statut === 'REJETE' ? n.dedup.rejetPlaceholder : n.cloturePlaceholder} className={`${inp} w-full`} />
+              )}
+              <label className="mr-auto flex items-center gap-2 text-sm text-gray-600">{n.colStatut}
+                <select value={qual.statut} onChange={e => setQual(f => ({ ...f, statut: e.target.value }))} className={inp}>
+                  {INCIDENT_STATUTS.filter(s => transitionAutorisee(depuis, s)).map(s => (
+                    <option key={s} value={s}>{(n.statuts as Record<string, string>)[s] ?? s}</option>
+                  ))}
+                </select>
+              </label>
+              <button type="button" onClick={fermer} className="btn-secondary text-sm">{n.cancel}</button>
+              <button type="button" onClick={() => enregistrerQual(i)} disabled={busy} className="btn-primary text-sm disabled:opacity-50">{n.save}</button>
+            </>}>
+            <div className="space-y-4">
             {i.doublons && i.doublons.length > 0 && (
-              <div className="rounded-lg border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
+              <div className="rounded-lg border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 px-3 py-2 text-sm text-amber-900 dark:text-amber-200">
                 <p className="font-semibold flex items-center gap-1.5"><Copy size={13} aria-hidden="true" /> {n.dedup.qualTitle}</p>
                 <ul className="mt-1 space-y-0.5">
                   {i.doublons.map(d => <li key={d.id}>• {d.intitule} <span className="text-amber-700 dark:text-amber-300">({(n.statuts as Record<string, string>)[d.statut] ?? d.statut})</span></li>)}
@@ -721,47 +756,38 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
                 {transitionAutorisee(depuis, 'REJETE') && (
                   <button type="button"
                     onClick={() => setQual(f => ({ ...f, statut: 'REJETE', clotureCommentaire: f.clotureCommentaire || `${n.dedup.commentPrefix} ${i.doublons![0].intitule}` }))}
-                    className="mt-1.5 text-[11px] font-medium text-amber-800 dark:text-amber-200 underline hover:no-underline">
+                    className="mt-1.5 text-sm font-medium text-amber-800 dark:text-amber-200 underline hover:no-underline">
                     {n.dedup.markDuplicate}
                   </button>
                 )}
               </div>
             )}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <label className="text-xs text-gray-500 dark:text-gray-400">{n.colCategory}
+            <div className="space-y-4">
+              <label className="block text-sm text-gray-600">{n.colCategory}
                 <select value={qual.taxonomieCode} onChange={e => setQual(f => ({ ...f, taxonomieCode: e.target.value }))} className={`${inp} w-full mt-1`}>
                   <option value="">{n.categoryNone}</option>
                   {taxo.filter(x => x.actif !== false).map(x => <option key={x.code} value={x.code}>{taxonomieLabel(x, tr)}</option>)}
                 </select>
               </label>
-              <div className="text-xs text-gray-500 dark:text-gray-400 sm:col-span-2">{n.associerTitre}
+              <div className="text-sm text-gray-600">{n.associerTitre}
                 <div className="mt-1"><RisquesRegistrePicker risks={risks} value={qual.riskItemIds} onChange={ids => setQual(f => ({ ...f, riskItemIds: ids }))} /></div>
               </div>
             </div>
             <L1FieldsBlock v={qual} set={patch => setQual(f => ({ ...f, ...patch }))} cfg={cfg} n={n} inp={inp} />
             <ChampsPersonnalisesFields defs={defsChamps} values={qual.champs} onChange={v => setQual(f => ({ ...f, champs: v }))} />
-            <IncidentAnalysePanel value={analyse} onChange={setAnalyse} />
+            <SectionRepliable niveau={3} titre={n.l1b.analyseTitle} ouvertParDefaut={analyseRemplie(i)}
+              resume={analyse.chronologie.length > 0 ? `${n.l1b.chronoTitle} : ${analyse.chronologie.length}` : undefined}>
+              <IncidentAnalysePanel value={analyse} onChange={setAnalyse} />
+            </SectionRepliable>
             {!qual.quasiIncident && cfg && (
               <PertesEditor pertes={qualPertes.pertes} recups={qualPertes.recups} onChange={setQualPertes}
                 config={{ deviseReference: cfg.deviseReference, taux: cfg.taux, typesPerte: cfg.typesPerte }} />
             )}
-            <label className="text-xs text-gray-500 dark:text-gray-400 block">{n.dateReglement}
+            <label className="text-sm text-gray-600 block">{n.dateReglement}
               <input type="date" value={qual.dateReglement} onChange={e => setQual(f => ({ ...f, dateReglement: e.target.value }))} className={`${inp} block mt-1`} />
             </label>
-            {(qual.statut === 'REJETE' || qual.statut === 'CLOTURE') && (
-              <input value={qual.clotureCommentaire} onChange={e => setQual(f => ({ ...f, clotureCommentaire: e.target.value }))}
-                placeholder={qual.statut === 'REJETE' ? n.dedup.rejetPlaceholder : n.cloturePlaceholder} className={`${inp} w-full`} />
-            )}
-            <div className="flex flex-wrap gap-2 items-center">
-              <select value={qual.statut} onChange={e => setQual(f => ({ ...f, statut: e.target.value }))} className={inp}>
-                {INCIDENT_STATUTS.filter(s => transitionAutorisee(depuis, s)).map(s => (
-                  <option key={s} value={s}>{(n.statuts as Record<string, string>)[s] ?? s}</option>
-                ))}
-              </select>
-              <button onClick={() => enregistrerQual(i)} disabled={busy} className="btn-primary text-sm disabled:opacity-50">{n.save}</button>
-              <button onClick={() => { setQualId(null); setError(null) }} className="text-sm text-gray-500 hover:text-gray-700">{n.cancel}</button>
             </div>
-          </div>
+          </VoletSaisie>
         )
       })()}
 
@@ -770,12 +796,12 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
         const i = incidents.find(x => x.id === notifId)
         if (!i?.l1) return null
         return (
-          <FenetreModale titre={n.notifTitle} onClose={() => setNotifId(null)} className="max-w-2xl p-5 space-y-3">
+          <FenetreModale titre={n.notifTitle} onClose={() => { setNotifId(null); setError(null) }} className="max-w-2xl p-5 space-y-3">
             <div className="flex items-start justify-between gap-3">
-              <div><p className="text-sm font-semibold text-gray-800 dark:text-gray-100">{n.notifTitle}</p><p className="text-xs text-gray-500 dark:text-gray-400">{i.intitule}</p></div>
-              <button onClick={() => setNotifId(null)} className="text-gray-600 hover:text-gray-600 text-lg leading-none" aria-label={n.cancel}>×</button>
+              <div><h2 className="text-xl font-semibold text-gray-900">{n.notifTitle}</h2><p className="text-sm text-gray-600">{i.intitule}</p></div>
+              <button onClick={() => { setNotifId(null); setError(null) }} className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-gray-700 hover:bg-gray-100 pointer-coarse:size-11" aria-label={n.cancel}><X size={18} aria-hidden="true" /></button>
             </div>
-            {error && <p className="text-xs text-red-600">{error}</p>}
+            {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
             <NotificationsPanel horloges={i.l1.horloges} canQualify={canQualify} busy={busy}
               onMark={(r, ph, ref) => marquerNotification(i.id, r, ph, ref)} onUnmark={(r, ph) => annulerNotification(i.id, r, ph)} />
           </FenetreModale>
@@ -799,24 +825,24 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
         if (!i || !d) return null
         const classeMajeur = d.classe === 'MAJEUR'
         return (
-          <FenetreModale titre={n.doraDetailTitle} onClose={() => setDoraDetailId(null)} className="max-w-lg p-5 space-y-4">
+          <FenetreModale titre={n.doraDetailTitle} onClose={() => { setDoraDetailId(null); setError(null) }} className="max-w-lg p-5 space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-sm font-semibold text-gray-800 dark:text-gray-100">{n.doraDetailTitle}</p>
-                <p className="text-xs text-gray-500 dark:text-gray-400">{i.intitule} — {n.doraClasse} : {(n.doraClasses as Record<string, string>)[d.classe] ?? d.classe}</p>
+                <h2 className="text-xl font-semibold text-gray-900">{n.doraDetailTitle}</h2>
+                <p className="text-sm text-gray-600">{i.intitule} — {n.doraClasse} : {(n.doraClasses as Record<string, string>)[d.classe] ?? d.classe}</p>
               </div>
-              <button onClick={() => setDoraDetailId(null)} className="text-gray-600 hover:text-gray-600 text-lg leading-none" aria-label={n.cancel}>×</button>
+              <button onClick={() => { setDoraDetailId(null); setError(null) }} className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-gray-700 hover:bg-gray-100 pointer-coarse:size-11" aria-label={n.cancel}><X size={18} aria-hidden="true" /></button>
             </div>
-            {error && <p className="text-xs text-red-600">{error}</p>}
+            {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
 
             {d.aReevaluer && (
-              <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
+              <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
                 <p>{t.reglementaire.aReevaluerAide}</p>
                 {reglementaireActive && <a href={`/reglementaire?incident=${encodeURIComponent(i.id)}`} className="mt-1 inline-block font-medium underline">{t.reglementaire.assess}</a>}
               </div>
             )}
             {!d.aReevaluer && !i.doraReporting?.echeances.some(e => e.phase === 'INITIALE' && e.statut !== 'INAPPLICABLE') && (
-              <p className="text-xs text-gray-500 dark:text-gray-400 italic">{n.doraNonApplicable}</p>
+              <p className="text-sm text-gray-600 italic">{n.doraNonApplicable}</p>
             )}
 
             <div className="space-y-2">
@@ -824,18 +850,18 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
                 <div key={e.phase} className="flex items-center justify-between gap-2 border border-gray-100 dark:border-gray-700 rounded-lg px-3 py-2">
                   <div>
                     <p className="text-sm text-gray-700 dark:text-gray-200">{DORA_PHASE_LABEL[e.phase] ?? e.phase}</p>
-                    <p className="text-[11px] text-gray-600">
+                    <p className="text-sm text-gray-600">
                       {e.echeance ? `${n.doraEcheance} : ${new Date(e.echeance).toLocaleString(locale)}` : '—'}
                       {e.soumiseLe && ` · ${n.doraSoumisLe} ${new Date(e.soumiseLe).toLocaleDateString(locale)}`}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${DORA_STATUT_BADGE[e.statut] ?? DORA_STATUT_BADGE.INAPPLICABLE}`}>
+                    <span className={`text-sm px-2 py-0.5 rounded-full font-medium ${DORA_STATUT_BADGE[e.statut] ?? DORA_STATUT_BADGE.INAPPLICABLE}`}>
                       {(n.doraStatuts as Record<string, string>)[e.statut] ?? e.statut}
                     </span>
                     {canQualify && classeMajeur && !e.soumiseLe && (
                       <button onClick={() => setDoraTimestamp(i.id, DORA_PHASE_FIELD[e.phase])} disabled={busy}
-                        className="btn-secondary text-[11px] disabled:opacity-50">{n.doraMarquerSoumis}</button>
+                        className="btn-secondary text-sm disabled:opacity-50">{n.doraMarquerSoumis}</button>
                     )}
                   </div>
                 </div>
@@ -845,8 +871,8 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
             {canQualify && classeMajeur && (
               <div className="pt-1 border-t border-gray-100 dark:border-gray-700">
                 <button onClick={() => setDoraTimestamp(i.id, 'doraClasseMajeurLe')} disabled={busy}
-                  className="btn-secondary text-xs disabled:opacity-50">{n.doraClasserMajeur}</button>
-                <p className="text-[11px] text-gray-500 mt-1">{n.doraClasserMajeurHint}</p>
+                  className="btn-secondary text-sm disabled:opacity-50">{n.doraClasserMajeur}</button>
+                <p className="text-sm text-gray-600 mt-1">{n.doraClasserMajeurHint}</p>
               </div>
             )}
           </FenetreModale>
@@ -862,7 +888,7 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
 // et rend le focus au bouton ; un clic extérieur, un défilement ou un redimensionnement ferme aussi le menu.
 // Choisir une action rend aussi le focus au bouton AVANT de l'exécuter : une modale ouverte par l'action (ex.
 // « Déclaration ») mémorise ainsi ce bouton comme déclencheur et lui rend le focus à sa fermeture (rejeu B-K1).
-type ActionLigne = { label: string; onClick: () => void; title?: string; disabled?: boolean; danger?: boolean }
+type ActionLigne = { label: string; Icone: LucideIcon; onClick: () => void; title?: string; disabled?: boolean; danger?: boolean }
 function MenuActionsLigne({ label, actions }: { label: string; actions: ActionLigne[] }) {
   const [ouvert, setOuvert] = useState(false)
   const [pos, setPos] = useState<{ top?: number; bottom?: number; right: number } | null>(null)
@@ -875,7 +901,7 @@ function MenuActionsLigne({ label, actions }: { label: string; actions: ActionLi
     const r = bouton.current.getBoundingClientRect()
     const right = Math.max(8, window.innerWidth - r.right)
     // Ouverture vers le haut si la place manque sous le bouton.
-    setPos(window.innerHeight - r.bottom < 220 && r.top > 220 ? { bottom: window.innerHeight - r.top + 4, right } : { top: r.bottom + 4, right })
+    setPos(window.innerHeight - r.bottom < 260 && r.top > 260 ? { bottom: window.innerHeight - r.top + 4, right } : { top: r.bottom + 4, right })
   }, [ouvert])
   // Focus sur la 1ʳᵉ action seulement une fois le menu positionné (donc visible) : un navigateur refuse le focus
   // d'un élément en `visibility: hidden` (rejeu B-K1 : clavier inopérant à la 1ʳᵉ ouverture).
@@ -910,15 +936,18 @@ function MenuActionsLigne({ label, actions }: { label: string; actions: ActionLi
   return (
     <>
       <button ref={bouton} type="button" aria-haspopup="menu" aria-expanded={ouvert} onClick={() => { if (ouvert) fermer(false); else setOuvert(true) }}
-        className="cursor-pointer rounded-sm border border-gray-200 px-2 py-1 text-xs font-medium text-ebios-700 hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">{label}</button>
+        className="inline-flex min-h-9 cursor-pointer items-center rounded-lg border border-gray-300 px-3 text-sm font-medium text-ebios-700 hover:bg-gray-50 pointer-coarse:min-h-11">{label}</button>
       {ouvert && typeof document !== 'undefined' && createPortal(
         <div ref={menu} role="menu" aria-label={label} onKeyDown={clavier}
           style={{ position: 'fixed', top: pos?.top, bottom: pos?.bottom, right: pos?.right ?? 8, visibility: pos ? 'visible' : 'hidden' }}
-          className="z-50 flex min-w-48 flex-col items-start gap-1.5 rounded-lg border border-gray-200 bg-white p-2 text-left shadow-lg dark:border-gray-700 dark:bg-gray-900">
+          className="menu-flottant">
           {actions.map(a => (
-            <button key={a.label} type="button" role="menuitem" tabIndex={-1} title={a.title} disabled={a.disabled}
-              onClick={() => { fermer(true); a.onClick() }}
-              className={`text-xs hover:underline focus:underline disabled:opacity-50 ${a.danger ? 'text-red-500' : 'text-ebios-600'}`}>{a.label}</button>
+            <Fragment key={a.label}>
+              {a.danger && <hr className="my-1 border-gray-200" />}
+              <button type="button" role="menuitem" tabIndex={-1} title={a.title} disabled={a.disabled}
+                onClick={() => { fermer(true); a.onClick() }}
+                className={`menu-element disabled:opacity-70 ${a.danger ? 'text-red-700' : 'text-gray-700'}`}><a.Icone size={16} className="mt-0.5 shrink-0" aria-hidden="true" />{a.label}</button>
+            </Fragment>
           ))}
         </div>,
         document.body,
@@ -926,6 +955,13 @@ function MenuActionsLigne({ label, actions }: { label: string; actions: ActionLi
     </>
   )
 }
+
+// Cellule du tableau : bloc sous 1024 px (carte), cellule au-delà ; l'intitulé de colonne n'est écrit que dans la carte.
+const cellule = 'block px-4 py-1 lg:table-cell lg:py-3'
+const intituleMobile = (texte: string) => <span className="mr-1 text-gray-600 lg:hidden">{texte} :</span>
+
+/** L'analyse de l'incident a-t-elle déjà un contenu ? (sinon sa section s'ouvre repliée) */
+const analyseRemplie = (i: Incident) => !!(i.causeRacine || i.causeDetail || i.leconsApprises || i.chronologie?.length || i.impactsNonFinanciers?.length || i.allocations?.length)
 
 // Champs du lot L1 partagés entre déclaration et qualification : type d'événement,
 // quasi-incident et obligations de notification (attributs pilotant les régimes).
@@ -937,14 +973,14 @@ function L1FieldsBlock<T extends L1Fields>({ v, set, cfg, n, inp }: { v: T; set:
   return (
     <div className="space-y-2">
       {types.length > 0 && (
-        <label className="text-xs text-gray-500 dark:text-gray-400 block">{nn.typeEvenement}
+        <label className="text-sm text-gray-600 block">{nn.typeEvenement}
           <select value={v.typeEvenement} onChange={e => set({ typeEvenement: e.target.value })} className={`${inp} w-full mt-1`}>
             <option value="">—</option>
             {types.map(x => <option key={x.code} value={x.code}>{label(x)}</option>)}
           </select>
         </label>
       )}
-      <fieldset className="text-xs text-gray-600 dark:text-gray-300">
+      <fieldset className="text-sm text-gray-600">
         <legend className="font-medium mb-1">{nn.attributsTitle}</legend>
         <div className="flex flex-wrap gap-x-4 gap-y-1">
           <label className="flex items-center gap-1.5"><input type="checkbox" checked={v.significatif} onChange={e => set({ significatif: e.target.checked })} />{nn.attrSignificatif}</label>
@@ -952,19 +988,19 @@ function L1FieldsBlock<T extends L1Fields>({ v, set, cfg, n, inp }: { v: T; set:
           <label className="flex items-center gap-1.5"><input type="checkbox" checked={v.contractuel} onChange={e => set({ contractuel: e.target.checked })} />{nn.attrContractuel}</label>
         </div>
       </fieldset>
-      <label className="flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-300" title={nn.quasiHint}>
+      <label className="flex items-center gap-1.5 text-sm text-gray-600" title={nn.quasiHint}>
         <input type="checkbox" checked={v.quasiIncident} onChange={e => set({ quasiIncident: e.target.checked })} />{nn.quasiIncident}
       </label>
     </div>
   )
 }
 
-function Tile({ label, value, tone }: { label: string; value: number | string; tone?: 'amber' }) {
-  const color = tone === 'amber' ? 'text-amber-600 dark:text-amber-400' : 'text-gray-800 dark:text-gray-100'
+function Tile({ label, value, tone, actif = false }: { label: string; value: number | string; tone?: 'amber'; actif?: boolean }) {
+  const color = tone === 'amber' ? 'text-amber-700' : 'text-gray-900'
   return (
-    <div className="card p-3">
-      <p className="text-xs text-gray-500 dark:text-gray-400">{label}</p>
-      <p className={`text-2xl font-bold ${color}`}>{value}</p>
+    <div className={`card h-full px-4 py-3 ${actif ? 'ring-2 ring-ebios-600' : ''}`}>
+      <p className="text-sm text-gray-600">{label}</p>
+      <p className={`text-2xl font-bold tabular-nums ${color}`}>{value}</p>
     </div>
   )
 }
