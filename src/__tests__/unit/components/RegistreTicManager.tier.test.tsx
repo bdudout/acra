@@ -24,7 +24,7 @@ beforeEach(() => {
 describe('RegistreTicManager — identité du tiers à la saisie', () => {
   it('l’arrangement rapproché l’indique dans la liste', async () => {
     render(<RegistreTicManager canManage />)
-    expect(await screen.findByLabelText('Identité de tiers rattachée')).toBeInTheDocument()
+    expect(await screen.findByText('Identité de tiers rattachée')).toBeInTheDocument()
   })
   it('choisir une identité préremplit nom, LEI et pays seulement s’ils sont vides, et l’envoie avec la saisie', async () => {
     render(<RegistreTicManager canManage />)
@@ -59,7 +59,7 @@ describe('RegistreTicManager — gravité des messages (UX-8)', () => {
     fetchMock.mockImplementation((_u: string, init?: RequestInit) => (init?.method === 'DELETE' ? ok({ error: 'boom' }, 500) : ok(list)))
     render(<RegistreTicManager canManage />)
     await screen.findByText('C-1')
-    fireEvent.click(screen.getByRole('button', { name: 'Supprimer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Supprimer — C-1' }))
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Supprimer' }))
     const alerte = await screen.findByRole('alert')
     expect(alerte).toHaveTextContent('boom')

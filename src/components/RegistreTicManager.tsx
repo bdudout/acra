@@ -9,11 +9,13 @@
 
 import QualiteDonnee from '@/components/QualiteDonnee'
 import type { BlocageDemandeValidation } from '@/lib/qualite-demande'
-import { Plus, Download, Trash2, Pencil, AlertTriangle, ShieldAlert, ClipboardCheck, ChevronDown } from 'lucide-react'
+import { Plus, Download, Trash2, Pencil, AlertTriangle, ClipboardCheck, ChevronDown, Link2, Workflow } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from '@/lib/i18n/context'
 import { apiErrorMessage } from '@/lib/api-error'
 import ConfirmDialog from '@/components/ConfirmDialog'
+import EnTetePage from '@/components/ui/EnTetePage'
+import { useFocusFormulaire } from '@/lib/use-focus-formulaire'
 import TicContractImportPanel from '@/components/TicContractImportPanel'
 import { QUESTIONNAIRE_TIC, REPONSES_TIC, type ReponseQuestion, type ReponseTic } from '@/lib/tic-questionnaire'
 
@@ -53,6 +55,8 @@ const CRIT_BADGE: Record<string, string> = {
   NON_CRITIQUE: 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300',
 }
 
+const boutonIcone = 'inline-flex size-8 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100 pointer-coarse:size-11 dark:text-gray-300 dark:hover:bg-gray-700'
+
 const emptyForm = {
   reference: '', prestataireNom: '', identifiant: '', pays: '', typeService: 'CLOUD',
   fonctionSupportee: '', criticite: 'NON_CRITIQUE', dateDebut: '', dateFin: '', paysDonnees: '', sousTraitance: false, tierId: '',
@@ -60,7 +64,7 @@ const emptyForm = {
 }
 
 export default function RegistreTicManager({ canManage, peutDemanderQualite = false }: { canManage: boolean; peutDemanderQualite?: boolean }) {
-  const { t } = useTranslation()
+  const { t, locale } = useTranslation()
   const r = t.registreTic
   const [data, setData] = useState<{ arrangements: Arrangement[]; synthese: Synthese; completude: Completude; tiersOptions: { id: string; nom: string; lei: string | null; pays: string | null }[] } | null>(null)
   const [loading, setLoading] = useState(true)
@@ -73,6 +77,7 @@ export default function RegistreTicManager({ canManage, peutDemanderQualite = fa
   const [formErr, setFormErr] = useState<string | null>(null)
   const formErrRef = useRef<HTMLDivElement>(null)
   useEffect(() => { if (formErr) formErrRef.current?.focus() }, [formErr])
+  const formRef = useFocusFormulaire<HTMLFormElement>(showForm ? editing ?? 'nouveau' : null)
   const [confirmDel, setConfirmDel] = useState<string | null>(null)
 
   async function reload() {
@@ -162,78 +167,72 @@ export default function RegistreTicManager({ canManage, peutDemanderQualite = fa
     setOpenQ(null); reload()
   }
 
-  const inputCls = 'w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-ebios-500'
+  const inputCls = 'w-full px-3 py-2 text-base border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-ebios-500'
 
-  if (loading) return <div className="text-center py-12 text-gray-500">{t.loading}</div>
+  if (loading) return <div className="py-12 text-center text-gray-600 dark:text-gray-300">{t.loading}</div>
   const { arrangements, synthese, completude } = data!
 
-  const kpi = (label: string, value: string | number, tone = 'text-gray-900 dark:text-gray-100') => (
+  const kpi = (label: string, value: string | number, tone = 'text-gray-900 dark:text-gray-100', detail?: string) => (
     <div className="card p-4">
       <div className={`text-2xl font-bold ${tone} tabular-nums`}>{value}</div>
-      <div className="text-xs text-gray-500 dark:text-gray-400 leading-snug mt-0.5">{label}</div>
+      <div className="mt-0.5 text-sm leading-snug text-gray-600 dark:text-gray-300">{label}</div>
+      {detail && <div className="mt-0.5 text-sm font-medium text-gray-900 wrap-break-word dark:text-gray-100">{detail}</div>}
     </div>
   )
+  const champs = r.champ as Record<string, string>
+  const libelleChamp = (c: string) => champs[c === 'prestataireNom' ? 'prestataire' : c] ?? c
+  // Sous 1024 px, chaque contrat devient une carte : les rôles ARIA gardent la structure de tableau.
+  const cellule = 'block py-1 lg:table-cell lg:px-3 lg:py-3'
+  const intitule = (texte: string) => <span className="mr-1 text-gray-600 lg:hidden dark:text-gray-300">{texte} :</span>
+  const colonnes = [r.champ.reference, r.champ.prestataire, r.champ.criticite, r.qualif.col, r.champ.dateFin, r.kpi.completude]
 
   return (
     <div className="space-y-6">
-      {/* En-tête */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">{r.title}</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1 max-w-2xl">{r.subtitle}</p>
-        </div>
+      <EnTetePage className="mb-0!" titre={r.title} sousTitre={r.subtitle} actions={
         <div className="flex flex-wrap items-center gap-2">
           {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- téléchargement servi par une route API, pas une page */}
-          <a href="/api/reglementaire/registre-tic?format=csv"
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800">
-            <Download size={15} aria-hidden="true" /> {r.export}
+          <a href="/api/reglementaire/registre-tic?format=csv" className="btn-secondary inline-flex items-center gap-1.5 text-sm">
+            <Download size={16} aria-hidden="true" /> {r.export}
           </a>
           {canManage && (
-            <button type="button" onClick={() => setShowImport(v => !v)} aria-expanded={showImport}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800">
+            <button type="button" onClick={() => setShowImport(v => !v)} aria-expanded={showImport} className="btn-secondary text-sm">
               {t.ticImport.open}
             </button>
           )}
           {canManage && (
-            <button onClick={openCreate}
-              className="inline-flex items-center gap-1.5 bg-ebios-600 hover:bg-ebios-700 text-white text-sm font-medium py-2 px-3 rounded-lg">
-              <Plus size={15} aria-hidden="true" /> {r.add}
+            <button type="button" onClick={openCreate} className="btn-primary inline-flex items-center gap-1.5 text-sm">
+              <Plus size={16} aria-hidden="true" /> {r.add}
             </button>
           )}
         </div>
-      </div>
+      } />
 
       {showImport && canManage && <TicContractImportPanel onImported={reload} />}
 
       {!canManage && (
-        <div className="bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-3 text-sm text-gray-500 dark:text-gray-400">
+        <div className="bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-3 text-sm text-gray-600 dark:text-gray-300">
           {r.readOnly}
         </div>
       )}
 
       {/* KPI */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {kpi(r.kpi.arrangements, synthese.arrangements)}
         {kpi(r.kpi.prestataires, synthese.prestataires)}
-        {kpi(r.kpi.critiques, synthese.critiques, synthese.critiques > 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-900 dark:text-gray-100')}
-        {kpi(r.kpi.concentration, synthese.concentrationTop ? `${Math.round(synthese.concentrationTop.part * 100)}%` : '—')}
-        {kpi(r.kpi.expirent, synthese.expirentBientot, synthese.expirentBientot > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-gray-900 dark:text-gray-100')}
+        {kpi(r.kpi.critiques, synthese.critiques)}
+        {kpi(r.kpi.concentration, synthese.concentrationTop ? `${Math.round(synthese.concentrationTop.part * 100)}%` : '—', undefined, synthese.concentrationTop?.prestataire)}
+        {kpi(r.kpi.expirent, synthese.expirentBientot, synthese.expirentBientot > 0 ? 'text-amber-700 dark:text-amber-400' : undefined)}
         {/* Registre vide : pas de « 100 % » trompeur (audit UX C8). */}
         {completude.total === 0 ? kpi(r.kpi.completude, '—')
-          : kpi(r.kpi.completude, `${Math.round(completude.taux * 100)}%`, completude.incomplets > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-green-600 dark:text-green-400')}
+          : kpi(r.kpi.completude, `${Math.round(completude.taux * 100)}%`)}
       </div>
-      {synthese.concentrationTop && (
-        <p className="text-xs text-gray-500 dark:text-gray-400 -mt-3 flex items-center gap-1">
-          <ShieldAlert size={13} aria-hidden="true" /> {r.kpi.concentration} : <b className="text-gray-700 dark:text-gray-200">{synthese.concentrationTop.prestataire}</b>
-        </p>
-      )}
 
       {info && <p role="status" className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">{info} <a href="/validations" className="underline">{t.doubleValidation.menu}</a></p>}
       {err && <div role="alert" className="bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-red-700 dark:text-red-300 rounded-lg px-3 py-2 text-sm"><AlertTriangle size={14} className="inline align-[-0.15em] mr-1" aria-hidden="true" /> {err}</div>}
       {/* Formulaire */}
       {showForm && canManage && (
-        <form onSubmit={save} className="card p-5 space-y-4">
-          <p className="text-xs text-gray-600 dark:text-gray-300"><span aria-hidden="true" className="text-red-700 dark:text-red-300">*</span> {r.champObligatoire}</p>
+        <form ref={formRef} onSubmit={save} className="card scroll-mt-28 space-y-4 p-4 sm:p-6">
+          <p className="text-sm text-gray-600 dark:text-gray-300"><span aria-hidden="true" className="text-red-700 dark:text-red-300">*</span> {r.champObligatoire}</p>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block"><span className="text-sm text-gray-700 dark:text-gray-300">{r.champ.reference}<span aria-hidden="true" className="ml-0.5 text-red-700 dark:text-red-300">*</span></span>
               <input className={`mt-1 ${inputCls}`} value={form.reference} onChange={e => setForm({ ...form, reference: e.target.value })} required /></label>
@@ -280,103 +279,102 @@ export default function RegistreTicManager({ canManage, peutDemanderQualite = fa
           </div>
           {formErr && <div ref={formErrRef} tabIndex={-1} role="alert" className="bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-red-700 dark:text-red-300 rounded-lg px-3 py-2 text-sm"><AlertTriangle size={14} className="inline align-[-0.15em] mr-1" aria-hidden="true" /> {formErr}</div>}
           <div className="flex gap-2">
-            <button type="submit" className="bg-ebios-600 hover:bg-ebios-700 text-white text-sm font-medium py-2 px-4 rounded-lg">{t.save}</button>
-            <button type="button" onClick={() => setShowForm(false)} className="btn-secondary text-sm py-2 px-4">{t.cancel}</button>
+            <button type="submit" className="btn-primary text-sm">{t.save}</button>
+            <button type="button" onClick={() => setShowForm(false)} className="btn-secondary text-sm">{t.cancel}</button>
           </div>
         </form>
       )}
 
       {/* Tableau */}
       {arrangements.length === 0 ? (
-        <div className="card p-10 text-center text-gray-600 dark:text-gray-400 text-sm">{r.empty}</div>
+        <div className="card p-10 text-center text-base text-gray-600 dark:text-gray-300">{r.empty}</div>
       ) : (
-        <div className="card overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-gray-50 dark:bg-gray-800 text-gray-500 dark:text-gray-400 text-xs">
-              <tr>
-                <th className="text-left font-medium px-3 py-2">{r.champ.reference}</th>
-                <th className="text-left font-medium px-3 py-2">{r.champ.prestataire}</th>
-                <th className="text-left font-medium px-3 py-2">{r.champ.typeService}</th>
-                <th className="text-left font-medium px-3 py-2">{r.champ.criticite}</th>
-                <th className="text-left font-medium px-3 py-2">{r.qualif.colEco}</th>
-                <th className="text-left font-medium px-3 py-2">{r.qualif.col}</th>
-                <th className="text-left font-medium px-3 py-2">{r.champ.dateFin}</th>
-                <th className="text-left font-medium px-3 py-2">{r.complet}</th>
-                {canManage && <th className="px-3 py-2"></th>}
+        <div className="card">
+          <table role="table" aria-label={r.title} className="block w-full text-sm lg:table">
+            <thead role="rowgroup" className="hidden border-b border-gray-200 text-left text-gray-600 lg:table-header-group dark:border-gray-700 dark:text-gray-300">
+              <tr role="row">
+                {colonnes.map(c => <th key={c} role="columnheader" scope="col" className="px-3 py-2 font-medium">{c}</th>)}
+                {canManage && <th role="columnheader" scope="col" className="px-3 py-2"><span className="sr-only">{t.edit}</span></th>}
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup" className="block divide-y divide-gray-200 lg:table-row-group dark:divide-gray-700">
               {arrangements.flatMap(a => [
-                <tr key={a.id} id={`contrat-${a.id}`} className="border-t border-gray-100 dark:border-gray-700 scroll-mt-20 target:bg-amber-50 dark:target:bg-amber-900/20">
-                  <td className="px-3 py-2 font-medium text-gray-800 dark:text-gray-100">{a.reference}
-                    <div className="mt-1 font-normal"><QualiteDonnee cibleType="CONTRAT_TIC" cibleId={a.id} statut={a.statutQualite} contestee={a.contestee} enValidation={a.validationEnAttente} blocageDemande={a.blocageDemande} peutDemander={peutDemanderQualite} onChange={() => { void reload() }} /></div>
+                <tr key={a.id} id={`contrat-${a.id}`} role="row" className="block scroll-mt-28 p-4 align-top target:bg-amber-50 lg:table-row lg:p-0 dark:target:bg-amber-900/20">
+                  <td role="cell" className={cellule}>
+                    <span className="text-base font-medium text-gray-900 wrap-break-word dark:text-gray-100">{a.reference}</span>
+                    <div className="mt-1"><QualiteDonnee cibleType="CONTRAT_TIC" cibleId={a.id} statut={a.statutQualite} contestee={a.contestee} enValidation={a.validationEnAttente} blocageDemande={a.blocageDemande} peutDemander={peutDemanderQualite} onChange={() => { void reload() }} /></div>
                   </td>
-                  <td className="px-3 py-2 text-gray-700 dark:text-gray-200">
-                    {a.prestataireNom}
-                    {a.tierId && <span className="ml-1.5 text-xs text-green-700 dark:text-green-400" role="img" aria-label={r.tierLinked} title={r.tierLinked}>✓</span>}
-                    {a.sousTraitance && <span className="ml-1.5 text-[10px] text-gray-600" title={r.champ.sousTraitance}>⛓</span>}
+                  {/* Type de service, présence dans l'écosystème et liens : en texte sous le prestataire, sans colonne dédiée. */}
+                  <td role="cell" className={`${cellule} text-gray-600 dark:text-gray-300`}>
+                    <p className="text-base text-gray-900 wrap-break-word dark:text-gray-100">{a.prestataireNom}</p>
+                    <p>
+                      {r.typeOpt[a.typeService as keyof typeof r.typeOpt] ?? a.typeService}{' · '}
+                      {a.ecosysteme ? (
+                        <span title={`${r.qualif.ecoMenace} : ${a.ecosysteme.menace.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}`}>
+                          {r.qualif.colEco} : <span className={`rounded-full px-2 py-0.5 font-medium ${ZONE_BADGE[a.ecosysteme.zone] ?? ZONE_BADGE.veille}`}>{(r.qualif.ecoZones as Record<string, string>)[a.ecosysteme.zone] ?? a.ecosysteme.zone}</span>
+                          {a.ecosysteme.critique && ` · ${r.qualif.ecoCritique}`}
+                        </span>
+                      ) : <span title={r.qualif.ecoAbsentHint}>{r.qualif.ecoAbsent}</span>}
+                    </p>
+                    {a.tierId && <p className="flex items-center gap-1"><Link2 size={14} className="shrink-0" aria-hidden="true" /><span>{r.tierLinked}</span></p>}
+                    {a.sousTraitance && <p className="flex items-center gap-1"><Workflow size={14} className="shrink-0" aria-hidden="true" /><span>{r.champ.sousTraitance}</span></p>}
                   </td>
-                  <td className="px-3 py-2 text-gray-500 dark:text-gray-400">{r.typeOpt[a.typeService as keyof typeof r.typeOpt] ?? a.typeService}</td>
-                  <td className="px-3 py-2"><span className={`text-xs px-2 py-0.5 rounded-full font-medium ${CRIT_BADGE[a.criticite] ?? CRIT_BADGE.NON_CRITIQUE}`}>{r.criticiteOpt[a.criticite as keyof typeof r.criticiteOpt] ?? a.criticite}</span></td>
-                  <td className="px-3 py-2">
-                    {a.ecosysteme ? (
-                      <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${ZONE_BADGE[a.ecosysteme.zone] ?? ZONE_BADGE.veille}`}
-                        title={`${r.qualif.ecoMenace} : ${a.ecosysteme.menace.toFixed(1)}${a.ecosysteme.critique ? ' · ' + r.qualif.ecoCritique : ''}`}>
-                        {a.ecosysteme.critique && '★ '}{(r.qualif.ecoZones as Record<string, string>)[a.ecosysteme.zone] ?? a.ecosysteme.zone}
-                      </span>
-                    ) : <span className="text-[11px] text-gray-600" title={r.qualif.ecoAbsentHint}>{r.qualif.ecoAbsent}</span>}
-                  </td>
-                  <td className="px-3 py-2">
-                    <button onClick={() => toggleQ(a)} className="inline-flex items-center gap-1 text-xs hover:underline" aria-expanded={openQ === a.id}>
-                      <ClipboardCheck size={13} aria-hidden="true" className="text-gray-600" />
+                  <td role="cell" className={cellule}>{intitule(r.champ.criticite)}<span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 font-medium ${CRIT_BADGE[a.criticite] ?? CRIT_BADGE.NON_CRITIQUE}`}>{r.criticiteOpt[a.criticite as keyof typeof r.criticiteOpt] ?? a.criticite}</span></td>
+                  <td role="cell" className={cellule}>
+                    {intitule(r.qualif.col)}
+                    <button type="button" onClick={() => toggleQ(a)} className="inline-flex min-h-6 items-center gap-1 whitespace-nowrap hover:underline pointer-coarse:min-h-11" aria-expanded={openQ === a.id}>
                       {a.qualification && a.qualification.repondu > 0
-                        ? <span className={`font-semibold ${scoreTone(a.qualification.score)}`}>{a.qualification.score}%<span className="text-gray-600 font-normal"> · {a.qualification.repondu}/{a.qualification.total}</span></span>
-                        : <span className="text-ebios-600 dark:text-ebios-300">{r.qualif.evaluer}</span>}
-                      <ChevronDown size={12} aria-hidden="true" className={`text-gray-600 transition-transform ${openQ === a.id ? 'rotate-180' : ''}`} />
+                        ? <span className={`font-semibold ${scoreTone(a.qualification.score)}`}>{a.qualification.score}%<span className="font-normal text-gray-600 dark:text-gray-300"> · {a.qualification.repondu}/{a.qualification.total}</span></span>
+                        : <span className="text-ebios-700 dark:text-ebios-300">{r.qualif.evaluer}</span>}
+                      <ChevronDown size={14} aria-hidden="true" className={`text-gray-600 dark:text-gray-300 ${openQ === a.id ? 'rotate-180' : ''}`} />
                     </button>
                   </td>
-                  <td className="px-3 py-2 text-gray-500 dark:text-gray-400 tabular-nums">{a.dateFin ? a.dateFin.slice(0, 10) : '—'}</td>
-                  <td className="px-3 py-2">
+                  <td role="cell" className={`${cellule} whitespace-nowrap tabular-nums text-gray-700 dark:text-gray-200`}>{intitule(r.champ.dateFin)}{a.dateFin ? <span>{new Date(a.dateFin).toLocaleDateString(locale, { timeZone: 'UTC' })}</span> : '—'}</td>
+                  <td role="cell" className={cellule}>
+                    {intitule(r.kpi.completude)}
                     {a.champsManquants.length === 0
-                      ? <span className="text-xs text-green-700 dark:text-green-400 font-medium">{r.complet}</span>
-                      : <span className="text-xs text-amber-700 dark:text-amber-400 font-medium" title={`${r.manque} : ${a.champsManquants.join(', ')}`}>{r.incomplet} ({a.champsManquants.length})</span>}
+                      ? <span className="font-medium text-green-700 dark:text-green-400">{r.complet}</span>
+                      : <>
+                          <span className="font-medium text-amber-700 dark:text-amber-400">{r.incomplet} ({a.champsManquants.length})</span>
+                          <span className="block text-gray-600 dark:text-gray-300"><span className="sr-only">{r.manque} : </span>{a.champsManquants.map(libelleChamp).join(', ')}</span>
+                        </>}
                   </td>
                   {canManage && (
-                    <td className="px-3 py-2 text-right whitespace-nowrap">
-                      <button onClick={() => openEdit(a)} className="text-gray-600 hover:text-ebios-600 p-1" aria-label={t.save}><Pencil size={15} aria-hidden="true" /></button>
-                      <button onClick={() => setConfirmDel(a.id)} className="text-gray-600 hover:text-red-600 dark:text-gray-300 p-1" aria-label={t.delete}><Trash2 size={15} aria-hidden="true" /></button>
+                    <td role="cell" className={`${cellule} whitespace-nowrap lg:text-right`}>
+                      <button type="button" onClick={() => openEdit(a)} title={t.edit} className={`${boutonIcone} hover:text-ebios-700 dark:hover:text-ebios-300`} aria-label={`${t.edit} — ${a.reference}`}><Pencil size={16} aria-hidden="true" /></button>
+                      <button type="button" onClick={() => setConfirmDel(a.id)} title={t.delete} className={`${boutonIcone} hover:text-red-700 dark:hover:text-red-300`} aria-label={`${t.delete} — ${a.reference}`}><Trash2 size={16} aria-hidden="true" /></button>
                     </td>
                   )}
                 </tr>,
                 openQ === a.id && (
-                  <tr key={a.id + '-q'} className="bg-gray-50 dark:bg-gray-800/40">
-                    <td colSpan={canManage ? 9 : 8} className="px-4 py-3">
-                      <p className="text-xs font-semibold text-gray-700 dark:text-gray-200 mb-2 flex items-center gap-1.5">
+                  <tr key={a.id + '-q'} role="row" className="block bg-gray-50 lg:table-row dark:bg-gray-800/40">
+                    <td role="cell" colSpan={canManage ? 7 : 6} className="block p-4 lg:table-cell">
+                      <p className="mb-2 flex text-base font-semibold text-gray-900 dark:text-gray-100 items-center gap-1.5">
                         <ClipboardCheck size={14} aria-hidden="true" /> {r.qualif.title}
                       </p>
                       <div className="space-y-1.5">
                         {QUESTIONNAIRE_TIC.map(q => (
                           <div key={q.id} className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2 items-center border-b border-gray-100 dark:border-gray-700 pb-1.5">
-                            <span className="text-xs text-gray-700 dark:text-gray-200">{q.question}</span>
-                            <div className="flex items-center gap-2">
-                              <select value={qDraft[q.id]?.reponse ?? ''} disabled={!canManage}
+                            <span className="text-sm text-gray-700 dark:text-gray-200">{q.question}</span>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <select aria-label={q.question} value={qDraft[q.id]?.reponse ?? ''} disabled={!canManage}
                                 onChange={e => setQDraft(d => ({ ...d, [q.id]: { reponse: e.target.value, commentaire: d[q.id]?.commentaire ?? '' } }))}
-                                className="text-xs px-2 py-1 rounded-sm border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100">
+                                className="min-h-9 text-sm px-2 py-1 rounded-sm border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100">
                                 <option value="">{r.qualif.reponses.VIDE}</option>
                                 {REPONSES_TIC.map(rep => <option key={rep} value={rep}>{(r.qualif.reponses as Record<string, string>)[rep]}</option>)}
                               </select>
-                              <input type="text" value={qDraft[q.id]?.commentaire ?? ''} disabled={!canManage}
+                              <input type="text" aria-label={`${r.qualif.commentaire} — ${q.question}`} value={qDraft[q.id]?.commentaire ?? ''} disabled={!canManage}
                                 onChange={e => setQDraft(d => ({ ...d, [q.id]: { reponse: d[q.id]?.reponse ?? '', commentaire: e.target.value } }))}
                                 placeholder={r.qualif.commentaire}
-                                className="text-xs px-2 py-1 rounded-sm border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100 w-40" />
+                                className="min-h-9 text-sm px-2 py-1 rounded-sm border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100 min-w-0 flex-1 sm:w-52 sm:flex-none" />
                             </div>
                           </div>
                         ))}
                       </div>
                       {canManage && (
                         <div className="flex gap-2 mt-3">
-                          <button onClick={() => saveQuestionnaire(a)} disabled={qBusy} className="bg-ebios-600 hover:bg-ebios-700 text-white text-xs font-medium py-1.5 px-3 rounded-lg disabled:opacity-50">{r.qualif.save}</button>
-                          <button onClick={() => setOpenQ(null)} className="btn-secondary text-xs py-1.5 px-3">{t.cancel}</button>
+                          <button onClick={() => saveQuestionnaire(a)} disabled={qBusy} className="btn-primary text-sm disabled:opacity-50">{r.qualif.save}</button>
+                          <button onClick={() => setOpenQ(null)} className="btn-secondary text-sm">{t.cancel}</button>
                         </div>
                       )}
                     </td>

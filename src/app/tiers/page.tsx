@@ -5,6 +5,7 @@ import { authOptions } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 import { prisma } from '@/lib/prisma'
 import Navbar from '@/components/Navbar'
+import EnTetePage from '@/components/ui/EnTetePage'
 import { analyseWhereClause, type UserRole } from '@/lib/permissions'
 import { getAnalyseScope } from '@/lib/org-context.server'
 import { getServerT } from '@/lib/i18n'
@@ -24,8 +25,8 @@ export default async function TiersPage() {
   if (!session?.user) redirect('/auth/signin')
 
   const t = await getServerT()
-  const userId = (session.user as any).id
-  const userRole: UserRole = (session.user as any).role ?? 'ANALYSTE'
+  const userId = (session.user as { id: string }).id
+  const userRole: UserRole = ((session.user as { role?: string }).role ?? 'ANALYSTE') as UserRole
   const __org = await getAnalyseScope(userId, userRole)
 
   // Parties prenantes (écosystème) de toutes les analyses accessibles
@@ -79,27 +80,29 @@ export default async function TiersPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <Navbar />
-      <main id="main-content" className="max-w-6xl mx-auto px-4 py-8">
-        <div className="flex items-center gap-4 mb-6 flex-wrap">
-          <div className="flex-1">
-            <h1 className="text-2xl font-bold text-gray-900"><Handshake size={22} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {t.tiers.title}</h1>
-            <p className="text-gray-500 text-sm mt-0.5">{t.tiers.subtitle}</p>
-          </div>
-          {/* Même style que le lien vers la cartographie de l'écosystème. */}
-          <Link href="/tiers/entites" className="btn-secondary text-sm inline-flex items-center gap-1.5 shrink-0" title={t.tiers.explication.bouton}>
-            <Building2 size={16} aria-hidden="true" /> {t.tiers.explication.bouton}
-          </Link>
-          <Link href="/ecosysteme" className="btn-secondary text-sm inline-flex items-center gap-1.5 shrink-0" title={t.tiers.cartoLink}>
-            <Radar size={16} aria-hidden="true" /> {t.tiers.cartoLink}
-          </Link>
-        </div>
+      <main id="main-content" className="cadre py-8">
+        <EnTetePage
+          className="mb-4!"
+          titre={<><Handshake size={28} className="mr-2 inline align-[-0.15em]" aria-hidden="true" />{t.tiers.title}</>}
+          sousTitre={t.tiers.subtitle}
+          actions={<>
+            <Link href="/tiers/entites" className="btn-secondary inline-flex items-center gap-1.5 text-sm">
+              <Building2 size={16} aria-hidden="true" /> {t.tiers.explication.bouton}
+            </Link>
+            <Link href="/ecosysteme" className="btn-secondary inline-flex items-center gap-1.5 text-sm">
+              <Radar size={16} aria-hidden="true" /> {t.tiers.cartoLink}
+            </Link>
+          </>}
+        />
 
-        {/* Service tiers (relation étudiée dans une analyse) ou entité de tiers (personne morale) : la différence en clair. */}
-        <section aria-label={t.tiers.explication.titre} className="mb-5 rounded-lg border border-ebios-100 bg-ebios-50/60 p-4 text-sm text-gray-700 dark:border-ebios-900/50 dark:bg-ebios-900/10 dark:text-gray-200">
-          <h2 className="mb-1 font-semibold text-gray-900 dark:text-gray-100">{t.tiers.explication.titre}</h2>
-          <p><Handshake size={14} className="mr-1 inline align-[-0.1em]" aria-hidden="true" />{t.tiers.explication.service}</p>
-          <p className="mt-1"><Building2 size={14} className="mr-1 inline align-[-0.1em]" aria-hidden="true" />{t.tiers.explication.entite}</p>
-        </section>
+        {/* Service tiers (relation étudiée dans une analyse) ou entité de tiers (personne morale) : aide repliée. */}
+        <details className="mb-6 text-base text-gray-700 dark:text-gray-200">
+          <summary className="min-h-6 cursor-pointer text-sm font-medium text-ebios-700 pointer-coarse:py-3 dark:text-ebios-300">{t.tiers.explication.titre}</summary>
+          <div className="mt-2 max-w-3xl space-y-2 border-l-2 border-gray-300 pl-4 dark:border-gray-600">
+            <p><Handshake size={16} className="mr-1 inline align-[-0.1em]" aria-hidden="true" />{t.tiers.explication.service}</p>
+            <p><Building2 size={16} className="mr-1 inline align-[-0.1em]" aria-hidden="true" />{t.tiers.explication.entite}</p>
+          </div>
+        </details>
 
         <TiersClient tiers={await withTicFlags(consolidateTiers(tiers), __org.activeOrgId)} canMerge={userRole !== 'LECTEUR'} />
       </main>

@@ -17,7 +17,7 @@ export default function RgpdOnglets({ sousTraitant, estAdmin = false }: { sousTr
   if (!sousTraitant) return (
     <div>
       <RopaManager />
-      <p className="mt-6 text-xs text-gray-500 dark:text-gray-400">
+      <p className="mt-6 text-sm text-gray-600 dark:text-gray-300">
         {r.inactif}{' '}
         {estAdmin && <Link href="/configuration?section=options" className="text-ebios-700 dark:text-ebios-300 underline">{r.activer}</Link>}
       </p>
@@ -28,7 +28,7 @@ export default function RgpdOnglets({ sousTraitant, estAdmin = false }: { sousTr
       <div role="tablist" aria-label={t.ropa.title} className="flex flex-wrap gap-1.5 border-b border-gray-200 dark:border-gray-700 mb-5">
         {(['responsable', 'sousTraitant'] as const).map(o => (
           <button key={o} type="button" role="tab" aria-selected={onglet === o} onClick={() => setOnglet(o)}
-            className={`px-3 py-2 text-sm -mb-px border-b-2 ${onglet === o ? 'border-ebios-600 text-ebios-700 dark:text-ebios-300 font-medium' : 'border-transparent text-gray-500'}`}>
+            className={`px-3 py-2 text-base pointer-coarse:min-h-11 -mb-px border-b-2 ${onglet === o ? 'border-ebios-600 text-ebios-700 dark:text-ebios-300 font-medium' : 'border-transparent text-gray-600 dark:text-gray-300'}`}>
             {o === 'responsable' ? r.ongletResponsable : r.ongletSousTraitant}
           </button>
         ))}

@@ -48,11 +48,11 @@ export default function AipdSuiviPanel({ traitement, peutCreerAnalyse, onEnregis
     setErreur((a.erreurs as Record<string, string>)[j.error ?? ''] ?? a.erreurs.defaut)
   }
 
-  const champ = 'mt-1 block w-full rounded-sm border border-gray-300 bg-white px-2 py-1.5 text-sm dark:bg-gray-900 dark:border-gray-600'
-  const label = 'text-xs text-gray-500 dark:text-gray-400'
+  const champ = 'mt-1 block w-full rounded-sm border border-gray-300 bg-white px-2 py-1.5 text-base dark:bg-gray-900 dark:border-gray-600'
+  const label = 'text-sm text-gray-700 dark:text-gray-200'
   return (
     <div className="rounded-sm border border-ebios-200 dark:border-ebios-700 bg-ebios-50/40 dark:bg-ebios-500/5 p-3 space-y-3" role="region" aria-label={a.titre.replace('{nom}', traitement.nom)}>
-      <p className="text-sm font-semibold text-gray-800 dark:text-gray-100">{a.titre.replace('{nom}', traitement.nom)}</p>
+      <p className="text-base font-semibold text-gray-900 dark:text-gray-100">{a.titre.replace('{nom}', traitement.nom)}</p>
       <div className="grid md:grid-cols-3 gap-3">
         <label className={label}>{a.statut}
           <select aria-label={a.statut} value={statut} onChange={e => changerStatut(e.target.value)} className={champ}>
@@ -68,18 +68,18 @@ export default function AipdSuiviPanel({ traitement, peutCreerAnalyse, onEnregis
         </label>
         <label className={label}>{a.date}<input aria-label={a.date} type="date" value={date} onChange={e => setDate(e.target.value)} className={champ} /></label>
       </div>
-      {peutCreerAnalyse && <Link href="/analyses/new" className="text-xs text-ebios-700 dark:text-ebios-300 underline">{a.creerAnalyse}</Link>}
+      {peutCreerAnalyse && <Link href="/analyses/new" className="text-sm text-ebios-700 dark:text-ebios-300 underline">{a.creerAnalyse}</Link>}
       {statut === 'NON_RETENUE' && (
         <label className={`${label} block`}>{a.justification}
           <textarea aria-label={a.justification} value={justification} onChange={e => setJustification(e.target.value)} rows={2} className={champ} />
         </label>
       )}
       {statut === 'REALISEE' && (
-        <label className="inline-flex items-center gap-1.5 text-xs text-gray-700 dark:text-gray-200">
+        <label className="inline-flex items-center gap-1.5 text-sm text-gray-700 dark:text-gray-200">
           <input type="checkbox" checked={consultation} onChange={e => setConsultation(e.target.checked)} />{a.consultation}
         </label>
       )}
-      {erreur && <p role="alert" className="text-sm text-red-600">{erreur}</p>}
+      {erreur && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{erreur}</p>}
       <div className="flex gap-2">
         <button type="button" onClick={enregistrer} className="btn-primary text-sm">{a.enregistrer}</button>
         <button type="button" onClick={onAnnuler} className="btn-secondary text-sm">{a.annuler}</button>
