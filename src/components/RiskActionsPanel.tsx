@@ -26,7 +26,7 @@ const STATUT_BADGE: Record<string, string> = {
 // Plan d'action d'un risque du registre : liste + création/édition inline.
 // `onChange` remonte au parent pour rafraîchir la synthèse d'avancement.
 export default function RiskActionsPanel({ riskId, canEdit, onChange }: { riskId: string; canEdit: boolean; onChange: () => void }) {
-  const { t } = useTranslation()
+  const { t, locale } = useTranslation()
   const a = t.riskActions
   const [actions, setActions] = useState<Action[]>([])
   const [loading, setLoading] = useState(true)
@@ -96,7 +96,7 @@ export default function RiskActionsPanel({ riskId, canEdit, onChange }: { riskId
 
       {canEdit && showForm && (
         <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-3 mb-3 space-y-2">
-          {error && <p className="text-xs text-red-600">{error}</p>}
+          {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
           <input value={form.intitule} onChange={e => setForm(f => ({ ...f, intitule: e.target.value }))} placeholder={a.intitulePlaceholder} className={`${inp} w-full`} />
           <div className="flex flex-wrap gap-2 items-center">
             <input value={form.responsable} onChange={e => setForm(f => ({ ...f, responsable: e.target.value }))} placeholder={a.responsablePlaceholder} list={respListId} className={inp} />
@@ -114,20 +114,20 @@ export default function RiskActionsPanel({ riskId, canEdit, onChange }: { riskId
         </div>
       )}
 
-      {loading ? <p className="text-xs text-gray-400">…</p>
-        : actions.length === 0 ? <p className="text-xs text-gray-400 italic">{a.empty}</p>
+      {loading ? <p className="text-sm text-gray-600">…</p>
+        : actions.length === 0 ? <p className="text-sm text-gray-600">{a.empty}</p>
         : (
           <ul className="space-y-1.5">
             {actions.map(x => (
-              <li key={x.id} className="flex items-center gap-3 text-sm">
-                <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${STATUT_BADGE[x.statutEffectif] ?? STATUT_BADGE.A_FAIRE}`}>{(a.statuts as Record<string, string>)[x.statutEffectif] ?? x.statutEffectif}</span>
-                <span className="flex-1 text-gray-700 dark:text-gray-200 truncate" title={x.intitule}>{x.intitule}</span>
-                {x.priorite && <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${PRIORITE_BADGE[x.priorite] ?? PRIORITE_BADGE.MAJEUR}`}>{(a.priorites as Record<string, string>)[x.priorite] ?? x.priorite}</span>}
-                {x.responsable && <span className="text-xs text-gray-400">{x.responsable}</span>}
-                {x.echeance && <span className="text-xs text-gray-400">{x.echeance.slice(0, 10)}</span>}
+              <li key={x.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                <span className={`text-sm px-1.5 py-0.5 rounded-full font-medium ${STATUT_BADGE[x.statutEffectif] ?? STATUT_BADGE.A_FAIRE}`}>{(a.statuts as Record<string, string>)[x.statutEffectif] ?? x.statutEffectif}</span>
+                <span className="min-w-0 flex-1 basis-48 text-gray-700 dark:text-gray-200 wrap-break-word">{x.intitule}</span>
+                {x.priorite && <span className={`text-sm px-1.5 py-0.5 rounded-full font-medium ${PRIORITE_BADGE[x.priorite] ?? PRIORITE_BADGE.MAJEUR}`}>{(a.priorites as Record<string, string>)[x.priorite] ?? x.priorite}</span>}
+                {x.responsable && <span className="text-sm text-gray-600">{x.responsable}</span>}
+                {x.echeance && <span className="text-sm text-gray-600">{new Date(x.echeance).toLocaleDateString(locale, { timeZone: 'UTC' })}</span>}
                 {canEdit && <>
-                  <button onClick={() => startEdit(x)} className="text-xs text-ebios-600 hover:underline">{a.edit}</button>
-                  <button onClick={() => remove(x.id)} className="text-xs text-red-500 hover:underline">{a.delete}</button>
+                  <button onClick={() => startEdit(x)} className="min-h-6 text-sm text-ebios-700 hover:underline pointer-coarse:min-h-11">{a.edit}</button>
+                  <button onClick={() => remove(x.id)} className="min-h-6 text-sm text-red-700 hover:underline pointer-coarse:min-h-11">{a.delete}</button>
                 </>}
               </li>
             ))}

@@ -25,7 +25,7 @@ export default async function ProcessusPage() {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       <Navbar />
-      <main className="max-w-4xl mx-auto px-4 py-8">
+      <main id="main-content" className="cadre py-8">
         <ProcessusManager canEdit={scope.role ? isAdminRole(scope.role) : false} peutDemanderQualite={scope.role ? peutDemanderValidationQualite(scope.role) : false} />
       </main>
     </div>

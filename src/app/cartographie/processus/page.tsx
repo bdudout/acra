@@ -9,6 +9,7 @@ import { isAdminRole, type UserRole } from '@/lib/permissions'
 import { getServerT } from '@/lib/i18n'
 import { ETAPES_CARTO, resolveProcessusCarto, prochaineRevue, statutRevue } from '@/lib/processus-carto'
 import Navbar from '@/components/Navbar'
+import EnTetePage from '@/components/ui/EnTetePage'
 import ProcessusCartoView from '@/components/ProcessusCartoView'
 import { superAdminSansOrganisation } from '@/lib/choisir-organisation'
 import ChoisirOrganisation from '@/components/ChoisirOrganisation'
@@ -44,12 +45,9 @@ export default async function ProcessusCartoPage() {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       <Navbar />
-      <main id="main-content" className="max-w-4xl mx-auto px-4 py-8">
-        <Link href="/cartographie" className="text-sm text-ebios-600 hover:underline">← {t.processusCarto.backToCarto}</Link>
-        <header className="mt-3 mb-6">
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">{t.processusCarto.title}</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">{t.processusCarto.subtitle}</p>
-        </header>
+      <main id="main-content" className="cadre py-8">
+        <EnTetePage titre={t.processusCarto.title} sousTitre={t.processusCarto.subtitle}
+          avant={<Link href="/cartographie" className="inline-flex min-h-6 items-center text-ebios-700 hover:underline pointer-coarse:min-h-11">← {t.processusCarto.backToCarto}</Link>} />
         <ProcessusCartoView processus={processus} faits={faits} canEdit={canEdit} />
       </main>
     </div>

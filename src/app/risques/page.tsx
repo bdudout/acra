@@ -1,4 +1,3 @@
-import { AlertTriangle } from 'lucide-react'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { redirect } from 'next/navigation'
@@ -9,6 +8,7 @@ import { analyseWhereClause, type UserRole } from '@/lib/permissions'
 import { getAnalyseScope } from '@/lib/org-context.server'
 import { getServerT } from '@/lib/i18n'
 import { getRiskTier } from '@/lib/risk-scale'
+import EnTetePage from '@/components/ui/EnTetePage'
 import RisquesClient, { type RisqueRow } from '@/components/RisquesClient'
 
 // Désactiver le cache Next.js pour toujours afficher les données fraîches
@@ -102,48 +102,40 @@ export default async function RisquesPage({ searchParams }: PageProps) {
   }
 
   const FILTERS_NIVEAU = [
-    { key: 'all',      href: '/risques',             label: t.risques.filterAll,      count: counts.all,      active: 'bg-gray-100 text-gray-800' },
-    { key: 'critique', href: '/risques?niveau=critique', label: t.risques.filterCritique, count: counts.critique, active: 'bg-red-100 text-red-800' },
-    { key: 'eleve',    href: '/risques?niveau=eleve',    label: t.risques.filterEleve,    count: counts.eleve,    active: 'bg-orange-100 text-orange-800' },
-    { key: 'modere',   href: '/risques?niveau=modere',   label: t.risques.filterModere,   count: counts.modere,   active: 'bg-yellow-100 text-yellow-800' },
-    { key: 'faible',   href: '/risques?niveau=faible',   label: t.risques.filterFaible,   count: counts.faible,   active: 'bg-green-100 text-green-800' },
+    { key: 'all',      href: '/risques',             label: t.risques.filterAll,      count: counts.all, pastille: '' },
+    { key: 'critique', href: '/risques?niveau=critique', label: t.risques.filterCritique, count: counts.critique, pastille: 'bg-red-600' },
+    { key: 'eleve',    href: '/risques?niveau=eleve',    label: t.risques.filterEleve,    count: counts.eleve, pastille: 'bg-orange-500' },
+    { key: 'modere',   href: '/risques?niveau=modere',   label: t.risques.filterModere,   count: counts.modere, pastille: 'bg-yellow-400' },
+    { key: 'faible',   href: '/risques?niveau=faible',   label: t.risques.filterFaible,   count: counts.faible, pastille: 'bg-green-600' },
   ]
 
   return (
     <div className="min-h-screen bg-gray-50">
       <Navbar />
-      <main id="main-content" className="max-w-6xl mx-auto px-4 py-8">
+      <main id="main-content" className="cadre py-8">
 
-        {/* En-tête */}
-        <div className="flex items-center gap-4 mb-6 flex-wrap">
-          <div className="flex-1">
-            <h1 className="text-2xl font-bold text-gray-900"><AlertTriangle size={22} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {t.risques.title}</h1>
-            <p className="text-gray-500 text-sm mt-0.5">{t.risques.subtitle}</p>
-          </div>
-        </div>
+        <EnTetePage titre={t.risques.title} sousTitre={t.risques.subtitle} />
 
         {/* Filtres par niveau de risque */}
-        <div className="flex flex-wrap gap-2 mb-6">
-          <span className="text-xs text-gray-500 self-center font-medium uppercase tracking-wide w-full sm:w-auto">{t.risques.levelLabel}</span>
+        <nav aria-label={t.risques.levelLabel} className="flex flex-wrap items-center gap-2 mb-4">
+          <span className="w-full text-sm font-medium text-gray-600 sm:w-auto">{t.risques.levelLabel}</span>
           {FILTERS_NIVEAU.map(f => (
             <Link
               key={f.key}
               href={f.href}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium border transition-colors ${
+              aria-current={activeNiveau === f.key ? 'page' : undefined}
+              className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition-colors pointer-coarse:min-h-11 ${
                 activeNiveau === f.key
-                  ? `${f.active} border-transparent shadow-xs`
-                  : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300'
+                  ? 'border-ebios-600 bg-ebios-100 font-semibold text-ebios-800'
+                  : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
               }`}
             >
+              {f.pastille && <span aria-hidden="true" className={`size-2.5 rounded-full ${f.pastille}`} />}
               {f.label}
-              <span className={`text-xs rounded-full px-1.5 py-0.5 font-bold ${
-                activeNiveau === f.key ? 'bg-white/60' : 'bg-gray-100'
-              }`}>
-                {f.count}
-              </span>
+              <span className="font-semibold tabular-nums">{f.count}</span>
             </Link>
           ))}
-        </div>
+        </nav>
 
         {/* Table + recherche (client) */}
         <RisquesClient
