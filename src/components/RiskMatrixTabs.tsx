@@ -47,7 +47,7 @@ export default function RiskMatrixTabs({
 
   return (
     <div className="card p-5 min-w-0">
-      <h2 className="text-sm font-medium text-gray-500 mb-3 dark:text-gray-400">{t.analysis.riskMatrix}</h2>
+      <h2 className="mb-3 text-xl font-semibold text-gray-900 dark:text-gray-100">{t.analysis.riskMatrix}</h2>
       <div role="tablist" aria-label={t.analysis.riskMatrix} className="flex gap-1 mb-4 bg-gray-100 rounded-lg p-1 dark:bg-gray-900">
         {TAB_DEFS.map(([key, label]) => (
           <button
@@ -66,8 +66,8 @@ export default function RiskMatrixTabs({
         ))}
       </div>
 
-      {tab === 'current' && <p className="text-xs text-gray-500 mb-3 dark:text-gray-400">{tabs.currentHint}</p>}
-      {tab === 'residual' && <p className="text-xs text-gray-500 mb-3 dark:text-gray-400">{tabs.residualHint}</p>}
+      {tab === 'current' && <p className="mb-3 text-sm text-gray-600 dark:text-gray-400">{tabs.currentHint}</p>}
+      {tab === 'residual' && <p className="mb-3 text-sm text-gray-600 dark:text-gray-400">{tabs.residualHint}</p>}
 
       <RiskMatrix config={config} risks={active} />
     </div>

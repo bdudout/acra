@@ -3,7 +3,7 @@ import VueAnalyseProjet from '@/components/VueAnalyseProjet'
 import TitreEditable from '@/components/TitreEditable'
 import AssocierProjet from '@/components/AssocierProjet'
 import { projetLieAccessible } from '@/lib/projet360-sources.server'
-import { AlertTriangle, BarChart3, BookOpen, CheckCircle2, Compass, FileJson, Landmark, Link2, Lock, Map as MapIcon, Settings, ShieldCheck, User, VenetianMask } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Compass, Landmark, Link2, Lock, Map as MapIcon, Settings, ShieldCheck, User, VenetianMask } from 'lucide-react'
 import { ATELIER_ICONS } from '@/lib/atelier-icons'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
@@ -27,9 +27,8 @@ import { analyseGelee } from '@/lib/gel-analyse'
 import { verrouStatut, peutOuvrirNouvelleVersion } from '@/lib/analyse-statut-transition'
 import { avancementAnalyse, cleLibelleStatut, clotureeApresApprobation, estCloturee, etatAtelier } from '@/lib/analyse-statut-affichage'
 import AccessPanel from '@/components/AccessPanel'
-import PDFExportButton from '@/components/PDFExportButton'
-import PptxExportButton from '@/components/PptxExportButton'
-import DocxExportButton from '@/components/DocxExportButton'
+import ExportAnalyseMenu from '@/components/ExportAnalyseMenu'
+import SectionRepliable from '@/components/ui/SectionRepliable'
 import { sousSecteursOf } from '@/lib/sous-secteurs'
 import { patternsOf } from '@/lib/patterns-archi'
 import AnalyseMetaEditor from '@/components/AnalyseMetaEditor'
@@ -103,7 +102,7 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
     return (
       <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
         <Navbar />
-        <main id="main-content" className="max-w-5xl mx-auto px-4 py-8">
+        <main id="main-content" className="cadre py-8">
           <AccesAnalyseRefuse analyseId={analyse.id} nom={analyse.nom} />
         </main>
       </div>
@@ -198,6 +197,11 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
     obligatoire: qualificationObligatoire, atelierCourant: analyse.atelierCourant,
   })
 
+  // En tête seulement si elle bloque l'atelier 1 ; sinon après les étapes, la matrice et l'approbation (refonte, vue 06).
+  const qualificationBloquante = qualificationPrompt && qualificationObligatoire
+  // Facultative à remplir, ou réponses reprises du projet à vérifier : questionnaire dans une section repliable.
+  const qualificationAFaire = qualificationPrompt || (editable && !locked && qualif.reprises.length > 0)
+
   // Une analyse APPROUVE compte comme terminée (fusion visuelle) : 100 %, tous les ateliers consultables.
   const pct = avancementAnalyse(analyse.statut, analyse.atelierCourant)
   // Ateliers localisés : structure (num, icône, couleur) de ATELIERS_META + texte traduit (t.ateliersMeta)
@@ -219,22 +223,39 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
     />
   )
 
+  const questionnaire = (
+    <QualificationPanel
+      analyseId={analyse.id}
+      initial={qualif.answers}
+      reprisesProjet={qualif.reprises}
+      canEdit={editable && !locked}
+      secteur={analyse.secteur}
+      methode={analyse.methode}
+      config={orgConfig.qualificationQuestionnaire}
+      defaultOpen={qualificationAFaire}
+      sansEnTete={qualificationAFaire}
+    />
+  )
+  // Deuxième partie de la page : une colonne vide laisse toute la largeur à l'autre.
+  const colonneGauche = analyse.mesures.length > 0 || analyse.partiesPrenantes.length > 0
+  const colonneDroite = isOwner || orgConfig.acceptationRisquesActive || orgConfig.derogationsActive || conformitePie !== null
+
   return (
     <div className="min-h-screen bg-gray-50">
       <Navbar />
 
-      <main id="main-content" className="max-w-5xl mx-auto px-4 py-8">
+      <main id="main-content" className="cadre py-8">
         <VueAnalyseProjet active="analyse" projet={projet && { id: projet.id, nom: projet.nom }} analyses={[{ id: analyse.id, nom: analyse.nom }]} />
         {/* Analyse cyber sans projet : créer un projet lié ou lier un projet existant. */}
         {!analyse.projetSourceId && editable && !locked && orgConfig.projets360Active && analyse.methode !== 'PROJET_360' && <div className="mb-4"><AssocierProjet analyseId={analyse.id} /></div>}
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 mb-8 flex-wrap">
-          <div>
+        <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+          <div className="min-w-0">
             <div className="flex items-center gap-2 mb-2">
               <Link href="/analyses" className="text-gray-500 hover:text-gray-600 text-sm">{t.analysis.backToList}</Link>
             </div>
-            <TitreEditable analyseId={analyse.id} nom={analyse.nom} canEdit={editable && !locked} labels={t.titreAnalyse} className="text-2xl font-bold text-gray-900" />
-            <p className="text-gray-500 mt-1 flex items-center gap-1.5">
+            <TitreEditable analyseId={analyse.id} nom={analyse.nom} canEdit={editable && !locked} labels={t.titreAnalyse} className="text-[clamp(2rem,1.5rem+1.4vw,2.375rem)] font-bold leading-tight tracking-tight text-gray-900 wrap-break-word" />
+            <p className="mt-1 flex items-center gap-1.5 text-base text-gray-600">
               <span>{[analyse.organisation, analyse.secteur].filter(Boolean).join(' · ') || t.analysis.metaMissing}</span>
               <AnalyseMetaEditor
                 analyseId={analyse.id}
@@ -247,13 +268,13 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
                 canEdit={isOwner && !locked}
               />
             </p>
-            <div className="flex items-center gap-3 mt-2 flex-wrap">
-              <span className={`text-xs px-2.5 py-1 rounded-full font-medium ${statutInfo.color}`}>
+            <div className="flex items-center gap-x-3 gap-y-2 mt-3 flex-wrap">
+              <span className={`text-sm px-2.5 py-1 rounded-full font-medium ${statutInfo.color}`}>
                 {statutInfo.icon} {(t.statusLabels as Record<string, string>)[statutVu] ?? statutInfo.label}
               </span>
-              {clotureeApresApprobation(analyse.statut, !!analyse.approuveLe) && <span className="text-xs text-gray-500">{t.analyses.closedNote}</span>}
+              {clotureeApresApprobation(analyse.statut, !!analyse.approuveLe) && <span className="text-sm text-gray-500">{t.analyses.closedNote}</span>}
               {isProtectedMention((analyse as any).mentionProtection) && (
-                <span className="text-xs px-2.5 py-1 rounded-full font-medium bg-red-100 text-red-700">
+                <span className="text-sm px-2.5 py-1 rounded-full font-medium bg-red-100 text-red-700">
                   <ShieldCheck size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.mentionProtection.levels[normalizeMentionProtection((analyse as any).mentionProtection)]}
                 </span>
               )}
@@ -264,7 +285,7 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
                 return <QualiteDonnee cibleType="ANALYSE" cibleId={analyse.id} statut={q.statut} contestee={q.contestee} enValidation={validationAnalyseEnCours(analyse.statut, qualiteAnalyse?.validationEnAttente)} blocageDemande={qualiteAnalyse?.blocageDemande} peutDemander={peutDemanderValidationQualite(roleWorkflow) && !controlerAnalyseDemandable(analyse.statut, analyse.risques.length)} titre={t.qualiteDonnee.aideAnalyse} />
               })()}
               {!isOwner && (
-                <span className="text-xs px-2 py-1 rounded-full bg-gray-100 text-gray-600">
+                <span className="text-sm px-2 py-1 rounded-full bg-gray-100 text-gray-600">
                   <User size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.analysis.sharedBy} {analyse.user?.name ?? analyse.user?.email}
                 </span>
               )}
@@ -272,27 +293,27 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
                 {t.analysis.modifiedOn} {formatDate(analyse.updatedAt, locale)}
               </span>
               {locked && (
-                <span className="text-xs px-2 py-1 rounded-full bg-green-100 text-green-700">
+                <span className="text-sm px-2 py-1 rounded-full bg-green-100 text-green-700">
                   <Lock size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {analyse.statut === 'SOUMIS' ? t.analysis.readOnlySubmitted : t.analysis.readOnly}
                 </span>
               )}
               {(analyse as any).isSocle && (
-                <span className="text-xs px-2 py-1 rounded-full bg-purple-100 text-purple-700 font-medium">
+                <span className="text-sm px-2 py-1 rounded-full bg-purple-100 text-purple-700 font-medium">
                   <Landmark size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.a11y.baselineAnalysis}
                 </span>
               )}
               {(analyse as any).socle && (
-                <span className="text-xs px-2 py-1 rounded-full bg-indigo-100 text-indigo-700">
+                <span className="text-sm px-2 py-1 rounded-full bg-indigo-100 text-indigo-700">
                   <Link2 size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.socleHeritage.inheritsFrom} <Link href={`/analyses/${(analyse as any).socle.id}`} className="underline hover:text-indigo-900">{(analyse as any).socle.nom}</Link>
                 </span>
               )}
-              <span className="text-xs px-2 py-1 rounded-full bg-gray-100 text-gray-600 font-mono">
+              <span className="text-sm px-2 py-1 rounded-full bg-gray-100 text-gray-600 font-mono">
                 v{formatVersion((analyse as any).versionMajeure ?? 1, (analyse as any).versionMineure ?? 0)}
               </span>
             </div>
           </div>
 
-          <div className="flex gap-2 flex-wrap">
+          <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
             {editable && !locked && (
               <Link
                 href={`/analyses/${analyse.id}/atelier/${analyse.atelierCourant}`}
@@ -311,62 +332,34 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
               </Link>
             )}
             {/* Export disponible pour toutes les analyses */}
-            <>
-              <PDFExportButton analyseId={analyse.id} />
-              <DocxExportButton analyseId={analyse.id} />
-              <PptxExportButton analyseId={analyse.id} />
-              <a href={`/api/export/${analyse.id}?format=xlsx&lang=${locale}`} className="btn-secondary">
-                <BookOpen size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> Excel
-              </a>
-              <a href={`/api/export/${analyse.id}?format=csv`} className="btn-secondary">
-                <BarChart3 size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> CSV
-              </a>
-              <a href={`/api/export/${analyse.id}?format=json`} className="btn-secondary">
-                <FileJson size={14} className="inline align-[-0.15em] mr-1" aria-hidden="true" />JSON
-              </a>
-            </>
+            <ExportAnalyseMenu analyseId={analyse.id} />
           </div>
         </div>
 
         {versionsEnHaut && <div className="mb-6">{versions}</div>}
 
-        {/* Qualification mise en avant AVANT les ateliers tant qu'incomplète
-            (facultative ou — si configuré — obligatoire avant l'atelier 1). */}
-        {qualificationPrompt && (
-          <div className={`mb-6 rounded-xl border p-4 ${qualificationObligatoire ? 'border-amber-300 bg-amber-50' : 'border-ebios-200 bg-ebios-50'}`}>
+        {/* Qualification obligatoire incomplète : mise en avant AVANT les ateliers (elle conditionne l'atelier 1). */}
+        {qualificationBloquante && (
+          <div className="mb-6 rounded-xl border border-amber-300 bg-amber-50 p-4">
             <div className="flex items-start gap-3 mb-3">
-              <span aria-hidden="true">{qualificationObligatoire ? <AlertTriangle size={18} className="text-amber-600" /> : <Compass size={18} className="text-gray-500" />}</span>
+              <AlertTriangle size={18} className="mt-1 shrink-0 text-amber-600" aria-hidden="true" />
               <div>
-                <h2 className={`text-sm font-semibold ${qualificationObligatoire ? 'text-amber-900' : 'text-ebios-800'}`}>
-                  {qualificationObligatoire ? t.qualification.promptRequiredTitle : t.qualification.promptOptionalTitle}
-                </h2>
-                <p className={`text-xs mt-0.5 ${qualificationObligatoire ? 'text-amber-800' : 'text-ebios-700'}`}>
-                  {qualificationObligatoire ? t.qualification.promptRequiredText : t.qualification.promptOptionalText}
-                </p>
+                <h2 className="text-xl font-semibold text-amber-900">{t.qualification.promptRequiredTitle}</h2>
+                <p className="mt-0.5 text-sm text-amber-800">{t.qualification.promptRequiredText}</p>
               </div>
             </div>
-            <QualificationPanel
-              analyseId={analyse.id}
-              initial={qualif.answers}
-              reprisesProjet={qualif.reprises}
-              canEdit={editable && !locked}
-              secteur={analyse.secteur}
-              methode={analyse.methode}
-              config={orgConfig.qualificationQuestionnaire}
-              defaultOpen
-              sansEnTete
-            />
+            {questionnaire}
           </div>
         )}
 
         {/* Progress */}
         <div className="card p-5 mb-6">
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="font-semibold text-gray-800">{t.analysis.progressTitle}</h2>
-            <span className="text-sm text-gray-500">{pct}%{currentAtelier ? ` — ${currentAtelier.titre}` : ''}</span>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            <h2 className="text-xl font-semibold text-gray-900">{t.analysis.progressTitle}</h2>
+            <span className="text-sm text-gray-600">{pct}%{currentAtelier ? ` — ${currentAtelier.titre}` : ''}</span>
           </div>
-          <div className="bg-gray-200 rounded-full h-3 mb-4">
-            <div className={`h-3 rounded-full transition-all ${pct === 100 ? 'bg-green-500' : 'bg-ebios-500'}`} style={{ width: `${pct}%` }} />
+          <div className="bg-gray-200 rounded-full h-2 mb-4">
+            <div className={`h-2 rounded-full ${pct === 100 ? 'bg-green-500' : 'bg-ebios-500'}`} style={{ width: `${pct}%` }} />
           </div>
           <div className="grid grid-cols-5 gap-2">
             {ateliersL.map(a => {
@@ -375,37 +368,22 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
                 <Link
                   key={a.num}
                   href={accessible ? `/analyses/${analyse.id}/atelier/${a.num}` : '#'}
+                  aria-current={active ? 'step' : undefined}
+                  aria-label={`${a.num}. ${a.titre}`}
                   className={`p-3 rounded-xl text-center transition-colors ${
                     done    ? 'bg-ebios-100 text-ebios-700 hover:bg-ebios-200' :
                     active  ? 'bg-ebios-600 text-white shadow-xs' :
-                    'bg-gray-50 text-gray-500 cursor-not-allowed'
+                    'bg-gray-50 text-gray-600 cursor-not-allowed'
                   }`}
                 >
-                  <div className="text-xl mb-1">{done ? <CheckCircle2 size={20} className="inline text-green-600" aria-hidden="true" /> : (() => { const AtIcon = ATELIER_ICONS[a.num - 1]; return AtIcon ? <AtIcon size={20} className="text-gray-500" aria-hidden="true" /> : null })()}</div>
-                  <div className="text-xs font-medium hidden sm:block">{a.titre}</div>
-                  <div className="text-xs sm:hidden">{a.num}</div>
+                  <div className="text-xl mb-1">{done ? <CheckCircle2 size={20} className="inline text-green-600" aria-hidden="true" /> : (() => { const AtIcon = ATELIER_ICONS[a.num - 1]; return AtIcon ? <AtIcon size={20} className={`inline ${active ? 'text-white' : 'text-gray-500'}`} aria-hidden="true" /> : null })()}</div>
+                  <div className="hidden text-sm font-medium sm:block">{a.titre}</div>
+                  <div className="text-sm font-medium sm:hidden">{a.num}</div>
                 </Link>
               )
             })}
           </div>
         </div>
-
-        {/* Questionnaire de qualification (cf. fiche Club EBIOS — cadrage).
-            Mis en avant plus haut tant qu'incomplet ; ici en consultation/édition
-            une fois renseigné (ou en lecture seule). */}
-        {qualificationActive && !qualificationPrompt && (
-          <div className="mb-6">
-            <QualificationPanel
-              analyseId={analyse.id}
-              initial={qualif.answers}
-              reprisesProjet={qualif.reprises}
-              canEdit={editable && !locked}
-              secteur={analyse.secteur}
-              methode={analyse.methode}
-              config={orgConfig.qualificationQuestionnaire}
-            />
-          </div>
-        )}
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 min-w-0">
           {/* Colonne principale */}
@@ -423,7 +401,7 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
                   <div className="text-2xl font-bold text-gray-800">
                     {s.value}{s.total !== null && s.total > 0 ? <span className="text-sm text-gray-500">/{s.total}</span> : ''}
                   </div>
-                  <div className="text-xs text-gray-500">{s.label}</div>
+                  <div className="text-sm text-gray-600">{s.label}</div>
                 </div>
               ))}
             </div>
@@ -449,37 +427,10 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
               />
             )}
 
-            {/* Radar de menace de l'écosystème */}
-            {analyse.partiesPrenantes.length > 0 && (
-              <EcosystemRadar
-                parties={analyse.partiesPrenantes.map((p: any) => ({
-                  id: p.id, nom: p.nom, nomCourt: p.nomCourt ?? undefined, type: p.type,
-                  exposition: p.exposition, fiabilite: p.fiabilite,
-                  dependance: p.dependance, penetration: p.penetration, maturite: p.maturite, confiance: p.confiance,
-                  critique: p.critique, rang: p.rang, cle: p.cle ?? undefined, parentCle: p.parentCle ?? undefined,
-                }))}
-                manageTiersHref={`/analyses/${analyse.id}/atelier/3`}
-                manageTiersPerPoint
-              />
-            )}
-
-            {/* Camembert de conformité au référentiel du socle (propre ou héritée) —
-                après les matrices de risques, avant le top des risques. */}
-            {conformitePie && (
-              <ConformitePie
-                stats={conformitePie.stats}
-                frameworkNom={conformitePie.frameworkNom}
-                title={t.analysis.conformiteTitle}
-                rateLabel={t.dashboard.conformiteRate}
-                labels={t.conformite.statuts as { conforme: string; partiel: string; non_conforme: string; na: string; deroge: string }}
-                note={conformitePie.note}
-              />
-            )}
-
             {/* Risques top 5 */}
             {analyse.risques.length > 0 && (
               <div className="card p-5">
-                <h2 className="font-semibold text-gray-800 mb-4">{t.analysis.topRisks}</h2>
+                <h2 className="mb-4 text-xl font-semibold text-gray-900">{t.analysis.topRisks}</h2>
                 <div className="space-y-2">
                   {([...analyse.risques] as Array<{ id: string; nom: string; niveauRisque: number; strategie: string }>)
                     .sort((a, b) => b.niveauRisque - a.niveauRisque)
@@ -490,14 +441,14 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
                         <Link
                           key={r.id}
                           href={`/analyses/${analyse.id}/atelier/5`}
-                          className="flex items-center gap-3 p-3 rounded-lg bg-gray-50 hover:bg-gray-100 transition-colors cursor-pointer"
+                          className="flex flex-wrap items-center gap-x-3 gap-y-1 p-3 rounded-lg bg-gray-50 hover:bg-gray-100 transition-colors cursor-pointer"
                           title={t.analysis.editRiskTreatment}
                         >
-                          <span className={`text-xs px-2 py-0.5 rounded-full font-medium shrink-0 ${niveau.bg} ${niveau.color}`}>
+                          <span className={`text-sm px-2 py-0.5 rounded-full font-medium shrink-0 ${niveau.bg} ${niveau.color}`}>
                             {niveau.label} ({r.niveauRisque})
                           </span>
-                          <span className="text-sm text-gray-800 flex-1">{r.nom}</span>
-                          <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
+                          <span className="min-w-[12rem] flex-1 text-base text-gray-800">{r.nom}</span>
+                          <span className={`text-sm px-2 py-0.5 rounded-full font-medium ${
                             r.strategie === 'REDUIRE' ? 'bg-blue-100 text-blue-700' :
                             r.strategie === 'ACCEPTER' ? 'bg-green-100 text-green-700' :
                             r.strategie === 'TRANSFERER' ? 'bg-yellow-100 text-yellow-700' :
@@ -511,53 +462,10 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
                 </div>
               </div>
             )}
-
-            {/* Plan d'action */}
-            {analyse.mesures.length > 0 && (
-              <div className="card p-5">
-                <h2 className="font-semibold text-gray-800 mb-4">{t.analysis.actionPlanTitle} ({analyse.mesures.length} {t.analysis.measuresLabel})</h2>
-                <div className="space-y-2">
-                  {([...analyse.mesures] as Array<{ id: string; nom: string; priorite: number; statut: string; responsable?: string | null }>)
-                    .sort((a, b) => a.priorite - b.priorite)
-                    .slice(0, 8)
-                    .map(m => (
-                      <Link
-                        key={m.id}
-                        href={`/analyses/${analyse.id}/atelier/5?tab=mesures`}
-                        className="flex items-center gap-3 p-3 rounded-lg bg-gray-50 hover:bg-gray-100 transition-colors cursor-pointer"
-                        title={t.analysis.editMeasure}
-                      >
-                        <span className={`text-xs font-bold w-6 shrink-0 ${
-                          m.priorite === 1 ? 'text-red-600' :
-                          m.priorite === 2 ? 'text-orange-700' :
-                          m.priorite === 3 ? 'text-yellow-700' : 'text-gray-500'
-                        }`}>P{m.priorite}</span>
-                        <span className="text-sm text-gray-800 flex-1">{m.nom}</span>
-                        <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                          m.statut === 'REALISE' ? 'bg-green-100 text-green-700' :
-                          m.statut === 'EN_COURS' ? 'bg-blue-100 text-blue-700' :
-                          'bg-gray-100 text-gray-600'
-                        }`}>{m.statut.replace('_', ' ')}</span>
-                        {m.responsable && (
-                          <span className="text-xs text-gray-500 hidden sm:inline">{m.responsable}</span>
-                        )}
-                      </Link>
-                    ))}
-                </div>
-              </div>
-            )}
           </div>
 
-          {/* Colonne latérale — Accès & Approbation */}
+          {/* Colonne latérale : approbation, puis accès */}
           <div className="space-y-4 min-w-0">
-            {/* Socle toggle — visible pour le propriétaire et l'admin */}
-            {isOwner && (
-              <SocleToggle
-                analyseId={analyse.id}
-                isSocle={(analyse as any).isSocle ?? false}
-                heritiersCount={(analyse as any)._count?.heritiers ?? 0}
-              />
-            )}
             <AccessPanel
               analyseId={analyse.id}
               statut={analyse.statut}
@@ -577,6 +485,83 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
               approbateurId={analyse.approbateurId ?? null}
               approbations={(analyse as { methode?: string }).methode === 'PROJET_360' ? sanitizeApprobations((analyse as { approbations?: unknown }).approbations) : undefined}
             />
+          </div>
+        </div>
+
+        {/* Qualification (cf. fiche Club EBIOS, cadrage) : repliée après les résultats ; ouverte tant que l'atelier 1 n'est pas passé. */}
+        {qualificationActive && !qualificationBloquante && (
+          <div className="mt-6">
+            {qualificationAFaire ? (
+              <SectionRepliable
+                titre={<><Compass size={18} className="mr-2 inline align-[-0.15em]" aria-hidden="true" />{qualificationPrompt ? t.qualification.promptOptionalTitle : t.qualification.title}</>}
+                resume={qualif.reprises.length > 0 ? t.qualification.reprisesProjet.replace('{n}', String(qualif.reprises.length)) : t.qualification.notRealized}
+                ouvertParDefaut={qualificationPrompt}
+              >
+                {qualificationPrompt && <p className="mb-3 text-sm text-gray-600">{t.qualification.promptOptionalText}</p>}
+                {questionnaire}
+              </SectionRepliable>
+            ) : questionnaire}
+          </div>
+        )}
+
+        {(colonneGauche || colonneDroite) && (
+        <div className="mt-6 grid grid-cols-1 lg:grid-cols-3 gap-6 min-w-0">
+          {colonneGauche && (
+          <div className={`space-y-6 min-w-0 ${colonneDroite ? 'lg:col-span-2' : 'lg:col-span-3'}`}>
+            {/* Plan d'action */}
+            {analyse.mesures.length > 0 && (
+              <div className="card p-5">
+                <h2 className="mb-4 text-xl font-semibold text-gray-900">{t.analysis.actionPlanTitle} ({analyse.mesures.length} {t.analysis.measuresLabel})</h2>
+                <div className="space-y-2">
+                  {([...analyse.mesures] as Array<{ id: string; nom: string; priorite: number; statut: string; responsable?: string | null }>)
+                    .sort((a, b) => a.priorite - b.priorite)
+                    .slice(0, 8)
+                    .map(m => (
+                      <Link
+                        key={m.id}
+                        href={`/analyses/${analyse.id}/atelier/5?tab=mesures`}
+                        className="flex flex-wrap items-center gap-x-3 gap-y-1 p-3 rounded-lg bg-gray-50 hover:bg-gray-100 transition-colors cursor-pointer"
+                        title={t.analysis.editMeasure}
+                      >
+                        <span className={`text-sm font-bold w-6 shrink-0 ${
+                          m.priorite === 1 ? 'text-red-600' :
+                          m.priorite === 2 ? 'text-orange-700' :
+                          m.priorite === 3 ? 'text-yellow-700' : 'text-gray-500'
+                        }`}>P{m.priorite}</span>
+                        <span className="min-w-[12rem] flex-1 text-base text-gray-800">{m.nom}</span>
+                        <span className={`text-sm px-2 py-0.5 rounded-full font-medium ${
+                          m.statut === 'REALISE' ? 'bg-green-100 text-green-700' :
+                          m.statut === 'EN_COURS' ? 'bg-blue-100 text-blue-700' :
+                          'bg-gray-100 text-gray-600'
+                        }`}>{(t.actions.statut as Record<string, string>)[m.statut] ?? m.statut}</span>
+                        {m.responsable && (
+                          <span className="text-sm text-gray-600">{m.responsable}</span>
+                        )}
+                      </Link>
+                    ))}
+                </div>
+              </div>
+            )}
+
+            {/* Radar de menace de l'écosystème */}
+            {analyse.partiesPrenantes.length > 0 && (
+              <EcosystemRadar
+                parties={analyse.partiesPrenantes.map((p: any) => ({
+                  id: p.id, nom: p.nom, nomCourt: p.nomCourt ?? undefined, type: p.type,
+                  exposition: p.exposition, fiabilite: p.fiabilite,
+                  dependance: p.dependance, penetration: p.penetration, maturite: p.maturite, confiance: p.confiance,
+                  critique: p.critique, rang: p.rang, cle: p.cle ?? undefined, parentCle: p.parentCle ?? undefined,
+                }))}
+                manageTiersHref={`/analyses/${analyse.id}/atelier/3`}
+                manageTiersPerPoint
+              />
+            )}
+          </div>
+          )}
+
+          {/* Décisions et conformité */}
+          {colonneDroite && (
+          <div className={`min-w-0 ${colonneGauche ? 'space-y-4' : 'grid gap-4 lg:col-span-3 lg:grid-cols-2 lg:items-start'}`}>
             {/* Acceptation des risques résiduels (Direction métier) — si activée pour l'org. */}
             {orgConfig.acceptationRisquesActive && (
               <ResidualRisksPanel
@@ -605,8 +590,29 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
                 locale={locale}
               />
             )}
+            {/* Camembert de conformité au référentiel du socle (propre ou héritée). */}
+            {conformitePie && (
+              <ConformitePie
+                stats={conformitePie.stats}
+                frameworkNom={conformitePie.frameworkNom}
+                title={t.analysis.conformiteTitle}
+                rateLabel={t.dashboard.conformiteRate}
+                labels={t.conformite.statuts as { conforme: string; partiel: string; non_conforme: string; na: string; deroge: string }}
+                note={conformitePie.note}
+              />
+            )}
+            {/* Socle toggle — visible pour le propriétaire et l'admin */}
+            {isOwner && (
+              <SocleToggle
+                analyseId={analyse.id}
+                isSocle={(analyse as any).isSocle ?? false}
+                heritiersCount={(analyse as any)._count?.heritiers ?? 0}
+              />
+            )}
           </div>
+          )}
         </div>
+        )}
         {!versionsEnHaut && <div className="mt-6">{versions}</div>}
       </main>
     </div>

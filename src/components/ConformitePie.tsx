@@ -34,10 +34,10 @@ export default function ConformitePie({ stats, frameworkNom, title, rateLabel, l
 
   return (
     <div className="card p-5">
-      <h2 className="font-semibold text-gray-800 mb-1"><ShieldCheck size={22} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {title}</h2>
-      <p className="text-xs text-gray-500 mb-3">{frameworkNom}{note ? ` · ${note}` : ''}</p>
+      <h2 className="mb-1 text-xl font-semibold text-gray-900"><ShieldCheck size={20} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {title}</h2>
+      <p className="mb-3 text-sm text-gray-600">{frameworkNom}{note ? ` · ${note}` : ''}</p>
       <div className="flex items-center gap-5 flex-wrap">
-        <div className="relative" style={{ width: 120, height: 120 }}>
+        <div className="relative shrink-0" style={{ width: 120, height: 120 }}>
           <svg viewBox="0 0 120 120" width={120} height={120} role="img" aria-label={`${stats.tauxConformite}% ${rateLabel}`}>
             <circle cx={60} cy={60} r={R} fill="none" stroke="#f3f4f6" strokeWidth={STROKE} />
             {total > 0 && SEGS.map(seg => {
@@ -59,11 +59,10 @@ export default function ConformitePie({ stats, frameworkNom, title, rateLabel, l
               acc += len
               return el
             })}
-            <text x={60} y={57} textAnchor="middle" className="fill-gray-800" style={{ fontSize: 22, fontWeight: 700 }}>{stats.tauxConformite}%</text>
-            <text x={60} y={73} textAnchor="middle" className="fill-gray-400" style={{ fontSize: 9 }}>{rateLabel}</text>
+            <text x={60} y={68} textAnchor="middle" className="fill-gray-800" style={{ fontSize: 22, fontWeight: 700 }}>{stats.tauxConformite}%</text>
           </svg>
         </div>
-        <ul className="text-xs space-y-1.5 min-w-[140px]">
+        <ul className="min-w-[140px] flex-1 space-y-1.5 text-sm">
           {SEGS.map(seg => {
             const label = labels[seg.labelKey]
             // Masque « Dérogé » quand il n'y en a pas (bruit inutile) ou si non traduit.
@@ -81,6 +80,8 @@ export default function ConformitePie({ stats, frameworkNom, title, rateLabel, l
           </li>
         </ul>
       </div>
+      {/* Hors du dessin : dans l'anneau, le libellé débordait. Le chiffre est déjà lu avec lui (aria-label). */}
+      <p aria-hidden="true" className="mt-2 text-sm text-gray-600">{rateLabel}</p>
     </div>
   )
 }

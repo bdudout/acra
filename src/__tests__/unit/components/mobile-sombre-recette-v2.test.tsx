@@ -182,6 +182,6 @@ describe('KO-R5-4 — mobile 375 px : la matrice des risques défile au lieu d�
     const page = source('app/analyses/[id]/page.tsx')
     expect(page).toMatch(/<div className="grid grid-cols-1 lg:grid-cols-3 gap-6 min-w-0">/)
     expect(page).toMatch(/<div className="lg:col-span-2 space-y-6 min-w-0">/)
-    expect(page).toMatch(/<div className="space-y-4 min-w-0">\s*\{\/\* Socle toggle/)
+    expect(page).toMatch(/<div className="space-y-4 min-w-0">\s*<AccessPanel/)
   })
 })
