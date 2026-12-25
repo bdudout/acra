@@ -190,7 +190,7 @@ describe('66 — plan de traitement', () => {
 describe('91 — onglet actif', () => {
   it('l’onglet actif est annoncé, pas seulement coloré', () => {
     monter({ initialTab: 'mesures' })
-    expect(screen.getByRole('button', { name: new RegExp(`^${a5.tabMesures} \\(2\\)`) })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: new RegExp(`^${a5.tabRisques} \\(2\\)`) })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: new RegExp(`^${a5.tabMesures} \\(2\\)`) })).toHaveAttribute('aria-current', 'true')
+    expect(screen.getByRole('button', { name: new RegExp(`^${a5.tabRisques} \\(2\\)`) })).not.toHaveAttribute('aria-current')
   })
 })

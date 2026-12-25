@@ -41,6 +41,7 @@ import { useTranslation } from '@/lib/i18n/context'
 import { uid } from '@/lib/uid'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import BrouillonAtelier from '@/components/BrouillonAtelier'
+import { OngletsAtelier } from '@/components/workshops/CommunAteliers'
 import ZoneEdition, { BoutonConsultation } from '@/components/workshops/ZoneEdition'
 import AutoSaveBadge from '@/components/AutoSaveBadge'
 import SectionRepliable from '@/components/ui/SectionRepliable'
@@ -482,20 +483,11 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
         </div>
       </div>
 
-      <div className="grid grid-cols-3 border-b border-gray-300">
-        {([
-          { id: 'risques',  Icone: AlertTriangle, label: `${t.workshop.a5.tabRisques} (${risques.length})` },
-          { id: 'mesures',  Icone: ShieldCheck,   label: `${t.workshop.a5.tabMesures} (${mesures.length})` },
-          { id: 'synthese', Icone: BarChart3,     label: t.workshop.a5.tabPlan },
-        ] as const).map(({ id, Icone, label }) => (
-          <button key={id} type="button" onClick={() => setTab(id)} aria-pressed={tab === id}
-            className={`-mb-px flex min-h-11 items-center justify-center gap-2 rounded-t-lg border-b-3 px-2 py-2 text-sm transition-colors ${tab === id
-              ? 'border-ebios-700 bg-ebios-50 font-semibold text-ebios-700 dark:border-ebios-300'
-              : 'border-transparent font-medium text-gray-600 hover:bg-gray-100'}`}>
-            <Icone size={16} className="hidden shrink-0 sm:block" aria-hidden="true" />{label}
-          </button>
-        ))}
-      </div>
+      <OngletsAtelier actif={tab} onChange={setTab} onglets={[
+        { id: 'risques',  Icon: AlertTriangle, label: `${t.workshop.a5.tabRisques} (${risques.length})` },
+        { id: 'mesures',  Icon: ShieldCheck,   label: `${t.workshop.a5.tabMesures} (${mesures.length})` },
+        { id: 'synthese', Icon: BarChart3,     label: t.workshop.a5.tabPlan },
+      ]} />
 
       {/* ── RISQUES ─────────────────────────────────────────────────────── */}
       {tab === 'risques' && (
