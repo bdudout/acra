@@ -45,7 +45,7 @@ describe('/admin/security — interrupteur SSO accessible au clavier', () => {
 
   it('aides des champs SSO et MFA : plus de text-gray-400', () => {
     const src = readFileSync(join(process.cwd(), 'src/app/admin/security/page.tsx'), 'utf8')
-    const aides = src.split('\n').filter(l => /<p className="[^"]*text-xs[^"]*">\{t\.(sso|mfa)\.\w+(Hint|Desc)\}/.test(l))
+    const aides = src.split('\n').filter(l => /<p className="[^"]*text-(?:xs|sm)[^"]*">\{t\.(sso|mfa)\.\w+(Hint|Desc)\}/.test(l))
     expect(aides.length).toBeGreaterThan(5)
     for (const l of aides) expect(l).not.toMatch(/(?<![\w:/-])text-gray-(?:300|400)(?![\w/-])/)
   })

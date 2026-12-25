@@ -59,26 +59,26 @@ export default function BackupManagementPanel() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">{t.version.backup.sectionTitle}</h2>
+        <h2 className="mr-auto text-xl font-semibold text-gray-900 dark:text-gray-100">{t.version.backup.sectionTitle}</h2>
         <button type="button" className="btn-primary text-sm disabled:opacity-50" disabled={busy || !info.agentAvailable} title={info.agentAvailable ? undefined : t.version.backup.agentRequired} onClick={() => void backupNow()}>{t.version.backup.now}</button>
         {message && <span className="text-sm text-ebios-700">{message}</span>}
       </div>
       {info.haProfile && (
         <div className="space-y-1 rounded-md border border-ebios-200 bg-ebios-50 p-3 text-sm dark:border-gray-700 dark:bg-gray-800">
           <p className="font-medium">{t.version.backup.haTitle}</p>
-          <p className="text-xs text-gray-700 dark:text-gray-300">{t.version.backup.haIntro}</p>
+          <p className="text-sm text-gray-700 dark:text-gray-300">{t.version.backup.haIntro}</p>
         </div>
       )}
       {!info.agentAvailable && (
         <div className="space-y-2 rounded-md bg-gray-50 p-3 text-sm dark:bg-gray-800">
           <p className="font-medium">{t.version.backup.agentInstallTitle}</p>
-          <p className="text-xs text-gray-600 dark:text-gray-300">{t.version.backup.agentWhy}</p>
+          <p className="text-sm text-gray-600 dark:text-gray-300">{t.version.backup.agentWhy}</p>
           <div className="flex flex-wrap items-center gap-2">
             <code className="rounded-sm bg-white px-2 py-1 font-mono text-xs dark:bg-gray-900">{AGENT_INSTALL}</code>
-            <button type="button" className="btn-secondary text-xs" onClick={() => void copyCommand()}>{t.version.backup.copyCommand}</button>
-            {copied && <span className="text-xs text-ebios-700">{t.version.backup.copied}</span>}
+            <button type="button" className="btn-secondary text-sm" onClick={() => void copyCommand()}>{t.version.backup.copyCommand}</button>
+            {copied && <span className="text-sm text-ebios-700">{t.version.backup.copied}</span>}
           </div>
-          <p className="text-xs text-gray-500">{t.version.backup.agentAfter}</p>
+          <p className="text-sm text-gray-600">{t.version.backup.agentAfter}</p>
         </div>
       )}
       <BackupSchedulePanel key={JSON.stringify(backup.policy)} policy={backup.policy} stats={backup.stats} agentAvailable={info.agentAvailable} offsiteConfigured={Boolean(info.offsite)} onChanged={load} />

@@ -55,7 +55,7 @@ export default function RetentionJournal() {
       <h2 className="font-semibold text-gray-900 dark:text-gray-100">{l.titre}</h2>
       <p className="text-gray-600 dark:text-gray-300">{l.aide}</p>
       <div className="mt-2 flex flex-wrap items-end gap-2">
-        <label className="text-xs text-gray-700 dark:text-gray-200">{l.duree.replace('{min}', String(etat.min)).replace('{max}', String(etat.max))}
+        <label className="text-sm text-gray-700 dark:text-gray-200">{l.duree.replace('{min}', String(etat.min)).replace('{max}', String(etat.max))}
           <input type="number" min={etat.min} max={etat.max} className="input mt-1 block w-32 text-sm" placeholder={l.illimitee} value={saisie} onChange={e => setSaisie(e.target.value)} />
         </label>
         <button type="button" className="btn-secondary text-sm" onClick={enregistrer}>{l.enregistrer}</button>
@@ -63,7 +63,7 @@ export default function RetentionJournal() {
       {message && <p role={message.ok ? 'status' : 'alert'} className={`mt-1 ${message.ok ? 'text-green-800 dark:text-green-300' : 'text-red-700 dark:text-red-300'}`}>{message.texte}</p>}
       <p className="mt-2 text-gray-600 dark:text-gray-300">{etat.retentionMois == null ? l.actuelleIllimitee : l.actuelle.replace('{n}', String(etat.retentionMois))}</p>
       {etat.purges.length > 0 && (
-        <ul aria-label={l.purges} className="mt-2 space-y-1 text-xs text-gray-700 dark:text-gray-200">
+        <ul aria-label={l.purges} className="mt-2 space-y-1 text-sm text-gray-700 dark:text-gray-200">
           {etat.purges.map(p => (
             <li key={p.id}>{l.purge.replace('{date}', new Date(p.createdAt).toLocaleString(locale)).replace('{n}', p.nb.toLocaleString(locale)).replace('{seq}', p.jusquaSeq)} — <code className="break-all">{p.archiveCle}</code> <span className="text-gray-600 dark:text-gray-400">(SHA-256 {p.archiveSha256.slice(0, 16)}…)</span></li>
           ))}

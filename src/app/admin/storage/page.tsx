@@ -3,9 +3,9 @@
 import { useEffect } from 'react'
 import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
-import { HardDrive } from 'lucide-react'
 import Navbar from '@/components/Navbar'
 import AdminNav from '@/components/AdminNav'
+import EnTetePage from '@/components/ui/EnTetePage'
 import StorageUsagePanel from '@/components/StorageUsagePanel'
 import BackupManagementPanel from '@/components/BackupManagementPanel'
 import { useTranslation } from '@/lib/i18n/context'
@@ -30,19 +30,14 @@ export default function AdminStoragePage() {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       <Navbar />
-      <main id="main-content" className="max-w-6xl mx-auto px-4 py-8 space-y-6">
+      <main id="main-content" className="cadre py-8 space-y-6">
         <AdminNav active="storage" />
-        <header>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
-            <HardDrive size={22} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {t.admin.navStorage}
-          </h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">{t.admin.storage.intro}</p>
-        </header>
-        <section className="card p-6">
+        <EnTetePage titre={t.admin.navStorage} sousTitre={t.admin.storage.intro} />
+        <section className="card p-4 sm:p-6">
           <StorageUsagePanel />
         </section>
         {isSuperAdmin && (
-          <section className="card p-6">
+          <section className="card p-4 sm:p-6">
             <BackupManagementPanel />
           </section>
         )}

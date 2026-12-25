@@ -54,34 +54,34 @@ export default function BackupSchedulePanel({ policy: initial, stats, agentAvail
 
   return (
     <div className="space-y-3">
-      <h3 className="flex items-center gap-1.5 text-sm font-semibold text-gray-800"><CalendarClock size={15} aria-hidden="true" /> {b.title}</h3>
-      <p className="text-xs text-gray-500">{b.intro}</p>
+      <h3 className="flex items-center gap-1.5 font-semibold text-gray-900"><CalendarClock size={15} aria-hidden="true" /> {b.title}</h3>
+      <p className="text-sm text-gray-600">{b.intro}</p>
 
       <div className="space-y-2">
         {(['daily', 'weekly', 'monthly'] as Tier[]).map(tier => (
           <div key={tier} className="flex flex-wrap items-center gap-3 text-sm">
-            <label className="flex w-36 items-center gap-2 font-medium">
+            <label className="flex min-h-9 w-40 items-center gap-2 font-medium">
               <input type="checkbox" aria-label={labels[tier]} checked={policy[tier].enabled} onChange={e => setTier(tier, { enabled: e.target.checked })} /> {labels[tier]}
             </label>
             <label className="flex items-center gap-1">
-              <input type="number" min={1} max={60} aria-label={`${labels[tier]} — ${b.keep}`} className="input w-16" value={policy[tier].keep} disabled={!policy[tier].enabled} onChange={e => setTier(tier, { keep: num(e.target.value, 1, 60) })} /> {b.keep}
+              <input type="number" min={1} max={60} aria-label={`${labels[tier]} — ${b.keep}`} className="input w-20" value={policy[tier].keep} disabled={!policy[tier].enabled} onChange={e => setTier(tier, { keep: num(e.target.value, 1, 60) })} /> {b.keep}
             </label>
             {tier === 'weekly' && (
               <label className="flex items-center gap-1">{b.weekday}
-                <select className="input" value={policy.weekly.weekday} disabled={!policy.weekly.enabled} onChange={e => setTier('weekly', { weekday: Number(e.target.value) })}>
+                <select className="input w-auto" value={policy.weekly.weekday} disabled={!policy.weekly.enabled} onChange={e => setTier('weekly', { weekday: Number(e.target.value) })}>
                   {b.weekdays.map((w, i) => <option key={i} value={i}>{w}</option>)}
                 </select>
               </label>
             )}
             {tier === 'monthly' && (
               <label className="flex items-center gap-1">{b.day}
-                <input type="number" min={1} max={28} className="input w-16" value={policy.monthly.day} disabled={!policy.monthly.enabled} onChange={e => setTier('monthly', { day: num(e.target.value, 1, 28) })} />
+                <input type="number" min={1} max={28} className="input w-20" value={policy.monthly.day} disabled={!policy.monthly.enabled} onChange={e => setTier('monthly', { day: num(e.target.value, 1, 28) })} />
               </label>
             )}
           </div>
         ))}
-        <label className="flex items-center gap-2 text-sm">{b.hour}
-          <select className="input" value={policy.hour} onChange={e => setPolicy(p => ({ ...p, hour: Number(e.target.value) }))}>
+        <label className="flex flex-wrap items-center gap-2 text-sm">{b.hour}
+          <select className="input w-auto" value={policy.hour} onChange={e => setPolicy(p => ({ ...p, hour: Number(e.target.value) }))}>
             {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
           </select>
         </label>
@@ -96,22 +96,26 @@ export default function BackupSchedulePanel({ policy: initial, stats, agentAvail
           {verdict.status === 'OK' ? <CheckCircle2 size={15} className="mt-0.5 shrink-0" aria-hidden="true" /> : <AlertTriangle size={15} className="mt-0.5 shrink-0" aria-hidden="true" />}
           <span>{verdictText}</span>
         </p>
-        {stats && stats.lastScheduledPointBytes === null && stats.lastPreUpdatePointBytes === null && <p className="text-xs text-gray-500">{b.noMeasure}</p>}
+        {stats && stats.lastScheduledPointBytes === null && stats.lastPreUpdatePointBytes === null && <p className="text-sm text-gray-600">{b.noMeasure}</p>}
       </div>
 
+      {(advice.length > 0 || !offsiteConfigured) && (
+      <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
       {advice.length > 0 && (
-        <ul data-testid="advice" className="list-disc space-y-0.5 pl-5 text-sm text-amber-800">
+        <ul data-testid="advice" className="list-disc space-y-1 pl-5">
           {advice.map(a => <li key={a}>{adviceText[a]}</li>)}
-          <li className="list-none -ml-5 pl-5 text-xs text-gray-500">{b.recommended}</li>
+          <li className="list-none -ml-5">{b.recommended}</li>
         </ul>
       )}
-      {!offsiteConfigured && <p className="text-sm text-amber-800">{b.offsiteHint}</p>}
+      {!offsiteConfigured && <p>{b.offsiteHint}</p>}
+      </div>
+      )}
 
       <p data-testid="last-run" className={`text-sm ${lastKo ? 'text-red-700' : 'text-gray-600'}`}>
         {lastOk ? fill(b.lastRun, { when: new Date(stats!.lastRunAt!).toLocaleString(locale), tiers: stats!.lastTiers.map(x => labels[x]).join(', ') })
           : lastKo ? fill(b.lastFail, { code: String(stats!.lastCode) }) : b.never}
       </p>
-      <p data-testid="next-runs" className="text-xs text-gray-500">
+      <p data-testid="next-runs" className="text-sm text-gray-600">
         {b.next} : {(['daily', 'weekly', 'monthly'] as Tier[]).filter(k => policy[k].enabled).map(k => `${labels[k]} ${day(runs[k])}`).join(' · ')}
       </p>
 

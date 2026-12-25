@@ -100,14 +100,14 @@ export default function VersionCard() {
   const states = v.states as Record<string, string>
 
   return (
-    <div className="card p-5 mb-8">
+    <div className="card p-4 sm:p-6 mb-6">
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
-          <h2 className="text-base font-semibold text-gray-800 mb-0.5">{v.title}</h2>
-          <p className="text-sm text-gray-500">
+          <h2 className="text-xl font-semibold text-gray-900 mb-1">{v.title}</h2>
+          <p className="text-sm text-gray-600">
             {v.installed} <span className="font-mono font-medium text-gray-800">{info?.current ?? '—'}</span>
             {info && (
-              <span className={`ml-2 rounded-full px-2 py-0.5 text-[11px] font-medium ${info.channel === 'beta' ? 'bg-amber-100 text-amber-800' : 'bg-green-100 text-green-800'}`}>
+              <span className={`ml-2 rounded-full px-2 py-0.5 text-xs font-medium ${info.channel === 'beta' ? 'bg-amber-100 text-amber-800' : 'bg-green-100 text-green-800'}`}>
                 {info.channel === 'beta' ? (info.base ? v.channelBeta.replace('{base}', info.base) : v.channelBetaShort) : v.channelStable}
               </span>
             )}
@@ -120,7 +120,7 @@ export default function VersionCard() {
 
       <div className="mt-3 text-sm">
         {loading && !info ? (
-          <span className="text-gray-400">{v.checking}</span>
+          <span className="text-gray-600">{v.checking}</span>
         ) : !info || !info.reachable ? (
           <span className="inline-flex items-center gap-1.5 text-amber-700">
             <AlertTriangle size={15} aria-hidden="true" /> {v.unreachable}

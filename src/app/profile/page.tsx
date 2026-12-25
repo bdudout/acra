@@ -9,6 +9,7 @@ import { LOCALES, LOCALE_LABELS } from '@/lib/i18n'
 import { useTheme, type ThemeMode } from '@/lib/theme'
 import SelfServiceDeletionPanel from '@/components/SelfServiceDeletionPanel'
 import RecapActionsToggle from '@/components/RecapActionsToggle'
+import EnTetePage from '@/components/ui/EnTetePage'
 
 // Validation locale de la politique de mots de passe (miroir de src/lib/password-policy.ts)
 interface PolicyShape {
@@ -27,13 +28,13 @@ const DEFAULT_POLICY: PolicyShape = {
   requireSpecial: true,
 }
 
-function checkPassword(password: string, policy: PolicyShape) {
+function checkPassword(password: string, policy: PolicyShape, l: { ruleMinLength: string; ruleUppercase: string; ruleLowercase: string; ruleDigit: string; ruleSpecial: string }) {
   return [
-    { ok: password.length >= policy.minLength,         label: `${policy.minLength} caractères minimum` },
-    { ok: !policy.requireUppercase || /[A-Z]/.test(password), label: 'Au moins une majuscule' },
-    { ok: !policy.requireLowercase || /[a-z]/.test(password), label: 'Au moins une minuscule' },
-    { ok: !policy.requireNumbers  || /[0-9]/.test(password), label: 'Au moins un chiffre' },
-    { ok: !policy.requireSpecial  || /[^A-Za-z0-9]/.test(password), label: 'Au moins un caractère spécial' },
+    { ok: password.length >= policy.minLength,         label: l.ruleMinLength.replace('{min}', String(policy.minLength)) },
+    { ok: !policy.requireUppercase || /[A-Z]/.test(password), label: l.ruleUppercase },
+    { ok: !policy.requireLowercase || /[a-z]/.test(password), label: l.ruleLowercase },
+    { ok: !policy.requireNumbers  || /[0-9]/.test(password), label: l.ruleDigit },
+    { ok: !policy.requireSpecial  || /[^A-Za-z0-9]/.test(password), label: l.ruleSpecial },
   ]
 }
 
@@ -92,7 +93,7 @@ export default function ProfilePage() {
   }, [])
 
   // Indicateurs de force du mot de passe
-  const pwdChecks = newPassword ? checkPassword(newPassword, policy) : []
+  const pwdChecks = newPassword ? checkPassword(newPassword, policy, t.passwordPolicy) : []
   const pwdStrong = pwdChecks.length > 0 && pwdChecks.every(c => c.ok)
 
   async function handleProfileSubmit(e: React.FormEvent) {
@@ -150,24 +151,14 @@ export default function ProfilePage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <Navbar />
-      <main id="main-content" tabIndex={-1} className="max-w-lg mx-auto px-4 py-10 space-y-6">
-        <h1 className="text-2xl font-bold text-gray-900">{t.profile.title}</h1>
+      <main id="main-content" tabIndex={-1} className="cadre py-8">
+        <EnTetePage titre={t.profile.title} />
 
-        <SelfServiceDeletionPanel
-          enabled={selfServiceAccountDeletion}
-          labels={{
-            title: t.profile.deleteAccountTitle,
-            description: t.profile.deleteAccountDesc,
-            confirmation: t.profile.deleteAccountConfirm,
-            button: t.profile.deleteAccountButton,
-            error: t.profile.deleteAccountError,
-            password: t.profile.currentPassword,
-          }}
-        />
-
+        <div className="grid items-start gap-6 lg:grid-cols-2">
+        <div className="min-w-0 space-y-6">
         {/* ── Section identité ──────────────────────────────────────── */}
-        <div className="card p-6">
-          <h2 className="text-lg font-semibold text-gray-800 mb-5"><User size={20} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {t.profile.identityTitle}</h2>
+        <div className="card p-4 sm:p-6">
+          <h2 className="text-xl font-semibold text-gray-900 mb-4"><User size={20} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {t.profile.identityTitle}</h2>
 
           {profileSuccess && (
             <div className="mb-4 bg-green-50 border border-green-200 text-green-700 rounded-xl px-4 py-3 text-sm">
@@ -208,7 +199,7 @@ export default function ProfilePage() {
                 className="input w-full bg-gray-50 text-gray-500 cursor-not-allowed"
                 title={t.a11y.emailReadonly}
               />
-              <p className="text-xs text-gray-500 mt-1">{t.profile.emailHint}</p>
+              <p className="text-sm text-gray-600 mt-1">{t.profile.emailHint}</p>
             </div>
             <div>
               <label htmlFor="profile-phone" className="block text-sm font-medium text-gray-700 mb-1">
@@ -223,81 +214,21 @@ export default function ProfilePage() {
                 className="input w-full"
                 placeholder="+33 6 12 34 56 78"
               />
-              <p className="text-xs text-gray-500 mt-1">{t.profile.phoneHint}</p>
+              <p className="text-sm text-gray-600 mt-1">{t.profile.phoneHint}</p>
             </div>
             <button
               type="submit"
               disabled={savingProfile}
-              className="btn-primary w-full"
+              className="btn-primary max-sm:w-full"
             >
               {savingProfile ? t.saving : t.profile.saveIdentityBtn}
             </button>
           </form>
         </div>
 
-        {/* ── Récapitulatif « Mes actions » par e-mail (G5b) ─────────── */}
-        {recapActionsActif !== null && <RecapActionsToggle initial={recapActionsActif} />}
-
-        {/* ── Section langue ────────────────────────────────────────── */}
-        <div className="card p-6">
-          <h2 className="text-lg font-semibold text-gray-800 mb-4"><Globe size={20} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {t.interfaceLanguage}</h2>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            {LOCALES.map(l => (
-              <button
-                key={l}
-                onClick={() => setLocale(l)}
-                className={`flex items-center gap-2 px-3 py-2.5 rounded-xl border text-sm font-medium transition-colors ${
-                  l === locale
-                    ? 'bg-ebios-50 border-ebios-300 text-ebios-700 shadow-xs'
-                    : 'bg-white border-gray-200 text-gray-700 hover:border-gray-300 hover:bg-gray-50'
-                }`}
-              >
-                <Globe size={16} aria-hidden="true" />
-                <span className="truncate">{LOCALE_LABELS[l]}</span>
-                {l === locale && <Check size={14} className="ml-auto text-ebios-500" />}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* ── Section thème ─────────────────────────────────────────── */}
-        <div className="card p-6">
-          <h2 className="text-lg font-semibold text-gray-800 mb-4"><Palette size={20} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {t.profile.themeTitle}</h2>
-          <div className="grid grid-cols-3 gap-2">
-            {THEME_OPTIONS.map(({ value, Icon }) => {
-              const label = value === 'light'
-                ? t.profile.themeLight
-                : value === 'dark'
-                  ? t.profile.themeDark
-                  : t.profile.themeSystem
-              const desc = value === 'light'
-                ? t.profile.themeLightDesc
-                : value === 'dark'
-                  ? t.profile.themeDarkDesc
-                  : t.profile.themeSystemDesc
-              return (
-                <button
-                  key={value}
-                  onClick={() => setTheme(value)}
-                  className={`flex flex-col items-center gap-1 px-3 py-3 rounded-xl border text-sm font-medium transition-colors ${
-                    value === theme
-                      ? 'bg-ebios-50 border-ebios-300 text-ebios-700 shadow-xs'
-                      : 'bg-white border-gray-200 text-gray-700 hover:border-gray-300 hover:bg-gray-50'
-                  }`}
-                >
-                  <Icon size={20} aria-hidden="true" />
-                  <span>{label}</span>
-                  <span className={`text-xs text-center leading-tight font-normal ${value === theme ? 'text-ebios-500' : 'text-gray-500'}`}>{desc}</span>
-                  {value === theme && <span className="text-ebios-500 text-xs">✓</span>}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-
         {/* ── Section mot de passe ──────────────────────────────────── */}
-        <div className="card p-6">
-          <h2 className="text-lg font-semibold text-gray-800 mb-5"><Lock size={20} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {t.profile.changePassword}</h2>
+        <div className="card p-4 sm:p-6">
+          <h2 className="text-xl font-semibold text-gray-900 mb-4"><Lock size={20} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {t.profile.changePassword}</h2>
 
           {pwdSuccess && (
             <div className="mb-4 bg-green-50 border border-green-200 text-green-700 rounded-xl px-4 py-3 text-sm">
@@ -344,7 +275,7 @@ export default function ProfilePage() {
               {newPassword && (
                 <div className="mt-2 space-y-1">
                   {pwdChecks.map((c, i) => (
-                    <div key={i} className={`flex items-center gap-2 text-xs ${c.ok ? 'text-green-700' : 'text-orange-700'}`}>
+                    <div key={i} className={`flex items-center gap-2 text-sm ${c.ok ? 'text-green-700' : 'text-orange-700'}`}>
                       <span>{c.ok ? '✓' : '✗'}</span>
                       <span>{c.label}</span>
                     </div>
@@ -371,17 +302,99 @@ export default function ProfilePage() {
                 }`}
               />
               {confirmPassword && confirmPassword !== newPassword && (
-                <p className="text-xs text-red-600 mt-1">{t.profile.mismatch}</p>
+                <p className="text-sm text-red-700 mt-1">{t.profile.mismatch}</p>
               )}
             </div>
             <button
               type="submit"
               disabled={savingPwd || !pwdStrong || newPassword !== confirmPassword}
-              className="btn-primary w-full disabled:opacity-50 disabled:cursor-not-allowed"
+              className="btn-primary max-sm:w-full disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {savingPwd ? t.saving : t.profile.updateBtn}
             </button>
           </form>
+        </div>
+        </div>
+
+        <div className="min-w-0 space-y-6">
+        {/* ── Récapitulatif « Mes actions » par e-mail (G5b) ─────────── */}
+        {recapActionsActif !== null && <RecapActionsToggle initial={recapActionsActif} />}
+
+        {/* ── Section langue ────────────────────────────────────────── */}
+        <div className="card p-4 sm:p-6">
+          <h2 id="profile-langue" className="text-xl font-semibold text-gray-900 mb-4"><Globe size={20} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {t.interfaceLanguage}</h2>
+          <div role="group" aria-labelledby="profile-langue" className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            {LOCALES.map(l => (
+              <button
+                key={l}
+                type="button"
+                aria-pressed={l === locale}
+                onClick={() => setLocale(l)}
+                className={`flex items-center gap-2 px-3 py-2.5 rounded-xl border text-sm font-medium transition-colors ${
+                  l === locale
+                    ? 'bg-ebios-50 border-ebios-300 text-ebios-700 shadow-xs'
+                    : 'bg-white border-gray-200 text-gray-700 hover:border-gray-300 hover:bg-gray-50'
+                }`}
+              >
+                <span>{LOCALE_LABELS[l]}</span>
+                {l === locale && <Check size={16} className="ml-auto shrink-0 text-ebios-700" aria-hidden="true" />}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* ── Section thème ─────────────────────────────────────────── */}
+        <div className="card p-4 sm:p-6">
+          <h2 id="profile-theme" className="text-xl font-semibold text-gray-900 mb-4"><Palette size={20} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {t.profile.themeTitle}</h2>
+          <div role="group" aria-labelledby="profile-theme" className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            {THEME_OPTIONS.map(({ value, Icon }) => {
+              const label = value === 'light'
+                ? t.profile.themeLight
+                : value === 'dark'
+                  ? t.profile.themeDark
+                  : t.profile.themeSystem
+              const desc = value === 'light'
+                ? t.profile.themeLightDesc
+                : value === 'dark'
+                  ? t.profile.themeDarkDesc
+                  : t.profile.themeSystemDesc
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={value === theme}
+                  onClick={() => setTheme(value)}
+                  className={`flex flex-col items-center gap-1 px-3 py-3 rounded-xl border text-sm font-medium transition-colors ${
+                    value === theme
+                      ? 'bg-ebios-50 border-ebios-300 text-ebios-700 shadow-xs'
+                      : 'bg-white border-gray-200 text-gray-700 hover:border-gray-300 hover:bg-gray-50'
+                  }`}
+                >
+                  <Icon size={20} aria-hidden="true" />
+                  <span>{label}</span>
+                  <span className={`text-sm text-center leading-tight font-normal ${value === theme ? 'text-ebios-700' : 'text-gray-600'}`}>{desc}</span>
+                  {value === theme && <Check size={16} className="text-ebios-700" aria-hidden="true" />}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+        </div>
+        </div>
+
+        {/* Suppression autonome (option d'instance) : après les réglages courants. */}
+        <div className="mt-6">
+        <SelfServiceDeletionPanel
+          enabled={selfServiceAccountDeletion}
+          labels={{
+            title: t.profile.deleteAccountTitle,
+            description: t.profile.deleteAccountDesc,
+            confirmation: t.profile.deleteAccountConfirm,
+            button: t.profile.deleteAccountButton,
+            error: t.profile.deleteAccountError,
+            password: t.profile.currentPassword,
+          }}
+        />
         </div>
       </main>
     </div>

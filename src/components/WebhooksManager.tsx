@@ -9,6 +9,7 @@
 import { Webhook as WebhookIcon, Copy, Check, Trash2, Power } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from '@/lib/i18n/context'
+import { CARTES } from '@/components/tableau-cartes'
 import { WEBHOOK_EVENTS } from '@/lib/webhook'
 import { isApiErrorCode } from '@/lib/api-error'
 
@@ -72,14 +73,14 @@ export default function WebhooksManager({ demo = false }: { demo?: boolean }) {
   const inp = 'px-2 py-1.5 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
 
   return (
-    <section className="mb-6 card p-6">
-      <h2 className="text-base font-semibold text-gray-800 dark:text-gray-100 mb-1"><WebhookIcon size={18} className="inline align-[-0.15em] mr-2" aria-hidden="true" />{w.title}</h2>
-      <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">{w.subtitle}</p>
+    <section className="mb-6 card p-4 sm:p-6">
+      <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100 mb-1"><WebhookIcon size={18} className="inline align-[-0.15em] mr-2" aria-hidden="true" />{w.title}</h2>
+      <p className="text-sm text-gray-600 dark:text-gray-300 mb-4">{w.subtitle}</p>
 
       {/* Secret de signature affiché une seule fois */}
       {secret && (
         <div className="mb-4 rounded-lg border border-ebios-300 bg-ebios-50 dark:bg-ebios-500/10 dark:border-ebios-500/30 p-3">
-          <p className="text-xs font-medium text-ebios-800 dark:text-ebios-200 mb-1.5">{w.secretOnce}</p>
+          <p className="text-sm font-medium text-ebios-800 dark:text-ebios-200 mb-1.5">{w.secretOnce}</p>
           <div className="flex items-center gap-2">
             <code className="flex-1 text-xs break-all bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-sm px-2 py-1.5 font-mono">{secret}</code>
             <button onClick={copier} className="btn-secondary text-xs inline-flex items-center gap-1">{copied ? <Check size={14} /> : <Copy size={14} />} {copied ? w.copied : w.copy}</button>
@@ -93,47 +94,47 @@ export default function WebhooksManager({ demo = false }: { demo?: boolean }) {
       {/* Création */}
       {!demo && <>
       <div className="flex flex-wrap items-end gap-3 mb-2">
-        <label className="text-xs text-gray-500 dark:text-gray-400">{w.name}
+        <label className="text-sm text-gray-700 dark:text-gray-200">{w.name}
           <input value={name} onChange={e => setName(e.target.value)} placeholder={w.namePlaceholder} className={`${inp} block mt-1`} />
         </label>
-        <label className="text-xs text-gray-500 dark:text-gray-400 flex-1 min-w-[220px]">{w.url}
+        <label className="text-sm text-gray-700 dark:text-gray-200 flex-1 min-w-[220px]">{w.url}
           <input value={url} onChange={e => setUrl(e.target.value)} placeholder="https://…" className={`${inp} block mt-1 w-full`} />
         </label>
       </div>
       <div className="mb-2 flex flex-wrap gap-x-4 gap-y-1">
         {WEBHOOK_EVENTS.map(e => (
-          <label key={e} className="text-xs text-gray-600 dark:text-gray-300 inline-flex items-center gap-1.5">
+          <label key={e} className="text-sm text-gray-700 dark:text-gray-200 inline-flex min-h-8 items-center gap-2 pointer-coarse:min-h-11">
             <input type="checkbox" checked={events.includes(e)} onChange={() => toggleEvent(e)} /> <code className="font-mono">{e}</code>
           </label>
         ))}
       </div>
       <div className="flex items-center gap-3 mb-4">
         <button onClick={creer} disabled={busy || !url || events.length === 0} className="btn-primary text-sm disabled:opacity-50">{w.create}</button>
-        {erreur && <span className="text-xs text-red-600">{erreur}</span>}
+        {erreur && <span className="text-sm text-red-700">{erreur}</span>}
       </div>
       </>}
 
       {/* Liste */}
-      {loading ? <p className="text-xs text-gray-600 dark:text-gray-300">…</p>
-        : hooks.length === 0 ? <p className="text-xs text-gray-600 dark:text-gray-300 italic">{w.empty}</p>
+      {loading ? <p className="text-sm text-gray-600 dark:text-gray-300">…</p>
+        : hooks.length === 0 ? <p className="text-sm text-gray-600 dark:text-gray-300 italic">{w.empty}</p>
         : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead><tr className="text-left text-xs uppercase text-gray-500 dark:text-gray-400 border-b border-gray-200 dark:border-gray-700">
+          <div className="lg:overflow-x-auto">
+            <table className={CARTES.table}>
+              <thead className={CARTES.thead(false)}><tr>
                 <th className="px-3 py-2">{w.name}</th><th className="px-3 py-2">{w.colUrl}</th><th className="px-3 py-2">{w.colEvents}</th>
                 <th className="px-3 py-2">{w.colStatus}</th><th className="px-3 py-2">{w.colCreated}</th><th className="px-3 py-2" />
               </tr></thead>
-              <tbody>
+              <tbody className={CARTES.tbody}>
                 {hooks.map(h => (
-                  <tr key={h.id} className={`border-b border-gray-100 dark:border-gray-800 ${h.actif ? '' : 'opacity-50'}`}>
-                    <td className="px-3 py-2 font-medium text-gray-800 dark:text-gray-100">{h.name}</td>
-                    <td className="px-3 py-2 font-mono text-xs text-gray-500 break-all max-w-[220px]">{h.url}</td>
-                    <td className="px-3 py-2 text-xs text-gray-500">{(h.events ?? []).join(', ')}</td>
-                    <td className="px-3 py-2 text-xs">{h.actif ? <span className="text-green-700">{w.active}</span> : <span className="text-gray-600 dark:text-gray-300">{w.inactive}</span>}</td>
-                    <td className="px-3 py-2 text-xs text-gray-500">{jour(h.createdAt)}</td>
-                    <td className="px-3 py-2 text-right whitespace-nowrap">
-                      {!demo && <button onClick={() => basculer(h.id, h.actif)} className="text-gray-500 hover:text-ebios-600 p-1" aria-label={h.actif ? w.disable : w.enable}><Power size={15} aria-hidden="true" /></button>}
-                      <button onClick={() => supprimer(h.id)} className="text-gray-500 hover:text-red-600 p-1" aria-label={w.delete}><Trash2 size={15} aria-hidden="true" /></button>
+                  <tr key={h.id} className={CARTES.tr}>
+                    <td className={`${CARTES.td} ${CARTES.large} font-medium text-gray-900 dark:text-gray-100 wrap-anywhere`}>{h.name}</td>
+                    <td className={`${CARTES.td} ${CARTES.libelle} ${CARTES.large} font-mono text-gray-600 break-all lg:max-w-[260px]`} data-libelle={w.colUrl}>{h.url}</td>
+                    <td className={`${CARTES.td} ${CARTES.libelle} ${CARTES.large} text-gray-600 wrap-anywhere`} data-libelle={w.colEvents}>{(h.events ?? []).join(', ')}</td>
+                    <td className={`${CARTES.td} ${CARTES.libelle}`} data-libelle={w.colStatus}>{h.actif ? <span className="text-green-700">{w.active}</span> : <span className="text-gray-600 dark:text-gray-300">{w.inactive}</span>}</td>
+                    <td className={`${CARTES.td} ${CARTES.libelle} text-gray-600`} data-libelle={w.colCreated}>{jour(h.createdAt)}</td>
+                    <td className={`${CARTES.td} ${CARTES.large} whitespace-nowrap lg:text-right`}>
+                      {!demo && <button onClick={() => basculer(h.id, h.actif)} className="inline-flex size-8 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100 pointer-coarse:size-11" aria-label={h.actif ? w.disable : w.enable} title={h.actif ? w.disable : w.enable}><Power size={15} aria-hidden="true" /></button>}
+                      <button onClick={() => supprimer(h.id)} className="inline-flex size-8 items-center justify-center rounded-lg text-gray-600 hover:bg-red-50 hover:text-red-700 pointer-coarse:size-11" aria-label={w.delete} title={w.delete}><Trash2 size={15} aria-hidden="true" /></button>
                     </td>
                   </tr>
                 ))}
