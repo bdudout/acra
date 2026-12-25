@@ -7,6 +7,10 @@
  * actionable treatment plan.
  *
  * Three tabs:
+ * Order inside the tabs: what the user already entered comes first; imports,
+ * suggestions and frameworks follow in collapsible sections (open while the
+ * list is empty, content always mounted, still browsable in read-only mode).
+ *
  *  - **Risques** : consolidated risk register (one row per strategic scenario)
  *    with residual gravity, likelihood, risk level, and treatment strategy
  *    (REDUIRE / ACCEPTER / TRANSFERER / REFUSER / SURVEILLER)
@@ -30,8 +34,8 @@
  *                  risk register dropdown)
  */
 
-import { AlertTriangle, BarChart3, BookOpen, ClipboardList, FileText, Files, Scale, ShieldCheck, Star } from 'lucide-react'
-import { useEffect, useMemo, useState, useRef } from 'react'
+import { AlertTriangle, BarChart3, BookOpen, Check, ChevronDown, ClipboardList, FileText, Files, Scale, ShieldCheck, Star, X } from 'lucide-react'
+import { useEffect, useMemo, useState, useRef, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { useTranslation } from '@/lib/i18n/context'
 import { uid } from '@/lib/uid'
@@ -39,6 +43,9 @@ import ConfirmDialog from '@/components/ConfirmDialog'
 import BrouillonAtelier from '@/components/BrouillonAtelier'
 import ZoneEdition, { BoutonConsultation } from '@/components/workshops/ZoneEdition'
 import AutoSaveBadge from '@/components/AutoSaveBadge'
+import SectionRepliable from '@/components/ui/SectionRepliable'
+import { formatDate } from '@/lib/format'
+import { refsRisques } from '@/lib/risque-refs'
 import { enregistrerAtelier } from '@/lib/atelier-save'
 import { nouveauRisqueA5 } from '@/lib/atelier5-nouveau-risque'
 import { useAutoSave } from '@/lib/useAutoSave'
@@ -92,12 +99,60 @@ function defaultEcheance(): string {
   return d.toISOString().slice(0, 10)
 }
 
-const stratColors: Record<string, string> = {
-  REDUIRE:    'bg-blue-100 text-blue-700',
-  ACCEPTER:   'bg-green-100 text-green-700',
-  TRANSFERER: 'bg-yellow-100 text-yellow-700',
-  REFUSER:    'bg-red-100 text-red-700',
-  SURVEILLER: 'bg-purple-100 text-purple-700',
+const TITRE = 'text-xl font-semibold text-gray-900'
+const PASTILLE = 'inline-block rounded-full px-2.5 py-0.5 text-sm font-medium'
+const ICONE_SUPPR = 'inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100 hover:text-red-600 pointer-coarse:size-11'
+const LIEN_ACTION = 'inline-flex min-h-8 shrink-0 items-center text-sm font-medium text-ebios-700 hover:underline pointer-coarse:min-h-11'
+
+/** Date sans heure (AAAA-MM-JJ ou minuit UTC) dans la langue de l'interface ; UTC pour ne pas changer de jour. */
+function dateLisible(v: unknown, locale: string): string {
+  if (!v) return '—'
+  const d = v instanceof Date ? v : new Date(String(v))
+  return Number.isNaN(d.getTime()) ? String(v) : formatDate(d, locale, 'UTC')
+}
+
+/** Texte de traduction où `**…**` marque un passage en gras. */
+function TexteGras({ texte }: { texte: string }) {
+  return <>{texte.split('**').map((s, i) => i % 2 ? <strong key={i}>{s}</strong> : s)}</>
+}
+
+type NiveauAffiche = { label: string; color: string; bg: string }
+
+/** Lecture brut → résiduel d'un risque, la même dans la liste et dans la synthèse. Tout reste sur une ligne. */
+function LectureNiveaux({ brut, scoreBrut, residuel, scoreResiduel, titreBrut, titreResiduel, children }: {
+  brut: NiveauAffiche; scoreBrut: number; residuel: NiveauAffiche | null; scoreResiduel?: number
+  titreBrut: string; titreResiduel: string; children?: ReactNode
+}) {
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      <span className={`${PASTILLE} ${brut.bg} ${brut.color}`} title={titreBrut}>{brut.label} ({scoreBrut})</span>
+      {residuel && <>
+        <span className="text-sm text-gray-600" aria-hidden="true">→</span>
+        <span className={`${PASTILLE} ${residuel.bg} ${residuel.color}`} title={titreResiduel}>{residuel.label} ({scoreResiduel})</span>
+      </>}
+      {children}
+    </span>
+  )
+}
+
+/** Curseur de cotation : le niveau et son libellé restent écrits à côté du curseur. */
+function CurseurCotation({ libelle, valeur, onChange }: { libelle: string; valeur: { code: string; niveau: number; texte?: string }; onChange: (n: number) => void }) {
+  const lisible = `${valeur.code}${valeur.niveau}${valeur.texte ? ` — ${valeur.texte}` : ''}`
+  return (
+    <div className="flex min-w-0 flex-col justify-end">
+      <div className="flex flex-wrap justify-between gap-x-2 text-sm">
+        <span className="text-gray-600">{libelle}</span>
+        <span className="font-medium text-gray-900">{lisible}</span>
+      </div>
+      <input type="range" min={1} max={4} value={valeur.niveau} aria-label={libelle} aria-valuetext={lisible}
+        onChange={e => onChange(parseInt(e.target.value))} className="mt-1 h-6 w-full accent-ebios-600" />
+    </div>
+  )
+}
+
+/** Libellé visible au-dessus d'un champ de mesure. */
+function Champ({ libelle, id, className = '', children }: { libelle: string; id: string; className?: string; children: ReactNode }) {
+  return <div className={`min-w-0 ${className}`}><label htmlFor={id} className="label">{libelle}</label>{children}</div>
 }
 
 // Statut d'une mesure importée, déduit de la conformité cotée à l'Atelier 1 :
@@ -406,97 +461,66 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
     if (redirect) router.push(`/analyses/${analyseId}`)
   }
 
+  const niveauxTraduits = riskTierLabels(t)
+  const niveauDe = (score: number) => getNiveauRisqueLabel(score, niveauxTraduits)
+  // Libellé traduit, sinon celui configuré par l'organisation ; jamais le code.
+  const libelleStrategie = (v: string) =>
+    (t.workshop.a5.stratLabels as Record<string, string>)[v] ?? strategies.find(s => s.value === v)?.label ?? ''
+  // Un risque garde le même repère (R1, R2…) dans les deux matrices : du plus au moins critique avant traitement.
+  const refs = refsRisques(risques.map(r => ({ id: r.id, g: r.gravite, v: r.vraisemblance })))
+  const scenariosImportes = scenariosOp.filter((so: any) => risques.some(r => r.scenarioOpId === so.id)).length
+  const ecartsImportes = new Set(mesures.map((m: any) => (String(m.nom).match(/^\[([^\]]+)\]/) || [])[1]).filter(Boolean))
+  const resumeImport = (n: number, total: number) => t.workshop.a5.importResume.replace('{n}', String(n)).replace('{total}', String(total))
+  const colonnesPlan = [t.workshop.a5.thMesure, t.workshop.a5.thPriorite, t.workshop.a5.thResponsable, t.workshop.a5.thEntite, t.workshop.a5.thEcheance, t.workshop.a5.thStatut]
+
   return (
     <div className="space-y-6">
-      <div className="bg-green-50 border border-green-200 rounded-xl p-5">
-        <div className="flex gap-3">
-          <span className="text-2xl"><ShieldCheck size={24} aria-hidden="true" /></span>
-          <div className="flex-1">
-            <div className="flex items-center justify-between mb-1">
-              {/* h3 commenté : titre déjà affiché en h1 par la page atelier */}
-              {/* <h3 className="font-semibold text-green-900">{t.workshop.a5.title}</h3> */}
-              <AutoSaveBadge status={autoStatus} lastSaved={lastSaved} error={autoError} /><BrouillonAtelier analyseId={analyseId} num={5} actuel={autoSaveData} revision={Number(analyse?.revisionAtelier5 ?? 0)} />
-            </div>
-            <p className="text-sm text-green-800">{t.workshop.a5.desc}</p>
-          </div>
+      <div>
+        <p className="text-base text-gray-600">{t.workshop.a5.desc}</p>
+        <div className="mt-2 flex flex-wrap items-center gap-2 empty:hidden">
+          <AutoSaveBadge status={autoStatus} lastSaved={lastSaved} error={autoError} /><BrouillonAtelier analyseId={analyseId} num={5} actuel={autoSaveData} revision={Number(analyse?.revisionAtelier5 ?? 0)} />
         </div>
       </div>
 
-      <div className="flex gap-1 bg-gray-100 rounded-xl p-1 overflow-x-auto">
-        {[
-          { id: 'risques',  label: <><AlertTriangle size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" />{`${t.workshop.a5.tabRisques} (${risques.length})`}</> },
-          { id: 'mesures',  label: <><ShieldCheck size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" />{`${t.workshop.a5.tabMesures} (${mesures.length})`}</> },
-          { id: 'synthese', label: <><BarChart3 size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" />{t.workshop.a5.tabPlan}</> },
-        ].map(tabItem => (
-          <button key={tabItem.id} onClick={() => setTab(tabItem.id as any)}
-            className={`flex-1 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${tab === tabItem.id ? 'bg-white shadow-xs text-ebios-700' : 'text-gray-600'}`}>
-            {tabItem.label}
+      <div className="grid grid-cols-3 border-b border-gray-300">
+        {([
+          { id: 'risques',  Icone: AlertTriangle, label: `${t.workshop.a5.tabRisques} (${risques.length})` },
+          { id: 'mesures',  Icone: ShieldCheck,   label: `${t.workshop.a5.tabMesures} (${mesures.length})` },
+          { id: 'synthese', Icone: BarChart3,     label: t.workshop.a5.tabPlan },
+        ] as const).map(({ id, Icone, label }) => (
+          <button key={id} type="button" onClick={() => setTab(id)} aria-pressed={tab === id}
+            className={`-mb-px flex min-h-11 items-center justify-center gap-2 rounded-t-lg border-b-3 px-2 py-2 text-sm transition-colors ${tab === id
+              ? 'border-ebios-700 bg-ebios-50 font-semibold text-ebios-700 dark:border-ebios-300'
+              : 'border-transparent font-medium text-gray-600 hover:bg-gray-100'}`}>
+            <Icone size={16} className="hidden shrink-0 sm:block" aria-hidden="true" />{label}
           </button>
         ))}
       </div>
 
-      {/* BAL-KO-2 : lecture seule réelle (onglets hors zone) */}
-      <ZoneEdition editable={editable}>
       {/* ── RISQUES ─────────────────────────────────────────────────────── */}
       {tab === 'risques' && (
         <div className="space-y-4">
           {erRisqueWarning && (
-            <div className="rounded-xl border border-amber-300 bg-amber-50 dark:border-amber-500/40 dark:bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-200 flex items-start gap-2">
+            <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 dark:border-amber-500/40 dark:bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-200 flex items-start gap-2">
               <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
               <span>{t.workshop.a5.erRisqueRequired}</span>
             </div>
           )}
-          {editable && (
-            <QualificationRisksAtelier5
-              analyseId={analyseId}
-              existingRuleIds={risques.flatMap(r => (typeof r.qualificationRuleId === 'string' && r.qualificationRuleId ? [r.qualificationRuleId] : []))}
-              onAdd={addQualificationRisks}
-            />
-          )}
-          {/* Import depuis scénarios opérationnels (A4 réalisé, y compris en mode Flash) */}
-          {scenariosOp.length > 0 && (
-            <div className="card p-4">
-              <h3 className="text-sm font-semibold text-gray-700 mb-3">
-                {t.workshop.a5.soImportTitle}
-              </h3>
-              <div className="space-y-2">
-                {scenariosOp.map((so: any) => {
-                  const alreadyLinked = risques.some(r => r.scenarioOpId === so.id)
-                  return (
-                    <div key={so.id} className={`flex items-center gap-3 p-3 rounded-lg border ${alreadyLinked ? 'bg-green-50 border-green-200' : 'bg-gray-50 border-gray-200'}`}>
-                      <span className="text-sm font-medium text-gray-700 flex-1">{so.nom}</span>
-                      <span className="text-xs text-gray-500">{(so.vraisemblance || 2) * (so.gravite || 3)}/16</span>
-                      {alreadyLinked ? (
-                        <span className="text-xs text-green-700 font-medium">{t.workshop.a5.soImported}</span>
-                      ) : (
-                        <button onClick={() => addRisque(so)}
-                          className="text-xs px-3 py-1 bg-ebios-600 text-white rounded-sm hover:bg-ebios-700">
-                          {t.workshop.a5.soImportBtn}
-                        </button>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-          )}
 
-          <div className="card p-5">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-semibold text-gray-800">{t.workshop.a5.riskListTitle} ({risques.length})</h3>
-              <button onClick={() => addRisque()} className="btn-primary text-sm py-1.5">{t.workshop.a5.riskAddBtn}</button>
+          {/* BAL-KO-2 : lecture seule réelle (onglets et replis hors zone) */}
+          <ZoneEdition editable={editable}>
+          <div className="card p-4 sm:p-5">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <h2 className={TITRE}>{t.workshop.a5.riskListTitle} ({risques.length})</h2>
+              <button type="button" onClick={() => addRisque()} className="btn-secondary text-sm pointer-coarse:min-h-11">{t.workshop.a5.riskAddBtn}</button>
             </div>
 
-            {risques.length === 0 && (
-              <p className="text-sm text-gray-500 italic text-center py-8">
-                {t.workshop.a5.riskEmpty}
-              </p>
-            )}
+            {risques.length === 0 && <p className="py-4 text-base text-gray-600">{t.workshop.a5.riskEmpty}</p>}
 
             <div className="space-y-3">
               {risques.map(r => {
-                const niveau = getNiveauRisqueLabel(r.niveauRisque, riskTierLabels(t))
-                const niveauResiduel = r.niveauResiduel ? getNiveauRisqueLabel(r.niveauResiduel, riskTierLabels(t)) : null
+                const niveau = niveauDe(r.niveauRisque)
+                const niveauResiduel = r.niveauResiduel ? niveauDe(r.niveauResiduel) : null
                 const reduction = r.niveauResiduel ? Math.round(((r.niveauRisque - r.niveauResiduel) / r.niveauRisque) * 100) : 0
 
                 return (
@@ -506,62 +530,54 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
                       : 'border-gray-200'
                   }`}>
                     {/* Suppression à côté du bouton de dépliage, jamais dedans (axe nested-interactive). */}
-                    <div className="flex items-center gap-3 px-4 hover:bg-gray-50">
+                    <div className="flex items-center gap-1 pr-2 hover:bg-gray-50">
                       <BoutonConsultation onClick={() => setExpandedId(expandedId === r.id ? null : r.id)} aria-expanded={expandedId === r.id}
-                        className="flex min-w-0 flex-1 flex-wrap items-center gap-3 py-4 text-left">
-                      <span className="font-medium text-gray-800 flex-1 min-w-40">
-                        {r.nom || <em className="text-gray-500">{t.workshop.a5.riskNoTitle}</em>}
-                      </span>
-                      <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${niveau.bg} ${niveau.color}`}>
-                        {niveau.label} ({r.niveauRisque})
-                      </span>
-                      {niveauResiduel && (
-                        <>
-                          <span className="text-gray-500 text-xs">→</span>
-                          <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${niveauResiduel.bg} ${niveauResiduel.color}`}>
-                            {niveauResiduel.label} ({r.niveauResiduel})
+                        className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 text-left">
+                        <span className="flex min-w-0 flex-1 flex-col gap-2 lg:flex-row lg:items-center lg:gap-4">
+                          <span className="min-w-0 flex-1 text-base font-medium text-gray-900 wrap-break-word">
+                            {r.nom || <em className="text-gray-600">{t.workshop.a5.riskNoTitle}</em>}
                           </span>
-                          {reduction > 0 && <span className="text-xs text-green-700 font-medium">-{reduction}%</span>}
-                        </>
-                      )}
-                      <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${stratColors[r.strategie] || ''}`}>
-                        {t.workshop.a5.stratLabels[r.strategie as keyof typeof t.workshop.a5.stratLabels]}
-                      </span>
-                      <span className="text-gray-500" aria-hidden="true">{expandedId === r.id ? '▲' : '▼'}</span>
+                          <LectureNiveaux brut={niveau} scoreBrut={r.niveauRisque} residuel={niveauResiduel} scoreResiduel={r.niveauResiduel}
+                            titreBrut={t.workshop.a5.initialRiskTitle} titreResiduel={t.workshop.a5.residualRiskTitle}>
+                            {reduction > 0 && <span className="text-sm font-medium text-gray-700">-{reduction}%</span>}
+                            <span className={`${PASTILLE} border border-gray-300 text-gray-700`}>{libelleStrategie(r.strategie)}</span>
+                          </LectureNiveaux>
+                        </span>
+                        <ChevronDown size={18} aria-hidden="true" className={`shrink-0 text-gray-600 ${expandedId === r.id ? 'rotate-180' : ''}`} />
                       </BoutonConsultation>
-                      <button aria-label={t.delete} onClick={() => { setPendingDelete({ msg: t.deleteDialog.risque, action: () => setRisques(prev => prev.filter(x => x.id !== r.id)) }) }}
-                        className="text-gray-500 hover:text-red-500"><span aria-hidden="true">✕</span></button>
+                      <button type="button" aria-label={`${t.delete} — ${r.nom || t.workshop.a5.riskNoTitle}`} onClick={() => { setPendingDelete({ msg: t.deleteDialog.risque, action: () => setRisques(prev => prev.filter(x => x.id !== r.id)) }) }}
+                        className={ICONE_SUPPR}><X size={18} aria-hidden="true" /></button>
                     </div>
 
                     {expandedId === r.id && (
                       <div className="p-4 border-t border-gray-100 bg-gray-50 space-y-4">
                         {/* Traçabilité */}
-                        <div className="grid gap-3 border border-green-200 rounded-lg p-3 bg-green-50 grid-cols-1 sm:grid-cols-2">
+                        <div className="grid gap-3 grid-cols-1 sm:grid-cols-2">
                           <div>
-                            <label className="label text-xs" htmlFor={`r-so-${r.id}`}>{t.workshop.a5.traceSOLabel}</label>
+                            <label className="label" htmlFor={`r-so-${r.id}`}>{t.workshop.a5.traceSOLabel}</label>
                             {scenariosOp.length > 0 ? (
                               <select id={`r-so-${r.id}`} value={r.scenarioOpId || ''}
                                 onChange={e => updateRisque(r.id, 'scenarioOpId', e.target.value)}
-                                className="input text-xs">
+                                className="input text-sm">
                                 <option value="">{t.workshop.a5.selectSOPh}</option>
                                 {scenariosOp.map((so: any) => (
                                   <option key={so.id} value={so.id}>{so.nom}</option>
                                 ))}
                               </select>
-                            ) : null}
+                            ) : <p className="text-sm text-gray-600">{t.workshop.a5.completeA4}</p>}
                           </div>
                           <div>
-                            <label className="label text-xs" htmlFor={`r-er-${r.id}`}>{t.workshop.a5.traceERLabel}</label>
+                            <label className="label" htmlFor={`r-er-${r.id}`}>{t.workshop.a5.traceERLabel}</label>
                             {evenementsRedoutes.length > 0 ? (
                               <select id={`r-er-${r.id}`} value={r.evenementRedouteRef || ''}
                                 onChange={e => updateRisque(r.id, 'evenementRedouteRef', e.target.value)}
-                                className="input text-xs">
+                                className="input text-sm">
                                 <option value="">{t.workshop.a5.selectERPh}</option>
                                 {evenementsRedoutes.map((er: any) => (
                                   <option key={er.id} value={er.id}>{er.description}</option>
                                 ))}
                               </select>
-                            ) : <p className="text-xs text-gray-500 italic">{t.workshop.a5.completeA1}</p>}
+                            ) : <p className="text-sm text-gray-600">{t.workshop.a5.completeA1}</p>}
                           </div>
                         </div>
 
@@ -580,7 +596,7 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
                                     <option key={x.code} value={x.code}>{taxonomieLabel(x, trTaxo)}</option>
                                   ))}
                                 </select>
-                                <p className="text-xs text-gray-500 mt-1">{t.workshop.a5.categorieHint}</p>
+                                <p className="text-sm text-gray-600 mt-1">{t.workshop.a5.categorieHint}</p>
                               </div>
                             )}
                           </div>
@@ -594,12 +610,12 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
                                 </option>
                               ))}
                             </select>
-                            <p className="text-xs text-gray-500 mt-1">
+                            <p className="text-sm text-gray-600 mt-1">
                               {t.workshop.a5.stratConseil[r.strategie as keyof typeof t.workshop.a5.stratConseil]}
                             </p>
                             {(r.strategie === 'ACCEPTER' || r.strategie === 'TRANSFERER' || r.strategie === 'REFUSER') && (
-                              <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-sm p-2 mt-1.5">
-                                <ClipboardList size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {(t.workshop.a5.stratPlanAction as Record<string, string>)[r.strategie]}
+                              <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-sm p-2 mt-1.5">
+                                <ClipboardList size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> <TexteGras texte={(t.workshop.a5.stratPlanAction as Record<string, string>)[r.strategie]} />
                               </p>
                             )}
                           </div>
@@ -611,97 +627,70 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
                             className="input text-sm resize-none" rows={2} placeholder={t.workshop.a5.riskDescPh} />
                         </div>
 
-                        {/* Risque initial & résiduel */}
-                        <div className="grid grid-cols-2 gap-4 p-4 bg-white rounded-lg border border-gray-200">
-                          <div>
-                            <h4 className="text-sm font-semibold text-gray-700 mb-3">{t.workshop.a5.initialRiskTitle}</h4>
-                            <div className="space-y-2">
-                              <div>
-                                <label className="label text-xs">{t.workshop.a5.graviteLabel} G{r.gravite} — {NIVEAUX_GRAVITE[r.gravite - 1]?.label}</label>
-                                <input type="range" min={1} max={4} value={r.gravite} aria-label={t.workshop.a5.graviteLabel}
-                                  onChange={e => updateRisque(r.id, 'gravite', parseInt(e.target.value))}
-                                  className="w-full accent-red-500" />
-                              </div>
-                              <div>
-                                <label className="label text-xs">{t.workshop.a5.vraisLabel} V{r.vraisemblance} — {NIVEAUX_VRAISEMBLANCE[r.vraisemblance - 1]?.label}</label>
-                                <input type="range" min={1} max={4} value={r.vraisemblance} aria-label={t.workshop.a5.vraisLabel}
-                                  onChange={e => updateRisque(r.id, 'vraisemblance', parseInt(e.target.value))}
-                                  className="w-full accent-ebios-600" />
-                              </div>
-                              <div className={`text-sm font-bold ${niveau.color} mt-2`}>
-                                {r.niveauRisque}/16 — {niveau.label}
-                              </div>
-                            </div>
-                          </div>
-
-                          <div>
-                            <h4 className="text-sm font-semibold text-gray-700 mb-3">{t.workshop.a5.residualRiskTitle}</h4>
-                            <div className="space-y-2">
-                              <div>
-                                <label className="label text-xs">{t.workshop.a5.graviteResLabel} G{r.graviteResiduelle || 2}</label>
-                                <input type="range" min={1} max={4} value={r.graviteResiduelle || 2} aria-label={t.workshop.a5.graviteResLabel}
-                                  onChange={e => updateRisque(r.id, 'graviteResiduelle', parseInt(e.target.value))}
-                                  className="w-full accent-red-300" />
-                              </div>
-                              <div>
-                                <label className="label text-xs">{t.workshop.a5.vraisResLabel} V{r.vraisemblanceResiduelle || 1}</label>
-                                <input type="range" min={1} max={4} value={r.vraisemblanceResiduelle || 1} aria-label={t.workshop.a5.vraisResLabel}
-                                  onChange={e => updateRisque(r.id, 'vraisemblanceResiduelle', parseInt(e.target.value))}
-                                  className="w-full accent-indigo-300" />
-                              </div>
-                              {niveauResiduel && (
-                                <div className={`text-sm font-bold ${niveauResiduel.color}`}>
-                                  {r.niveauResiduel}/16 — {niveauResiduel.label}
-                                  {reduction > 0 && <span className="ml-2 text-xs text-green-700">(-{reduction}%)</span>}
-                                </div>
-                              )}
-                            </div>
-                          </div>
+                        {/* Cotation : mêmes critères sur la même ligne, avant à gauche, après à droite. */}
+                        <div className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border border-gray-200 bg-white p-4 sm:gap-x-8">
+                          <h3 className="text-base font-semibold text-gray-900">{t.workshop.a5.initialRiskTitle}</h3>
+                          <h3 className="text-base font-semibold text-gray-900">{t.workshop.a5.residualRiskTitle}</h3>
+                          <CurseurCotation libelle={t.workshop.a5.graviteLabel} onChange={n => updateRisque(r.id, 'gravite', n)}
+                            valeur={{ code: 'G', niveau: r.gravite, texte: NIVEAUX_GRAVITE[r.gravite - 1]?.label }} />
+                          <CurseurCotation libelle={t.workshop.a5.graviteResLabel} onChange={n => updateRisque(r.id, 'graviteResiduelle', n)}
+                            valeur={{ code: 'G', niveau: r.graviteResiduelle || 2, texte: NIVEAUX_GRAVITE[(r.graviteResiduelle || 2) - 1]?.label }} />
+                          <CurseurCotation libelle={t.workshop.a5.vraisLabel} onChange={n => updateRisque(r.id, 'vraisemblance', n)}
+                            valeur={{ code: 'V', niveau: r.vraisemblance, texte: NIVEAUX_VRAISEMBLANCE[r.vraisemblance - 1]?.label }} />
+                          <CurseurCotation libelle={t.workshop.a5.vraisResLabel} onChange={n => updateRisque(r.id, 'vraisemblanceResiduelle', n)}
+                            valeur={{ code: 'V', niveau: r.vraisemblanceResiduelle || 1, texte: NIVEAUX_VRAISEMBLANCE[(r.vraisemblanceResiduelle || 1) - 1]?.label }} />
+                          <p className={`text-base font-semibold ${niveau.color}`}>{r.niveauRisque}/16 — {niveau.label}</p>
+                          {niveauResiduel ? (
+                            <p className={`text-base font-semibold ${niveauResiduel.color}`}>
+                              {r.niveauResiduel}/16 — {niveauResiduel.label}
+                              {reduction > 0 && <span className="ml-2 text-sm text-gray-700">(-{reduction}%)</span>}
+                            </p>
+                          ) : <p className="text-sm text-gray-600">{t.workshop.a5.notEvaluated}</p>}
                         </div>
 
                         {/* Vulnérabilités résiduelles & Facteurs aggravants (FM) */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                           <div className="p-3 bg-white border border-gray-200 rounded-lg">
                             <div className="flex items-center justify-between mb-2">
-                              <h4 className="text-xs font-semibold text-gray-700">{t.workshop.a5.vulnResTitle}</h4>
-                              <button onClick={() => addVulnResiduelle(r.id)} className="text-xs text-ebios-600 hover:underline">{t.workshop.a5.addBtn}</button>
+                              <h3 className="text-base font-semibold text-gray-900">{t.workshop.a5.vulnResTitle}</h3>
+                              <button type="button" onClick={() => addVulnResiduelle(r.id)} aria-label={`${t.workshop.a5.addBtn} — ${t.workshop.a5.vulnResTitle}`} className={LIEN_ACTION}>{t.workshop.a5.addBtn}</button>
                             </div>
-                            <p className="text-xs text-gray-500 mb-2">{t.workshop.a5.vulnResDesc}</p>
+                            <p className="text-sm text-gray-600 mb-2">{t.workshop.a5.vulnResDesc}</p>
                             <div className="space-y-1">
                               {(r.vulnerabilitesResiduelles || []).map((v: any) => (
-                                <div key={v.id} className="flex gap-2">
+                                <div key={v.id} className="flex items-center gap-2">
                                   <input value={v.description}
                                     onChange={e => updateVulnResiduelle(r.id, v.id, 'description', e.target.value)}
-                                    aria-label={t.workshop.a5.vulnResPh} className="input text-xs flex-1" placeholder={t.workshop.a5.vulnResPh} />
+                                    aria-label={t.workshop.a5.vulnResPh} className="input text-sm flex-1" placeholder={t.workshop.a5.vulnResPh} />
                                   <button aria-label={t.delete} onClick={() => setRisques(prev => prev.map(rr => rr.id === r.id ? {
                                     ...rr, vulnerabilitesResiduelles: rr.vulnerabilitesResiduelles.filter((x: any) => x.id !== v.id)
-                                  } : rr))} className="text-gray-500 hover:text-red-500"><span aria-hidden="true">✕</span></button>
+                                  } : rr))} className={ICONE_SUPPR}><X size={18} aria-hidden="true" /></button>
                                 </div>
                               ))}
-                              {!(r.vulnerabilitesResiduelles?.length) && <p className="text-xs text-gray-500 italic">{t.workshop.a5.vulnResNone}</p>}
+                              {!(r.vulnerabilitesResiduelles?.length) && <p className="text-sm text-gray-600">{t.workshop.a5.vulnResNone}</p>}
                             </div>
                           </div>
 
                           <div className="p-3 bg-white border border-gray-200 rounded-lg">
                             <div className="flex items-center justify-between mb-2">
-                              <h4 className="text-xs font-semibold text-gray-700">{t.workshop.a5.facteurTitle}</h4>
-                              <button onClick={() => addFacteurAggravant(r.id)} className="text-xs text-ebios-600 hover:underline">{t.workshop.a5.addBtn}</button>
+                              <h3 className="text-base font-semibold text-gray-900">{t.workshop.a5.facteurTitle}</h3>
+                              <button type="button" onClick={() => addFacteurAggravant(r.id)} aria-label={`${t.workshop.a5.addBtn} — ${t.workshop.a5.facteurTitle}`} className={LIEN_ACTION}>{t.workshop.a5.addBtn}</button>
                             </div>
-                            <p className="text-xs text-gray-500 mb-2">{t.workshop.a5.facteurDesc}</p>
+                            <p className="text-sm text-gray-600 mb-2">{t.workshop.a5.facteurDesc}</p>
                             <div className="space-y-1">
                               {(r.facteursAggravants || []).map((f: any) => (
-                                <div key={f.id} className="flex gap-2">
+                                <div key={f.id} className="flex items-center gap-2">
                                   <input value={f.description}
                                     onChange={e => setRisques(prev => prev.map(rr => rr.id === r.id ? {
                                       ...rr, facteursAggravants: rr.facteursAggravants.map((x: any) => x.id === f.id ? { ...x, description: e.target.value } : x)
                                     } : rr))}
-                                    aria-label={t.workshop.a5.facteurPh} className="input text-xs flex-1" placeholder={t.workshop.a5.facteurPh} />
+                                    aria-label={t.workshop.a5.facteurPh} className="input text-sm flex-1" placeholder={t.workshop.a5.facteurPh} />
                                   <button aria-label={t.delete} onClick={() => setRisques(prev => prev.map(rr => rr.id === r.id ? {
                                     ...rr, facteursAggravants: rr.facteursAggravants.filter((x: any) => x.id !== f.id)
-                                  } : rr))} className="text-gray-500 hover:text-red-500"><span aria-hidden="true">✕</span></button>
+                                  } : rr))} className={ICONE_SUPPR}><X size={18} aria-hidden="true" /></button>
                                 </div>
                               ))}
-                              {!(r.facteursAggravants?.length) && <p className="text-xs text-gray-500 italic">{t.workshop.a5.facteurNone}</p>}
+                              {!(r.facteursAggravants?.length) && <p className="text-sm text-gray-600">{t.workshop.a5.facteurNone}</p>}
                             </div>
                           </div>
                         </div>
@@ -721,6 +710,38 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
               })}
             </div>
           </div>
+          </ZoneEdition>
+
+          {editable && (
+            <QualificationRisksAtelier5
+              analyseId={analyseId}
+              existingRuleIds={risques.flatMap(r => (typeof r.qualificationRuleId === 'string' && r.qualificationRuleId ? [r.qualificationRuleId] : []))}
+              onAdd={addQualificationRisks}
+            />
+          )}
+
+          {/* Import depuis scénarios opérationnels (A4 réalisé, y compris en mode Flash) : ouvert tant qu'il en reste. */}
+          {scenariosOp.length > 0 && (
+            <SectionRepliable titre={t.workshop.a5.soImportTitle} resume={resumeImport(scenariosImportes, scenariosOp.length)}
+              ouvertParDefaut={risques.length === 0 || scenariosImportes < scenariosOp.length}>
+              <ZoneEdition editable={editable}>
+              <ul className="divide-y divide-gray-200">
+                {scenariosOp.map((so: any) => (
+                  <li key={so.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5">
+                    <span className="min-w-48 flex-1 text-base text-gray-800">{so.nom}</span>
+                    <span className="text-sm text-gray-600">{(so.vraisemblance || 2) * (so.gravite || 3)}/16</span>
+                    {risques.some(r => r.scenarioOpId === so.id) ? (
+                      <span className="inline-flex items-center gap-1 text-sm text-gray-700"><Check size={16} className="text-green-700" aria-hidden="true" />{t.workshop.a5.soImported}</span>
+                    ) : (
+                      <button type="button" onClick={() => addRisque(so)} className="btn-secondary px-3 py-1.5 text-sm pointer-coarse:min-h-11">{t.workshop.a5.soImportBtn}</button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              </ZoneEdition>
+            </SectionRepliable>
+          )}
+
           <BoutonConsultation onClick={goToMesures5} className="btn-primary">{`${t.workshop.a5.mesuresTitle} →`}</BoutonConsultation>
         </div>
       )}
@@ -728,96 +749,187 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
       {/* ── MESURES ─────────────────────────────────────────────────────── */}
       {tab === 'mesures' && (
         <div className="space-y-4">
-          {aipdPertinente && (
-            <div className="bg-violet-50 border border-violet-300 rounded-xl p-4">
-              <p className="text-sm font-semibold text-violet-900"><FileText size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.workshop.a5.aipdTitle}</p>
-              <p className="text-sm text-violet-800 mt-1">{t.workshop.a5.aipdText}</p>
+          <ZoneEdition editable={editable}>
+          <div className="card p-4 sm:p-5">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <h2 className={TITRE}>{t.workshop.a5.measPlanTitle} ({mesures.length})</h2>
+              <button type="button" onClick={() => addMesure()} className="btn-secondary text-sm pointer-coarse:min-h-11">{t.workshop.a5.measAddCustomBtn}</button>
             </div>
-          )}
-          {regObligations.length > 0 && (
-            <div className="bg-amber-50 border border-amber-300 rounded-xl p-4">
-              <p className="text-sm font-semibold text-amber-900"><Scale size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.workshop.a5.reg.title}</p>
-              <ul className="mt-1.5 space-y-1 list-disc list-inside">
-                {regObligations.map(id => (
-                  <li key={id} className="text-sm text-amber-800">{(t.workshop.a5.reg as Record<string, string>)[id]}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {usageNotes.length > 0 && (
-            <div className="bg-emerald-50 border border-emerald-300 rounded-xl p-4">
-              <p className="text-sm font-semibold text-emerald-900"><Files size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.workshop.a5.usage.title}</p>
-              <ul className="mt-1.5 space-y-1 list-disc list-inside">
-                {usageNotes.map(id => (
-                  <li key={id} className="text-sm text-emerald-800">{(t.workshop.a5.usage as Record<string, string>)[id]}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {isJuridique && (
-            <div className="bg-sky-50 border border-sky-300 rounded-xl p-4">
-              <p className="text-sm font-semibold text-sky-900"><BookOpen size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.workshop.a5.resJuridiqueTitle}</p>
-              <p className="text-sm text-sky-800 mt-1">{t.workshop.a5.resJuridiqueText}</p>
-              <a href="https://cyber.gouv.fr/publications" target="_blank" rel="noopener noreferrer" className="text-sm text-sky-700 underline font-medium mt-1 inline-block">
-                cyber.gouv.fr/publications ↗
-              </a>
-            </div>
-          )}
+            {mesures.length === 0 && <p className="py-4 text-base text-gray-600">{t.workshop.a5.measEmpty}</p>}
+            <div className="space-y-3">
+              {[...mesures].sort((a, b) => a.priorite - b.priorite).map(m => (
+                <div
+                  key={m.id}
+                  id={`mesure-${m.id}`}
+                  className={`flex items-start gap-2 rounded-lg border p-3 scroll-mt-20 transition-colors duration-500 sm:p-4 ${
+                    highlightId === `mesure-${m.id}`
+                      ? 'bg-ebios-50 border-ebios-400 shadow-md ring-2 ring-ebios-300'
+                      : 'bg-white border-gray-200'
+                  }`}
+                >
+                  <div className="min-w-0 flex-1 space-y-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+                      <Champ id={`m-nom-${m.id}`} libelle={t.workshop.a5.measNamePh} className={m.statut !== 'REALISE' ? 'sm:col-span-3' : 'sm:col-span-4'}>
+                        <AutocompleteInput id={`m-nom-${m.id}`} field="mesure" lang={locale} value={m.nom} onChange={v => updateMesure(m.id, "nom", v)}
+                          aria-label={t.workshop.a5.measNamePh} className="input text-base font-medium" />
+                      </Champ>
+                      {/* Priorité, responsable, entité et échéance — masqués si la mesure est REALISE */}
+                      {m.statut !== 'REALISE' && (
+                        <Champ id={`m-prio-${m.id}`} libelle={t.workshop.a5.priorityLabel}>
+                          <select id={`m-prio-${m.id}`} value={m.priorite} onChange={e => updateMesure(m.id, 'priorite', parseInt(e.target.value))}
+                            aria-label={t.a11y.measurePriority} className="input">
+                            {PRIORITES_MESURE.map((p, i) => <option key={p} value={i + 1}>{t.workshop.a3.measPriorites[p]}</option>)}
+                          </select>
+                        </Champ>
+                      )}
+                    </div>
 
-          {editable && <SectorMeasuresPanel items={sectorMeasures} existingNames={mesures.map((m: any) => String(m.nom ?? ''))} onAdd={addSectorMeasure} />}
-
-          {/* Écarts du socle (non-conformités A1) à traiter — importables comme mesures (issue #3) */}
-          {nonConformites.length > 0 && (() => {
-            const importedRefs = new Set(mesures.map((m: any) => (String(m.nom).match(/^\[([^\]]+)\]/) || [])[1]).filter(Boolean))
-            return (
-              <div className="card p-5 border-l-4 border-l-amber-400">
-                <h3 className="font-semibold text-gray-800 mb-1"><ShieldCheck size={18} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {t.workshop.a5.ecartsTitle}</h3>
-                <p className="text-xs text-gray-500 mb-3">{t.workshop.a5.ecartsIntro}</p>
-                <ul className="space-y-1.5">
-                  {nonConformites.map(nc => {
-                    const done = importedRefs.has(nc.ref)
-                    return (
-                      <li key={nc.ref} className="flex items-start justify-between gap-2">
-                        <span className="text-sm text-gray-700 flex gap-2">
-                          <span className={`mt-1.5 h-2 w-2 rounded-full shrink-0 ${nc.statut === 'non_conforme' ? 'bg-red-500' : 'bg-amber-500'}`} />
-                          <span>
-                            <span className="text-gray-500 mr-1">{nc.ref}</span>{nc.nom}
-                            <span className="ml-1 text-xs text-gray-500">({(t.conformite.statuts as Record<string, string>)[nc.statut] ?? nc.statut})</span>
-                          </span>
-                        </span>
-                        {done ? (
-                          <span className="text-xs text-green-700 font-medium shrink-0 mt-0.5">✓ {t.workshop.a5.ecartImported}</span>
-                        ) : (
-                          <button type="button" onClick={() => addMesureFromEcart(nc)} className="text-xs text-ebios-600 hover:text-ebios-800 font-medium shrink-0 mt-0.5 whitespace-nowrap">
-                            + {t.workshop.a5.ecartAddBtn}
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <span className="text-sm font-medium text-gray-700">{t.workshop.a5.statusLabel}</span>
+                      <div className="flex flex-wrap gap-1" role="group" aria-label={t.a11y.measureStatus}>
+                        {STATUTS_MESURE.map(s => (
+                          <button key={s.value} type="button" onClick={() => updateMesure(m.id, 'statut', s.value)} aria-pressed={m.statut === s.value}
+                            className={`min-h-8 rounded-lg border px-2.5 text-sm transition-colors pointer-coarse:min-h-11 ${
+                              m.statut === s.value
+                                ? 'border-ebios-700 bg-ebios-50 font-semibold text-ebios-700 dark:border-ebios-300'
+                                : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-100'
+                            }`}>
+                            {s.label}
                           </button>
-                        )}
-                      </li>
-                    )
-                  })}
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                      {/* Lien vers risque */}
+                      {risques.length > 0 && (
+                        <Champ id={`m-risque-${m.id}`} libelle={t.workshop.a5.measRisqueLabel} className="sm:col-span-2">
+                          <select id={`m-risque-${m.id}`} value={m.risqueId || ''} onChange={e => updateMesure(m.id, 'risqueId', e.target.value)}
+                            aria-label={t.workshop.a5.measRisqueLabel} className="input">
+                            <option value="">{t.workshop.a5.measRisquePh}</option>
+                            {risques.map(r => <option key={r.id} value={r.id}>{r.nom}</option>)}
+                          </select>
+                        </Champ>
+                      )}
+                      <Champ id={`m-type-${m.id}`} libelle={t.workshop.a5.typeLabel}>
+                        <select id={`m-type-${m.id}`} value={m.type} onChange={e => updateMesure(m.id, 'type', e.target.value)}
+                          aria-label={t.a11y.measureType} className="input">
+                          {TYPES_MESURE.map(tm => <option key={tm.value} value={tm.value}>{tm.label}</option>)}
+                        </select>
+                      </Champ>
+                      {/* Catégorie EBIOS (gouvernance/protection/défense/résilience) — EXI_M5_06 */}
+                      <Champ id={`m-cat-${m.id}`} libelle={t.workshop.a5.measureCategoryLabel}>
+                        <select id={`m-cat-${m.id}`} value={normalizeCategorieMesure(m.categorieEbios)} onChange={e => updateMesure(m.id, 'categorieEbios', e.target.value)}
+                          aria-label={t.workshop.a5.measureCategoryLabel} className="input">
+                          {CATEGORIES_MESURE.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+                        </select>
+                      </Champ>
+                      {m.statut !== 'REALISE' && (
+                        <>
+                          <Champ id={`m-resp-${m.id}`} libelle={t.workshop.a5.responsibleLabel} className="lg:col-span-2">
+                            <input id={`m-resp-${m.id}`} value={m.responsable ?? ''} onChange={e => updateMesure(m.id, 'responsable', e.target.value)}
+                              aria-label={t.workshop.a5.measResponsablePh} className="input" />
+                          </Champ>
+                          <Champ id={`m-entite-${m.id}`} libelle={t.workshop.a5.measEntitePh}>
+                            <input id={`m-entite-${m.id}`} list={`entites-${m.id}`} value={m.entite ?? ''} onChange={e => updateMesure(m.id, 'entite', e.target.value)}
+                              aria-label={t.workshop.a5.measEntitePh} className="input" />
+                            <datalist id={`entites-${m.id}`}>
+                              {entitesOrg.map(e => <option key={e} value={e} />)}
+                            </datalist>
+                          </Champ>
+                          <Champ id={`m-ech-${m.id}`} libelle={t.workshop.a5.deadlineLabel}>
+                            <input id={`m-ech-${m.id}`} type="date" value={m.echeance ?? ''} onChange={e => updateMesure(m.id, 'echeance', e.target.value)}
+                              aria-label={t.a11y.measureDueDate} className="input" />
+                          </Champ>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                  <button type="button" aria-label={`${t.delete} — ${m.nom || t.workshop.a5.thMesure}`} onClick={() => setPendingDelete({ msg: t.deleteDialog.mesure, action: () => setMesures(prev => prev.filter(x => x.id !== m.id)) })}
+                    className={ICONE_SUPPR}><X size={18} aria-hidden="true" /></button>
+                </div>
+              ))}
+            </div>
+          </div>
+          </ZoneEdition>
+
+          {(aipdPertinente || regObligations.length > 0 || usageNotes.length > 0 || isJuridique) && (
+            <div className="card divide-y divide-gray-200">
+            {aipdPertinente && (
+              <div className="p-4">
+                <p className="text-base font-semibold text-gray-900"><FileText size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.workshop.a5.aipdTitle}</p>
+                <p className="text-sm text-gray-700 mt-1">{t.workshop.a5.aipdText}</p>
+              </div>
+            )}
+            {regObligations.length > 0 && (
+              <div className="p-4">
+                <p className="text-base font-semibold text-gray-900"><Scale size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.workshop.a5.reg.title}</p>
+                <ul className="mt-1.5 space-y-1 list-disc list-inside">
+                  {regObligations.map(id => (
+                    <li key={id} className="text-sm text-gray-700">{(t.workshop.a5.reg as Record<string, string>)[id]}</li>
+                  ))}
                 </ul>
               </div>
-            )
-          })()}
-
-          <div className="card p-5">
-            <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
-              <h3 className="font-semibold text-gray-800">{t.workshop.a5.measRecoTitle}</h3>
-              {activeFramework && (
-                <BoutonConsultation
-                  onClick={() => setActiveFramework(null)}
-                  className="text-xs text-green-700 hover:text-green-900 underline"
-                >
-                  {t.workshop.a5.measRefHide}
-                </BoutonConsultation>
-              )}
+            )}
+            {usageNotes.length > 0 && (
+              <div className="p-4">
+                <p className="text-base font-semibold text-gray-900"><Files size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.workshop.a5.usage.title}</p>
+                <ul className="mt-1.5 space-y-1 list-disc list-inside">
+                  {usageNotes.map(id => (
+                    <li key={id} className="text-sm text-gray-700">{(t.workshop.a5.usage as Record<string, string>)[id]}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {isJuridique && (
+              <div className="p-4">
+                <p className="text-base font-semibold text-gray-900"><BookOpen size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.workshop.a5.resJuridiqueTitle}</p>
+                <p className="text-sm text-gray-700 mt-1">{t.workshop.a5.resJuridiqueText}</p>
+                <a href="https://cyber.gouv.fr/publications" target="_blank" rel="noopener noreferrer" className="text-sm text-ebios-700 underline font-medium mt-1 inline-block">
+                  cyber.gouv.fr/publications ↗
+                </a>
+              </div>
+            )}
             </div>
+          )}
 
-            {/* ── Onglets référentiels multi-frameworks ── */}
-            <div className="mb-3">
-              <p className="text-xs text-gray-500 mb-2">{t.workshop.a5.chooseRef}</p>
+          {editable && <SectorMeasuresPanel items={sectorMeasures} existingNames={mesures.map((m: any) => String(m.nom ?? ''))} onAdd={addSectorMeasure} ouvertParDefaut={mesures.length === 0} />}
+
+          {/* Écarts du socle (non-conformités A1) à traiter — importables comme mesures (issue #3) */}
+          {nonConformites.length > 0 && (
+            <SectionRepliable titre={t.workshop.a5.ecartsTitle} ouvertParDefaut={mesures.length === 0}
+              resume={resumeImport(nonConformites.filter(nc => ecartsImportes.has(nc.ref)).length, nonConformites.length)}>
+              <ZoneEdition editable={editable}>
+              <p className="text-sm text-gray-600">{t.workshop.a5.ecartsIntro}</p>
+              <ul className="divide-y divide-gray-200">
+                {nonConformites.map(nc => (
+                  <li key={nc.ref} className="flex items-center justify-between gap-3 py-1">
+                    <span className="flex min-w-0 gap-2 text-sm text-gray-800">
+                      <span className={`mt-1.5 h-2 w-2 rounded-full shrink-0 ${nc.statut === 'non_conforme' ? 'bg-red-500' : 'bg-amber-500'}`} />
+                      <span className="min-w-0">
+                        <span className="mr-1 text-gray-600">{nc.ref}</span><span>{nc.nom}</span>
+                        <span className="ml-1 text-gray-600">({(t.conformite.statuts as Record<string, string>)[nc.statut] ?? nc.statut})</span>
+                      </span>
+                    </span>
+                    {ecartsImportes.has(nc.ref) ? (
+                      <span className="inline-flex shrink-0 items-center gap-1 text-sm text-gray-700"><Check size={16} className="text-green-700" aria-hidden="true" />{t.workshop.a5.ecartImported}</span>
+                    ) : (
+                      <button type="button" onClick={() => addMesureFromEcart(nc)} aria-label={`${t.workshop.a5.ecartAddBtn} — ${nc.ref} ${nc.nom}`} className={LIEN_ACTION}>+ {t.workshop.a5.ecartAddBtn}</button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              </ZoneEdition>
+            </SectionRepliable>
+          )}
+
+          <SectionRepliable titre={t.workshop.a5.measRecoTitle} ouvertParDefaut={mesures.length === 0}
+            resume={activeFramework ? FRAMEWORK_META[activeFramework].nom : undefined}>
+            <ZoneEdition editable={editable}>
+            <div>
+              <p className="mb-2 text-sm text-gray-600">{t.workshop.a5.chooseRef}</p>
               {analyse?.secteur && recommendedFw.length > 0 && (
-                <p className="text-xs text-indigo-700 mb-2">
+                <p className="text-sm text-gray-700 mb-2">
                   <Star size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.workshop.a1.recommendedBadge} ({analyse.secteur}) : {recommendedFw.map(fid => FRAMEWORK_META[fid].nom).join(', ')}
                 </p>
               )}
@@ -832,16 +944,15 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
                       <BoutonConsultation
                         key={fid}
                         onClick={() => setActiveFramework(isActive ? null : fid)}
-                        className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${
+                        className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3 py-1 text-sm font-medium transition-colors pointer-coarse:min-h-11 ${
                           isActive
-                            ? 'bg-indigo-600 text-white border-indigo-600'
+                            ? 'bg-ebios-700 text-white border-ebios-700'
                             : isReco
-                              ? 'bg-white text-indigo-700 border-indigo-300 hover:border-indigo-400'
-                              : 'bg-white text-gray-600 border-gray-200 hover:border-indigo-400 hover:text-indigo-600'
+                              ? 'bg-white text-ebios-700 border-ebios-400 hover:bg-ebios-50'
+                              : 'bg-white text-gray-700 border-gray-300 hover:bg-ebios-50'
                         }`}
                       >
-                        {isReco && !isActive && <span title={t.workshop.a1.recommendedBadge}><Star size={18} aria-hidden="true" /></span>}
-                        <span>{meta.icon}</span>
+                        {isReco && !isActive && <span title={t.workshop.a1.recommendedBadge}><Star size={16} aria-hidden="true" /></span>}
                         <span>{meta.nom}</span>
                       </BoutonConsultation>
                     )
@@ -849,18 +960,15 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
               </div>
             </div>
 
-            {/* Panel référentiel sélectionné */}
+            {/* Panel référentiel sélectionné (nom, version et nombre de contrôles dans son en-tête) */}
             {activeFramework && (
-              <div className="mt-3">
-                <div className="flex items-center gap-2 mb-2">
-                  <span className="text-sm font-semibold text-gray-700">
-                    {FRAMEWORK_META[activeFramework].icon} {FRAMEWORK_META[activeFramework].nom}
-                  </span>
-                  <span className="text-xs text-gray-500">{FRAMEWORK_META[activeFramework].version}</span>
+              <div>
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm text-gray-600">{t.workshop.a5.frameworkAddDesc}</p>
+                  <BoutonConsultation onClick={() => setActiveFramework(null)} className="text-sm text-ebios-700 underline">
+                    {t.workshop.a5.measRefHide}
+                  </BoutonConsultation>
                 </div>
-                <p className="text-xs text-gray-500 mb-2">
-                  {t.workshop.a5.frameworkAddDesc}
-                </p>
                 <FrameworkControlsPanel
                   frameworkId={activeFramework}
                   customControles={analyse?.cadrage?.customControles}
@@ -872,28 +980,28 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
 
             {/* Couverture NIS2 Art. 21 — mapping indicatif du référentiel actif */}
             {activeFramework && activeFramework !== 'CUSTOM' && (
-              <div className="mt-4 border border-emerald-200 rounded-lg bg-emerald-50/50 p-3">
+              <div className="mt-4 border border-gray-200 rounded-lg p-3">
                 <BoutonConsultation
                   onClick={() => setShowNis2(v => !v)}
-                  className="flex items-center justify-between w-full text-left"
+                  className="flex flex-wrap items-center justify-between gap-2 w-full text-left"
                 >
-                  <span className="text-sm font-semibold text-emerald-900">
-                    🇪🇺 {t.workshop.a5.nis2Title} — {nis2CoveredCnt}/10
+                  <span className="text-sm font-semibold text-gray-900">
+                    {t.workshop.a5.nis2Title} — {nis2CoveredCnt}/10
                   </span>
-                  <span className="text-xs text-emerald-700 underline">
+                  <span className="text-sm text-ebios-700 underline">
                     {showNis2 ? t.workshop.hideExamples : t.workshop.showExamples}
                   </span>
                 </BoutonConsultation>
                 {showNis2 && (
                   <div className="mt-2">
-                    <p className="text-xs text-emerald-800 mb-2">{t.workshop.a5.nis2Intro}</p>
+                    <p className="text-sm text-gray-700 mb-2">{t.workshop.a5.nis2Intro}</p>
                     <ul className="space-y-1">
                       {nis2Coverage.map(m => (
-                        <li key={m.id} className="flex items-start gap-2 text-xs">
-                          <span className={m.covered ? 'text-emerald-700' : 'text-gray-500'}>
+                        <li key={m.id} className="flex items-start gap-2 text-sm">
+                          <span className={m.covered ? 'text-emerald-700' : 'text-gray-600'}>
                             {m.covered ? '✓' : '○'}
                           </span>
-                          <span className={m.covered ? 'text-gray-700' : 'text-gray-500'}>
+                          <span className={m.covered ? 'text-gray-700' : 'text-gray-600'}>
                             <span className="font-semibold uppercase">{m.id})</span> {nis2LabelFor(m, locale)}
                           </span>
                         </li>
@@ -903,191 +1011,81 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
                 )}
               </div>
             )}
+            </ZoneEdition>
+          </SectionRepliable>
 
-            <button onClick={() => addMesure()} className="mt-3 btn-secondary text-sm py-1.5">{t.workshop.a5.measAddCustomBtn}</button>
-          </div>
-
-          <div className="card p-5">
-            <h3 className="font-semibold text-gray-800 mb-4">{t.workshop.a5.measPlanTitle} ({mesures.length})</h3>
-            {mesures.length === 0 && (
-              <p className="text-sm text-gray-500 italic text-center py-8">{t.workshop.a5.measEmpty}</p>
-            )}
-            <div className="space-y-2">
-              {[...mesures].sort((a, b) => a.priorite - b.priorite).map(m => {
-                return (
-                  <div
-                    key={m.id}
-                    id={`mesure-${m.id}`}
-                    className={`p-3 rounded-lg border scroll-mt-20 transition-all duration-500 ${
-                      highlightId === `mesure-${m.id}`
-                        ? 'bg-ebios-50 border-ebios-400 shadow-md ring-2 ring-ebios-300'
-                        : 'bg-gray-50 border-gray-100'
-                    }`}
-                  >
-                    <div className="flex items-start gap-3">
-                      <div className="flex-1 space-y-2">
-                        <div className="flex gap-2 items-center flex-wrap">
-                          <AutocompleteInput field="mesure" lang={locale} value={m.nom} onChange={v => updateMesure(m.id, "nom", v)}
-                            aria-label={t.workshop.a5.measNamePh}
-                            className="input text-sm flex-1 min-w-48" placeholder={t.workshop.a5.measNamePh} />
-                          <select value={m.type} onChange={e => updateMesure(m.id, 'type', e.target.value)}
-                            aria-label={t.a11y.measureType}
-                            className="input text-xs w-36">
-                            {TYPES_MESURE.map(tm => <option key={tm.value} value={tm.value}>{tm.label}</option>)}
-                          </select>
-                          {/* Catégorie EBIOS (gouvernance/protection/défense/résilience) — EXI_M5_06 */}
-                          <select value={normalizeCategorieMesure(m.categorieEbios)} onChange={e => updateMesure(m.id, 'categorieEbios', e.target.value)}
-                            aria-label={t.workshop.a5.measureCategoryLabel}
-                            className="input text-xs w-36">
-                            {CATEGORIES_MESURE.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
-                          </select>
-                          <div className="flex gap-1" role="group" aria-label={t.a11y.measureStatus}>
-                            {STATUTS_MESURE.map(s => (
-                              <button
-                                key={s.value}
-                                type="button"
-                                onClick={() => updateMesure(m.id, 'statut', s.value)}
-                                className={`text-xs px-2 py-1 rounded-lg border transition-colors ${
-                                  m.statut === s.value
-                                    ? `${s.color} border-transparent font-semibold`
-                                    : 'bg-white border-gray-200 text-gray-500 hover:border-gray-400'
-                                }`}
-                                title={s.label}
-                              >
-                                {s.label}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                        <div className="flex gap-2 items-center flex-wrap">
-                          {/* Lien vers risque */}
-                          {risques.length > 0 && (
-                            <select value={m.risqueId || ''} onChange={e => updateMesure(m.id, 'risqueId', e.target.value)}
-                              aria-label={t.workshop.a5.measRisquePh}
-                              className="input text-xs w-48">
-                              <option value="">{t.workshop.a5.measRisquePh}</option>
-                              {risques.map(r => <option key={r.id} value={r.id}>{r.nom}</option>)}
-                            </select>
-                          )}
-                          {/* Responsable, entité et échéance — masqués si la mesure est REALISE */}
-                          {m.statut !== 'REALISE' && (
-                            <>
-                              <input value={m.responsable ?? ''} onChange={e => updateMesure(m.id, 'responsable', e.target.value)}
-                                aria-label={t.workshop.a5.measResponsablePh}
-                                className="input text-xs w-36" placeholder={t.workshop.a5.measResponsablePh} />
-                              <>
-                                <input
-                                  list={`entites-${m.id}`}
-                                  value={m.entite ?? ''}
-                                  onChange={e => updateMesure(m.id, 'entite', e.target.value)}
-                                  aria-label={t.workshop.a5.measEntitePh}
-                                  className="input text-xs w-32"
-                                  placeholder={t.workshop.a5.measEntitePh}
-                                />
-                                <datalist id={`entites-${m.id}`}>
-                                  {entitesOrg.map(e => <option key={e} value={e} />)}
-                                </datalist>
-                              </>
-                              <input type="date" value={m.echeance ?? ''} onChange={e => updateMesure(m.id, 'echeance', e.target.value)}
-                                aria-label={t.a11y.measureDueDate}
-                                className="input text-xs w-36" />
-                            </>
-                          )}
-                          {m.statut !== 'REALISE' && (
-                            <select value={m.priorite} onChange={e => updateMesure(m.id, 'priorite', parseInt(e.target.value))}
-                              aria-label={t.a11y.measurePriority}
-                              className="input text-xs w-40">
-                              {PRIORITES_MESURE.map((p, i) => <option key={p} value={i + 1}>{t.workshop.a3.measPriorites[p]}</option>)}
-                            </select>
-                          )}
-                        </div>
-                      </div>
-                      <button aria-label={t.delete} onClick={() => setPendingDelete({ msg: t.deleteDialog.mesure, action: () => setMesures(prev => prev.filter(x => x.id !== m.id)) })}
-                        className="text-gray-500 hover:text-red-500 shrink-0"><span aria-hidden="true">✕</span></button>
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          </div>
           <BoutonConsultation onClick={() => setTab('synthese')} className="btn-primary">{`${t.workshop.a5.planTitle} →`}</BoutonConsultation>
         </div>
       )}
 
       {/* ── SYNTHÈSE ─────────────────────────────────────────────────────── */}
-      </ZoneEdition>
-
       {tab === 'synthese' && (
         <div className="space-y-6">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          <dl className="card grid grid-cols-2 gap-4 p-4 sm:grid-cols-4 sm:p-5">
             {[
-              { label: t.workshop.a5.synthStatRisks,    value: risques.length, color: 'text-gray-800' },
-              { label: t.workshop.a5.synthStatCritical, value: risques.filter(r => getRiskTier(r.niveauRisque) === 'critique').length, color: 'text-red-600' },
-              { label: t.workshop.a5.synthStatMeas,     value: mesures.length, color: 'text-blue-600' },
-              { label: t.workshop.a5.synthStatP1,       value: mesures.filter(m => m.priorite === 1).length, color: 'text-orange-700' },
-            ].map((s, i) => (
-              <div key={i} className="card p-4 text-center">
-                <div className={`text-3xl font-bold ${s.color}`}>{s.value}</div>
-                <div className="text-xs text-gray-500 mt-1">{s.label}</div>
+              { label: t.workshop.a5.synthStatRisks,    value: risques.length },
+              { label: t.workshop.a5.synthStatCritical, value: risques.filter(r => getRiskTier(r.niveauRisque) === 'critique').length, critique: true },
+              { label: t.workshop.a5.synthStatMeas,     value: mesures.length },
+              { label: t.workshop.a5.synthStatP1,       value: mesures.filter(m => m.priorite === 1).length },
+            ].map(s => (
+              <div key={s.label} className="flex flex-col-reverse justify-end">
+                <dt className="text-sm text-gray-600">{s.label}</dt>
+                <dd className={`text-2xl font-bold ${s.critique && s.value > 0 ? 'text-red-700' : 'text-gray-900'}`}>{s.value}</dd>
               </div>
             ))}
-          </div>
+          </dl>
 
           {/* Réduction des risques */}
           {risques.length > 0 && risques.some(r => r.niveauResiduel) && (
-            <div className="card p-5">
-              <h3 className="font-semibold text-gray-800 mb-3">{t.workshop.a5.reductionTitle}</h3>
-              <div className="space-y-2">
+            <div className="card p-4 sm:p-5">
+              <h2 className={`${TITRE} mb-2`}>{t.workshop.a5.reductionTitle}</h2>
+              <ul className="divide-y divide-gray-200">
                 {risques.map(r => {
-                  const initial = getNiveauRisqueLabel(r.niveauRisque, riskTierLabels(t))
-                  const residuel = r.niveauResiduel ? getNiveauRisqueLabel(r.niveauResiduel, riskTierLabels(t)) : null
                   const reduction = r.niveauResiduel ? Math.round(((r.niveauRisque - r.niveauResiduel) / r.niveauRisque) * 100) : 0
                   return (
-                    <div key={r.id} className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
-                      <span className="text-sm text-gray-700 flex-1 min-w-0 truncate">{r.nom}</span>
-                      <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${initial.bg} ${initial.color}`}>
-                        {r.niveauRisque}/16
+                    <li key={r.id} className="flex flex-col gap-2 py-3 lg:flex-row lg:items-center lg:gap-4">
+                      <span className="flex min-w-0 flex-1 gap-2 text-base text-gray-800">
+                        <span className="font-semibold text-gray-600">{refs.get(r.id)}</span>{' '}
+                        <span className="min-w-0 wrap-break-word">{r.nom}</span>
                       </span>
-                      <span className="text-gray-500 text-xs">→</span>
-                      {residuel ? (
-                        <>
-                          <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${residuel.bg} ${residuel.color}`}>
-                            {r.niveauResiduel}/16
-                          </span>
-                          <span className={`text-xs font-bold ${reduction > 50 ? 'text-green-700' : reduction > 0 ? 'text-yellow-700' : 'text-gray-500'}`}>
-                            {reduction > 0 ? `-${reduction}%` : '±0%'}
-                          </span>
-                        </>
-                      ) : <span className="text-xs text-gray-500">{t.workshop.a5.notEvaluated}</span>}
-                      <span className={`text-xs px-2 py-0.5 rounded-full ${stratColors[r.strategie] || ''}`}>
-                        {t.workshop.a5.stratLabels[r.strategie as keyof typeof t.workshop.a5.stratLabels]}
-                      </span>
-                    </div>
+                      <LectureNiveaux brut={niveauDe(r.niveauRisque)} scoreBrut={r.niveauRisque}
+                        residuel={r.niveauResiduel ? niveauDe(r.niveauResiduel) : null} scoreResiduel={r.niveauResiduel}
+                        titreBrut={t.workshop.a5.initialRiskTitle} titreResiduel={t.workshop.a5.residualRiskTitle}>
+                        {r.niveauResiduel
+                          ? <span className="text-sm font-semibold text-gray-700">{reduction > 0 ? `-${reduction}%` : '±0%'}</span>
+                          : <><span className="text-sm text-gray-600" aria-hidden="true">→</span><span className="text-sm text-gray-600">{t.workshop.a5.notEvaluated}</span></>}
+                        <span className={`${PASTILLE} border border-gray-300 text-gray-700`}>{libelleStrategie(r.strategie)}</span>
+                      </LectureNiveaux>
+                    </li>
                   )
                 })}
-              </div>
+              </ul>
             </div>
           )}
 
+          {/* Côte à côte seulement si les deux grilles tiennent en entier (largeur du bloc, pas de l'écran). */}
           {risques.length > 0 && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-              <div className="card p-5">
-                <h3 className="font-semibold text-gray-800 mb-4">{t.workshop.a5.matrixInitialTitle}</h3>
-                <RiskMatrix config={scaleConfig} risks={risques.map(r => ({ nom: r.nom, vraisemblance: r.vraisemblance, gravite: r.gravite }))} />
-              </div>
-              <div className="card p-5">
-                <h3 className="font-semibold text-gray-800 mb-4">{t.workshop.a5.matrixResidualTitle}</h3>
-                <RiskMatrix config={scaleConfig} risks={risques.map(r => ({
-                  nom: r.nom,
-                  vraisemblance: r.vraisemblanceResiduelle || r.vraisemblance,
-                  gravite: r.graviteResiduelle || r.gravite,
-                }))} />
+            <div className="@container">
+              <div className={`grid grid-cols-1 gap-6 ${(scaleConfig?.nbNiveaux ?? 4) <= 4 ? '@5xl:grid-cols-2' : ''}`}>
+                <div className="card min-w-0 p-3 sm:p-5">
+                  <h2 className={`${TITRE} mb-3`}>{t.workshop.a5.matrixInitialTitle}</h2>
+                  <RiskMatrix compacteMobile config={scaleConfig} risks={risques.map(r => ({ nom: r.nom, vraisemblance: r.vraisemblance, gravite: r.gravite, ref: refs.get(r.id) }))} />
+                </div>
+                <div className="card min-w-0 p-3 sm:p-5">
+                  <h2 className={`${TITRE} mb-3`}>{t.workshop.a5.matrixResidualTitle}</h2>
+                  <RiskMatrix compacteMobile config={scaleConfig} risks={risques.map(r => ({
+                    nom: r.nom,
+                    vraisemblance: r.vraisemblanceResiduelle || r.vraisemblance,
+                    gravite: r.graviteResiduelle || r.gravite,
+                    ref: refs.get(r.id),
+                  }))} />
+                </div>
               </div>
             </div>
           )}
 
-          <div className="card p-5">
-            <h3 className="font-semibold text-gray-800 mb-4">{t.workshop.a5.stratRepartTitle}</h3>
+          <div className="card p-4 sm:p-5">
+            <h2 className={`${TITRE} mb-4`}>{t.workshop.a5.stratRepartTitle}</h2>
             <div className="flex flex-wrap gap-3">
               {strategies.map(s => {
                 const count = risques.filter(r => r.strategie === s.value).length
@@ -1095,7 +1093,7 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
                   <div key={s.value} className={`flex items-center gap-2 px-3 py-2 rounded-lg ${s.color}`}>
                     <span className="text-lg font-bold">{count}</span>
                     <span className="text-sm font-medium">
-                      {t.workshop.a5.stratLabels[s.value as keyof typeof t.workshop.a5.stratLabels] ?? s.label}
+                      {libelleStrategie(s.value)}
                     </span>
                   </div>
                 )
@@ -1103,40 +1101,32 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
             </div>
           </div>
 
-          {/* Plan d'action prioritaire */}
+          {/* Plan d'action prioritaire : tableau, ou une fiche par mesure sur mobile (mêmes cellules, libellées). */}
           {mesures.filter(m => m.priorite <= 2).length > 0 && (
-            <div className="card p-5">
-              <h3 className="font-semibold text-gray-800 mb-3">{t.workshop.a5.actionPlanTitle}</h3>
-              <table className="w-full text-sm">
-                <thead className="bg-gray-50 text-xs text-gray-600">
-                  <tr>
-                    <th className="text-left p-2">{t.workshop.a5.thMesure}</th>
-                    <th className="text-center p-2">{t.workshop.a5.thPriorite}</th>
-                    <th className="text-left p-2">{t.workshop.a5.thResponsable}</th>
-                    <th className="text-left p-2">{t.workshop.a5.thEntite}</th>
-                    <th className="text-left p-2">{t.workshop.a5.thEcheance}</th>
-                    <th className="text-left p-2">{t.workshop.a5.thStatut}</th>
+            <div className="card p-4 sm:p-5">
+              <h2 className={`${TITRE} mb-3`}>{t.workshop.a5.actionPlanTitle}</h2>
+              <table role="table" className="w-full text-sm max-md:block">
+                <thead role="rowgroup" className="bg-gray-50 text-gray-600 max-md:sr-only">
+                  <tr role="row">
+                    {colonnesPlan.map(c => <th key={c} role="columnheader" scope="col" className="p-2 text-left font-medium">{c}</th>)}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100">
+                <tbody role="rowgroup" className="divide-y divide-gray-200 max-md:block">
                   {[...mesures].filter(m => m.priorite <= 2).sort((a, b) => a.priorite - b.priorite).map(m => (
-                    <tr key={m.id}>
-                      <td className="p-2 text-gray-800">{m.nom}</td>
-                      <td className="p-2 text-center">
-                        <span className={`text-xs font-bold ${m.priorite === 1 ? 'text-red-600' : 'text-orange-700'}`}>P{m.priorite}</span>
-                      </td>
-                      <td className="p-2 text-gray-600">{m.responsable || '—'}</td>
-                      <td className="p-2 text-gray-600">{m.entite || '—'}</td>
-                      <td className="p-2 text-gray-600">
-                        {m.echeance
-                          ? (m.echeance instanceof Date ? m.echeance.toISOString().slice(0, 10) : String(m.echeance))
-                          : '—'}
-                      </td>
-                      <td className="p-2">
-                        <span className={`text-xs px-2 py-0.5 rounded-sm ${STATUTS_MESURE.find(s => s.value === m.statut)?.color || ''}`}>
-                          {STATUTS_MESURE.find(s => s.value === m.statut)?.label}
-                        </span>
-                      </td>
+                    <tr key={m.id} role="row" className="max-md:block max-md:py-3">
+                      {[
+                        m.nom,
+                        t.workshop.a3.measPriorites[PRIORITES_MESURE[m.priorite - 1]] ?? `P${m.priorite}`,
+                        m.responsable || '—',
+                        m.entite || '—',
+                        dateLisible(m.echeance, locale),
+                        STATUTS_MESURE.find(s => s.value === m.statut)?.label ?? '—',
+                      ].map((v, i) => (
+                        <td key={colonnesPlan[i]} role="cell" className={`p-2 align-top text-gray-700 max-md:flex max-md:gap-2 max-md:px-0 max-md:py-0.5 ${i === 0 ? 'font-medium' : ''}`}>
+                          {i > 0 && <span className="w-28 shrink-0 text-gray-600 md:hidden" aria-hidden="true">{colonnesPlan[i]}</span>}
+                          <span className="min-w-0 wrap-break-word">{v}</span>
+                        </td>
+                      ))}
                     </tr>
                   ))}
                 </tbody>
@@ -1144,13 +1134,14 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
             </div>
           )}
 
-          <ExportButtons analyseId={analyseId} analyseName={analyse.nom} />
-
-          {editable && (
-            <button onClick={() => save(true)} disabled={saving} className="btn-primary w-full text-base py-3">
-              {saving ? t.workshop.saving : t.workshop.saveDone}
-            </button>
-          )}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <ExportButtons analyseId={analyseId} analyseName={analyse.nom} />
+            {editable && (
+              <button type="button" onClick={() => save(true)} disabled={saving} className="btn-primary min-h-11 px-6 text-base max-sm:w-full">
+                {saving ? t.workshop.saving : t.workshop.saveDone}
+              </button>
+            )}
+          </div>
         </div>
       )}
 
