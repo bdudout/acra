@@ -260,7 +260,7 @@ export default function TierIdentityPanel({ sansTitre = false, ouvrir }: { sansT
                   <tr role="row" className="block border-t border-gray-200 py-3 md:table-row md:py-0 dark:border-gray-800">
                     <td role="cell" className={`${cellule} font-medium text-gray-900 dark:text-gray-100`}>
                       <button type="button" id={`entite-${tier.id}`} className="min-h-6 text-left text-base text-ebios-700 wrap-break-word hover:underline pointer-coarse:min-h-11 dark:text-ebios-300" aria-haspopup="dialog" aria-expanded={open === tier.id} aria-label={c.ouvrir.replace('{name}', tier.nom)} onClick={() => basculer(tier.id)}>{tier.nom}</button>
-                      {tier.pays && <span className="ml-2 text-sm font-normal text-gray-600 dark:text-gray-300">{tier.pays}</span>}
+                      {tier.pays && <span className="block text-sm font-normal text-gray-600 dark:text-gray-300">{tier.pays}</span>}
                       {tier.lei && <span className="block text-sm font-normal text-gray-600 dark:text-gray-300">{c.colLei} <span className="font-mono break-all">{tier.lei}</span></span>}
                     </td>
                     <td role="cell" className={cellule}>{intitule(c.colCoverage)}<span className="inline-block rounded-full bg-gray-100 px-2 py-0.5 text-sm text-gray-800 md:whitespace-nowrap dark:bg-gray-800 dark:text-gray-100">{c.coverage[tier.coverage]}</span></td>
