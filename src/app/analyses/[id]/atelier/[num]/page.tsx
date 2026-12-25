@@ -3,9 +3,8 @@ import { analysesCyberDuProjet, projetLieAccessible } from '@/lib/projet360-sour
 import VueAnalyseProjet from '@/components/VueAnalyseProjet'
 import AssocierProjet from '@/components/AssocierProjet'
 import { sousSecteursOf } from '@/lib/sous-secteurs'
-import { Lightbulb, Lock, ShieldCheck, Zap } from 'lucide-react'
+import { Lightbulb, Lock, Zap } from 'lucide-react'
 import { verrouStatut } from '@/lib/analyse-statut-transition'
-import { ATELIER_ICONS } from '@/lib/atelier-icons'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { redirect, notFound } from 'next/navigation'
@@ -17,6 +16,8 @@ import AccesAnalyseRefuse from '@/components/AccesAnalyseRefuse'
 import QuitterFlashButton from '@/components/QuitterFlashButton'
 import WorkshopProgress from '@/components/WorkshopProgress'
 import AtelierGuidancePanel from '@/components/AtelierGuidancePanel'
+import EnTetePage from '@/components/ui/EnTetePage'
+import SectionRepliable from '@/components/ui/SectionRepliable'
 import PageScrollNavigation from '@/components/PageScrollNavigation'
 import { ATELIERS_META } from '@/lib/ebios-data'
 import { getServerT, getServerLocale } from '@/lib/i18n'
@@ -190,29 +191,25 @@ export default async function AtelierPage({
       <div className="min-h-screen bg-gray-50">
         <Navbar />
         {/* Méthodes à saisie directe : largeur étendue (tableau brut / actuel / résiduel). */}
-        <main id="main-content" className="max-w-6xl mx-auto px-4 py-8">
+        <main id="main-content" className="cadre py-8">
           {methode === 'PROJET_360'
             ? <VueAnalyseProjet active="projet" projet={{ id: analyse.id, nom: analyse.nom }} analyses={analysesProjet} />
             : projetLie
               ? <VueAnalyseProjet active="analyse" projet={projetLie} analyses={[{ id: analyse.id, nom: analyse.nom }]} />
               : !analyse.projetSourceId && editable && directOrgConfig.projets360Active && <div className="mb-4"><AssocierProjet analyseId={analyse.id} /></div>}
-          <header className="mb-6">
-            <nav aria-label={t.a11y.breadcrumb} className="flex items-center gap-2 text-sm text-gray-500 mb-2">
-              <Link href={`/analyses/${analyse.id}`} className="hover:text-gray-600">
-                <span aria-hidden="true">← </span>{analyse.nom}
-              </Link>
-              <span aria-hidden="true">›</span>
-              <span aria-current="page">{cfg.breadcrumb}</span>
-            </nav>
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h1 className="text-2xl font-bold text-gray-900">{cfg.title}</h1>
-                <p className="text-sm text-gray-500 mt-1">{cfg.subtitle}</p>
-              </div>
-              {/* P4 — rapport propre à la méthode (PDF + Excel), langue de l'interface. */}
-              <ExportButtons analyseId={analyse.id} formats={['pdf', 'xlsx']} />
-            </div>
-          </header>
+          <EnTetePage titre={cfg.title} sousTitre={cfg.subtitle}
+            avant={
+              <nav aria-label={t.a11y.breadcrumb} className="flex flex-wrap items-center gap-2">
+                <Link href={`/analyses/${analyse.id}`} className="hover:text-gray-900 hover:underline">
+                  <span aria-hidden="true">← </span>{analyse.nom}
+                </Link>
+                <span aria-hidden="true">›</span>
+                <span aria-current="page">{cfg.breadcrumb}</span>
+              </nav>
+            }
+            // P4 : rapport propre à la méthode (PDF + Excel), langue de l'interface.
+            actions={<ExportButtons analyseId={analyse.id} formats={['pdf', 'xlsx']} />} />
+          <PageScrollNavigation {...t.scrollNavigation} emplacement="debut" />
           <PhasedRiskWorkshop
             analyseId={analyse.id} editable={editable} phases={phases}
             perimetre={perimetre} objectifs={objectifs}
@@ -372,30 +369,22 @@ export default async function AtelierPage({
         completed={analyse.atelierCourant}
       />
 
-      <main id="main-content" className={`${conseilsActive ? 'max-w-6xl' : 'max-w-4xl'} mx-auto px-4 py-8`}>
+      <main id="main-content" className="cadre py-8">
         <VueAnalyseProjet active="analyse" projet={projetLie} analyses={[{ id: analyse.id, nom: analyse.nom }]} />
         {!projetLie && !analyse.projetSourceId && editable && projets360Actif && <div className="mb-4"><AssocierProjet analyseId={analyse.id} /></div>}
-        {/* Header atelier */}
-        <header className="mb-8">
-          <nav aria-label={t.a11y.breadcrumb} className="flex items-center gap-2 text-sm text-gray-500 mb-2">
-            <Link href={`/analyses/${analyse.id}`} className="hover:text-gray-600">
-              <span aria-hidden="true">← </span>{analyse.nom}
-            </Link>
-            <span aria-hidden="true">›</span>
-            <span aria-current="page">{t.workshop.breadcrumbAtelier} {atelierNum}</span>
-          </nav>
-          <div className="flex items-center gap-3">
-            <span aria-hidden="true">{(() => { const AtIcon = ATELIER_ICONS[atelierNum - 1]; return AtIcon ? <AtIcon size={36} aria-hidden="true" /> : null })()}</span>
-            <div>
-              <h1 className="text-2xl font-bold text-gray-900">
-                {(t.workshop as any)[`a${atelierNum}`]?.title ?? `${t.workshop.breadcrumbAtelier} ${atelierNum} — ${meta.titre}`}
-              </h1>
-              <p className="text-gray-500 text-sm mt-0.5">
-                {t.ateliersMeta[atelierNum - 1]?.sousTitre ?? meta.sousTitre}
-              </p>
-            </div>
-          </div>
-        </header>
+        <EnTetePage
+          titre={(t.workshop as any)[`a${atelierNum}`]?.title ?? `${t.workshop.breadcrumbAtelier} ${atelierNum} — ${meta.titre}`}
+          sousTitre={t.ateliersMeta[atelierNum - 1]?.sousTitre ?? meta.sousTitre}
+          avant={
+            <nav aria-label={t.a11y.breadcrumb} className="flex flex-wrap items-center gap-2">
+              <Link href={`/analyses/${analyse.id}`} className="hover:text-gray-900 hover:underline">
+                <span aria-hidden="true">← </span>{analyse.nom}
+              </Link>
+              <span aria-hidden="true">›</span>
+              <span aria-current="page">{t.workshop.breadcrumbAtelier} {atelierNum}</span>
+            </nav>
+          } />
+        <PageScrollNavigation {...t.scrollNavigation} emplacement="debut" />
 
         {/* Navigation entre étapes — commentée car dupliquée par les onglets cliquables du composant atelier */}
         {/* {meta.etapes && meta.etapes.length > 0 && (
@@ -424,15 +413,15 @@ export default async function AtelierPage({
 
         {/* Bandeau mode Flash */}
         {flashMode && (
-          <div className="mb-6 bg-amber-50 border border-amber-300 rounded-xl px-5 py-3 flex items-start gap-3">
+          <div className="mb-6 bg-ebios-50 border border-ebios-200 rounded-xl px-5 py-3 flex items-start gap-3">
             <span className="text-xl"><Zap size={20} aria-hidden="true" /></span>
             <div className="flex-1">
-              <span className="font-semibold text-amber-900 text-sm">{t.analyses.expressTitle} — {t.analyses.expressSubtitle}</span>
-              <span className="text-amber-700 text-sm ml-2">{t.analyses.expressInfo}</span>
+              <span className="font-semibold text-gray-900 text-sm">{t.analyses.expressTitle} — {t.analyses.expressSubtitle}</span>
+              <span className="text-gray-700 text-sm ml-2">{t.analyses.expressInfo}</span>
               {editable && <span className="ml-2"><QuitterFlashButton analyseId={analyse.id} atelierNum={atelierNum} /></span>}
               {/* Conseil de dimensionnement spécifique à l'atelier en mode Flash */}
               {(t.analyses.flashTips as Record<string, string>)[`a${atelierNum}`] && (
-                <p className="mt-2 text-sm text-amber-900">
+                <p className="mt-2 text-sm text-gray-800">
                   <span className="font-semibold"><Lightbulb size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.analyses.flashTipLabel} :</span>{' '}
                   {(t.analyses.flashTips as Record<string, string>)[`a${atelierNum}`]}
                 </p>
@@ -443,9 +432,8 @@ export default async function AtelierPage({
 
         {/* Catalogue de vulnérabilités issu du socle (ateliers 3 & 4) */}
         {showCatalogue && (
-          <div className="card p-5 mb-6 border-l-4 border-l-red-400">
-            <h2 className="font-semibold text-gray-800 mb-1"><ShieldCheck size={20} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {t.conformite.vulnPanelTitle}</h2>
-            <p className="text-xs text-gray-500 mb-3">{t.conformite.vulnPanelIntro}</p>
+          <SectionRepliable titre={t.conformite.vulnPanelTitle} resume={nonConfItems.length} className="mb-6">
+            <p className="text-sm text-gray-600 mb-3">{t.conformite.vulnPanelIntro}</p>
             {nonConfItems.length === 0 ? (
               <p className="text-sm text-gray-500">{t.conformite.vulnPanelEmpty}</p>
             ) : (
@@ -454,15 +442,15 @@ export default async function AtelierPage({
                   <li key={it.ref} className="text-sm text-gray-700 flex gap-2">
                     <span className={`mt-1.5 h-2 w-2 rounded-full shrink-0 ${it.statut === 'non_conforme' ? 'bg-red-500' : 'bg-amber-500'}`} />
                     <span>
-                      <span className="text-gray-400 mr-1">{it.ref}</span>{it.nom}
-                      <span className="ml-1 text-xs text-gray-400">({(t.conformite.statuts as Record<string, string>)[it.statut]})</span>
+                      <span className="text-gray-600 mr-1">{it.ref}</span>{it.nom}
+                      <span className="ml-1 text-sm text-gray-600">({(t.conformite.statuts as Record<string, string>)[it.statut]})</span>
                       {it.commentaire && <span className="text-gray-500"> — {it.commentaire}</span>}
                     </span>
                   </li>
                 ))}
               </ul>
             )}
-          </div>
+          </SectionRepliable>
         )}
 
 

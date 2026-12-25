@@ -22,7 +22,7 @@
  *  - flashMode   : mode « Flash » (Club EBIOS) — parcours rapide guidé, conserve le flag dans l'URL
  */
 
-import { AlertTriangle, BookOpen, Briefcase, Building2, Factory, Lightbulb, Link2, Lock, Monitor, Scale, ShieldCheck, Star, Target, Zap, type LucideIcon } from 'lucide-react'
+import { AlertTriangle, Briefcase, Building2, Link2, Lock, Monitor, Star, Target, Zap, type LucideIcon } from 'lucide-react'
 import { useMemo, useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { useTranslation } from '@/lib/i18n/context'
@@ -30,6 +30,8 @@ import { uid } from '@/lib/uid'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import BrouillonAtelier from '@/components/BrouillonAtelier'
 import ZoneEdition, { BoutonConsultation } from '@/components/workshops/ZoneEdition'
+import { BlocRepliable, BoutonSupprimer } from '@/components/workshops/ElementsAtelier'
+import { CHOIX_ACTIF, CHOIX_INACTIF, classeExemple, FicheRepliable, OngletsAtelier, sansPictogramme } from '@/components/workshops/CommunAteliers'
 import AutoSaveBadge from '@/components/AutoSaveBadge'
 import { enregistrerAtelier } from '@/lib/atelier-save'
 import { useAutoSave } from '@/lib/useAutoSave'
@@ -83,15 +85,6 @@ interface Props {
 }
 
 // uid() centralisé dans @/lib/uid (audit R05)
-
-// Couleur selon niveau DICT (0–4)
-function getDictColor(v: number) {
-  if (v === 0) return 'bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-200'
-  if (v === 1) return 'bg-green-100 text-green-700 dark:bg-green-500/20 dark:text-green-300'
-  if (v === 2) return 'bg-yellow-100 text-yellow-700 dark:bg-yellow-500/20 dark:text-yellow-200'
-  if (v === 3) return 'bg-orange-100 text-orange-700 dark:bg-orange-500/20 dark:text-orange-200'
-  return 'bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-200'
-}
 
 export default function Atelier1({ analyseId, initialData, analyse, flashMode, editable = true, conformiteInherited = false, conformiteLevel = 'ANALYSE', conformiteSourceId = null, conformiteSourceNom = null, conformitePortee = '', orgConformiteOrgScoped = false, referentielsDesactives = [] }: Props) {
   const router = useRouter()
@@ -155,6 +148,14 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
     { value: 'INFORMATION', label: t.workshop.a1.vmTypeInfo.replace('📊 ', '') },
   ]
 
+  // Besoins de sécurité : la traçabilité ne concerne que les processus.
+  const criteresDict = (type: string) => [
+    { key: 'disponibilite',   code: 'D', label: t.workshop.a1.vmDictD },
+    { key: 'integrite',       code: 'I', label: t.workshop.a1.vmDictI },
+    { key: 'confidentialite', code: 'C', label: t.workshop.a1.vmDictC },
+    ...(type === 'PROCESSUS' ? [{ key: 'tracabilite', code: 'T', label: t.workshop.a1.vmDictT }] : []),
+  ]
+
   // Exemples : override organisation si présent, sinon défauts traduits (ebios-data + i18n)
   const tEx = t as unknown as ExemplesTranslations
   const vmExamples = useMemo(
@@ -188,9 +189,9 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
     if (!didMountTab.current) { didMountTab.current = true; return }
     window.scrollTo({ top: 0, behavior: 'auto' })
   }, [activeTab])
-  const [showVmExamples, setShowVmExamples] = useState(true)
-  const [showBsExamples, setShowBsExamples] = useState(true)
-  const [showErExamples, setShowErExamples] = useState(true)
+  // Une seule fiche dépliée à la fois ; une fiche unique est ouverte d'emblée.
+  const [vmOuverte, setVmOuverte] = useState<string | null>(initialData?.valeursMetier?.length === 1 ? initialData.valeursMetier[0].id : null)
+  const [erOuvert, setErOuvert] = useState<string | null>(initialData?.evenementsRedoutes?.length === 1 ? initialData.evenementsRedoutes[0].id : null)
 
   // Périmètre et missions
   const [perimetre, setPerimetre] = useState(initialData?.perimetre || '')
@@ -245,8 +246,6 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
 
   // Secteur OT/ICS → glossaire contextuel (ICS, SCADA, PLC…) pour non-experts
   const isOtSector = /(énergie|energie|industrie|industry|transport|eau|utilities|scada|manufactur|agro|agricol)/i.test(analyse?.secteur || '')
-  const [showOtGlossary, setShowOtGlossary] = useState(false)
-  const [showDictHelp, setShowDictHelp] = useState(false)
 
   // Profil de dimensionnement (taille/maturité) — facultatif, défaut « Analyse standard »
   const [tailleAnalyse, setTailleAnalyse] = useState<TailleAnalyse>(
@@ -325,11 +324,12 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
   )
 
   // ── Valeurs métier ────────────────────────────────────────────────────────
-  function addVm(exemple?: any) {
+  function addVm(exemple?: any): string {
+    const id = uid()
     // Le nouveau formulaire reste juste sous le titre de la liste : même avec de
     // nombreuses valeurs existantes, l'utilisateur n'a pas à faire défiler la page.
     setVms(prev => [{
-      id: uid(),
+      id,
       nom: exemple?.nom || '',
       type: exemple?.type || 'PROCESSUS',
       description: exemple?.description || '',
@@ -340,6 +340,7 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
       confidentialite: exemple?.confidentialite ?? 2,
       tracabilite:     exemple?.tracabilite     ?? 2,
     }, ...prev])
+    return id
   }
 
   function updateVm(id: string, field: string, value: string | number) {
@@ -382,15 +383,17 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
   }
 
   // ── Événements redoutés ───────────────────────────────────────────────────
-  function addEr(exemple?: any) {
+  function addEr(exemple?: any): string {
+    const id = uid()
     setErs(prev => [{
-      id: uid(),
+      id,
       description: exemple?.description || '',
       impacts: exemple?.impacts?.join(', ') || '',
       categoriesImpacts: [],
       valeurMetierId: exemple?.valeurMetierId || vms[0]?.id || '',
       gravite: exemple?.graviteDefaut || 3,
     }, ...prev])
+    return id
   }
 
   function updateEr(id: string, field: string, value: any) {
@@ -463,43 +466,23 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
 
   return (
     <div className="space-y-6">
-      {/* Explication + progression */}
-      <div className="bg-indigo-50 border border-indigo-200 rounded-xl p-5">
-        <div className="flex gap-3">
-          <span className="text-2xl"><Lightbulb size={24} aria-hidden="true" /></span>
-          <div className="flex-1">
-            <div className="flex items-center justify-between mb-1">
-              {/* h3 commenté : titre déjà affiché en h1 par la page atelier */}
-              {/* <h3 className="font-semibold text-indigo-900">{t.workshop.a1.title}</h3> */}
-              <AutoSaveBadge status={autoStatus} lastSaved={lastSaved} error={autoError} /><BrouillonAtelier analyseId={analyseId} num={1} actuel={autoSaveData} revision={Number(analyse?.revisionAtelier1 ?? 0)} />
+      {/* Explication, enregistrement et progression */}
+      <div className="space-y-2">
+        <p className="text-base text-gray-700">{t.workshop.a1.desc}</p>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="flex items-center gap-2">
+            <div className="flex gap-1" aria-hidden="true">
+              {completionSteps.map((done, i) => (
+                <div key={i} className={`h-2 w-8 rounded-full ${done ? 'bg-ebios-600' : 'bg-gray-300'}`} />
+              ))}
             </div>
-            <p className="text-sm text-indigo-800 mb-3">{t.workshop.a1.desc}</p>
-            <div className="flex items-center gap-2">
-              <div className="flex gap-1">
-                {completionSteps.map((done, i) => (
-                  <div key={i} className={`h-2 w-8 rounded-full ${done ? 'bg-indigo-600' : 'bg-indigo-200'}`} />
-                ))}
-              </div>
-              <span className="text-xs text-indigo-700">{completionCount}/5 {t.workshop.a1.sectionsOf}</span>
-            </div>
+            <span className="text-sm text-gray-700">{completionCount}/5 {t.workshop.a1.sectionsOf}</span>
           </div>
+          <AutoSaveBadge status={autoStatus} lastSaved={lastSaved} error={autoError} /><BrouillonAtelier analyseId={analyseId} num={1} actuel={autoSaveData} revision={Number(analyse?.revisionAtelier1 ?? 0)} />
         </div>
       </div>
 
-      {/* Onglets */}
-      <div className="flex gap-1 bg-gray-100 rounded-xl p-1 overflow-x-auto">
-        {tabs.map(tab => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${
-              activeTab === tab.id ? 'bg-white shadow-xs text-ebios-700' : 'text-gray-600 hover:text-gray-900'
-            }`}
-          >
-            <tab.Icon size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" />{tab.label}
-          </button>
-        ))}
-      </div>
+      <OngletsAtelier onglets={tabs} actif={activeTab} onChange={setActiveTab} />
 
       {/* BAL-KO-2 : lecture seule réelle (onglets hors zone) */}
       <ZoneEdition editable={editable}>
@@ -507,8 +490,8 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
       {activeTab === 'perimetre' && (
         <div className="card p-6 space-y-5">
           <div>
-            <h3 className="font-semibold text-gray-800 mb-1">{t.workshop.a1.tailleTitle}</h3>
-            <p className="text-sm text-gray-500 mb-3">{t.workshop.a1.tailleDesc}</p>
+            <h2 className="text-lg font-semibold text-gray-900 mb-1">{t.workshop.a1.tailleTitle}</h2>
+            <p className="text-sm text-gray-600 mb-3">{t.workshop.a1.tailleDesc}</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {([
                 { value: 'STANDARD', label: t.workshop.a1.tailleStandardLabel, impact: t.workshop.a1.tailleStandardImpact },
@@ -522,24 +505,23 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
                     key={opt.value}
                     type="button"
                     onClick={() => setTailleAnalyse(opt.value)}
-                    className={`text-left p-3 rounded-lg border-2 transition-all ${
-                      on ? 'border-ebios-500 bg-ebios-50' : 'border-gray-200 hover:border-gray-300 bg-white'
-                    }`}
+                    aria-pressed={on}
+                    className={`text-left p-3 rounded-lg border transition-colors ${on ? CHOIX_ACTIF : CHOIX_INACTIF}`}
                   >
-                    <div className={`text-sm font-semibold ${on ? 'text-ebios-800' : 'text-gray-800'}`}>
+                    <div className={`text-base font-semibold`}>
                       {on ? '✓ ' : ''}{opt.label}
                     </div>
-                    <div className="text-xs text-gray-500 mt-0.5 leading-tight">{opt.impact}</div>
+                    <div className="text-sm text-gray-600 mt-0.5">{opt.impact}</div>
                   </button>
                 )
               })}
             </div>
           </div>
           {(tailleAnalyse === 'TPE' || tailleAnalyse === 'PME') && !flashMode && (
-            <div className="flex items-start gap-3 bg-sky-50 border border-sky-200 rounded-lg p-3">
+            <div className="flex items-start gap-3 bg-ebios-50 border border-ebios-200 rounded-lg p-3">
               <span aria-hidden className="text-lg"><Zap size={18} aria-hidden="true" /></span>
               <div className="flex-1">
-                <p className="text-sm text-sky-900">{t.workshop.a1.flashSuggestText}</p>
+                <p className="text-sm text-gray-800">{t.workshop.a1.flashSuggestText}</p>
                 <button
                   type="button"
                   onClick={async () => {
@@ -547,7 +529,7 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
                     await fetch(`/api/analyses/${analyseId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ demarcheFlash: true }) }).catch(() => null)
                     router.push(`/analyses/${analyseId}/atelier/1?mode=flash`)
                   }}
-                  className="text-xs font-semibold text-sky-700 hover:text-sky-900 underline mt-1"
+                  className="min-h-8 text-sm font-semibold text-ebios-700 hover:text-ebios-800 underline mt-1"
                 >
                   {t.workshop.a1.flashSuggestBtn}
                 </button>
@@ -555,35 +537,38 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
             </div>
           )}
           <div>
-            <h3 className="font-semibold text-gray-800 mb-1">{t.workshop.a1.missionsTitle}</h3>
-            <p className="text-sm text-gray-500 mb-3">{t.workshop.a1.missionsDesc}</p>
+            <h2 className="text-lg font-semibold text-gray-900 mb-1">{t.workshop.a1.missionsTitle}</h2>
+            <p className="text-sm text-gray-600 mb-3">{t.workshop.a1.missionsDesc}</p>
             <textarea
+              aria-label={t.workshop.a1.missionsTitle}
               value={missions}
               onChange={e => setMissions(e.target.value)}
               rows={3}
-              className="input resize-none"
+              className="input resize-y"
               placeholder={t.workshop.a1.missionsExPh}
             />
           </div>
           <div>
-            <h3 className="font-semibold text-gray-800 mb-1">{t.workshop.a1.scopeTitle}</h3>
-            <p className="text-sm text-gray-500 mb-3">{t.workshop.a1.scopeDesc}</p>
+            <h2 className="text-lg font-semibold text-gray-900 mb-1">{t.workshop.a1.scopeTitle}</h2>
+            <p className="text-sm text-gray-600 mb-3">{t.workshop.a1.scopeDesc}</p>
             <textarea
+              aria-label={t.workshop.a1.scopeTitle}
               value={perimetre}
               onChange={e => setPerimetre(e.target.value)}
               rows={3}
-              className="input resize-none"
+              className="input resize-y"
               placeholder={t.workshop.a1.scopeExPh}
             />
           </div>
           <div>
-            <h3 className="font-semibold text-gray-800 mb-1">{t.workshop.a1.objectivesTitle}</h3>
-            <p className="text-sm text-gray-500 mb-3">{t.workshop.a1.objectivesDesc}</p>
+            <h2 className="text-lg font-semibold text-gray-900 mb-1">{t.workshop.a1.objectivesTitle}</h2>
+            <p className="text-sm text-gray-600 mb-3">{t.workshop.a1.objectivesDesc}</p>
             <textarea
+              aria-label={t.workshop.a1.objectivesTitle}
               value={objectifs}
               onChange={e => setObjectifs(e.target.value)}
               rows={3}
-              className="input resize-none"
+              className="input resize-y"
               placeholder={t.workshop.a1.objectivesExPh}
             />
           </div>
@@ -593,13 +578,10 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
         </div>
       )}
 
+
       {/* ── VALEURS MÉTIER (FM1) ─────────────────────────────────────────── */}
       {activeTab === 'vm' && (
         <div className="space-y-4">
-          <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
-            <p className="text-sm text-blue-800">{t.workshop.a1.vmInfoText}</p>
-          </div>
-
           {rgpdArt9.length > 0 && (
             <div className="bg-amber-50 border border-amber-300 rounded-xl p-4">
               <p className="text-sm font-semibold text-amber-900"><AlertTriangle size={15} className="inline align-[-0.15em] mr-1 text-amber-600" aria-hidden="true" /> {t.workshop.a1.rgpdArt9Title}</p>
@@ -607,103 +589,28 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
             </div>
           )}
 
-          {/* Aide pédagogique : comprendre les critères DICT */}
-          <div className="border border-gray-200 rounded-xl bg-gray-50/60 p-3 dark:border-gray-700 dark:bg-gray-800/60">
-            <button
-              type="button"
-              onClick={() => setShowDictHelp(v => !v)}
-              className="flex items-center justify-between w-full text-left"
-            >
-              <span className="text-sm font-semibold text-gray-700 dark:text-gray-200"><BookOpen size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.workshop.a1.dictHelpTitle}</span>
-              <span className="text-xs text-blue-600 underline dark:text-blue-300">
-                {showDictHelp ? t.workshop.hideExamples : t.workshop.showExamples}
-              </span>
-            </button>
-            {showDictHelp && (
-              <dl className="mt-2 space-y-1.5">
-                {[
-                  ['D', t.workshop.a1.dictHelpD],
-                  ['I', t.workshop.a1.dictHelpI],
-                  ['C', t.workshop.a1.dictHelpC],
-                  ['T', t.workshop.a1.dictHelpT],
-                ].map(([k, def]) => (
-                  <div key={k} className="text-xs">
-                    <dt className="inline font-semibold text-gray-800 dark:text-gray-100">{k} — </dt>
-                    <dd className="inline text-gray-600 dark:text-gray-300">{def}</dd>
-                  </div>
-                ))}
-              </dl>
-            )}
-          </div>
-
           <div className="card p-5">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="font-semibold text-gray-800">{t.workshop.a1.vmExamplesTitle}</h3>
-              <button
-                onClick={() => setShowVmExamples(v => !v)}
-                className="text-xs text-blue-600 hover:text-blue-800 underline"
-              >
-                {showVmExamples ? t.workshop.hideExamples : t.workshop.showExamples}
-              </button>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-xl font-semibold text-gray-900">{t.workshop.a1.vmListTitle} ({vms.length})</h2>
+              <button type="button" onClick={() => setVmOuverte(addVm())} className="btn-secondary text-sm">{t.workshop.a1.vmAddBtn}</button>
             </div>
-            {showVmExamples && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
-                {vmExamplesRanked.map((vm, i) => {
-                  const added = vms.some((x: any) => x.nom === vm.nom)
-                  return (
-                  <button
-                    key={i}
-                    onClick={() => { if (!added) addVm(vm) }}
-                    className={`text-left p-3 border rounded-lg transition-all ${
-                      added
-                        ? 'border-green-400 bg-green-50 opacity-70 cursor-default dark:border-green-600/60 dark:bg-green-500/10'
-                        : vm.pertinent
-                          ? 'border-ebios-300 bg-ebios-50/40 hover:border-ebios-400 hover:bg-ebios-50 dark:border-ebios-500/70 dark:bg-ebios-500/10 dark:hover:border-ebios-400 dark:hover:bg-ebios-500/20'
-                          : 'border-dashed border-gray-300 hover:border-blue-400 hover:bg-blue-50 dark:border-gray-600 dark:hover:border-blue-500 dark:hover:bg-blue-500/10'
-                    }`}
-                  >
-                    {added && <div className="text-xs text-green-700 dark:text-green-300 font-semibold mb-1">{t.workshop.addedLabel}</div>}
-                    {!added && <PertinenceBadge ex={vm} className="text-xs mb-1" />}
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className={`text-xs px-2 py-0.5 rounded font-medium ${
-                        vm.type === 'PROCESSUS' ? 'bg-purple-100 text-purple-700 dark:bg-purple-500/20 dark:text-purple-200' : 'bg-teal-100 text-teal-700 dark:bg-teal-500/20 dark:text-teal-200'
-                      }`}>
-                        {vm.type === 'PROCESSUS' ? t.workshop.a1.vmTypeProcess : t.workshop.a1.vmTypeInfo}
-                      </span>
-                    </div>
-                    <div className="text-xs font-medium text-gray-700 dark:text-gray-200">{vm.nom}</div>
-                    <div className="text-xs text-gray-500 mt-0.5 mb-2 dark:text-gray-400">{vm.description}</div>
-                    {/* Mini badges DICT */}
-                    <div className="flex gap-1 flex-wrap">
-                      {[
-                        { k: 'D', v: vm.disponibilite },
-                        { k: 'I', v: vm.integrite },
-                        { k: 'C', v: vm.confidentialite },
-                        ...(vm.type === 'PROCESSUS' ? [{ k: 'T', v: vm.tracabilite }] : []),
-                      ].map(({ k, v }) => (
-                        <span key={k} className={`text-xs px-1.5 py-0.5 rounded-sm font-mono font-bold ${getDictColor(v)}`}>
-                          {k}{v}
-                        </span>
-                      ))}
-                    </div>
-                  </button>
-                  )
-                })}
-              </div>
-            )}
-          </div>
-
-          <div className="card p-5">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-semibold text-gray-800">{t.workshop.a1.vmListTitle} ({vms.length})</h3>
-              <button onClick={() => addVm()} className="btn-secondary text-sm py-1.5">{t.workshop.a1.vmAddBtn}</button>
-            </div>
+            <p className="mt-1 mb-4 text-sm text-gray-600">{sansPictogramme(t.workshop.a1.vmInfoText)}</p>
             {vms.length === 0 && (
-              <p className="text-sm text-gray-500 italic text-center py-6">{t.workshop.a1.vmEmpty}</p>
+              <p className="text-base text-gray-700 py-4">{t.workshop.a1.vmEmpty}</p>
             )}
             <div className="space-y-3">
               {vms.map(vm => (
-                <div key={vm.id} className="p-4 bg-gray-50 rounded-lg space-y-3">
+                <FicheRepliable key={vm.id}
+                  titre={vm.nom || <em className="font-normal text-gray-600">{t.workshop.a1.vmNamePh}</em>}
+                  resume={<>
+                    <span>{TYPES_VALEUR_METIER.find(tv => tv.value === vm.type)?.label}</span>
+                    {vm.responsable && <span>{vm.responsable}</span>}
+                    {isClassified(vm.classification) && <span>{(t.workshop.a1.classifications as Record<string, string>)[vm.classification]}</span>}
+                    {criteresDict(vm.type).map(c => <span key={c.key} className="tabular-nums">{c.label} {vm[c.key] ?? 2}</span>)}
+                  </>}
+                  ouverte={vmOuverte === vm.id} onBascule={() => setVmOuverte(vmOuverte === vm.id ? null : vm.id)}
+                  objet={vm.nom || t.workshop.a1.vmNamePh}
+                  onRetirer={() => setPendingDelete({ msg: t.deleteDialog.vm, action: () => removeVm(vm.id) })}>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div className="sm:col-span-2">
                       <label className="label" htmlFor={`vm-nom-${vm.id}`}>{t.workshop.a1.vmNamePh}</label>
@@ -741,7 +648,7 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
                         placeholder={t.workshop.a1.vmDescPh}
                       />
                     </div>
-                    <div>
+                    <div className="sm:col-span-2">
                       <label className="label" htmlFor={`vm-owner-${vm.id}`}>{t.workshop.a1.vmOwnerPh}</label>
                       <input
                          id={`vm-owner-${vm.id}`}
@@ -764,51 +671,76 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
                         ))}
                       </select>
                     </div>
-                    <div className="flex items-end">
-                      <button onClick={() => setPendingDelete({ msg: t.deleteDialog.vm, action: () => removeVm(vm.id) })} className="btn-danger text-sm py-2 w-full">
-                        {t.workshop.deleteBtn}
-                      </button>
-                    </div>
                   </div>
 
                   {/* ── Critères DICT / DIC ─────────────────────────────── */}
-                  <div className="border-t border-gray-200 pt-3">
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-xs font-semibold text-gray-600 uppercase tracking-wide">
-                        {t.workshop.a1.vmDictTitle}
-                      </span>
-                      <span className="text-xs text-gray-500 italic">{t.workshop.a1.vmDictInfo}</span>
+                  <fieldset>
+                    <legend className="text-sm font-semibold text-gray-800">{t.workshop.a1.vmDictTitle}</legend>
+                    <p className="mb-2 text-sm text-gray-600">{t.workshop.a1.vmDictInfo}</p>
+                    <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-3">
+                      {criteresDict(vm.type).map(crit => (
+                        <div key={crit.key}>
+                          <label className="label" htmlFor={`vm-${crit.key}-${vm.id}`}>{crit.label}</label>
+                          <select
+                            id={`vm-${crit.key}-${vm.id}`}
+                            value={vm[crit.key] ?? 2}
+                            onChange={e => updateVm(vm.id, crit.key, Number(e.target.value))}
+                            className="input text-sm"
+                          >
+                            {NIVEAUX_DICT.map(n => (
+                              <option key={n.value} value={n.value}>{n.value} – {n.label}</option>
+                            ))}
+                          </select>
+                        </div>
+                      ))}
                     </div>
-                    <div className={`grid gap-3 ${vm.type === 'PROCESSUS' ? 'grid-cols-4' : 'grid-cols-3'}`}>
-                      {[
-                        { key: 'disponibilite',   label: t.workshop.a1.vmDictD, show: true },
-                        { key: 'integrite',       label: t.workshop.a1.vmDictI, show: true },
-                        { key: 'confidentialite', label: t.workshop.a1.vmDictC, show: true },
-                        { key: 'tracabilite',     label: t.workshop.a1.vmDictT, show: vm.type === 'PROCESSUS' },
-                      ].filter(c => c.show).map(crit => {
-                        const val = vm[crit.key] ?? 2
-                        const niveau = NIVEAUX_DICT.find(n => n.value === val)
-                        return (
-                          <div key={crit.key} className="text-center">
-                            <label className="text-xs text-gray-500 block mb-1">{crit.label}</label>
-                            <select
-                              value={val}
-                              onChange={e => updateVm(vm.id, crit.key, Number(e.target.value))}
-                              className={`w-full text-xs font-semibold rounded-sm px-2 py-1 border-0 cursor-pointer ${getDictColor(val)}`}
-                            >
-                              {NIVEAUX_DICT.map(n => (
-                                <option key={n.value} value={n.value}>{n.value} – {n.label}</option>
-                              ))}
-                            </select>
-                          </div>
-                        )
-                      })}
-                    </div>
-                  </div>
-                </div>
+                  </fieldset>
+                </FicheRepliable>
               ))}
             </div>
           </div>
+
+          <BlocRepliable titre={t.workshop.a1.vmExamplesTitle} ouvertParDefaut={vms.length === 0}>
+            {/* Légende des codes, d'après les niveaux en vigueur. */}
+            <p className="mb-3 text-sm text-gray-600">
+              {criteresDict('PROCESSUS').map(c => `${c.code} = ${c.label}`).join(' · ')}
+              <br />{NIVEAUX_DICT.map(n => `${n.value} = ${n.label}`).join(' · ')}
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {vmExamplesRanked.map((vm, i) => {
+                const added = vms.some((x: any) => x.nom === vm.nom)
+                return (
+                  <button type="button" key={i} onClick={() => { if (!added) addVm(vm) }} className={classeExemple(added)}>
+                    {added && <div className="text-sm text-green-700 dark:text-green-300 font-semibold mb-1">{t.workshop.addedLabel}</div>}
+                    {!added && <PertinenceBadge ex={vm} className="text-sm mb-1" />}
+                    <div className="text-sm font-medium text-gray-900">{vm.nom}</div>
+                    <div className="text-sm text-gray-600 mt-0.5">{vm.description}</div>
+                    <div className="mt-1.5 flex flex-wrap gap-x-3 text-sm text-gray-700">
+                      <span>{TYPES_VALEUR_METIER.find(tv => tv.value === vm.type)?.label}</span>
+                      {criteresDict(vm.type).map(c => <span key={c.key} className="font-semibold tabular-nums">{c.code}{vm[c.key]}</span>)}
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+          </BlocRepliable>
+
+          {/* Aide pédagogique : comprendre les critères DICT */}
+          <BlocRepliable titre={t.workshop.a1.dictHelpTitle}>
+            <dl className="space-y-2">
+              {[
+                ['D', t.workshop.a1.dictHelpD],
+                ['I', t.workshop.a1.dictHelpI],
+                ['C', t.workshop.a1.dictHelpC],
+                ['T', t.workshop.a1.dictHelpT],
+              ].map(([k, def]) => (
+                <div key={k} className="text-sm">
+                  <dt className="inline font-semibold text-gray-900">{k} — </dt>
+                  <dd className="inline text-gray-700">{def}</dd>
+                </div>
+              ))}
+            </dl>
+          </BlocRepliable>
           <BoutonConsultation onClick={() => setActiveTab('biens')} className="btn-primary">{t.workshop.a1.nextVMBtn}</BoutonConsultation>
         </div>
       )}
@@ -816,110 +748,24 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
       {/* ── BIENS SUPPORTS ───────────────────────────────────────────────── */}
       {activeTab === 'biens' && (
         <div className="space-y-4">
-          <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4">
-            <p className="text-sm text-yellow-800">
-              {t.workshop.a1.bsInfoText}
-              {vms.length === 0 && <strong> {t.workshop.a1.bsNoVmWarning}</strong>}
-            </p>
-          </div>
-
-          {/* Glossaire OT contextuel (secteurs industriels) */}
-          {isOtSector && (
-            <div className="border border-amber-200 rounded-xl bg-amber-50/50 p-3 dark:border-amber-500/40 dark:bg-amber-500/10">
-              <button
-                type="button"
-                onClick={() => setShowOtGlossary(v => !v)}
-                className="flex items-center justify-between w-full text-left"
-              >
-                <span className="text-sm font-semibold text-amber-900 dark:text-amber-100"><Factory size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.workshop.a1.otGlossaryTitle}</span>
-                <span className="text-xs text-amber-700 underline dark:text-amber-300">
-                  {showOtGlossary ? t.workshop.hideExamples : t.workshop.showExamples}
-                </span>
-              </button>
-              {showOtGlossary && (
-                <dl className="mt-2 space-y-1.5">
-                  {[
-                    ['OT', t.workshop.a1.otGlossaryOT],
-                    ['ICS', t.workshop.a1.otGlossaryICS],
-                    ['SCADA', t.workshop.a1.otGlossarySCADA],
-                    ['Automate (PLC)', t.workshop.a1.otGlossaryPLC],
-                    ['IHM (HMI)', t.workshop.a1.otGlossaryHMI],
-                    ['Bus de terrain', t.workshop.a1.otGlossaryFieldbus],
-                    ['SIS', t.workshop.a1.otGlossarySIS],
-                  ].map(([term, def]) => (
-                    <div key={term} className="text-xs">
-                    <dt className="inline font-semibold text-amber-900 dark:text-amber-100">{term} — </dt>
-                    <dd className="inline text-amber-800 dark:text-amber-200">{def}</dd>
-                    </div>
-                  ))}
-                </dl>
-              )}
-            </div>
-          )}
-
           <div className="card p-5">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="font-semibold text-gray-800">{t.workshop.a1.bsExamplesTitle}</h3>
-              <button
-                onClick={() => setShowBsExamples(v => !v)}
-                className="text-xs text-blue-600 hover:text-blue-800 underline"
-              >
-                {showBsExamples ? t.workshop.hideExamples : t.workshop.showExamples}
-              </button>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-xl font-semibold text-gray-900">{t.workshop.a1.bsListTitle} ({biens.length})</h2>
+              <button type="button" onClick={() => addBien()} className="btn-secondary text-sm">{t.workshop.a1.bsAddManual}</button>
             </div>
-            {showBsExamples && (
-              <div className="space-y-4">
-                {CATEGORIES_BIENS_SUPPORTS.map(cat => {
-                  const items = bsExamplesRanked.filter((b: any) => b.type === cat.value)
-                  if (!items.length) return null
-                  return (
-                    <div key={cat.value}>
-                      <div className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs font-semibold mb-2 border ${cat.color}`}>
-                        <span>{cat.emoji}</span>
-                        <span>{cat.label}</span>
-                        <span className="opacity-60">({items.length})</span>
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5">
-                        {items.map((b, i) => {
-                          // "Ajouté" dérivé de la présence réelle dans la liste (persiste après auto-save)
-                          const added = biens.some((x: any) => x.nom === b.nom)
-                          return (
-                          <button
-                            key={i}
-                            onClick={() => { if (!added) addBien(b) }}
-                            className={`text-left p-2.5 border rounded-lg transition-all ${
-                              added
-                                ? 'border-green-400 bg-green-50 opacity-70 cursor-default shadow-none dark:border-green-600/60 dark:bg-green-500/10'
-                                : `hover:shadow-xs group ${cat.color} border-opacity-60 hover:border-opacity-100`
-                            }`}
-                          >
-                            {added && <div className="text-xs text-green-700 dark:text-green-300 font-semibold mb-0.5">{t.workshop.addedLabel}</div>}
-                            {!added && <PertinenceBadge ex={b} className="text-xs mb-0.5" />}
-                            <div className="text-xs font-medium">{b.nom}</div>
-                            <div className="text-xs opacity-60 mt-0.5 line-clamp-1">{b.description}</div>
-                          </button>
-                          )
-                        })}
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
+            <p className="mt-1 mb-4 text-sm text-gray-600">{sansPictogramme(t.workshop.a1.bsInfoText)}</p>
+            {vms.length === 0 && (
+              <p className="mb-4 flex items-start gap-2 text-sm font-semibold text-gray-900">
+                <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-600" aria-hidden="true" /> {sansPictogramme(t.workshop.a1.bsNoVmWarning)}
+              </p>
             )}
-          </div>
-
-          <div className="card p-5">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-semibold text-gray-800">{t.workshop.a1.bsListTitle} ({biens.length})</h3>
-              <button onClick={() => addBien()} className="btn-secondary text-sm py-1.5">{t.workshop.a1.bsAddManual}</button>
-            </div>
             {biens.length === 0 && (
-              <p className="text-sm text-gray-500 italic text-center py-6">{t.workshop.a1.bsEmpty}</p>
+              <p className="text-base text-gray-700 py-4">{t.workshop.a1.bsEmpty}</p>
             )}
             <div className="space-y-3">
               {biens.map(b => (
-                <div key={b.id} className="flex gap-3 items-start p-3 bg-gray-50 rounded-lg">
-                  <div className="flex-1 space-y-2">
+                <div key={b.id} className="flex gap-2 items-start p-3 border border-gray-200 rounded-lg">
+                  <div className="min-w-0 flex-1 space-y-2">
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                       <AutocompleteInput
                         field="bienSupport"
@@ -927,11 +773,12 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
                         className="input text-sm" placeholder={t.workshop.a1.bsNamePh}
                       />
                       <select
+                        aria-label={t.workshop.typeLabel}
                         value={b.type} onChange={e => updateBien(b.id, 'type', e.target.value)}
                         className="input text-sm"
                       >
                         {TYPES_BIEN_SUPPORT.map(tbs => (
-                          <option key={tbs.value} value={tbs.value}>{tbs.emoji} {tbs.label}</option>
+                          <option key={tbs.value} value={tbs.value}>{tbs.label}</option>
                         ))}
                       </select>
                       {/* #297 : même zone de texte multiligne, sur toute la largeur, que pour les valeurs métier. */}
@@ -945,8 +792,8 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
                       const linked = bienValeurMetierIds(b)
                       return (
                         <div>
-                          <div className="text-[11px] text-gray-500 mb-0.5">{t.workshop.a1.bsVmSelect}</div>
-                          <div className="flex flex-wrap gap-1">
+                          <div className="text-sm text-gray-700 mb-1">{sansPictogramme(t.workshop.a1.bsVmSelect)}</div>
+                          <div className="flex flex-wrap gap-1.5" role="group" aria-label={sansPictogramme(t.workshop.a1.bsVmSelect)}>
                             {vms.map(vm => {
                               const on = linked.includes(vm.id)
                               return (
@@ -954,12 +801,8 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
                                   key={vm.id}
                                   type="button"
                                   onClick={() => toggleBienVm(b.id, vm.id)}
-                                  title={vm.nom}
-                                  className={`text-[11px] px-1.5 py-0.5 rounded border transition-colors max-w-[220px] truncate ${
-                                    on
-                                      ? 'bg-ebios-100 border-ebios-300 text-ebios-800 font-medium'
-                                      : 'bg-white border-gray-200 text-gray-500 hover:border-ebios-300'
-                                  }`}
+                                  aria-pressed={on}
+                                  className={`min-h-8 text-left text-sm px-2.5 py-1 rounded-lg border transition-colors pointer-coarse:min-h-11 ${on ? `font-medium ${CHOIX_ACTIF}` : CHOIX_INACTIF}`}
                                 >
                                   {on ? '✓ ' : ''}{vm.nom}
                                 </button>
@@ -970,11 +813,61 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
                       )
                     })()}
                   </div>
-                  <button aria-label={t.workshop.deleteBtn} onClick={() => setPendingDelete({ msg: t.deleteDialog.bien, action: () => removeBien(b.id) })} className="text-gray-500 hover:text-red-500 mt-2"><span aria-hidden="true">✕</span></button>
+                  <BoutonSupprimer objet={b.nom || t.workshop.a1.bsNamePh} onClick={() => setPendingDelete({ msg: t.deleteDialog.bien, action: () => removeBien(b.id) })} />
                 </div>
               ))}
             </div>
           </div>
+
+          <BlocRepliable titre={t.workshop.a1.bsExamplesTitle} ouvertParDefaut={biens.length === 0}>
+            <div className="space-y-5">
+              {CATEGORIES_BIENS_SUPPORTS.map(cat => {
+                const items = bsExamplesRanked.filter((b: any) => b.type === cat.value)
+                if (!items.length) return null
+                return (
+                  <div key={cat.value} className="border-l-2 border-gray-300 pl-3">
+                    <h3 className="mb-2 text-base font-semibold text-gray-900">{cat.label} <span className="font-normal text-gray-600">({items.length})</span></h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2">
+                      {items.map((b, i) => {
+                        // "Ajouté" dérivé de la présence réelle dans la liste (persiste après auto-save)
+                        const added = biens.some((x: any) => x.nom === b.nom)
+                        return (
+                          <button type="button" key={i} onClick={() => { if (!added) addBien(b) }} className={classeExemple(added)}>
+                            {added && <div className="text-sm text-green-700 dark:text-green-300 font-semibold mb-0.5">{t.workshop.addedLabel}</div>}
+                            {!added && <PertinenceBadge ex={b} className="text-sm mb-0.5" />}
+                            <div className="text-sm font-medium text-gray-900">{b.nom}</div>
+                            <div className="text-sm text-gray-600 mt-0.5">{b.description}</div>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </BlocRepliable>
+
+          {/* Glossaire OT contextuel (secteurs industriels) */}
+          {isOtSector && (
+            <BlocRepliable titre={t.workshop.a1.otGlossaryTitle}>
+              <dl className="space-y-2">
+                {[
+                ['OT', t.workshop.a1.otGlossaryOT],
+                ['ICS', t.workshop.a1.otGlossaryICS],
+                ['SCADA', t.workshop.a1.otGlossarySCADA],
+                ['Automate (PLC)', t.workshop.a1.otGlossaryPLC],
+                ['IHM (HMI)', t.workshop.a1.otGlossaryHMI],
+                ['Bus de terrain', t.workshop.a1.otGlossaryFieldbus],
+                ['SIS', t.workshop.a1.otGlossarySIS],
+              ].map(([term, def]) => (
+                  <div key={term} className="text-sm">
+                    <dt className="inline font-semibold text-gray-900">{term} — </dt>
+                    <dd className="inline text-gray-700">{def}</dd>
+                  </div>
+                ))}
+              </dl>
+            </BlocRepliable>
+          )}
           <BoutonConsultation onClick={() => setActiveTab('er')} className="btn-primary">{t.workshop.a1.nextBSBtn}</BoutonConsultation>
         </div>
       )}
@@ -982,74 +875,35 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
       {/* ── ÉVÉNEMENTS REDOUTÉS ──────────────────────────────────────────── */}
       {activeTab === 'er' && (
         <div className="space-y-4">
-          <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4">
-            <p className="text-sm text-yellow-800">{t.workshop.a1.erInfoText}</p>
-          </div>
-
           <div className="card p-5">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="font-semibold text-gray-800">{t.workshop.a1.erExamplesTitle}</h3>
-              <button
-                onClick={() => setShowErExamples(v => !v)}
-                className="text-xs text-blue-600 hover:text-blue-800 underline"
-              >
-                {showErExamples ? t.workshop.hideExamples : t.workshop.showExamples}
-              </button>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-xl font-semibold text-gray-900">{t.workshop.a1.erListTitle} ({ers.length})</h2>
+              <button type="button" onClick={() => setErOuvert(addEr())} className="btn-secondary text-sm">{t.workshop.a1.erAddBtn}</button>
             </div>
-            {showErExamples && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {erExamplesRanked.map((er, i) => {
-                  const added = ers.some((x: any) => x.description === er.description)
-                  return (
-                  <button
-                    key={i}
-                    onClick={() => { if (!added) addEr(er) }}
-                    className={`text-left p-3 border rounded-lg transition-all ${
-                      added
-                        ? 'border-green-400 bg-green-50 opacity-70 cursor-default dark:border-green-600/60 dark:bg-green-500/10'
-                        : 'border-dashed border-gray-300 hover:border-red-300 hover:bg-red-50 dark:border-gray-600 dark:hover:border-red-500 dark:hover:bg-red-500/10'
-                    }`}
-                  >
-                    {added && <div className="text-xs text-green-700 dark:text-green-300 font-semibold mb-1">{t.workshop.addedLabel}</div>}
-                    {!added && <PertinenceBadge ex={er} className="text-xs mb-1" />}
-                    <div className="text-xs font-medium text-gray-700">{er.description}</div>
-                    <div className="flex items-center gap-2 mt-1">
-                      <span className={`text-xs px-1.5 py-0.5 rounded font-medium ${
-                        NIVEAUX_GRAVITE[er.graviteDefaut - 1]?.bg} ${NIVEAUX_GRAVITE[er.graviteDefaut - 1]?.color}`
-                      }>
-                        G{er.graviteDefaut} — {NIVEAUX_GRAVITE[er.graviteDefaut - 1]?.label}
-                      </span>
-                    </div>
-                  </button>
-                  )
-                })}
-              </div>
-            )}
-          </div>
-
-          <div className="card p-5">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-semibold text-gray-800">{t.workshop.a1.erListTitle} ({ers.length})</h3>
-              <button onClick={() => addEr()} className="btn-secondary text-sm py-1.5">{t.workshop.a1.erAddBtn}</button>
-            </div>
+            <p className="mt-1 mb-4 text-sm text-gray-600">{sansPictogramme(t.workshop.a1.erInfoText)}</p>
             {ers.length === 0 && (
-              <p className="text-sm text-gray-500 italic text-center py-6">{t.workshop.a1.erEmpty}</p>
+              <p className="text-base text-gray-700 py-4">{t.workshop.a1.erEmpty}</p>
             )}
-            <div className="space-y-4">
+            <div className="space-y-3">
               {ers.map(er => (
-                <div key={er.id} className="p-4 bg-gray-50 rounded-lg space-y-3">
-                  <div className="flex gap-3">
-                    <div className="flex-1">
-                      <label className="label" htmlFor={`er-desc-${er.id}`}>{t.workshop.a1.erDescPh}</label>
-                      <input
-                         id={`er-desc-${er.id}`}
-                        value={er.description}
-                        onChange={e => updateEr(er.id, 'description', e.target.value)}
-                        className="input text-sm"
-                        placeholder={t.workshop.a1.erExPh}
-                      />
-                    </div>
-                    <button aria-label={t.workshop.deleteBtn} onClick={() => setPendingDelete({ msg: t.deleteDialog.er, action: () => removeEr(er.id) })} className="text-gray-500 hover:text-red-500 mt-6"><span aria-hidden="true">✕</span></button>
+                <FicheRepliable key={er.id}
+                  titre={er.description || <em className="font-normal text-gray-600">{t.workshop.a1.erDescPh}</em>}
+                  resume={<>
+                    <GraviteBadge niveau={NIVEAUX_GRAVITE[er.gravite - 1]} />
+                    {vms.some(vm => vm.id === er.valeurMetierId) && <span>{vms.find(vm => vm.id === er.valeurMetierId)?.nom}</span>}
+                  </>}
+                  ouverte={erOuvert === er.id} onBascule={() => setErOuvert(erOuvert === er.id ? null : er.id)}
+                  objet={er.description || t.workshop.a1.erDescPh}
+                  onRetirer={() => setPendingDelete({ msg: t.deleteDialog.er, action: () => removeEr(er.id) })}>
+                  <div>
+                    <label className="label" htmlFor={`er-desc-${er.id}`}>{t.workshop.a1.erDescPh}</label>
+                    <input
+                      id={`er-desc-${er.id}`}
+                      value={er.description}
+                      onChange={e => updateEr(er.id, 'description', e.target.value)}
+                      className="input text-sm"
+                      placeholder={t.workshop.a1.erExPh}
+                    />
                   </div>
 
                   {/* Lien valeur métier */}
@@ -1072,35 +926,36 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
 
                   {/* Catégories d'impacts FM3 */}
                   <div>
-                    <label className="label">{t.workshop.a1.erImpactsTitle}</label>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    <p className="label">{t.workshop.a1.erImpactsTitle}</p>
+                    <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 gap-2">
                       {CATEGORIES_IMPACTS.map(cat => {
                         const selected = (er.categoriesImpacts || []).includes(cat.id)
                         return (
                           <button
                             key={cat.id}
                             onClick={() => toggleErCategorie(er.id, cat.id)}
-                            className={`text-left p-2 rounded-lg border text-xs transition-colors ${
-                              selected ? 'border-orange-400 bg-orange-50' : 'border-gray-200 hover:border-gray-300'
-                            }`}
+                            type="button"
+                            aria-pressed={selected}
+                            className={`text-left p-2 rounded-lg border text-sm transition-colors ${selected ? CHOIX_ACTIF : CHOIX_INACTIF}`}
                           >
-                            <span>{cat.icon} </span>
+                            {cat.icon && <span aria-hidden="true">{cat.icon} </span>}
                             <strong>{cat.label}</strong>
-                            <div className="text-gray-500 mt-0.5">{cat.description}</div>
+                            {cat.description && <div className="text-gray-600 mt-0.5">{cat.description}</div>}
                           </button>
                         )
                       })}
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="sm:col-span-2">
                       <label className="label" htmlFor={`er-impacts-${er.id}`}>{t.workshop.a1.erImpactsPh}</label>
-                      <input
-                         id={`er-impacts-${er.id}`}
-                        value={er.impacts}
+                      <textarea
+                        id={`er-impacts-${er.id}`}
+                        rows={3}
+                        value={Array.isArray(er.impacts) ? er.impacts.join(', ') : er.impacts}
                         onChange={e => updateEr(er.id, 'impacts', e.target.value)}
-                        className="input text-sm"
+                        className="input text-sm resize-y"
                         placeholder={t.workshop.a1.erImpactsExPh}
                       />
                     </div>
@@ -1116,15 +971,31 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
                           <option key={n.value} value={n.value}>G{n.value} — {n.label}</option>
                         ))}
                       </select>
-                      <p className="text-xs text-gray-500 mt-1">
+                      <p className="text-sm text-gray-600 mt-1">
                         {NIVEAUX_GRAVITE[er.gravite - 1]?.description}
                       </p>
                     </div>
                   </div>
-                </div>
+                </FicheRepliable>
               ))}
             </div>
           </div>
+
+          <BlocRepliable titre={t.workshop.a1.erExamplesTitle} ouvertParDefaut={ers.length === 0}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {erExamplesRanked.map((er, i) => {
+                const added = ers.some((x: any) => x.description === er.description)
+                return (
+                  <button type="button" key={i} onClick={() => { if (!added) addEr(er) }} className={classeExemple(added)}>
+                    {added && <div className="text-sm text-green-700 dark:text-green-300 font-semibold mb-1">{t.workshop.addedLabel}</div>}
+                    {!added && <PertinenceBadge ex={er} className="text-sm mb-1" />}
+                    <div className="text-sm font-medium text-gray-900">{er.description}</div>
+                    <div className="mt-1.5"><GraviteBadge niveau={NIVEAUX_GRAVITE[er.graviteDefaut - 1]} /></div>
+                  </button>
+                )
+              })}
+            </div>
+          </BlocRepliable>
           <BoutonConsultation onClick={() => setActiveTab('socle')} className="btn-primary">{t.workshop.a1.nextERBtn}</BoutonConsultation>
         </div>
       )}
@@ -1132,53 +1003,50 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
       {/* ── SOCLE DE SÉCURITÉ ────────────────────────────────────────────── */}
       {activeTab === 'socle' && (
         <div className="space-y-4">
-          <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4">
-            <p className="text-sm text-yellow-800">{t.workshop.a1.socleInfoText}</p>
+          {/* Aides rassemblées dans une seule zone, sans l'apparence d'une alerte */}
+          <div className="card divide-y divide-gray-200 px-5 text-sm text-gray-700 *:py-4">
+            <p>{sansPictogramme(t.workshop.a1.socleInfoText)}</p>
+
+            {/* Suggestion d'activation des modules de conformité (secteur régulé) */}
+            {suggestCompliance && (
+              <div>
+                <h2 className="font-semibold text-gray-900">{t.workshop.a1.complianceSuggestTitle}</h2>
+                <p className="mt-1">{t.workshop.a1.complianceSuggestText}</p>
+                <a href="/configuration?section=options" className="mt-1 inline-block py-0.5 font-medium text-ebios-700 underline">
+                  {t.workshop.a1.complianceSuggestLink} →
+                </a>
+              </div>
+            )}
+
+            {/* Détection NIS2 proactive (statut non déclaré + secteur NIS2) */}
+            {nis2Probable && (
+              <div>
+                <h2 className="font-semibold text-gray-900">{t.workshop.a1.nis2SuggestTitle}</h2>
+                <p className="mt-1">
+                  {t.workshop.a1.nis2SuggestText.replace('{statut}', nis2Probable === 'essentielle' ? t.workshop.a1.nis2Essentielle : t.workshop.a1.nis2Importante)}
+                </p>
+                {nis2DoraNote && <p className="mt-1">{t.workshop.a1.nis2DoraNote}</p>}
+              </div>
+            )}
+
+            {assuranceDora && <p>{t.workshop.a1.nis2AssuranceDora}</p>}
           </div>
-
-          {/* Suggestion d'activation des modules de conformité (secteur régulé) */}
-          {suggestCompliance && (
-            <div className="bg-sky-50 border border-sky-300 rounded-xl p-4">
-              <p className="text-sm font-semibold text-sky-900"><ShieldCheck size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.workshop.a1.complianceSuggestTitle}</p>
-              <p className="text-sm text-sky-800 mt-1">{t.workshop.a1.complianceSuggestText}</p>
-              <a href="/configuration?section=options" className="text-sm text-sky-700 underline font-medium mt-1 inline-block">
-                {t.workshop.a1.complianceSuggestLink} →
-              </a>
-            </div>
-          )}
-
-          {/* Détection NIS2 proactive (statut non déclaré + secteur NIS2) */}
-          {nis2Probable && (
-            <div className="bg-indigo-50 border border-indigo-300 rounded-xl p-4">
-              <p className="text-sm font-semibold text-indigo-900">🇪🇺 {t.workshop.a1.nis2SuggestTitle}</p>
-              <p className="text-sm text-indigo-800 mt-1">
-                {t.workshop.a1.nis2SuggestText.replace('{statut}', nis2Probable === 'essentielle' ? t.workshop.a1.nis2Essentielle : t.workshop.a1.nis2Importante)}
-              </p>
-              {nis2DoraNote && <p className="text-sm text-indigo-800 mt-1"><Scale size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.workshop.a1.nis2DoraNote}</p>}
-            </div>
-          )}
-
-          {assuranceDora && (
-            <div className="bg-indigo-50 border border-indigo-300 rounded-xl p-4">
-              <p className="text-sm text-indigo-800">{t.workshop.a1.nis2AssuranceDora}</p>
-            </div>
-          )}
 
           {/* ── Référentiel de mesures ──────────────────────────────────── */}
           <div className="card p-5">
-            <h3 className="font-semibold text-gray-800 mb-1">{t.workshop.a1.referentielMesTitle}</h3>
-            <p className="text-xs text-gray-500 mb-3">{t.workshop.a1.referentielMesDesc}</p>
+            <h2 className="text-xl font-semibold text-gray-900 mb-1">{t.workshop.a1.referentielMesTitle}</h2>
+            <p className="text-sm text-gray-600 mb-3">{t.workshop.a1.referentielMesDesc}</p>
             {analyse?.secteur && recommendedFw.length > 0 && (
-              <p className="text-xs text-indigo-700 mb-3">
+              <p className="text-sm text-gray-700 mb-3">
                 <Star size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.workshop.a1.recommendedBadge} ({analyse.secteur}) : {recommendedFw.map(fid => FRAMEWORK_META[fid].nom).join(', ')}
               </p>
             )}
             {recommendedFw.includes('HDS') && showsHdsCaveat(analyse?.sousSecteur) && (
-              <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-sm p-2 mb-3">
-                ℹ️ {t.workshop.a1.hdsNote}
+              <p className="text-sm text-gray-700 mb-3">
+                {t.workshop.a1.hdsNote}
               </p>
             )}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-2">
+            <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-2 mb-2">
               {visibleFw.map(fid => {
                 const m = FRAMEWORK_META[fid]
                 const selected = referentielMesures === fid
@@ -1188,25 +1056,19 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
                     key={fid}
                     type="button"
                     onClick={() => setReferentielMesures(fid)}
-                    className={`relative text-left p-3 rounded-xl border-2 transition-all ${
-                      selected
-                        ? 'border-indigo-500 bg-indigo-50 shadow-xs'
-                        : isReco
-                          ? 'border-indigo-200 hover:border-indigo-300 bg-white'
-                          : 'border-gray-200 hover:border-gray-300 bg-white'
-                    }`}
+                    aria-pressed={selected}
+                    className={`relative text-left p-3 rounded-lg border transition-colors ${isReco ? 'pr-8 ' : ''}${selected ? CHOIX_ACTIF : CHOIX_INACTIF}`}
                   >
-                    {isReco && !selected && (
-                      <span className="absolute top-1.5 right-1.5 text-[10px] font-semibold text-indigo-700" title={t.workshop.a1.recommendedBadge}><Star size={18} aria-hidden="true" /></span>
+                    {isReco && (
+                      <span className="absolute top-2.5 right-2.5 text-ebios-700" title={t.workshop.a1.recommendedBadge}><Star size={16} aria-hidden="true" /><span className="sr-only">{t.workshop.a1.recommendedBadge}</span></span>
                     )}
-                    <div className="text-lg mb-0.5">{m.icon}</div>
-                    <div className={`text-xs font-semibold leading-tight ${selected ? 'text-indigo-800' : 'text-gray-800'}`}>
-                      {m.nom}
+                    <div className={`text-base font-semibold leading-tight`}>
+                      {selected ? '✓ ' : ''}{m.nom}
                     </div>
                     {m.version && (
-                      <div className="text-xs text-gray-500 mt-0.5">{m.version}</div>
+                      <div className="text-sm text-gray-600 mt-0.5">{m.version}</div>
                     )}
-                    <div className="text-xs text-gray-500 mt-1 leading-tight hidden sm:block">{m.cible}</div>
+                    <div className="text-sm text-gray-600 mt-1 leading-snug">{m.cible}</div>
                   </button>
                 )
               })}
@@ -1216,7 +1078,7 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
               <button
                 type="button"
                 onClick={() => setShowAllFw(true)}
-                className="text-xs text-indigo-600 hover:text-indigo-800 underline mb-4"
+                className="min-h-8 text-sm text-ebios-700 hover:text-ebios-800 underline"
               >
                 {t.workshop.a1.showAllFrameworks} ({hiddenFwCount})
               </button>
@@ -1224,17 +1086,17 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
               <button
                 type="button"
                 onClick={() => setShowAllFw(false)}
-                className="text-xs text-indigo-600 hover:text-indigo-800 underline mb-4"
+                className="min-h-8 text-sm text-ebios-700 hover:text-ebios-800 underline"
               >
                 {t.workshop.a1.showRecommendedFrameworks}
               </button>
-            ) : <div className="mb-4" />}
+            ) : null}
 
             {/* Custom controls management */}
             {referentielMesures === 'CUSTOM' && (
               <div className="border border-dashed border-gray-300 rounded-xl p-4 mt-2 space-y-3">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-sm font-semibold text-gray-700">{t.workshop.a1.customTitle} ({customControles.length})</h4>
+                  <h4 className="text-base font-semibold text-gray-900">{sansPictogramme(t.workshop.a1.customTitle)} ({customControles.length})</h4>
                 </div>
 
                 {/* Existing controls */}
@@ -1242,19 +1104,14 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
                   <div className="space-y-1">
                     {customControles.map((c, i) => (
                       <div key={i} className="flex items-start gap-2 p-2 bg-gray-50 rounded-lg">
-                        <span className="text-xs font-mono font-semibold text-indigo-700 w-16 shrink-0">{c.ref}</span>
+                        <span className="text-sm font-mono font-semibold text-gray-700 min-w-16 shrink-0">{c.ref}</span>
                         <div className="flex-1 min-w-0">
-                          <div className="text-xs font-medium text-gray-800">{c.nom}</div>
+                          <div className="text-sm font-medium text-gray-800">{c.nom}</div>
                           {c.description && (
-                            <div className="text-xs text-gray-500 line-clamp-1">{c.description}</div>
+                            <div className="text-sm text-gray-600">{c.description}</div>
                           )}
                         </div>
-                        <button
-                          type="button"
-                          aria-label={t.workshop.a1.customDeleteAriaLabel}
-                          onClick={() => setCustomControles(prev => prev.filter((_, j) => j !== i))}
-                          className="text-gray-500 hover:text-red-500 shrink-0 text-sm"
-                        >✕</button>
+                        <BoutonSupprimer objet={c.ref} onClick={() => setCustomControles(prev => prev.filter((_, j) => j !== i))} />
                       </div>
                     ))}
                   </div>
@@ -1309,16 +1166,16 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
 
           {/* ── Choix de portée : reprendre le socle org OU conformité propre à l'analyse ── */}
           {conformiteActive && orgConformiteOrgScoped && (
-            <div className="card p-4 mb-4">
-              <p className="text-sm font-medium text-gray-800 mb-1">{t.workshop.a1.conformiteChoixTitle}</p>
-              <p className="text-xs text-gray-500 mb-2">{t.workshop.a1.conformiteChoixHint}</p>
+            <div className="card p-5">
+              <h2 className="text-lg font-semibold text-gray-900 mb-1">{t.workshop.a1.conformiteChoixTitle}</h2>
+              <p className="text-sm text-gray-600 mb-2">{t.workshop.a1.conformiteChoixHint}</p>
               <div className="flex flex-col gap-1.5">
-                <label className="flex items-center gap-2 text-sm text-gray-700">
+                <label className="flex min-h-8 items-center gap-2 text-base text-gray-800">
                   <input type="radio" name="conformitePortee" checked={conformitePortee !== 'ANALYSE'} disabled={savingPortee}
                     onChange={() => saveConformitePortee('')} />
                   {t.workshop.a1.conformiteChoixOrg}
                 </label>
-                <label className="flex items-center gap-2 text-sm text-gray-700">
+                <label className="flex min-h-8 items-center gap-2 text-base text-gray-800">
                   <input type="radio" name="conformitePortee" checked={conformitePortee === 'ANALYSE'} disabled={savingPortee}
                     onChange={() => saveConformitePortee('ANALYSE')} />
                   {t.workshop.a1.conformiteChoixAnalyse}
@@ -1329,16 +1186,16 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
 
           {/* ── Grille de conformité au référentiel (fonctionnalité optionnelle) ── */}
           {conformiteActive && conformiteInherited && (conformiteLevel === 'ORGANISATION' || conformiteLevel === 'ENTITE') && (
-            <div id="socle-conformite" className="card p-5 border-l-4 border-l-indigo-400 bg-indigo-50/40 scroll-mt-24">
-              <h3 className="font-semibold text-gray-800 mb-1"><Building2 size={18} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {t.workshop.a1.conformiteOrgTitle}</h3>
+            <div id="socle-conformite" className="card p-5 scroll-mt-24">
+              <h2 className="text-lg font-semibold text-gray-900 mb-1"><Building2 size={18} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {t.workshop.a1.conformiteOrgTitle}</h2>
               <p className="text-sm text-gray-600">
                 {t.workshop.a1.conformiteOrgText.replace('{org}', conformiteSourceNom ?? '—')}
               </p>
             </div>
           )}
           {conformiteActive && conformiteInherited && conformiteLevel !== 'ORGANISATION' && conformiteLevel !== 'ENTITE' && (
-            <div id="socle-conformite" className="card p-5 border-l-4 border-l-indigo-400 bg-indigo-50/40 scroll-mt-24">
-              <h3 className="font-semibold text-gray-800 mb-1"><Link2 size={18} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {t.workshop.a1.conformiteInheritedTitle}</h3>
+            <div id="socle-conformite" className="card p-5 scroll-mt-24">
+              <h2 className="text-lg font-semibold text-gray-900 mb-1"><Link2 size={18} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {t.workshop.a1.conformiteInheritedTitle}</h2>
               <p className="text-sm text-gray-600">
                 {t.workshop.a1.conformiteInheritedText.replace('{socle}', conformiteSourceNom ?? '—')}
               </p>
@@ -1362,7 +1219,7 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
 
           {/* ── Socle de sécurité existant ───────────────────────────────── */}
           <div className="card p-5">
-            <h3 className="font-semibold text-gray-800 mb-3">{t.workshop.a1.socleTitle}</h3>
+            <h2 className="text-xl font-semibold text-gray-900 mb-3">{t.workshop.a1.socleTitle}</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-4">
               {(orgReferentiels ?? REFERENTIELS_SECURITE).map(r => {
                 const selected = referentiels.some(x => x.nom === r.nom)
@@ -1370,17 +1227,17 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
                   <button
                     key={r.nom}
                     onClick={() => toggleReferentiel(r.nom, (r as { code?: string | null }).code ?? null)}
-                    className={`text-left p-3 border rounded-lg transition-colors ${
-                      selected ? 'border-ebios-500 bg-ebios-50' : 'border-gray-200 hover:border-ebios-300 hover:bg-ebios-50'
-                    }`}
+                    type="button"
+                    aria-pressed={selected}
+                    className={`text-left p-3 border rounded-lg transition-colors ${selected ? CHOIX_ACTIF : CHOIX_INACTIF}`}
                   >
                     <div className="flex items-center gap-2">
-                      <span className={`w-4 h-4 rounded border flex items-center justify-center text-xs ${
-                        selected ? 'bg-ebios-600 border-ebios-600 text-white' : 'border-gray-400'
+                      <span className={`size-5 shrink-0 rounded border flex items-center justify-center text-xs ${
+                        selected ? 'bg-ebios-700 border-ebios-700 text-white' : 'border-gray-500'
                       }`}>{selected ? '✓' : ''}</span>
                       <div>
-                        <div className="text-sm font-medium text-gray-800">{r.nom}</div>
-                        <div className="text-xs text-gray-500">{r.description}</div>
+                        <div className="text-base font-medium">{r.nom}</div>
+                        <div className="text-sm text-gray-600">{r.description}</div>
                       </div>
                     </div>
                   </button>
@@ -1390,18 +1247,18 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
 
             {referentiels.length > 0 && (
               <div className="space-y-2 mt-4">
-                <h4 className="text-sm font-medium text-gray-700">{t.workshop.a1.socleSelectedTitle}</h4>
-                <p className="text-xs text-gray-500 -mt-1">{t.workshop.a1.socleEtatHint}</p>
+                <h3 className="text-base font-semibold text-gray-900">{t.workshop.a1.socleSelectedTitle}</h3>
+                <p className="text-sm text-gray-600 -mt-1">{t.workshop.a1.socleEtatHint}</p>
                 {referentiels.map(r => {
                   const etat = etatSocleFromEntry(r)
                   return (
-                    <div key={r.nom} className="flex gap-3 items-center p-3 bg-gray-50 rounded-lg flex-wrap">
-                      <span className="flex items-center gap-2 text-sm font-medium text-gray-700 w-40 shrink-0">
+                    <div key={r.nom} className="flex flex-wrap items-center justify-between gap-2 p-3 border border-gray-200 rounded-lg">
+                      <span className="flex items-center gap-2 min-w-0 text-base font-medium text-gray-900">
                         <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${ETAT_SOCLE_STYLE[etat].dot}`} aria-hidden />
                         {r.nom}
                       </span>
                       {/* Indicateur d'état d'application (vert / orange / rouge) — EXI_M1_20 */}
-                      <div className="flex gap-1 shrink-0" role="group" aria-label={t.workshop.a1.socleEtatLabel}>
+                      <div className="flex flex-wrap gap-1" role="group" aria-label={t.workshop.a1.socleEtatLabel}>
                         {ETATS_SOCLE.map(e => {
                           const on = etat === e
                           return (
@@ -1410,7 +1267,7 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
                               type="button"
                               onClick={() => setEtatReferentiel(r.nom, e)}
                               aria-pressed={on}
-                              className={`text-xs px-2 py-1 rounded-full border transition-colors ${on ? ETAT_SOCLE_STYLE[e].active : ETAT_SOCLE_STYLE[e].idle}`}
+                              className={`min-h-8 text-sm px-3 py-1 rounded-full border transition-colors pointer-coarse:min-h-11 ${on ? ETAT_SOCLE_STYLE[e].active : ETAT_SOCLE_STYLE[e].idle}`}
                             >
                               {t.workshop.a1.socleEtat[e]}
                             </button>
@@ -1420,7 +1277,8 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
                       <input
                         value={r.ecarts || ''}
                         onChange={e => setReferentiels(prev => prev.map(x => x.nom === r.nom ? { ...x, ecarts: e.target.value } : x))}
-                        className="input text-sm flex-1 min-w-32"
+                        aria-label={`${t.workshop.a1.socleGapPh} ${r.nom}`}
+                        className="input text-sm w-full"
                         placeholder={t.workshop.a1.socleGapPh}
                       />
                     </div>
@@ -1430,7 +1288,7 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
             )}
           </div>
 
-          <button onClick={save} disabled={saving} className="btn-primary w-full text-base py-3">
+          <button onClick={save} disabled={saving} className="btn-primary text-base py-3 max-sm:w-full">
             {saving ? t.workshop.saving : t.workshop.saveNext}
           </button>
         </div>
@@ -1457,4 +1315,10 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
       )}
     </div>
   )
+}
+
+/** Gravité : couleur du niveau, toujours accompagnée de son code et de son libellé. */
+function GraviteBadge({ niveau }: { niveau?: { value: number; label: string; bg: string; color: string } }) {
+  if (!niveau) return null
+  return <span className={`rounded px-2 py-0.5 text-sm font-semibold ${niveau.bg} ${niveau.color}`}>G{niveau.value} — {niveau.label}</span>
 }
