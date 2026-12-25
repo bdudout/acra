@@ -1,11 +1,11 @@
 'use client'
 
 // ─── Page d'accueil publique ──────────────────────────────────────────────────
-// Vitrine : hero + aperçu, avertissements de démonstration, catalogue des modules réels, méthodes,
+// Vitrine : hero + démonstration des 18 modules, avertissements de démonstration, catalogue des modules réels, méthodes,
 // usages, installation, FAQ. Toujours claire (tokens --color-acra-* et règles .landing de globals.css).
 // Un utilisateur connecté est renvoyé vers son tableau de bord.
 
-import { ArrowRight, Check, FlaskConical, GitFork, LogIn, Plus, Server, UserPlus } from 'lucide-react'
+import { ArrowDown, ArrowRight, Check, FlaskConical, GitFork, LogIn, Plus, Server, UserPlus } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useSession } from 'next-auth/react'
@@ -13,10 +13,11 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useTranslation } from '@/lib/i18n/context'
 import { METHOD_META } from '@/lib/methodes'
-import { LANDING_METHODES } from '@/lib/landing-modules'
+import { LANDING_METHODES, type LandingModuleId } from '@/lib/landing-modules'
 import LanguageSwitcher from '@/components/LanguageSwitcher'
-import ApercuProduit from '@/components/landing/ApercuProduit'
 import CatalogueModules from '@/components/landing/CatalogueModules'
+import DemoModules, { RaccourcisDemo } from '@/components/landing/DemoModules'
+import { useDemoModules } from '@/components/landing/useDemoModules'
 
 const GITHUB_URL = 'https://github.com/bdudout/acra'
 const GUIDE_EBIOS_URL = 'https://cyber.gouv.fr/securisation/analyse-des-risques/methode-ebios-rm/'
@@ -35,7 +36,7 @@ const JSON_LD = {
   keywords: 'GRC, EBIOS RM, ANSSI, analyse de risques, cybersécurité, ISO 27005, open source',
 }
 
-const LARGEUR = 'mx-auto w-full max-w-[1300px] px-4 sm:px-7'
+const LARGEUR = 'mx-auto w-full max-w-[1244px] px-4 sm:px-8'
 const BTN = 'inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-6 py-3 text-base font-semibold motion-safe:transition-colors'
 const BTN_PRIMAIRE = `${BTN} bg-acra-primaire text-white hover:bg-acra-primaire-fonce`
 const BTN_SECONDAIRE = `${BTN} border border-acra-primaire bg-acra-surface text-acra-primaire hover:bg-acra-doux`
@@ -57,7 +58,15 @@ export default function HomePage() {
     if (status === 'authenticated') router.push('/dashboard')
   }, [status, router])
 
-  if (status === 'loading') return null
+  const demo = useDemoModules()
+  const ouvrirExemple = (id: LandingModuleId) => {
+    demo.choisir(id)
+    document.getElementById('demo')?.scrollIntoView({ block: 'center' })
+    document.getElementById('demo-choix')?.focus({ preventScroll: true })
+  }
+
+  // Rendue aussi pendant la lecture de la session : la page existe ainsi sans JavaScript et pour les moteurs.
+  if (status === 'authenticated') return null
 
   const sections = [
     { href: '#modules', nom: l.nav.modules },
@@ -72,9 +81,8 @@ export default function HomePage() {
       <header data-testid="landing-header" className="border-b border-acra-bordure bg-acra-surface">
         <div className={`${LARGEUR} flex items-center justify-between gap-2 py-3`}>
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-            <Image src="/logo-mark.png" alt="" width={334} height={384} priority className="h-9 w-auto sm:h-11" />
+            <Image src="/logo-head.png" alt="" width={365} height={384} priority className="h-9 w-auto sm:h-10" />
             <span className="text-xl font-bold tracking-tight sm:text-2xl">ACRA</span>
-            <span className="ml-1 hidden max-w-52 border-l border-acra-bordure pl-4 text-sm leading-snug text-acra-secondaire xl:block">{l.baseline}</span>
           </div>
           <nav aria-label={l.nav.label} className="ml-auto hidden lg:block">
             <ul className="flex gap-1">
@@ -98,28 +106,32 @@ export default function HomePage() {
       </header>
 
       <main id="main-content">
-        <div className={`${LARGEUR} grid items-center gap-10 py-10 sm:py-14 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-12`}>
-          <div>
-            <h1 className="text-[clamp(2.25rem,3.4vw,3.1rem)] leading-[1.1] font-extrabold tracking-tight text-balance">
-              {l.heroLine1}{' '}<span className="block text-acra-primaire">{l.heroLine2}</span>
-            </h1>
-            <p className="mt-5 max-w-xl text-lg leading-relaxed text-acra-secondaire">{l.description}</p>
-            <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-              <Link href="/auth/register" className={BTN_PRIMAIRE}>{l.startFree}</Link>
-              <a href="#modules" className={BTN_SECONDAIRE}>{l.explore}</a>
+        <div className="landing-hero">
+          <div className={`${LARGEUR} pt-10 pb-6 sm:pt-14 lg:pt-16`}>
+            <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-10">
+              <div>
+                <p className="mb-4 text-xs font-bold tracking-[0.12em] text-acra-primaire uppercase">{l.surtitre}</p>
+                <h1 className="text-[clamp(2.4rem,4.2vw,3.8rem)] leading-[1.03] font-extrabold tracking-[-0.06em] text-balance">
+                  {l.heroLine1}{' '}<span className="block text-acra-primaire">{l.heroLine2}</span>
+                </h1>
+                <p className="mt-6 max-w-[45ch] text-lg leading-relaxed text-acra-secondaire sm:text-[1.19rem]">{l.description}</p>
+                <div className="mt-7 flex flex-wrap gap-3">
+                  <a href="#modules" className={BTN_PRIMAIRE}>{l.explore}<ArrowDown size={18} aria-hidden="true" /></a>
+                  <a href="#methodes" className={BTN_SECONDAIRE}>{l.voirAteliers}</a>
+                </div>
+                <ul aria-label={l.qualites.label} className="mt-7 flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold text-acra-secondaire">
+                  {l.qualites.items.map(q => <li key={q}>{q}</li>)}
+                </ul>
+              </div>
+              <DemoModules demo={demo} />
             </div>
-            <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm font-medium">
-              {l.atouts.map(x => (
-                <li key={x} className="flex items-center gap-1.5"><Check size={16} className="shrink-0 text-acra-cyan" aria-hidden="true" />{x}</li>
-              ))}
-            </ul>
+            <RaccourcisDemo demo={demo} />
           </div>
-          <ApercuProduit />
         </div>
 
         {/* Avertissements de démonstration : après le bouton principal, qu'ils ne doivent pas repousser hors de l'écran. */}
         {isDemo && (
-          <div className={`${LARGEUR} pb-10`}>
+          <div className={`${LARGEUR} pt-10`}>
             <section data-testid="demo-notice" aria-labelledby="demo-titre" className="rounded-xl border border-amber-300 bg-[#fff8e6] p-5 text-acra-encre">
               <h2 id="demo-titre" className="flex items-center gap-2 font-bold"><FlaskConical size={20} className="shrink-0" aria-hidden="true" />{t.demo.homeTitle}</h2>
               <ul className="mt-3 grid gap-x-8 gap-y-2 text-sm leading-relaxed md:grid-cols-2">
@@ -131,45 +143,46 @@ export default function HomePage() {
           </div>
         )}
 
-        <div className="border-y border-acra-bordure bg-acra-bande">
-          <ul aria-label={l.qualites.label} className={`${LARGEUR} flex flex-wrap items-center justify-center gap-x-10 gap-y-2 py-4 text-sm font-semibold sm:text-base`}>
-            {l.qualites.items.map(q => <li key={q}>{q}</li>)}
-          </ul>
-        </div>
-
         <section id="modules" aria-labelledby="modules-titre" className={`${LARGEUR} py-14 sm:py-20`}>
           <div className="mb-10 max-w-3xl">
             <h2 id="modules-titre" className={TITRE}>{l.modules.title}</h2>
             <p className="mt-3 text-lg text-acra-secondaire">{l.modules.intro}</p>
           </div>
-          <CatalogueModules />
+          <CatalogueModules onExemple={ouvrirExemple} />
         </section>
 
-        <section id="methodes" data-testid="landing-methodes" aria-labelledby="methodes-titre" className="border-y border-acra-bordure bg-acra-surface">
-          <div className={`${LARGEUR} py-14 sm:py-20`}>
-            <h2 id="methodes-titre" className={TITRE}>{l.methodes.title}</h2>
-            <p className="mt-3 max-w-3xl text-lg text-acra-secondaire">{l.methodes.intro}</p>
-            <p data-testid="method-badge" className="mt-4 inline-flex items-center gap-2 rounded-full bg-acra-doux px-3 py-1 text-sm font-medium text-acra-primaire">
-              {locale === 'fr' && (
-                <svg data-testid="fr-method-flag" width="16" height="11" viewBox="0 0 3 2" aria-hidden="true" className="shrink-0 rounded-[1px]">
-                  <rect width="1" height="2" x="0" fill="#0055A4" />
-                  <rect width="1" height="2" x="1" fill="#FFFFFF" />
-                  <rect width="1" height="2" x="2" fill="#EF4135" />
-                </svg>
-              )}
-              {l.badge}
-            </p>
-            <ol data-testid="landing-workshops" className="mt-8 grid gap-x-6 gap-y-6 sm:grid-cols-2 lg:grid-cols-5">
-              {t.ateliersMeta.map((a, i) => (
-                <li key={a.titre} className="border-t-2 border-acra-primaire pt-4">
-                  <span className="text-sm font-semibold text-acra-primaire">{l.methodes.atelier.replace('{n}', String(i + 1))}</span>
-                  <h3 className="mt-1 font-semibold">{a.titre}</h3>
-                  <p className="mt-1 text-sm leading-relaxed text-acra-secondaire">{a.sousTitre}</p>
-                </li>
-              ))}
-            </ol>
-
-            <h3 className="mt-14 text-xl font-bold">{l.methodes.autresTitle}</h3>
+        <section id="methodes" data-testid="landing-methodes" aria-labelledby="methodes-titre" className="bg-acra-surface">
+          <div className="landing-inverse bg-acra-encre text-white">
+            <div className={`${LARGEUR} py-14 sm:py-20`}>
+              <p data-testid="method-badge" className="mb-4 inline-flex items-center gap-2 text-sm font-semibold text-slate-200">
+                {locale === 'fr' && (
+                  <svg data-testid="fr-method-flag" width="16" height="11" viewBox="0 0 3 2" aria-hidden="true" className="shrink-0 rounded-[1px]">
+                    <rect width="1" height="2" x="0" fill="#0055A4" />
+                    <rect width="1" height="2" x="1" fill="#FFFFFF" />
+                    <rect width="1" height="2" x="2" fill="#EF4135" />
+                  </svg>
+                )}
+                {l.badge}
+              </p>
+              <h2 id="methodes-titre" className="text-3xl font-bold tracking-tight text-balance text-white sm:text-4xl">{l.methodes.title}</h2>
+              <p className="mt-3 max-w-3xl text-lg text-slate-200">{l.methodes.intro}</p>
+              <ol data-testid="landing-workshops" className="mt-10 grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-5">
+                {t.ateliersMeta.map((a, i) => (
+                  <li key={a.titre} className="border-t-2 border-indigo-300 pt-4">
+                    <span className="text-sm font-semibold text-indigo-200">{l.methodes.atelier.replace('{n}', String(i + 1))}</span>
+                    <h3 className="mt-1 text-lg font-semibold text-white">{a.titre}</h3>
+                    <p className="mt-1 text-sm leading-relaxed text-slate-200">{a.sousTitre}</p>
+                    <div className="mt-4 rounded-lg bg-white/10 p-3 text-sm leading-relaxed text-white">
+                      <span className="block font-semibold text-indigo-200">{l.methodes.exemple}</span>
+                      <p>{l.methodes.exemples[i]}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </div>
+          <div className={`${LARGEUR} py-14`}>
+            <h3 className="text-xl font-bold">{l.methodes.autresTitle}</h3>
             <p className="mt-2 max-w-3xl text-acra-secondaire">{l.methodes.autresIntro}</p>
             <ul className="mt-5 grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
               {LANDING_METHODES.map(m => (
@@ -195,21 +208,21 @@ export default function HomePage() {
           </ul>
         </section>
 
-        <section id="installation" aria-labelledby="installation-titre" className="landing-inverse bg-acra-encre text-white">
+        <section id="installation" aria-labelledby="installation-titre" className="border-y border-acra-bordure bg-acra-bande">
           <div className={`${LARGEUR} grid gap-8 py-14 sm:py-16 lg:grid-cols-2 lg:gap-16`}>
             <div>
-              <h2 id="installation-titre" className="text-3xl font-bold tracking-tight text-balance sm:text-4xl">{l.deploiement.title}</h2>
-              <p className="mt-4 text-lg leading-relaxed text-slate-200">{l.deploiement.desc}</p>
+              <h2 id="installation-titre" className={TITRE}>{l.deploiement.title}</h2>
+              <p className="mt-4 text-lg leading-relaxed text-acra-secondaire">{l.deploiement.desc}</p>
             </div>
             <div className="lg:pt-2">
               <ul className="space-y-3">
                 {l.deploiement.points.map(p => (
-                  <li key={p} className="flex gap-2"><Check size={20} className="mt-0.5 shrink-0 text-cyan-300" aria-hidden="true" />{p}</li>
+                  <li key={p} className="flex gap-2"><Check size={20} className="mt-0.5 shrink-0 text-acra-primaire" aria-hidden="true" />{p}</li>
                 ))}
               </ul>
               <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-                <Link href="/deployer" className={`${BTN} bg-acra-surface text-acra-encre hover:bg-acra-doux`}><Server size={18} aria-hidden="true" />{l.deploiement.cta}</Link>
-                <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" className={`${BTN} border border-white/60 text-white hover:bg-white/10`}><GitFork size={18} aria-hidden="true" />{l.deploiement.code}</a>
+                <Link href="/deployer" className={BTN_PRIMAIRE}><Server size={18} aria-hidden="true" />{l.deploiement.cta}</Link>
+                <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" className={BTN_SECONDAIRE}><GitFork size={18} aria-hidden="true" />{l.deploiement.code}</a>
               </div>
             </div>
           </div>

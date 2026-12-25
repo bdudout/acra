@@ -63,5 +63,5 @@ export const config = {
   // Exclut les internes Next ET les fichiers statiques servis depuis /public
   // (servis à la racine, ex. /logo-mark.png) : sans l'exclusion par extension, le
   // proxy redirigeait ces requêtes vers /auth/signin → images cassées.
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2?)$).*)'],
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|mp4|woff2?)$).*)'],
 }

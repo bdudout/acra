@@ -47,5 +47,21 @@ export const LANDING_MODULES: readonly LandingModule[] = [
   { id: 'registreIa',    groupe: 'conformite', config: 'registreIaActive',           aActiver: true },
 ]
 
+/** Modules du film `public/vitrine/demo.mp4`, trois secondes chacun, dans l'ordre des scènes. */
+export const LANDING_BOUCLE = ['tiers', 'analyses', 'incidents', 'derogations', 'conformite'] as const satisfies readonly LandingModuleId[]
+export const LANDING_SECONDES_PAR_SCENE = 3
+
+/** Ordre de la démonstration : la boucle, puis les autres modules. */
+export const LANDING_ORDRE_DEMO: readonly LandingModuleId[] = [
+  ...LANDING_BOUCLE,
+  'registre', 'projets', 'maturite', 'appetence', 'plans', 'strategie', 'kri', 'rapports', 'referentiels', 'rgpd', 'homologations', 'dora', 'registreIa',
+]
+
+/** Illustration `public/vitrine/{n}.svg` de chaque module (cinq familles graphiques). */
+export const LANDING_SCENES: Record<LandingModuleId, 0 | 1 | 2 | 3 | 4> = {
+  tiers: 0, analyses: 1, incidents: 2, derogations: 3, conformite: 4, registre: 1, projets: 2, maturite: 4, appetence: 1,
+  plans: 3, strategie: 2, kri: 4, rapports: 3, referentiels: 3, rgpd: 3, homologations: 3, dora: 0, registreIa: 0,
+}
+
 /** Méthodes livrées en plus d'EBIOS RM, dans l'ordre d'affichage. */
 export const LANDING_METHODES = ['ISO_27005', 'NIST_800_30', 'ISO_31000', 'PROJET_360'] as const satisfies readonly RiskMethod[]

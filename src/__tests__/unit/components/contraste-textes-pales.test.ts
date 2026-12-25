@@ -129,7 +129,7 @@ describe('textes pâles (KO-R6-4)', () => {
   // KO-R7-1 : en-têtes de groupe de la palette ⌘K ouverte (texte sur la ligne suivante, invisible pour lignesPales).
   it('⌘K ouvert : en-têtes de groupe (bg-gray-50, uppercase) en text-gray-600, ≥ 4,5:1 en clair et en sombre', () => {
     const entetes = lire('src/components/GlobalSearch.tsx').split('\n').filter(l => l.includes('uppercase') && l.includes('bg-gray-50'))
-    expect(entetes.length).toBe(3)
+    expect(entetes.length).toBe(1) // refonte : un seul en-tête, commun aux trois groupes
     for (const l of entetes) {
       expect(l).not.toMatch(/(?<![\w:/-])text-gray-(?:300|400|500)(?![\w/-])/)
       expect(l).toMatch(/(?<![\w:/-])text-gray-600(?![\w/-])/)

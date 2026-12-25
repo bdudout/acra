@@ -3,7 +3,8 @@
 // ─── Menu déroulant accessible (clavier + lecteur d'écran) ────────────────────
 // Motif WAI-ARIA « menu button » : ↓/↑ sur le bouton ouvrent sur le premier/dernier élément ; ↓ ↑ Début Fin circulent (avec
 // retour) ; Échap ferme et rend le focus au bouton ; Tab ferme sans piéger le focus ; clic extérieur ferme. Les éléments
-// `aria-disabled="true"` sont annoncés mais sautés. Partagé par « Nouvelle analyse » et « Importer ».
+// `aria-disabled="true"` sont annoncés mais sautés. Partagé par « Nouvelle analyse », « Importer », le menu du compte et, avec
+// un placement flottant (useMenuFlottant), par MenuActions et les domaines de la Navbar.
 
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 
@@ -16,7 +17,7 @@ export function useDropdownMenu(defaultOpen = false) {
   const triggerId = `${uid}-trigger`
   const menuId = `${uid}-menu`
 
-  const items = useCallback(() => Array.from(rootRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])') ?? []), [])
+  const items = useCallback(() => Array.from(rootRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"]):not(:disabled)') ?? []), [])
   const close = useCallback((refocus: boolean) => { setOpen(false); if (refocus) triggerRef.current?.focus() }, [])
 
   // Focus initial après ouverture au clavier.
@@ -31,6 +32,10 @@ export function useDropdownMenu(defaultOpen = false) {
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key === 'Escape') { e.preventDefault(); close(true); return }
       if (e.key === 'Tab') { close(false); return }
+      // Espace active aussi un élément rendu par un lien (natif seulement sur les boutons).
+      if (e.key === ' ' && document.activeElement instanceof HTMLAnchorElement && items().includes(document.activeElement)) {
+        e.preventDefault(); document.activeElement.click(); return
+      }
       const list = items(); if (list.length === 0) return
       const index = list.indexOf(document.activeElement as HTMLElement)
       let next: number | null = null
@@ -41,8 +46,9 @@ export function useDropdownMenu(defaultOpen = false) {
       if (next !== null) { e.preventDefault(); list[next].focus() }
     }
     const onClick = (e: MouseEvent) => { if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false) }
-    document.addEventListener('keydown', onKey); document.addEventListener('mousedown', onClick)
-    return () => { document.removeEventListener('keydown', onKey); document.removeEventListener('mousedown', onClick) }
+    // Phase de capture : dans une boîte de dialogue, Échap ferme d'abord le menu (useModalA11y ignore l'événement traité).
+    document.addEventListener('keydown', onKey, true); document.addEventListener('mousedown', onClick)
+    return () => { document.removeEventListener('keydown', onKey, true); document.removeEventListener('mousedown', onClick) }
   }, [open, close, items])
 
   const onTriggerKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {

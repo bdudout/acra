@@ -11,12 +11,14 @@ import { signOut, useSession } from 'next-auth/react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useRef, useState, useEffect } from 'react'
-import { ROLE_COLORS, isAdminRole, type UserRole } from '@/lib/permissions'
+import { useRef, useState, useEffect, type ReactNode } from 'react'
+import { isAdminRole, type UserRole } from '@/lib/permissions'
 import { buildNav, activeNavHref, navPathFor, type NavKey, type NavGroupId, type NavModules } from '@/lib/navigation'
 import { peekNavModules, loadNavModules, setCachedNavModules, clearNavModulesCache } from '@/lib/nav-modules-cache'
 import { useTranslation } from '@/lib/i18n/context'
 import { useBranding } from '@/components/BrandingProvider'
+import { useDropdownMenu } from '@/components/useDropdownMenu'
+import { useMenuFlottant } from '@/components/useMenuFlottant'
 import GlobalSearch from './GlobalSearch'
 import OrgSwitcher from './OrgSwitcher'
 import ATraiterLien from '@/components/ATraiterLien'
@@ -29,21 +31,49 @@ import {
   BadgeCheck, BrainCircuit, Target,
 } from 'lucide-react'
 
+/** Classes d'une entrée de la barre : le domaine actif est souligné (pas seulement coloré). */
+const classeBarre = (active: boolean) => `inline-flex h-full shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-3 text-sm focus-visible:-outline-offset-2 ${
+  active ? 'border-ebios-700 font-semibold text-ebios-700 dark:border-ebios-300' : 'border-transparent font-medium text-gray-700 hover:border-gray-300 hover:text-gray-900 dark:hover:text-white'
+}`
+
+/** Domaine déroulant de la barre : menu dimensionné par ses libellés, clavier complet, un seul ouvert à la fois. */
+function DomaineNav({ Icone, libelle, actif, pastille, entrees }: {
+  Icone: LucideIcon; libelle: string; actif: boolean; pastille: ReactNode
+  entrees: { href: string; Icon: LucideIcon; label: string; active: boolean; pastille: ReactNode }[]
+}) {
+  const { open, close, rootRef, menuRef, triggerProps, menuProps } = useMenuFlottant('debut')
+  return (
+    <div ref={rootRef} className="h-full shrink-0">
+      <button type="button" {...triggerProps} aria-current={actif ? 'true' : undefined} className={classeBarre(actif)}>
+        <Icone size={16} aria-hidden="true" />
+        <span>{libelle}</span>
+        {pastille}
+        <ChevronDown size={14} className="text-gray-600" aria-hidden="true" />
+      </button>
+      {open && (
+        <div {...menuProps} ref={menuRef} className="menu-flottant w-max">
+          {entrees.map(e => (
+            <Link key={e.href} href={e.href} role="menuitem" onClick={() => close(false)} aria-current={e.active ? 'page' : undefined}
+              className={`menu-element ${e.active ? 'bg-ebios-50 font-semibold text-ebios-700' : 'text-gray-700'}`}>
+              <e.Icon size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 flex-1">{e.label}</span>
+              {e.pastille}
+            </Link>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export default function Navbar() {
   const { data: session } = useSession()
   const pathname = usePathname()
   const { t } = useTranslation()
   const branding = useBranding()
-  const [menuOpen, setMenuOpen] = useState(false)
+  const { open: compteOuvert, close: fermerCompte, rootRef: compteRef, triggerProps: compteBouton, menuProps: compteMenu } = useDropdownMenu()
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
-  // Un seul groupe déroulant ouvert à la fois (identifiant), + sa position viewport.
-  // Les menus sont rendus en `fixed` pour ÉCHAPPER au clipping de la barre
-  // (overflow-x-auto force overflow-y:auto, ce qui masquerait le menu déroulé).
-  const [openGroup, setOpenGroup] = useState<NavGroupId | null>(null)
-  const [groupPos, setGroupPos]   = useState<{ top: number; left: number } | null>(null)
-  const menuRef    = useRef<HTMLDivElement>(null)
-  const menuBtnRef = useRef<HTMLButtonElement>(null)
-  const navRowRef  = useRef<HTMLDivElement>(null)
+  const mobileBtnRef = useRef<HTMLButtonElement>(null)
 
   // Modules GRC actifs (état effectif) → alimentent le modèle de navigation.
   // Initialisé depuis le cache MÉMOIRE (peek) : null au 1er rendu (SSR + 1re
@@ -133,55 +163,16 @@ export default function Navbar() {
   // mode GRC (cyber replié en sous-menu, domaines GRC groupés en tête).
   const { entries } = buildNav(userRole, modules)
 
-  // Fermer les menus sur clic extérieur
+  // Échap ferme la navigation mobile et rend le focus à son bouton (sauf si un menu ou la recherche l'a déjà traité).
   useEffect(() => {
-    function handleClickOutside(e: MouseEvent) {
-      const target = e.target as Node
-      if (menuRef.current && !menuRef.current.contains(target)) setMenuOpen(false)
-      // Les menus de groupe sont des enfants DOM de la rangée (même en `fixed`),
-      // donc un clic dedans reste « à l'intérieur » : on ne ferme que le vrai extérieur.
-      if (navRowRef.current && !navRowRef.current.contains(target)) setOpenGroup(null)
-    }
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [])
-
-  // Fermer les menus sur Escape (et rendre le focus au déclencheur du menu utilisateur)
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key !== 'Escape') return
-      if (menuOpen) { setMenuOpen(false); menuBtnRef.current?.focus() }
-      if (openGroup) setOpenGroup(null)
+    if (!mobileNavOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      setMobileNavOpen(false); mobileBtnRef.current?.focus()
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [menuOpen, openGroup])
-
-  // Les menus de groupe sont positionnés en `fixed` d'après le bouton : on les referme
-  // au scroll/resize pour éviter tout décalage (plutôt que de les suivre).
-  useEffect(() => {
-    if (!openGroup) return
-    const close = () => setOpenGroup(null)
-    window.addEventListener('scroll', close, true)
-    window.addEventListener('resize', close)
-    return () => { window.removeEventListener('scroll', close, true); window.removeEventListener('resize', close) }
-  }, [openGroup])
-
-  // Ouvre/ferme un groupe en recalculant sa position viewport à l'ouverture.
-  function toggleGroup(id: NavGroupId, btn: HTMLElement) {
-    const willOpen = openGroup !== id
-    if (willOpen) {
-      const r = btn.getBoundingClientRect()
-      setGroupPos({ top: Math.round(r.bottom + 4), left: Math.round(r.left) })
-    }
-    setOpenGroup(willOpen ? id : null)
-  }
-
-  function navClass(active: boolean) {
-    return `px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-      active ? 'bg-ebios-100 text-ebios-700' : 'text-gray-600 hover:bg-gray-100'
-    }`
-  }
+  }, [mobileNavOpen])
 
   // Une route est active si elle est exacte ou parente de la route courante.
   // Hrefs réellement affichés (liens + éléments de menus) : la correspondance la plus précise l'emporte.
@@ -257,12 +248,33 @@ export default function Navbar() {
     const active = isActive(item.href)
     const pending = key === 'derogations' ? derogPending : 0
     return <Link key={key} href={item.href} onClick={() => setMobileNavOpen(false)} aria-current={active ? 'page' : undefined}
-      className={`${navClass(active)} flex min-w-0 items-center gap-2 px-3 py-2.5`}>
+      className={`flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-base ${active ? 'bg-ebios-100 font-semibold text-ebios-700' : 'text-gray-700 hover:bg-gray-100'}`}>
       <item.Icon size={17} className="shrink-0" aria-hidden="true" />
-      <span className="truncate">{item.label}</span>
+      <span className="min-w-0 wrap-break-word">{item.label}</span>
       {pending > 0 && badge(pending, t.nav.enAttenteN.replace('{n}', String(pending)))}
     </Link>
   }
+
+  const pastilleDerog = derogPending > 0 ? badge(derogPending, t.nav.enAttenteN.replace('{n}', String(derogPending))) : null
+
+  // Menu du compte : préférences, tâches, administration. Chaque entrée garde sa condition de droit ; un groupe vide disparaît.
+  const groupesCompte = (): { titre: string; entrees: { href: string; Icon: LucideIcon; label: string; active: boolean }[] }[] => [
+    { titre: t.nav.menuPreferences, entrees: [
+      { href: '/profile', Icon: User, label: t.nav.profile, active: pathname === '/profile' },
+      ...(!isLecteur ? [{ href: '/configuration', Icon: Settings, label: t.nav.configuration, active: pathname === '/configuration' }] : []),
+    ] },
+    { titre: t.nav.menuTaches, entrees: !isLecteur ? [
+      { href: '/validations', Icon: ShieldCheck, label: `${t.doubleValidation.menu}${validationsPending > 0 ? ` (${validationsPending})` : ''}`, active: pathname === '/validations' },
+      // File de validation des propositions MCP (écritures assistées par un agent) : rôles éditeurs ; autorisation fine côté serveur.
+      { href: '/mcp-propositions', Icon: ListChecks, label: t.nav.mcpProposals, active: pathname === '/mcp-propositions' },
+    ] : [] },
+    { titre: t.nav.menuAdministration, entrees: [
+      // Activité MCP : assistants connectés, clés MCP (création, révocation). Administrateur de l'organisation.
+      ...(isAdmin ? [{ href: '/mcp-activite', Icon: Bot, label: t.nav.mcpActivite, active: pathname === '/mcp-activite' }] : []),
+      // L'espace /admin (instance) est réservé au super-admin ; un ADMIN ne gère que /configuration (méthodologie).
+      ...(isSuperAdmin ? [{ href: '/admin', Icon: KeyRound, label: t.nav.admin, active: pathname.startsWith('/admin') }] : []),
+    ] },
+  ].filter(g => g.entrees.length > 0)
 
   return (
     <nav
@@ -270,26 +282,25 @@ export default function Navbar() {
       aria-label={t.a11y.mainNav}
     >
       {/* Rangée du haut : logo + recherche, sélecteur d'organisation et menu utilisateur */}
-      <div className="max-w-6xl mx-auto px-4 flex items-center h-14 gap-4">
+      <div className="cadre relative flex items-center h-14 gap-4">
 
         {/* Logo */}
         <Link
           href="/dashboard"
-          className="flex items-center gap-2 mr-4 shrink-0"
+          className="flex items-center gap-2 lg:mr-4 shrink-0"
           aria-label={branding.nom}
         >
           <Image src="/logo-head.png" alt="" width={365} height={384} priority className="h-10 w-auto" />
           <span className="hidden sm:inline leading-none">
             <span className="block font-bold text-ebios-700 dark:text-ebios-300">{branding.nom}</span>
-            <span className="block text-[10px] font-normal text-gray-500 tracking-wide lowercase">{branding.baseline}</span>
+            <span className="block text-[10px] font-normal text-gray-500 tracking-wide lowercase md:max-lg:hidden">{branding.baseline}</span>
           </span>
         </Link>
 
-        {/* Pousse la zone droite au bout de la rangée */}
-        <div className="flex-1" />
-
-        {/* Recherche globale */}
-        <div className="hidden md:block"><GlobalSearch /></div>
+        {/* Recherche globale : prend la place libre et pousse la zone droite au bout de la rangée */}
+        <div className="flex min-w-0 flex-1 justify-end">
+          <div className="hidden w-full min-w-0 justify-end md:flex"><GlobalSearch /></div>
+        </div>
 
         {/* Zone droite */}
         <div className="flex items-center gap-2">
@@ -298,12 +309,13 @@ export default function Navbar() {
           {/* Ce qui attend la personne (moteur des relances en aperçu), avec compteur. */}
           <ATraiterLien />
           <button
+            ref={mobileBtnRef}
             type="button"
             onClick={() => setMobileNavOpen(v => !v)}
             aria-expanded={mobileNavOpen}
             aria-controls="mobile-main-navigation"
             aria-label={t.nav.mobileMenu}
-            className="inline-flex items-center justify-center rounded-lg p-2 text-gray-700 hover:bg-gray-100 md:hidden"
+            className="inline-flex items-center justify-center rounded-lg size-11 text-gray-700 hover:bg-gray-100 md:hidden"
           >
             {mobileNavOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
           </button>
@@ -312,150 +324,62 @@ export default function Navbar() {
               <ShieldCheck size={14} aria-hidden="true" />{t.doubleValidation.badge.replace('{n}', String(validationsPending))}
             </Link>
           )}
-          {/* Menu utilisateur (le badge de rôle est dans l'en-tête du menu) */}
-          <div className="relative" ref={menuRef}>
+          {/* Menu utilisateur (le rôle est dans l'en-tête du menu, en texte neutre) */}
+          <div className="relative" ref={compteRef}>
             <button
-              ref={menuBtnRef}
-              onClick={() => setMenuOpen(v => !v)}
-              aria-expanded={menuOpen}
-              aria-haspopup="menu"
+              type="button"
+              {...compteBouton}
               aria-label={t.a11y.userMenuFor.replace('{name}', session?.user?.name || session?.user?.email || t.a11y.account)}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 text-sm text-gray-700 hover:text-gray-900 hover:bg-gray-100
-                         rounded-lg transition-colors"
+              className="flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm text-gray-700 transition-colors
+                         hover:bg-gray-100 hover:text-gray-900 dark:hover:text-white pointer-coarse:min-h-11"
             >
               <User size={16} aria-hidden="true" />
               <span className="hidden sm:inline font-medium text-sm">
                 {session?.user?.name?.split(' ')[0] || session?.user?.email?.split('@')[0] || t.a11y.account}
               </span>
-              <ChevronDown size={14} className="text-gray-400" aria-hidden="true" />
+              <ChevronDown size={14} className="text-gray-600" aria-hidden="true" />
             </button>
 
-            {menuOpen && (
+            {compteOuvert && (
               <div
-                role="menu"
+                {...compteMenu}
+                aria-labelledby={undefined}
                 aria-label={t.a11y.userMenu}
-                className="absolute right-0 top-full mt-1 bg-white border border-gray-200
-                           rounded-xl shadow-lg p-1 z-50 w-52 min-w-max"
+                className="absolute right-0 top-full z-50 mt-1 max-h-[calc(100dvh-4.5rem)] w-max min-w-60 max-w-[min(22rem,calc(100vw-2rem))]
+                           overflow-y-auto rounded-xl border border-gray-200 bg-white p-1 shadow-lg"
               >
-                {/* Nom + email compact en haut */}
-                <div className="px-3 py-2 border-b border-gray-100">
-                  <div className="text-sm font-medium text-gray-800">{session?.user?.name || t.a11y.account}</div>
-                  <div className="text-xs text-gray-500 truncate">{session?.user?.email}</div>
-                  <span className={`inline-block mt-1.5 text-xs px-2 py-0.5 rounded-full font-medium ${ROLE_COLORS[userRole]}`}>
-                    {t.roles[userRole] ?? userRole}
-                  </span>
+                <div className="px-3 py-2">
+                  <div className="text-sm font-semibold text-gray-900 wrap-break-word">{session?.user?.name || t.a11y.account}</div>
+                  <div className="text-xs text-gray-600 wrap-anywhere">{session?.user?.email}</div>
+                  <div className="mt-1 text-xs text-gray-700">{t.nav.menuRole.replace('{role}', t.roles[userRole] ?? userRole)}</div>
                 </div>
 
-                <Link
-                  href="/profile"
-                  role="menuitem"
-                  className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700
-                             hover:bg-gray-50 rounded-lg"
-                  onClick={() => setMenuOpen(false)}
-                >
-                  <User size={16} aria-hidden="true" />
-                  {t.nav.profile}
-                </Link>
-
-                {!isLecteur && (
-                  <Link
-                    href="/configuration"
-                    role="menuitem"
-                    className={`flex items-center gap-2 px-3 py-2 text-sm rounded-lg ${
-                      pathname === '/configuration'
-                        ? 'bg-ebios-50 text-ebios-700 font-medium'
-                        : 'text-gray-700 hover:bg-gray-50'
-                    }`}
-                    onClick={() => setMenuOpen(false)}
-                  >
-                    <Settings size={16} aria-hidden="true" />
-                    {t.nav.configuration}
-                  </Link>
-                )}
-
-                {!isLecteur && (
-                  <Link
-                    href="/validations"
-                    role="menuitem"
-                    className={`flex items-center gap-2 px-3 py-2 text-sm rounded-lg ${
-                      pathname === '/validations'
-                        ? 'bg-ebios-50 text-ebios-700 font-medium'
-                        : 'text-gray-700 hover:bg-gray-50'
-                    }`}
-                    onClick={() => setMenuOpen(false)}
-                  >
-                    <ShieldCheck size={16} aria-hidden="true" />
-                    {t.doubleValidation.menu}{validationsPending > 0 && ` (${validationsPending})`}
-                  </Link>
-                )}
-
-                {/* File de validation des propositions MCP (écritures assistées par
-                    un agent, human-in-the-loop). Réservée aux rôles éditeurs ;
-                    l'autorisation fine est vérifiée côté serveur. */}
-                {!isLecteur && (
-                  <Link
-                    href="/mcp-propositions"
-                    role="menuitem"
-                    className={`flex items-center gap-2 px-3 py-2 text-sm rounded-lg ${
-                      pathname === '/mcp-propositions'
-                        ? 'bg-ebios-50 text-ebios-700 font-medium'
-                        : 'text-gray-700 hover:bg-gray-50'
-                    }`}
-                    onClick={() => setMenuOpen(false)}
-                  >
-                    <ListChecks size={16} aria-hidden="true" />
-                    {t.nav.mcpProposals}
-                  </Link>
-                )}
-
-                {/* Activité MCP : assistants connectés, clés MCP (création, révocation). Administrateur de l'organisation. */}
-                {isAdmin && (
-                  <Link
-                    href="/mcp-activite"
-                    role="menuitem"
-                    className={`flex items-center gap-2 px-3 py-2 text-sm rounded-lg ${
-                      pathname === '/mcp-activite'
-                        ? 'bg-ebios-50 text-ebios-700 font-medium'
-                        : 'text-gray-700 hover:bg-gray-50'
-                    }`}
-                    onClick={() => setMenuOpen(false)}
-                  >
-                    <Bot size={16} aria-hidden="true" />
-                    {t.nav.mcpActivite}
-                  </Link>
-                )}
-
-                {/* L'espace /admin (instance) est réservé au super-admin ; un ADMIN
-                    ne gère que /configuration (méthodologie). */}
-                {isSuperAdmin && (
-                  <Link
-                    href="/admin"
-                    role="menuitem"
-                    className={`flex items-center gap-2 px-3 py-2 text-sm rounded-lg ${
-                      pathname.startsWith('/admin')
-                        ? 'bg-ebios-50 text-ebios-700 font-medium'
-                        : 'text-gray-700 hover:bg-gray-50'
-                    }`}
-                    onClick={() => setMenuOpen(false)}
-                  >
-                    <KeyRound size={16} aria-hidden="true" />
-                    {t.nav.admin}
-                  </Link>
-                )}
+                {groupesCompte().map(g => (
+                  <div key={g.titre} role="group" aria-label={g.titre} className="border-t border-gray-200 py-1">
+                    <div aria-hidden="true" className="px-3 pt-1 text-xs font-semibold text-gray-600">{g.titre}</div>
+                    {g.entrees.map(e => (
+                      <Link key={e.href} href={e.href} role="menuitem" onClick={() => fermerCompte(false)} aria-current={e.active ? 'page' : undefined}
+                        className={`menu-element ${e.active ? 'bg-ebios-50 font-semibold text-ebios-700' : 'text-gray-700'}`}>
+                        <e.Icon size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                        <span className="min-w-0">{e.label}</span>
+                      </Link>
+                    ))}
+                  </div>
+                ))}
 
                 {/* Le sélecteur de thème (peu utilisé) vit dans « Mon profil »,
                     pas dans ce menu — cf. recette comité. */}
-                <hr className="my-1 border-gray-100" aria-hidden="true" />
-
-                <button
-                  role="menuitem"
-                  onClick={() => { setMenuOpen(false); clearNavModulesCache(); signOut({ callbackUrl: '/' }) }}
-                  className="w-full text-left flex items-center gap-2 px-3 py-2 text-sm
-                             text-gray-700 hover:bg-gray-50 rounded-lg"
-                >
-                  <LogOut size={16} aria-hidden="true" />
-                  {t.nav.logout}
-                </button>
+                <div role="none" className="border-t border-gray-200 pt-1">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => { fermerCompte(false); clearNavModulesCache(); signOut({ callbackUrl: '/' }) }}
+                    className="menu-element text-gray-700"
+                  >
+                    <LogOut size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                    {t.nav.logout}
+                  </button>
+                </div>
               </div>
             )}
           </div>
@@ -464,14 +388,16 @@ export default function Navbar() {
 
       {/* Rangée du bas : entrées de navigation (liens directs + groupes déroulants).
           La disposition (cyber inline vs domaines GRC groupés) vient de buildNav. */}
-      <div id="mobile-main-navigation" className={`${mobileNavOpen ? 'block' : 'hidden'} border-t border-gray-100 bg-white md:hidden`}>
-        <div className="max-w-6xl mx-auto grid grid-cols-2 gap-1 px-3 py-3">
-          <div className="col-span-2 px-1 pb-2"><OrgSwitcher /></div>
+      <div id="mobile-main-navigation" className={`${mobileNavOpen ? 'block' : 'hidden'} max-h-[calc(100dvh-3.5rem)] overflow-y-auto border-t border-gray-200 bg-white md:hidden`}>
+        <div className="cadre flex flex-col gap-2 py-3">
+          {/* Montée à l'ouverture seulement : une seule recherche à la fois dans la page. */}
+          {mobileNavOpen && <GlobalSearch enLigne onNavigue={() => setMobileNavOpen(false)} />}
+          <OrgSwitcher />
           {entries.map(entry => entry.kind === 'link'
             ? mobileLink(entry.key)
             : <div key={`mobile-group:${entry.id}`} role="group" aria-label={NAV_GROUP_META[entry.id].label}
-                className="col-span-2 grid grid-cols-2 gap-1 border-t border-gray-100 pt-2 first:border-0 first:pt-0">
-                <h2 className="col-span-2 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                className="flex flex-col border-t border-gray-200 pt-2">
+                <h2 className="px-3 py-1 text-sm font-semibold text-gray-600">
                   {NAV_GROUP_META[entry.id].label}
                 </h2>
                 {entry.items.map(mobileLink)}
@@ -479,76 +405,26 @@ export default function Navbar() {
           )}
         </div>
       </div>
-      <div className="hidden border-t border-gray-100 md:block">
-        <div ref={navRowRef} className="max-w-6xl mx-auto px-4 flex items-center gap-1 h-11 overflow-x-auto">
+      <div className="hidden border-t border-gray-200 md:block">
+        <div className="cadre flex items-center gap-1 h-11 overflow-x-auto">
 
           {entries.map(entry => {
             if (entry.kind === 'link') {
               const item = NAV_META[entry.key]
               const active = isActive(item.href)
               return (
-                <Link
-                  key={`link:${entry.key}`}
-                  href={item.href}
-                  className={`${navClass(active)} inline-flex items-center gap-1.5 shrink-0`}
-                  aria-current={active ? 'page' : undefined}
-                >
+                <Link key={`link:${entry.key}`} href={item.href} className={classeBarre(active)} aria-current={active ? 'page' : undefined}>
                   <item.Icon size={16} aria-hidden="true" />
                   <span>{item.label}</span>
                 </Link>
               )
             }
-
-            // Groupe déroulant (domaine).
             const meta = NAV_GROUP_META[entry.id]
-            const groupActive = entry.items.some(k => isActive(NAV_META[k].href))
-            const open = openGroup === entry.id
-            const pending = entry.items.includes('derogations') ? derogPending : 0
             return (
-              <div key={`group:${entry.id}`} className="relative shrink-0">
-                <button
-                  onClick={e => toggleGroup(entry.id, e.currentTarget)}
-                  aria-expanded={open}
-                  aria-haspopup="menu"
-                  className={`${navClass(groupActive)} inline-flex items-center gap-1.5`}
-                >
-                  <meta.Icon size={16} aria-hidden="true" />
-                  <span>{meta.label}</span>
-                  {pending > 0 && badge(pending, t.nav.enAttenteN.replace('{n}', String(pending)))}
-                  <ChevronDown size={14} className="text-gray-400" aria-hidden="true" />
-                </button>
-
-                {open && (
-                  <div
-                    role="menu"
-                    aria-label={meta.label}
-                    style={{ top: groupPos?.top, left: groupPos?.left }}
-                    className="fixed bg-white border border-gray-200
-                               rounded-xl shadow-lg p-1 z-50 w-56 max-h-96 overflow-y-auto"
-                  >
-                    {entry.items.map(key => {
-                      const item = NAV_META[key]
-                      const active = isActive(item.href)
-                      return (
-                        <Link
-                          key={key}
-                          href={item.href}
-                          role="menuitem"
-                          onClick={() => setOpenGroup(null)}
-                          className={`flex items-center gap-2 px-3 py-2 text-sm rounded-lg ${
-                            active ? 'bg-ebios-50 text-ebios-700 font-medium' : 'text-gray-700 hover:bg-gray-50'
-                          }`}
-                          aria-current={active ? 'page' : undefined}
-                        >
-                          <item.Icon size={16} aria-hidden="true" />
-                          <span className="flex-1">{item.label}</span>
-                          {key === 'derogations' && derogPending > 0 && badge(derogPending, t.nav.enAttenteN.replace('{n}', String(derogPending)))}
-                        </Link>
-                      )
-                    })}
-                  </div>
-                )}
-              </div>
+              <DomaineNav key={`group:${entry.id}`} Icone={meta.Icon} libelle={meta.label}
+                actif={entry.items.some(k => isActive(NAV_META[k].href))}
+                pastille={entry.items.includes('derogations') ? pastilleDerog : null}
+                entrees={entry.items.map(k => ({ ...NAV_META[k], active: isActive(NAV_META[k].href), pastille: k === 'derogations' ? pastilleDerog : null }))} />
             )
           })}
         </div>

@@ -6,10 +6,10 @@
  * de démonstration restent visibles.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import HomePage from '@/app/page'
 import { fr, getT, LOCALES, type Locale } from '@/lib/i18n'
-import { LANDING_GROUPES, LANDING_MODULES } from '@/lib/landing-modules'
+import { LANDING_BOUCLE, LANDING_GROUPES, LANDING_MODULES, LANDING_ORDRE_DEMO } from '@/lib/landing-modules'
 
 const session = vi.hoisted(() => ({ status: 'unauthenticated' }))
 const push = vi.hoisted(() => vi.fn())
@@ -17,6 +17,14 @@ vi.mock('next-auth/react', () => ({ useSession: () => ({ data: null, status: ses
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }))
 
 let locale: Locale = 'fr'
+
+// ─── Média simulé (jsdom ne lit pas de vidéo) ─────────────────────────────────
+const lire = vi.fn(() => Promise.resolve())
+const suspendre = vi.fn()
+let reduit = false
+let surChangement: ((e: { matches: boolean }) => void) | undefined
+let surVisibilite: ((e: { isIntersecting: boolean }[]) => void) | undefined
+const items = fr.landing.modules.items
 vi.mock('@/lib/i18n/context', () => ({
   useTranslation: () => ({ locale, setLocale: vi.fn(), t: getT(locale) }),
 }))
@@ -31,6 +39,15 @@ beforeEach(() => {
   locale = 'fr'
   session.status = 'unauthenticated'
   push.mockClear()
+  reduit = false
+  lire.mockReset().mockImplementation(() => Promise.resolve())
+  suspendre.mockReset()
+  HTMLMediaElement.prototype.play = lire
+  HTMLMediaElement.prototype.pause = suspendre
+  Element.prototype.scrollIntoView = vi.fn()
+  window.matchMedia = vi.fn(() => ({ matches: reduit, addEventListener: (_: string, f: typeof surChangement) => { surChangement = f }, removeEventListener: vi.fn() })) as unknown as typeof window.matchMedia
+  vi.stubGlobal('IntersectionObserver', class { constructor(f: typeof surVisibilite) { surVisibilite = f } observe() {} disconnect() {} })
+  Object.defineProperty(navigator, 'connection', { value: undefined, configurable: true })
   repondreDemo(false)
 })
 
@@ -39,9 +56,16 @@ describe('Landing — hero et navigation', () => {
     render(<HomePage />)
     const h1 = screen.getAllByRole('heading', { level: 1 })
     expect(h1).toHaveLength(1)
-    expect(h1[0]).toHaveTextContent('Pilotez vos risques. Maîtrisez votre cyber.')
+    expect(h1[0]).toHaveTextContent('Vos risques cyber. Vos priorités en clair.')
     expect(screen.getAllByRole('link', { name: fr.landing.startFree })[0]).toHaveAttribute('href', '/auth/register')
     expect(screen.getByRole('link', { name: fr.landing.explore })).toHaveAttribute('href', '#modules')
+    expect(screen.getByRole('link', { name: fr.landing.voirAteliers })).toHaveAttribute('href', '#methodes')
+  })
+
+  it('s’affiche dès le rendu serveur, session encore inconnue', () => {
+    session.status = 'loading'
+    render(<HomePage />)
+    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
   })
 
   it('garde connexion, inscription et langue dans l’en-tête, nommées même en icône', () => {
@@ -91,19 +115,117 @@ describe('Landing — catalogue des modules', () => {
       const attendus = LANDING_MODULES.filter(m => m.groupe === g)
       expect(groupe.getAllByRole('heading', { level: 4 }).map(h => h.textContent)).toEqual(attendus.map(m => fr.landing.modules.items[m.id].nom))
       expect(groupe.queryAllByText(fr.landing.modules.aActiver)).toHaveLength(attendus.filter(m => m.aActiver).length)
+      for (const m of attendus) expect(groupe.getByText(items[m.id].desc)).toBeInTheDocument()
     }
+  })
+
+  it('filtre par groupe de six, puis montre tout', () => {
+    render(<HomePage />)
+    const filtres = within(screen.getByRole('group', { name: fr.landing.modules.filtrer }))
+    for (const g of LANDING_GROUPES) {
+      fireEvent.click(filtres.getByRole('button', { name: fr.landing.modules.groupes[g] }))
+      expect(screen.getAllByRole('heading', { level: 4 })).toHaveLength(6)
+    }
+    fireEvent.click(filtres.getByRole('button', { name: fr.landing.modules.tout }))
+    expect(screen.getAllByRole('heading', { level: 4 })).toHaveLength(18)
+  })
+
+  it('une carte ouvre son exemple dans la démonstration', () => {
+    render(<HomePage />)
+    fireEvent.click(screen.getByRole('button', { name: `${fr.landing.modules.voirExemple} : ${items.dora.nom}` }))
+    expect(choix()).toHaveValue('dora')
+    expect(choix()).toHaveFocus()
   })
 })
 
-describe('Landing — aperçu', () => {
-  it('est légendé comme illustratif, décrit en texte, sans élément focalisable', () => {
+const demo = () => within(screen.getByTestId('demo-modules'))
+const video = () => screen.getByTestId('demo-modules').querySelector('video')
+const image = () => screen.getByTestId('demo-modules').querySelector('img')
+const choix = () => demo().getByRole('combobox', { name: fr.landing.demo.choisir }) as HTMLSelectElement
+const avancer = (s: number) => { const v = video()!; Object.defineProperty(v, 'currentTime', { value: s, writable: true, configurable: true }); fireEvent.timeUpdate(v) }
+
+describe('Landing — démonstration des modules', () => {
+  it('propose les 18 modules dès le premier écran et se dit fictive', () => {
     render(<HomePage />)
-    const figure = screen.getByRole('figure')
-    expect(figure).toHaveTextContent(fr.landing.apercu.legende)
-    expect(within(figure).getByText(fr.landing.apercu.description)).toBeInTheDocument()
-    expect(figure.querySelectorAll('a, button, input, [tabindex]')).toHaveLength(0)
-    // Aucune capture d'écran : la seule image admise est le logo, déjà chargé par l'en-tête.
-    for (const img of figure.querySelectorAll('img')) expect(img.getAttribute('src')).toContain('logo-mark.png')
+    expect(LANDING_ORDRE_DEMO).toHaveLength(18)
+    expect(within(choix()).getAllByRole('option')).toHaveLength(18)
+    expect(demo().getByText(fr.landing.demo.fictif)).toBeInTheDocument()
+  })
+
+  it('synchronise texte et film toutes les trois secondes, sans annonce vocale', () => {
+    render(<HomePage />)
+    expect(lire).toHaveBeenCalled()
+    LANDING_BOUCLE.forEach((id, i) => {
+      avancer(i * 3 + 0.1)
+      expect(choix()).toHaveValue(id)
+      expect(demo().getByText(items[id].exemple)).toBeInTheDocument()
+    })
+    expect(screen.getByTestId('demo-texte')).toHaveAttribute('aria-live', 'off')
+  })
+
+  it('un choix arrête la boucle et reste affiché jusqu’à la relance', () => {
+    render(<HomePage />)
+    fireEvent.change(choix(), { target: { value: 'registreIa' } })
+    expect(video()).toBeNull()
+    expect(image()).toHaveAttribute('src', '/vitrine/0.svg')
+    expect(demo().getByText(items.registreIa.exemple)).toBeInTheDocument()
+    act(() => surVisibilite?.([{ isIntersecting: false }]))
+    act(() => surVisibilite?.([{ isIntersecting: true }]))
+    expect(demo().getByText(items.registreIa.exemple)).toBeInTheDocument()
+    fireEvent.click(demo().getByRole('button', { name: fr.landing.demo.lire }))
+    expect(video()).not.toBeNull()
+    expect(choix()).toHaveValue('tiers')
+  })
+
+  it('pause, précédent, suivant et raccourcis', () => {
+    render(<HomePage />)
+    fireEvent.click(demo().getByRole('button', { name: fr.landing.demo.pause }))
+    expect(video()).toBeNull()
+    fireEvent.click(demo().getByRole('button', { name: fr.landing.demo.precedent }))
+    expect(choix()).toHaveValue(LANDING_ORDRE_DEMO[17])
+    fireEvent.click(demo().getByRole('button', { name: fr.landing.demo.suivant }))
+    expect(choix()).toHaveValue('tiers')
+    const raccourci = screen.getByRole('button', { name: fr.landing.demo.raccourcis[3] })
+    fireEvent.click(raccourci)
+    expect(choix()).toHaveValue('derogations')
+    expect(raccourci).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('suspend hors écran puis reprend, sans relancer une pause manuelle', () => {
+    render(<HomePage />)
+    suspendre.mockClear(); lire.mockClear()
+    act(() => surVisibilite?.([{ isIntersecting: false }]))
+    expect(suspendre).toHaveBeenCalled()
+    act(() => surVisibilite?.([{ isIntersecting: true }]))
+    expect(lire).toHaveBeenCalledTimes(1)
+    fireEvent.click(demo().getByRole('button', { name: fr.landing.demo.pause }))
+    act(() => surVisibilite?.([{ isIntersecting: true }]))
+    expect(lire).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(['animations réduites', 'économie de données'])('ne charge que l’image initiale : %s', cas => {
+    if (cas === 'animations réduites') reduit = true
+    else Object.defineProperty(navigator, 'connection', { value: { saveData: true }, configurable: true })
+    render(<HomePage />)
+    expect(video()).toBeNull()
+    expect(image()).toHaveAttribute('src', '/vitrine/0.svg')
+    expect(demo().getByText(items.tiers.desc)).toBeInTheDocument()
+    fireEvent.click(demo().getByRole('button', { name: fr.landing.demo.suivant }))
+    expect(image()).toHaveAttribute('src', '/vitrine/1.svg')
+  })
+
+  it('se fige si les animations sont réduites en cours de lecture', () => {
+    render(<HomePage />)
+    act(() => surChangement?.({ matches: true }))
+    expect(video()).toBeNull()
+  })
+
+  it('garde image et texte si la lecture échoue', async () => {
+    lire.mockImplementation(() => Promise.reject(new Error('NotSupportedError')))
+    render(<HomePage />)
+    await vi.waitFor(() => expect(video()).toBeNull())
+    expect(image()).toHaveAttribute('src', '/vitrine/0.svg')
+    expect(demo().getByText(items.tiers.exemple)).toBeInTheDocument()
   })
 })
 
@@ -115,7 +237,7 @@ describe('Landing — démonstration', () => {
     for (const r of [fr.demo.homeTitle, fr.demo.homeRule1, fr.demo.homeRule2, fr.demo.homeRule3, fr.demo.homeRule4]) {
       expect(notice).toHaveTextContent(r)
     }
-    const bouton = screen.getAllByRole('link', { name: fr.landing.startFree })[0]
+    const bouton = screen.getByRole('link', { name: fr.landing.explore })
     const catalogue = screen.getByRole('heading', { name: fr.landing.modules.title })
     expect(bouton.compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(notice.compareDocumentPosition(catalogue) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -134,6 +256,7 @@ describe('Landing — méthodes, usages, installation, FAQ', () => {
     const ateliers = within(screen.getByTestId('landing-workshops'))
     expect(ateliers.getAllByRole('listitem')).toHaveLength(5)
     for (const a of fr.ateliersMeta) expect(ateliers.getByText(a.titre)).toBeInTheDocument()
+    for (const x of fr.landing.methodes.exemples) expect(ateliers.getByText(x)).toBeInTheDocument()
     const methodes = screen.getByTestId('landing-methodes')
     for (const v of ['ISO/IEC 27005:2022', 'NIST SP 800-30 Rev. 1', 'ISO 31000:2018']) expect(methodes).toHaveTextContent(v)
   })

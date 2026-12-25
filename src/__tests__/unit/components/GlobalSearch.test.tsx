@@ -1,6 +1,6 @@
 // Recette v2-rejeu-4 K4 : le champ de recherche globale portait aria-expanded sans role="combobox"
 // (axe aria-allowed-attr, critical). Modèle ARIA combobox + listbox, navigation clavier inchangée.
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import GlobalSearch from '@/components/GlobalSearch'
 import { de } from '@/lib/i18n/de'
@@ -97,11 +97,49 @@ describe('GlobalSearch — modèle ARIA combobox', () => {
       ],
       risques: [], actions: [],
     })
-    const etiquette = (nom: string) => screen.getByText(nom).closest('[role="option"]')!.querySelector('[aria-label]')!.getAttribute('aria-label')
-    expect(etiquette('A1')).toBe(de.statut.APPROUVE)
-    expect(etiquette('A2')).toBe(de.statut.APPROUVE)
-    expect(etiquette('A3')).toBe(de.statut.TERMINE)
-    expect(etiquette('A4')).toBe(de.statut.SOUMIS)
-    expect(etiquette('A5')).toBe(de.statut.EN_COURS)
+    // Refonte (vue 74) : statut écrit en toutes lettres, plus d'icône seule.
+    const option = (nom: string) => screen.getByText(nom).closest('[role="option"]')!
+    for (const [nom, statut] of [['A1', de.statut.APPROUVE], ['A2', de.statut.APPROUVE], ['A3', de.statut.TERMINE], ['A4', de.statut.SOUMIS], ['A5', de.statut.EN_COURS]]) {
+      expect(within(option(nom) as HTMLElement).getByText(statut)).toBeInTheDocument()
+      expect(option(nom).querySelector('svg')).toBeNull()
+    }
+  })
+
+  it('libellé visible en permanence, relié au champ, et raccourci annoncé', () => {
+    render(<GlobalSearch />)
+    const input = screen.getByRole('combobox', { name: de.a11y.globalSearch })
+    expect(screen.getByText(de.a11y.globalSearch).closest('label')).toHaveAttribute('for', input.id)
+    expect(input).toHaveAttribute('aria-keyshortcuts', 'Meta+K Control+K')
+    expect(screen.getByText('⌘K')).toBeInTheDocument()
+    fireEvent.keyDown(document, { key: 'k', ctrlKey: true })
+    expect(input).toHaveFocus()
+    expect(screen.getByText(de.a11y.globalSearch)).toBeInTheDocument()
+  })
+
+  it('titres complets (sans ellipse) et groupes nommés', async () => {
+    render(<GlobalSearch />)
+    await saisir('al')
+    expect(screen.getByRole('listbox').innerHTML).not.toMatch(/truncate/)
+    expect(within(screen.getByRole('group', { name: de.a11y.globalSearchGroupRisks })).getByText('Risque Beta')).toBeInTheDocument()
+    expect(screen.getByText('9/16')).toBeInTheDocument()
+  })
+
+  it('effacer : vide le champ, ferme la liste, garde le focus dans le champ', async () => {
+    render(<GlobalSearch />)
+    expect(screen.queryByRole('button', { name: de.a11y.globalSearchClear })).toBeNull()
+    const input = await saisir('al')
+    fireEvent.click(screen.getByRole('button', { name: de.a11y.globalSearchClear }))
+    expect(input).toHaveValue(''); expect(input).toHaveFocus()
+    expect(screen.queryByRole('listbox')).toBeNull()
+  })
+
+  it('effacer pendant l’attente : la recherche déjà programmée ne rouvre pas la liste', async () => {
+    render(<GlobalSearch />)
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => RESULTATS })))
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'al' } })
+    fireEvent.click(screen.getByRole('button', { name: de.a11y.globalSearchClear }))
+    await act(async () => { await vi.advanceTimersByTimeAsync(300) })
+    expect(fetch).not.toHaveBeenCalled()
+    expect(screen.queryByRole('listbox')).toBeNull()
   })
 })

@@ -1,0 +1,25 @@
+// ─── En-tête de page ──────────────────────────────────────────────────────────
+// Titre (32 à 38 px), sous-titre et actions alignées à droite du cadre ; sous 640 px, les actions passent sous le titre.
+// Sans état : utilisable dans un composant serveur comme client. À placer dans un conteneur `cadre`.
+import type { ReactNode } from 'react'
+
+export default function EnTetePage({ titre, sousTitre, actions, avant, className = '' }: {
+  titre: ReactNode
+  sousTitre?: ReactNode
+  /** Boutons et menus ; l'appelant n'y met que ce que le rôle permet. */
+  actions?: ReactNode
+  /** Au-dessus du titre : lien de retour, fil d'Ariane. */
+  avant?: ReactNode
+  className?: string
+}) {
+  return (
+    <header className={`mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between ${className}`}>
+      <div className="min-w-0">
+        {avant && <div className="mb-2 text-sm text-gray-600">{avant}</div>}
+        <h1 className="text-[clamp(2rem,1.5rem+1.4vw,2.375rem)] font-bold leading-tight tracking-tight text-gray-900 wrap-break-word">{titre}</h1>
+        {sousTitre && <div className="mt-1 text-base text-gray-600">{sousTitre}</div>}
+      </div>
+      {actions && <div data-actions="" className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end">{actions}</div>}
+    </header>
+  )
+}

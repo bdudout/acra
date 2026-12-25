@@ -4,12 +4,13 @@
 //
 // Champ de recherche transverse (analyses, risques, actions) monté dans la
 // Navbar : debounce, appel /api/search, résultats groupés et navigables au
-// clavier. Niveaux de risque colorés par seuils.
+// clavier. Niveaux de risque colorés par seuils. Le panneau de résultats se place par rapport au parent positionné de la
+// Navbar (plus large que le champ) ; `enLigne` (menu mobile) : champ pleine largeur, résultats dans le flux, sans raccourci.
 
-import { useState, useRef, useEffect, useCallback } from 'react'
+import { useState, useRef, useEffect, useCallback, useId } from 'react'
 import { useRouter } from 'next/navigation'
 import { useTranslation } from '@/lib/i18n/context'
-import { Search, FolderKanban, AlertTriangle, Shield, CheckCircle2, Loader } from 'lucide-react'
+import { Search, FolderKanban, AlertTriangle, Shield, X, type LucideIcon } from 'lucide-react'
 import { cleLibelleStatut, estCloturee } from '@/lib/analyse-statut-affichage'
 
 interface SearchResult {
@@ -33,7 +34,10 @@ function prioriteLabel(p: number) {
   return              { label: 'P4', cls: 'bg-gray-100 text-gray-600' }
 }
 
-export default function GlobalSearch() {
+/** Ligne de résultat, commune aux trois groupes. */
+interface Ligne { cle: string; href: string; titre: string; detail: string | null; etiquette: string; cls: string }
+
+export default function GlobalSearch({ enLigne = false, onNavigue }: { enLigne?: boolean; onNavigue?: () => void }) {
   const { t } = useTranslation()
   const router = useRouter()
   const [query, setQuery]     = useState('')
@@ -64,6 +68,7 @@ export default function GlobalSearch() {
 
   // Ouvrir avec Ctrl+K / Cmd+K
   useEffect(() => {
+    if (enLigne) return
     function onKey(e: KeyboardEvent) {
       if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
         e.preventDefault()
@@ -73,7 +78,7 @@ export default function GlobalSearch() {
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [])
+  }, [enLigne])
 
   const fetchResults = useCallback(async (q: string) => {
     if (q.length < 2) { setResults(null); setOpen(false); return }
@@ -98,12 +103,35 @@ export default function GlobalSearch() {
     timerRef.current = setTimeout(() => fetchResults(q), 150)
   }
 
-  // Construire la liste plate de tous les résultats navigables
-  const flatItems: { href: string; label: string }[] = []
-  if (results) {
-    results.analyses.forEach(a => flatItems.push({ href: `/analyses/${a.id}`, label: a.nom }))
-    results.risques.forEach(r  => flatItems.push({ href: `/analyses/${r.analyseId}/atelier/5`, label: r.nom }))
-    results.actions.forEach(m  => flatItems.push({ href: `/actions#${m.id}`, label: m.nom }))
+  const statuts = t.statut as Record<string, string>
+  const groupes: { cle: string; titre: string; Icone: LucideIcon; lignes: Ligne[] }[] = !results ? [] : [
+    { cle: 'analyses', titre: t.a11y.globalSearchGroupAnalyses, Icone: FolderKanban, lignes: results.analyses.map(a => ({
+      cle: a.id, href: `/analyses/${a.id}`, titre: a.nom, detail: a.organisation,
+      // Fusion visuelle (2026-12-18) : APPROUVE / TERMINE approuvée → « Approuvée » ; sinon statut réel.
+      etiquette: statuts[cleLibelleStatut(a.statut, !!a.approuveLe)] ?? t.statut.EN_COURS,
+      cls: estCloturee(a.statut) ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-700',
+    })) },
+    { cle: 'risques', titre: t.a11y.globalSearchGroupRisks, Icone: AlertTriangle, lignes: results.risques.map(r => ({
+      cle: r.id, href: `/analyses/${r.analyseId}/atelier/5`, titre: r.nom, detail: r.analyse.nom, etiquette: `${r.niveauRisque}/16`, cls: niveauLabel(r.niveauRisque).cls,
+    })) },
+    { cle: 'actions', titre: t.a11y.globalSearchGroupActions, Icone: Shield, lignes: results.actions.map(m => ({
+      cle: m.id, href: `/actions#${m.id}`, titre: m.nom, detail: m.analyse.nom, etiquette: prioriteLabel(m.priorite).label, cls: prioriteLabel(m.priorite).cls,
+    })) },
+  ].filter(g => g.lignes.length > 0)
+  // Liste plate des résultats navigables au clavier, dans l'ordre affiché.
+  const flatItems = groupes.flatMap(g => g.lignes)
+
+  function aller(href: string) {
+    router.push(href)
+    setOpen(false)
+    setQuery('')
+    onNavigue?.()
+  }
+
+  function effacer() {
+    if (timerRef.current) clearTimeout(timerRef.current)
+    setQuery(''); setResults(null); setOpen(false); setCursor(-1)
+    inputRef.current?.focus()
   }
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
@@ -116,167 +144,113 @@ export default function GlobalSearch() {
       setCursor(c => Math.max(c - 1, -1))
     } else if (e.key === 'Enter' && cursor >= 0) {
       e.preventDefault()
-      router.push(flatItems[cursor].href)
-      setOpen(false)
-      setQuery('')
+      aller(flatItems[cursor].href)
     } else if (e.key === 'Escape') {
+      e.preventDefault() // la liste seulement : le menu mobile qui la contient reste ouvert
       setOpen(false)
     }
   }
 
-  const totalCount = results ? results.analyses.length + results.risques.length + results.actions.length : 0
-  let flatIdx = 0
+  const totalCount = flatItems.length
 
   const expanded = focused || query.length > 0
   // Modèle ARIA combobox + listbox : aria-controls seulement quand la liste existe,
   // aria-activedescendant sur l'option active (le focus reste dans le champ).
-  const listboxId = 'global-search-results'
-  const optionId = (idx: number) => `global-search-option-${idx}`
+  const uid = useId()
+  const inputId = `${uid}-champ`
+  const listboxId = `${uid}-resultats`
+  const optionId = (idx: number) => `${uid}-option-${idx}`
   const listeOuverte = open && !!results
   const optionActive = listeOuverte && cursor >= 0 && cursor < flatItems.length ? optionId(cursor) : undefined
 
+  // Au clavier, l'option active reste visible dans la liste défilante.
+  useEffect(() => {
+    if (optionActive) document.getElementById(optionActive)?.scrollIntoView?.({ block: 'nearest' })
+  }, [optionActive])
+
   return (
-    <div className={`relative hidden sm:block transition-all duration-200 ${expanded ? 'w-64' : 'w-32'}`}>
-      {/* Input */}
-      <div className="relative">
-        <Search size={15} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" aria-hidden="true" />
+    <div className={enLigne ? 'w-full' : `w-full transition-[max-width] duration-200 motion-reduce:transition-none ${expanded ? 'max-w-md' : 'max-w-72'}`}>
+      {/* Le libellé reste affiché à côté de la saisie, champ vide ou rempli ; réservé aux lecteurs d'écran si le champ est trop étroit. */}
+      <div className="@container rounded-lg border border-gray-300 bg-gray-50 px-2.5 focus-within:border-ebios-700 focus-within:ring-2 focus-within:ring-ebios-300">
+        <div className="flex min-h-9 items-center gap-2 pointer-coarse:min-h-11">
+        <Search size={15} className="shrink-0 text-gray-600 pointer-events-none" aria-hidden="true" />
+        <label htmlFor={inputId} className="sr-only cursor-text whitespace-nowrap text-sm text-gray-600 @min-[13rem]:not-sr-only @min-[13rem]:whitespace-nowrap @min-[13rem]:shrink-0">{t.a11y.globalSearch}</label>
         <input
           ref={inputRef}
+          id={inputId}
           type="search"
           value={query}
           onChange={handleChange}
           onKeyDown={handleKeyDown}
           onFocus={() => { setFocused(true); if (results && totalCount > 0) setOpen(true) }}
           onBlur={() => setFocused(false)}
-          placeholder={expanded ? t.a11y.globalSearchPh : ''}
+          autoComplete="off"
           role="combobox"
-          aria-label={t.a11y.globalSearch}
           aria-expanded={listeOuverte}
           aria-autocomplete="list"
           aria-haspopup="listbox"
+          aria-keyshortcuts={enLigne ? undefined : 'Meta+K Control+K'}
           aria-controls={listeOuverte ? listboxId : undefined}
           aria-activedescendant={optionActive}
-          className="w-full pl-8 pr-3 py-1.5 text-sm bg-gray-50 border border-gray-200 rounded-lg
-                     focus:outline-hidden focus:ring-2 focus:ring-ebios-300 focus:border-ebios-400
-                     transition-all duration-200 placeholder-gray-400"
+          className="min-w-0 flex-1 border-0! bg-transparent! py-1.5 text-sm font-medium text-gray-900 outline-hidden
+                     [&::-webkit-search-cancel-button]:appearance-none"
         />
         {loading && (
-          <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-500 text-xs">…</span>
+          <span className="text-gray-600 text-xs" aria-hidden="true">…</span>
         )}
-        {!expanded && !loading && (
-          <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-600 text-xs hidden sm:inline">⌘K</span>
+        {!enLigne && !query && !loading && (
+          <span className="text-gray-600 text-xs">⌘K</span>
         )}
+        {query && (
+          <button type="button" onClick={effacer} aria-label={t.a11y.globalSearchClear} title={t.a11y.globalSearchClear}
+            className="-mr-1.5 inline-flex size-7 shrink-0 items-center justify-center rounded-md text-gray-700 hover:bg-gray-200 pointer-coarse:size-11">
+            <X size={16} aria-hidden="true" />
+          </button>
+        )}
+        </div>
       </div>
 
-      {/* Dropdown */}
-      {listeOuverte && results && (
+      {listeOuverte && (
         <div
           ref={dropdownRef}
           id={listboxId}
           role="listbox"
-          className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-xl
-                     shadow-xl z-50 overflow-hidden max-h-96 overflow-y-auto"
+          aria-label={t.a11y.globalSearch}
+          className={`mt-1 overflow-y-auto rounded-xl border border-gray-200 bg-white ${
+            enLigne ? 'max-h-[60dvh]' : 'absolute top-full right-0 z-50 max-h-[min(32rem,calc(100dvh-5rem))] w-[min(40rem,100%)] shadow-xl'}`}
         >
           {totalCount === 0 ? (
-            <div className="px-4 py-3 text-sm text-gray-500 italic">{t.a11y.globalSearchNoResults.replace('{q}', query)}</div>
-          ) : (
-            <>
-              {/* Analyses */}
-              {results.analyses.length > 0 && (
-                <div>
-                  <div className="px-3 py-1.5 text-xs font-semibold text-gray-600 uppercase tracking-wide bg-gray-50 border-b border-gray-100 flex items-center gap-1.5">
-                    <FolderKanban size={13} aria-hidden="true" /> {t.a11y.globalSearchGroupAnalyses}
-                  </div>
-                  {results.analyses.map(a => {
-                    const idx = flatIdx++
-                    return (
-                      <button
-                        key={a.id}
-                        id={optionId(idx)}
-                        role="option"
-                        aria-selected={cursor === idx}
-                        onClick={() => { router.push(`/analyses/${a.id}`); setOpen(false); setQuery('') }}
-                        className={`w-full text-left px-4 py-2.5 flex items-center gap-2 hover:bg-ebios-50 transition-colors ${cursor === idx ? 'bg-ebios-50' : ''}`}
-                      >
-                        <div className="flex-1 min-w-0">
-                          <div className="text-sm font-medium text-gray-800 truncate">{a.nom}</div>
-                          {a.organisation && <div className="text-xs text-gray-500">{a.organisation}</div>}
-                        </div>
-                        {/* Fusion visuelle (2026-12-18) : APPROUVE / TERMINE approuvée → « Approuvée » ; sinon statut réel. */}
-                        <span className={`text-xs px-1.5 py-0.5 rounded-full shrink-0 font-medium inline-flex items-center ${
-                          estCloturee(a.statut) ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'
-                        }`} aria-label={(t.statut as Record<string, string>)[cleLibelleStatut(a.statut, !!a.approuveLe)] ?? t.statut.EN_COURS}>
-                          {estCloturee(a.statut) ? <CheckCircle2 size={13} aria-hidden="true" /> : <Loader size={13} aria-hidden="true" />}
-                        </span>
-                      </button>
-                    )
-                  })}
+            <div className="px-4 py-3 text-sm text-gray-600 italic wrap-break-word">{t.a11y.globalSearchNoResults.replace('{q}', query)}</div>
+          ) : groupes.map((g, gi) => {
+            const debut = groupes.slice(0, gi).reduce((n, x) => n + x.lignes.length, 0)
+            return (
+              <div key={g.cle} role="group" aria-labelledby={`${uid}-${g.cle}`}>
+                <div id={`${uid}-${g.cle}`} role="presentation" className="flex items-center gap-1.5 border-y border-gray-100 bg-gray-50 px-4 py-1.5 text-xs font-semibold uppercase tracking-wide text-gray-600">
+                  <g.Icone size={13} aria-hidden="true" /> {g.titre}
                 </div>
-              )}
-
-              {/* Risques */}
-              {results.risques.length > 0 && (
-                <div>
-                  <div className="px-3 py-1.5 text-xs font-semibold text-gray-600 uppercase tracking-wide bg-gray-50 border-b border-gray-100 border-t border-t-gray-100 flex items-center gap-1.5">
-                    <AlertTriangle size={13} aria-hidden="true" /> {t.a11y.globalSearchGroupRisks}
-                  </div>
-                  {results.risques.map(r => {
-                    const idx = flatIdx++
-                    const n = niveauLabel(r.niveauRisque)
-                    return (
-                      <button
-                        key={r.id}
-                        id={optionId(idx)}
-                        role="option"
-                        aria-selected={cursor === idx}
-                        onClick={() => { router.push(`/analyses/${r.analyseId}/atelier/5`); setOpen(false); setQuery('') }}
-                        className={`w-full text-left px-4 py-2.5 flex items-center gap-2 hover:bg-ebios-50 transition-colors ${cursor === idx ? 'bg-ebios-50' : ''}`}
-                      >
-                        <div className="flex-1 min-w-0">
-                          <div className="text-sm font-medium text-gray-800 truncate">{r.nom}</div>
-                          <div className="text-xs text-gray-500 truncate">{r.analyse.nom}</div>
-                        </div>
-                        <span className={`text-xs px-1.5 py-0.5 rounded-full shrink-0 font-medium ${n.cls}`}>
-                          {r.niveauRisque}/16
-                        </span>
-                      </button>
-                    )
-                  })}
-                </div>
-              )}
-
-              {/* Actions */}
-              {results.actions.length > 0 && (
-                <div>
-                  <div className="px-3 py-1.5 text-xs font-semibold text-gray-600 uppercase tracking-wide bg-gray-50 border-b border-gray-100 border-t border-t-gray-100 flex items-center gap-1.5">
-                    <Shield size={13} aria-hidden="true" /> {t.a11y.globalSearchGroupActions}
-                  </div>
-                  {results.actions.map(m => {
-                    const idx = flatIdx++
-                    const p = prioriteLabel(m.priorite)
-                    return (
-                      <button
-                        key={m.id}
-                        id={optionId(idx)}
-                        role="option"
-                        aria-selected={cursor === idx}
-                        onClick={() => { router.push(`/actions`); setOpen(false); setQuery('') }}
-                        className={`w-full text-left px-4 py-2.5 flex items-center gap-2 hover:bg-ebios-50 transition-colors ${cursor === idx ? 'bg-ebios-50' : ''}`}
-                      >
-                        <div className="flex-1 min-w-0">
-                          <div className="text-sm font-medium text-gray-800 truncate">{m.nom}</div>
-                          <div className="text-xs text-gray-500 truncate">{m.analyse.nom}</div>
-                        </div>
-                        <span className={`text-xs px-1.5 py-0.5 rounded-full shrink-0 font-medium ${p.cls}`}>
-                          {p.label}
-                        </span>
-                      </button>
-                    )
-                  })}
-                </div>
-              )}
-            </>
-          )}
+                {g.lignes.map((l, i) => {
+                  const idx = debut + i
+                  return (
+                    <button
+                      key={l.cle}
+                      id={optionId(idx)}
+                      type="button"
+                      role="option"
+                      aria-selected={cursor === idx}
+                      onClick={() => aller(l.href)}
+                      className={`flex min-h-11 w-full items-start gap-3 px-4 py-2.5 text-left hover:bg-ebios-50 ${cursor === idx ? 'bg-ebios-50 outline-2 -outline-offset-2 outline-ebios-700 dark:outline-ebios-300' : ''}`}
+                    >
+                      <span className="min-w-0 flex-1 wrap-break-word">
+                        <span className="block text-sm font-medium text-gray-900">{l.titre}</span>
+                        {l.detail && <span className="block text-xs text-gray-600">{l.detail}</span>}
+                      </span>
+                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${l.cls}`}>{l.etiquette}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            )
+          })}
         </div>
       )}
     </div>
