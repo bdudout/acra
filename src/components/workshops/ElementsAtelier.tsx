@@ -1,6 +1,6 @@
 'use client'
 
-// ─── Éléments communs aux ateliers 3 et 4 ─────────────────────────────────────
+// ─── Éléments communs aux ateliers ─────────────────────────────────────
 // Ces éléments vivent dans une `ZoneEdition` : leurs bascules passent par `BoutonConsultation`, sinon le `<fieldset disabled>`
 // de la lecture seule empêcherait d'ouvrir une fiche pour la lire (d'où un repli propre aux ateliers, distinct de SectionRepliable).
 
@@ -65,7 +65,7 @@ export function BoutonSupprimer({ objet, onClick }: { objet: string; onClick: ()
 export function ChampLong({ id, value, onChange, placeholder }: { id: string; value: string; onChange: (v: string) => void; placeholder?: string }) {
   return (
     <textarea id={id} value={value} rows={2} placeholder={placeholder}
-      onKeyDown={e => { if (e.key === 'Enter') e.preventDefault() }}
+      onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.preventDefault() }}
       onChange={e => onChange(e.target.value.replace(/\s*[\r\n]+\s*/g, ' '))}
       className="input field-sizing-content min-h-11 resize-y text-base" />
   )

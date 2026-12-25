@@ -10,7 +10,7 @@
  *
  * Cohérence : zones et menace identiques au calcul vulnerabilite déjà affiché en listes.
  */
-import { useState, useRef, useEffect, useCallback } from 'react'
+import { useState, useRef, useEffect, useCallback, useId } from 'react'
 import { ZoomIn, ZoomOut, Maximize2 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useTranslation } from '@/lib/i18n/context'
@@ -27,6 +27,7 @@ import {
 } from '@/lib/ecosystem-radar'
 import { resolveEchelles, bornesMenace, type EchellesEcosysteme } from '@/lib/ecosystem-echelles'
 import MenaceFormulaDiagram from '@/components/MenaceFormulaDiagram'
+import { BoutonConsultation } from '@/components/workshops/ZoneEdition'
 
 interface PartieLike {
   id: string
@@ -93,13 +94,15 @@ const EXPO_RADIUS = [7, 9, 11.5, 14]
 const STAR_COLOR = '#f59e0b' // amber-500 (tiers critique)
 
 export default function EcosystemRadar({ parties, onSelect, showRefs = true, hideHeader = false, echelles, onEditShortName, aggregated = false, onHover, manageTiersHref, manageTiersPerPoint, zoomable = false, fill = false }: Props) {
-  const { t } = useTranslation()
+  const { t, locale } = useTranslation()
   const router = useRouter()
   const r = t.workshop.a3.radar
   const ppTypes = t.workshop.a3.ppTypes as Record<string, string>
   const [active, setActive] = useState<RadarPoint | null>(null)
   const [editing, setEditing] = useState<string | null>(null)
   const [showHelp, setShowHelp] = useState(false)
+  const [showList, setShowList] = useState(false)
+  const listeId = useId()
   const [showRanks, setShowRanks] = useState(false)
   const svgRef = useRef<SVGSVGElement>(null)
 
@@ -219,6 +222,8 @@ export default function EcosystemRadar({ parties, onSelect, showRefs = true, hid
   const spans = sectorSpans(parties)
   const rings = zoneRadii(R_MAX, bornes.menaceMin, bornes.menaceMax)
   const n = spans.length
+  const zoneLabel: Record<EcosystemZone, string> = { danger: r.zoneDanger, controle: r.zoneControle, veille: r.zoneVeille }
+  const pointActionnable = (manageTiersPerPoint && !!manageTiersHref) || !!onSelect
   const typeLabel = (ty: string) => ppTypes[ty] ?? ty
   // Libellé de secteur : sur 2 lignes (mots équilibrés) au lieu d'être tronqué.
   const wrapLabel = (s: string): string[] => {
@@ -251,25 +256,25 @@ export default function EcosystemRadar({ parties, onSelect, showRefs = true, hid
 
   return (
     <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700">
-      <div className="mb-3 flex items-center justify-between gap-2">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         {!hideHeader ? <h3 className="font-semibold text-gray-800 dark:text-gray-100">{r.title}</h3> : <span />}
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
           {hasRanks && (
-            <label className="mr-1 inline-flex cursor-pointer items-center gap-1 text-[11px] text-gray-600 dark:text-gray-300">
+            <label className="mr-1 inline-flex min-h-9 cursor-pointer items-center gap-1.5 text-sm text-gray-600 pointer-coarse:min-h-11 dark:text-gray-300">
               <input type="checkbox" checked={showRanks} onChange={e => setShowRanks(e.target.checked)} className="accent-ebios-600" />
               {r.showRanks}
             </label>
           )}
           {manageTiersHref && (
             <a href={manageTiersHref}
-              className="rounded-sm border border-ebios-200 bg-ebios-50 px-2 py-1 text-[11px] font-medium text-ebios-700 hover:bg-ebios-100 dark:border-ebios-700 dark:bg-ebios-900/30 dark:text-ebios-300">
+              className="inline-flex min-h-9 items-center rounded-lg border border-ebios-200 bg-ebios-50 px-3 text-sm pointer-coarse:min-h-11 font-medium text-ebios-700 hover:bg-ebios-100 dark:border-ebios-700 dark:bg-ebios-900/30 dark:text-ebios-300">
               {r.manageTiers}
             </a>
           )}
           <button type="button" onClick={exportPNG}
-            className="rounded-sm border border-gray-200 px-2 py-1 text-[11px] text-gray-600 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700">{r.exportPng}</button>
+            className="min-h-9 rounded-lg border border-gray-300 px-3 text-sm pointer-coarse:min-h-11 text-gray-600 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700">{r.exportPng}</button>
           <button type="button" onClick={exportSVG}
-            className="rounded-sm border border-gray-200 px-2 py-1 text-[11px] text-gray-600 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700">{r.exportSvg}</button>
+            className="min-h-9 rounded-lg border border-gray-300 px-3 text-sm pointer-coarse:min-h-11 text-gray-600 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700">{r.exportSvg}</button>
         </div>
       </div>
 
@@ -289,7 +294,7 @@ export default function EcosystemRadar({ parties, onSelect, showRefs = true, hid
         <svg
           ref={svgRef}
           viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}
-          className={`w-full mx-auto ${zoomable ? 'touch-none select-none ' + (drag.current ? 'cursor-grabbing' : 'cursor-grab') : ''}`}
+          className={`w-full mx-auto ${zoomable ? '' : 'overflow-visible '}${zoomable ? 'touch-none select-none ' + (drag.current ? 'cursor-grabbing' : 'cursor-grab') : ''}`}
           style={fill ? { maxHeight: '72vh' } : undefined}
           // « group » et non « img » : le radar contient des points focusables (role="button"), qu'un
           // rôle img rendrait inaccessibles (axe nested-interactive, v2-rejeu-9 KO-R9-4).
@@ -368,7 +373,7 @@ export default function EcosystemRadar({ parties, onSelect, showRefs = true, hid
                 tabIndex={0}
                 role="button"
                 opacity={p.rang > 1 ? 0.78 : 1}
-                aria-label={`${p.nomCourt || p.ref} — ${p.nom}${p.critique ? ` (${r.critiqueLegend})` : ''}${p.rang > 1 ? ` — ${r.rangLabel} ${p.rang}` : ''} — ${typeLabel(p.type)} — ${r.menaceLabel} ${p.menace.toFixed(2)}`}
+                aria-label={`${p.nomCourt || p.ref} — ${p.nom}${p.critique ? ` (${r.critiqueLegend})` : ''}${p.rang > 1 ? ` — ${r.rangLabel} ${p.rang}` : ''} — ${typeLabel(p.type)} — ${zoneLabel[p.zone]} — ${r.menaceLabel} ${p.menace.toFixed(2)}`}
                 onMouseEnter={() => enter(p)}
                 onMouseLeave={leave}
                 onFocus={() => enter(p)}
@@ -465,13 +470,13 @@ export default function EcosystemRadar({ parties, onSelect, showRefs = true, hid
             )
           })()}
         </svg>
-        {zoomable && <p className="mt-1 text-center text-[10px] text-gray-600 dark:text-gray-300">{r.zoomHint ?? ''}</p>}
+        {zoomable && <p className="mt-1 text-center text-sm text-gray-600 dark:text-gray-300">{r.zoomHint ?? ''}</p>}
         </div>
 
         {/* Légende compacte (sous le radar) + aide dépliable */}
         <div className="w-full border-t border-gray-100 pt-3 dark:border-gray-700">
           {/* Ligne 1 — zones de menace (anneaux) */}
-          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-gray-600 dark:text-gray-300">
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-sm text-gray-600 dark:text-gray-300">
             {([
               ['danger', r.zoneDanger],
               ['controle', r.zoneControle],
@@ -485,7 +490,7 @@ export default function EcosystemRadar({ parties, onSelect, showRefs = true, hid
             ))}
           </div>
           {/* Ligne 2 — encodage des points */}
-          <div className="mt-1.5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] text-gray-500 dark:text-gray-400">
+          <div className="mt-1.5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-sm text-gray-600 dark:text-gray-300">
             <span className="inline-flex items-center gap-1.5">
               <span className="flex gap-0.5" aria-hidden="true">
                 {FIAB_COLOR.map(c => <span key={c} className="inline-block h-2.5 w-2.5 rounded-full" style={{ backgroundColor: c }} />)}
@@ -504,16 +509,43 @@ export default function EcosystemRadar({ parties, onSelect, showRefs = true, hid
             </span>
           </div>
           {/* Lien d'aide — notes de lecture + schéma de calcul (masqués par défaut) */}
-          <div className="mt-2 text-center">
-            <button type="button" onClick={() => setShowHelp(v => !v)}
-              aria-expanded={showHelp}
-              className="text-xs text-blue-600 underline hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300">
+          <div className="mt-2 flex flex-wrap items-center justify-center gap-x-6 text-sm">
+            <BoutonConsultation onClick={() => setShowList(v => !v)} aria-expanded={showList} aria-controls={listeId}
+              className="min-h-9 text-ebios-700 underline hover:text-ebios-800 pointer-coarse:min-h-11 dark:text-ebios-300">
+              {r.listToggle} ({points.length})
+            </BoutonConsultation>
+            <BoutonConsultation onClick={() => setShowHelp(v => !v)} aria-expanded={showHelp}
+              className="min-h-9 text-ebios-700 underline hover:text-ebios-800 pointer-coarse:min-h-11 dark:text-ebios-300">
               {showHelp ? r.helpHide : r.helpToggle}
-            </button>
+            </BoutonConsultation>
+          </div>
+          {/* Liste équivalente : relie chaque étiquette (T1…) au nom entier du tiers ; mêmes tiers et même action que les points. */}
+          <div id={listeId} hidden={!showList} className="mt-3">
+            {showList && (
+              <ul aria-label={r.listToggle} className="divide-y divide-gray-200 text-sm text-gray-600 dark:divide-gray-700 dark:text-gray-300">
+                {points.map(p => (
+                  <li key={p.id} className="flex flex-wrap items-start gap-x-4 gap-y-1 py-2">
+                    <span className="min-w-10 shrink-0 font-semibold text-gray-800 dark:text-gray-100">{p.nomCourt || p.ref}</span>
+                    <span className="min-w-0 flex-1 basis-48">
+                      {pointActionnable
+                        ? <BoutonConsultation onClick={() => handlePointClick(p)} className="block min-h-6 text-left font-medium text-ebios-700 underline wrap-break-word pointer-coarse:min-h-11 dark:text-ebios-300">{p.nom}</BoutonConsultation>
+                        : <span className="block font-medium text-gray-800 wrap-break-word dark:text-gray-100">{p.nom}</span>}
+                      <span className="block">
+                        {typeLabel(p.type)}{p.critique && ` · ${r.critiqueLegend}`}{p.rang > 1 && ` · ${r.rangLabel} ${p.rang}`}
+                      </span>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="inline-block size-2.5 rounded-full" style={{ backgroundColor: ZONE_COLOR[p.zone] }} aria-hidden="true" />
+                      {zoneLabel[p.zone]} · {r.menaceLabel} {p.menace.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
           {showHelp && (
             <div className="mt-3 space-y-3 rounded-lg border border-gray-100 bg-gray-50 p-3 dark:border-gray-700 dark:bg-gray-900/40">
-              <div className="space-y-0.5 text-center text-[11px] text-gray-500 dark:text-gray-400">
+              <div className="space-y-0.5 text-center text-sm text-gray-600 dark:text-gray-300">
                 <div>{r.radiusLegend}</div>
                 <div>{r.sectorLegend}</div>
                 {editable && <div className="italic text-gray-600 dark:text-gray-300">{r.editHint}</div>}
