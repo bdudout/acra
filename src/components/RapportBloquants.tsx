@@ -12,7 +12,7 @@ export default function RapportBloquants({ bloquants }: { bloquants: ObjetBloqua
   const q = t.rapports.qualiteArr
   if (!bloquants.length) return null
   return (
-    <div className="text-xs text-amber-800 dark:text-amber-200">
+    <div className="text-sm text-amber-800 dark:text-amber-200">
       <p className="font-medium">{q.bloquants}</p>
       <ul className="list-disc pl-5 mt-1 space-y-0.5">
         {bloquants.map(b => (

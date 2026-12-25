@@ -22,8 +22,10 @@ type Statut = 'EN_ATTENTE' | 'ACCEPTES' | 'REFUSES' | string
  */
 export default function ResidualRisksPanel({
   analyseId, statut: statut0, le: le0, commentaire: commentaire0, canAct, gelActive = false, canReopen = false, locale,
-  statutAnalyse, resume, risquesHref,
+  statutAnalyse, resume, risquesHref, verrouNeutre = false,
 }: {
+  /** Page projet : tant que la décision est bloquée, boutons neutres au lieu de vert et rouge. */
+  verrouNeutre?: boolean
   analyseId: string
   /** Statut de l'analyse (EN_COURS, SOUMIS, APPROUVE…). */
   statutAnalyse: string
@@ -54,6 +56,7 @@ export default function ResidualRisksPanel({
   // réouverture uniquement via une nouvelle version.
   const frozen = statut === 'ACCEPTES' && gelActive
   const motif = motifBlocageAcceptation(statutAnalyse, resume)
+  const neutre = verrouNeutre && motif ? 'btn-secondary text-sm disabled:cursor-not-allowed disabled:opacity-60' : null
   const NIVEAUX: { tier: RiskTier; label: string; cls: string }[] = [
     { tier: 'critique', label: t.risquesDirects.tier_critique, cls: 'bg-red-500' },
     { tier: 'eleve', label: t.risquesDirects.tier_eleve, cls: 'bg-orange-500' },
@@ -175,11 +178,11 @@ export default function ResidualRisksPanel({
           )}
           <div className="flex flex-wrap gap-2">
             <button onClick={() => decide('ACCEPTER')} disabled={busy || !!motif} aria-describedby={motif ? `residuels-motif-${analyseId}` : undefined}
-              className="px-4 py-2 rounded-lg bg-green-700 hover:bg-green-800 disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-medium">
+              className={neutre ?? 'px-4 py-2 rounded-lg bg-green-700 hover:bg-green-800 disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-medium'}>
               {r.accept}
             </button>
             <button onClick={() => decide('REFUSER')} disabled={busy || !!motif} aria-describedby={motif ? `residuels-motif-${analyseId}` : undefined}
-              className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-medium">
+              className={neutre ?? 'px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-medium'}>
               {r.refuse}
             </button>
             {statut !== 'EN_ATTENTE' && (

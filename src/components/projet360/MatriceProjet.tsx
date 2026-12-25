@@ -28,26 +28,26 @@ export default function MatriceProjet({ risques, scale }: { risques: RisqueMatri
   }, [risques])
   const visibles = categorie == null ? risques : risques.filter(r => (r.domaine ?? SANS) === categorie)
   const points = visibles.map(r => ({ ref: r.ref, nom: r.nom, gravite: r[etape].g, vraisemblance: r[etape].v }))
-  const chip = (actif: boolean) => `rounded-full border px-2.5 py-1 text-xs ${actif ? 'border-ebios-600 bg-ebios-50 font-medium text-ebios-800 dark:bg-ebios-900/30 dark:text-ebios-200' : 'border-gray-200 text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800'}`
+  const chip = (actif: boolean) => `rounded-full border px-3 py-1 text-sm pointer-coarse:min-h-11 ${actif ? 'border-ebios-600 bg-ebios-50 font-medium text-ebios-800 dark:bg-ebios-900/30 dark:text-ebios-200' : 'border-gray-200 text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800'}`
 
   return (
-    <section className="card p-5" aria-label={l.matrice}>
+    <section className="card p-4 sm:p-6" aria-label={l.matrice}>
       <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100">{l.matrice}</h2>
-          <p className="text-xs text-gray-500 dark:text-gray-400">{l.matriceHint}</p>
+          <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100">{l.matrice}</h2>
+          <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">{l.matriceHint}</p>
         </div>
         <div role="tablist" aria-label={l.etape} className="inline-flex rounded-lg border border-gray-200 p-0.5 dark:border-gray-700">
           {ETAPES.map(e => (
             <button key={e} type="button" role="tab" aria-selected={etape === e} onClick={() => setEtape(e)}
-              className={`rounded-md px-3 py-1 text-xs font-medium ${etape === e ? 'bg-ebios-600 text-white' : 'text-gray-600 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-800'}`}>
+              className={`rounded-md px-3 py-1.5 text-sm font-medium pointer-coarse:min-h-11 ${etape === e ? 'bg-ebios-600 text-white' : 'text-gray-600 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-800'}`}>
               {l[e]}
             </button>
           ))}
         </div>
       </div>
       <div role="group" aria-label={l.filtreCategorie} className="mb-3 flex flex-wrap items-center gap-1.5">
-        <span className="mr-1 text-xs text-gray-500 dark:text-gray-400">{l.filtreCategorie}</span>
+        <span className="mr-1 text-sm text-gray-600 dark:text-gray-300">{l.filtreCategorie}</span>
         <button type="button" aria-pressed={categorie == null} onClick={() => setCategorie(null)} className={chip(categorie == null)}>{l.toutes} ({risques.length})</button>
         {categories.map(([c, n]) => (
           <button key={c} type="button" aria-pressed={categorie === c} onClick={() => setCategorie(c)} className={chip(categorie === c)}>
@@ -55,7 +55,7 @@ export default function MatriceProjet({ risques, scale }: { risques: RisqueMatri
           </button>
         ))}
       </div>
-      <RiskMatrix risks={points} config={scale} />
+      <RiskMatrix risks={points} config={scale} compacteMobile />
     </section>
   )
 }

@@ -6,7 +6,9 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Plus, Target } from 'lucide-react'
+import { Plus } from 'lucide-react'
+import EnTetePage from '@/components/ui/EnTetePage'
+import { CARTES } from '@/components/tableau-cartes'
 import { useTranslation } from '@/lib/i18n/context'
 import { STRATEGIE_TYPES, type StrategieType } from '@/lib/strategie'
 import { droitsStrategie, messageErreurStrategie } from '@/lib/strategie-ui'
@@ -63,26 +65,20 @@ export default function StrategiesListe({ role }: { role: UserRole }) {
     setErreur(messageErreurStrategie(d?.error, s.erreurs, u.erreurDefaut))
   }
 
-  const champ = 'mt-1 block w-full rounded-sm border border-gray-300 bg-white px-2 py-1.5 text-sm dark:bg-gray-800 dark:border-gray-600'
-  const lbl = 'block text-xs text-gray-600 dark:text-gray-300'
+  const champ = 'mt-1 block min-h-10 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-normal dark:bg-gray-800 dark:border-gray-600'
+  const lbl = 'block text-sm font-medium text-gray-700 dark:text-gray-300'
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100"><Target size={24} className="inline align-[-0.16em] mr-2 text-ebios-600" aria-hidden="true" />{u.titre}</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">{u.sousTitre}</p>
-        </div>
-        {droits.rediger && !form && (
-          <button type="button" onClick={() => { setErreur(null); setForm(VIDE) }} className="btn-primary text-sm inline-flex items-center gap-1.5">
-            <Plus size={15} aria-hidden="true" />{u.nouvelle}
-          </button>
-        )}
-      </header>
+    <div>
+      <EnTetePage titre={u.titre} sousTitre={u.sousTitre} actions={droits.rediger && !form && (
+        <button type="button" onClick={() => { setErreur(null); setForm(VIDE) }} className="btn-primary text-sm inline-flex min-h-10 items-center gap-1.5">
+          <Plus size={16} aria-hidden="true" />{u.nouvelle}
+        </button>
+      )} />
 
       {form && (
-        <form onSubmit={creer} className="card p-4 space-y-3" aria-label={u.nouvelle}>
-          <h2 className="text-sm font-semibold text-gray-800 dark:text-gray-100">{u.nouvelle}</h2>
+        <form onSubmit={creer} className="card mb-6 space-y-4 p-4 sm:p-6" aria-label={u.nouvelle}>
+          <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100">{u.nouvelle}</h2>
           <div className="grid sm:grid-cols-2 gap-3">
             <label className={lbl}>{u.champTitre}
               <input className={champ} required maxLength={200} value={form.titre} onChange={e => setForm({ ...form, titre: e.target.value })} />
@@ -112,22 +108,22 @@ export default function StrategiesListe({ role }: { role: UserRole }) {
       )}
 
       {liste === null ? <p className="text-sm text-gray-600 dark:text-gray-400">{u.chargement}</p> : liste.length === 0 ? (
-        <p className="text-sm text-gray-500">{u.vide}</p>
+        <p className="card p-6 text-base text-gray-600">{u.vide}</p>
       ) : (
-        <div className="card overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="text-left text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
-              <tr>{[u.colTitre, u.colType, u.colPeriode, u.colStatut, u.colVersion, u.colReference].map(c => <th key={c} scope="col" className="px-3 py-2">{c}</th>)}</tr>
+        <div className="card">
+          <table className={CARTES.table}>
+            <thead className="border-b border-gray-200 text-left text-sm text-gray-600 dark:border-gray-700 dark:text-gray-300 max-lg:hidden">
+              <tr>{[u.colTitre, u.colType, u.colPeriode, u.colVersion, u.colStatut, u.colReference].map(c => <th key={c} scope="col" className="px-3 py-3 font-semibold first:pl-4">{c}</th>)}</tr>
             </thead>
-            <tbody>
+            <tbody className={CARTES.tbody}>
               {liste.map(st => (
-                <tr key={st.id} className="border-t border-gray-100 dark:border-gray-700">
-                  <td className="px-3 py-2"><Link href={`/strategie/${st.id}`} className="text-ebios-700 dark:text-ebios-300 hover:underline">{st.titre}</Link></td>
-                  <td className="px-3 py-2">{(s.types as Record<string, string>)[st.type] ?? st.type}</td>
-                  <td className="px-3 py-2">{periodeLisible(st.periodeDebut, st.periodeFin, locale) ?? u.periodeVide}</td>
-                  <td className="px-3 py-2"><span className={`text-xs px-1.5 py-0.5 rounded-sm ${STATUT_STYLE[st.statut] ?? ''}`}>{(s.statuts as Record<string, string>)[st.statut] ?? st.statut}</span></td>
-                  <td className="px-3 py-2">{u.versionN.replace('{n}', String(st.version))}</td>
-                  <td className="px-3 py-2">{st.referenceInterne ?? '—'}</td>
+                <tr key={st.id} className={CARTES.tr}>
+                  <td className={`${CARTES.td} ${CARTES.large} lg:pl-4`}><Link href={`/strategie/${st.id}`} className="text-base font-semibold text-ebios-700 hover:underline dark:text-ebios-300 wrap-break-word">{st.titre}</Link></td>
+                  <td data-libelle={u.colType} className={`${CARTES.td} ${CARTES.libelle}`}>{(s.types as Record<string, string>)[st.type] ?? st.type}</td>
+                  <td data-libelle={u.colPeriode} className={`${CARTES.td} ${CARTES.libelle} lg:whitespace-nowrap`}>{periodeLisible(st.periodeDebut, st.periodeFin, locale) ?? u.periodeVide}</td>
+                  <td data-libelle={u.colVersion} className={`${CARTES.td} ${CARTES.libelle}`}>{u.versionN.replace('{n}', String(st.version))}</td>
+                  <td data-libelle={u.colStatut} className={`${CARTES.td} ${CARTES.libelle}`}><span className={`inline-block rounded-full px-2.5 py-0.5 text-sm ${STATUT_STYLE[st.statut] ?? ''}`}>{(s.statuts as Record<string, string>)[st.statut] ?? st.statut}</span></td>
+                  <td data-libelle={u.colReference} className={`${CARTES.td} ${CARTES.libelle}`}>{st.referenceInterne ?? '—'}</td>
                 </tr>
               ))}
             </tbody>

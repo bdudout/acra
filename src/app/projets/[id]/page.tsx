@@ -24,7 +24,7 @@ export default async function ProjetPage({ params }: { params: Promise<{ id: str
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       <Navbar />
-      <main id="main-content" className="max-w-6xl mx-auto px-4 py-8">
+      <main id="main-content" className="cadre py-8">
         <ProjetPresentation canEdit={v.canEdit} canCreateCyber={v.canCreateCyber} validation={v.validation} projet={v.vue} />
       </main>
     </div>

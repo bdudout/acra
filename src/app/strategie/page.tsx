@@ -29,7 +29,7 @@ export default async function StrategiesPage() {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       <Navbar />
-      <main id="main-content" className="max-w-6xl mx-auto px-4 py-8"><StrategiesListe role={role} /></main>
+      <main id="main-content" className="cadre py-8"><StrategiesListe role={role} /></main>
     </div>
   )
 }

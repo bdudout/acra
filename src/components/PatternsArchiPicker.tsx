@@ -8,9 +8,9 @@ import { useTranslation } from '@/lib/i18n/context'
 import SectionRepliable from '@/components/ui/SectionRepliable'
 import { familyLabel, normalizePatterns, patternHelp, patternLabel, patternsByFamily, PATTERNS_MAX_MAX } from '@/lib/patterns-archi'
 
-interface Props { value: string[]; onChange: (v: string[]) => void; max: number; hiddenCodes?: string[]; disabled?: boolean; required?: boolean; error?: string; /** Un volet par thème, tous les choix restant montés (formulaire de création). */ repliable?: boolean }
+interface Props { value: string[]; onChange: (v: string[]) => void; max: number; hiddenCodes?: string[]; disabled?: boolean; required?: boolean; error?: string; /** Un volet par thème, tous les choix restant montés (formulaire de création). */ repliable?: boolean; /** Remplace le texte du compteur ({n}, {max}). */ compteur?: string }
 
-export default function PatternsArchiPicker({ value, onChange, max, hiddenCodes = [], disabled = false, required = false, error, repliable = false }: Props) {
+export default function PatternsArchiPicker({ value, onChange, max, hiddenCodes = [], disabled = false, required = false, error, repliable = false, compteur }: Props) {
   const { t, locale } = useTranslation()
   const p = t.patternsArchi
   const errorId = useId()
@@ -29,7 +29,7 @@ export default function PatternsArchiPicker({ value, onChange, max, hiddenCodes 
       <legend className="text-sm font-medium text-gray-800">{p.title}{required && <span className="ml-1 text-red-500">*</span>}</legend>
       <p className="text-sm text-gray-600">{p.intro}</p>
       {required && <p className="text-sm font-medium text-indigo-700">{p.requiredHelp}</p>}
-      <p className="text-sm font-medium text-gray-700" aria-live="polite">{p.counter.replace('{n}', String(selected.length)).replace('{max}', String(max))}</p>
+      <p className="text-sm font-medium text-gray-700" aria-live="polite">{(compteur ?? p.counter).replace('{n}', String(selected.length)).replace('{max}', String(max))}</p>
       {error && <p id={errorId} role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       {full && !disabled && <p className="text-sm text-amber-700">{p.limit}</p>}
       {patternsByFamily().map(({ family, patterns }, rang) => {

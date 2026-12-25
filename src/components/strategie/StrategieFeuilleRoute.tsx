@@ -29,7 +29,7 @@ export default function StrategieFeuilleRoute({ id, periodeDebut, periodeFin, ax
   const jalons = (liste: Jalon[], avecDate = false) => (liste.length === 0 ? null : (
     <ul className="space-y-1">
       {liste.map(j => (
-        <li key={`${j.kind}-${j.id}`} className={`text-xs ${j.enRetard ? 'text-red-700 dark:text-red-300 font-medium' : 'text-gray-700 dark:text-gray-200'}`}>
+        <li key={`${j.kind}-${j.id}`} className={`text-sm ${j.enRetard ? 'text-red-700 dark:text-red-300 font-medium' : 'text-gray-700 dark:text-gray-200'}`}>
           <span aria-hidden="true" className={j.kind === 'objectif' ? 'text-ebios-600 mr-1' : 'text-gray-400 mr-1'}>{j.kind === 'objectif' ? '◆' : '•'}</span>
           <span className="sr-only">{j.kind === 'objectif' ? f.objectif : f.action} : </span>
           {j.titre}
@@ -46,8 +46,8 @@ export default function StrategieFeuilleRoute({ id, periodeDebut, periodeFin, ax
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold text-gray-800 dark:text-gray-100">{f.titre}</h2>
-          <p className="text-xs text-gray-500 dark:text-gray-400">{f.intro}</p>
+          <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100">{f.titre}</h2>
+          <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">{f.intro}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <a className={lienExport} href={`/api/strategies/${id}/export?format=pptx&lang=${locale}`} download><Presentation size={14} aria-hidden="true" />{f.exporterPptx}</a>
@@ -55,9 +55,9 @@ export default function StrategieFeuilleRoute({ id, periodeDebut, periodeFin, ax
         </div>
       </div>
 
-      <section aria-labelledby="avancement-titre" className="card p-4 space-y-3">
-        <h3 id="avancement-titre" className="text-sm font-semibold text-gray-800 dark:text-gray-100">
-          {f.avancementGlobal} : {g.pct == null ? f.nd : `${g.pct} %`} <span className="font-normal text-gray-500">— {detail(g)}</span>
+      <section aria-labelledby="avancement-titre" className="card space-y-4 p-4 sm:p-6">
+        <h3 id="avancement-titre" className="text-base font-semibold text-gray-900 dark:text-gray-100">
+          {f.avancementGlobal} : {g.pct == null ? f.nd : `${g.pct} %`} <span className="font-normal text-gray-600 dark:text-gray-300">— {detail(g)}</span>
         </h3>
         {feuille.axes.length === 0 && <p className="text-sm text-gray-500">{t.strategie.ui.aucunAxe}</p>}
         <ul className="space-y-2">
@@ -70,7 +70,7 @@ export default function StrategieFeuilleRoute({ id, periodeDebut, periodeFin, ax
                   aria-valuetext={pct == null ? f.nd : `${pct} % — ${detail(a.avancement)}`} className="h-2.5 rounded-sm bg-gray-200 dark:bg-gray-700 overflow-hidden">
                   <div className={`h-full ${pct != null && pct >= 75 ? 'bg-green-600' : pct != null && pct >= 30 ? 'bg-amber-500' : 'bg-ebios-600'}`} style={{ width: `${pct ?? 0}%` }} />
                 </div>
-                <span className="text-xs text-gray-600 dark:text-gray-300">
+                <span className="text-sm text-gray-600 dark:text-gray-300">
                   {pct == null ? f.nd : `${pct} %`} — {detail(a.avancement)}
                   {a.avancement.enRetard > 0 && <span className="text-red-700 dark:text-red-300"> · {f.enRetard.replace('{n}', String(a.avancement.enRetard))}</span>}
                   {a.avancement.objectifsEchus > 0 && <span className="text-amber-700 dark:text-amber-300"> · {f.objectifsEchus.replace('{n}', String(a.avancement.objectifsEchus))}</span>}
@@ -89,14 +89,14 @@ export default function StrategieFeuilleRoute({ id, periodeDebut, periodeFin, ax
             <caption className="sr-only">{f.titre}</caption>
             <thead className="bg-gray-50 dark:bg-gray-800">
               <tr>
-                <th scope="col" className="px-3 py-2 text-xs font-semibold text-gray-600 dark:text-gray-300">{f.colAxe}</th>
+                <th scope="col" className="px-3 py-2 text-sm font-semibold text-gray-600 dark:text-gray-300">{f.colAxe}</th>
                 {feuille.trimestres.map(q => (
-                  <th key={q.cle} scope="col" className="px-3 py-2 text-xs font-semibold text-gray-600 dark:text-gray-300 whitespace-nowrap">
+                  <th key={q.cle} scope="col" className="px-3 py-2 text-sm font-semibold text-gray-600 dark:text-gray-300 whitespace-nowrap">
                     {f.trimestre.replace('{q}', String(q.trimestre)).replace('{annee}', String(q.annee))}
                   </th>
                 ))}
-                <th scope="col" className="px-3 py-2 text-xs font-semibold text-gray-600 dark:text-gray-300 whitespace-nowrap">{f.sansEcheance}</th>
-                {horsGrille && <th scope="col" className="px-3 py-2 text-xs font-semibold text-gray-600 dark:text-gray-300 whitespace-nowrap">{f.horsPeriode}</th>}
+                <th scope="col" className="px-3 py-2 text-sm font-semibold text-gray-600 dark:text-gray-300 whitespace-nowrap">{f.sansEcheance}</th>
+                {horsGrille && <th scope="col" className="px-3 py-2 text-sm font-semibold text-gray-600 dark:text-gray-300 whitespace-nowrap">{f.horsPeriode}</th>}
               </tr>
             </thead>
             <tbody>
