@@ -65,9 +65,9 @@ export default function EbiosGuide() {
 
   return (
     <div>
-      <h2 className="font-semibold text-gray-800 mb-3">{t.dashboard.guideTitle}</h2>
+      <h2 className="mb-3 text-xl font-semibold text-gray-900">{t.dashboard.guideTitle}</h2>
 
-      <div className="rounded-xl border border-gray-200 overflow-hidden divide-y divide-gray-100">
+      <div className="rounded-xl border border-gray-200 bg-white overflow-hidden divide-y divide-gray-200">
         {ATELIERS_META.map((a, i) => {
           const meta = metas[i] ?? {}
           const colors = ATELIER_COLORS[i]
@@ -89,11 +89,11 @@ export default function EbiosGuide() {
                     <span className={`text-xs px-1.5 py-0.5 rounded-sm font-bold ${colors.badge}`}>
                       A{a.num}
                     </span>
-                    <span className="text-xs font-semibold text-gray-800 truncate">
+                    <span className="text-sm font-semibold text-gray-800">
                       {meta.titre ?? a.titre}
                     </span>
                   </div>
-                  <p className="text-xs text-gray-500 leading-snug">
+                  <p className="text-sm text-gray-600 leading-snug">
                     {meta.sousTitre ?? a.sousTitre}
                   </p>
                 </div>

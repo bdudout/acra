@@ -44,6 +44,21 @@ describe('ATraiterClient', () => {
     const bascule = fetchMock.mock.calls.find(c => c[0] === '/api/org/active')!
     expect(bascule[1]).toMatchObject({ method: 'POST' }); expect(JSON.parse(bascule[1].body)).toEqual({ orgId: 'o2' })
   })
+  it('refonte (vue 02) : date dans la langue de l’utilisateur, jamais au format ISO ; type et organisation sous le titre ; sans échéance, état inchangé', async () => {
+    fetchMock.mockImplementation(() => ok({ total: 3, enRetard: 1, items: [
+      item({ intitule: 'Renforcer la vérification', echeance: '2026-12-15', etat: 'en retard (échéance le 2026-12-15)' }),
+      item({ intitule: 'Plan', type: 'PERIODIQUE', echeance: '2027-01-27', etat: 'ouvert, échéance le 2027-01-27', organisationId: 'o2', organisation: 'Filiale' }),
+      item({ intitule: 'Sans date', type: 'PERIODIQUE', echeance: null, etat: 'ouvert' }),
+    ] }))
+    render(<ATraiterClient />)
+    expect(await screen.findByText('en retard (échéance le 15/12/2026)')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Ouverts (2)' })).toBeInTheDocument()
+    expect(screen.getByText('ouvert, échéance le 27/01/2027')).toBeInTheDocument()
+    expect(screen.getByText('ouvert')).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/)
+    const titre = screen.getByRole('link', { name: 'Plan' })
+    expect(titre.compareDocumentPosition(screen.getByText('Filiale', { exact: false })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
   it('rien à traiter : message', async () => {
     fetchMock.mockImplementation(() => ok({ total: 0, enRetard: 0, items: [] }))
     render(<ATraiterClient />)

@@ -8,13 +8,17 @@ import { useEffect, useState, type MouseEvent } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useTranslation } from '@/lib/i18n/context'
+import { formatDate } from '@/lib/format'
 
 interface Element { categorie: string; intitule: string; type: 'EN_RETARD' | 'EN_ATTENTE' | 'ECHEANCE_PROCHE' | 'PERIODIQUE'; echeance: string | null; organisationId: string; organisation: string; lien: string; libelleCategorie: string; etat: string }
 const ORDRE = ['EN_RETARD', 'EN_ATTENTE', 'ECHEANCE_PROCHE', 'PERIODIQUE'] as const
 const TON: Record<string, string> = { EN_RETARD: 'border-red-300 dark:border-red-700', EN_ATTENTE: 'border-amber-300 dark:border-amber-700', ECHEANCE_PROCHE: 'border-amber-200 dark:border-amber-800', PERIODIQUE: 'border-gray-200 dark:border-gray-700' }
 
+/** L'état vient du serveur avec la date ISO des e-mails de relance : affichée ici dans la langue (jour civil, donc UTC). */
+const etatLocalise = (i: Element, locale: string) => (i.echeance ? i.etat.replace(i.echeance, formatDate(i.echeance, locale, 'UTC')) : i.etat)
+
 export default function ATraiterClient() {
-  const { t } = useTranslation()
+  const { t, locale } = useTranslation()
   const a = t.aTraiter
   const router = useRouter()
   const [items, setItems] = useState<Element[] | null>(null)
@@ -30,7 +34,7 @@ export default function ATraiterClient() {
     await fetch('/api/org/active', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orgId: i.organisationId }) }).catch(() => null)
     router.push(i.lien); router.refresh()
   }
-  if (erreur) return <p role="alert" className="text-sm text-red-600">{a.erreur}</p>
+  if (erreur) return <p role="alert" className="text-sm text-red-700">{a.erreur}</p>
   if (!items) return <p className="text-sm text-gray-500">{a.chargement}</p>
   if (!items.length) return <p className="text-sm text-gray-600 dark:text-gray-300">{a.vide}</p>
   const plusieursOrgs = new Set(items.map(i => i.organisationId)).size > 1
@@ -41,22 +45,26 @@ export default function ATraiterClient() {
         if (!groupe.length) return null
         const titre = `${a.groupes[type]} (${groupe.length})`
         return (
-          <section key={type} aria-label={titre} className={`rounded-lg border-l-4 ${TON[type]} bg-white p-3 dark:bg-gray-900`}>
-            <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100">{titre}</h2>
-            <ul className="mt-2 divide-y divide-gray-100 dark:divide-gray-800">
+          <section key={type} aria-label={titre} className={`rounded-lg border-l-4 ${TON[type]} bg-white px-4 py-3 shadow-xs dark:bg-gray-800`}>
+            <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100">{titre}</h2>
+            <ul className="mt-1 divide-y divide-gray-200 dark:divide-gray-700">
               {groupe.map((i, k) => (
-                <li key={`${i.categorie}-${k}`} className="flex flex-wrap items-baseline gap-x-2 py-1.5 text-sm">
-                  <span className="text-xs text-gray-500 dark:text-gray-400">{i.libelleCategorie}</span>
-                  <Link href={i.lien} onClick={e => void ouvrir(e, i)} className="font-medium text-ebios-700 hover:underline dark:text-ebios-300">{i.intitule}</Link>
-                  <span className="text-xs text-gray-600 dark:text-gray-300">— {i.etat}</span>
-                  {plusieursOrgs && i.organisation && <span className="text-xs text-gray-400">· {i.organisation}</span>}
+                <li key={`${i.categorie}-${k}`} className="flex flex-col gap-x-6 py-2.5 sm:flex-row sm:items-baseline sm:justify-between">
+                  <div className="min-w-0">
+                    <Link href={i.lien} onClick={e => void ouvrir(e, i)} className="font-medium text-ebios-700 wrap-break-word hover:underline dark:text-ebios-300 pointer-coarse:py-1">{i.intitule}</Link>
+                    <p className="text-sm text-gray-600 dark:text-gray-300">
+                      <span>{i.libelleCategorie}</span>
+                      {plusieursOrgs && i.organisation && <span> · {i.organisation}</span>}
+                    </p>
+                  </div>
+                  <span className={`shrink-0 text-sm tabular-nums ${type === 'EN_RETARD' ? 'font-medium text-red-700 dark:text-red-300' : 'text-gray-700 dark:text-gray-200'}`}>{etatLocalise(i, locale)}</span>
                 </li>
               ))}
             </ul>
           </section>
         )
       })}
-      <p className="text-[11px] text-gray-400">{a.note}</p>
+      <p className="text-sm text-gray-600 dark:text-gray-300">{a.note}</p>
     </div>
   )
 }

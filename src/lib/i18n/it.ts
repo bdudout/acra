@@ -928,10 +928,10 @@ export const it: Translations = {
     title:          'Rischi delle analisi',
     subtitle:       'Rischi delle analisi e dei progetti 360, filtrati per livello — distinti dal registro dei rischi dell’organizzazione',
     filterAll:      'Tutti',
-    filterCritique: '🔴 Critici (≥12)',
-    filterEleve:    '🟠 Alti (8–11)',
-    filterModere:   '🟡 Moderati (4–7)',
-    filterFaible:   '🟢 Bassi (<4)',
+    filterCritique: 'Critici (≥12)',
+    filterEleve:    'Alti (8–11)',
+    filterModere:   'Moderati (4–7)',
+    filterFaible:   'Bassi (<4)',
     filterMesures:  '⚠️ Misure P1 in attesa',
     noRisks:        'Nessun rischio corrisponde a questo filtro.',
     noMatch:        "Nessun rischio corrispondente a «{q}»",
@@ -1245,6 +1245,8 @@ export const it: Translations = {
     },
   },
   newAnalysis: {
+    sectionIdentite: 'Identità e perimetro', sectionComplements: 'Dettagli facoltativi',
+    sectionComplementsResume: 'Descrizione, tag, menzione di protezione, metodo',
     fromProjet: 'Partire da un progetto 360 (facoltativo)', fromProjetNone: 'Nessun progetto',
     fromProjetHint: 'Riprende nome e descrizione del progetto e collega l’analisi al progetto.',
     socleDiscoverTitle: 'Gruppo multi-entità?',
@@ -1740,6 +1742,7 @@ export const it: Translations = {
     hint: 'Impostazione a livello di istanza (super-amministratore). Disattivate per impostazione predefinita (superficie di attacco minima).',
   },
   processus: {
+    labels: { nom: 'Nome', parent: 'Processo padre', proprietaire: 'Responsabile', criticite: 'Criticità' },
     aCompleter: "Da completare",
     aCompleterHint: "Da completare: {champs}",
     aCompleterCount: "{n} processo/i da completare (responsabile, criticità, tempi di ripristino per i processi critici).",
@@ -1856,6 +1859,7 @@ export const it: Translations = {
     },
   },
   cartographie: {
+    niveauMax: 'Livello più alto', legendeNombre: 'Numero: rischi nella casella.', legendeAppetit: 'Contorno rosso: oltre la propensione al rischio.',
     publishValidations: '{n} richiesta/e di convalida trasmessa/e.',
     title: 'Mappatura dei rischi',
     subtitle: 'Panoramica del registro: heat map gravità × probabilità e ripartizione per dimensione.',
@@ -2389,6 +2393,7 @@ export const it: Translations = {
     },
   },
   processusCarto: {
+    titreEtape: 'Titolo della fase', descriptionEtape: 'Descrizione',
     title: 'Processo della mappa dei rischi',
     subtitle: 'Come la mappa dei rischi viene costruita e mantenuta aggiornata, passo dopo passo.',
     linkLabel: 'Processo della mappa',

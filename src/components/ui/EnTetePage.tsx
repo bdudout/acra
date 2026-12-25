@@ -1,5 +1,5 @@
 // ─── En-tête de page ──────────────────────────────────────────────────────────
-// Titre (32 à 38 px), sous-titre et actions alignées à droite du cadre ; sous 640 px, les actions passent sous le titre.
+// Titre (32 à 38 px), sous-titre et actions alignées à droite du cadre ; elles passent dessous dès que la place manque.
 // Sans état : utilisable dans un composant serveur comme client. À placer dans un conteneur `cadre`.
 import type { ReactNode } from 'react'
 
@@ -13,13 +13,13 @@ export default function EnTetePage({ titre, sousTitre, actions, avant, className
   className?: string
 }) {
   return (
-    <header className={`mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between ${className}`}>
+    <header className={`mb-6 flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between lg:flex-nowrap ${className}`}>
       <div className="min-w-0">
         {avant && <div className="mb-2 text-sm text-gray-600">{avant}</div>}
         <h1 className="text-[clamp(2rem,1.5rem+1.4vw,2.375rem)] font-bold leading-tight tracking-tight text-gray-900 wrap-break-word">{titre}</h1>
         {sousTitre && <div className="mt-1 text-base text-gray-600">{sousTitre}</div>}
       </div>
-      {actions && <div data-actions="" className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end">{actions}</div>}
+      {actions && <div data-actions="" className="flex flex-wrap items-center gap-2 lg:shrink-0 lg:justify-end">{actions}</div>}
     </header>
   )
 }

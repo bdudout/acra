@@ -14,6 +14,8 @@ import SousSecteursPicker from '@/components/SousSecteursPicker'
 import PatternsArchiPicker from '@/components/PatternsArchiPicker'
 import { parseTagsInput } from '@/lib/analyse-tags'
 import { MENTIONS_PROTECTION } from '@/lib/mention-protection'
+import EnTetePage from '@/components/ui/EnTetePage'
+import SectionRepliable from '@/components/ui/SectionRepliable'
 import AutocompleteInput from '@/components/AutocompleteInput'
 import ProjetSourcePicker, { type ProjetOption } from '@/components/ProjetSourcePicker'
 import { completerQualification, prefillFromProjet } from '@/lib/projet360'
@@ -209,18 +211,18 @@ export default function NewAnalysePage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <Navbar />
-      <div className="max-w-2xl mx-auto px-4 py-10">
-        <div className="mb-8">
-          <h1 className="text-2xl font-bold text-gray-900">{t.newAnalysis.title}</h1>
-          <p className="text-gray-500 mt-1">{t.newAnalysis.subtitle}</p>
-        </div>
+      <main id="main-content" className="cadre py-8">
+        <div className="mx-auto max-w-4xl">
+        <EnTetePage titre={t.newAnalysis.title} sousTitre={t.newAnalysis.subtitle} />
 
-        <div className="bg-indigo-50 border border-indigo-200 rounded-xl p-4 mb-8">
-          <h3 className="font-semibold text-indigo-900 mb-1"><Lightbulb size={18} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {t.newAnalysis.howTitle}</h3>
+        <div className="bg-indigo-50 border border-indigo-200 rounded-xl px-4 py-3 mb-6">
+          <h2 className="font-semibold text-indigo-900 mb-1"><Lightbulb size={18} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {t.newAnalysis.howTitle}</h2>
           <p className="text-sm text-indigo-800">{(t.newAnalysis.howDescByMethode as Record<string, string>)?.[methode] ?? t.newAnalysis.howDesc}</p>
         </div>
 
-        <form ref={formRef} onSubmit={handleSubmit} className="card p-6 space-y-5">
+        <form ref={formRef} onSubmit={handleSubmit} className="space-y-6">
+          <section aria-labelledby="analyse-section-identite" className="card space-y-5 p-4 sm:p-6">
+          <h2 id="analyse-section-identite" className="text-xl font-semibold text-gray-900">{t.newAnalysis.sectionIdentite}</h2>
           <ProjetSourcePicker projets={projets} value={projetId} onChange={choisirProjet} />
           <div>
             <label className="label" htmlFor="analyse-nom">{t.newAnalysis.name} <span className="text-red-500">*</span></label>
@@ -228,9 +230,10 @@ export default function NewAnalysePage() {
               onChange={e => setForm({ ...form, nom: e.target.value })}
               className="input" placeholder={t.newAnalysis.namePh} {...aria('nom')} />
             {erreurSous('nom')}
-            <p className="text-xs text-gray-500 mt-1">{t.newAnalysis.nameHint}</p>
+            <p className="mt-1 text-sm text-gray-600">{t.newAnalysis.nameHint}</p>
           </div>
 
+          <div className="grid gap-5 sm:grid-cols-2">
           <div>
             <label className="label" htmlFor="analyse-organisation">{t.newAnalysis.org} <span className="text-red-500">*</span></label>
             <AutocompleteInput id="analyse-organisation" field="organisation" value={form.organisation}
@@ -248,25 +251,32 @@ export default function NewAnalysePage() {
               {secteursVisibles(SECTEURS_ACTIVITE, hiddenSecteurs, form.secteur).map(s => <option key={s} value={s}>{s}</option>)}
             </select>
             {erreurSous('secteur')}
-            <p className="text-xs text-gray-500 mt-1">{t.newAnalysis.sectorHint}</p>
-            {/* Sous-secteurs (optionnels) — seulement ceux cohérents avec le secteur, plus les interconnexions */}
-            <div className="mt-3">
-              <SousSecteursPicker secteur={form.secteur} value={form.sousSecteurs} onChange={v => setForm({ ...form, sousSecteurs: v })} />
-              <div className="mt-4"><PatternsArchiPicker value={form.patternsArchi} max={patternsMax} hiddenCodes={hiddenPatterns} required error={erreurDe('patterns')} onChange={changerPatterns} /></div>
-            </div>
-            {/* Note de périmètre OT/IT pour les secteurs industriels */}
-            {/(énergie|energie|industrie|industry|transport|eau|utilities|scada|manufactur|agro|agricol)/i.test(form.secteur) && (
-              <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-800">
-                <Factory size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.newAnalysis.otNote}
-              </div>
-            )}
+            <p className="mt-1 text-sm text-gray-600">{t.newAnalysis.sectorHint}</p>
+          </div>
           </div>
 
+          {/* Sous-secteurs (optionnels) — seulement ceux cohérents avec le secteur, plus les interconnexions */}
+          <SousSecteursPicker secteur={form.secteur} value={form.sousSecteurs} onChange={v => setForm({ ...form, sousSecteurs: v })} />
+          {/* Note de périmètre OT/IT pour les secteurs industriels */}
+          {/(énergie|energie|industrie|industry|transport|eau|utilities|scada|manufactur|agro|agricol)/i.test(form.secteur) && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-sm text-amber-800">
+              <Factory size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.newAnalysis.otNote}
+            </div>
+          )}
+          </section>
+
+          <section className="card p-4 sm:p-6">
+            <PatternsArchiPicker value={form.patternsArchi} max={patternsMax} hiddenCodes={hiddenPatterns} required repliable error={erreurDe('patterns')} onChange={changerPatterns} />
+          </section>
+
+          {/* Champs facultatifs : repliés, toujours montés (saisies conservées et envoyées). */}
+          <SectionRepliable titre={t.newAnalysis.sectionComplements} resume={t.newAnalysis.sectionComplementsResume}>
+          <div className="space-y-5">
           <div>
             <label className="label" htmlFor="analyse-tags">{t.newAnalysis.tagsLabel}</label>
             <input id="analyse-tags" value={form.tags} onChange={e => setForm({ ...form, tags: e.target.value })}
               placeholder={t.newAnalysis.tagsPlaceholder} className="input" />
-            <p className="text-xs text-gray-500 mt-1">{t.newAnalysis.tagsHint}</p>
+            <p className="mt-1 text-sm text-gray-600">{t.newAnalysis.tagsHint}</p>
           </div>
 
           <div>
@@ -278,7 +288,7 @@ export default function NewAnalysePage() {
                 <option key={m} value={m}>{t.mentionProtection.levels[m]}</option>
               ))}
             </select>
-            <p className="text-xs text-gray-500 mt-1">{t.mentionProtection.help}</p>
+            <p className="mt-1 text-sm text-gray-600">{t.mentionProtection.help}</p>
           </div>
 
           <div>
@@ -301,7 +311,7 @@ export default function NewAnalysePage() {
           {/* Héritage depuis un socle */}
           {socles.length > 0 && (
             <div>
-              <label className="label" htmlFor="analyse-socle"><Landmark size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.socleHeritage.inheritLabel} <span className="text-gray-400 font-normal">{t.socleHeritage.optional}</span></label>
+              <label className="label" htmlFor="analyse-socle"><Landmark size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.socleHeritage.inheritLabel} <span className="text-gray-600 font-normal">{t.socleHeritage.optional}</span></label>
               <select
                 id="analyse-socle"
                 value={socleId}
@@ -315,7 +325,7 @@ export default function NewAnalysePage() {
                   </option>
                 ))}
               </select>
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="mt-1 text-sm text-gray-600">
                 {t.socleHeritage.inheritHint}
               </p>
               {socleId && (
@@ -329,32 +339,35 @@ export default function NewAnalysePage() {
           {/* Options peu fréquentes regroupées à la fin du formulaire. */}
           <div className="border-t border-gray-100 pt-4">
             {methodes.length > 1 ? <>
-              <button type="button" onClick={() => setAdvOpen(o => !o)} className="text-sm text-gray-600 hover:text-gray-800 font-medium dark:text-slate-200">
+              <button type="button" aria-expanded={advOpen} onClick={() => setAdvOpen(o => !o)} className="min-h-6 pointer-coarse:min-h-11 text-sm text-gray-600 hover:text-gray-800 font-medium dark:text-slate-200">
                 {advOpen ? '▾' : '▸'} {t.newAnalysis.advanced}
               </button>
-              {advOpen && <div className="mt-3"><label className="label" htmlFor="analyse-methode">{t.newAnalysis.methodLabel}</label><select id="analyse-methode" value={methode} onChange={e => setMethode(e.target.value)} className="input">{methodes.map(mk => <option key={mk} value={mk}>{(t.methodes as Record<string, string>)[METHODE_I18N[mk] ?? ''] ?? mk}</option>)}</select><p className="text-xs text-gray-500 mt-1">{t.newAnalysis.methodHint}</p></div>}
-            </> : <><p className="label mb-1">{t.newAnalysis.methodLabel}</p><p className="text-sm text-gray-600">{(t.methodes as Record<string, string>)[METHODE_I18N[methode] ?? ''] ?? methode}</p><p className="text-xs text-gray-500 mt-1">{t.newAnalysis.methodHint}</p></>}
+              <div hidden={!advOpen} className="mt-3"><label className="label" htmlFor="analyse-methode">{t.newAnalysis.methodLabel}</label><select id="analyse-methode" value={methode} onChange={e => setMethode(e.target.value)} className="input">{methodes.map(mk => <option key={mk} value={mk}>{(t.methodes as Record<string, string>)[METHODE_I18N[mk] ?? ''] ?? mk}</option>)}</select><p className="mt-1 text-sm text-gray-600">{t.newAnalysis.methodHint}</p></div>
+            </> : <><p className="label mb-1">{t.newAnalysis.methodLabel}</p><p className="text-sm text-gray-600">{(t.methodes as Record<string, string>)[METHODE_I18N[methode] ?? ''] ?? methode}</p><p className="mt-1 text-sm text-gray-600">{t.newAnalysis.methodHint}</p></>}
           </div>
+          </div>
+          </SectionRepliable>
 
           <div className="rounded-xl border border-ebios-200 bg-ebios-50/60 dark:border-ebios-800 dark:bg-slate-900">
-            <button type="button" onClick={() => setQualificationOpen(open => !open)} className="flex w-full items-center justify-between gap-3 p-4 text-left">
-              <span><span className="block text-sm font-semibold text-ebios-900 dark:text-ebios-100">{t.qualification.promptOptionalTitle} <span className="font-normal">({t.optional})</span></span><span className="mt-1 block text-xs text-ebios-800 dark:text-slate-300">{t.qualification.promptOptionalText}</span></span>
+            <button type="button" aria-expanded={qualificationOpen} onClick={() => setQualificationOpen(open => !open)} className="flex w-full items-center justify-between gap-3 p-4 text-left">
+              <span><span className="block text-xl font-semibold text-ebios-900 dark:text-ebios-100">{t.qualification.promptOptionalTitle} <span className="font-normal">({t.optional})</span></span><span className="mt-1 block text-sm text-ebios-800 dark:text-slate-300">{t.qualification.promptOptionalText}</span></span>
               {qualificationOpen ? <ChevronDown size={18} aria-hidden="true" /> : <ChevronRight size={18} aria-hidden="true" />}
             </button>
             {qualificationOpen && <div className="border-t border-ebios-200 p-4 dark:border-ebios-800">{reprises.length > 0 && <p className="mb-3 rounded-md bg-white/70 px-3 py-2 text-xs text-ebios-800 dark:bg-ebios-900/20 dark:text-ebios-200">{t.qualification.reprisesProjetCreation.replace('{n}', String(reprises.length))}</p>}<QualificationQuestions answers={qualification} onChange={setQualification} config={qualificationConfig} labels={{ questions: t.qualification.questions as Record<string, string>, criticiteOptions: t.qualification.criticiteOptions as Record<string, string>, statutOptions: t.qualification.statutOptions as Record<string, string>, yes: t.qualification.yes, no: t.qualification.no }} /></div>}
           </div>
 
           {erreurSous('envoi')}
-          <div className="flex gap-3 pt-2">
-            <button type="button" onClick={() => router.back()} className="btn-secondary flex-1">
+          <div className="flex flex-wrap justify-end gap-3">
+            <button type="button" onClick={() => router.back()} className="btn-secondary min-h-11 max-sm:flex-1">
               {t.newAnalysis.cancelBtn}
             </button>
-            <button type="submit" disabled={loading} className="btn-primary flex-1">
+            <button type="submit" disabled={loading} className="btn-primary min-h-11 max-sm:flex-1">
               {loading ? t.newAnalysis.submitting : t.newAnalysis.submit}
             </button>
           </div>
         </form>
-      </div>
+        </div>
+      </main>
       {createdAnalyseId && <QualificationRisksDialog analyseId={createdAnalyseId} risks={pendingProposals} onClose={finishCreation} onDone={finishCreation} />}
     </div>
   )

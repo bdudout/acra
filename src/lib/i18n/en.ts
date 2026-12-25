@@ -928,10 +928,10 @@ export const en: Translations = {
     title:          'Analysis risks',
     subtitle:       'Risks from analyses and 360 projects, filtered by level — distinct from the organisation’s risk register',
     filterAll:      'All',
-    filterCritique: '🔴 Critical (≥12)',
-    filterEleve:    '🟠 High (8–11)',
-    filterModere:   '🟡 Moderate (4–7)',
-    filterFaible:   '🟢 Low (<4)',
+    filterCritique: 'Critical (≥12)',
+    filterEleve:    'High (8–11)',
+    filterModere:   'Moderate (4–7)',
+    filterFaible:   'Low (<4)',
     filterMesures:  '⚠️ P1 measures pending',
     noRisks:        'No risks match this filter.',
     noMatch:        "No risk matching “{q}”",
@@ -1245,6 +1245,8 @@ export const en: Translations = {
     },
   },
   newAnalysis: {
+    sectionIdentite: 'Identity and scope', sectionComplements: 'Optional details',
+    sectionComplementsResume: 'Description, tags, protection marking, method',
     fromProjet: 'Start from a 360 project (optional)', fromProjetNone: 'No project',
     fromProjetHint: 'Reuses the project name and description and links the analysis to the project.',
     socleDiscoverTitle: 'Multi-entity group?',
@@ -1740,6 +1742,7 @@ export const en: Translations = {
     hint: 'Instance-level setting (super-administrator). Disabled by default (minimal attack surface).',
   },
   processus: {
+    labels: { nom: 'Name', parent: 'Parent process', proprietaire: 'Owner', criticite: 'Criticality' },
     aCompleter: "To complete",
     aCompleterHint: "To complete: {champs}",
     aCompleterCount: "{n} process(es) to complete (owner, criticality, recovery times for critical processes).",
@@ -1856,6 +1859,7 @@ export const en: Translations = {
     },
   },
   cartographie: {
+    niveauMax: 'Highest level', legendeNombre: 'Number: risks in the cell.', legendeAppetit: 'Red outline: beyond the risk appetite.',
     publishValidations: '{n} validation request(s) sent.',
     title: 'Risk map',
     subtitle: 'Register overview: severity × likelihood heat map and breakdown by dimension.',
@@ -2389,6 +2393,7 @@ export const en: Translations = {
     },
   },
   processusCarto: {
+    titreEtape: 'Step title', descriptionEtape: 'Description',
     title: 'Risk mapping process',
     subtitle: 'How the risk map is built and kept up to date, step by step.',
     linkLabel: 'Mapping process',

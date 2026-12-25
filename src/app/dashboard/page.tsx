@@ -30,7 +30,7 @@ import ConformiteTrackingCard, { type ConformiteCardRow } from '@/components/Con
 import ATraiterClient from '@/components/ATraiterClient'
 import { accueilRole } from '@/lib/accueil-role'
 import { isGrcActive } from '@/lib/projet360'
-import { compterStatutsAnalyses, statutAnalyseAffiche, estFinalisee, CLASSES_TON, type TonStatut } from '@/lib/dashboard-statut'
+import { compterStatutsAnalyses, statutAnalyseAffiche, estFinalisee, parcoursEnAteliers, cleLibelleMethode, CLASSES_TON, type TonStatut } from '@/lib/dashboard-statut'
 import { AlertCircle, AlertTriangle, Ban, BarChart3, Building2, CheckCircle2, ClipboardList, Globe, Hand, KeyRound, Landmark, Plus, Send, Settings, ShieldCheck, TrendingUp, Upload, VenetianMask, Zap } from 'lucide-react'
 
 // Désactiver le cache Next.js pour toujours afficher les données fraîches
@@ -195,15 +195,15 @@ export default async function DashboardPage() {
     <div className="min-h-screen bg-gray-50">
       <Navbar />
 
-      <main id="main-content" className="max-w-6xl mx-auto px-4 py-8">
+      <main id="main-content" className="cadre py-8">
         {/* Welcome */}
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="text-2xl font-bold text-gray-900 wrap-anywhere">
+            <h1 className="text-[clamp(2rem,1.5rem+1.4vw,2.375rem)] font-bold leading-tight tracking-tight text-gray-900 wrap-anywhere">
               {t.dashboard.greeting}, {session.user.name?.split(' ')[0] || t.roles.ANALYSTE} <Hand size={20} className="inline align-[-0.2em] text-amber-500" aria-hidden="true" />
             </h1>
             <div className="flex flex-wrap items-center gap-2 mt-1">
-              <p className="text-gray-500">{t.dashboard.subtitle}</p>
+              <p className="text-gray-600">{t.dashboard.subtitle}</p>
               {roleEffectif === 'RISK_MANAGER' && (
                 <span className="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-medium">{t.roles.RISK_MANAGER}</span>
               )}
@@ -236,36 +236,43 @@ export default async function DashboardPage() {
         {/* Recette n° 32 / n° 57 : actions du rôle et « À traiter » — à la place des compteurs à 0, ou au-dessus des analyses. */}
         {accueil.actions.length > 0 && (
           <section className="card p-5 mb-8" aria-labelledby="accueil-role-titre">
-            <h2 id="accueil-role-titre" className="font-semibold text-gray-800 mb-3">{t.dashboard.accueilRole.titre}</h2>
+            <h2 id="accueil-role-titre" className="mb-3 text-xl font-semibold text-gray-900">{t.dashboard.accueilRole.titre}</h2>
             <div className="flex flex-wrap gap-2 mb-5">
               {accueil.actions.map((a, i) => (
                 <Link key={a.cle} href={a.href} className={i === 0 ? 'btn-primary' : 'btn-secondary'}>{t.dashboard.accueilRole[a.cle]}</Link>
               ))}
             </div>
-            <h3 className="text-sm font-semibold text-gray-700 mb-2">{t.dashboard.accueilRole.aTraiter}</h3>
+            <h3 className="mb-2 text-lg font-semibold text-gray-900">{t.dashboard.accueilRole.aTraiter}</h3>
             <ATraiterClient />
           </section>
         )}
 
         {/* Stats KPI — inutiles tant qu'il n'y a aucune analyse (cinq zéros). */}
-        {accueil.centreAnalyses && analyses.length > 0 && <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-8">
-          {[
-            { label: t.dashboard.kpi.total,      value: stats.total,             Icon: ClipboardList, color: 'text-ebios-600',  bg: 'bg-ebios-50',  href: '/analyses' },
-            ...(peutApprouver
-              ? [{ label: t.dashboard.kpi.toApprove,  value: stats.soumises,      Icon: Send,     color: 'text-blue-600',   bg: 'bg-blue-50',   href: '/analyses?filter=soumis' }]
-              : [{ label: t.dashboard.kpi.inProgress, value: stats.enCours,       Icon: Settings, color: 'text-orange-600', bg: 'bg-orange-50', href: '/analyses?filter=en_cours' }]
-            ),
-            { label: t.dashboard.kpi.completed,  value: stats.finalisees,        Icon: CheckCircle2,  color: 'text-green-600',  bg: 'bg-green-50',  href: stats.terminees === 0 && stats.approuvees > 0 ? '/analyses?filter=approuve' : stats.approuvees === 0 ? '/analyses?filter=termine' : '/analyses' },
-            { label: t.dashboard.kpi.critical,   value: stats.risquesCritiques,  Icon: AlertCircle,   color: 'text-red-600',   bg: 'bg-red-50',    href: '/risques?niveau=critique' },
-            { label: t.dashboard.kpi.pending,    value: stats.mesuresEnRetard,   Icon: AlertTriangle, color: 'text-amber-600', bg: 'bg-amber-50',  href: '/actions?priorite=1' },
-          ].map((s, i) => (
-            <Link key={i} href={s.href} className={`card p-4 text-center ${s.bg} hover:shadow-md transition-shadow cursor-pointer`}>
-              <s.Icon className={`mx-auto mb-1 ${s.color}`} size={24} aria-hidden="true" />
-              <div className={`text-3xl font-bold ${s.color}`}>{s.value}</div>
-              <div className="text-xs text-gray-600 mt-1">{s.label}</div>
-            </Link>
-          ))}
-        </div>}
+        {accueil.centreAnalyses && analyses.length > 0 && (
+          // Une seule ligne de cinq compteurs ; liste compacte sur téléphone. Couleur réservée aux valeurs qui appellent une action.
+          <ul aria-label={t.dashboard.overview} className="card mb-6 grid divide-y divide-gray-200 sm:grid-cols-5 sm:divide-x sm:divide-y-0">
+            {[
+              { label: t.dashboard.kpi.total,      value: stats.total,             Icon: ClipboardList, ton: '',  href: '/analyses' },
+              ...(peutApprouver
+                ? [{ label: t.dashboard.kpi.toApprove,  value: stats.soumises,      Icon: Send,     ton: '',   href: '/analyses?filter=soumis' }]
+                : [{ label: t.dashboard.kpi.inProgress, value: stats.enCours,       Icon: Settings, ton: '', href: '/analyses?filter=en_cours' }]
+              ),
+              { label: t.dashboard.kpi.completed,  value: stats.finalisees,        Icon: CheckCircle2,  ton: '',  href: stats.terminees === 0 && stats.approuvees > 0 ? '/analyses?filter=approuve' : stats.approuvees === 0 ? '/analyses?filter=termine' : '/analyses' },
+              { label: t.dashboard.kpi.critical,   value: stats.risquesCritiques,  Icon: AlertCircle,   ton: 'text-red-700',   href: '/risques?niveau=critique' },
+              { label: t.dashboard.kpi.pending,    value: stats.mesuresEnRetard,   Icon: AlertTriangle, ton: 'text-amber-700', href: '/actions?priorite=1' },
+            ].map((s, i) => (
+              <li key={i} className="min-w-0">
+                <Link href={s.href} className="flex h-full min-h-11 items-center gap-3 px-4 py-2.5 hover:bg-gray-50 sm:flex-col sm:items-start sm:gap-1 sm:py-4">
+                  <span className="order-2 ml-auto flex items-center gap-2 sm:order-0 sm:ml-0">
+                    <s.Icon className={`hidden sm:block ${s.value > 0 && s.ton ? s.ton : 'text-gray-600'}`} size={18} aria-hidden="true" />
+                    <span className={`text-xl font-bold tabular-nums sm:text-3xl ${s.value > 0 && s.ton ? s.ton : 'text-gray-900'}`}>{s.value}</span>
+                  </span>
+                  <span className="text-sm text-gray-600">{s.label}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
 
         {/* Main grid */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -273,7 +280,7 @@ export default async function DashboardPage() {
             {analyses.length > 0 && (
               <div className="card p-5">
                 <div className="flex items-center justify-between mb-4">
-                  <h2 className="font-semibold text-gray-800"><BarChart3 size={22} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {t.dashboard.overview}</h2>
+                  <h2 className="text-xl font-semibold text-gray-900"><BarChart3 size={22} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {t.dashboard.overview}</h2>
                   {analyses.length > 6 && (
                     <Link href="/analyses" className="text-sm text-ebios-600 hover:underline">
                       {t.dashboard.viewAll} ({stats.total}) →
@@ -284,27 +291,32 @@ export default async function DashboardPage() {
               </div>
             )}
 
-            {/* Radar de la menace de l'écosystème — limité aux tiers PRIORITAIRES (lisibilité).
-                La vue plein écran /ecosysteme affiche tous les tiers, filtrables. */}
-            {allTiers.length > 0 && (
+            {analysesAvecCritiques.length > 0 && (
               <div className="card p-5">
-                <div className="flex items-start justify-between gap-3 mb-1">
-                  <h2 className="font-semibold text-gray-800"><Globe size={20} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {t.dashboard.ecosystemTitle}</h2>
-                  <Link href="/ecosysteme" className="text-xs text-ebios-600 dark:text-ebios-300 font-medium hover:underline whitespace-nowrap">
-                    {t.dashboard.ecosystemSeeAll.replace('{n}', String(allTiers.length))} →
-                  </Link>
+                <h2 className="mb-3 text-xl font-semibold text-gray-900"><AlertCircle size={20} className="inline align-[-0.15em] mr-2 text-red-600" aria-hidden="true" /> {t.dashboard.criticalTitle}</h2>
+                <div className="divide-y divide-gray-200">
+                  {analysesAvecCritiques.map(a => {
+                    const critiques = a.risques.filter((r: any) => getRiskTier(r.niveauRisque) === 'critique')
+                    return (
+                      <Link key={a.id} href={`/analyses/${a.id}/atelier/5`}
+                        className="flex min-h-11 items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-gray-50">
+                        <div className="min-w-0 flex-1">
+                          <span className="font-medium text-gray-900 wrap-break-word">{a.nom}</span>
+                          <div className="text-sm text-red-700 mt-0.5">
+                            {critiques.length} {critiques.length === 1 ? t.dashboard.criticalScoreSg : t.dashboard.criticalScore}
+                          </div>
+                        </div>
+                        <span className="shrink-0 text-sm font-medium text-red-700">{t.dashboard.treat}</span>
+                      </Link>
+                    )
+                  })}
                 </div>
-                <p className="text-xs text-gray-500 mb-3">
-                  {t.dashboard.ecosystemSubtitle}
-                  {allTiers.length > ECOSYSTEM_DASHBOARD_MAX && <> · <span className="text-gray-500">{t.dashboard.ecosystemLimited.replace('{max}', String(ECOSYSTEM_DASHBOARD_MAX))}</span></>}
-                </p>
-                <EcosystemRadar parties={rankEcosystemTiers(allTiers, ECOSYSTEM_DASHBOARD_MAX)} hideHeader aggregated manageTiersHref="/ecosysteme" />
               </div>
             )}
 
             {accueil.centreAnalyses && <div>
               <div className="flex items-center justify-between mb-4">
-                <h2 className="font-semibold text-gray-800">{t.dashboard.recent}</h2>
+                <h2 className="text-xl font-semibold text-gray-900">{t.dashboard.recent}</h2>
                 <Link href="/analyses" className="text-sm text-ebios-600 hover:underline">
                   {t.dashboard.viewAll} ({stats.total}) →
                 </Link>
@@ -327,7 +339,7 @@ export default async function DashboardPage() {
                   )}
                 </div>
               ) : (
-                <div className="space-y-3">
+                <div className="space-y-2">
                   {recent.map(a => {
                     const _ai = a.atelierCourant - 1
                     const atelier = { ...ATELIERS_META[_ai], ...((t.ateliersMeta as any)[_ai] ?? {}) }
@@ -336,10 +348,10 @@ export default async function DashboardPage() {
                     const statutAff = statutAnalyseAffiche(a.statut, !!a.approuveLe)
                     return (
                       <Link key={a.id} href={`/analyses/${a.id}`}
-                        className="card p-4 flex items-center gap-4 hover:shadow-md transition-shadow block">
+                        className="card flex items-center gap-4 px-4 py-3 hover:shadow-md transition-shadow">
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 mb-1 flex-wrap">
-                            <span className="font-medium text-gray-900 truncate" title={a.nom}>{a.nom}</span>
+                            <span className="font-medium text-gray-900 wrap-break-word">{a.nom}</span>
                             {consolidated && (a as any).organization?.nom && (
                               <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-medium shrink-0 inline-flex items-center gap-1" title={t.nav.organization}>
                                 <Building2 size={11} aria-hidden="true" /> {(a as any).organization.nom}
@@ -362,23 +374,24 @@ export default async function DashboardPage() {
                               </span>
                             )}
                           </div>
-                          <div className="text-xs text-gray-500 mb-2">
+                          <div className="text-sm text-gray-600 mb-2">
                             {a.organisation && `${a.organisation} · `}
                             {a.secteur && `${a.secteur} · `}
                             {t.dashboard.modified} {formatDate(a.updatedAt, locale)}
                           </div>
                           <div className="flex items-center gap-3">
+                            {!estFinalisee(a.statut) && !parcoursEnAteliers(a.methode) ? <span className="flex-1 text-sm text-gray-600">{(t.methodes as Record<string, string>)[cleLibelleMethode(a.methode)]}</span> : <>
                             <div className="flex-1 bg-gray-200 rounded-full h-1.5">
                               <div className="bg-ebios-500 h-1.5 rounded-full transition-all"
                                 style={{ width: estFinalisee(a.statut) ? '100%' : `${Math.round(((a.atelierCourant - 1) / 5) * 100)}%` }} />
                             </div>
-                            <span className="text-xs text-gray-500 shrink-0">
+                            <span className="text-sm text-gray-600 shrink-0">
                               {estFinalisee(a.statut) ? <><CheckCircle2 size={13} className="inline align-[-0.15em] mr-1 text-green-600" aria-hidden="true" />5/5</> : <>{(() => { const AtIcon = ATELIER_ICONS[_ai]; return AtIcon ? <AtIcon size={13} className="inline align-[-0.15em] mr-1" aria-hidden="true" /> : null })()}A{a.atelierCourant}/5</>}
-                            </span>
-                            <div className="flex gap-2 text-xs text-gray-500 hidden sm:flex">
+                            </span></>}
+                            <div className="hidden gap-3 text-sm text-gray-600 sm:flex">
                               <span title={t.dashboard.chart.srLegend}><VenetianMask size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {a._count.sourcesRisque}</span>
                               <span title={t.dashboard.chart.colScenarios}><ClipboardList size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {a._count.scenariosStrategiques}</span>
-                              <span title={t.dashboard.chart.colRisks}><AlertTriangle size={15} className="inline align-[-0.15em] mr-1 text-amber-600" aria-hidden="true" /> {a._count.risques}</span>
+                              <span title={t.dashboard.chart.colRisks}><AlertTriangle size={15} className="inline align-[-0.15em] mr-1" aria-hidden="true" /> {a._count.risques}</span>
                               <span title={t.a11y.measures}><ShieldCheck size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {a._count.mesures}</span>
                             </div>
                           </div>
@@ -388,57 +401,31 @@ export default async function DashboardPage() {
                     )
                   })}
                   <Link href="/analyses/new"
-                    className="card p-4 flex items-center justify-center gap-2 text-ebios-600 hover:bg-ebios-50 border-dashed border-2 border-ebios-200 transition-colors">
+                    className="card px-4 py-2.5 flex items-center justify-center gap-2 text-ebios-600 hover:bg-ebios-50 border-dashed border-2 border-ebios-200 transition-colors">
                     <span className="text-xl">+</span>
                     <span className="font-medium">{t.dashboard.newAnalysis}</span>
                   </Link>
                 </div>
               )}
             </div>}
-
-            {analysesAvecCritiques.length > 0 && (
-              <div className="card p-5">
-                <h2 className="font-semibold text-gray-800 mb-3"><AlertCircle size={20} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {t.dashboard.criticalTitle}</h2>
-                <div className="space-y-2">
-                  {analysesAvecCritiques.map(a => {
-                    const critiques = a.risques.filter((r: any) => getRiskTier(r.niveauRisque) === 'critique')
-                    return (
-                      <Link key={a.id} href={`/analyses/${a.id}/atelier/5`}
-                        className="flex items-center gap-3 p-3 bg-red-50 border border-red-200 rounded-lg hover:bg-red-100 transition-colors">
-                        <div className="flex-1">
-                          <span className="text-sm font-medium text-red-900">{a.nom}</span>
-                          <div className="text-xs text-red-700 mt-0.5">
-                            {critiques.length} {critiques.length === 1 ? t.dashboard.criticalScoreSg : t.dashboard.criticalScore}
-                          </div>
-                        </div>
-                        <span className="text-xs text-red-700">{t.dashboard.treat}</span>
-                      </Link>
-                    )
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* Suivi + édition inline de la conformité du socle (fiche Club EBIOS) */}
-            {conformiteRowsAll.length > 0 && <ConformiteTrackingCard rows={conformiteRowsAll} locale={locale} />}
           </div>
 
           {/* Colonne latérale */}
           <div className="min-w-0 space-y-6">
             {analyses.length > 0 && (
               <div className="card p-5">
-                <h2 className="font-semibold text-gray-800 mb-3"><TrendingUp size={20} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {t.dashboard.progressTitle}</h2>
+                <h2 className="mb-3 text-xl font-semibold text-gray-900"><TrendingUp size={20} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {t.dashboard.progressTitle}</h2>
                 <div className="space-y-2">
                   {ATELIERS_META.map((a, i) => {
                     const done = analyses.filter((x: any) => x.atelierCourant > i + 1 || estFinalisee(x.statut)).length
                     const pct = stats.total > 0 ? Math.round((done / stats.total) * 100) : 0
                     return (
                       <div key={a.num}>
-                        <div className="flex justify-between text-xs text-gray-600 mb-1">
+                        <div className="mb-1 flex justify-between gap-2 text-sm text-gray-600">
                           <span>{(() => { const AtIcon = ATELIER_ICONS[i]; return AtIcon ? <AtIcon size={13} className="inline align-[-0.15em] mr-1" aria-hidden="true" /> : null })()}A{a.num} — {(t.ateliersMeta as any)[i]?.titre ?? a.titre}</span>
-                          <span>{done}/{stats.total}</span>
+                          <span className="tabular-nums">{done}/{stats.total}</span>
                         </div>
-                        <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
+                        <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
                           <div className="h-2 bg-ebios-500 rounded-full" style={{ width: `${pct}%` }} />
                         </div>
                       </div>
@@ -448,31 +435,31 @@ export default async function DashboardPage() {
               </div>
             )}
 
-            <div className="card p-5 space-y-2">
-              <h2 className="font-semibold text-gray-800 mb-3"><Zap size={20} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {t.dashboard.quickTitle}</h2>
-              {accueil.centreAnalyses && <Link href="/analyses" className="flex items-center gap-2 p-2 rounded-lg hover:bg-gray-50 text-sm text-gray-700">
+            <div className="card p-5">
+              <h2 className="mb-3 text-xl font-semibold text-gray-900"><Zap size={20} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {t.dashboard.quickTitle}</h2>
+              {accueil.centreAnalyses && <Link href="/analyses" className="flex items-center gap-2 px-2 py-1.5 pointer-coarse:min-h-11 rounded-lg hover:bg-gray-50 text-sm text-gray-700">
                 <ClipboardList size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.dashboard.quickAll}
               </Link>}
               {peutCreerAnalyse && (
                 <>
-                  <Link href="/analyses/new" className="flex items-center gap-2 p-2 rounded-lg hover:bg-gray-50 text-sm text-gray-700">
+                  <Link href="/analyses/new" className="flex items-center gap-2 px-2 py-1.5 pointer-coarse:min-h-11 rounded-lg hover:bg-gray-50 text-sm text-gray-700">
                     <Plus size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.dashboard.quickNew}
                   </Link>
                   <ExpressAnalyseButton variant="link" />
                 </>
               )}
               {stats.soumises > 0 && peutApprouver && (
-                <Link href="/analyses?filter=soumis" className="flex items-center gap-2 p-2 rounded-lg hover:bg-blue-50 text-sm text-blue-700 font-medium">
+                <Link href="/analyses?filter=soumis" className="flex items-center gap-2 px-2 py-1.5 pointer-coarse:min-h-11 rounded-lg hover:bg-gray-50 text-sm text-ebios-700 font-medium">
                   <Upload size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {stats.soumises} {t.dashboard.quickApprove}
                 </Link>
               )}
               {isAdminRole(roleEffectif) && accueil.centreAnalyses && (
-                <Link href="/configuration" className="flex items-center gap-2 p-2 rounded-lg hover:bg-gray-50 text-sm text-gray-700">
+                <Link href="/configuration" className="flex items-center gap-2 px-2 py-1.5 pointer-coarse:min-h-11 rounded-lg hover:bg-gray-50 text-sm text-gray-700">
                   <Settings size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.dashboard.quickConfig}
                 </Link>
               )}
               {lienAdmin && (
-                <Link href="/admin/users" className="flex items-center gap-2 p-2 rounded-lg hover:bg-red-50 text-sm text-red-700">
+                <Link href="/admin/users" className="flex items-center gap-2 px-2 py-1.5 pointer-coarse:min-h-11 rounded-lg hover:bg-gray-50 text-sm text-gray-700">
                   <KeyRound size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.dashboard.quickAdmin}
                 </Link>
               )}
@@ -481,6 +468,31 @@ export default async function DashboardPage() {
             {accueil.centreAnalyses && <EbiosGuide />}
           </div>
         </div>
+
+        {/* Sous les deux colonnes : cartographie des tiers et conformité côte à côte (toute la largeur si l'une manque). */}
+        {(allTiers.length > 0 || conformiteRowsAll.length > 0) && (
+          <div className={`mt-6 grid items-start gap-6 ${allTiers.length > 0 && conformiteRowsAll.length > 0 ? 'lg:grid-cols-2' : ''}`}>
+          {/* Radar de la menace de l'écosystème — limité aux tiers PRIORITAIRES (lisibilité).
+              La vue plein écran /ecosysteme affiche tous les tiers, filtrables. */}
+          {allTiers.length > 0 && (
+            <div className="card min-w-0 p-4 sm:p-5">
+              <div className="flex items-start justify-between gap-3 mb-1">
+                <h2 className="text-xl font-semibold text-gray-900"><Globe size={20} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {t.dashboard.ecosystemTitle}</h2>
+                <Link href="/ecosysteme" className="text-sm text-ebios-600 dark:text-ebios-300 font-medium hover:underline whitespace-nowrap">
+                  {t.dashboard.ecosystemSeeAll.replace('{n}', String(allTiers.length))} →
+                </Link>
+              </div>
+              <p className="mb-3 text-sm text-gray-600">
+                {t.dashboard.ecosystemSubtitle}
+                {allTiers.length > ECOSYSTEM_DASHBOARD_MAX && <> · <span>{t.dashboard.ecosystemLimited.replace('{max}', String(ECOSYSTEM_DASHBOARD_MAX))}</span></>}
+              </p>
+              <EcosystemRadar parties={rankEcosystemTiers(allTiers, ECOSYSTEM_DASHBOARD_MAX)} hideHeader aggregated manageTiersHref="/ecosysteme" />
+            </div>
+          )}
+            {/* Suivi + édition inline de la conformité du socle (fiche Club EBIOS) */}
+            {conformiteRowsAll.length > 0 && <ConformiteTrackingCard rows={conformiteRowsAll} locale={locale} />}
+          </div>
+        )}
       </main>
     </div>
   )

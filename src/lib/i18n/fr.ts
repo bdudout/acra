@@ -939,10 +939,10 @@ export const fr = {
     title:          'Risques des analyses',
     subtitle:       'Risques des analyses et des projets 360, filtrés par niveau — distincts du registre des risques de l’organisation',
     filterAll:      'Tous',
-    filterCritique: '🔴 Critiques (≥12)',
-    filterEleve:    '🟠 Élevés (8–11)',
-    filterModere:   '🟡 Modérés (4–7)',
-    filterFaible:   '🟢 Faibles (<4)',
+    filterCritique: 'Critiques (≥12)',
+    filterEleve:    'Élevés (8–11)',
+    filterModere:   'Modérés (4–7)',
+    filterFaible:   'Faibles (<4)',
     filterMesures:  '⚠️ Mesures P1 en attente',
     noRisks:        'Aucun risque ne correspond à ce filtre.',
     noMatch:        "Aucun risque correspondant à « {q} »",
@@ -1259,6 +1259,8 @@ export const fr = {
     },
   },
   newAnalysis: {
+    sectionIdentite: 'Identité et périmètre', sectionComplements: 'Compléments facultatifs',
+    sectionComplementsResume: 'Description, tags, mention de protection, méthode',
     fromProjet: 'Partir d’un projet 360 (facultatif)', fromProjetNone: 'Aucun projet',
     fromProjetHint: 'Reprend le nom et la description du projet et rattache l’analyse au projet.',
     socleDiscoverTitle: 'Groupe multi-établissements ?',
@@ -1763,6 +1765,7 @@ export const fr = {
     hint: 'Réglage au niveau de l\'instance (super-administrateur). Désactivées par défaut (surface d\'attaque minimale).',
   },
   processus: {
+    labels: { nom: 'Nom', parent: 'Processus parent', proprietaire: 'Propriétaire', criticite: 'Criticité' },
     aCompleter: "À compléter",
     aCompleterHint: "À compléter : {champs}",
     aCompleterCount: "{n} processus à compléter (propriétaire, criticité, délais de reprise pour les processus critiques).",
@@ -1880,6 +1883,7 @@ export const fr = {
     },
   },
   cartographie: {
+    niveauMax: 'Niveau le plus élevé', legendeNombre: 'Chiffre : nombre de risques dans la case.', legendeAppetit: 'Contour rouge : au-delà de l’appétit au risque.',
     publishValidations: '{n} demande(s) de validation transmise(s).',
     title: 'Cartographie des risques',
     subtitle: 'Vue d\'ensemble du registre : heat map gravité × vraisemblance et ventilation par maille.',
@@ -2413,6 +2417,7 @@ export const fr = {
     },
   },
   processusCarto: {
+    titreEtape: 'Titre de l’étape', descriptionEtape: 'Description',
     title: 'Processus de cartographie des risques',
     subtitle: 'Comment la cartographie est construite et tenue à jour, étape par étape.',
     linkLabel: 'Processus de cartographie',

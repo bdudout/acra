@@ -928,10 +928,10 @@ export const de: Translations = {
     title:          'Risiken aus Analysen',
     subtitle:       'Risiken aus Analysen und 360-Projekten, nach Stufe gefiltert — getrennt vom Risikoregister der Organisation',
     filterAll:      'Alle',
-    filterCritique: '🔴 Kritisch (≥12)',
-    filterEleve:    '🟠 Hoch (8–11)',
-    filterModere:   '🟡 Mittel (4–7)',
-    filterFaible:   '🟢 Niedrig (<4)',
+    filterCritique: 'Kritisch (≥12)',
+    filterEleve:    'Hoch (8–11)',
+    filterModere:   'Mittel (4–7)',
+    filterFaible:   'Niedrig (<4)',
     filterMesures:  '⚠️ P1-Maßnahmen ausstehend',
     noRisks:        'Kein Risiko entspricht diesem Filter.',
     noMatch:        "Kein Risiko passend zu „{q}“",
@@ -1245,6 +1245,8 @@ export const de: Translations = {
     },
   },
   newAnalysis: {
+    sectionIdentite: 'Identität und Umfang', sectionComplements: 'Optionale Angaben',
+    sectionComplementsResume: 'Beschreibung, Tags, Schutzkennzeichnung, Methode',
     fromProjet: 'Von einem 360-Projekt ausgehen (optional)', fromProjetNone: 'Kein Projekt',
     fromProjetHint: 'Übernimmt Name und Beschreibung des Projekts und verknüpft die Analyse mit dem Projekt.',
     socleDiscoverTitle: 'Gruppe mit mehreren Einheiten?',
@@ -1739,6 +1741,7 @@ export const de: Translations = {
     hint: 'Einstellung auf Instanzebene (Super-Administrator). Standardmäßig deaktiviert (minimale Angriffsfläche).',
   },
   processus: {
+    labels: { nom: 'Name', parent: 'Übergeordneter Prozess', proprietaire: 'Verantwortlicher', criticite: 'Kritikalität' },
     aCompleter: "Zu ergänzen",
     aCompleterHint: "Zu ergänzen: {champs}",
     aCompleterCount: "{n} Prozess(e) zu ergänzen (Verantwortlicher, Kritikalität, Wiederanlaufzeiten für kritische Prozesse).",
@@ -1855,6 +1858,7 @@ export const de: Translations = {
     },
   },
   cartographie: {
+    niveauMax: 'Höchste Stufe', legendeNombre: 'Zahl: Anzahl der Risiken im Feld.', legendeAppetit: 'Roter Rahmen: über der Risikobereitschaft.',
     publishValidations: '{n} Validierungsanfrage(n) übermittelt.',
     title: 'Risikokarte',
     subtitle: 'Registerübersicht: Heatmap Schwere × Wahrscheinlichkeit und Aufschlüsselung nach Dimension.',
@@ -2388,6 +2392,7 @@ export const de: Translations = {
     },
   },
   processusCarto: {
+    titreEtape: 'Titel des Schritts', descriptionEtape: 'Beschreibung',
     title: 'Prozess der Risikolandkarte',
     subtitle: 'Wie die Risikolandkarte erstellt und aktuell gehalten wird, Schritt für Schritt.',
     linkLabel: 'Landkartenprozess',
