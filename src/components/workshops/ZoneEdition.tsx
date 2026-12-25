@@ -15,7 +15,7 @@ const ZoneEditionContext = createContext<{ editable: boolean }>({ editable: true
 export default function ZoneEdition({ editable, children }: { editable: boolean; children: ReactNode }) {
   return (
     <ZoneEditionContext.Provider value={{ editable }}>
-      <fieldset disabled={!editable} aria-disabled={!editable || undefined} className="min-w-0 m-0 p-0 border-0 space-y-6">
+      <fieldset disabled={!editable} aria-disabled={!editable || undefined} className="min-w-0 p-0 border-0 space-y-6">
         {children}
       </fieldset>
     </ZoneEditionContext.Provider>

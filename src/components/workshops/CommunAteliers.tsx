@@ -26,7 +26,7 @@ export function OngletsAtelier<Id extends string>({ onglets, actif, onChange }: 
     <div className="flex flex-wrap gap-1 border-b border-gray-200 pb-2">
       {onglets.map(({ id, label, Icon }) => (
         <button key={id} type="button" onClick={() => onChange(id)} aria-current={actif === id ? 'true' : undefined}
-          className={`inline-flex min-h-10 items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-colors pointer-coarse:min-h-11 ${
+          className={`inline-flex min-h-10 items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-sm transition-colors pointer-coarse:min-h-11 ${
             actif === id
               ? 'border-ebios-600 bg-ebios-50 font-bold text-ebios-800 dark:border-ebios-300'
               : 'border-transparent font-medium text-gray-700 hover:bg-gray-100'

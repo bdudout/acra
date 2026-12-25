@@ -75,7 +75,7 @@ export default function SectionRepliable({ titre, resume, id, erreur = false, ou
   const Titre = `h${niveau}` as 'h2' | 'h3' | 'h4'
   return (
     <section ref={racineRef} id={id} className={`card scroll-mt-28 ${className}`}>
-      <div className="flex flex-wrap items-center gap-x-3 pr-4">
+      <div className="flex flex-wrap items-center gap-x-3 pr-4 sm:flex-nowrap">
         <Titre className="min-w-0 grow">
           <button type="button" aria-expanded={ouvert} aria-controls={`${uid}-contenu`}
             onClick={() => { setOuvert(!ouvert); onBascule?.(!ouvert) }}
@@ -84,7 +84,7 @@ export default function SectionRepliable({ titre, resume, id, erreur = false, ou
             <span className="min-w-0 wrap-break-word">{titre}</span>
           </button>
         </Titre>
-        {resume && <div className="pb-2.5 pl-10 text-sm text-gray-600 sm:pb-0 sm:pl-0">{resume}</div>}
+        {resume && <div className="pb-2.5 pl-10 text-sm text-gray-600 sm:max-w-[50%] sm:shrink-0 sm:pb-0 sm:pl-0 sm:text-right">{resume}</div>}
       </div>
       <div id={`${uid}-contenu`} ref={contenuRef} hidden={!ouvert} className="border-t border-gray-200 p-4">{children}</div>
     </section>
