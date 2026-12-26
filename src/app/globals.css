@@ -331,8 +331,8 @@
 /* Fond hover + dividers */
 .dark .hover\:bg-gray-50:hover  { background-color: #26344e !important; }
 .dark .hover\:bg-gray-100:hover { background-color: #324059 !important; }
-.dark .divide-gray-100 > * + *  { border-color: #2a3853 !important; }
-.dark .divide-gray-200 > * + *  { border-color: #36445e !important; }
+.dark .divide-gray-100 > * { border-block-end-color: #2a3853 !important; border-inline-end-color: #2a3853 !important; }
+.dark .divide-gray-200 > * { border-block-end-color: #36445e !important; border-inline-end-color: #36445e !important; }
 
 /* Tableaux */
 .dark thead, .dark .bg-gray-50 thead { background-color: #1e2c45 !important; }

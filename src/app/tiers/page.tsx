@@ -83,7 +83,7 @@ export default async function TiersPage() {
       <main id="main-content" className="cadre py-8">
         <EnTetePage
           className="mb-4!"
-          titre={<><Handshake size={28} className="mr-2 inline align-[-0.15em]" aria-hidden="true" />{t.tiers.title}</>}
+          titre={<><Handshake size={28} className="mr-2 inline align-[-0.05em]" aria-hidden="true" />{t.tiers.title}</>}
           sousTitre={t.tiers.subtitle}
           actions={<>
             <Link href="/tiers/entites" className="btn-secondary inline-flex items-center gap-1.5 text-sm">

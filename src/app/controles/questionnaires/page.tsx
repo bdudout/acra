@@ -22,7 +22,7 @@ export default async function QuestionnairesPage() {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       <Navbar />
-      <main className="max-w-6xl mx-auto px-4 py-8">
+      <main className="cadre py-8">
         <QuestionnairesManager canDefine={canDefine} conformiteActive={cfg.conformiteActive} />
       </main>
     </div>

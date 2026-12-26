@@ -188,7 +188,7 @@ export default function RegistreTicManager({ canManage, peutDemanderQualite = fa
 
   return (
     <div className="space-y-6">
-      <EnTetePage className="mb-0!" titre={r.title} sousTitre={r.subtitle} actions={
+      <EnTetePage titre={r.title} sousTitre={r.subtitle} actions={
         <div className="flex flex-wrap items-center gap-2">
           {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- téléchargement servi par une route API, pas une page */}
           <a href="/api/reglementaire/registre-tic?format=csv" className="btn-secondary inline-flex items-center gap-1.5 text-sm">

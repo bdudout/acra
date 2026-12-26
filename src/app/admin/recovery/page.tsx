@@ -77,7 +77,7 @@ export default function RecoveryPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <Navbar />
-      <main id="main-content" className="mx-auto max-w-6xl px-4 py-8">
+      <main id="main-content" className="cadre py-8">
         <AdminNav active="recovery" />
 
         <div className="mb-6">

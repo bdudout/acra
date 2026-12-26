@@ -211,7 +211,7 @@ export default function RegistreRisques({ canEdit, canCreateProcesses = false, s
     const p = palier(n, scale.seuilsMatrice)
     if (!p) return <span className="text-gray-600">—</span>
     const label = (t.scaleDefaults as Record<string, string>)[p.label] ?? p.label
-    return <span className="inline-block rounded-full px-2 py-0.5 text-sm font-medium" style={{ backgroundColor: p.hex, color: readableTextColor(p.hex) }}>{label ? `${n} · ${label}` : n}</span>
+    return <span className="inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-sm font-medium" style={{ backgroundColor: p.hex, color: readableTextColor(p.hex) }}>{label ? `${n} · ${label}` : n}</span>
   }
 
   // Filtres de colonnes « façon tableur » : le serveur fournit les clés distinctes (code, nom, statut), l'écran
@@ -428,7 +428,7 @@ function ProgressBadge({ s, labels }: { s: ActionsSummary; labels: Record<string
     : s.tauxAvancement === 100 ? 'bg-green-100 text-green-800 dark:bg-green-500/15 dark:text-green-300'
     : 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300'
   return (
-    <span className={`text-sm px-2 py-0.5 rounded-full font-medium ${cls}`}>
+    <span className={`whitespace-nowrap text-sm px-2 py-0.5 rounded-full font-medium ${cls}`}>
       {s.tauxAvancement}% · {s.faits}/{s.total}
       {s.enRetard > 0 && <span className="ml-1"><AlertTriangle size={15} className="inline align-[-0.15em] mr-1" aria-hidden="true" /> {s.enRetard}</span>}
     </span>

@@ -102,8 +102,7 @@ export default function RegistreIaManager() {
   return (
     <div className="space-y-6">
       <EnTetePage
-        className="mb-0!"
-        titre={<><BrainCircuit size={28} className="mr-2 inline align-[-0.15em]" aria-hidden="true" />{r.title}</>}
+        titre={<><BrainCircuit size={28} className="mr-2 inline align-[-0.05em]" aria-hidden="true" />{r.title}</>}
         sousTitre={<p className="max-w-3xl">{r.intro}</p>}
         actions={data?.canManage && <>
           <button type="button" className="btn-secondary text-sm" aria-expanded={!!catalogue} onClick={() => void ouvrirCatalogue()}>{r.importer}</button>

@@ -136,7 +136,7 @@ export default function RopaManager() {
   return (
     <div>
       <EnTetePage
-        titre={<><ShieldCheck size={28} className="mr-2 inline align-[-0.15em]" aria-hidden="true" />{r.title}</>}
+        titre={<><ShieldCheck size={28} className="mr-2 inline align-[-0.05em]" aria-hidden="true" />{r.title}</>}
         sousTitre={r.subtitle}
         actions={<>
           {/* Art. 30 §4 : le registre est mis à la disposition de l'autorité de contrôle sur demande. */}

@@ -71,7 +71,7 @@ export default function RapportView({ id }: { id: string }) {
 
   return (
     <article className="space-y-5">
-      <EnTetePage className="mb-0!" titre={gabarit?.titre ?? catalogue[e.code]?.titre ?? e.code}
+      <EnTetePage titre={gabarit?.titre ?? catalogue[e.code]?.titre ?? e.code}
         avant={<span className="print:hidden"><Link href="/rapports" className="inline-flex items-center gap-1 text-ebios-700 hover:underline"><ArrowLeft size={16} aria-hidden="true" />{r.actions.retour}</Link></span>}
         sousTitre={<>
           <p>

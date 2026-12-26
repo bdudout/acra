@@ -539,12 +539,12 @@ export default function Atelier4({ analyseId, initialData, analyse, flashMode, e
       )}
 
       {editable ? (
-        <button onClick={save} disabled={saving} className="btn-primary w-full text-base py-3">
+        <button onClick={save} disabled={saving} className="btn-primary w-full text-base py-3 sm:w-auto">
           {saving ? t.workshop.saving : t.workshop.saveNext}
         </button>
       ) : (
         // Lecture seule : navigation de consultation, sans sauvegarde ni avancement de l'analyse.
-        <BoutonConsultation onClick={() => router.push(`/analyses/${analyseId}/atelier/5${flashMode ? '?mode=flash' : ''}`)} className="btn-primary w-full text-base py-3">
+        <BoutonConsultation onClick={() => router.push(`/analyses/${analyseId}/atelier/5${flashMode ? '?mode=flash' : ''}`)} className="btn-primary w-full text-base py-3 sm:w-auto">
           {t.workshop.nextReadOnly}
         </BoutonConsultation>
       )}

@@ -274,7 +274,7 @@ export default function StrategieDetail({ id, role }: { id: string; role: UserRo
 
   return (
     <div className="space-y-5">
-      <EnTetePage className="mb-0!" titre={st.titre}
+      <EnTetePage titre={st.titre}
         avant={<Link href="/strategie" className="inline-flex items-center gap-1 text-ebios-700 hover:underline dark:text-ebios-300"><ArrowLeft size={16} aria-hidden="true" />{u.retour}</Link>}
         sousTitre={<>
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1">

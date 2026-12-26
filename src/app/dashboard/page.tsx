@@ -200,7 +200,7 @@ export default async function DashboardPage() {
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <h1 className="text-[clamp(2rem,1.5rem+1.4vw,2.375rem)] font-bold leading-tight tracking-tight text-gray-900 wrap-anywhere">
-              {t.dashboard.greeting}, {session.user.name?.split(' ')[0] || t.roles.ANALYSTE} <Hand size={20} className="inline align-[-0.2em] text-amber-500" aria-hidden="true" />
+              {t.dashboard.greeting}, {session.user.name?.split(' ')[0] || t.roles.ANALYSTE} <Hand size={24} className="inline align-[-0.05em] text-amber-500" aria-hidden="true" />
             </h1>
             <div className="flex flex-wrap items-center gap-2 mt-1">
               <p className="text-gray-600">{t.dashboard.subtitle}</p>

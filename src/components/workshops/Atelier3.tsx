@@ -1090,7 +1090,7 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
             </div>
           </BlocRepliable>
 
-          <BoutonConsultation onClick={goToMesures} className="btn-primary w-full text-base py-3">
+          <BoutonConsultation onClick={goToMesures} className="btn-primary w-full text-base py-3 sm:w-auto">
             {t.workshop.a3.nextMesures}
           </BoutonConsultation>
         </div>
@@ -1255,7 +1255,7 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
             )}
           </div>
 
-          <button onClick={save} disabled={saving} className="btn-primary w-full text-base py-3">
+          <button onClick={save} disabled={saving} className="btn-primary w-full text-base py-3 sm:w-auto">
             {saving ? t.workshop.saving : t.workshop.saveNext}
           </button>
         </div>

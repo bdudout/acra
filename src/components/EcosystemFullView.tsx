@@ -90,7 +90,7 @@ export default function EcosystemFullView({ tiers, orgs }: { tiers: FullTier[]; 
     <div>
       <EnTetePage
         className="mb-4!"
-        titre={<><Globe size={28} className="mr-2 inline align-[-0.15em]" aria-hidden="true" />{e.title}</>}
+        titre={<><Globe size={28} className="mr-2 inline align-[-0.05em]" aria-hidden="true" />{e.title}</>}
         sousTitre={e.subtitle.replace('{shown}', String(shown.length)).replace('{total}', String(tiers.length))}
       />
 
