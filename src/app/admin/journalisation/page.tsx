@@ -98,13 +98,13 @@ export default function JournalisationPage() {
           <div>
             <label className="block text-sm text-gray-700 mb-1">{s.endpoint}</label>
             <input className={inputCls} value={cfg.endpoint} onChange={e => set('endpoint', e.target.value)} placeholder="https://splunk.example.com:8088/services/collector/raw" />
-            <p className="text-xs text-gray-400 mt-1">{s.endpointHint}</p>
+            <p className="text-xs text-gray-600 mt-1">{s.endpointHint}</p>
           </div>
 
           <div>
             <label className="block text-sm text-gray-700 mb-1">{s.authHeader}</label>
             <input type="password" autoComplete="new-password" className={inputCls} value={cfg.authHeader} onChange={e => set('authHeader', e.target.value)} placeholder="Splunk 12345678-…  /  Bearer …" />
-            <p className="text-xs text-gray-400 mt-1">{s.authHeaderHint}</p>
+            <p className="text-xs text-gray-600 mt-1">{s.authHeaderHint}</p>
           </div>
 
           {/* Journal par journal */}

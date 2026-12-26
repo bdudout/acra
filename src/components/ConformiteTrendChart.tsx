@@ -109,7 +109,7 @@ export default function ConformiteTrendChart({ points, locale, granLabels, now: 
       </div>
 
       {/* Téléphone : la courbe garde une taille lisible et défile dans son cadre ; la page, elle, ne défile pas en largeur. */}
-      <div className="overflow-x-auto">
+      <div role="group" aria-label={`${last}%`} tabIndex={0} className="overflow-x-auto">
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="group" aria-label={`${last}%`} className="min-w-176">
         <defs>
           <linearGradient id={gradId} x1="0" x2="0" y1="0" y2="1">

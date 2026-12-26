@@ -326,7 +326,7 @@ export default function PilotageGrc({ canCreateAnalyse = false, projets360 = fal
       {data.consolide.projets && <div className="mb-6"><ProjetsSuivi synthese={data.consolide.projets} /></div>}
 
       {/* Ventilation par entité */}
-      <div className="card overflow-x-auto">
+      <div role="region" aria-label={p.colOrg} tabIndex={0} className="card overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-xs text-gray-600 dark:text-gray-300 border-b border-gray-200 dark:border-gray-700">
@@ -406,7 +406,7 @@ export default function PilotageGrc({ canCreateAnalyse = false, projets360 = fal
 
       {/* Par entité du référentiel (sous-entités cumulées) : risques retenus, actions en retard, incidents. */}
       {data.consolide.parEntite && (
-        <section aria-labelledby="pilotage-par-entite" className="card overflow-x-auto mt-5">
+        <section aria-labelledby="pilotage-par-entite" tabIndex={0} className="card overflow-x-auto mt-5">
           <div className="px-4 pt-4">
             <h2 id="pilotage-par-entite" className="text-xl font-semibold text-gray-900 dark:text-gray-100">{p.parEntite.titre}</h2>
             <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-300">{p.parEntite.aide}</p>

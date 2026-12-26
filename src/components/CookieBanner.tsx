@@ -37,7 +37,7 @@ export default function CookieBanner() {
   if (!visible) return null
 
   return (
-    <div ref={ref} className="fixed bottom-0 inset-x-0 z-50 bg-gray-900 text-white shadow-2xl" role="region" aria-label={c.region}>
+    <div ref={ref} className="fixed bottom-0 inset-x-0 z-40 bg-gray-900 text-white shadow-2xl" role="region" aria-label={c.region}>
       <div className="cadre py-3 flex flex-col sm:flex-row items-start sm:items-center gap-3">
         <span className="text-lg shrink-0" aria-hidden="true"><Cookie size={18} aria-hidden="true" /></span>
         <p className="text-sm flex-1 text-gray-200">

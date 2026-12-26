@@ -40,7 +40,7 @@ export default function AppetenceHistorique() {
         {msg && <p role="status" className="w-full text-sm text-gray-700">{msg}</p>}
       </div>
       {lignes.length === 0 ? <p className="mt-4 text-base text-gray-600">{h.empty}</p> : (
-        <div className="mt-2 overflow-x-auto">
+        <div role="region" aria-label={h.title} tabIndex={0} className="mt-2 overflow-x-auto">
           <table className="w-full text-base" aria-label={h.title}>
             <thead><tr className="border-b border-gray-200 text-left text-sm text-gray-600">
               <th className="py-2 pr-3">{h.periode}</th><th className="py-2 px-2">{h.globalLabel}</th><th className="py-2 px-2 text-right">{h.hors}</th><th className="py-2 px-2 text-right">{h.kri}</th><th className="py-2 px-2 text-right">{h.maturite}</th><th className="py-2 pl-2">{h.sensCol}</th>
