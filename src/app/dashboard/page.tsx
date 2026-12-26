@@ -200,7 +200,7 @@ export default async function DashboardPage() {
       <main id="main-content" className="cadre py-8">
         {/* Welcome */}
         <div className="relative isolate mb-6 flex flex-wrap items-center justify-between gap-3">
-          <Illustration id="T1" className="pointer-events-none absolute right-64 bottom-0 -z-10 h-[88px] w-auto max-xl:hidden!" />
+          <Illustration id="T1" className="pointer-events-none absolute right-84 bottom-0 -z-10 h-[88px] w-auto max-xl:hidden!" />
           <div className="min-w-0">
             <h1 className="text-[clamp(2rem,1.5rem+1.4vw,2.375rem)] font-bold leading-tight tracking-tight text-gray-900 wrap-anywhere">
               {t.dashboard.greeting}, {session.user.name?.split(' ')[0] || t.roles.ANALYSTE} <Hand size={24} className="inline align-[-0.05em] text-amber-500" aria-hidden="true" />

@@ -465,8 +465,10 @@
 .dark .landing select option { color: var(--color-acra-encre) !important; }
 .landing-hero { position: relative; overflow: hidden; }
 .landing-fond { position: absolute; inset: -12px; background: url('/illustrations/H0.svg') right center / cover no-repeat; }
+/* Petit écran : les courbes passeraient sous le texte. */
+@media (max-width: 63.99rem) { .landing-fond { background: linear-gradient(135deg, #f8fafc, #eeedff); } }
 @keyframes landing-derive { 50% { transform: translate(-10px, 6px); } }
-@keyframes landing-entree { from { opacity: 0; transform: translateY(14px); } }
+@keyframes landing-entree { from { transform: translateY(28px); } } /* jamais masqué : impression, captures */
 @media (prefers-reduced-motion: no-preference) {
   .landing-fond { animation: landing-derive 20s ease-in-out infinite; }
   /* Apparition au défilement, sans JavaScript ; navigateur plus ancien : contenu affiché directement. */
