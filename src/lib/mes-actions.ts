@@ -6,6 +6,7 @@
 // Mode réglable par l'ADMIN (option golden `mesActions.correspondance`, lib/options-golden) : NOM_OU_EMAIL (défaut) ou
 // EMAIL_SEUL (adresse complète uniquement, pour les organisations où des homonymes existent).
 
+import { lirePorteur } from './porteur'
 import { effectiveStatut } from './risk-action'
 
 export const CORRESPONDANCES_MES_ACTIONS = ['NOM_OU_EMAIL', 'EMAIL_SEUL'] as const
@@ -34,7 +35,7 @@ export function estMonAction(porteur: string | null | undefined, user: IdentiteU
     if (/[._-]/.test(local)) cles.add(local)
   }
   if (!cles.size) return false
-  return (porteur ?? '').split(/[,;/|\n]/).some(p => { const n = normaliser(p); return !!n && cles.has(n) })
+  return (porteur ?? '').split(/[,;/|\n]/).some(p => { const n = normaliser(p.includes('<') ? lirePorteur(p).email ?? p : p); return !!n && cles.has(n) })
 }
 
 /**

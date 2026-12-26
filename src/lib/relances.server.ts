@@ -203,6 +203,12 @@ async function passageRelances(now: Date, apercu: boolean): Promise<ResultatRela
     }
     return decideursCache.get(orgId)!
   }
+  /** Administrateurs de l'organisation ; à défaut, ceux qui l'administrent depuis une organisation parente. */
+  const administrateurs = async (orgId: string) => {
+    const admins = async (liste: Promise<Membre[]>) => (await liste).filter(m => m.role === 'ADMIN' && versDest(m.user).length).map(m => m.user)
+    const directs = await admins(membres(orgId))
+    return directs.length ? directs : admins(decideurs(orgId))
+  }
   const destsParIds = async (orgId: string, ids: string[]) => {
     const parId = new Map((await decideurs(orgId)).map(m => [m.user.id, m.user]))
     return ids.flatMap(id => versDest(parId.get(id)))
@@ -288,7 +294,7 @@ async function passageRelances(now: Date, apercu: boolean): Promise<ResultatRela
       if (privee) {
         const auteurs = new Set((await prisma.analyse.findMany({ where: { organizationId: pa.organizationId, id: { in: analyseIds } }, select: { userId: true } })).map(a => a.userId))
         repli = await lecteurs((await decideurs(pa.organizationId)).map(m => m.user).filter(u => auteurs.has(u.id)))
-        if (!repli.length) repli = await parRole(['ADMIN'])
+        if (!repli.length) repli = await lecteurs(await administrateurs(pa.organizationId))
       } else repli = await parRole(GOUVERNANCE)
       // Personne ne lit l'action (module éteint) : rien n'est envoyé ni marqué, elle sera relancée plus tard.
       if (!repli.length) continue
@@ -520,8 +526,10 @@ async function passageRelances(now: Date, apercu: boolean): Promise<ResultatRela
     const cfg = await cfgOf(p.organizationId)
     if (!cfg.mcp || !relanceAttenteDue({ depuis: p.createdAt, rappelLe: p.rappelLe }, cfg.relances, now)) continue
     const auteur = p.targetType === 'ANALYSE' ? analysesAncres.get(p.targetId) : undefined
-    const dests = auteur ? await destsParIds(p.organizationId, [auteur]) : []
-    ajouter(p.organizationId, dests.length ? dests : await parRoles(p.organizationId, p.targetType === 'ANALYSE' ? ['ADMIN'] : GOUVERNANCE), { categorie: 'PROPOSITION_MCP', intitule: libelleProposition(p), type: 'EN_ATTENTE', echeance: jour(p.createdAt) })
+    let dests = auteur ? await destsParIds(p.organizationId, [auteur]) : []
+    if (!dests.length) dests = p.targetType === 'ANALYSE' ? (await administrateurs(p.organizationId)).flatMap(versDest) : await parRoles(p.organizationId, GOUVERNANCE)
+    if (!dests.length) continue // personne à prévenir : non marquée, elle sera relancée plus tard
+    ajouter(p.organizationId, dests, { categorie: 'PROPOSITION_MCP', intitule: libelleProposition(p), type: 'EN_ATTENTE', echeance: jour(p.createdAt) })
     marques.propositionsMcp.push(p.id)
   }
 

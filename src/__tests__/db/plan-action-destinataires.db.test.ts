@@ -89,6 +89,27 @@ describe('relances et page « À traiter »', () => {
     expect(texte(usurpateur)).not.toContain('Cloisonner T8')
     expect(texte(auteur)).toContain('Cloisonner T8')
   })
+  it('filiale sans administrateur direct : celui du groupe est relancé ; personne d’autre au groupe', async () => {
+    const groupe = await makeOrg('Groupe'), adminGroupe = await mk('ADMIN', 'Alix', groupe.id), rmGroupe = await mk('RISK_MANAGER', 'Remi', groupe.id)
+    await prisma.orgMembership.updateMany({ where: { organizationId: groupe.id }, data: { scope: 'SUBTREE' } })
+    const filiale = await makeOrg('Filiale')
+    await prisma.organization.update({ where: { id: filiale.id }, data: { parentId: groupe.id, path: `/${groupe.id}/${filiale.id}/` } })
+    await prisma.organizationConfig.create({ data: { id: filiale.id, registreRisquesActive: true, mcpActive: true } })
+    const a = await prisma.analyse.create({ data: { userId: parti.id, nom: 'Privée filiale', organizationId: filiale.id, statut: 'EN_COURS' } })
+    const pa = await prisma.planAction.create({ data: { organizationId: filiale.id, titre: 'Cloisonner T17', echeance: retard, liens: { create: [{ type: 'ANALYSE', targetId: a.id }] } } })
+    const pm = await prisma.mcpProposal.create({ data: { organizationId: filiale.id, type: 'risk', targetType: 'ANALYSE', targetId: a.id, payload: { title: 'Rachat T18' }, createdAt: new Date(Date.now() - 10 * 86_400_000) } })
+    await relancer()
+    for (const t of ['Cloisonner T17', 'Rachat T18']) { expect(texte(adminGroupe)).toContain(t); expect(texte(rmGroupe)).not.toContain(t) }
+    await prisma.mcpProposal.delete({ where: { id: pm.id } }); await prisma.planAction.delete({ where: { id: pa.id } })
+  })
+  it('proposition sans aucun destinataire : non marquée comme relancée', async () => {
+    const seule = await makeOrg('Seule'); await prisma.organizationConfig.create({ data: { id: seule.id, mcpActive: true } })
+    const a = await prisma.analyse.create({ data: { userId: parti.id, nom: 'Seule', organizationId: seule.id, statut: 'EN_COURS' } })
+    const pm = await prisma.mcpProposal.create({ data: { organizationId: seule.id, type: 'risk', targetType: 'ANALYSE', targetId: a.id, payload: { title: 'T19' }, createdAt: new Date(Date.now() - 10 * 86_400_000) } })
+    await relancer()
+    expect((await prisma.mcpProposal.findUniqueOrThrow({ where: { id: pm.id } })).rappelLe).toBeNull()
+    await prisma.mcpProposal.delete({ where: { id: pm.id } })
+  })
   it('proposition d’un agent sur une analyse privée dont l’auteur est parti : administrateur seul', async () => {
     const pm = await prisma.mcpProposal.create({ data: { organizationId: org.id, type: 'risk', targetType: 'ANALYSE', targetId: orpheline.id, payload: { title: 'Rachat T9' }, createdAt: new Date(Date.now() - 10 * 86_400_000) } })
     await relancer()
