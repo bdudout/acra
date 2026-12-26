@@ -76,7 +76,7 @@ describe('addAtelier1Sheets', () => {
     // Le classeur est construit par lib/analyse-xlsx, qui branche l'atelier 1 dans la même langue.
     expect(xlsx).toMatch(/buildAnalyseWorkbook\([^)]*xlsxLocale, echelle\?\.nbNiveaux\)/)
     const lib = readFileSync(resolve(__dirname, '../../../lib/analyse-xlsx.ts'), 'utf8')
-    expect(lib).toMatch(/addAtelier1Sheets\(wb, analyse\.cadrage[^)]*, locale\)/)
+    expect(lib).toMatch(/addAtelier1Sheets\(wb, analyse\.cadrage[^)]*, locale, nbNiveaux\)/)
   })
 
   it('n’ajoute aucune feuille quand l’atelier 1 est vide ou absent', () => {
