@@ -1,6 +1,7 @@
 // ─── Plan d'action d'un risque d'analyse — mise à jour / suppression ─────────
 // PATCH  — met à jour un plan d'action (statut, priorité, échéance, titre, porteur).
-// DELETE — supprime le plan d'action, ou le détache de ce risque s'il répond aussi à d'autres origines.
+// DELETE — supprime le plan né sur ce risque, ou l'en détache s'il est né ailleurs ; 409 `action_partagee` s'il y est né et
+// répond aussi à d'autres demandes.
 // Mêmes gardes que la collection + le plan doit appartenir à l'org de l'analyse ET
 // porter un lien RISQUE_ANALYSE vers le risque ciblé (isolation, sinon 404).
 
@@ -13,6 +14,7 @@ import { cleanPriorite, RISK_ACTION_STATUTS } from '@/lib/risk-action'
 import { detacherOuSupprimer } from '@/lib/plan-action-ajustements.server'
 import { refusModifierDepuis } from '@/lib/plan-action-fiche.server'
 import { majPorteurId } from '@/lib/plan-action-porteur.server'
+import { saisiePorteur } from '@/lib/porteur'
 import { getEffectiveRoleForOrg } from '@/lib/org-context.server'
 
 export const dynamic = 'force-dynamic'
@@ -29,7 +31,7 @@ async function planOfRisk(planId: string, riskId: string, analyseId: string, org
 function sanitizePlanPatch(body: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {}
   if (typeof body.titre === 'string' && body.titre.trim()) out.titre = body.titre.trim().slice(0, 200)
-  if ('porteur' in body) out.porteur = typeof body.porteur === 'string' && body.porteur.trim() ? body.porteur.trim().slice(0, 120) : null
+  if ('porteur' in body) out.porteur = saisiePorteur(body.porteur)
   if ('echeance' in body) {
     const d = typeof body.echeance === 'string' && body.echeance ? new Date(body.echeance) : null
     if (d === null || !Number.isNaN(d.getTime())) out.echeance = d // date illisible : ignorée
@@ -76,6 +78,7 @@ export const DELETE = withAccess({ org: 'none', rateLimit: { bucket: 'analyse-ri
   if (!(await planOfRisk(planId, riskId, g.analyse.id, organizationId))) return NextResponse.json({ error: 'Plan introuvable' }, { status: 404 })
 
   const effet = await detacherOuSupprimer(planId, { type: 'RISQUE_ANALYSE', targetId: riskId })
+  if (effet === 'action_partagee') return NextResponse.json({ error: effet }, { status: 409 })
   await auditLog('WORKSHOP_SAVED', {
     userId: user.id, userRole: user.role, organizationId: g.analyse.organizationId,
     targetId: g.analyse.id, targetType: 'analyse', ip: getClientIp(req),

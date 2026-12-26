@@ -13,7 +13,7 @@ import PlanActionEditor from '@/components/PlanActionEditor'
 import { useTranslation } from '@/lib/i18n/context'
 import { isApiErrorCode } from '@/lib/api-error'
 import { isLienType } from '@/lib/plan-action'
-import { estNouveau, type AjustementStatut } from '@/lib/plan-action-ajustement'
+import type { AjustementStatut } from '@/lib/plan-action-ajustement'
 import { effectiveStatut } from '@/lib/risk-action'
 import { ORIGINE_DU_LIEN, type AjustementVue, type FicheReponse, type PlanVue } from './plan-unique'
 
@@ -54,7 +54,7 @@ export default function FicheAction({ orgId, planId, onClose, onChange }: {
   useEffect(() => {
     let annule = false
     void charger().then(d => {
-      if (annule || !d?.estResponsable || !d.plan.ajustements.some(estNouveau)) return
+      if (annule || !d?.estResponsable || !d.plan.ajustements.some(a => a.nouveau)) return
       aRelire.current = true
       void fetch(`${base}/vu`, { method: 'POST' }).catch(() => null)
     })
@@ -141,7 +141,7 @@ export default function FicheAction({ orgId, planId, onClose, onChange }: {
                   <div className="flex items-start justify-between gap-3">
                     <p className="min-w-0 font-medium text-gray-900 wrap-break-word">{a.intitule}</p>
                     <p className="flex shrink-0 flex-wrap justify-end gap-1 text-sm">
-                      {estNouveau(a) && <span className="rounded-full bg-blue-100 px-2 py-0.5 text-blue-800">{f.nouveau}</span>}
+                      {a.nouveau && <span className="rounded-full bg-blue-100 px-2 py-0.5 text-blue-800">{f.nouveau}</span>}
                       <span className="rounded-full bg-gray-100 px-2 py-0.5 text-gray-700">{f.statuts[a.statut] ?? a.statut}</span>
                     </p>
                   </div>

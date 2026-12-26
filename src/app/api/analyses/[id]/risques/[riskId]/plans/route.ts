@@ -40,7 +40,7 @@ export const GET = withAccess({ org: 'none' }, async (_req, { user, params: { id
   const tous = await findAnalyseRiskPlanActions(prisma, organizationId, riskId)
   // Personne extérieure à l'organisation (analyse partagée) : lue comme un LECTEUR sans accès propre.
   const role = (await getEffectiveRoleForOrg(user.id, user.role, organizationId)) ?? 'LECTEUR'
-  const plans = await plansLisiblesSurObjet(organizationId, tous, { type: 'RISQUE_ANALYSE', targetId: riskId }, { id: user.id, role })
+  const plans = await plansLisiblesSurObjet(organizationId, tous, l => l.type === 'RISQUE_ANALYSE' && l.targetId === riskId, { id: user.id, role })
   return NextResponse.json({ plans: plans.map(toPlanRow) })
 })
 

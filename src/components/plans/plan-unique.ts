@@ -9,6 +9,8 @@ import { feuilleDeRouteStrategie, type Trimestre } from '@/lib/strategie-feuille
 
 export interface AjustementVue {
   id: string; intitule: string; motif: string | null; echeanceSouhaitee: string | null; statut: AjustementStatut
+  /** Pas encore vu, et la personne est le compte désigné comme responsable. */
+  nouveau: boolean
   demandeurNom: string | null; vuLe: string | null; motifRefus: string | null; createdAt: string
 }
 export interface PlanVue {

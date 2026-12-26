@@ -233,6 +233,9 @@ Guida di connessione per un assistente (chiave, trasporto, strumenti, errori, in
 | | Tema chiaro | Tema scuro |
 |---|---|---|
 | **Pagina iniziale** | ![](docs/screenshots/accueil-light.png) | ![](docs/screenshots/accueil-dark.png) |
+| **Piani d'azione** | ![](docs/screenshots/plans-action-light.png) | ![](docs/screenshots/plans-action-dark.png) |
+| **Scheda di un'azione (origini e adeguamenti)** | ![](docs/screenshots/plan-fiche-light.png) | ![](docs/screenshots/plan-fiche-dark.png) |
+| **Roadmap** | ![](docs/screenshots/plan-feuille-light.png) | ![](docs/screenshots/plan-feuille-dark.png) |
 | **Dashboard** | ![](docs/screenshots/dashboard-light.png) | ![](docs/screenshots/dashboard-dark.png) |
 | **Le mie analisi** | ![](docs/screenshots/analyses-light.png) | ![](docs/screenshots/analyses-dark.png) |
 | **Workshop 1 — Inquadramento e base** | ![](docs/screenshots/atelier1-light.png) | ![](docs/screenshots/atelier1-dark.png) |
@@ -240,7 +243,6 @@ Guida di connessione per un assistente (chiave, trasporto, strumenti, errori, in
 | **Mappatura dei rischi** | ![](docs/screenshots/risques-light.png) | ![](docs/screenshots/risques-dark.png) |
 | **Workshop 3 — Mappa dell'ecosistema** | ![](docs/screenshots/ecosystem-radar-light.png) | ![](docs/screenshots/ecosystem-radar-dark.png) |
 | **Progetto 360** | ![](docs/screenshots/projet-360-light.png) | ![](docs/screenshots/projet-360-dark.png) |
-| **Piani d'azione** | ![](docs/screenshots/plans-action-light.png) | ![](docs/screenshots/plans-action-dark.png) |
 | **Incidenti e perdite** | ![](docs/screenshots/grc-incidents-light.png) | ![](docs/screenshots/grc-incidents-dark.png) |
 | **Conformità** | ![](docs/screenshots/grc-conformite-light.png) | ![](docs/screenshots/grc-conformite-dark.png) |
 | **Maturità** | ![](docs/screenshots/maturite-light.png) | ![](docs/screenshots/maturite-dark.png) |

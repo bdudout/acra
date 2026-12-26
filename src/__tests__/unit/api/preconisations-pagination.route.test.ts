@@ -3,9 +3,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 
 const precoFindMany = vi.hoisted(() => vi.fn())
-const lienFindMany = vi.hoisted(() => vi.fn())
+const planFindMany = vi.hoisted(() => vi.fn())
 const ctx = vi.hoisted(() => ({ canDefine: true }))
-vi.mock('@/lib/prisma', () => ({ prisma: { preconisation: { findMany: precoFindMany }, planActionLien: { findMany: lienFindMany } } }))
+vi.mock('@/lib/prisma', () => ({ prisma: { preconisation: { findMany: precoFindMany }, planAction: { findMany: planFindMany } } }))
 vi.mock('@/lib/questionnaire.server', () => ({
   questionnaireContext: vi.fn(async () => ({ ok: true, ctx: { userId: 'u1', orgId: 'o1', role: 'RSSI', canDefine: ctx.canDefine } })),
   refuse: vi.fn(),
@@ -23,7 +23,7 @@ beforeEach(() => {
   ctx.canDefine = true
   precoFindMany.mockImplementation(async (arg: { select?: unknown; where: { id?: { in: string[] } } }) =>
     arg.select ? legers : arg.where.id ? [...arg.where.id.in].reverse().map(id => ({ id, intitule: id })) : legers.map(l => ({ id: l.id, intitule: l.intitule })))
-  lienFindMany.mockResolvedValue([{ targetId: 'p26', planAction: { id: 'pa', titre: 'Plan', statut: 'A_FAIRE', echeance: null } }])
+  planFindMany.mockImplementation(async ({ where }: { where: { liens: { some: { targetId: { in: string[] } } } } }) => !where.liens.some.targetId.in.includes('p26') ? [] : [{ id: 'pa', titre: 'Plan', statut: 'A_FAIRE', echeance: null, liens: [{ type: 'PRECONISATION', targetId: 'p26', ref: null }], ajustements: [] }])
 })
 
 describe('GET /api/preconisations (lot V1)', () => {
@@ -39,8 +39,8 @@ describe('GET /api/preconisations (lot V1)', () => {
     expect(j.pagination).toEqual({ page: 2, taille: 25, total: 60, pages: 3 })
     expect(j.preconisations.map((p: { id: string }) => p.id)).toEqual(Array.from({ length: 25 }, (_, i) => `p${25 + i}`))
     expect(precoFindMany.mock.calls[1][0].where.id.in).toHaveLength(25)
-    expect(lienFindMany.mock.calls[0][0].where.targetId.in).toHaveLength(25)
-    expect(j.preconisations.find((p: { id: string }) => p.id === 'p26').plansAction).toHaveLength(1)
+    expect(planFindMany.mock.calls[0][0].where.liens.some.targetId.in).toHaveLength(25)
+    expect(j.preconisations.find((p: { id: string }) => p.id === 'p26').plansAction).toEqual([{ id: 'pa', titre: 'Plan', statut: 'A_FAIRE', echeance: null }])
     expect(j.synthese).toEqual({ total: 60, parStatut: { RESOLU: 10, OUVERT: 50 } })
     expect(j.canDefine).toBe(true)
   })

@@ -1,21 +1,21 @@
 // ─── Fiche d'un plan d'action, droits et actions proches — accès serveur ─────
 // docs/specs/plan-action-unique.md, R1, R4, R7. Même règle de lecture que la liste (lib/plan-action-origines.server) :
 // un plan est visible si l'une de ses origines NATIVES est lisible, ou s'il est né sans origine (les liens apportés par un
-// ajustement ne le cachent ni ne l'ouvrent à personne) ; sinon seul son responsable le voit,
-// réduit à l'action (comme actionPorteurSeul). Rôle EFFECTIF dans l'organisation de la ressource, fourni par la route.
+// ajustement ne le cachent ni ne l'ouvrent à personne) ; sinon seul le compte désigné comme
+// responsable le voit, réduit à l'action (comme actionPorteurSeul). Rôle EFFECTIF dans l'organisation de la ressource, fourni par la route.
 import { prisma } from './prisma'
 import { getOrgConfig } from './org-config.server'
 import { lienSelonRole } from './action-items'
-import { estMonAction, type IdentiteUtilisateur } from './mes-actions'
+import type { IdentiteUtilisateur } from './mes-actions'
 import { peutGererPlansAction, type UserRole } from './permissions'
 import { lireIdentifiantsExternes } from './strategie'
-import { estNouveau, lienEnAttente, liensNatifs, planLisible, SELECT_AJUSTEMENT_LIEN, type DroitsPlan } from './plan-action-ajustement'
+import { estNouveau, lienEnAttente, liensNatifs, planLisible, plansActifsSur, SELECT_AJUSTEMENT_LIEN, SELECT_LIENS_PLAN, type DroitsPlan } from './plan-action-ajustement'
 import { ACTIONS_PROCHES_MAX, actionsProches } from './plan-action-similarite'
 import type { PlanActionLien, PlanActionLienType } from './plan-action'
 import { porteurActif } from './plan-action-porteur.server'
 import { analyseGelee } from './gel-analyse'
 import { getExigencesFor } from './referentiel.server'
-import { chargerLecturePlans, cleLien, lireOrigines, type LecturePlans, type LienPlan, type OrigineLue } from './plan-action-origines.server'
+import { chargerLecturePlans, cleLien, idsPlansLisibles, lireOrigines, type LecturePlans, type LienPlan, type OrigineLue } from './plan-action-origines.server'
 
 export type Acteur = { id: string; role: UserRole }
 type Cfg = Awaited<ReturnType<typeof getOrgConfig>>
@@ -43,10 +43,10 @@ export async function chargerPlan(orgId: string, id: string, acteur: Acteur, ecr
   const { cfg, lecture, moi } = await lecturePlansOrg(orgId, acteur, ecriture)
   const liensAjustements = plan.ajustements.flatMap((a): LienPlan[] => (a.lienType && a.lienTargetId ? [{ type: a.lienType, targetId: a.lienTargetId, ref: a.lienRef, label: a.lienLabel }] : []))
   const origines = await lireOrigines(lecture, [...plan.liens, ...liensAjustements])
-  const complet = planLisible(plan, l => origines.has(cleLien(l)))
-  // Lire son action : rapprochement du texte, comme « Mes actions ». Répondre à un ajustement : compte enregistré seulement.
+  const complet = (await idsPlansLisibles(lecture, [plan], origines)).has(plan.id)
+  // Compte enregistré seulement, pour lire une action fermée comme pour répondre : un nom se modifie dans son profil.
   const responsable = plan.porteurId === acteur.id
-  if (!complet && !responsable && !estMonAction(plan.porteur, moi, lecture.access.correspondance)) return null
+  if (!complet && !responsable) return null
 
   const modifier = complet && peutGererPlansAction(acteur.role)
   // La réponse revient au responsable. S'il ne désigne aucun compte (équipe, départ, action antérieure), elle ne doit pas
@@ -59,7 +59,7 @@ export type PlanCharge = NonNullable<Awaited<ReturnType<typeof chargerPlan>>>
 
 /** Ajustement livré à l'écran : origine illisible non nommée, motif et motif de refus retirés avec elle (ils
  *  peuvent la décrire). L'intitulé reste : c'est la demande faite au responsable, l'écran de saisie le dit. */
-export function vueAjustement(a: PlanCharge['plan']['ajustements'][number], origines: ReadonlyMap<string, OrigineLue>, role: UserRole) {
+export function vueAjustement(a: PlanCharge['plan']['ajustements'][number], origines: ReadonlyMap<string, OrigineLue>, role: UserRole, estPorteur: boolean) {
   const lien = a.lienType && a.lienTargetId ? { type: a.lienType, targetId: a.lienTargetId, ref: a.lienRef } : null
   const lue = lien ? origines.get(cleLien(lien)) : undefined
   const nommee = !!lue?.nommee
@@ -68,7 +68,7 @@ export function vueAjustement(a: PlanCharge['plan']['ajustements'][number], orig
     lienType: nommee ? a.lienType : null, lienTargetId: nommee ? a.lienTargetId : null, lienRef: nommee ? a.lienRef : null,
     lienLabel: nommee ? lue!.libelle || a.lienLabel : null, lienHref: nommee ? lienSelonRole(lue!.lien, role).lien : null,
     origineMasquee: !!lien && !nommee,
-    echeanceSouhaitee: a.echeanceSouhaitee, statut: a.statut, nouveau: estNouveau(a), demandeurNom: a.demandeurNom,
+    echeanceSouhaitee: a.echeanceSouhaitee, statut: a.statut, nouveau: estPorteur && estNouveau(a), demandeurNom: a.demandeurNom,
     vuLe: a.vuLe, decideLe: a.decideLe, motifRefus: lien && !nommee ? null : a.motifRefus, createdAt: a.createdAt,
   }
 }
@@ -85,7 +85,7 @@ export async function lireFichePlan(orgId: string, id: string, acteur: Acteur) {
   return {
     plan: {
       ...champs, description: c.complet ? champs.description : null, identifiantsExternes: lireIdentifiantsExternes(identifiantsExternes),
-      reduit: !c.complet, liens: nommes, ajustements: ajustements.map(a => vueAjustement(a, c.origines, acteur.role)),
+      reduit: !c.complet, liens: nommes, ajustements: ajustements.map(a => vueAjustement(a, c.origines, acteur.role, c.responsable)),
     },
     droits: c.droits, estResponsable: c.responsable,
   }
@@ -109,7 +109,8 @@ export async function chercherActionsProches(orgId: string, titre: string, acteu
     },
   })
   const origines = await lireOrigines(lecture, details.flatMap(d => d.liens))
-  const parId = new Map(details.filter(d => planLisible(d, l => origines.has(cleLien(l)))).map(d => [d.id, d]))
+  const lisibles = await idsPlansLisibles(lecture, details, origines)
+  const parId = new Map(details.filter(d => lisibles.has(d.id)).map(d => [d.id, d]))
   return proches.flatMap(p => {
     const d = parId.get(p.id)
     return d ? [{ id: p.id, titre: p.titre, porteur: d.porteur, echeance: d.echeance, statut: d.statut, score: p.score }] : []
@@ -125,17 +126,40 @@ export function liensLus<L extends LienPlan & { id: string; createdAt?: Date }>(
 }
 
 /**
- * Actions d'un objet (risque du registre, risque d'analyse) que la personne lit : celles nées sur cet objet, et celles
- * qu'elle lirait dans la liste. Une action née dans une analyse privée puis complétée ici n'est pas montrée aux autres.
+ * Actions d'un objet (risque du registre, risques d'une analyse, préconisation) que la personne lit : celles nées sur cet
+ * objet, et celles qu'elle lirait dans la liste. Une action née dans une analyse privée puis complétée ici n'est pas
+ * montrée aux autres.
  */
-export async function plansLisiblesSurObjet<P extends { liens?: (LienPlan & { createdAt?: Date })[]; ajustements?: Parameters<typeof lienEnAttente>[1] & object }>(
-  orgId: string, plans: P[], objet: { type: string; targetId: string }, acteur: Acteur,
+export async function plansLisiblesSurObjet<P extends { id: string; liens?: (LienPlan & { createdAt?: Date })[]; ajustements?: Parameters<typeof lienEnAttente>[1] & object }>(
+  orgId: string, plans: P[], surObjet: (l: LienPlan) => boolean, acteur: Acteur,
 ): Promise<P[]> {
-  const surObjet = (l: LienPlan) => l.type === objet.type && l.targetId === objet.targetId
   if (plans.every(p => planLisible(p, surObjet))) return plans
   const { lecture } = await lecturePlansOrg(orgId, acteur)
   const origines = await lireOrigines(lecture, plans.flatMap(p => p.liens ?? []))
-  return plans.filter(p => planLisible(p, l => surObjet(l) || origines.has(cleLien(l))))
+  const ids = await idsPlansLisibles(lecture, plans, origines, surObjet)
+  return plans.filter(p => ids.has(p.id))
+}
+
+/** Actions qui répondent aux risques d'une analyse (liens retenus vers elle), parmi celles que la personne lit. */
+export async function plansDeLAnalyse<P extends { id: string; liens: (LienPlan & { createdAt: Date })[]; ajustements: Parameters<typeof lienEnAttente>[1] & object }>(
+  orgId: string, plans: P[], analyseId: string, acteur: Acteur,
+): Promise<P[]> {
+  const surObjet = (l: LienPlan) => l.type === 'RISQUE_ANALYSE' && l.ref === analyseId
+  return plansActifsSur(await plansLisiblesSurObjet(orgId, plans, surObjet, acteur), surObjet)
+}
+
+/** Actions qui répondent à chaque préconisation (liens retenus), parmi celles que la personne lit. */
+export async function plansDesPreconisations(orgId: string, ids: string[], acteur: Acteur) {
+  const surObjet = (l: LienPlan) => l.type === 'PRECONISATION' && ids.includes(l.targetId)
+  const lus = ids.length ? await prisma.planAction.findMany({
+    where: { organizationId: orgId, liens: { some: { type: 'PRECONISATION', targetId: { in: ids } } } }, orderBy: { createdAt: 'asc' },
+    select: { id: true, titre: true, statut: true, echeance: true, ...SELECT_LIENS_PLAN },
+  }) : []
+  const out = new Map<string, { id: string; titre: string; statut: string; echeance: Date | null }[]>()
+  for (const p of plansActifsSur(await plansLisiblesSurObjet(orgId, lus, surObjet, acteur), surObjet)) {
+    for (const id of new Set(p.liens.map(l => l.targetId))) out.set(id, [...(out.get(id) ?? []), p])
+  }
+  return out
 }
 
 /**

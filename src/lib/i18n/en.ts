@@ -300,7 +300,7 @@ export const en: Translations = {
     DEMO_LIMITE_SOUS_ORGS: 'Demo site limit reached: at most 5 sub-organisations per organisation.',
     SOA_LECTURE_SEULE: "Downloading the SoA is not open to your role. Your administrator can allow it for read-only roles.",
     valideur_deja_compte: "You have already validated level 1: another person must validate level 2.",
-    action_partagee: 'This action also answers other requests: only someone who manages action plans can edit it. You can add to it.',
+    action_partagee: 'This action also answers other requests. An action plan manager can change it.',
     origine_non_lisible: 'One origin of this action is not open to you: you can neither remove it nor delete the action.',
     origine_introuvable: 'The item to link cannot be found or is not open to you.',
   },

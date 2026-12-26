@@ -56,9 +56,10 @@ export interface CompteAjustements { total: number; nouveaux: number; proposes: 
 /** Ajustement que le responsable n'a pas encore vu et qui l'attend toujours. */
 export const estNouveau = (a: { statut: string; vuLe?: Date | string | null }) => !a.vuLe && (a.statut === 'PROPOSE' || a.statut === 'RETENU')
 
-export function compterAjustements(l: readonly { statut: string; vuLe?: Date | string | null }[] | null | undefined): CompteAjustements {
+/** `nouveaux` ne compte que pour le compte désigné comme responsable (`estPorteur`) : un homonyme ou un gestionnaire n'en a pas. */
+export function compterAjustements(l: readonly { statut: string; vuLe?: Date | string | null }[] | null | undefined, estPorteur = false): CompteAjustements {
   const a = l ?? []
-  return { total: a.length, nouveaux: a.filter(estNouveau).length, proposes: a.filter(x => x.statut === 'PROPOSE').length }
+  return { total: a.length, nouveaux: estPorteur ? a.filter(estNouveau).length : 0, proposes: a.filter(x => x.statut === 'PROPOSE').length }
 }
 
 interface LienDate { type: string; targetId: string; ref?: string | null; createdAt?: Date }
@@ -95,8 +96,21 @@ export function planLisible<L extends LienDate>(p: { liens?: readonly L[] | null
 export const liensActifs = <L extends LienDate>(liens: readonly L[] | null | undefined, ajustements: readonly AjustementLie[] | null | undefined): L[] =>
   (liens ?? []).filter(l => !lienEnAttente(l, ajustements))
 
+/**
+ * Actions qui répondent vraiment à ces objets, chacune avec ses seuls liens retenus vers eux. À lire partout où une action
+ * compte ou s'affiche sous un objet : un lien qui attend l'accord du responsable n'y compte pas encore.
+ */
+export function plansActifsSur<P extends { liens: readonly LienDate[]; ajustements?: readonly AjustementLie[] | null }>(plans: readonly P[], surObjet: (l: P['liens'][number]) => boolean): P[] {
+  return plans.flatMap(p => {
+    const liens = liensActifs(p.liens, p.ajustements).filter(surObjet)
+    return liens.length ? [{ ...p, liens }] : []
+  })
+}
+
 /** Colonnes d'ajustement nécessaires à ces règles (sélection Prisma). */
 export const SELECT_AJUSTEMENT_LIEN = { statut: true, createdAt: true, lienType: true, lienTargetId: true, lienRef: true } as const
+/** Liens et ajustements à charger avec une action pour appliquer ces règles. */
+export const SELECT_LIENS_PLAN = { liens: { select: { type: true, targetId: true, ref: true, createdAt: true } }, ajustements: { select: SELECT_AJUSTEMENT_LIEN } } as const
 
 export const LIEN_EXTERNE_MAX = 500
 

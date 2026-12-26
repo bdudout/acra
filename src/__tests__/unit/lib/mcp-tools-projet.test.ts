@@ -42,7 +42,7 @@ describe('read_projet', () => {
   })
   it('contexte, échelle, risques référencés R1, R2… (plus critique d’abord) avec cotations, plans et risques visés', async () => {
     db.analyse.findFirst.mockResolvedValue(projet)
-    db.planAction.findMany.mockResolvedValue([{ titre: 'AIPD', statut: 'A_FAIRE', priorite: 'CRITIQUE', echeance: new Date('2027-01-15'), porteur: 'DPO', liens: [{ targetId: 'r2' }] }])
+    db.planAction.findMany.mockResolvedValue([{ id: 'pa1', ajustements: [], titre: 'AIPD', statut: 'A_FAIRE', priorite: 'CRITIQUE', echeance: new Date('2027-01-15'), porteur: 'DPO', liens: [{ type: 'RISQUE_ANALYSE', targetId: 'r2', ref: 'p1' }] }])
     const d = json(await readProjetTool.handler({ analyseId: 'p1' }, ctx))
     expect(d.projet).toMatchObject({ nom: 'Espace adhérent 2027', objectifs: 'Souscription en ligne', patternsArchi: ['EXPOSITION_INTERNET'], miseEnService: '2027-03-01', meteo: 'SOLEIL' })
     expect(d.echelle).toEqual({ niveaux: 4 })

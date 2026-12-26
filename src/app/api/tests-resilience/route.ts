@@ -2,6 +2,7 @@
 // GET ?annee= : tests de l'année + indicateurs du programme + années disponibles.
 // POST : ajoute un test (rôles d'évaluation DORA). Module inactif → 404.
 
+import { plansActifsSur, SELECT_LIENS_PLAN } from '@/lib/plan-action-ajustement'
 import { NextRequest, NextResponse } from 'next/server'
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
@@ -21,10 +22,10 @@ export async function GET(req: NextRequest) {
   const rows = await prisma.testResilience.findMany({ where: { organizationId: ctx.orgId }, select: TEST_SELECT, orderBy: [{ annee: 'desc' }, { datePrevue: 'asc' }] })
   const lites = rows.map(toLite)
   // Actions du plan unifié issues des constats : statut par constat, pour PROPOSER la clôture (jamais automatique).
-  const liensActions = await prisma.planAction.findMany({
+  const liensActions = plansActifsSur(await prisma.planAction.findMany({
     where: { organizationId: ctx.orgId, liens: { some: { type: 'TEST_RESILIENCE' } } },
-    select: { statut: true, liens: { where: { type: 'TEST_RESILIENCE' }, select: { targetId: true, ref: true } } },
-  })
+    select: { statut: true, ...SELECT_LIENS_PLAN },
+  }), l => l.type === 'TEST_RESILIENCE')
   const parTest = new Map<string, { ref: string | null; statut: string }[]>()
   for (const a of liensActions) for (const l of a.liens) parTest.set(l.targetId, [...(parTest.get(l.targetId) ?? []), { ref: l.ref, statut: a.statut }])
   const actionsParConstatMap = Object.fromEntries([...parTest].map(([id, ls]) => [id, actionsParConstat(ls)]))

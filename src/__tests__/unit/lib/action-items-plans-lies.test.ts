@@ -31,8 +31,8 @@ const moiMetier = { name: 'Rémi Metier', email: 'rcd.metier@example.test' }
 const echeance = new Date('2027-03-01T00:00:00Z')
 
 type Lien = { type: string; targetId: string; ref?: string | null }
-const plan = (id: string, liens: Lien[], porteur = 'rcd.metier@example.test') => ({
-  id, titre: `PLAN-${id}`, description: `secret ${id}`, porteur, entite: null, entiteId: null,
+const plan = (id: string, liens: Lien[], porteur = 'rcd.metier@example.test', porteurId: string | null = porteur.includes('@') ? 'u-metier' : null) => ({
+  id, porteurId, titre: `PLAN-${id}`, description: `secret ${id}`, porteur, entite: null, entiteId: null,
   echeance, statut: 'A_FAIRE', priorite: 'MAJEUR', liens,
 })
 const PLANS_LIES = [
@@ -42,6 +42,8 @@ const PLANS_LIES = [
   plan('p-ctl', [{ type: 'CONTROLE', targetId: 'ctl1' }]),
   plan('p-ana', [{ type: 'ANALYSE', targetId: 'a1' }]),
   plan('p-autre', [{ type: 'INCIDENT', targetId: 'inc1' }], 'Bob Autre'),
+  // Son nom, sans compte désigné : ne lui ouvre pas une action dont l'objet ne lui est pas lisible.
+  plan('p-nom', [{ type: 'CONTROLE', targetId: 'ctl1' }], 'Rémi Metier'),
 ]
 
 type Where = Record<string, unknown> & { id?: { in?: string[]; notIn?: string[] }; liens?: { some?: { type?: unknown; ref?: unknown } } }
@@ -98,7 +100,7 @@ describe('gatherActionItems — plans d’action liés (un par type de lien), RS
     const now = new Date('2026-12-16T00:00:00Z')
     expect(filterActionItems(items, { origine: 'incident' }, now).map(i => i.id).sort()).toEqual(['PLAN_ACTION:p-autre', 'PLAN_ACTION:p-inc'])
     expect(filterActionItems(items, { origine: 'audit' }, now)).toHaveLength(2)
-    expect(filterActionItems(items, { origine: 'controle' }, now)).toHaveLength(1)
+    expect(filterActionItems(items, { origine: 'controle' }, now)).toHaveLength(2)
     expect(new Set(items.map(i => i.id)).size).toBe(items.length)
   })
   it('requêtes des objets liés bornées à l’organisation', async () => {

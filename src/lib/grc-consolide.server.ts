@@ -5,6 +5,7 @@
 // Point UNIQUE consommé par les dossiers de comité ET le rapport annuel de
 // contrôle interne — évite toute duplication de requêtes/agrégations.
 
+import { plansActifsSur, SELECT_LIENS_PLAN } from '@/lib/plan-action-ajustement'
 import { prisma } from './prisma'
 import { niveauRisque } from './risk-item'
 import { summarizeActions } from './risk-action'
@@ -46,7 +47,8 @@ export async function gatherGrcConsolide(
 
   const [riskRows, actionRows, incidentRows, controleRows, executionRows, missionRows, constatRows, kriRows, conformiteRows] = await Promise.all([
     prisma.riskItem.findMany({ where: orgFilter, select: { organizationId: true, taxonomieCode: true, graviteInherente: true, vraisemblanceInherente: true, graviteResiduelle: true, vraisemblanceResiduelle: true } }),
-    prisma.planAction.findMany({ where: { ...orgFilter, liens: { some: { type: 'RISQUE' } } }, select: { organizationId: true, statut: true, echeance: true } }),
+    prisma.planAction.findMany({ where: { ...orgFilter, liens: { some: { type: 'RISQUE' } } }, select: { organizationId: true, statut: true, echeance: true, ...SELECT_LIENS_PLAN } })
+      .then(l => plansActifsSur(l, x => x.type === 'RISQUE').map(({ organizationId, statut, echeance }) => ({ organizationId, statut, echeance }))),
     withIncidents ? prisma.incident.findMany({ where: orgFilter, select: { organizationId: true, statut: true, montantBrut: true, recuperations: true, doraCriteres: true } }) : Promise.resolve([]),
     withControles ? prisma.controle.findMany({ where: { ...orgFilter, actif: true }, select: { organizationId: true, niveau: true } }) : Promise.resolve([]),
     withControles ? prisma.controleExecution.findMany({ where: orgFilter, select: { organizationId: true, resultat: true, dateRealisation: true, controle: { select: { niveau: true } } } }) : Promise.resolve([]),

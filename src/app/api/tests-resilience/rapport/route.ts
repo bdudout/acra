@@ -5,6 +5,7 @@
 // Accessible depuis la page Rapports (livrable de gouvernance, pas une sortie du module de tests).
 // Lecture ouverte aux rôles du contexte ; rate limit d'export ; journal EXPORT.
 
+import { plansActifsSur, SELECT_LIENS_PLAN } from '@/lib/plan-action-ajustement'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getServerT } from '@/lib/i18n'
@@ -36,7 +37,8 @@ export async function GET(req: NextRequest) {
     // Livrable GRC global : registre TIC (art. 28), constats du régulateur, plans d'action issus des tests.
     prisma.arrangementTic.findMany({ where: { organizationId: ctx.orgId }, select: { criticite: true, dateFin: true, questionnaire: true } }),
     prisma.auditConstat.findMany({ where: { organizationId: ctx.orgId, source: 'REGULATEUR' }, select: { statut: true, echeance: true } }),
-    prisma.planAction.findMany({ where: { organizationId: ctx.orgId, liens: { some: { type: 'TEST_RESILIENCE' } } }, select: { statut: true, echeance: true } }),
+    prisma.planAction.findMany({ where: { organizationId: ctx.orgId, liens: { some: { type: 'TEST_RESILIENCE' } } }, select: { statut: true, echeance: true, ...SELECT_LIENS_PLAN } })
+      .then(l => plansActifsSur(l, x => x.type === 'TEST_RESILIENCE')),
   ])
   const termine = (st: string) => st === 'RESOLU' || st === 'VERIFIE' || st === 'ACCEPTE' || st === 'FAIT'
   const dansUnAn = new Date(now.getTime() + 365 * 86_400_000)

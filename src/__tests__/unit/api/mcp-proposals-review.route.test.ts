@@ -51,6 +51,9 @@ vi.mock('@/lib/org-context.server', () => ({
   analyseAccessWhere: vi.fn(async () => ({})),
   getEffectiveRoleForOrg: vi.fn(async () => effRole.value),
 }))
+// Contrôle de l'ancre (lisible, non gelée) : règle testée sur base réelle (db/plan-action-unique).
+const verifierLien = vi.hoisted(() => vi.fn(async (_o: string, lien: unknown): Promise<unknown> => ({ ok: true, lien })))
+vi.mock('@/lib/plan-action-fiche.server', () => ({ verifierLien }))
 vi.mock('@/lib/logger', () => ({ auditLog: vi.fn(), getClientIp: vi.fn(() => '') }))
 const gel = { value: false }
 vi.mock('@/lib/org-config.server', () => ({
@@ -217,8 +220,18 @@ describe('PATCH /api/mcp-proposals/[id]', () => {
     expect(planActionCreate).toHaveBeenCalledTimes(1)
     const data = argOf(planActionCreate).data
     expect(data).toMatchObject({ organizationId: 'orgA', titre: 'Durcir le VPN' })
-    expect(data.liens).toEqual({ create: [{ type: 'RISQUE', targetId: 'ri1' }] })
+    expect(data.liens).toEqual({ create: [{ type: 'RISQUE', targetId: 'ri1', label: null }] })
+    expect(verifierLien).toHaveBeenCalledWith('orgA', { type: 'RISQUE', targetId: 'ri1' }, { id: 'reviewer', role: 'RISK_MANAGER' })
     expect(decision('ACCEPTEE')).toMatchObject({ statut: 'ACCEPTEE', appliedId: 'plan-new' })
+  })
+
+  it('plan_action : ancre gelée ou fermée au relecteur → refus transmis, la proposition reste à traiter', async () => {
+    proposalFindUnique.mockResolvedValue({ id: 'p1', statut: 'EN_ATTENTE', type: 'plan_action', targetType: 'RISQUE', targetId: 'ri1', organizationId: 'orgA', payload: { titre: 'X' } })
+    riskItemCount.mockResolvedValue(1); effRole.value = 'RISK_MANAGER'
+    verifierLien.mockResolvedValueOnce({ ok: false, status: 403, error: 'ANALYSE_GELEE' })
+    const res = await PATCH(req({ action: 'accept' }), params)
+    expect([res.status, (await res.json()).error]).toEqual([403, 'ANALYSE_GELEE'])
+    expect(planActionCreate).not.toHaveBeenCalled(); expect(proposalUpdate).not.toHaveBeenCalled()
   })
 
   it('plan_action : rôle NON gouvernance (ANALYSTE) → 403, aucune écriture', async () => {

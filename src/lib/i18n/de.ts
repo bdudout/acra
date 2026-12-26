@@ -300,7 +300,7 @@ export const de: Translations = {
     DEMO_LIMITE_SOUS_ORGS: 'Grenze der Demo-Website erreicht: höchstens 5 Unterorganisationen pro Organisation.',
     SOA_LECTURE_SEULE: "Das Herunterladen der SoA ist für Ihre Rolle nicht freigegeben. Ihr Administrator kann es für Rollen mit Lesezugriff erlauben.",
     valideur_deja_compte: "Sie haben Stufe 1 bereits freigegeben: Eine andere Person muss Stufe 2 freigeben.",
-    action_partagee: 'Diese Maßnahme beantwortet auch andere Anfragen: Nur wer Maßnahmenpläne verwaltet, kann sie ändern. Sie können sie ergänzen.',
+    action_partagee: 'Diese Maßnahme beantwortet auch andere Anfragen. Wer den Maßnahmenplan verwaltet, kann sie ändern.',
     origine_non_lisible: 'Ein Ursprung dieser Maßnahme ist für Sie nicht zugänglich: Sie können ihn nicht entfernen und die Maßnahme nicht löschen.',
     origine_introuvable: 'Das zuzuordnende Element wurde nicht gefunden oder ist für Sie nicht zugänglich.',
   },

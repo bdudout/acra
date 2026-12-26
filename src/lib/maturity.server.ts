@@ -5,6 +5,7 @@
 // du suivi `Conformite` org-wide (entite = "") du référentiel. La logique
 // décidable (échelle, fusion, écarts, synthèse) est dans la lib pure `maturity.ts`.
 
+import { plansActifsSur, SELECT_LIENS_PLAN } from '@/lib/plan-action-ajustement'
 import { getServerSession } from 'next-auth'
 import { authOptions } from './auth'
 import { prisma } from './prisma'
@@ -89,10 +90,10 @@ export async function loadMaturityProfile(orgId: string, referentiel: string, lo
   const conformite: Record<string, ConformiteStatut> = {}
   for (const e of sanitizeConformite(row?.entries, refs)) conformite[e.ref] = e.statut
 
-  const actionRows = await prisma.planAction.findMany({
+  const actionRows = plansActifsSur(await prisma.planAction.findMany({
     where: { organizationId: orgId, liens: { some: { type: 'CONFORMITE', targetId: referentiel } } },
-    select: { statut: true, echeance: true, liens: { where: { type: 'CONFORMITE', targetId: referentiel }, select: { ref: true } } },
-  })
+    select: { statut: true, echeance: true, ...SELECT_LIENS_PLAN },
+  }), l => l.type === 'CONFORMITE' && l.targetId === referentiel)
 
   return {
     referentiel, conformiteId: row?.id ?? null, items, categories, maturites, maturiteCible, conformite,

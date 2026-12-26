@@ -5,10 +5,11 @@
 // Mêmes règles que les écrans des objets : analyses (analyseWhereClause), conformité (peutLireConformite), audit et
 // contrôle (acces-resultats), registre et incidents (module actif). Objets lus par identifiant ET organisation, sans N+1.
 import { prisma } from './prisma'
+import { liensNatifs, planLisible } from './plan-action-ajustement'
 import type { ActionOrigine } from './action-items'
 import type { CorrespondanceMesActions, IdentiteUtilisateur } from './mes-actions'
 import { analysePlansWhereClause, voitPlansAnalysesPrivees } from './plans-visibilite'
-import { analyseWhereClause, hasGlobalReadDispositif, peutLireConformite, type OrgScopeContext, type UserRole } from './permissions'
+import { analyseWhereClause, hasGlobalReadDispositif, isAdminRole, peutLireConformite, type OrgScopeContext, type UserRole } from './permissions'
 import { accesResultats } from './acces-resultats.server'
 import type { AccesResultats } from './acces-resultats'
 
@@ -201,4 +202,44 @@ export async function liensReserves<L extends LienPlan>(ctx: LecturePlans, liens
       : l.type === 'PRECONISATION' && (await prisma.preconisation.count(enOrg(l))) > 0) reserves.push(l)
   }
   return reserves
+}
+
+type PlanLu = { id: string; liens?: readonly (LienPlan & { createdAt?: Date })[] | null; ajustements?: Parameters<typeof planLisible>[0]['ajustements'] }
+
+/**
+ * Règle UNIQUE : parmi ces actions, celles que la personne lit EN ENTIER (née sans origine, ou dont une origine native est
+ * lisible). S'y ajoutent, pour l'ADMINISTRATEUR seulement, celles dont toutes les origines natives ont disparu (objet
+ * supprimé, analyse en corbeille) : sans lui, plus personne ne pourrait les reprendre. `aussi` : liens ouverts par ailleurs.
+ */
+export async function idsPlansLisibles(ctx: LecturePlans, plans: readonly PlanLu[], origines: ReadonlyMap<string, OrigineLue>, aussi: (l: LienPlan) => boolean = () => false): Promise<Set<string>> {
+  const out = new Set(plans.filter(p => planLisible(p, l => aussi(l) || origines.has(cleLien(l)))).map(p => p.id))
+  if (!isAdminRole(ctx.access.role)) return out
+  const fermes = plans.filter(p => !out.has(p.id)).map(p => ({ id: p.id, natifs: liensNatifs(p.liens, p.ajustements) }))
+  if (!fermes.length) return out
+  const presents = await liensPresents(ctx.orgId, fermes.flatMap(p => p.natifs))
+  for (const p of fermes) if (!p.natifs.some(l => presents.has(cleLien(l)))) out.add(p.id)
+  return out
+}
+
+/** Liens dont l'objet existe encore dans l'organisation (analyse hors corbeille), module actif ou non. */
+async function liensPresents(orgId: string, liens: readonly LienPlan[]): Promise<Set<string>> {
+  const analyseDe = (l: LienPlan) => (l.type === 'RISQUE_ANALYSE' ? l.ref ?? '' : l.targetId)
+  const de = (...types: string[]) => [...new Set(liens.filter(l => types.includes(l.type)).map(analyseDe))]
+  const lire = async (types: string[], requete: (where: { organizationId: string; id: { in: string[] } }) => Promise<{ id: string }[]>) => {
+    const ids = de(...types)
+    return ids.length ? (await requete({ organizationId: orgId, id: { in: ids } })).map(x => types.map(t => `${t}|${x.id}`)).flat() : []
+  }
+  const select = { id: true } as const
+  const cles = new Set((await Promise.all([
+    lire(['ANALYSE', 'RISQUE_ANALYSE'], where => prisma.analyse.findMany({ where: { ...where, deletedAt: null }, select })),
+    lire(['RISQUE'], where => prisma.riskItem.findMany({ where, select })),
+    lire(['INCIDENT'], where => prisma.incident.findMany({ where, select })),
+    lire(['AUDIT'], where => prisma.auditMission.findMany({ where, select })),
+    lire(['AUDIT'], where => prisma.auditConstat.findMany({ where, select })),
+    lire(['CONTROLE'], where => prisma.controle.findMany({ where, select })),
+    lire(['TEST_RESILIENCE'], where => prisma.testResilience.findMany({ where, select })),
+    lire(['PRECONISATION'], where => prisma.preconisation.findMany({ where, select })),
+  ])).flat())
+  // Un référentiel de conformité est un code, pas un objet : il ne disparaît pas.
+  return new Set(liens.filter(l => l.type === 'CONFORMITE' || cles.has(`${l.type}|${analyseDe(l)}`)).map(cleLien))
 }

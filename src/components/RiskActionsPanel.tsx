@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from 'react'
 import { useTranslation } from '@/lib/i18n/context'
-import { apiErrorMessage } from '@/lib/api-error'
+import { apiErrorMessage, isApiErrorCode } from '@/lib/api-error'
 import { RISK_ACTION_STATUTS, ACTION_PRIORITES, DEFAULT_ACTION_DELAIS_MOIS, defaultEcheanceForPriorite, ACTION_PRIORITE_BADGE as PRIORITE_BADGE, type ActionDelaisMois } from '@/lib/risk-action'
 import { suggestionsFromValues } from '@/lib/form-defaults'
+import ResponsableInput from '@/components/ResponsableInput'
 import ActionsProches, { type ActionProche } from '@/components/ActionsProches'
 
 export interface ActionsSummary {
@@ -42,6 +43,7 @@ export default function RiskActionsPanel({ riskId, orgId, canEdit, onChange }: {
   // Action ouverte à compléter au lieu d'en créer une (docs/specs/plan-action-unique.md, R1).
   const [aCompleter, setACompleter] = useState<ActionProche | null>(null)
   const [detachee, setDetachee] = useState(false)
+  const [refus, setRefus] = useState<string | null>(null)
 
   async function reload() {
     const d = await fetch(`/api/risk-items/${riskId}/actions`).then(x => x.ok ? x.json() : { actions: [] })
@@ -85,20 +87,21 @@ export default function RiskActionsPanel({ riskId, orgId, canEdit, onChange }: {
   }
   async function remove(id: string) {
     if (!confirm(a.confirmDelete)) return
-    const res = await fetch(`/api/risk-items/${riskId}/actions/${id}`, { method: 'DELETE' })
-    const d = res.ok ? await res.json().catch(() => null) as { effet?: string } | null : null
+    setRefus(null); setDetachee(false)
+    const res = await fetch(`/api/risk-items/${riskId}/actions/${id}`, { method: 'DELETE' }).catch(() => null)
+    const d = await res?.json().catch(() => null) as { effet?: string; error?: string } | null
+    if (!res?.ok) { setRefus(isApiErrorCode(d?.error) ? t.apiErrors[d.error] : t.plansActions.fiche.erreur); return }
     setDetachee(d?.effet === 'detachee'); reload(); onChange()
   }
 
   const inp = 'px-2 py-1.5 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
   // Autocomplétion du responsable à partir des actions déjà saisies sur ce risque.
-  // id scopé par riskId (plusieurs panneaux peuvent coexister sur une même page).
-  const respListId = `acra-riskaction-resp-${riskId}`
   const responsableSug = suggestionsFromValues(actions.map(x => x.responsable))
 
   return (
     <div>
       {detachee && <p role="status" className="mb-2 text-xs text-gray-600 dark:text-gray-300">{t.plansActions.detachee}</p>}
+      {refus && <p role="alert" className="mb-2 text-sm text-red-700">{refus}</p>}
       <div className="flex items-center justify-between mb-2">
         <p className="text-sm font-semibold text-gray-700 dark:text-gray-200">{a.title}</p>
         {canEdit && !showForm && <button onClick={openAdd} className="btn-secondary text-xs">{a.addBtn}</button>}
@@ -111,8 +114,7 @@ export default function RiskActionsPanel({ riskId, orgId, canEdit, onChange }: {
           {!editId && <ActionsProches orgId={orgId} titre={form.intitule} selection={aCompleter} onSelection={setACompleter} />}
           <div className="flex flex-wrap gap-2 items-center">
             {!aCompleter && <>
-            <input value={form.responsable} onChange={e => setForm(f => ({ ...f, responsable: e.target.value }))} placeholder={a.responsablePlaceholder} list={respListId} className={inp} />
-            <datalist id={respListId}>{responsableSug.map(s => <option key={s} value={s} />)}</datalist>
+            <ResponsableInput value={form.responsable} onChange={v => setForm(f => ({ ...f, responsable: v }))} placeholder={a.responsablePlaceholder} suggestions={responsableSug} className={inp} />
             <select value={form.priorite} onChange={e => changePriorite(e.target.value)} className={inp} aria-label={a.priorite}>
               {ACTION_PRIORITES.map(p => <option key={p} value={p}>{(a.priorites as Record<string, string>)[p] ?? p}</option>)}
             </select>

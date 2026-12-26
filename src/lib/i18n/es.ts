@@ -300,7 +300,7 @@ export const es: Translations = {
     DEMO_LIMITE_SOUS_ORGS: 'Límite del sitio de demostración alcanzado: como máximo 5 suborganizaciones por organización.',
     SOA_LECTURE_SEULE: "La descarga de la SoA no está abierta a su rol. Su administrador puede permitirla para los roles de solo lectura.",
     valideur_deja_compte: "Ya ha validado el nivel 1: otra persona debe validar el nivel 2.",
-    action_partagee: 'Esta acción responde también a otras solicitudes: solo quien gestiona los planes de acción puede modificarla. Usted puede completarla.',
+    action_partagee: 'Esta acción responde también a otras solicitudes. Un gestor del plan de acción puede modificarla.',
     origine_non_lisible: 'Un origen de esta acción no le es accesible: no puede retirarlo ni eliminar la acción.',
     origine_introuvable: 'El elemento que desea vincular no existe o no le es accesible.',
   },

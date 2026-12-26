@@ -233,6 +233,9 @@ démonstration de bout en bout : [`docs/demo/mcp-projet-360.md`](docs/demo/mcp-p
 | | Thème clair | Thème sombre |
 |---|---|---|
 | **Page d'accueil** | ![](docs/screenshots/accueil-light.png) | ![](docs/screenshots/accueil-dark.png) |
+| **Plans d'action** | ![](docs/screenshots/plans-action-light.png) | ![](docs/screenshots/plans-action-dark.png) |
+| **Fiche d'une action (origines et ajustements)** | ![](docs/screenshots/plan-fiche-light.png) | ![](docs/screenshots/plan-fiche-dark.png) |
+| **Feuille de route** | ![](docs/screenshots/plan-feuille-light.png) | ![](docs/screenshots/plan-feuille-dark.png) |
 | **Tableau de bord** | ![](docs/screenshots/dashboard-light.png) | ![](docs/screenshots/dashboard-dark.png) |
 | **Mes analyses** | ![](docs/screenshots/analyses-light.png) | ![](docs/screenshots/analyses-dark.png) |
 | **Atelier 1 — Cadrage & socle** | ![](docs/screenshots/atelier1-light.png) | ![](docs/screenshots/atelier1-dark.png) |
@@ -240,7 +243,6 @@ démonstration de bout en bout : [`docs/demo/mcp-projet-360.md`](docs/demo/mcp-p
 | **Cartographie des risques** | ![](docs/screenshots/risques-light.png) | ![](docs/screenshots/risques-dark.png) |
 | **Atelier 3 — Cartographie de l'écosystème** | ![](docs/screenshots/ecosystem-radar-light.png) | ![](docs/screenshots/ecosystem-radar-dark.png) |
 | **Projet 360** | ![](docs/screenshots/projet-360-light.png) | ![](docs/screenshots/projet-360-dark.png) |
-| **Plans d'action** | ![](docs/screenshots/plans-action-light.png) | ![](docs/screenshots/plans-action-dark.png) |
 | **Incidents & pertes** | ![](docs/screenshots/grc-incidents-light.png) | ![](docs/screenshots/grc-incidents-dark.png) |
 | **Conformité** | ![](docs/screenshots/grc-conformite-light.png) | ![](docs/screenshots/grc-conformite-dark.png) |
 | **Maturité** | ![](docs/screenshots/maturite-light.png) | ![](docs/screenshots/maturite-dark.png) |

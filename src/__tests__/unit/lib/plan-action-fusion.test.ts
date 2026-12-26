@@ -49,7 +49,7 @@ describe('fusionnerPlans', () => {
     const r = fusionnerPlans([risque, autre], detail([lien('RISQUE', 'r1')], [
       { statut: 'PROPOSE', vuLe: null, createdAt: NOW }, { statut: 'RETENU', vuLe: NOW, createdAt: NOW },
     ]), origines, rien)
-    expect(r.map(i => i.ajustements)).toEqual([{ total: 2, nouveaux: 1, proposes: 1 }, { total: 0, nouveaux: 0, proposes: 0 }])
+    expect(r.map(i => i.ajustements)).toEqual([{ total: 2, nouveaux: 0, proposes: 1 }, { total: 0, nouveaux: 0, proposes: 0 }])
     expect(r.map(i => i.planActionId)).toEqual(['p1', null])
     expect(r[1].origines).toEqual([o('risque', 'Autre', null)])
   })

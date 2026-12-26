@@ -11,8 +11,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getAnalyseScope, roleSurRessource } from '@/lib/org-context.server'
 import { lecturePlansOrg, liensLus, verifierLien } from '@/lib/plan-action-fiche.server'
-import { planLisible, SELECT_AJUSTEMENT_LIEN } from '@/lib/plan-action-ajustement'
-import { cleLien, lireOrigines } from '@/lib/plan-action-origines.server'
+import { SELECT_AJUSTEMENT_LIEN } from '@/lib/plan-action-ajustement'
+import { idsPlansLisibles, lireOrigines } from '@/lib/plan-action-origines.server'
 import { champsPorteur } from '@/lib/plan-action-porteur.server'
 import { canReadOrgResource, peutGererPlansAction } from '@/lib/permissions'
 import { requireSession } from '@/lib/route-guard.server'
@@ -60,7 +60,8 @@ export async function GET(req: NextRequest, { params }: Params) {
   const { lecture } = await lecturePlansOrg(orgId, { id: g.user.id, role: await roleSurRessource(g.user.id, g.user.role, orgId) })
   const origines = await lireOrigines(lecture, candidats.flatMap(p => p.liens))
   const lus = new Map(candidats.map(p => [p.id, liensLus(p, origines)]))
-  const legers = candidats.filter(p => planLisible(p, l => origines.has(cleLien(l)))
+  const lisibles = await idsPlansLisibles(lecture, candidats, origines)
+  const legers = candidats.filter(p => lisibles.has(p.id)
     && (!isLienType(type) || lus.get(p.id)!.some(l => l.type === type && (!targetId || l.targetId === targetId))))
   const detail = async (ids: string[]) => {
     const rang = new Map(ids.map((id, i) => [id, i]))

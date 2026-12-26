@@ -67,9 +67,10 @@ export default function RiskPlans({ analyseId, orgId, riskId, editable, onCount 
   }
 
   async function supprimer(planId: string) {
+    setErreur(null); setDetachee(false)
     const res = await fetch(`${base}/${planId}`, { method: 'DELETE' }).catch(() => null)
-    if (!res?.ok) return
-    const d = await res.json().catch(() => null) as { effet?: string } | null
+    const d = await res?.json().catch(() => null) as { effet?: string; error?: string } | null
+    if (!res?.ok) { setErreur(isApiErrorCode(d?.error) ? t.apiErrors[d.error] : t.plansActions.fiche.erreur); return }
     setDetachee(d?.effet === 'detachee')
     setRows(prev => prev.filter(r => r.id !== planId))
   }

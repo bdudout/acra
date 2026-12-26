@@ -6,6 +6,7 @@
 // (action orpheline). Ne touche pas aux liens (rattachements).
 
 import { useState } from 'react'
+import ResponsableInput from '@/components/ResponsableInput'
 import { useTranslation } from '@/lib/i18n/context'
 import { ACTION_PRIORITES, RISK_ACTION_STATUTS } from '@/lib/risk-action'
 
@@ -52,7 +53,7 @@ export default function PlanActionEditor({ orgId, action, onSaved, onCancel }: {
     <div className="mt-2 rounded-lg border border-ebios-200 bg-ebios-50/50 dark:border-ebios-500/30 dark:bg-ebios-500/10 p-2 flex flex-wrap items-end gap-1.5">
       {error && <p className="w-full text-[11px] text-red-600">{pa.editError}</p>}
       <input value={titre} onChange={e => setTitre(e.target.value)} placeholder={pa.colTitre} aria-label={pa.colTitre} className={`${inp} flex-1 min-w-48`} />
-      <input value={porteur} onChange={e => setPorteur(e.target.value)} placeholder={pa.colPorteur} aria-label={pa.colPorteur} className={`${inp} min-w-32`} />
+      <ResponsableInput value={porteur} onChange={setPorteur} placeholder={pa.colPorteur} aria-label={pa.colPorteur} className={`${inp} min-w-32`} />
       <input type="date" value={echeance} onChange={e => setEcheance(e.target.value)} title={pa.colEcheance} aria-label={pa.colEcheance} className={inp} />
       <select value={priorite} onChange={e => setPriorite(e.target.value)} title={pa.colPriorite} aria-label={pa.colPriorite} className={inp}>
         {ACTION_PRIORITES.map(p => <option key={p} value={p}>{pa.priorites[p]}</option>)}

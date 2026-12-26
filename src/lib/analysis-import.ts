@@ -12,7 +12,7 @@ import { atelierContentSchema, hasAtelierContent, writeAtelierContent } from '@/
 import { normalizePatterns, PATTERNS_MAX_MAX } from '@/lib/patterns-archi'
 import { divergencesNiveauRisque } from '@/lib/import-niveau-risque'
 import { getEffectiveScaleConfig } from '@/lib/configuration-server'
-import { resoudrePorteurId } from '@/lib/plan-action-porteur.server'
+import { champsPorteur } from '@/lib/plan-action-porteur.server'
 import type { ScaleConfig } from '@/lib/risk-scale'
 
 const string = z.string().trim().min(1).max(255)
@@ -120,14 +120,15 @@ const IMPORT_TX_OPTIONS = { timeout: 60_000, maxWait: 10_000 } as const
  * (sans ref, le plan est invisible dans les compteurs du registre et son lien
  * profond est cassé).
  */
+type ComptesResponsables = Map<string, Awaited<ReturnType<typeof champsPorteur>>>
 /** Comptes désignés par les responsables des actions importées, résolus avant la transaction. */
-async function comptesResponsables(input: AnalysisImportRequest, organizationId: string): Promise<Map<string, string | null>> {
-  const out = new Map<string, string | null>()
-  for (const r of new Set(input.actions.map(a => a.responsible).filter((x): x is string => !!x))) out.set(r, await resoudrePorteurId(organizationId, r))
+async function comptesResponsables(input: AnalysisImportRequest, organizationId: string): Promise<ComptesResponsables> {
+  const out: ComptesResponsables = new Map()
+  for (const r of new Set(input.actions.map(a => a.responsible).filter((x): x is string => !!x))) out.set(r, await champsPorteur(organizationId, r))
   return out
 }
 
-async function writeImportContent(tx: Prisma.TransactionClient, input: AnalysisImportRequest, ctx: { analyseId: string; organizationId: string; userId: string; porteurs: Map<string, string | null> }) {
+async function writeImportContent(tx: Prisma.TransactionClient, input: AnalysisImportRequest, ctx: { analyseId: string; organizationId: string; userId: string; porteurs: ComptesResponsables }) {
   const risks = new Map<string, string>()
   for (const row of input.risks) {
     const gravity = clampInt(row.gravity, 1, 4, 2) as number
@@ -156,7 +157,7 @@ async function writeImportContent(tx: Prisma.TransactionClient, input: AnalysisI
   }
   for (const row of input.actions) {
     const riskId = row.riskExternalId ? risks.get(row.riskExternalId) : undefined
-    const action = await tx.planAction.create({ data: { organizationId: ctx.organizationId, titre: row.title, description: row.description, porteur: row.responsible, porteurId: ctx.porteurs.get(row.responsible ?? '') ?? null, echeance: optionalDate(row.dueDate), createdById: ctx.userId }, select: { id: true } })
+    const action = await tx.planAction.create({ data: { organizationId: ctx.organizationId, titre: row.title, description: row.description, ...(ctx.porteurs.get(row.responsible ?? '') ?? { porteur: row.responsible, porteurId: null }), echeance: optionalDate(row.dueDate), createdById: ctx.userId }, select: { id: true } })
     if (riskId) await link(action.id, riskId, row.title)
     if (row.externalId) actions.set(row.externalId, action.id)
   }

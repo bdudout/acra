@@ -231,6 +231,9 @@ Guía de conexión para un asistente (clave, transporte, herramientas, errores, 
 | | Tema claro | Tema oscuro |
 |---|---|---|
 | **Página de inicio** | ![](docs/screenshots/accueil-light.png) | ![](docs/screenshots/accueil-dark.png) |
+| **Planes de acción** | ![](docs/screenshots/plans-action-light.png) | ![](docs/screenshots/plans-action-dark.png) |
+| **Ficha de una acción (orígenes y ajustes)** | ![](docs/screenshots/plan-fiche-light.png) | ![](docs/screenshots/plan-fiche-dark.png) |
+| **Hoja de ruta** | ![](docs/screenshots/plan-feuille-light.png) | ![](docs/screenshots/plan-feuille-dark.png) |
 | **Panel** | ![](docs/screenshots/dashboard-light.png) | ![](docs/screenshots/dashboard-dark.png) |
 | **Mis análisis** | ![](docs/screenshots/analyses-light.png) | ![](docs/screenshots/analyses-dark.png) |
 | **Taller 1 — Encuadre y base** | ![](docs/screenshots/atelier1-light.png) | ![](docs/screenshots/atelier1-dark.png) |
@@ -238,7 +241,6 @@ Guía de conexión para un asistente (clave, transporte, herramientas, errores, 
 | **Mapa de riesgos** | ![](docs/screenshots/risques-light.png) | ![](docs/screenshots/risques-dark.png) |
 | **Taller 3 — Cartografía del ecosistema** | ![](docs/screenshots/ecosystem-radar-light.png) | ![](docs/screenshots/ecosystem-radar-dark.png) |
 | **Proyecto 360** | ![](docs/screenshots/projet-360-light.png) | ![](docs/screenshots/projet-360-dark.png) |
-| **Planes de acción** | ![](docs/screenshots/plans-action-light.png) | ![](docs/screenshots/plans-action-dark.png) |
 | **Incidentes y pérdidas** | ![](docs/screenshots/grc-incidents-light.png) | ![](docs/screenshots/grc-incidents-dark.png) |
 | **Cumplimiento** | ![](docs/screenshots/grc-conformite-light.png) | ![](docs/screenshots/grc-conformite-dark.png) |
 | **Madurez** | ![](docs/screenshots/maturite-light.png) | ![](docs/screenshots/maturite-dark.png) |

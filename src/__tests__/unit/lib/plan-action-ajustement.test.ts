@@ -54,11 +54,13 @@ describe('decisionAjustement', () => {
 })
 
 describe('compterAjustements', () => {
-  it('nouveau = pas encore vu par le responsable et encore à traiter', () => {
+  it('nouveau = pas encore vu et encore à traiter, pour le seul compte désigné comme responsable', () => {
     const vu = new Date()
-    expect(compterAjustements([
+    const l = [
       { statut: 'PROPOSE', vuLe: null }, { statut: 'RETENU', vuLe: null }, { statut: 'RETENU', vuLe: vu }, { statut: 'REFUSE', vuLe: null }, { statut: 'FAIT', vuLe: null },
-    ])).toEqual({ total: 5, nouveaux: 2, proposes: 1 })
+    ]
+    expect(compterAjustements(l, true)).toEqual({ total: 5, nouveaux: 2, proposes: 1 })
+    expect(compterAjustements(l)).toEqual({ total: 5, nouveaux: 0, proposes: 1 })
     expect(compterAjustements(undefined)).toEqual({ total: 0, nouveaux: 0, proposes: 0 })
   })
 })

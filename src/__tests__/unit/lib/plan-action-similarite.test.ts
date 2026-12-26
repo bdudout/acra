@@ -34,12 +34,16 @@ describe('similariteTitres', () => {
     ['Implantar el doble factor', 'Desplegar la autenticación multifactor'],
     ['Introdurre l’autenticazione a due fattori', 'Attivare l’autenticazione a più fattori'],
     ['Mettre en œuvre le chiffrement des sauvegardes', 'Chiffrer les sauvegardes'],
+    ['Imposer l’authentification forte', 'Déployer le MFA'],
   ])('même travail dit autrement : « %s » ≈ « %s »', (x, y) => { expect(proche(x, y)).toBe(true) })
   it.each([
     ['Mettre en place une cellule de crise', 'Mettre en place un SIEM'],
     ['Mettre à jour la PSSI', 'Mettre à jour les serveurs'],
     ['Tester les sauvegardes', 'Chiffrer les sauvegardes'],
     ['Déployer le MFA', 'Authentification des documents'],
+    ['Déployer le MFA', 'Désactiver le MFA pour les comptes de service'],
+    ['Installer le VPN', 'Supprimer le VPN'],
+    ['Déployer le MFA', 'Analyser les deux facteurs de risque'],
   ])('verbe commun, travail différent : « %s » ≠ « %s »', (x, y) => { expect(proche(x, y)).toBe(false) })
   it('intitulé vide ou réduit à des mots vides : 0', () => {
     expect(similariteTitres('', 'Déployer le MFA')).toBe(0)

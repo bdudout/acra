@@ -8,6 +8,7 @@
 //    projet 360 à approuver, dérogation en revue.
 // Chaque source garde ses règles, son paramétrage et son marqueur anti-doublon (`rappelLe` ou
 // `alerteeLe`) : le passage est idempotent, quel que soit le nombre d'appels.
+import { liensActifs, SELECT_LIENS_PLAN } from '@/lib/plan-action-ajustement'
 import { prisma } from './prisma'
 import { getOrgConfig } from './org-config.server'
 import { evaluerKri, type KriSens } from './kri'
@@ -91,7 +92,7 @@ async function passageRelances(now: Date, apercu: boolean): Promise<ResultatRela
     }),
     prisma.planAction.findMany({
       where: { statut: { in: ['A_FAIRE', 'EN_COURS'] } },
-      select: { id: true, organizationId: true, titre: true, echeance: true, createdAt: true, rappelLe: true, porteur: true, liens: { where: { type: 'PRECONISATION' }, select: { targetId: true } } },
+      select: { id: true, organizationId: true, titre: true, echeance: true, createdAt: true, rappelLe: true, porteur: true, porteurId: true, ...SELECT_LIENS_PLAN },
       take: 10000,
     }),
     prisma.preconisation.findMany({
@@ -251,9 +252,11 @@ async function passageRelances(now: Date, apercu: boolean): Promise<ResultatRela
     const cfg = await cfgOf(pa.organizationId)
     const type = typeRelance(pa, cfg.relances, now)
     if (!type) continue
-    // Responsable : celui de la préconisation liée, sinon le porteur reconnu (e-mail ou nom), sinon la gouvernance.
-    const viaPreco = pa.liens.map(l => responsablePreco.get(l.targetId)).filter((v): v is string => !!v)
+    // Responsable : celui de la préconisation liée, sinon le compte désigné, sinon le porteur reconnu (e-mail ou nom), sinon la gouvernance.
+    const viaPreco = liensActifs(pa.liens, pa.ajustements).filter(l => l.type === 'PRECONISATION').map(l => responsablePreco.get(l.targetId)).filter((v): v is string => !!v)
     let responsables: Membre['user'][] = viaPreco.flatMap(id => users.get(id) ?? []).filter(u => versDest(u).length)
+    // Compte désigné d'abord ; à défaut, le texte (e-mail ou nom), comme « Mes actions ».
+    if (!responsables.length && pa.porteurId) responsables = (await membres(pa.organizationId)).map(m => m.user).filter(u => u.id === pa.porteurId && versDest(u).length)
     if (!responsables.length && pa.porteur) {
       const cle = pa.porteur.trim().toLowerCase()
       responsables = (await membres(pa.organizationId)).map(m => m.user).filter(u => versDest(u).length && (u.email.toLowerCase() === cle || (u.name ?? '').trim().toLowerCase() === cle))

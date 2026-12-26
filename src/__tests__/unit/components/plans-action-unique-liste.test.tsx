@@ -126,6 +126,15 @@ describe('lienExact (§7)', () => {
 })
 
 describe('feuille de route', () => {
+  it('replie les filtres pour laisser la place aux trimestres ; un clic les ouvre', async () => {
+    nav.q = 'vue=feuille'
+    render(<PlansActionsView />)
+    const bouton = await screen.findByRole('button', { name: fr.filtres.title })
+    const panneau = document.getElementById(bouton.getAttribute('aria-controls')!)!
+    expect(panneau).toHaveClass('hidden')
+    fireEvent.click(bouton)
+    expect(panneau).not.toHaveClass('hidden')
+  })
   const now = new Date('2026-12-26T10:00:00Z')
   const a = (id: string, echeance: string | null, statut = 'A_FAIRE') => it0({ id, titre: id, echeance: echeance ? new Date(echeance) : null, statut }) as unknown as ActionItem
 

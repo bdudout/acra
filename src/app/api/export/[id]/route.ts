@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { analyseAccessWhere } from '@/lib/org-context.server'
+import { analyseAccessWhere, getEffectiveRoleForOrg } from '@/lib/org-context.server'
 import { droitLectureAnalyse } from '@/lib/analyse-lecture.server'
 import { rateLimit, rateLimitHeaders, LIMIT_EXPORT } from '@/lib/rate-limit'
 import { sanitizeForSpreadsheet } from '@/lib/spreadsheet-safe'
@@ -81,7 +81,8 @@ export async function GET(
     const safeName = analyse.nom.replace(/[^a-zA-Z0-9\-_]/g, '-').slice(0, 64)
     const base = `acra-${analyse.methode.toLowerCase().replace(/_/g, '-')}-${safeName}`
     try {
-      const report = await loadDirectReport(analyse)
+      const role = (analyse.organizationId ? await getEffectiveRoleForOrg(userId, userRole, analyse.organizationId) : null) ?? 'LECTEUR'
+      const report = await loadDirectReport(analyse, { id: userId, role })
       if (format === 'xlsx') {
         const wb = await buildDirectReportWorkbook(report, locale)
         const buffer = await wb.xlsx.writeBuffer()

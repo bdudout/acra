@@ -11,13 +11,13 @@ vi.mock('@/lib/i18n/context', async () => {
 vi.mock('next/link', () => ({ default: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a> }))
 
 const f = fr.plansActions.fiche
-const aj = (o: Record<string, unknown>) => ({ id: 'j', intitule: 'x', motif: null, lienType: null, lienTargetId: null, lienRef: null, lienLabel: null, echeanceSouhaitee: null, statut: 'RETENU', demandeurId: 'u2', demandeurNom: 'Léa Martin', vuLe: '2026-12-01T00:00:00Z', decideLe: null, motifRefus: null, createdAt: '2026-12-01T00:00:00Z', ...o })
+const aj = (o: Record<string, unknown>) => ({ id: 'j', intitule: 'x', motif: null, lienType: null, lienTargetId: null, lienRef: null, lienLabel: null, echeanceSouhaitee: null, statut: 'RETENU', nouveau: false, demandeurId: 'u2', demandeurNom: 'Léa Martin', vuLe: '2026-12-01T00:00:00Z', decideLe: null, motifRefus: null, createdAt: '2026-12-01T00:00:00Z', ...o })
 const PLAN = {
   id: 'p1', titre: 'Déploiement du MFA', description: 'Comptes sensibles d’abord', porteur: 'DSI', echeance: '2027-03-31T00:00:00.000Z', priorite: 'MAJEUR', statut: 'EN_COURS',
   referenceInterne: 'SI-42', identifiantsExternes: [{ systeme: 'SAP', valeur: 'C-7' }], lienExterne: 'https://projets.example.org/42',
   liens: [{ id: 'l1', type: 'RISQUE', label: 'Rançongiciel', href: '/registre?item=r1' }, { id: 'l2', type: 'CONFORMITE', label: 'A.5.17', href: null }],
   ajustements: [
-    aj({ id: 'j1', intitule: 'Couvrir la messagerie', motif: 'Compte piraté', statut: 'PROPOSE', vuLe: null, echeanceSouhaitee: '2027-01-31T00:00:00.000Z' }),
+    aj({ id: 'j1', intitule: 'Couvrir la messagerie', motif: 'Compte piraté', statut: 'PROPOSE', nouveau: true, vuLe: null, echeanceSouhaitee: '2027-01-31T00:00:00.000Z' }),
     aj({ id: 'j2', intitule: 'Couvrir les administrateurs' }),
     aj({ id: 'j3', intitule: 'Former les équipes', statut: 'FAIT' }),
   ],

@@ -4,7 +4,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { auditLog, getClientIp } from '@/lib/logger'
-import { champsPorteur } from '@/lib/plan-action-porteur.server'
+import { champsPorteur, porteurActif } from '@/lib/plan-action-porteur.server'
 import { chargerPreconisation, refuse } from '@/lib/questionnaire.server'
 
 export const dynamic = 'force-dynamic'
@@ -24,7 +24,10 @@ export async function POST(req: NextRequest, { params }: Params): Promise<NextRe
   const liens: { type: string; targetId: string; ref?: string; label?: string }[] = [{ type: 'PRECONISATION', targetId: p.id, label: p.intitule.slice(0, 200) }]
   if (body.lierConformite === true && p.referentielCode && p.exigenceRef) liens.push({ type: 'CONFORMITE', targetId: p.referentielCode, ref: p.exigenceRef, label: `${p.referentielCode} ${p.exigenceRef}` })
   if (body.lierRisque === true && p.riskItemId) liens.push({ type: 'RISQUE', targetId: p.riskItemId })
-  const responsable = p.responsableId === ctx.userId ? { porteur: ctx.userName, porteurId: ctx.userId } : await champsPorteur(ctx.orgId, p.responsableAction)
+  // Compte déjà choisi sur la préconisation (identifiant), sinon texte.
+  const responsable = p.responsableId === ctx.userId ? { porteur: ctx.userName, porteurId: ctx.userId }
+    : p.responsableAction && (await porteurActif(ctx.orgId, p.responsableId)) ? { porteur: p.responsableAction, porteurId: p.responsableId }
+    : await champsPorteur(ctx.orgId, p.responsableAction)
   const plan = await prisma.$transaction(async tx => {
     const created = await tx.planAction.create({ data: {
       organizationId: ctx.orgId, titre, description: typeof body.description === 'string' ? body.description.trim().slice(0, 4000) || null : p.recommandation,

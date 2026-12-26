@@ -299,7 +299,7 @@ export const fr = {
     DEMO_LIMITE_SOUS_ORGS: 'Limite du site de démonstration atteinte : 5 sous-organisations au plus par organisation.',
     SOA_LECTURE_SEULE: "Le téléchargement de la SoA n'est pas ouvert à votre rôle. Votre administrateur peut l'autoriser pour les rôles en lecture seule.",
     valideur_deja_compte: "Vous avez déjà validé le 1er niveau : une autre personne doit valider le 2e.",
-    action_partagee: 'Cette action répond aussi à d’autres demandes : seule une personne qui gère les plans d’action peut la modifier. Vous pouvez la compléter.',
+    action_partagee: 'Cette action répond aussi à d’autres demandes. Un gestionnaire du plan d’action peut la modifier.',
     origine_non_lisible: 'Une origine de cette action ne vous est pas ouverte : vous ne pouvez ni la retirer, ni supprimer l’action.',
     origine_introuvable: 'L’élément à rattacher est introuvable ou ne vous est pas ouvert.',
   },

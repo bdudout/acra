@@ -233,6 +233,9 @@ Verbindungsleitfaden für einen Assistenten (Schlüssel, Transport, Werkzeuge, F
 | | Helles Theme | Dunkles Theme |
 |---|---|---|
 | **Startseite** | ![](docs/screenshots/accueil-light.png) | ![](docs/screenshots/accueil-dark.png) |
+| **Maßnahmenpläne** | ![](docs/screenshots/plans-action-light.png) | ![](docs/screenshots/plans-action-dark.png) |
+| **Maßnahmenblatt (Ursprünge und Anpassungen)** | ![](docs/screenshots/plan-fiche-light.png) | ![](docs/screenshots/plan-fiche-dark.png) |
+| **Roadmap** | ![](docs/screenshots/plan-feuille-light.png) | ![](docs/screenshots/plan-feuille-dark.png) |
 | **Dashboard** | ![](docs/screenshots/dashboard-light.png) | ![](docs/screenshots/dashboard-dark.png) |
 | **Meine Analysen** | ![](docs/screenshots/analyses-light.png) | ![](docs/screenshots/analyses-dark.png) |
 | **Workshop 1 — Rahmen & Basis** | ![](docs/screenshots/atelier1-light.png) | ![](docs/screenshots/atelier1-dark.png) |
@@ -240,7 +243,6 @@ Verbindungsleitfaden für einen Assistenten (Schlüssel, Transport, Werkzeuge, F
 | **Risiko-Mapping** | ![](docs/screenshots/risques-light.png) | ![](docs/screenshots/risques-dark.png) |
 | **Workshop 3 — Ökosystem-Kartierung** | ![](docs/screenshots/ecosystem-radar-light.png) | ![](docs/screenshots/ecosystem-radar-dark.png) |
 | **360°-Projekt** | ![](docs/screenshots/projet-360-light.png) | ![](docs/screenshots/projet-360-dark.png) |
-| **Maßnahmenpläne** | ![](docs/screenshots/plans-action-light.png) | ![](docs/screenshots/plans-action-dark.png) |
 | **Vorfälle & Verluste** | ![](docs/screenshots/grc-incidents-light.png) | ![](docs/screenshots/grc-incidents-dark.png) |
 | **Konformität** | ![](docs/screenshots/grc-conformite-light.png) | ![](docs/screenshots/grc-conformite-dark.png) |
 | **Reifegrad** | ![](docs/screenshots/maturite-light.png) | ![](docs/screenshots/maturite-dark.png) |

@@ -39,7 +39,7 @@ export const GET = withAccess({ org: 'none' }, async (_req, { user, params: { id
   if (ctx.error) return ctx.error
 
   const plans = await findRiskLinkedPlanActions(prisma, ctx.orgId, id)
-  const rows = (await plansLisiblesSurObjet(ctx.orgId, plans, { type: 'RISQUE', targetId: id }, { id: ctx.userId, role: ctx.userRole })).map(toRiskActionShape)
+  const rows = (await plansLisiblesSurObjet(ctx.orgId, plans, l => l.type === 'RISQUE' && l.targetId === id, { id: ctx.userId, role: ctx.userRole })).map(toRiskActionShape)
   const now = new Date()
   const actions = rows.map(a => ({ ...a, statutEffectif: effectiveStatut(a, now) }))
   return NextResponse.json({ actions, summary: summarizeActions(rows, now) })

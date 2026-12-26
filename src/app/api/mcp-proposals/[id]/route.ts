@@ -16,6 +16,7 @@ import { withAccess } from '@/lib/with-access.server'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { getOrgConfig, optionsStructure } from '@/lib/org-config.server'
 import { getEffectiveScaleConfig } from '@/lib/configuration-server'
+import { verifierLien } from '@/lib/plan-action-fiche.server'
 import { champsPorteur } from '@/lib/plan-action-porteur.server'
 import { createAnalyseRiskPlanAction } from '@/lib/plan-action.server'
 import { completerPlan, journaliserComplement, planACompleter } from '@/lib/plan-action-ajustements.server'
@@ -395,11 +396,14 @@ async function applyPlanAction(proposal: ProposalRow, acteur: { id: string; role
   const userId = acteur.id
   const payload = sanitizePlanActionProposal(proposal.payload)
   if (!isPlanActionProposalValid(payload)) return { ok: false, error: 'Proposition invalide' }
+  // Même contrôle que tout rattachement : ancre lisible par le relecteur, analyse non gelée. La proposition reste à traiter sinon.
+  const v = await verifierLien(proposal.organizationId, await lienDeLAncre(proposal), acteur)
+  if (!v.ok) return v
+  const { lien } = v
   if (planACible != null) {
     // Compléter : l'action choisie doit être lue en entier par le relecteur (404 sinon, la proposition reste à traiter).
     const charge = await planACompleter(proposal.organizationId, planACible, acteur)
     if (!charge) return { ok: false, status: 404, error: 'Plan d\'action introuvable' }
-    const lien = await lienDeLAncre(proposal)
     let fait: Awaited<ReturnType<typeof completerPlan>> = null
     const appliedId = await appliquerEnTransaction(proposal, userId, note, async tx => {
       fait = await completerPlan(tx, charge, { intitule: payload.titre, motif: payload.description, echeanceSouhaitee: payload.echeance ? new Date(payload.echeance) : null, lien }, acteur)
@@ -412,7 +416,10 @@ async function applyPlanAction(proposal: ProposalRow, acteur: { id: string; role
   const responsable = await champsPorteur(proposal.organizationId, payload.porteur)
   const appliedId = await appliquerEnTransaction(proposal, userId, note, async tx => {
     const p = await tx.planAction.create({
-      data: { ...planActionProposalToCreate(payload, proposal.organizationId, proposal.targetType, proposal.targetId, userId), ...responsable },
+      data: {
+        ...planActionProposalToCreate(payload, proposal.organizationId, lien.type, lien.targetId, userId), ...responsable,
+        liens: { create: [{ type: lien.type, targetId: lien.targetId, label: lien.label ?? null }] },
+      },
       select: { id: true },
     })
     return p.id

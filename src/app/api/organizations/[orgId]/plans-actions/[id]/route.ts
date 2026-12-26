@@ -12,9 +12,10 @@ import { withAccess } from '@/lib/with-access.server'
 import { cleanPriorite, RISK_ACTION_STATUTS } from '@/lib/risk-action'
 import { sanitizeLien } from '@/lib/plan-action'
 import { normaliserLienExterne } from '@/lib/plan-action-ajustement'
-import { journaliserComplement, rattacher, retirerLiens } from '@/lib/plan-action-ajustements.server'
+import { ActionPartagee, journaliserComplement, rattacher, retirerLiens } from '@/lib/plan-action-ajustements.server'
 import { liensReserves } from '@/lib/plan-action-origines.server'
 import { majPorteurId } from '@/lib/plan-action-porteur.server'
+import { saisiePorteur } from '@/lib/porteur'
 import { chargerPlan, liensLus, lireFichePlan, verifierLien, type Acteur } from '@/lib/plan-action-fiche.server'
 import { lockPlanAction } from '@/lib/row-lock.server'
 import { normaliserIdentifiants } from '@/lib/strategie'
@@ -53,8 +54,7 @@ export const PATCH = withAccess(access, async (req, { user, role, orgId, params:
   if (typeof body?.titre === 'string' && body.titre.trim()) data.titre = body.titre.trim().slice(0, 200)
   if (typeof body?.description === 'string') data.description = body.description.trim().slice(0, 4000) || null
   if (typeof body?.porteur === 'string') {
-    const porteur = body.porteur.trim().slice(0, 120) || null
-    Object.assign(data, { porteur }, await majPorteurId(orgId, plan.porteur, porteur))
+    Object.assign(data, await majPorteurId(orgId, plan.porteur, saisiePorteur(body.porteur)))
   }
   if (typeof body?.entite === 'string') {
     const entite = body.entite.trim().slice(0, 120) || null
@@ -84,14 +84,15 @@ export const PATCH = withAccess(access, async (req, { user, role, orgId, params:
   const retrait = typeof body?.removeLienId === 'string' ? plan.liens.find(l => l.id === body.removeLienId) : undefined
   if (retrait && (await liensReserves(charge.lecture, [retrait], charge.origines)).length) return refus({ status: 403, error: NON_LISIBLE })
 
-  // Sous verrou du plan : deux rattachements simultanés au même objet n'en créent qu'un.
+  // Sous verrou du plan : deux rattachements simultanés au même objet n'en créent qu'un. Retrait refusé : rien n'est écrit.
   const complement = await prisma.$transaction(async tx => {
     await lockPlanAction(tx, id)
     const r = ajout?.ok ? await rattacher(tx, charge, ajout.lien, acteur) : null
     if (retrait) await retirerLiens(tx, id, l => l.id === retrait.id)
     await tx.planAction.update({ where: { id }, data })
     return r
-  })
+  }).catch(e => { if (e instanceof ActionPartagee) return e; throw e })
+  if (complement instanceof ActionPartagee) return refus(complement)
   if (complement) await journaliserComplement(orgId, id, complement, acteur, { ip: getClientIp(req), source: 'rattachement' })
   await auditLog('PLAN_ACTION_UPDATED', { userId: user.id, userRole: role, organizationId: orgId, ip: getClientIp(req), targetType: 'plan_action', targetId: id, details: { action: 'update', champs: [...Object.keys(data), ...(ajout || retrait ? ['liens'] : [])] } })
   const apres = await planModifiable(orgId, id, acteur)

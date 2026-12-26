@@ -28,12 +28,16 @@ const PASSE_PARTOUT = new Set((
 
 // Façons courantes de nommer la même solution, ramenées à un sigle. Sur un texte sans accent, en minuscules.
 const SOLUTIONS: [RegExp, string][] = [
-  [/\b(?:(?:authentification|autenticacion|autenticazione|authentication)[\s-]+)?(?:(?:a|de|en|with|con)[\s-]+)?(?:multi[\s-]?fact(?:eurs?|ors?)|(?:deux|double|dos|doble|due|doppio|piu|plusieurs|two|varios)[\s-]+(?:facteurs?|factor(?:es|s)?|fattor[ei]))(?:[\s-]+(?:authentification|authentication))?\b/g, ' mfa '],
-  [/\bdouble[\s-]+authentification\b|\b(?:zwei|multi|mehr)[\s-]?faktor(?:en)?[\s-]?authentifizierung\b|\b(?:2fa|a2f|mfa)\b/g, ' mfa '],
+  // « authentification multifacteur », « autenticazione a due fattori », « two-factor authentication »…
+  [/\b(?:authentification|autenticacion|autenticazione|authentication)[\s-]+(?:(?:a|de|en|with|con)[\s-]+)?(?:multi[\s-]?(?:facteurs?|factors?|fattoriale)|(?:deux|double|dos|doble|due|doppio|piu|plusieurs|two|varios)[\s-]+(?:facteurs?|factor(?:es|s)?|fattor[ei])|forte|fuerte|reforzada)\b/g, ' mfa '],
+  [/\b(?:multi|two)[\s-]?factor[\s-]+authentication\b|\bstrong[\s-]+authentication\b|\bdouble[\s-]+authentification\b/g, ' mfa '],
+  [/\b(?:zwei|multi|mehr)[\s-]?faktor(?:en)?[\s-]?authentifizierung\b|\bstarke[\s-]+authentifizierung\b|\bdoble[\s-]+factor\b|\bdouble[\s-]+facteur\b|\b(?:2fa|a2f|mfa)\b/g, ' mfa '],
   [/\bsingle[\s-]+sign[\s-]+on\b|\bauthentification[\s-]+unique\b|\bsso\b/g, ' sso '],
 ]
 /** Sigles assez précis pour suffire à eux seuls à rapprocher deux intitulés. */
 const SIGLES = new Set(['mfa', 'sso', 'siem', 'edr', 'xdr', 'vpn'])
+/** Retirer n'est pas déployer : si un seul des deux intitulés retire, ils ne sont pas proches. Début de mot, fr / en / de / es / it. */
+const RETRAIT = /\b(?:desactiv|supprim|resili|retir|disabl|deactivat|remov|decommission|deaktivier|entfern|abschalt|eliminar|suprimir|disattiv|rimuov|eliminare)/
 
 // Terminaisons retirées, de la plus longue à la plus courte (verbe à l'infinitif, nom d'action, pluriel).
 const SUFFIXES = [
@@ -53,8 +57,11 @@ function radical(mot: string): string {
   return r.length >= RADICAL_MIN ? r.replace(/y$/, 'i') : r
 }
 
+const normaliser = (titre: string) => String(titre ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/œ/g, 'oe')
+const retire = (titre: string) => RETRAIT.test(normaliser(titre))
+
 function radicaux(titre: string): Set<string> {
-  let norme = String(titre ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/œ/g, 'oe')
+  let norme = normaliser(titre)
   for (const [motif, sigle] of SOLUTIONS) norme = norme.replace(motif, sigle)
   const mots = norme.split(/[^a-z0-9]+/).filter(m => (m.length >= 2 || /\d/.test(m)) && !MOTS_VIDES.has(m))
   const objet = mots.filter(m => !PASSE_PARTOUT.has(m))
@@ -75,14 +82,14 @@ function score(a: Set<string>, b: Set<string>): number {
 
 /** Proximité de deux intitulés, de 0 à 1. */
 export function similariteTitres(a: string, b: string): number {
-  return score(radicaux(a), radicaux(b))
+  return retire(a) === retire(b) ? score(radicaux(a), radicaux(b)) : 0
 }
 
 /** Actions les plus proches d'un intitulé, score décroissant (ordre d'origine à égalité). */
 export function actionsProches<T extends { titre: string }>(titre: string, candidats: readonly T[], max = ACTIONS_PROCHES_MAX): (T & { score: number })[] {
-  const ref = radicaux(titre)
+  const ref = radicaux(titre), retrait = retire(titre)
   return candidats
-    .map(c => ({ ...c, score: Math.round(score(ref, radicaux(c.titre)) * 100) / 100 }))
+    .map(c => ({ ...c, score: retire(c.titre) === retrait ? Math.round(score(ref, radicaux(c.titre)) * 100) / 100 : 0 }))
     .filter(c => c.score >= SEUIL_ACTIONS_PROCHES)
     .sort((x, y) => y.score - x.score)
     .slice(0, max)

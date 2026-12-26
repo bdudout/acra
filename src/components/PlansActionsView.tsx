@@ -293,18 +293,18 @@ export default function PlansActionsView({ orgId, peutGerer = false }: Props) {
         </button>
       )}
 
-      {/* Recherche toujours visible ; facettes alignées sur une grille, dépliables sur téléphone. */}
+      {/* Recherche toujours visible ; facettes alignées sur une grille, repliées sur téléphone et dans la feuille de route. */}
       <div className="mb-4 space-y-3">
         <div className="flex flex-wrap items-center gap-3">
           <input value={liste.recherche} onChange={(e) => liste.setRecherche(e.target.value)} type="search" placeholder={t.plansActions.searchPh} aria-label={t.plansActions.searchPh}
             className={`${champ} min-w-0 flex-1 sm:max-w-md`} />
           <button type="button" aria-expanded={filtresOuverts} aria-controls={filtresId} onClick={() => setFiltresOuverts(o => !o)}
-            className="btn-secondary inline-flex min-h-10 items-center gap-2 text-sm sm:hidden pointer-coarse:min-h-11">
+            className={`btn-secondary inline-flex min-h-10 items-center gap-2 text-sm pointer-coarse:min-h-11 ${enFeuille ? '' : 'sm:hidden'}`}>
             <ListFilter size={16} aria-hidden="true" /> {t.filtres.title}
           </button>
           {hasFilter && <button type="button" onClick={clearAll} className={LIEN}>{t.plansActions.clear}</button>}
         </div>
-        <div id={filtresId} className={`grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-4 ${filtresOuverts ? '' : 'max-sm:hidden'}`}>
+        <div id={filtresId} className={`grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-4 ${filtresOuverts ? '' : enFeuille ? 'hidden' : 'max-sm:hidden'}`}>
         {entitesRef.length > 0 && (
           <div className={`${etiquette} [&_select]:min-h-10 [&_select]:w-full [&_select]:rounded-lg [&_select]:px-3 [&_select]:text-base [&_select]:font-normal`}>
             <span>{t.entites.filtre.label}</span>

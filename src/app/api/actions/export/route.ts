@@ -41,13 +41,13 @@ export const GET = withAccess({ org: 'none' }, async (req: NextRequest, { user }
     if (!ids.length) return
     const plans = await prisma.planAction.findMany({
       where: { organizationId: orgId, id: { in: ids } },
-      select: { id: true, referenceInterne: true, identifiantsExternes: true, lienExterne: true, ajustements: { orderBy: { createdAt: 'desc' } } },
+      select: { id: true, porteurId: true, referenceInterne: true, identifiantsExternes: true, lienExterne: true, ajustements: { orderBy: { createdAt: 'desc' } } },
     })
     const lecture = await chargerLecturePlans(orgId, mod, access)
     const origines = await lireOrigines(lecture, plans.flatMap(p => p.ajustements.flatMap((a): LienPlan[] => (a.lienType && a.lienTargetId ? [{ type: a.lienType, targetId: a.lienTargetId, ref: a.lienRef, label: a.lienLabel }] : []))))
     for (const p of plans) {
       references.set(p.id, { referenceInterne: p.referenceInterne, identifiantsExternes: lireIdentifiantsExternes(p.identifiantsExternes), lienExterne: p.lienExterne })
-      ajustementsDe.set(p.id, p.ajustements.map(a => { const v = vueAjustement(a, origines, access.role); return { ...v, origine: v.lienLabel } }))
+      ajustementsDe.set(p.id, p.ajustements.map(a => { const v = vueAjustement(a, origines, access.role, p.porteurId === access.userId); return { ...v, origine: v.lienLabel } }))
     }
   }))
 

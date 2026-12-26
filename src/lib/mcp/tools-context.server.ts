@@ -4,6 +4,7 @@
 // EXEMPLES SECTORIELS (livrés, non org-scopés), et la POSTURE de l'organisation
 // (synthèse LECTURE SEULE, STRICTEMENT org-scopée). Aucune écriture.
 
+import { planLisible, SELECT_LIENS_PLAN } from '@/lib/plan-action-ajustement'
 import { prisma } from '@/lib/prisma'
 import { analysesVisibles } from './acteur.server'
 import { isAdminRole } from '@/lib/permissions'
@@ -136,15 +137,19 @@ export const readRiskPostureTool: McpTool<McpContext> = {
     const orgId = ctx.organizationId
     // Analyses comptées = celles que le créateur de la clé voit à l'écran (MCP-1).
     const whereAnalyses = { organizationId: orgId, deletedAt: null, AND: [analysesVisibles(ctx)] }
-    // Plans d'action : hors administrateur, ceux rattachés à une analyse non visible (lien ANALYSE ou RISQUE_ANALYSE)
-    // sont exclus ; les plans d'autres origines (conformité, contrôle…) restent comptés.
-    const wherePlans = isAdminRole(ctx.acteur.role) ? { organizationId: orgId } : await (async () => {
-      const ids = (await prisma.analyse.findMany({ where: whereAnalyses, select: { id: true } })).map(a => a.id)
-      return {
-        organizationId: orgId,
-        NOT: { liens: { some: { OR: [{ type: 'ANALYSE', targetId: { notIn: ids } }, { type: 'RISQUE_ANALYSE', ref: { notIn: ids } }] } } },
-      }
-    })()
+    // Plans d'action : hors administrateur, ceux NÉS dans des analyses non visibles seulement sont exclus (même règle que
+    // la liste : un lien apporté par un ajustement ne cache pas l'action) ; les autres origines restent comptées.
+    const plansParStatut = async () => {
+      if (isAdminRole(ctx.acteur.role)) return prisma.planAction.groupBy({ by: ['statut'], where: { organizationId: orgId }, _count: true })
+      const [visibles, plans] = await Promise.all([
+        prisma.analyse.findMany({ where: whereAnalyses, select: { id: true } }),
+        prisma.planAction.findMany({ where: { organizationId: orgId }, select: { statut: true, ...SELECT_LIENS_PLAN } }),
+      ])
+      const ids = new Set(visibles.map(a => a.id)), n = new Map<string, number>()
+      const lisible = (l: { type: string; targetId: string; ref: string | null }) => (l.type === 'ANALYSE' ? ids.has(l.targetId) : l.type !== 'RISQUE_ANALYSE' || ids.has(l.ref ?? ''))
+      for (const p of plans) if (planLisible(p, lisible)) n.set(p.statut, (n.get(p.statut) ?? 0) + 1)
+      return [...n].map(([statut, _count]) => ({ statut, _count }))
+    }
     const [byStatut, byResiduel, risques, plansByStatut, analysesTotal] = await Promise.all([
       prisma.analyse.groupBy({ by: ['statut'], where: whereAnalyses, _count: true }),
       prisma.analyse.groupBy({ by: ['risquesResiduelsStatut'], where: whereAnalyses, _count: true }),
@@ -152,7 +157,7 @@ export const readRiskPostureTool: McpTool<McpContext> = {
         where: { analyse: whereAnalyses },
         select: { niveauRisque: true, niveauResiduel: true },
       }),
-      prisma.planAction.groupBy({ by: ['statut'], where: wherePlans, _count: true }),
+      plansParStatut(),
       prisma.analyse.count({ where: whereAnalyses }),
     ])
 

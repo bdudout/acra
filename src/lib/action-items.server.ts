@@ -29,9 +29,9 @@ import {
   type ActionItem,
 } from './action-items'
 import { estMonAction, prefiltresPorteur } from './mes-actions'
-import { liensNatifs, planLisible, SELECT_AJUSTEMENT_LIEN } from './plan-action-ajustement'
+import { liensNatifs, SELECT_AJUSTEMENT_LIEN } from './plan-action-ajustement'
 import { uid } from './uid'
-import { chargerLecturePlans, cleLien, lireOrigines, type AccesPlans, type LecturePlans, type ModulesPlans } from './plan-action-origines.server'
+import { chargerLecturePlans, cleLien, idsPlansLisibles, lireOrigines, type AccesPlans, type LecturePlans, type ModulesPlans } from './plan-action-origines.server'
 import { isAdminRole, peutLireConformite, peutVoirStrategie, type UserRole } from './permissions'
 
 /**
@@ -255,6 +255,8 @@ export async function gatherActionItems(
 
   // Recette 2026-12-16 (balayage actions, KO-1) : plans liés à un incident, un audit, un contrôle ou une analyse.
   const sansOrigine = orphanRows.filter(p => liensNatifs(p.liens, p.ajustements).length === 0)
+  // Origines toutes supprimées ou en corbeille : l'administrateur garde l'action (idsPlansLisibles).
+  for (const p of await plansSansObjet(lecture, plansVus)) { plansVus.add(p.id); items.push(normalizeOrphanPlanAction(p)) }
   const lies = await plansLiesAuxObjets(lecture, plansVus, new Set(sansOrigine.map(p => p.id)))
   items.push(...lies.complets)
   for (const it of lies.porteurSeul) { items.push(it); porteurSeul.add(it.id) }
@@ -319,7 +321,7 @@ async function plansLiesAuxObjets(lecture: LecturePlans, plansVus: Set<string>, 
   const rows = (await prisma.planAction.findMany({
     where: { organizationId: orgId, liens: { some: { type: { in: LIENS_OBJET } } } },
     select: {
-      id: true, titre: true, description: true, porteur: true, entite: true, entiteId: true, echeance: true, statut: true, priorite: true,
+      id: true, titre: true, description: true, porteur: true, porteurId: true, entite: true, entiteId: true, echeance: true, statut: true, priorite: true,
       liens: { where: { type: { in: LIENS_OBJET } }, select: { type: true, targetId: true, ref: true }, orderBy: { createdAt: 'asc' } },
     },
   })).filter(p => !plansVus.has(p.id) && p.liens.length > 0)
@@ -337,17 +339,29 @@ async function plansLiesAuxObjets(lecture: LecturePlans, plansVus: Set<string>, 
   }
   if (!restants.length) return { complets, porteurSeul: [] }
 
-  // Objet lié non lisible : l'action n'est livrée qu'à son porteur (rapprochement exact, option de l'organisation).
-  const moi = await prisma.user.findUnique({ where: { id: access.userId }, select: { name: true, email: true } })
+  // Objet lié non lisible : l'action n'est livrée qu'au compte désigné comme responsable, jamais à un homonyme.
   const porteurSeul: ActionItem[] = []
-  if (moi) {
-    for (const p of restants) {
-      if (!estMonAction(p.porteur, moi, access.correspondance)) continue
-      plansVus.add(p.id)
-      porteurSeul.push(actionPorteurSeul(normalizeLinkedPlanAction(p, ORIGINE_PAR_LIEN[p.liens[0].type as LienObjet])))
-    }
+  for (const { porteurId, ...p } of restants) {
+    if (porteurId !== access.userId) continue
+    plansVus.add(p.id)
+    porteurSeul.push(actionPorteurSeul(normalizeLinkedPlanAction(p, ORIGINE_PAR_LIEN[p.liens[0].type as LienObjet])))
   }
   return { complets, porteurSeul }
+}
+
+/** Actions pas encore listées dont toutes les origines natives ont disparu : administrateur seulement. */
+async function plansSansObjet(lecture: LecturePlans, plansVus: ReadonlySet<string>) {
+  if (!isAdminRole(lecture.access.role)) return []
+  const rows = (await prisma.planAction.findMany({
+    where: { organizationId: lecture.orgId, liens: { some: {} } },
+    select: { id: true, liens: { select: { type: true, targetId: true, ref: true, createdAt: true } }, ajustements: { select: SELECT_AJUSTEMENT_LIEN } },
+  })).filter(p => !plansVus.has(p.id) && liensNatifs(p.liens, p.ajustements).length > 0)
+  // Aucune origine lisible ici, sinon l'action serait déjà listée ; un module éteint ne vaut pas disparition.
+  const ids = rows.length ? await idsPlansLisibles(lecture, rows, new Map()) : new Set<string>()
+  return ids.size ? prisma.planAction.findMany({
+    where: { organizationId: lecture.orgId, id: { in: [...ids] } },
+    select: { id: true, titre: true, description: true, porteur: true, entite: true, entiteId: true, echeance: true, statut: true, priorite: true },
+  }) : []
 }
 
 /**
@@ -361,33 +375,33 @@ async function unifier(lecture: LecturePlans, items: ActionItem[], porteurSeul: 
     ? await prisma.planAction.findMany({
         where: { organizationId: lecture.orgId, id: { in: ids } },
         select: {
-          id: true, titre: true, description: true, porteur: true, entite: true, entiteId: true, echeance: true, statut: true, priorite: true,
+          id: true, titre: true, description: true, porteur: true, porteurId: true, entite: true, entiteId: true, echeance: true, statut: true, priorite: true,
           liens: { select: { type: true, targetId: true, ref: true, label: true, createdAt: true }, orderBy: { createdAt: 'asc' } },
           ajustements: { select: { statut: true, vuLe: true, createdAt: true, lienType: true, lienTargetId: true, lienRef: true } },
         },
       })
     : []
   const origines = await lireOrigines(lecture, rows.flatMap(p => p.liens))
-  const details = new Map(rows.map(p => [p.id, p]))
-  const fermes = new Set(rows.filter(p => !planLisible(p, l => origines.has(cleLien(l)))).map(p => p.id))
-  const aTrancher = items.some(i => fermes.has(planDe(i) ?? '') && !porteurSeul.has(i.id))
   const { access } = lecture
-  const moi = access.mien ?? (aTrancher ? await prisma.user.findUnique({ where: { id: access.userId }, select: { name: true, email: true } }) : null)
-  const mien = (porteur: string | null) => !!moi && estMonAction(porteur, moi, access.correspondance)
+  // `porteurId` n'est jamais livré : seul « c'est moi » en est retenu.
+  const details = new Map(rows.map(({ porteurId, ...p }) => [p.id, { ...p, estPorteur: porteurId === access.userId }]))
+  const ouverts = await idsPlansLisibles(lecture, rows, origines)
   const visibles = items.filter(i => {
-    const id = planDe(i)
-    if (!id || !fermes.has(id) || porteurSeul.has(i.id)) return true
-    if (!mien(details.get(id)!.porteur)) return false
-    porteurSeul.add(i.id)
-    return true
+    const d = details.get(planDe(i) ?? '')
+    if (!d || ouverts.has(d.id) || porteurSeul.has(i.id)) return true
+    if (d.estPorteur) porteurSeul.add(i.id)
+    return d.estPorteur
   })
-  return fusionnerPlans(visibles, details, origines, { porteurSeul, parents, ...(access.mien ? { mien } : {}) })
+  const moi = access.mien
+  const mien = moi && ((o: { porteur: string | null; estPorteur?: boolean }) => !!o.estPorteur || estMonAction(o.porteur, moi, access.correspondance))
+  return fusionnerPlans(visibles, details, origines, { porteurSeul, parents, ...(mien ? { mien } : {}) })
 }
 
 /**
  * Actions désignant l'utilisateur comme porteur dans les sources qu'il ne lit pas : analyses non supprimées de
  * l'organisation hors de son périmètre (`analyseIdsLisibles`) et, si son rôle ne lit pas la conformité, actions de
- * conformité. Requêtes préfiltrées sur l'identité (contient, casse ignorée), puis rapprochement exact (estMonAction).
+ * conformité. Plans d'action : compte désigné (`porteurId`) seulement. Mesures et traitements, sans compte enregistré :
+ * requêtes préfiltrées sur l'identité (contient, casse ignorée), puis rapprochement exact (estMonAction).
  */
 async function actionsDuPorteur(
   orgId: string, mod: ModulesPlans, access: AccesPlans, analyseIdsLisibles: string[],
@@ -405,12 +419,11 @@ async function actionsDuPorteur(
 
   const moi = await prisma.user.findUnique({ where: { id: access.userId }, select: { name: true, email: true } })
   const cles = moi ? prefiltresPorteur(moi, access.correspondance) : []
-  if (!moi || !cles.length) return []
   const contient = (champ: string) => cles.map(c => ({ [champ]: { contains: c, mode: 'insensitive' as const } }))
-  const miens = (porteur: unknown) => estMonAction(typeof porteur === 'string' ? porteur : null, moi, access.correspondance)
+  const miens = (porteur: unknown) => !!moi && estMonAction(typeof porteur === 'string' ? porteur : null, moi, access.correspondance)
 
   const [mesures, plansRisque, traitements, plansConformite] = await Promise.all([
-    etrangeres.length
+    etrangeres.length && cles.length
       ? prisma.mesure.findMany({
           where: { analyseId: { in: etrangeres }, OR: contient('responsable') },
           select: { id: true, nom: true, statut: true, priorite: true, responsable: true, entite: true, entiteId: true, echeance: true, analyseId: true },
@@ -418,14 +431,14 @@ async function actionsDuPorteur(
       : Promise.resolve([]),
     etrangeres.length
       ? prisma.planAction.findMany({
-          where: { ...orgFilter, OR: contient('porteur'), liens: { some: { type: 'RISQUE_ANALYSE', ref: { in: etrangeres } } } },
+          where: { ...orgFilter, porteurId: access.userId, liens: { some: { type: 'RISQUE_ANALYSE', ref: { in: etrangeres } } } },
           select: {
             id: true, titre: true, porteur: true, entite: true, entiteId: true, echeance: true, statut: true, priorite: true,
             liens: { where: { type: 'RISQUE_ANALYSE', ref: { in: etrangeres } }, select: { targetId: true, ref: true }, take: 1 },
           },
         })
       : Promise.resolve([]),
-    conformiteFermee
+    conformiteFermee && cles.length
       ? prisma.conformiteTraitement.findMany({
           where: { ...orgFilter, type: 'PLAN_ACTION', OR: contient('responsable') },
           select: { id: true, intitule: true, responsable: true, echeance: true, statut: true, referentiel: true, refs: true },
@@ -433,7 +446,7 @@ async function actionsDuPorteur(
       : Promise.resolve([]),
     conformiteFermee
       ? prisma.planAction.findMany({
-          where: { ...orgFilter, OR: contient('porteur'), liens: { some: { type: 'CONFORMITE' } } },
+          where: { ...orgFilter, porteurId: access.userId, liens: { some: { type: 'CONFORMITE' } } },
           select: { id: true, titre: true, porteur: true, echeance: true, statut: true },
         })
       : Promise.resolve([]),
@@ -447,12 +460,11 @@ async function actionsDuPorteur(
   }
   for (const p of plansRisque) {
     const lien = p.liens[0]
-    if (!lien || !miens(p.porteur)) continue
+    if (!lien) continue
     out.push(normalizeAnalyseRiskPlanAction({ ...p, risqueId: lien.targetId }))
   }
   for (const t of traitements) if (miens(t.responsable)) out.push(normalizeConformiteTraitement(t))
   for (const p of plansConformite) {
-    if (!miens(p.porteur)) continue
     out.push({ ...normalizeConformiteTraitement({ id: p.id, intitule: p.titre, responsable: p.porteur, echeance: p.echeance, statut: p.statut }), planActionId: p.id })
   }
   return out.map(actionPorteurSeul)

@@ -6,7 +6,7 @@ import { prisma } from './prisma'
 import { auditLog } from './logger'
 import { lockPlanAction } from './row-lock.server'
 import type { PlanActionLien } from './plan-action'
-import { decisionAjustement, lienApportePar, liensActifs, liensNatifs, statutInitialAjustement } from './plan-action-ajustement'
+import { decisionAjustement, lienApportePar, liensNatifs, statutInitialAjustement } from './plan-action-ajustement'
 import { chargerPlan, verifierLien, vueAjustement, type Acteur, type PlanCharge } from './plan-action-fiche.server'
 
 type Tx = Prisma.TransactionClient
@@ -97,7 +97,7 @@ export async function ajouterAjustement(orgId: string, planId: string, d: Demand
   if (!r.ok) return r
   const apres = await chargerPlan(orgId, planId, acteur)
   const a = apres?.plan.ajustements.find(x => x.id === r.ajustement.id)
-  return a && apres ? { ok: true as const, ajustement: vueAjustement(a, apres.origines, acteur.role) } : introuvable
+  return a && apres ? { ok: true as const, ajustement: vueAjustement(a, apres.origines, acteur.role, apres.responsable) } : introuvable
 }
 
 /** Réponse du responsable, ou avancement d'un ajustement. */
@@ -134,7 +134,7 @@ export async function changerStatutAjustement(orgId: string, planId: string, ajI
     details: { action: 'ajustement_statut', ajustementId: ajId, avant: avant.statut, apres: d.statut },
   })
   const a = await prisma.planActionAjustement.findUniqueOrThrow({ where: { id: ajId } })
-  return { ok: true as const, ajustement: vueAjustement(a, charge.origines, acteur.role) }
+  return { ok: true as const, ajustement: vueAjustement(a, charge.origines, acteur.role, charge.responsable) }
 }
 
 /** Ajustement refusé : le lien qu'il avait apporté est retiré (l'action ne traite pas l'objet, qui garde sa ligne), sauf si un autre ajustement s'y rattache. */
@@ -180,40 +180,41 @@ export async function rattacher(tx: Tx, charge: PlanCharge, lien: PlanActionLien
   return completerPlan(tx, charge, { intitule: lien.label || charge.plan.titre, motif: null, echeanceSouhaitee: null, lien, rattachement: true }, acteur)
 }
 
+/** Retrait refusé : l'action perdrait sa dernière origine native, dont dépend sa visibilité. */
+export class ActionPartagee extends Error { readonly status = 409; readonly error = 'action_partagee' }
+
 /**
- * Retire des liens (sous verrou du plan). Si la dernière origine native part alors que d'autres restent, la plus ancienne
- * encore active devient native : l'action, née dans un périmètre peut-être fermé, ne s'ouvre pas à toute l'organisation.
+ * Retire des liens (sous verrou du plan). La dernière origine native ne part JAMAIS seule
+ * (ActionPartagee, qui annule la transaction ; l'action se supprime, elle ne se détache pas) : la visibilité de l'action en dépend, une action née dans un
+ * périmètre fermé s'ouvrirait à toute l'organisation.
  */
 export async function retirerLiens(tx: Tx, planActionId: string, aRetirer: (l: { id: string; type: string; targetId: string }) => boolean): Promise<void> {
   const [liens, ajustements] = await Promise.all([
-    tx.planActionLien.findMany({ where: { planActionId }, orderBy: { createdAt: 'asc' } }), tx.planActionAjustement.findMany({ where: { planActionId } }),
+    tx.planActionLien.findMany({ where: { planActionId } }), tx.planActionAjustement.findMany({ where: { planActionId } }),
   ])
   const restants = liens.filter(l => !aRetirer(l))
   if (restants.length === liens.length) return
+  if (liensNatifs(liens, ajustements).length && !liensNatifs(restants, ajustements).length) throw new ActionPartagee()
   await tx.planActionLien.deleteMany({ where: { id: { in: liens.filter(aRetirer).map(l => l.id) } } })
-  const releve = liensActifs(restants, ajustements)[0]
-  if (releve && liensNatifs(liens, ajustements).length > 0 && liensNatifs(restants, ajustements).length === 0) {
-    // Une date propre au lien le détache de l'ajustement qui l'a apporté (lienApportePar).
-    await tx.planActionLien.update({ where: { id: releve.id }, data: { createdAt: new Date(releve.createdAt.getTime() + 1) } })
-  }
 }
 
 /**
- * « Supprimer » une action depuis UN risque. Elle n'est supprimée que si elle est née sur ce risque, n'a pas d'autre
- * origine et ne porte aucun autre ajustement ; sinon seul le lien vers ce risque est retiré, les autres équipes la gardent.
+ * « Supprimer » une action depuis UN risque. Elle n'est supprimée que si elle est née sur ce risque et ne répond à aucune
+ * autre demande. Née ailleurs aussi, seul le lien vers ce risque est retiré. Née ici seulement, mais complétée depuis :
+ * refus `action_partagee`, rien n'est écrit.
  */
-export async function detacherOuSupprimer(planActionId: string, lien: { type: string; targetId: string }): Promise<'detachee' | 'supprimee'> {
+export async function detacherOuSupprimer(planActionId: string, lien: { type: string; targetId: string }): Promise<'detachee' | 'supprimee' | 'action_partagee'> {
+  const surObjet = (l: { type: string; targetId: string }) => l.type === lien.type && l.targetId === lien.targetId
   return prisma.$transaction(async tx => {
     await lockPlanAction(tx, planActionId)
     const [liens, ajustements] = await Promise.all([
       tx.planActionLien.findMany({ where: { planActionId } }), tx.planActionAjustement.findMany({ where: { planActionId } }),
     ])
-    const surObjet = (l: { type: string | null; targetId: string | null }) => l.type === lien.type && l.targetId === lien.targetId
-    if (liens.every(surObjet) && liensNatifs(liens, ajustements).length > 0 && ajustements.every(a => surObjet({ type: a.lienType, targetId: a.lienTargetId }))) {
+    if (liens.length && liens.every(surObjet) && !ajustements.length) {
       await tx.planAction.deleteMany({ where: { id: planActionId } })
-      return 'supprimee'
+      return 'supprimee' as const
     }
     await retirerLiens(tx, planActionId, surObjet)
-    return 'detachee'
-  })
+    return 'detachee' as const
+  }).catch(e => { if (e instanceof ActionPartagee) return e.error; throw e })
 }

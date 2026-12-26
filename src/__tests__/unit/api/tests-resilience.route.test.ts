@@ -123,7 +123,7 @@ describe('/api/tests-resilience', () => {
 
   it('liste : actions par constat (statuts) pour proposer la clôture ; PATCH constat : action humaine, org-scopée, 400 si index invalide', async () => {
     db.testResilience.findMany.mockResolvedValue([])
-    db.planAction.findMany.mockResolvedValue([{ statut: 'FAIT', liens: [{ targetId: 't9', ref: 'constat:0' }] }, { statut: 'EN_COURS', liens: [{ targetId: 't9', ref: 'constat:1' }] }])
+    db.planAction.findMany.mockResolvedValue([{ statut: 'FAIT', ajustements: [], liens: [{ type: 'TEST_RESILIENCE', targetId: 't9', ref: 'constat:0' }] }, { statut: 'EN_COURS', ajustements: [], liens: [{ type: 'TEST_RESILIENCE', targetId: 't9', ref: 'constat:1' }] }])
     const j = await (await GET(getReq('?annee=2026'))).json()
     expect(j.actionsParConstat).toEqual({ t9: { 0: { ouvertes: 0, faites: 1 }, 1: { ouvertes: 1, faites: 0 } } })
     expect(db.planAction.findMany.mock.calls[0][0].where).toMatchObject({ organizationId: 'org1', liens: { some: { type: 'TEST_RESILIENCE' } } })
