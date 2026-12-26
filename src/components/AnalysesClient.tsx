@@ -331,7 +331,7 @@ export default function AnalysesClient({ demo = false, projets360 = false, canCr
           <div className="card p-12 text-center text-gray-500">{t.loading}</div>
         ) : filtered.length === 0 ? (
           <div className="card p-12 text-center">
-            <div className="text-5xl mb-4"><Search size={40} aria-hidden="true" /></div>
+            <div className="mb-4 flex justify-center text-gray-500"><Search size={40} aria-hidden="true" /></div>
             <p className="text-gray-500">{t.analyses.notFound}</p>
             <div className="mt-4 flex items-center justify-center gap-3">
               <Link href="/analyses/new" className="btn-primary inline-block">{t.analyses.createBtn}</Link>

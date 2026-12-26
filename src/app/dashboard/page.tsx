@@ -325,7 +325,7 @@ export default async function DashboardPage() {
 
               {analyses.length === 0 ? (
                 <div className="card p-12 text-center">
-                  <div className="text-5xl mb-4"><ShieldCheck size={40} aria-hidden="true" /></div>
+                  <div className="mb-4 flex justify-center text-gray-500"><ShieldCheck size={40} aria-hidden="true" /></div>
                   {/* Recette n° 23 : un rôle qui ne crée pas d'analyses n'est pas invité à en créer — on lui dit qui contacter. */}
                   <h3 className="font-semibold text-gray-800 mb-2">{peutCreerAnalyse ? t.dashboard.noAnalyses : t.dashboard.noAnalysesPartage}</h3>
                   <p className="text-gray-500 text-sm mb-6">{peutCreerAnalyse ? t.dashboard.noAnalysesDesc : t.dashboard.noAnalysesPartageDesc}</p>
