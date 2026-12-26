@@ -60,8 +60,8 @@ const TIER_CLASS: Record<string, string> = {
 export type RisquesMode = 'full' | 'identify' | 'rate' | 'treat' | 'review'
 export type TreatmentSections = 'mesures' | 'plans' | 'both'
 
-export default function RisquesDirects({ analyseId, editable, suggestions, mode = 'full', withVulnerabilites = false, treatmentSections, scale, appetit, ownerSuggestions = [], withDomaine = false, suppression }: {
-  analyseId: string; editable: boolean; suggestions?: RisqueExemple[]; mode?: RisquesMode; withVulnerabilites?: boolean; treatmentSections?: TreatmentSections
+export default function RisquesDirects({ analyseId, orgId, editable, suggestions, mode = 'full', withVulnerabilites = false, treatmentSections, scale, appetit, ownerSuggestions = [], withDomaine = false, suppression }: {
+  analyseId: string; orgId?: string; editable: boolean; suggestions?: RisqueExemple[]; mode?: RisquesMode; withVulnerabilites?: boolean; treatmentSections?: TreatmentSections
   /** Échelle de l'organisation (4 ou 5 niveaux, paliers, matrice) — défaut EBIOS RM 4 niveaux. */
   scale?: Partial<ScaleConfig> | null
   /** Appétit au risque de l'organisation (critère d'acceptation de l'évaluation). */
@@ -520,7 +520,7 @@ export default function RisquesDirects({ analyseId, editable, suggestions, mode 
                         <div className="space-y-2">
                           {showVulnSection && <RiskVulnerabilites analyseId={analyseId} riskId={r.id} editable={editable} initial={r.vulnerabilites ?? []} />}
                           {showMesuresSection && <RiskMesures analyseId={analyseId} riskId={r.id} editable={editable} withEfficacite={!withDomaine} onCount={n => compter(r.id, 'mesuresCount', n)} />}
-                          {showPlansSection && <RiskPlans analyseId={analyseId} riskId={r.id} editable={editable} onCount={n => compter(r.id, 'plansCount', n)} />}
+                          {showPlansSection && <RiskPlans analyseId={analyseId} orgId={orgId} riskId={r.id} editable={editable} onCount={n => compter(r.id, 'plansCount', n)} />}
                         </div>
                       </td>
                     </tr>

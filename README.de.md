@@ -4,7 +4,7 @@
 
 # ACRA — Augmented Cyber (& Business) Risk Analysis
 
-**Die Open-Source-Plattform für Cyber- und Geschäftsrisikomanagement und GRC — EBIOS RM, ISO/IEC 27005, ISO 31000, NIST SP 800-30, 360-Projekte**
+**Risiken, Compliance, Vorfälle: ein einziger Maßnahmenplan.** Die Open-Source-Plattform für Cyber- und Geschäftsrisikomanagement und GRC — EBIOS RM, ISO/IEC 27005, ISO 31000, NIST SP 800-30, 360-Projekte
 
 [![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)](https://nextjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-blue?logo=typescript)](https://www.typescriptlang.org/)
@@ -33,11 +33,18 @@
 
 Jedes Modul ist je Organisation aktivierbar: Eine Beratung bleibt bei der Risikoanalyse, eine Bank aktiviert die gesamte Governance-Kette.
 
-### Das Problem, das ACRA löst
+### Das Ziel: ein einziger Maßnahmenplan
 
-Eine sorgfältige Risikoanalyse ist anspruchsvoll (EBIOS RM umfasst 5 verknüpfte Workshops; ISO/IEC 27005 und NIST SP 800-30 geben jeweils einen eigenen Prozess vor) und zählt nur, wenn ihre Ergebnisse weiterverfolgt werden: Compliance, Kontrollen, Ausnahmen, Maßnahmen. In der Praxis liegen diese Informationen in getrennten, manuell gepflegten Tabellen.
+Risiko, Compliance-Anforderung, Vorfall, Lieferant: Alles mündet in eine Maßnahme. Mit KI nehmen Analysen und Prüfungen zu, und damit auch die Feststellungen. Ohne Vorkehrung eröffnet jede ihren eigenen Mini-Plan.
 
-ACRA verbindet diese Glieder: ein **methodischer Assistent**, der Schritt für Schritt mit anklickbaren Beispielen führt und die Analyse konsistent hält, verknüpft mit den **Rahmenwerken, Kontrollen und Maßnahmenplänen** der Organisation, mit Exporten (PDF, Word, PowerPoint, Excel) für Gremium oder Prüfer.
+ACRA macht das Gegenteil: **mehr Feststellungen, nicht mehr Pläne**.
+
+- **Erst ergänzen, dann anlegen**: Gibt es bereits eine ähnliche Maßnahme, schlägt ACRA sie vor. Sie fügen eine *Anpassung* hinzu, mit Grund und Anforderer.
+- **Eine Maßnahme, eine Zeile**: Sie behält alle Ursprünge (Risiko, Anforderung, Feststellung, Vorfall) und zählt nur einmal.
+- **Verantwortliche sehen alles**: eine einzige Roadmap mit dem, was verlangt wird, warum und bis wann. Die Organisation kann ihre Zustimmung zu Anpassungen vorschreiben.
+- **Nur der Überblick**: Einzelaufgaben bleiben im Projektwerkzeug, das Budget im Buchhaltungswerkzeug. ACRA hält deren Referenzen fest und exportiert die Roadmap nach Excel.
+
+Davor führt ein **methodischer Assistent** Schritt für Schritt mit anklickbaren Beispielen durch die Analyse. Danach stehen Exporte (PDF, Word, PowerPoint, Excel) für Gremium oder Prüfer bereit. Ausführliche Anforderungen (auf Französisch): [Ein einziger Maßnahmenplan](docs/specs/plan-action-unique.md).
 
 ### Für wen?
 

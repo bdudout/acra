@@ -1,6 +1,6 @@
 // ─── Plan d'action d'un risque d'analyse — mise à jour / suppression ─────────
 // PATCH  — met à jour un plan d'action (statut, priorité, échéance, titre, porteur).
-// DELETE — détache/supprime le plan d'action.
+// DELETE — supprime le plan d'action, ou le détache de ce risque s'il répond aussi à d'autres origines.
 // Mêmes gardes que la collection + le plan doit appartenir à l'org de l'analyse ET
 // porter un lien RISQUE_ANALYSE vers le risque ciblé (isolation, sinon 404).
 
@@ -10,6 +10,7 @@ import { withAccess } from '@/lib/with-access.server'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { guardDirectRisk, HORS_CONTENU } from '@/lib/analyse-direct-risk.server'
 import { cleanPriorite, RISK_ACTION_STATUTS } from '@/lib/risk-action'
+import { detacherOuSupprimer } from '@/lib/plan-action-ajustements.server'
 
 export const dynamic = 'force-dynamic'
 
@@ -65,11 +66,11 @@ export const DELETE = withAccess({ org: 'none', rateLimit: { bucket: 'analyse-ri
   if (!organizationId) return NextResponse.json({ error: 'org_requise' }, { status: 400 })
   if (!(await planOfRisk(planId, riskId, g.analyse.id, organizationId))) return NextResponse.json({ error: 'Plan introuvable' }, { status: 404 })
 
-  await prisma.planAction.delete({ where: { id: planId } })
+  const effet = await detacherOuSupprimer(planId, { type: 'RISQUE_ANALYSE', targetId: riskId })
   await auditLog('WORKSHOP_SAVED', {
     userId: user.id, userRole: user.role, organizationId: g.analyse.organizationId,
     targetId: g.analyse.id, targetType: 'analyse', ip: getClientIp(req),
-    details: { scope: 'risque-plan-action', action: 'delete', riskId, planId },
+    details: { scope: 'risque-plan-action', action: 'delete', effet, riskId, planId },
   })
-  return NextResponse.json({ ok: true })
+  return NextResponse.json({ ok: true, effet })
 })

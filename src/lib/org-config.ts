@@ -100,6 +100,7 @@ export interface RawOrgConfig {
   adminValideurRisquesActive?: boolean
   soaLectureSeuleActive?: boolean
   plansPrivesSecondeLigneActive?: boolean
+  ajustementsAccordPorteurActive?: boolean
   memeValideurDeuxNiveauxActive?: boolean
   mcpActive?: boolean
   echelleMaturite?: unknown
@@ -205,6 +206,8 @@ export interface OrgConfigResolved {
   soaLectureSeuleActive: boolean
   /** Plans d'action des analyses privées visibles en lecture seule par la 2e ligne (CONTROLEUR, CONFORMITE, DPO) : option à 3 niveaux, désactivée par défaut. */
   plansPrivesSecondeLigneActive: boolean
+  /** Le responsable d'une action doit accepter les ajustements demandés par d'autres : option à 3 niveaux, désactivée par défaut. */
+  ajustementsAccordPorteurActive: boolean
   /** Double validation : la même personne peut valider les deux niveaux (organisations d'une seule personne) : option à 3 niveaux, désactivée par défaut. */
   memeValideurDeuxNiveauxActive: boolean
   /** Serveur MCP autorisé pour cette organisation (défaut : non). */
@@ -291,6 +294,7 @@ export const DEFAULT_ORG_CONFIG: OrgConfigResolved = {
   adminValideurRisquesActive: false,
   soaLectureSeuleActive: false,
   plansPrivesSecondeLigneActive: false,
+  ajustementsAccordPorteurActive: false,
   memeValideurDeuxNiveauxActive: false,
   mcpActive: false,
   echelleMaturite: [],
@@ -316,7 +320,7 @@ function isEmptyJson(v: unknown): boolean {
 }
 
 type JsonKey = 'secteursMasques' | 'entitesMesures' | 'typesImpacts' | 'referentielsActifs' | 'referentielsDesactives' | 'qualificationQuestionnaire' | 'strategiesTraitement' | 'exemplesAteliers' | 'echellesEcosysteme' | 'taxonomieRisques' | 'appetitRisque' | 'actionDelaisMois' | 'echelleMaturite' | 'processusCartographie' | 'incidentsConfig' | 'vocabulaire' | 'champsPersonnalises' | 'auditConfig' | 'rapportsConfig' | 'planificationConfig' | 'relancesConfig' | 'patternsArchiMasques' | 'risquesProjetDefaut'
-export const BOOL_KEYS = ['mcpActive', 'qualificationActive', 'qualificationObligatoire', 'conformiteActive', 'conseilsAteliersActive', 'acceptationRisquesActive', 'gelApresAcceptationActive', 'interdireAutoApprobation', 'validationAnalyseSystematique', 'petiteStructure', 'derogationsActive', 'derogationDoubleRegard', 'derogationSortCatalogue', 'registreRisquesActive', 'incidentsActive', 'controlePermanentActive', 'auditInterneActive', 'kriActive', 'reglementaireActive', 'secondeLigneActive', 'auditeurHorsDefinition', 'profilsOperationnelsActive', 'projets360Active', 'homologationsActive', 'recertificationActive', 'registreIaActive', 'campagnesRcsaActive', 'appetenceActive', 'rapportsGrcActive', 'ropaSousTraitantActive', 'strategieActive', 'strategieCadreFige', 'projetSuppressionValidation', 'adminValideurRisquesActive', 'soaLectureSeuleActive', 'plansPrivesSecondeLigneActive', 'memeValideurDeuxNiveauxActive'] as const
+export const BOOL_KEYS = ['mcpActive', 'qualificationActive', 'qualificationObligatoire', 'conformiteActive', 'conseilsAteliersActive', 'acceptationRisquesActive', 'gelApresAcceptationActive', 'interdireAutoApprobation', 'validationAnalyseSystematique', 'petiteStructure', 'derogationsActive', 'derogationDoubleRegard', 'derogationSortCatalogue', 'registreRisquesActive', 'incidentsActive', 'controlePermanentActive', 'auditInterneActive', 'kriActive', 'reglementaireActive', 'secondeLigneActive', 'auditeurHorsDefinition', 'profilsOperationnelsActive', 'projets360Active', 'homologationsActive', 'recertificationActive', 'registreIaActive', 'campagnesRcsaActive', 'appetenceActive', 'rapportsGrcActive', 'ropaSousTraitantActive', 'strategieActive', 'strategieCadreFige', 'projetSuppressionValidation', 'adminValideurRisquesActive', 'soaLectureSeuleActive', 'plansPrivesSecondeLigneActive', 'memeValideurDeuxNiveauxActive', 'ajustementsAccordPorteurActive'] as const
 type BoolKey = (typeof BOOL_KEYS)[number]
 export const STR_KEYS = ['conformiteNiveau', 'conformiteSnapshotMode', 'conformiteSnapshotPeriode', 'derogationWorkflow', 'quatreYeuxNiveau'] as const
 type StrKey = (typeof STR_KEYS)[number]
@@ -426,6 +430,7 @@ export function resolveOrgConfig(chainSelfFirst: (RawOrgConfig | null)[], defaul
     adminValideurRisquesActive: pickBool('adminValideurRisquesActive', defaults.adminValideurRisquesActive),
     soaLectureSeuleActive: pickBool('soaLectureSeuleActive', defaults.soaLectureSeuleActive),
     plansPrivesSecondeLigneActive: pickBool('plansPrivesSecondeLigneActive', defaults.plansPrivesSecondeLigneActive),
+    ajustementsAccordPorteurActive: pickBool('ajustementsAccordPorteurActive', defaults.ajustementsAccordPorteurActive),
     memeValideurDeuxNiveauxActive: pickBool('memeValideurDeuxNiveauxActive', defaults.memeValideurDeuxNiveauxActive),
     mcpActive: pickBool('mcpActive', defaults.mcpActive),
     echelleMaturite: pickJson('echelleMaturite', defaults.echelleMaturite),

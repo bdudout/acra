@@ -5,11 +5,11 @@
 // CODES (origine, priorité, statut effectif), le client traduisant à l'affichage.
 // Spec : docs/specs/scalabilite-haute-disponibilite.md § 5 bis.
 import {
-  filterActionItems, sortActionItems, summarizeActionItems, ACTION_ORIGINES, ACTION_CATEGORIES, AXE_NON_RATTACHE,
+  filterActionItems, sortActionItems, summarizeActionItems, originesDe, ACTION_ORIGINES, ACTION_CATEGORIES, AXE_NON_RATTACHE,
   type ActionItem, type ActionItemFiltre, type ActionOrigine, type ActionCategorie, type AxeRattache, type EcheanceBucket,
 } from './action-items'
 import { effectiveStatut, ACTION_PRIORITES, type ActionPriorite, type ActionsSummary } from './risk-action'
-import { applyColumnFilters, distinctValues, type ColumnFilters } from './table-filter'
+import { distinctValues, type ColumnFilters } from './table-filter'
 import { sortRows } from './table-sort'
 import { filtrerParEntite } from './entites-filtre'
 import { paginer, type MetaPagination, type Pagination } from './pagination'
@@ -105,6 +105,11 @@ export function valeurColonne(it: ActionItem, key: string, now: Date): string {
   }
 }
 
+/** Valeurs (codes) d'une colonne pour les filtres : une action à plusieurs origines répond à chacune d'elles. */
+export function valeursColonne(it: ActionItem, key: string, now: Date): string[] {
+  return key === 'origine' ? originesDe(it) : [valeurColonne(it, key, now)]
+}
+
 /** Clé de tri d'une colonne : priorité et statut par rang métier, échéance par date. */
 export function cleTriAction(it: ActionItem, key: string, now: Date): unknown {
   switch (key) {
@@ -138,19 +143,25 @@ export function axesDesActions(items: ActionItem[]): AxeRattache[] {
   return [...parId.values()].sort((a, b) => a.strategieTitre.localeCompare(b.strategieTitre) || a.axeTitre.localeCompare(b.axeTitre))
 }
 
-/**
- * Pipeline de la vue (inchangé) : facettes → entité → filtres de colonne → tri (colonne, sinon tri métier) → page.
- */
-export function listerActionsPage(items: ActionItem[], f: FiltresActions, pg: Pagination<TriAction>, entites: EntiteRef[], now: Date): PageActions {
+/** Actions filtrées et triées (toutes pages) : base commune de la page et de l'export Excel. */
+export function filtrerEtTrierActions(items: ActionItem[], f: FiltresActions, tri: Pick<Pagination<TriAction>, 'tri' | 'ordre'>, entites: EntiteRef[], now: Date): { facettes: ActionItem[]; tries: ActionItem[]; axes: AxeRattache[] } {
   // Lot S2 : un filtre d'axe sans objet (axe absent des actions, ou « aucun » sans aucun axe chargé) est ignoré.
   const axes = axesDesActions(items)
   const filtre = f.filtre.axe && (f.filtre.axe === AXE_NON_RATTACHE ? axes.length === 0 : !axes.some(a => a.axeId === f.filtre.axe))
     ? { ...f.filtre, axe: undefined }
     : f.filtre
   const facettes = filtrerParEntite(filterActionItems(items, filtre, now), entites, f.entite.id, f.entite.sous)
-  const valeurs = Object.fromEntries(COLONNES_FILTRABLES.map(k => [k, distinctValues(facettes, it => valeurColonne(it, k, now))])) as Record<ColonneFiltrable, string[]>
-  const filtres = applyColumnFilters(facettes, f.colonnes, (it, k) => valeurColonne(it, k, now))
-  const tries = pg.tri === 'defaut' ? sortActionItems(filtres, now) : sortRows(filtres, { key: pg.tri, dir: pg.ordre }, (it, k) => cleTriAction(it, k, now))
+  const filtres = facettes.filter(it => Object.entries(f.colonnes).every(([k, permises]) => valeursColonne(it, k, now).some(v => permises.has(v))))
+  const tries = tri.tri === 'defaut' ? sortActionItems(filtres, now) : sortRows(filtres, { key: tri.tri, dir: tri.ordre }, (it, k) => cleTriAction(it, k, now))
+  return { facettes, tries, axes }
+}
+
+/**
+ * Pipeline de la vue (inchangé) : facettes → entité → filtres de colonne → tri (colonne, sinon tri métier) → page.
+ */
+export function listerActionsPage(items: ActionItem[], f: FiltresActions, pg: Pagination<TriAction>, entites: EntiteRef[], now: Date): PageActions {
+  const { facettes, tries, axes } = filtrerEtTrierActions(items, f, pg, entites, now)
+  const valeurs = Object.fromEntries(COLONNES_FILTRABLES.map(k => [k, distinctValues(facettes.flatMap(it => valeursColonne(it, k, now)), v => v)])) as Record<ColonneFiltrable, string[]>
   const page = paginer(tries, pg)
   return {
     items: page.items,

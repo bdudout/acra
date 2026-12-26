@@ -4,7 +4,7 @@
 
 # ACRA — Augmented Cyber (& Business) Risk Analysis
 
-**La piattaforma open-source di gestione dei rischi cyber e di business, e di GRC — EBIOS RM, ISO/IEC 27005, ISO 31000, NIST SP 800-30, progetti 360**
+**Rischi, conformità, incidenti: un solo piano d'azione.** La piattaforma open-source di gestione dei rischi cyber e di business, e di GRC — EBIOS RM, ISO/IEC 27005, ISO 31000, NIST SP 800-30, progetti 360
 
 [![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)](https://nextjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-blue?logo=typescript)](https://www.typescriptlang.org/)
@@ -33,11 +33,18 @@
 
 Ogni modulo è attivabile per organizzazione: una società di consulenza può limitarsi all'analisi dei rischi, una banca attivare l'intera catena di governance.
 
-### Il problema che ACRA risolve
+### L'obiettivo: un solo piano d'azione
 
-Un'analisi dei rischi rigorosa è impegnativa (EBIOS RM conta 5 workshop interconnessi; ISO/IEC 27005 e NIST SP 800-30 impongono ciascuno il proprio processo) e vale solo se le sue conclusioni vengono seguite: conformità, controlli, deroghe, azioni. In pratica queste informazioni vivono in fogli di calcolo separati, mantenuti a mano.
+Rischio, requisito di conformità, incidente, fornitore: tutto porta a un'azione. Con l'IA le analisi e i controlli si moltiplicano, e anche i rilievi. Senza precauzioni, ognuno apre il proprio mini-piano.
 
-ACRA collega questi anelli: un **assistente metodologico** che guida passo dopo passo con esempi cliccabili e mantiene coerente l'analisi, collegato a **framework, controlli e piani d'azione** dell'organizzazione, con esportazioni (PDF, Word, PowerPoint, Excel) pronte per il comitato o l'auditor.
+ACRA fa il contrario: **più rilievi, non più piani**.
+
+- **Completare prima di creare**: se esiste già un'azione simile, ACRA la propone. Aggiungete un *adeguamento*, con il motivo e chi lo chiede.
+- **Un'azione, una riga**: conserva tutte le sue origini (rischio, requisito, rilievo, incidente) e conta una sola volta.
+- **Il responsabile vede tutto**: una sola roadmap con ciò che gli viene chiesto, perché ed entro quando. L'organizzazione può richiedere il suo accordo prima di accettare un adeguamento.
+- **Solo la visione d'insieme**: il dettaglio delle attività resta nello strumento di progetto, il budget in quello contabile. ACRA ne conserva i riferimenti ed esporta la roadmap in Excel.
+
+A monte, un **assistente metodologico** guida l'analisi passo dopo passo con esempi cliccabili. A valle, le esportazioni (PDF, Word, PowerPoint, Excel) sono pronte per il comitato o l'auditor. Esigenza dettagliata (in francese): [Un solo piano d'azione](docs/specs/plan-action-unique.md).
 
 ### Per chi?
 

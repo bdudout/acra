@@ -37,16 +37,18 @@ export interface LigneSynthese { id: string; nom: string; niveau: number; risque
 export function syntheseParEntite(o: {
   entites: EntiteRef[]; now: Date
   risques: (RiskLite & Lien & { id: string })[]
-  actions: (ActionLike & { risqueId: string })[]
+  /** `id` : une action qui traite plusieurs risques de l'entité y compte une fois. */
+  actions: (ActionLike & { risqueId: string; id?: string })[]
   incidents?: (CockpitIncident & Lien)[]
 }): { lignes: LigneSynthese[]; nonRattache: Omit<LigneSynthese, 'id' | 'nom' | 'niveau'> } {
-  const actionsDe = new Map<string, ActionLike[]>()
+  const actionsDe = new Map<string, (ActionLike & { id?: string })[]>()
+  const uniques = (l: (ActionLike & { id?: string })[]) => { const vus = new Set<string>(); return l.filter(a => !a.id || (!vus.has(a.id) && !!vus.add(a.id))) }
   for (const a of o.actions) actionsDe.set(a.risqueId, [...(actionsDe.get(a.risqueId) ?? []), a])
   const r = repartirParEntite(o.entites, o.risques, x => x)
   const inc = o.incidents ? repartirParEntite(o.entites, o.incidents, x => x) : null
   const indicateurs = (risques: typeof o.risques, incidents?: (CockpitIncident & Lien)[]) => ({
     risques: rollupRisks(risques),
-    actionsEnRetard: summarizeActions(risques.flatMap(x => actionsDe.get(x.id) ?? []), o.now).enRetard,
+    actionsEnRetard: summarizeActions(uniques(risques.flatMap(x => actionsDe.get(x.id) ?? [])), o.now).enRetard,
     ...(incidents ? { incidents: rollupIncidents(incidents) } : {}),
   })
   const lignes = r.lignes.map((l, i) => ({ id: l.id, nom: l.nom, niveau: l.niveau, ...indicateurs(l.items, inc?.lignes[i].items) }))

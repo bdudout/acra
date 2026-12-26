@@ -2,7 +2,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import TraitementPopover, { type ExistingTraitement } from '@/components/TraitementPopover'
 
-vi.mock('@/lib/i18n/context', () => ({
+vi.mock('@/lib/i18n/context', async () => {
+  const { fr } = await import('@/lib/i18n/fr')
+  return {
   useTranslation: () => ({
     t: {
       conformite: {
@@ -19,10 +21,11 @@ vi.mock('@/lib/i18n/context', () => ({
           searchPlanAction: 'Rechercher un plan d\'action…', searchAcceptation: 'Rechercher une acceptation…', intituleDerog: 'Intitulé dérogation', porteur: 'Porteur',
         },
       },
+      plansActions: fr.plansActions, apiErrors: fr.apiErrors,
       riskActions: { priorite: 'Priorité', priorites: { CRITIQUE: 'Critique', MAJEUR: 'Majeure', MODERE: 'Modérée' } },
     },
   }),
-}))
+}})
 
 const existing: ExistingTraitement[] = [
   { id: 't1', type: 'PLAN_ACTION', intitule: 'Chiffrer les sauvegardes', refs: ['A.8.1', 'A.8.2'], responsable: 'DSI', echeance: '2026-06-01T00:00:00.000Z', description: 'Plan existant' },

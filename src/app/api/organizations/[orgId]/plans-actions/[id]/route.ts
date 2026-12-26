@@ -1,6 +1,7 @@
 /**
- * Un plan d'action : mise à jour (champs + ajout/retrait de liens) et suppression.
- * Réservé aux rôles de gouvernance.
+ * Un plan d'action : fiche (GET), mise à jour (champs + ajout/retrait de liens) et suppression.
+ * Lecture : mêmes droits que la liste, réduite pour un responsable à qui la source est fermée (404 sinon).
+ * Écriture : réservée aux rôles de gouvernance.
  */
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
@@ -9,6 +10,12 @@ import { peutGererPlansAction } from '@/lib/permissions'
 import { withAccess } from '@/lib/with-access.server'
 import { cleanPriorite, RISK_ACTION_STATUTS } from '@/lib/risk-action'
 import { sanitizeLien } from '@/lib/plan-action'
+import { normaliserLienExterne } from '@/lib/plan-action-ajustement'
+import { ajouterLienSiAbsent } from '@/lib/plan-action-ajustements.server'
+import { lireFichePlan } from '@/lib/plan-action-fiche.server'
+import { lockPlanAction } from '@/lib/row-lock.server'
+import { normaliserIdentifiants } from '@/lib/strategie'
+import { donneesIdentifiants } from '@/lib/strategie.server'
 import { entiteIdPourTexte } from '@/lib/entites.server'
 import { auditLog, getClientIp } from '@/lib/logger'
 
@@ -18,6 +25,12 @@ const access = { org: { param: 'orgId' }, allow: peutGererPlansAction, rateLimit
 /** Plan d'action de l'organisation (404 sinon, aucune divulgation). */
 const planExiste = (orgId: string, id: string) => prisma.planAction.findFirst({ where: { id, organizationId: orgId }, select: { id: true } })
 const introuvable = () => NextResponse.json({ error: 'Plan d\'action introuvable' }, { status: 404 })
+
+// GET /api/organizations/[orgId]/plans-actions/[id] — fiche : champs, origines lisibles, ajustements et droits de l'utilisateur.
+export const GET = withAccess({ org: { param: 'orgId' } }, async (_req, { user, role, orgId, params: { id } }) => {
+  const fiche = await lireFichePlan(orgId, id, { id: user.id, role })
+  return fiche ? NextResponse.json(fiche) : introuvable()
+})
 
 // PATCH /api/organizations/[orgId]/plans-actions/[id] — met à jour un plan d'action unifié (champs et/ou liens de rattachement).
 export const PATCH = withAccess(access, async (req, { user, role, orgId, params: { id } }) => {
@@ -39,17 +52,28 @@ export const PATCH = withAccess(access, async (req, { user, role, orgId, params:
   if (body?.priorite != null) data.priorite = cleanPriorite(body.priorite)
   if (typeof body?.statut === 'string' && (RISK_ACTION_STATUTS as readonly string[]).includes(body.statut)) data.statut = body.statut
 
-  // Ajout / retrait d'un lien source (multi-sources).
-  if (body?.addLien) {
-    const l = sanitizeLien(body.addLien)
-    if (l) data.liens = { create: [{ type: l.type, targetId: l.targetId, ref: l.ref ?? null, label: l.label ?? null }] }
-  }
-  if (typeof body?.removeLienId === 'string' && body.removeLienId) {
-    data.liens = { ...(data.liens ?? {}), deleteMany: [{ id: body.removeLienId }] }
+  // Références vers les outils de suivi (R5) : même validation que les stratégies ; lien https seulement.
+  const ids = normaliserIdentifiants(body)
+  if (!ids.ok) return NextResponse.json({ error: ids.error }, { status: 400 })
+  Object.assign(data, donneesIdentifiants(ids.value))
+  if (body?.lienExterne !== undefined) {
+    const l = normaliserLienExterne(body.lienExterne)
+    if (!l.ok) return NextResponse.json({ error: l.error }, { status: 400 })
+    data.lienExterne = l.value
   }
 
-  const updated = await prisma.planAction.update({ where: { id }, data, include: { liens: true } })
-  await auditLog('PLAN_ACTION_UPDATED', { userId: user.id, userRole: role, organizationId: orgId, ip: getClientIp(req), targetType: 'plan_action', targetId: id, details: { action: 'update', champs: Object.keys(data) } })
+  // Ajout / retrait d'un lien source (multi-sources).
+  const ajout = body?.addLien ? sanitizeLien(body.addLien) : null
+  if (typeof body?.removeLienId === 'string' && body.removeLienId) {
+    data.liens = { deleteMany: [{ id: body.removeLienId }] }
+  }
+
+  const modifier = (db: Prisma.TransactionClient | typeof prisma) => db.planAction.update({ where: { id }, data, include: { liens: true } })
+  // Ajout de lien sous verrou du plan : deux rattachements simultanés au même objet n'en créent qu'un.
+  const updated = ajout
+    ? await prisma.$transaction(async tx => { await lockPlanAction(tx, id); await ajouterLienSiAbsent(tx, id, ajout); return modifier(tx) })
+    : await modifier(prisma)
+  await auditLog('PLAN_ACTION_UPDATED', { userId: user.id, userRole: role, organizationId: orgId, ip: getClientIp(req), targetType: 'plan_action', targetId: id, details: { action: 'update', champs: [...Object.keys(data), ...(ajout ? ['liens'] : [])] } })
   return NextResponse.json({ plan: updated })
 })
 

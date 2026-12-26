@@ -13,7 +13,7 @@ type DateLike = Date | string | null | undefined
 export interface ObjectifFeuilleSource { id: string; titre: string; echeance?: DateLike }
 export interface AxeFeuilleSource { id: string; titre: string; objectifs: ObjectifFeuilleSource[]; rattachements: { sourceType: string; sourceId: string }[] }
 export interface CadreFeuilleSource { periodeDebut?: DateLike; periodeFin?: DateLike; axes: AxeFeuilleSource[] }
-export interface ActionFeuilleSource { source: string; sourceId: string; titre: string; statut: string; echeance?: DateLike; porteur?: string | null }
+export interface ActionFeuilleSource { source: string; sourceId: string; titre: string; statut: string; echeance?: DateLike; porteur?: string | null; /** Autres clés de la même action (ActionItem.cles). */ cles?: string[] }
 
 export interface Trimestre { cle: string; annee: number; trimestre: number; debut: string; fin: string }
 export interface Avancement { total: number; terminees: number; pct: number | null; enRetard: number; objectifsEchus: number }
@@ -60,14 +60,15 @@ const parEcheance = (a: { echeance: string | null }, b: { echeance: string | nul
 
 /** Feuille de route d'une stratégie : grille axe × trimestre, actions rattachées visibles, avancement. */
 export function feuilleDeRouteStrategie(cadre: CadreFeuilleSource, actions: ActionFeuilleSource[], now: Date): FeuilleDeRoute {
-  const visibles = new Map(actions.map(a => [cleSource(a.source, a.sourceId), a]))
+  // Une action répond aussi aux clés de ses autres origines (plan complété, objet couvert) et n'est comptée qu'une fois.
+  const visibles = new Map([...actions.flatMap(a => (a.cles ?? []).map(c => [c, a] as const)), ...actions.map(a => [cleSource(a.source, a.sourceId), a] as const)])
   const axesBruts = cadre.axes.map(axe => {
     const vus = new Set<string>()
     const acts: ActionFeuille[] = []
     for (const r of axe.rattachements) {
-      const k = cleSource(r.sourceType, r.sourceId)
-      const a = visibles.get(k)
-      if (!a || vus.has(k)) continue
+      const a = visibles.get(cleSource(r.sourceType, r.sourceId))
+      const k = a && cleSource(a.source, a.sourceId)
+      if (!a || !k || vus.has(k)) continue
       vus.add(k)
       const ech = toDate(a.echeance)
       acts.push({

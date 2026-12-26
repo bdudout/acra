@@ -5,6 +5,7 @@ import { useTranslation } from '@/lib/i18n/context'
 import { apiErrorMessage } from '@/lib/api-error'
 import { RISK_ACTION_STATUTS, ACTION_PRIORITES, DEFAULT_ACTION_DELAIS_MOIS, defaultEcheanceForPriorite, ACTION_PRIORITE_BADGE as PRIORITE_BADGE, type ActionDelaisMois } from '@/lib/risk-action'
 import { suggestionsFromValues } from '@/lib/form-defaults'
+import ActionsProches, { type ActionProche } from '@/components/ActionsProches'
 
 export interface ActionsSummary {
   total: number; faits: number; enCours: number; aFaire: number; enRetard: number; tauxAvancement: number
@@ -25,7 +26,7 @@ const STATUT_BADGE: Record<string, string> = {
 
 // Plan d'action d'un risque du registre : liste + création/édition inline.
 // `onChange` remonte au parent pour rafraîchir la synthèse d'avancement.
-export default function RiskActionsPanel({ riskId, canEdit, onChange }: { riskId: string; canEdit: boolean; onChange: () => void }) {
+export default function RiskActionsPanel({ riskId, orgId, canEdit, onChange }: { riskId: string; /** Organisation du risque ; absente : organisation active. */ orgId?: string; canEdit: boolean; onChange: () => void }) {
   const { t, locale } = useTranslation()
   const a = t.riskActions
   const [actions, setActions] = useState<Action[]>([])
@@ -38,6 +39,9 @@ export default function RiskActionsPanel({ riskId, canEdit, onChange }: { riskId
   // Délais d'échéance par défaut (mois) de l'org, et si l'échéance courante est auto.
   const [delais, setDelais] = useState<ActionDelaisMois>(DEFAULT_ACTION_DELAIS_MOIS)
   const [echeanceAuto, setEcheanceAuto] = useState(true)
+  // Action ouverte à compléter au lieu d'en créer une (docs/specs/plan-action-unique.md, R1).
+  const [aCompleter, setACompleter] = useState<ActionProche | null>(null)
+  const [detachee, setDetachee] = useState(false)
 
   async function reload() {
     const d = await fetch(`/api/risk-items/${riskId}/actions`).then(x => x.ok ? x.json() : { actions: [] })
@@ -50,7 +54,7 @@ export default function RiskActionsPanel({ riskId, canEdit, onChange }: { riskId
 
   // Ouvre le formulaire d'ajout avec une échéance pré-calculée depuis la priorité par défaut.
   function openAdd() {
-    setForm({ ...EMPTY, echeance: defaultEcheanceForPriorite('MAJEUR', delais) }); setEcheanceAuto(true); setEditId(null); setShowForm(true); setError(null)
+    setForm({ ...EMPTY, echeance: defaultEcheanceForPriorite('MAJEUR', delais) }); setEcheanceAuto(true); setEditId(null); setShowForm(true); setError(null); setACompleter(null)
   }
   // Changer la priorité recalcule l'échéance TANT QUE l'utilisateur ne l'a pas fixée à la main.
   function changePriorite(p: string) {
@@ -63,22 +67,27 @@ export default function RiskActionsPanel({ riskId, canEdit, onChange }: { riskId
   async function submit() {
     if (!form.intitule.trim()) { setError(err('intitule_requis')); return }
     setBusy(true); setError(null)
-    const payload = { intitule: form.intitule, responsable: form.responsable || null, echeance: form.echeance || null, statut: form.statut, priorite: form.priorite }
+    // Échéance calculée d'office : elle n'est pas une date souhaitée pour l'action complétée.
+    const payload = aCompleter
+      ? { intitule: form.intitule, completer: aCompleter.id, ...(!echeanceAuto && form.echeance ? { echeance: form.echeance } : {}) }
+      : { intitule: form.intitule, responsable: form.responsable || null, echeance: form.echeance || null, statut: form.statut, priorite: form.priorite }
     const res = await fetch(editId ? `/api/risk-items/${riskId}/actions/${editId}` : `/api/risk-items/${riskId}/actions`, {
       method: editId ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
     })
     const data = await res.json().catch(() => ({}))
     setBusy(false)
     if (!res.ok) { setError(err(data.error ?? 'erreur')); return }
-    setForm(EMPTY); setEditId(null); setShowForm(false); reload(); onChange()
+    setForm(EMPTY); setEditId(null); setACompleter(null); setShowForm(false); reload(); onChange()
   }
   function startEdit(x: Action) {
-    setEditId(x.id); setShowForm(true); setError(null); setEcheanceAuto(false)
+    setACompleter(null); setEditId(x.id); setShowForm(true); setError(null); setEcheanceAuto(false)
     setForm({ intitule: x.intitule, responsable: x.responsable ?? '', echeance: x.echeance ? x.echeance.slice(0, 10) : '', statut: x.statut, priorite: x.priorite ?? 'MAJEUR' })
   }
   async function remove(id: string) {
     if (!confirm(a.confirmDelete)) return
-    await fetch(`/api/risk-items/${riskId}/actions/${id}`, { method: 'DELETE' }); reload(); onChange()
+    const res = await fetch(`/api/risk-items/${riskId}/actions/${id}`, { method: 'DELETE' })
+    const d = res.ok ? await res.json().catch(() => null) as { effet?: string } | null : null
+    setDetachee(d?.effet === 'detachee'); reload(); onChange()
   }
 
   const inp = 'px-2 py-1.5 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
@@ -89,6 +98,7 @@ export default function RiskActionsPanel({ riskId, canEdit, onChange }: { riskId
 
   return (
     <div>
+      {detachee && <p role="status" className="mb-2 text-xs text-gray-600 dark:text-gray-300">{t.plansActions.detachee}</p>}
       <div className="flex items-center justify-between mb-2">
         <p className="text-sm font-semibold text-gray-700 dark:text-gray-200">{a.title}</p>
         {canEdit && !showForm && <button onClick={openAdd} className="btn-secondary text-xs">{a.addBtn}</button>}
@@ -98,18 +108,23 @@ export default function RiskActionsPanel({ riskId, canEdit, onChange }: { riskId
         <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-3 mb-3 space-y-2">
           {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
           <input value={form.intitule} onChange={e => setForm(f => ({ ...f, intitule: e.target.value }))} placeholder={a.intitulePlaceholder} className={`${inp} w-full`} />
+          {!editId && <ActionsProches orgId={orgId} titre={form.intitule} selection={aCompleter} onSelection={setACompleter} />}
           <div className="flex flex-wrap gap-2 items-center">
+            {!aCompleter && <>
             <input value={form.responsable} onChange={e => setForm(f => ({ ...f, responsable: e.target.value }))} placeholder={a.responsablePlaceholder} list={respListId} className={inp} />
             <datalist id={respListId}>{responsableSug.map(s => <option key={s} value={s} />)}</datalist>
             <select value={form.priorite} onChange={e => changePriorite(e.target.value)} className={inp} aria-label={a.priorite}>
               {ACTION_PRIORITES.map(p => <option key={p} value={p}>{(a.priorites as Record<string, string>)[p] ?? p}</option>)}
             </select>
-            <input type="date" value={form.echeance} onChange={e => changeEcheance(e.target.value)} className={inp} aria-label={a.echeance} />
-            <select value={form.statut} onChange={e => setForm(f => ({ ...f, statut: e.target.value }))} className={inp}>
+            </>}
+            {aCompleter
+              ? <label className="flex flex-wrap items-center gap-2 text-sm text-gray-700">{t.plansActions.fiche.dateSouhaitee}<input type="date" value={echeanceAuto ? '' : form.echeance} onChange={e => changeEcheance(e.target.value)} className={inp} /></label>
+              : <input type="date" value={form.echeance} onChange={e => changeEcheance(e.target.value)} className={inp} aria-label={a.echeance} />}
+            {!aCompleter && <select value={form.statut} onChange={e => setForm(f => ({ ...f, statut: e.target.value }))} className={inp}>
               {RISK_ACTION_STATUTS.map(s => <option key={s} value={s}>{(a.statuts as Record<string, string>)[s] ?? s}</option>)}
-            </select>
-            <button onClick={submit} disabled={busy} className="btn-primary text-xs disabled:opacity-50">{editId ? a.save : a.add}</button>
-            <button onClick={() => { setShowForm(false); setEditId(null); setError(null) }} className="text-xs text-gray-500 hover:text-gray-700">{a.cancel}</button>
+            </select>}
+            <button onClick={submit} disabled={busy} className="btn-primary text-xs disabled:opacity-50">{editId ? a.save : aCompleter ? t.plansActions.proches.bouton : a.add}</button>
+            <button onClick={() => { setShowForm(false); setEditId(null); setError(null); setACompleter(null) }} className="text-xs text-gray-500 hover:text-gray-700">{a.cancel}</button>
           </div>
         </div>
       )}

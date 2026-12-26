@@ -48,7 +48,7 @@ describe('Landing — hero et navigation', () => {
     render(<HomePage />)
     const h1 = screen.getAllByRole('heading', { level: 1 })
     expect(h1).toHaveLength(1)
-    expect(h1[0]).toHaveTextContent('Vos risques cyber. Vos priorités en clair.')
+    expect(h1[0]).toHaveTextContent('Risques, conformité, incidents. Un seul plan d’action.')
     expect(screen.getAllByRole('link', { name: fr.landing.startFree })[0]).toHaveAttribute('href', '/auth/register')
     expect(screen.getByRole('link', { name: fr.landing.explore })).toHaveAttribute('href', '#modules')
     expect(screen.getByRole('link', { name: fr.landing.voirAteliers })).toHaveAttribute('href', '#methodes')
@@ -273,9 +273,20 @@ describe('Landing — méthodes, usages, installation, FAQ', () => {
     render(<HomePage />)
     const t = getT(l)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(`${t.landing.heroLine1} ${t.landing.heroLine2}`)
-    for (const titre of [t.landing.modules.title, t.landing.methodes.title, t.landing.usages.title, t.landing.deploiement.title, t.landing.faq.title]) {
+    for (const titre of [t.landing.plan.title, t.landing.modules.title, t.landing.methodes.title, t.landing.usages.title, t.landing.deploiement.title, t.landing.faq.title]) {
       expect(screen.getByRole('heading', { level: 2, name: titre })).toBeInTheDocument()
     }
     for (const item of t.landing.faq.items) expect(screen.getByText(item.q)).toBeInTheDocument()
+  })
+
+  it('montre trois demandes réunies dans une seule action', () => {
+    render(<HomePage />)
+    const plan = within(screen.getByTestId('landing-plan'))
+    expect(plan.getByRole('heading', { level: 2 })).toHaveTextContent('Plus de constats, pas plus de plans.')
+    for (const s of fr.landing.plan.sources) {
+      expect(plan.getByText(s.constat)).toBeInTheDocument()
+      expect(plan.getByText(s.ajustement)).toBeInTheDocument()
+    }
+    expect(plan.getAllByText(fr.landing.plan.action.titre)).toHaveLength(1)
   })
 })

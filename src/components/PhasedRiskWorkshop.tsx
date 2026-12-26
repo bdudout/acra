@@ -43,12 +43,14 @@ export interface WorkshopPhase {
 }
 
 export default function PhasedRiskWorkshop({
-  analyseId, editable, phases, perimetre, objectifs, perimetreLabel, objectifsLabel, noContext, phasesLabel, peutGouvernerCritere,
+  analyseId, orgId, editable, phases, perimetre, objectifs, perimetreLabel, objectifsLabel, noContext, phasesLabel, peutGouvernerCritere,
   guidanceTitle, guidanceHide, guidanceShow, risqueSuggestions,
   contexteSave, contexteSaved, perimetrePlaceholder, objectifsPlaceholder, initialPhaseKey,
   withVulnerabilites, scale, appetit, ownerSuggestions, projet360,
 }: {
   analyseId: string
+  /** Organisation de l'analyse : les actions proches y sont cherchées (et non dans l'organisation active). */
+  orgId?: string
   editable: boolean
   /** Échelle de l'organisation (4 ou 5 niveaux, paliers, matrice) — P1 de l'audit. */
   scale?: Partial<ScaleConfig> | null
@@ -177,7 +179,7 @@ export default function PhasedRiskWorkshop({
               les phases d'appréciation ISO 27005. */}
           {projet360?.contexte && phase.key === 'appreciation' && editable && <ImportRisquesTypes analyseId={analyseId} contexte={projet360.contexte} onImported={() => setRegistryKey(k => k + 1)} />}
           {projet360 && phase.key === 'traitement' && <PlansParPriorite analyseId={analyseId} reloadKey={registryKey} editable={editable} miseEnService={projet360.miseEnService ?? null} />}
-          <RisquesDirects key={`${phase.key}-${registryKey}`} suppression={projet360?.suppression} analyseId={analyseId} editable={editable && phase.type !== 'review'} withDomaine={!!projet360}
+          <RisquesDirects key={`${phase.key}-${registryKey}`} suppression={projet360?.suppression} analyseId={analyseId} orgId={orgId} editable={editable && phase.type !== 'review'} withDomaine={!!projet360}
             mode={phase.type === 'review' ? 'review' : (phase.apprMode ?? 'full')}
             withVulnerabilites={withVulnerabilites}
             scale={scale} appetit={appetit} ownerSuggestions={ownerSuggestions}

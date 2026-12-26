@@ -22,10 +22,15 @@
 //
 // Lot G5a : bascule « Toutes / Mes actions » (`?mine=1`, filtre serveur sur l'utilisateur de la session), bloc compact
 // des demandes de validation qui lui reviennent, badge « n j de retard » sur les actions échues.
+//
+// Un seul plan d'action (docs/specs/plan-action-unique.md) : une action occupe une ligne, avec toutes ses origines ; sa
+// fiche s'ouvre dans un volet. Un constat ou un incident sans action se rattache à une action existante. Présentation
+// « Feuille de route » (`?vue=feuille`) et export Excel reprennent les filtres de l'URL.
 
 import { Fragment, useId, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import { Clock, ListFilter } from 'lucide-react'
+import { useSearchParams } from 'next/navigation'
+import { Clock, Download, ListFilter } from 'lucide-react'
 import EnTetePage from '@/components/ui/EnTetePage'
 import { useTranslation } from '@/lib/i18n/context'
 import { ACTION_ORIGINES, ACTION_CATEGORIES, AXE_NON_RATTACHE, type ActionItem, type ActionOrigine, type ActionCategorie, type AxeRattache } from '@/lib/action-items'
@@ -44,6 +49,12 @@ import type { MetaPagination } from '@/lib/pagination'
 import { lireColonnes, ecrireColonnes, prioriteDepuisUrl, echeanceDepuisUrl, type ColonneFiltrable, type SyntheseActions } from '@/lib/action-items-liste'
 import { joursDeRetard, type ValidationAFaire } from '@/lib/mes-actions'
 import Illustration from '@/components/ui/Illustration'
+import FicheAction from '@/components/plans/FicheAction'
+import FeuilleRouteActions from '@/components/plans/FeuilleRouteActions'
+import OriginesAction from '@/components/plans/OriginesAction'
+import RattacherAction from '@/components/plans/RattacherAction'
+import { lienExact } from '@/components/plans/plan-unique'
+import type { PlanActionLien } from '@/lib/plan-action'
 
 export interface SerializedActionItem extends Omit<ActionItem, 'echeance'> {
   echeance: string | null
@@ -63,6 +74,8 @@ interface ReponseActions {
 interface Props {
   /** Organisation active — requis pour éditer une action orpheline en place. */
   orgId?: string
+  /** Peut compléter une action (gouvernance des plans d'action dans l'organisation active). */
+  peutGerer?: boolean
 }
 
 const PRIORITE_STYLE: Record<ActionPriorite, string> = {
@@ -77,13 +90,11 @@ const STATUT_STYLE: Record<string, string> = {
   // Neutre et appuyé : le jaune, l'orange et le rouge restent aux priorités.
   EN_RETARD: 'border border-gray-900 bg-white font-semibold text-gray-900 dark:border-gray-100',
 }
-// Origine : simple libellé (les couleurs restent aux priorités) ; l'action orpheline est signalée par ⚠.
-const ORIGINE_STYLE = 'text-sm text-gray-700'
 const LIEN = 'inline-flex min-h-6 items-center text-sm font-medium text-ebios-700 hover:underline pointer-coarse:min-h-11'
 const etiquette = 'flex min-w-0 flex-col gap-1 text-sm font-medium text-gray-700'
 const champ = 'min-h-10 w-full rounded-lg border border-gray-300 bg-white px-3 py-3 text-base font-normal text-gray-900 pointer-coarse:min-h-11'
 
-export default function PlansActionsView({ orgId }: Props) {
+export default function PlansActionsView({ orgId, peutGerer = false }: Props) {
   const { t, locale } = useTranslation()
   const now = useMemo(() => new Date(), [])
   const liste = useListePaginee<ReponseActions>('/api/actions')
@@ -93,6 +104,19 @@ export default function PlansActionsView({ orgId }: Props) {
   const [editId, setEditId] = useState<string | null>(null)
   const [filtresOuverts, setFiltresOuverts] = useState(false)
   const filtresId = useId()
+
+  // Fiche d'une action, rattachement d'une ligne source, présentation.
+  const [ficheId, setFicheId] = useState<string | null>(null)
+  const [aRattacher, setARattacher] = useState<{ item: ActionItem; lien: PlanActionLien } | null>(null)
+  const [version, setVersion] = useState(0)
+  const relire = () => { setVersion(v => v + 1); liste.recharger() }
+  const enFeuille = liste.param('vue') === 'feuille'
+  const parametres = useSearchParams()
+  const filtresUrl = useMemo(() => {
+    const sp = new URLSearchParams(parametres.toString())
+    for (const k of ['page', 'taille', 'vue']) sp.delete(k)
+    return sp.toString()
+  }, [parametres])
 
   // Filtres = paramètres de l'URL (deep-links historiques normalisés pour l'affichage des sélecteurs).
   const origine = liste.param('origine')
@@ -173,17 +197,51 @@ export default function PlansActionsView({ orgId }: Props) {
     return n > 0 ? <span className="flex items-center gap-1 whitespace-nowrap text-sm font-semibold text-gray-900"><Clock size={14} aria-hidden="true" />{m.retard.replace('{n}', String(n))}</span> : null
   }
 
+  const l = t.plansActions.liste, f = t.plansActions.fiche, vues = t.plansActions.feuille
+  const nomAction = (action: string, titre: string) => f.actionNom.replace('{action}', action).replace('{titre}', titre)
+  // Fonctions de rendu, pas des composants : le bouton survit au nouveau rendu et reprend le focus à la fermeture du volet.
+  const badgeAjustements = (it: ActionItem) => {
+    const { nouveaux = 0, proposes = 0 } = it.ajustements ?? {}
+    const texte = nouveaux === 1 ? l.nouveau : nouveaux > 1 ? l.nouveaux.replace('{n}', String(nouveaux)) : proposes > 0 ? l.aAccepter.replace('{n}', String(proposes)) : null
+    return texte && <span className="inline-block whitespace-nowrap rounded-full bg-blue-100 px-2 py-0.5 text-sm text-blue-800">{texte}</span>
+  }
+  /** Ouvrir la fiche (action), ou la source et le rattachement (constat, incident…). */
+  const acces = (it: ActionItem) => {
+    const planId = orgId ? it.planActionId : null
+    const lien = orgId && peutGerer && !it.planActionId && it.statut !== 'FAIT' ? lienExact(it) : null
+    return <>
+      {planId ? <button type="button" aria-label={nomAction(f.ouvrir, it.titre)} onClick={() => setFicheId(planId)} className={LIEN}>{f.ouvrir}</button>
+        : it.lien ? <Link href={it.lien} className={LIEN}>{it.lecture ? t.plansActions.voir : t.plansActions.open}</Link>
+        : it.origine === 'orpheline' && orgId ? <button type="button" onClick={() => setEditId(editId === it.sourceId ? null : it.sourceId)} className={LIEN}>{t.plansActions.open}</button> : null}
+      {lien && <button type="button" aria-label={nomAction(l.rattacher, it.titre)} onClick={() => setARattacher({ item: it, lien })} className={LIEN}>{l.rattacher}</button>}
+    </>
+  }
+  const bascule = (actif: boolean, bord: string) => `min-h-10 px-4 py-2 pointer-coarse:min-h-11 ${bord} ${actif ? 'bg-ebios-700 text-white' : 'text-gray-700 hover:bg-gray-50'}`
+
   return (
     <div>
       {/* En-tête */}
-      <EnTetePage titre={t.plansActions.title} sousTitre={<p className="max-w-3xl">{t.plansActions.subtitle}</p>} />
+      <EnTetePage titre={t.plansActions.title} sousTitre={<p className="max-w-3xl">{t.plansActions.subtitle}</p>}
+        actions={!aucuneAction && (
+          <a href={`/api/actions/export${filtresUrl ? `?${filtresUrl}` : ''}`} download title={l.exporterAide} className="btn-secondary inline-flex min-h-10 items-center gap-2 text-sm pointer-coarse:min-h-11">
+            <Download size={16} aria-hidden="true" />{l.exporter}
+          </a>
+        )} />
 
       {/* G5a : Toutes / Mes actions (état dans l'URL). */}
-      <div role="group" aria-label={m.vue} className="mb-6 inline-flex rounded-lg border border-gray-300 bg-white text-sm font-medium">
+      <div className="mb-6 flex flex-wrap gap-3">
+      <div role="group" aria-label={m.vue} className="inline-flex rounded-lg border border-gray-300 bg-white text-sm font-medium">
         <button type="button" aria-pressed={!mine} onClick={() => liste.definir({ mine: null })}
-          className={`min-h-10 px-4 py-2 rounded-l-lg pointer-coarse:min-h-11 ${!mine ? 'bg-ebios-700 text-white' : 'text-gray-700 hover:bg-gray-50'}`}>{m.toutes}</button>
+          className={bascule(!mine, 'rounded-l-lg')}>{m.toutes}</button>
         <button type="button" aria-pressed={mine} onClick={() => liste.definir({ mine: '1' })}
-          className={`min-h-10 px-4 py-2 rounded-r-lg border-l border-gray-300 pointer-coarse:min-h-11 ${mine ? 'bg-ebios-700 text-white' : 'text-gray-700 hover:bg-gray-50'}`}>{m.miennes}</button>
+          className={bascule(mine, 'rounded-r-lg border-l border-gray-300')}>{m.miennes}</button>
+      </div>
+      {!aucuneAction && (
+        <div role="group" aria-label={vues.vue} className="inline-flex rounded-lg border border-gray-300 bg-white text-sm font-medium">
+          <button type="button" aria-pressed={!enFeuille} onClick={() => liste.definir({ vue: null })} className={bascule(!enFeuille, 'rounded-l-lg')}>{vues.liste}</button>
+          <button type="button" aria-pressed={enFeuille} onClick={() => liste.definir({ vue: 'feuille' })} className={bascule(enFeuille, 'rounded-r-lg border-l border-gray-300')}>{vues.feuille}</button>
+        </div>
+      )}
       </div>
 
       {validations.length > 0 && (
@@ -317,6 +375,7 @@ export default function PlansActionsView({ orgId }: Props) {
         {t.plansActions.resultCount.replace('{n}', String(liste.pagination?.total ?? visibles.length)).replace('{total}', String(summary?.total ?? visibles.length))}
       </p>
 
+      {enFeuille ? <FeuilleRouteActions filtres={filtresUrl} version={version} onOuvrir={orgId ? setFicheId : undefined} /> : <>
       {/* Lecture compacte : les informations déterminantes restent visibles sans
           défilement horizontal sur téléphone. */}
       <div data-testid="actions-mobile-list" className="space-y-2 md:hidden">
@@ -331,16 +390,16 @@ export default function PlansActionsView({ orgId }: Props) {
               <span className={`shrink-0 rounded-full px-2 py-0.5 text-sm ${PRIORITE_STYLE[it.priorite]}`}>{t.plansActions.priorites[it.priorite]}</span>
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
-              <span className={ORIGINE_STYLE}>{isOrphan && <span aria-hidden="true">⚠ </span>}{t.plansActions.origines[it.origine]}</span>
+              <OriginesAction origine={it.origine} origines={it.origines} />
               {isFamilleRisqueTic(it.familleRisqueTic) && <span className="text-gray-700">{libelleCategorie(it.familleRisqueTic)}</span>}
               <span className={`rounded-full px-2 py-0.5 ${STATUT_STYLE[eff]}`}>{t.plansActions.statuts[eff]}</span>
               <span className="text-gray-700">{it.porteur ?? t.plansActions.sansPorteur}</span>
               <span className="text-gray-700">{fmtDate(it.echeance)}</span>
               <BadgeRetard it={it} />
+              {badgeAjustements(it)}
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1">
-              {it.lien ? <Link href={it.lien} className={LIEN}>{it.lecture ? t.plansActions.voir : t.plansActions.open}</Link>
-                : isOrphan && orgId ? <button type="button" onClick={() => setEditId(editing ? null : it.sourceId)} className={LIEN}>{t.plansActions.open}</button> : null}
+              {acces(it)}
               {axesRattachables.length > 0 && <RattacherAxeMenu action={it} axes={axesRattachables} onRattache={liste.recharger} />}
             </div>
             {editing && orgId && <div className="mt-3 border-t border-gray-100 pt-3"><PlanActionEditor orgId={orgId} action={{ id: it.sourceId, titre: it.titre, porteur: it.porteur, echeance: it.echeance ? it.echeance.toISOString() : null, priorite: it.priorite, statut: it.statut }} onSaved={() => { setEditId(null); liste.recharger() }} onCancel={() => setEditId(null)} /></div>}
@@ -381,12 +440,10 @@ export default function PlansActionsView({ orgId }: Props) {
                     <div className="font-semibold">{it.titre}</div>
                     {it.description && <div className="text-sm text-gray-600 line-clamp-2">{it.description}</div>}
                     <AxesChips axes={it.axes} libelle={libelleAxe} />
+                    <div className="mt-1 empty:hidden">{badgeAjustements(it)}</div>
                   </td>
                   <td className="px-3 py-3">
-                    <span className={ORIGINE_STYLE}>
-                      {it.origine === 'orpheline' && <span aria-hidden="true">⚠ </span>}
-                      {t.plansActions.origines[it.origine]}
-                    </span>
+                    <OriginesAction origine={it.origine} origines={it.origines} />
                     {/* Famille TIC seulement si elle est connue : la catégorie déduite répéterait l'origine. */}
                     {isFamilleRisqueTic(it.familleRisqueTic) && <div className="mt-0.5 text-sm text-gray-600">{libelleCategorie(it.familleRisqueTic)}</div>}
                   </td>
@@ -404,11 +461,7 @@ export default function PlansActionsView({ orgId }: Props) {
                   <td className="px-3 py-3 text-gray-700 whitespace-nowrap">{fmtDate(it.echeance)}<BadgeRetard it={it} /></td>
                   <td className="px-3 py-3 whitespace-nowrap">
                     <div className="flex flex-col items-start gap-1">
-                    {it.lien
-                      ? <Link href={it.lien} className={LIEN}>{it.lecture ? t.plansActions.voir : t.plansActions.open}</Link>
-                      : isOrphan && orgId
-                        ? <button type="button" onClick={() => setEditId(editing ? null : it.sourceId)} className={LIEN}>{t.plansActions.open}</button>
-                        : null}
+                    {acces(it)}
                     {axesRattachables.length > 0 && <RattacherAxeMenu action={it} axes={axesRattachables} onRattache={liste.recharger} />}
                     </div>
                   </td>
@@ -431,6 +484,12 @@ export default function PlansActionsView({ orgId }: Props) {
       </div>
       <Pagination pagination={liste.pagination} onPage={(page) => liste.definir({ page })} onTaille={(taille) => liste.definir({ taille })} />
       </>}
+      </>}
+
+      {ficheId && orgId && <FicheAction orgId={orgId} planId={ficheId} onClose={() => setFicheId(null)} onChange={relire} />}
+      {aRattacher && orgId && (
+        <RattacherAction orgId={orgId} item={aRattacher.item} lien={aRattacher.lien} onClose={() => setARattacher(null)} onRattache={() => { setARattacher(null); relire() }} />
+      )}
     </div>
   )
 }

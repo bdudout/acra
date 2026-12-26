@@ -212,6 +212,7 @@ export default async function AtelierPage({
             actions={<ExportButtons analyseId={analyse.id} formats={['pdf', 'xlsx']} />} />
           <PageScrollNavigation {...t.scrollNavigation} emplacement="debut" />
           <PhasedRiskWorkshop
+            orgId={(analyse as { organizationId?: string | null }).organizationId ?? undefined}
             analyseId={analyse.id} editable={editable} phases={phases}
             perimetre={perimetre} objectifs={objectifs}
             perimetreLabel={cfg.perimetreLabel} objectifsLabel={cfg.objectifsLabel}

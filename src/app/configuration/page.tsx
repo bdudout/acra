@@ -135,7 +135,7 @@ function Verrou({ id, className = '', children }: { id?: string; className?: str
 
 // ─── Composant principal ──────────────────────────────────────────────────────
 
-type ChampFonctionnalite = 'mcpActive' | 'qualificationActive' | 'qualificationObligatoire' | 'conformiteActive' | 'conseilsAteliersActive' | 'acceptationRisquesActive' | 'gelApresAcceptationActive' | 'interdireAutoApprobation' | 'validationAnalyseSystematique' | 'petiteStructure' | 'derogationsActive' | 'derogationDoubleRegard' | 'derogationSortCatalogue' | 'registreRisquesActive' | 'incidentsActive' | 'controlePermanentActive' | 'auditInterneActive' | 'kriActive' | 'reglementaireActive' | 'secondeLigneActive' | 'auditeurHorsDefinition' | 'profilsOperationnelsActive' | 'projets360Active' | 'homologationsActive' | 'recertificationActive' | 'registreIaActive' | 'campagnesRcsaActive' | 'appetenceActive' | 'rapportsGrcActive' | 'ropaSousTraitantActive' | 'strategieActive' | 'strategieCadreFige' | 'adminValideurRisquesActive' | 'soaLectureSeuleActive' | 'plansPrivesSecondeLigneActive' | 'memeValideurDeuxNiveauxActive'
+type ChampFonctionnalite = 'mcpActive' | 'qualificationActive' | 'qualificationObligatoire' | 'conformiteActive' | 'conseilsAteliersActive' | 'acceptationRisquesActive' | 'gelApresAcceptationActive' | 'interdireAutoApprobation' | 'validationAnalyseSystematique' | 'petiteStructure' | 'derogationsActive' | 'derogationDoubleRegard' | 'derogationSortCatalogue' | 'registreRisquesActive' | 'incidentsActive' | 'controlePermanentActive' | 'auditInterneActive' | 'kriActive' | 'reglementaireActive' | 'secondeLigneActive' | 'auditeurHorsDefinition' | 'profilsOperationnelsActive' | 'projets360Active' | 'homologationsActive' | 'recertificationActive' | 'registreIaActive' | 'campagnesRcsaActive' | 'appetenceActive' | 'rapportsGrcActive' | 'ropaSousTraitantActive' | 'strategieActive' | 'strategieCadreFige' | 'adminValideurRisquesActive' | 'soaLectureSeuleActive' | 'plansPrivesSecondeLigneActive' | 'memeValideurDeuxNiveauxActive' | 'ajustementsAccordPorteurActive'
 
 /** Option de la rubrique « Fonctionnalités optionnelles ». */
 interface OptionFonctionnalite {
@@ -266,6 +266,7 @@ export default function ConfigurationPage() {
   const [adminValideurRisquesActive, setAdminValideurRisquesActive] = useState(false)
   const [soaLectureSeuleActive, setSoaLectureSeuleActive] = useState(false)
   const [plansPrivesSecondeLigneActive, setPlansPrivesSecondeLigneActive] = useState(false)
+  const [ajustementsAccordPorteurActive, setAjustementsAccordPorteurActive] = useState(false)
   const [memeValideurDeuxNiveauxActive, setMemeValideurDeuxNiveauxActive] = useState(false)
   // Écriture refusée (toggle imposé ou interdit par la politique d'instance, 409 module_impose_instance).
   const [featureErreur, setFeatureErreur] = useState<string | null>(null)
@@ -356,6 +357,7 @@ export default function ConfigurationPage() {
         setAdminValideurRisquesActive(data.adminValideurRisquesActive === true)
         setSoaLectureSeuleActive(data.soaLectureSeuleActive === true)
         setPlansPrivesSecondeLigneActive(data.plansPrivesSecondeLigneActive === true)
+        setAjustementsAccordPorteurActive(data.ajustementsAccordPorteurActive === true)
         setMemeValideurDeuxNiveauxActive(data.memeValideurDeuxNiveauxActive === true)
         setMcpActive(data.mcpActive === true)
         if (data.modulesPolicy && typeof data.modulesPolicy === 'object') setModulesPolicy(data.modulesPolicy)
@@ -424,6 +426,7 @@ export default function ConfigurationPage() {
     adminValideurRisquesActive: setAdminValideurRisquesActive,
     soaLectureSeuleActive: setSoaLectureSeuleActive,
     plansPrivesSecondeLigneActive: setPlansPrivesSecondeLigneActive,
+    ajustementsAccordPorteurActive: setAjustementsAccordPorteurActive,
     memeValideurDeuxNiveauxActive: setMemeValideurDeuxNiveauxActive,
     mcpActive: setMcpActive,
   }
@@ -943,6 +946,7 @@ export default function ConfigurationPage() {
     { field: 'registreIaActive', value: registreIaActive, title: t.features.registreIaTitle, desc: t.features.registreIaDesc, href: '/registre-ia', disabled: modulesPolicy.registreIa === 'FORCE_ON' || modulesPolicy.registreIa === 'FORCE_OFF', forced: modulesPolicy.registreIa },
     { field: 'soaLectureSeuleActive', value: soaLectureSeuleActive, title: t.features.soaLectureSeuleTitle, desc: t.features.soaLectureSeuleDesc, href: '/conformite', disabled: modulesPolicy.soaLectureSeule === 'FORCE_ON' || modulesPolicy.soaLectureSeule === 'FORCE_OFF', forced: modulesPolicy.soaLectureSeule },
     { field: 'plansPrivesSecondeLigneActive', value: plansPrivesSecondeLigneActive, title: t.features.plansPrivesSecondeLigneTitle, desc: t.features.plansPrivesSecondeLigneDesc, href: '/actions', disabled: modulesPolicy.plansPrivesSecondeLigne === 'FORCE_ON' || modulesPolicy.plansPrivesSecondeLigne === 'FORCE_OFF', forced: modulesPolicy.plansPrivesSecondeLigne, choix: { non: t.features.plansPrivesSecondeLigneNon, oui: t.features.plansPrivesSecondeLigneOui } },
+    { field: 'ajustementsAccordPorteurActive', value: ajustementsAccordPorteurActive, title: t.plansActions.accord.titre, desc: t.plansActions.accord.desc, href: '/actions', disabled: modulesPolicy.ajustementsAccordPorteur === 'FORCE_ON' || modulesPolicy.ajustementsAccordPorteur === 'FORCE_OFF', forced: modulesPolicy.ajustementsAccordPorteur, choix: { non: t.plansActions.accord.non, oui: t.plansActions.accord.oui } },
     { field: 'memeValideurDeuxNiveauxActive', value: memeValideurDeuxNiveauxActive, title: t.features.memeValideurDeuxNiveauxTitle, desc: t.features.memeValideurDeuxNiveauxDesc, href: '/validations', disabled: modulesPolicy.memeValideurDeuxNiveaux === 'FORCE_ON' || modulesPolicy.memeValideurDeuxNiveaux === 'FORCE_OFF', forced: modulesPolicy.memeValideurDeuxNiveaux },
     { field: 'mcpActive', value: mcpActive, title: t.features.mcpTitle, desc: t.features.mcpDesc, href: '/mcp-activite', disabled: false },
   ]

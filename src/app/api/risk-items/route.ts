@@ -135,12 +135,11 @@ async function actionsDesRisques(orgId: string, ids: string[]): Promise<Map<stri
   const page = new Set(ids)
   const rows = await prisma.planAction.findMany({
     where: { organizationId: orgId, liens: { some: { type: 'RISQUE', targetId: { in: ids } } } },
-    select: { statut: true, echeance: true, liens: { where: { type: 'RISQUE' }, select: { targetId: true }, take: 1 } },
+    select: { statut: true, echeance: true, liens: { where: { type: 'RISQUE' }, select: { targetId: true } } },
   })
-  // Même rattachement que riskActionsByRiskItem : le PREMIER lien RISQUE de l'action.
-  for (const r of rows) {
-    const id = r.liens[0]?.targetId
-    if (!id || !page.has(id)) continue
+  // Même rattachement que riskActionsByRiskItem : chacun des risques que l'action traite.
+  for (const r of rows) for (const id of new Set(r.liens.map(l => l.targetId))) {
+    if (!page.has(id)) continue
     const arr = map.get(id) ?? []
     arr.push({ statut: r.statut, echeance: r.echeance })
     map.set(id, arr)

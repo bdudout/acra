@@ -4,7 +4,7 @@
 
 # ACRA — Augmented Cyber (& Business) Risk Analysis
 
-**La plataforma open-source de gestión de riesgos cibernéticos y de negocio, y de GRC — EBIOS RM, ISO/IEC 27005, ISO 31000, NIST SP 800-30, proyectos 360**
+**Riesgos, cumplimiento, incidentes: un solo plan de acción.** La plataforma open-source de gestión de riesgos cibernéticos y de negocio, y de GRC — EBIOS RM, ISO/IEC 27005, ISO 31000, NIST SP 800-30, proyectos 360
 
 [![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)](https://nextjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-blue?logo=typescript)](https://www.typescriptlang.org/)
@@ -33,11 +33,18 @@
 
 Cada módulo se activa por organización: una consultora puede limitarse al análisis de riesgos y un banco activar toda la cadena de gobernanza.
 
-### El problema que resuelve ACRA
+### El objetivo: un solo plan de acción
 
-Un análisis de riesgos riguroso es exigente (EBIOS RM tiene 5 talleres interconectados; ISO/IEC 27005 y NIST SP 800-30 imponen cada uno su propio proceso) y solo sirve si sus conclusiones se siguen: cumplimiento, controles, exenciones, acciones. En la práctica, esta información vive en hojas de cálculo separadas mantenidas a mano.
+Riesgo, requisito de cumplimiento, incidente, proveedor: todo termina en una acción. Con la IA, los análisis y los controles se multiplican, y las constataciones también. Sin precaución, cada una abre su propio miniplan.
 
-ACRA une estas piezas: un **asistente metodológico** que guía paso a paso con ejemplos clicables y mantiene la coherencia del análisis, conectado a los **marcos, controles y planes de acción** de la organización, con exportaciones (PDF, Word, PowerPoint, Excel) listas para el comité o el auditor.
+ACRA hace lo contrario: **más constataciones, no más planes**.
+
+- **Completar antes de crear**: si ya existe una acción parecida, ACRA la propone. Usted añade un *ajuste*, con su motivo y quién lo pide.
+- **Una acción, una línea**: conserva todos sus orígenes (riesgo, requisito, constatación, incidente) y cuenta una sola vez.
+- **El responsable lo ve todo**: una sola hoja de ruta con lo que se le pide, por qué y para cuándo. La organización puede exigir su acuerdo antes de aceptar un ajuste.
+- **Solo la visión de conjunto**: el detalle de las tareas sigue en su herramienta de proyectos y el presupuesto en la contable. ACRA guarda sus referencias y exporta la hoja de ruta a Excel.
+
+Antes, un **asistente metodológico** guía el análisis paso a paso con ejemplos clicables. Después, las exportaciones (PDF, Word, PowerPoint, Excel) están listas para el comité o el auditor. Necesidad detallada (en francés): [Un solo plan de acción](docs/specs/plan-action-unique.md).
 
 ### ¿Para quién?
 

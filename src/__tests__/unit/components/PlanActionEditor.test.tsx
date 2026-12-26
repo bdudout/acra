@@ -2,16 +2,19 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import PlanActionEditor from '@/components/PlanActionEditor'
 
-vi.mock('@/lib/i18n/context', () => ({
+vi.mock('@/lib/i18n/context', async () => {
+  const { fr } = await import('@/lib/i18n/fr')
+  return {
   useTranslation: () => ({
     t: { plansActions: {
+      proches: fr.plansActions.proches, fiche: fr.plansActions.fiche, liste: fr.plansActions.liste, feuille: fr.plansActions.feuille,
       colTitre: 'Action', colPorteur: 'Porteur', colEcheance: 'Échéance', colPriorite: 'Priorité', colStatut: 'Statut',
       priorites: { CRITIQUE: 'Critique', MAJEUR: 'Majeure', MODERE: 'Modérée' },
       statuts: { A_FAIRE: 'À faire', EN_COURS: 'En cours', FAIT: 'Fait' },
-      save: 'Enregistrer', clear: 'Annuler', editError: 'Échec',
+      save: 'Enregistrer', editError: 'Échec',
     } },
   }),
-}))
+}})
 
 describe('PlanActionEditor', () => {
   beforeEach(() => vi.restoreAllMocks())

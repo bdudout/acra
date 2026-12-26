@@ -17,6 +17,8 @@ import { auditLog, getClientIp } from '@/lib/logger'
 import { getOrgConfig, optionsStructure } from '@/lib/org-config.server'
 import { getEffectiveScaleConfig } from '@/lib/configuration-server'
 import { createAnalyseRiskPlanAction } from '@/lib/plan-action.server'
+import { completerPlan, journaliserComplement, planACompleter } from '@/lib/plan-action-ajustements.server'
+import type { PlanActionLienType } from '@/lib/plan-action'
 import { isProjet360ProposalValid, sanitizeProjet360Proposal } from '@/lib/mcp/projet360-proposal'
 import { creerProjet360, PROJET360_TX_OPTIONS } from '@/lib/projet360-creation.server'
 import { plafondDemoAtteint } from '@/lib/analyse-create-guard.server'
@@ -49,12 +51,13 @@ class AnalyseGeleeEnCours extends Error {}
 
 type ApplyResult = { ok: true; appliedId: string } | { ok: false; error: string; status?: number }
 /** Ce que le relecteur accepte : le payload (sélection appliquée pour un LOT) et la décision totale / partielle. */
-type Selection = { payload: unknown; acceptation: AcceptationLot }
+type Selection = { payload: unknown; acceptation: AcceptationLot; completer?: unknown }
 type Gate =
   | { ok: true; validatorRole: UserRole; apply: (userId: string, note: string | undefined, sel: Selection) => Promise<ApplyResult> }
   | { ok: false; status: number; error: string }
 
 // PATCH /api/mcp-proposals/:id — { action: 'accept' | 'reject', note?: string, lignes?: number[] }
+// `completer: <planActionId>` (plan_action seulement) : complète l'action existante au lieu d'en créer une.
 // `lignes` (LOT seulement) : indices des lignes retenues (cf. lignesDuLot) ; absent = tout le lot.
 // Codes stables : 410 `proposition_expiree` (échéance passée), 400 `selection_invalide`.
 // Organisation et RBAC résolus par `resolveGate` selon l'ancre de la proposition (rôle d'instance en entrée).
@@ -62,7 +65,7 @@ export const PATCH = withAccess({ org: 'none', rateLimit: { bucket: 'mcp-proposa
   const userId = user.id
   const instanceRole = user.role
 
-  const body = await req.json().catch(() => ({})) as { action?: string; note?: string; lignes?: unknown }
+  const body = await req.json().catch(() => ({})) as { action?: string; note?: string; lignes?: unknown; completer?: unknown }
   const action = body.action
   if (action !== 'accept' && action !== 'reject') {
     return NextResponse.json({ error: 'action invalide' }, { status: 400 })
@@ -111,11 +114,12 @@ export const PATCH = withAccess({ org: 'none', rateLimit: { bucket: 'mcp-proposa
   if (body.lignes !== undefined && body.lignes !== null && natureDuType(proposal.type) !== 'LOT') {
     return NextResponse.json({ error: 'selection_invalide' }, { status: 400 })
   }
+  if (body.completer != null && proposal.type !== 'plan_action') return NextResponse.json({ error: 'completer_invalide' }, { status: 400 })
   const sel = appliquerSelection(proposal.type, proposal.payload, body.lignes)
   if (!sel.ok) return NextResponse.json({ error: sel.erreur }, { status: 400 })
   let applied: ApplyResult
   try {
-    applied = await gate.apply(userId, body.note, { payload: sel.payload, acceptation: { acceptation: sel.acceptation, lignesAcceptees: sel.lignesAcceptees } })
+    applied = await gate.apply(userId, body.note, { payload: sel.payload, acceptation: { acceptation: sel.acceptation, lignesAcceptees: sel.lignesAcceptees }, completer: body.completer })
   } catch (e) {
     // Décidée ou expirée entre la lecture et l'écriture : la transaction de création est annulée.
     if (estConflitConcurrent(e)) return NextResponse.json({ error: 'conflit_concurrent' }, { status: 409 })
@@ -222,7 +226,7 @@ async function resolveGate(proposal: ProposalRow, userId: string, instanceRole: 
     const role = await getEffectiveRoleForOrg(userId, instanceRole, proposal.organizationId)
     if (!role) return { ok: false, status: 404, error: 'Proposition introuvable' }
     if (!peutValiderPropositionOrg(proposal.type, role, userId, {})) return { ok: false, status: 403, error: 'Validation non autorisée' }
-    return { ok: true, validatorRole: role, apply: (uid, note) => applyPlanAction(proposal, uid, note) }
+    return { ok: true, validatorRole: role, apply: (uid, note, sel) => applyPlanAction(proposal, { id: uid, role }, note, sel.completer) }
   }
 
   // ── Conformité : ancre CONFORMITE (référentiel org), RBAC = gestion conformité ──
@@ -385,9 +389,24 @@ async function applyAnalyseChild(proposal: ProposalRow, analyseId: string, gelAc
 }
 
 /** Applique un plan d'action (org-scopé) + son lien polymorphe vers l'ancre. */
-async function applyPlanAction(proposal: ProposalRow, userId: string, note?: string): Promise<ApplyResult> {
+async function applyPlanAction(proposal: ProposalRow, acteur: { id: string; role: UserRole }, note?: string, planACible?: unknown): Promise<ApplyResult> {
+  const userId = acteur.id
   const payload = sanitizePlanActionProposal(proposal.payload)
   if (!isPlanActionProposalValid(payload)) return { ok: false, error: 'Proposition invalide' }
+  if (planACible != null) {
+    // Compléter : l'action choisie doit être lue en entier par le relecteur (404 sinon, la proposition reste à traiter).
+    const charge = await planACompleter(proposal.organizationId, planACible, acteur)
+    if (!charge) return { ok: false, status: 404, error: 'Plan d\'action introuvable' }
+    const lien = await lienDeLAncre(proposal)
+    let fait: Awaited<ReturnType<typeof completerPlan>> = null
+    const appliedId = await appliquerEnTransaction(proposal, userId, note, async tx => {
+      fait = await completerPlan(tx, charge, { intitule: payload.titre, motif: payload.description, echeanceSouhaitee: payload.echeance ? new Date(payload.echeance) : null, lien }, acteur)
+      if (!fait) throw erreurConflitConcurrent()
+      return charge.plan.id
+    })
+    if (fait) await journaliserComplement(proposal.organizationId, charge.plan.id, fait, acteur, { source: 'proposition-ia' })
+    return { ok: true, appliedId }
+  }
   const appliedId = await appliquerEnTransaction(proposal, userId, note, async tx => {
     const p = await tx.planAction.create({
       data: planActionProposalToCreate(payload, proposal.organizationId, proposal.targetType, proposal.targetId, userId),
@@ -396,6 +415,14 @@ async function applyPlanAction(proposal: ProposalRow, userId: string, note?: str
     return p.id
   })
   return { ok: true, appliedId }
+}
+
+/** Lien du plan vers l'ancre. CONFORMITE : l'ancre est le suivi, le lien de plan porte le code du référentiel. */
+async function lienDeLAncre(proposal: ProposalRow): Promise<{ type: PlanActionLienType; targetId: string }> {
+  const type = proposal.targetType as PlanActionLienType
+  if (type !== 'CONFORMITE') return { type, targetId: proposal.targetId }
+  const suivi = await prisma.conformite.findFirst({ where: { id: proposal.targetId, organizationId: proposal.organizationId }, select: { referentiel: true } })
+  return { type, targetId: suivi?.referentiel ?? proposal.targetId }
 }
 
 /** Applique un statut de conformité (par `ref`) aux entrées du référentiel cible. */

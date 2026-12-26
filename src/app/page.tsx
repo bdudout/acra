@@ -1,7 +1,7 @@
 'use client'
 
 // ─── Page d'accueil publique ──────────────────────────────────────────────────
-// Vitrine : hero + démonstration des 18 modules, avertissements de démonstration, catalogue des modules réels, méthodes,
+// Vitrine : hero + démonstration des 18 modules, avertissements de démonstration, plan d'action unique, catalogue des modules réels, méthodes,
 // usages, installation, FAQ. Toujours claire (tokens --color-acra-* et règles .landing de globals.css).
 // Un utilisateur connecté est renvoyé vers son tableau de bord.
 
@@ -17,6 +17,7 @@ import { LANDING_METHODES, type LandingModuleId } from '@/lib/landing-modules'
 import LanguageSwitcher from '@/components/LanguageSwitcher'
 import CatalogueModules from '@/components/landing/CatalogueModules'
 import DemoModules, { RaccourcisDemo } from '@/components/landing/DemoModules'
+import PlanUnique from '@/components/landing/PlanUnique'
 import IllustrationAuDefilement from '@/components/landing/IllustrationAuDefilement'
 import { useDemoModules } from '@/components/landing/useDemoModules'
 
@@ -31,7 +32,7 @@ const JSON_LD = {
   operatingSystem: 'Web',
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' },
   description:
-    'Plateforme GRC cyber modulaire et open source (licence MIT) : analyse de risques EBIOS RM et ISO/IEC 27005:2022, tiers, incidents, conformité, dérogations et plans d’action.',
+    'Plateforme GRC cyber open source (licence MIT). Risques, conformité, incidents, tiers : chaque constat rejoint un seul plan d’action. EBIOS RM, ISO/IEC 27005:2022.',
   url: 'https://acra-ebios.app',
   author: { '@type': 'Organization', name: 'ACRA Contributors' },
   keywords: 'GRC, EBIOS RM, ANSSI, analyse de risques, cybersécurité, ISO 27005, open source',
@@ -70,6 +71,7 @@ export default function HomePage() {
   if (status === 'authenticated') return null
 
   const sections = [
+    { href: '#plan-action', nom: l.nav.plan },
     { href: '#modules', nom: l.nav.modules },
     { href: '#methodes', nom: l.nav.methodes },
     { href: '#installation', nom: l.nav.openSource },
@@ -113,7 +115,7 @@ export default function HomePage() {
             <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-10">
               <div>
                 <p className="mb-4 text-xs font-bold tracking-[0.12em] text-acra-primaire uppercase">{l.surtitre}</p>
-                <h1 className="text-[clamp(2.4rem,4.2vw,3.8rem)] leading-[1.03] font-extrabold tracking-[-0.06em] text-balance">
+                <h1 className="text-[clamp(2.2rem,3.4vw,3.1rem)] leading-[1.08] font-extrabold tracking-[-0.045em]">
                   {l.heroLine1}{' '}<span className="block text-acra-primaire">{l.heroLine2}</span>
                 </h1>
                 <p className="mt-6 max-w-[45ch] text-lg leading-relaxed text-acra-secondaire sm:text-[1.19rem]">{l.description}</p>
@@ -144,6 +146,8 @@ export default function HomePage() {
             </section>
           </div>
         )}
+
+        <PlanUnique className={LARGEUR} classeTitre={TITRE} />
 
         <section id="modules" aria-labelledby="modules-titre" className={`${LARGEUR} py-14 sm:py-20`}>
           <div className="mb-10 max-w-3xl">

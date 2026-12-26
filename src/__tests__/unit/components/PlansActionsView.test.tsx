@@ -27,7 +27,9 @@ vi.mock('next/navigation', async () => {
   }
 })
 vi.mock('next/link', () => ({ default: ({ children }: { children: React.ReactNode }) => <a>{children}</a> }))
-vi.mock('@/lib/i18n/context', () => ({
+vi.mock('@/lib/i18n/context', async () => {
+  const { fr } = await import('@/lib/i18n/fr')
+  return {
   useTranslation: () => ({
     locale: 'fr',
     t: {
@@ -36,6 +38,7 @@ vi.mock('@/lib/i18n/context', () => ({
       pagination: { navigation: 'Pagination', resultats: '{debut} à {fin} sur {total}', parPage: 'Par page', precedente: 'Précédente', suivante: 'Suivante', page: 'Page {page} sur {pages}' },
       table: { sortAsc: 'A→Z', sortDesc: 'Z→A', sortNone: 'Sans tri', filterTitle: 'Filtrer', search: 'Rechercher', selectAll: 'Tout', selectNone: 'Aucun', onlyThis: 'Uniquement', clear: 'Effacer', menu: 'Trier et filtrer', menuFor: 'Trier et filtrer : {col}' },
       plansActions: {
+      proches: fr.plansActions.proches, fiche: fr.plansActions.fiche, liste: fr.plansActions.liste, feuille: fr.plansActions.feuille,
         title: 'Plans d\'action', subtitle: 'sous-titre',
         kpiTotal: 'Actions', kpiRetard: 'En retard', kpiAvancement: 'Avancement',
         filterSource: 'Source', filterOrigine: 'Origine', filterPriorite: 'Priorité', filterStatut: 'Statut', filterPorteur: 'Porteur',
@@ -58,7 +61,7 @@ vi.mock('@/lib/i18n/context', () => ({
       strategie: { ui: { annuler: 'Annuler', justification: { titre: 'Justification', aide: 'Aide', champ: 'Motif', confirmer: 'Confirmer' } } },
     },
   }),
-}))
+}})
 
 const mk = (p: Partial<SerializedActionItem>): SerializedActionItem => ({
   id: p.id ?? 'x', source: p.source ?? 'MESURE', origine: p.origine ?? 'risque', sourceId: p.sourceId ?? 'x', entiteId: p.entiteId ?? null,

@@ -9,6 +9,7 @@ import { Prisma } from '@prisma/client'
 import { prisma } from './prisma'
 import { getOrgConfig } from './org-config.server'
 import { gatherActionItems } from './action-items.server'
+import { porteCle } from './action-items'
 import type { OrgScopeContext, UserRole } from './permissions'
 import type { OrgConfigResolved } from './org-config'
 import { changementIdentifiants, decisionModifIdentifiants, type Decision, type EvolutionType, type Identifiants } from './strategie'
@@ -104,7 +105,7 @@ export async function sourceExisteDansOrg(
     incidentsActive: cfg.incidentsActive, controlePermanentActive: cfg.controlePermanentActive,
     auditInterneActive: cfg.auditInterneActive, registreRisquesActive: cfg.registreRisquesActive, conformiteActive: cfg.conformiteActive,
   }, access)
-  return items.some(i => i.source === sourceType && i.sourceId === sourceId)
+  return items.some(i => porteCle(i, sourceType, sourceId))
 }
 
 /** Historise une évolution (après validation) : qui, quand, quoi, justification. */

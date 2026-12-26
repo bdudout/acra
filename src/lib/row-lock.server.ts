@@ -47,3 +47,8 @@ export async function ensureConformiteRow(organizationId: string, referentiel: s
 export async function lockAnalyse(tx: Tx, id: string): Promise<void> {
   await tx.$queryRaw`SELECT id FROM "Analyse" WHERE id = ${id} FOR UPDATE`
 }
+
+/** Verrouille un plan d'action jusqu'à la fin de la transaction (ajustements, liens : pas de doublon, pas de double réponse). */
+export async function lockPlanAction(tx: Tx, id: string): Promise<void> {
+  await tx.$queryRaw`SELECT id FROM "PlanAction" WHERE id = ${id} FOR UPDATE`
+}

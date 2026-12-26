@@ -89,6 +89,10 @@ describe('45 — chaque option est présente', () => {
     }
     const plans = screen.getByRole('radiogroup', { name: f.plansPrivesSecondeLigneTitle, hidden: true })
     expect(within(plans).getAllByRole('radio', { hidden: true })).toHaveLength(2)
+    const accord = screen.getByRole('radiogroup', { name: fr.plansActions.accord.titre, hidden: true })
+    expect(within(accord).getByRole('radio', { name: fr.plansActions.accord.non, hidden: true })).toBeChecked()
+    fireEvent.click(within(accord).getByRole('radio', { name: fr.plansActions.accord.oui, hidden: true }))
+    await waitFor(() => expect(puts()).toEqual([{ ajustementsAccordPorteurActive: true }]))
   })
 
   it('rangées sous leur menu, dans l’ordre de la navigation, repliées avec un résumé', async () => {
@@ -126,13 +130,13 @@ describe('45 — chaque option est présente', () => {
 describe('45 — verrous', () => {
   it.each([['FORCE_ON', f.moduleForcedOn], ['FORCE_OFF', f.moduleForcedOff]])('politique d’instance %s : verrouillé et expliqué, les autres restent modifiables', async (etat, phrase) => {
     const gouvernes = OPTIONS.filter(o => o.module)
-    await rendre({ org: { ...TOUT, modulesPolicy: Object.fromEntries([...gouvernes.map(o => [o.module!, etat]), ['plansPrivesSecondeLigne', etat], ['quatreYeux', etat]]) } })
+    await rendre({ org: { ...TOUT, modulesPolicy: Object.fromEntries([...gouvernes.map(o => [o.module!, etat]), ['plansPrivesSecondeLigne', etat], ['ajustementsAccordPorteur', etat], ['quatreYeux', etat]]) } })
     for (const o of gouvernes) {
       expect(inter(o.titre), o.champ).toBeDisabled()
       expect(inter(o.titre), o.champ).toHaveAccessibleDescription(phrase)
     }
     for (const o of OPTIONS.filter(x => !x.module && x.champ !== 'strategieCadreFige')) expect(inter(o.titre), o.champ).toBeEnabled()
-    screen.getAllByRole('radio', { hidden: true }).filter(r => ['plansPrivesSecondeLigneActive', 'quatreYeuxNiveau'].includes((r as HTMLInputElement).name)).forEach(r => expect(r).toBeDisabled())
+    screen.getAllByRole('radio', { hidden: true }).filter(r => ['plansPrivesSecondeLigneActive', 'ajustementsAccordPorteurActive', 'quatreYeuxNiveau'].includes((r as HTMLInputElement).name)).forEach(r => expect(r).toBeDisabled())
     expect(entete(f.quatreYeuxTitle).closest('section')).toHaveTextContent(phrase)
   })
 

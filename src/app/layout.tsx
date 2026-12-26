@@ -34,9 +34,9 @@ export const metadata: Metadata = {
     template: '%s | ACRA',
   },
   description:
-    "Réalisez vos analyses de risques cybersécurité selon la méthode EBIOS RM (ANSSI) de façon guidée. 5 ateliers structurés, gestion des accès RBAC, export PDF, compatible ISO 27005.",
+    "Risques, conformité, incidents : un seul plan d’action. Plateforme GRC open source, avec analyse de risques guidée EBIOS RM (ANSSI) et ISO/IEC 27005.",
   keywords: [
-    'EBIOS RM', 'ANSSI', 'analyse de risques', 'cybersécurité', 'ISO 27005',
+    'GRC', 'plan d’action', 'EBIOS RM', 'ANSSI', 'analyse de risques', 'cybersécurité', 'ISO 27005',
     'risk management', 'RSSI', 'scénarios de risque', 'ACRA',
   ],
   authors: [{ name: 'ACRA Contributors' }],
@@ -46,9 +46,9 @@ export const metadata: Metadata = {
     locale: 'fr_FR',
     url: BASE_URL,
     siteName: 'ACRA — Augmented Cyber (& Business) Risk Analysis',
-    title: 'ACRA — Analyse de risques EBIOS RM guidée',
+    title: 'ACRA — Risques, conformité, incidents : un seul plan d’action',
     description:
-      "Réalisez vos analyses de risques cybersécurité selon EBIOS RM (ANSSI). 5 ateliers structurés, RBAC, export PDF, ISO 27005.",
+      "Chaque constat rejoint l’action déjà prévue. Plateforme GRC open source, EBIOS RM et ISO/IEC 27005.",
     images: [
       {
         url: '/og-image.png',
@@ -60,9 +60,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'ACRA — Analyse de risques EBIOS RM guidée',
+    title: 'ACRA — Risques, conformité, incidents : un seul plan d’action',
     description:
-      "5 ateliers EBIOS RM, RBAC, export PDF, ISO 27005. Open-source.",
+      "Chaque constat rejoint l’action déjà prévue. Plateforme GRC open source, EBIOS RM et ISO/IEC 27005.",
     images: ['/og-image.png'],
   },
   robots: {

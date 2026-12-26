@@ -78,8 +78,8 @@ export async function GET(req: NextRequest) {
     prisma.planAction.findMany({
       where: { ...orgFilter, liens: { some: { type: 'RISQUE' } } },
       select: {
-        organizationId: true, statut: true, echeance: true,
-        liens: { where: { type: 'RISQUE' }, select: { targetId: true }, take: 1 },
+        id: true, organizationId: true, statut: true, echeance: true,
+        liens: { where: { type: 'RISQUE' }, select: { targetId: true } },
       },
     }),
     withIncidents
@@ -143,7 +143,7 @@ export async function GET(req: NextRequest) {
     niveauResiduel: r.niveauResiduel,
   }))
   const actions: ScopedAction[] = actionRows
-    .filter(a => keptIds.has(a.liens[0]?.targetId ?? ''))
+    .filter(a => a.liens.some(l => keptIds.has(l.targetId))) // une action = un compte, quel que soit le nombre de risques
     .map(a => ({ organizationId: a.organizationId, statut: a.statut, echeance: a.echeance }))
   const now = new Date()
 
@@ -254,7 +254,7 @@ export async function GET(req: NextRequest) {
       ...(entites.length ? { parEntite: syntheseParEntite({
         entites, now,
         risques: kept.map(r => ({ id: r.id, organizationId: r.organizationId, niveauInherent: r.niveauInherent, niveauResiduel: r.niveauResiduel, entiteId: r.entiteId, entite: r.entite })),
-        actions: actionRows.filter(a => keptIds.has(a.liens[0]?.targetId ?? '')).map(a => ({ risqueId: a.liens[0]!.targetId, statut: a.statut, echeance: a.echeance })),
+        actions: actionRows.flatMap(a => a.liens.filter(l => keptIds.has(l.targetId)).map(l => ({ id: a.id, risqueId: l.targetId, statut: a.statut, echeance: a.echeance }))),
         ...(withIncidents ? { incidents } : {}),
       }) } : {}),
       ...(projets ? { projets } : {}),

@@ -12,7 +12,7 @@ const MENU_DU_CHAMP: Record<string, MenuFonctionnalite> = {
   kriActive: 'pilotage', appetenceActive: 'pilotage', strategieActive: 'pilotage', strategieCadreFige: 'pilotage',
   // Gestion des risques : déroulé des analyses et projets 360.
   qualificationActive: 'analyses', qualificationObligatoire: 'analyses', conseilsAteliersActive: 'analyses',
-  acceptationRisquesActive: 'analyses', gelApresAcceptationActive: 'analyses', interdireAutoApprobation: 'analyses', projets360Active: 'analyses', plansPrivesSecondeLigneActive: 'analyses',
+  acceptationRisquesActive: 'analyses', gelApresAcceptationActive: 'analyses', interdireAutoApprobation: 'analyses', projets360Active: 'analyses', plansPrivesSecondeLigneActive: 'analyses', ajustementsAccordPorteurActive: 'analyses',
   // Politique d'instance du contrôle quatre yeux (module `quatreYeux`, sans champ booléen propre).
   quatreYeuxActive: 'analyses',
   // Registres : risques, campagnes RCSA, incidents, IA, registre du sous-traitant (RGPD).

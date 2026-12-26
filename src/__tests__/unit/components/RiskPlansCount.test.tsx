@@ -39,6 +39,24 @@ describe('RiskPlans — onCount', () => {
   })
 })
 
+describe('RiskPlans — action partagée', () => {
+  it.each([['detachee', true], ['supprimee', false]])('après retrait (%s), dit si l’action reste au plan', async (effet, dit) => {
+    fetchMock.mockImplementation((_u: string, init?: RequestInit) => json(init?.method === 'DELETE' ? { ok: true, effet } : { plans: [{ id: 'p1', titre: 'MFA', statut: 'A_FAIRE', priorite: 'MAJEUR' }] }))
+    render(<RiskPlans analyseId="a1" riskId="r1" editable />)
+    await screen.findByText('MFA')
+    fireEvent.click(screen.getByRole('button', { name: /Supprimer|Retirer/ }))
+    await waitFor(() => expect(screen.queryByText('MFA')).toBeNull())
+    expect(screen.queryByText(/Elle reste dans le plan d’action/) !== null).toBe(dit)
+  })
+  it('cherche les actions proches dans l’organisation de l’analyse', async () => {
+    fetchMock.mockImplementation(() => json({ plans: [], actions: [] }))
+    render(<RiskPlans analyseId="a1" orgId="org-b" riskId="r1" editable />)
+    fireEvent.change((await screen.findAllByRole('textbox'))[0], { target: { value: 'Déployer le MFA' } })
+    await waitFor(() => expect(fetchMock.mock.calls.some(c => String(c[0]).startsWith('/api/organizations/org-b/plans-actions/proches'))).toBe(true))
+    expect(fetchMock.mock.calls.some(c => c[0] === '/api/org/active')).toBe(false)
+  })
+})
+
 describe('RiskMesures — onCount', () => {
   it('signale le nombre de mesures chargées', async () => {
     fetchMock.mockImplementation(() => json({ mesures: [{ id: 'm1', nom: 'MFA', efficacite: 3, statut: 'REALISE' }, { id: 'm2', nom: 'EDR', efficacite: 3, statut: 'REALISE' }] }))

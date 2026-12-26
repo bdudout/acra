@@ -2,7 +2,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 import Navbar from '@/components/Navbar'
-import { type UserRole } from '@/lib/permissions'
+import { peutGererPlansAction, type UserRole } from '@/lib/permissions'
 import { getAnalyseScope } from '@/lib/org-context.server'
 import { resolvePageOrganizationIds } from '@/lib/org-context'
 import PlansActionsView from '@/components/PlansActionsView'
@@ -34,7 +34,7 @@ export default async function ActionsPage() {
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       <Navbar />
       <main id="main-content" className="cadre py-8">
-        <PlansActionsView orgId={scope.activeOrgId ?? undefined} />
+        <PlansActionsView orgId={scope.activeOrgId ?? undefined} peutGerer={!!scope.activeOrgId && !!scope.role && peutGererPlansAction(scope.role)} />
       </main>
     </div>
   )

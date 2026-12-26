@@ -21,71 +21,35 @@ import {
   normalizeOrphanPlanAction,
   normalizeLinkedPlanAction,
   enrichirActions,
+  fusionnerPlans,
   indexerAxes,
   SOURCES_RISQUE_REGISTRE,
   actionPorteurSeul,
   type ActionItem,
 } from './action-items'
-import { estMonAction, prefiltresPorteur, type CorrespondanceMesActions } from './mes-actions'
+import { estMonAction, prefiltresPorteur } from './mes-actions'
 import { uid } from './uid'
-import { analysePlansWhereClause, voitPlansAnalysesPrivees } from './plans-visibilite'
-import { analyseWhereClause, isAdminRole, peutLireConformite, peutVoirStrategie, type OrgScopeContext, type UserRole } from './permissions'
-import { accesResultats } from './acces-resultats.server'
-
-interface ModulesLike {
-  incidentsActive: boolean
-  controlePermanentActive: boolean
-  auditInterneActive: boolean
-  registreRisquesActive: boolean
-  conformiteActive: boolean
-  /** Module Stratégie (lot S2) : charge les axes rattachés ; absent = non chargé (ex. contrôle d'existence d'une source). */
-  strategieActive?: boolean
-  /**
-   * Arbitrage 1.0.6 : plans des analyses privées visibles en lecture seule par la 2ᵉ ligne (orgConfig
-   * `plansPrivesSecondeLigneActive`, lib/plans-visibilite) ; absent = privés (défaut).
-   */
-  plansPrivesSecondeLigneActive?: boolean
-}
+import { chargerLecturePlans, cleLien, lireOrigines, type AccesPlans, type LecturePlans, type ModulesPlans } from './plan-action-origines.server'
+import { isAdminRole, peutLireConformite, peutVoirStrategie, type UserRole } from './permissions'
 
 /**
  * Agrège les actions de l'organisation active. Les analyses EBIOS (mesures) sont
  * toujours incluses ; les autres sources sont conditionnées à l'activation de
  * leur module. Retourne les ActionItem non triés (le tri/filtre est appliqué
- * côté vue selon les préférences utilisateur).
+ * côté vue selon les préférences utilisateur). Une action = une ligne, quel que
+ * soit le nombre de ses origines (fusionnerPlans, plan-action-unique.md R3).
  */
 export async function gatherActionItems(
   orgId: string,
-  mod: ModulesLike,
-  access: {
-    userId: string; role: UserRole; scope: OrgScopeContext
-    /** Rapprochement du porteur (option golden `mesActions.correspondance` de l'organisation) ; défaut NOM_OU_EMAIL. */
-    correspondance?: CorrespondanceMesActions
-  },
+  mod: ModulesPlans,
+  access: AccesPlans,
 ): Promise<ActionItem[]> {
   const orgFilter = { organizationId: orgId }
-  // Les analyses ont un contrôle d'accès plus fin que l'organisation : un
-  // analyste ne doit pas découvrir les mesures d'une analyse privée via /actions.
-  const accessibleAnalyses = await prisma.analyse.findMany({
-    where: { ...analyseWhereClause(access.userId, access.role, access.scope), ...orgFilter },
-    select: { id: true },
-  })
-  const analyseIdsLisibles = accessibleAnalyses.map(a => a.id)
-  // Arbitrage 1.0.6 : avec l'option de l'organisation, la 2ᵉ ligne liste aussi les plans des analyses privées de
-  // l'organisation (lib/plans-visibilite), sans lien vers ces analyses : lecture seule, aucune écriture ouverte.
-  const lisibles = new Set(analyseIdsLisibles)
-  const analyseIds = voitPlansAnalysesPrivees(access.role, mod)
-    ? (await prisma.analyse.findMany({
-        where: { ...analysePlansWhereClause(access.userId, access.role, access.scope, mod), ...orgFilter },
-        select: { id: true },
-      })).map(a => a.id)
-    : analyseIdsLisibles
+  // Périmètre de lecture (analyses, audit, contrôle) : règle commune à la liste, à la fiche et aux suggestions.
+  const lecture = await chargerLecturePlans(orgId, mod, access)
+  const { analyseIds, acces } = lecture
+  const lisibles = new Set(lecture.analyseIdsLisibles)
   const lienAnalyse = (analyseId: string | null | undefined, lien: string) => (analyseId && lisibles.has(analyseId) ? lien : null)
-  // Résultats d'audit et de contrôle : même visibilité que les écrans /audit et /controles (lib/acces-resultats) — la
-  // 1re ligne et la lecture seule ne voient que les constats de leurs missions ou dont l'action leur revient, et les
-  // anomalies des contrôles dont elles sont responsables. Les rôles à lecture globale du dispositif voient tout.
-  const acces = mod.auditInterneActive || mod.controlePermanentActive
-    ? await accesResultats(access.userId, access.role)
-    : { tout: true, concerne: () => true }
 
   const [mesureRows, ecoAnalyses, riskActionRows, analyseRiskPlanRows, conformiteData, constatRows, execRows, incidentRows, orphanRows, linkedRows] = await Promise.all([
     // Mesures rattachées aux analyses de l'organisation active.
@@ -107,7 +71,7 @@ export async function gatherActionItems(
           select: {
             id: true, titre: true, description: true, porteur: true,
             echeance: true, statut: true, priorite: true,
-            liens: { where: { type: 'RISQUE' }, select: { targetId: true }, take: 1 },
+            liens: { where: { type: 'RISQUE' }, select: { targetId: true }, orderBy: { createdAt: 'asc' }, take: 1 },
           },
         })
       : Promise.resolve([]),
@@ -119,7 +83,7 @@ export async function gatherActionItems(
       select: {
         id: true, titre: true, description: true, porteur: true, entite: true, entiteId: true,
         echeance: true, statut: true, priorite: true,
-        liens: { where: { type: 'RISQUE_ANALYSE', ref: { in: analyseIds } }, select: { targetId: true, ref: true }, take: 1 },
+        liens: { where: { type: 'RISQUE_ANALYSE', ref: { in: analyseIds } }, select: { targetId: true, ref: true }, orderBy: { createdAt: 'asc' }, take: 1 },
       },
     }),
     // Facette « conformité » = traitements « plan d'action » (ConformiteTraitement)
@@ -138,7 +102,7 @@ export async function gatherActionItems(
             where: { ...orgFilter, liens: { some: { type: 'CONFORMITE' } } },
             select: {
               id: true, titre: true, description: true, porteur: true, echeance: true, statut: true,
-              liens: { where: { type: 'CONFORMITE' }, select: { targetId: true, ref: true }, take: 1 },
+              liens: { where: { type: 'CONFORMITE' }, select: { targetId: true, ref: true }, orderBy: { createdAt: 'asc' }, take: 1 },
             },
           }),
         ])
@@ -181,12 +145,17 @@ export async function gatherActionItems(
       where: { ...orgFilter, liens: { some: { type: { in: ['TEST_RESILIENCE', 'PRECONISATION'] } } } },
       select: {
         id: true, titre: true, description: true, porteur: true, entite: true, entiteId: true, echeance: true, statut: true, priorite: true,
-        liens: { where: { type: { in: ['TEST_RESILIENCE', 'PRECONISATION'] } }, select: { type: true, targetId: true }, take: 1 },
+        liens: { where: { type: { in: ['TEST_RESILIENCE', 'PRECONISATION'] } }, select: { type: true, targetId: true }, orderBy: { createdAt: 'asc' }, take: 1 },
       },
     }),
   ])
 
   const items: ActionItem[] = []
+  // Parent des lignes couvrables par `ref` (contrôle d'une exécution, analyse d'une mesure) : vérifié avant de les fusionner.
+  const parents = new Map<string, string>([
+    ...mesureRows.map(m => [`MESURE:${m.id}`, m.analyseId] as const),
+    ...execRows.map(x => [`CONTROLE:${x.id}`, x.controleId] as const),
+  ])
 
   for (const m of mesureRows) {
     // Lien ancré : ouvre l'atelier 5 et défile jusqu'à la mesure concernée.
@@ -231,16 +200,16 @@ export async function gatherActionItems(
     const ref = Array.isArray(ct.refs) && ct.refs.length ? `&ctrl=${encodeURIComponent(String(ct.refs[0]))}` : ''
     items.push(normalizeConformiteTraitement(ct, { lien: `/conformite/socle?ref=${encodeURIComponent(ct.referentiel)}${ref}` }))
   }
-  // Actions réelles rattachées à un contrôle : projetées dans la facette conformité
-  // (l'action peut aussi apparaître sous une autre origine via ses autres liens).
+  // Actions réelles rattachées à un contrôle : projetées dans la facette conformité (fusionnées plus bas avec la ligne
+  // du même plan sous une autre origine : `planActionId`).
   for (const pa of conformitePlanActions) {
     const referentiel = pa.liens[0]?.targetId ?? ''
     const ctrl = pa.liens[0]?.ref
     const lien = `/conformite/socle?ref=${encodeURIComponent(referentiel)}${ctrl ? `&ctrl=${encodeURIComponent(ctrl)}` : ''}`
-    items.push(normalizeConformiteTraitement(
+    items.push({ ...normalizeConformiteTraitement(
       { id: pa.id, intitule: pa.titre, description: pa.description, responsable: pa.porteur, echeance: pa.echeance, statut: pa.statut, referentiel, refs: ctrl ? [ctrl] : [] },
       { lien },
-    ))
+    ), planActionId: pa.id })
   }
   for (const { mission, ...c } of constatRows) {
     // Règle de visibiliteMission (mission dont on est responsable, sinon ses seuls constats), appliquée constat par constat.
@@ -282,41 +251,48 @@ export async function gatherActionItems(
   const porteurSeul = new Set<string>()
 
   // Recette 2026-12-16 (balayage actions, KO-1) : plans liés à un incident, un audit, un contrôle ou une analyse.
-  const lies = await plansLiesAuxObjets(orgId, mod, access, analyseIdsLisibles, acces, plansVus, analyseIds.filter(id => !lisibles.has(id)))
+  const lies = await plansLiesAuxObjets(lecture, plansVus)
   items.push(...lies.complets)
   for (const it of lies.porteurSeul) { items.push(it); porteurSeul.add(it.id) }
 
   // Recette 2026-12-16 : actions dont l'utilisateur est PORTEUR mais dont la source ne lui est pas lisible (mesures et
   // plans des risques d'une analyse qu'il ne voit pas, conformité fermée à son rôle). Seule l'action est livrée
   // (actionPorteurSeul : ni description, ni lien, ni risque lié) — rien d'autre de l'analyse ou du module n'est ouvert.
-  for (const it of await actionsDuPorteur(orgId, mod, access, analyseIds)) {
+  for (const it of await actionsDuPorteur(orgId, mod, access, analyseIds, parents)) {
     if (plansVus.has(it.sourceId)) continue
     items.push(it); porteurSeul.add(it.id)
   }
+
+  // Une action, une ligne : fusion des lignes d'un même plan et retrait des objets qu'un plan de la liste couvre.
+  const clesAvantFusion = items.map(i => i.sourceId)
+  const uniques = await unifier(lecture, items, porteurSeul, parents)
 
   // Lot S2 : famille TIC des risques du registre liés et axes des stratégies non archivées — une requête chacune
   // (aucun N+1), seulement si nécessaire. Les rattachements sont filtrés par clé d'item : seuls ceux des actions
   // déjà visibles ci-dessus sont projetés (aucun affaiblissement de la visibilité). Les titres de stratégie et d'axe
   // ne sont livrés qu'aux rôles qui lisent les stratégies (peutVoirStrategie, même garde que GET /api/strategies).
-  const chargerAxes = !!mod.strategieActive && peutVoirStrategie(access.role) && items.length > 0
-  const riskItemIds = [...new Set(items.filter(i => i.riskItemId && SOURCES_RISQUE_REGISTRE.includes(i.source)).map(i => i.riskItemId as string))]
+  const chargerAxes = !!mod.strategieActive && peutVoirStrategie(access.role) && uniques.length > 0
+  const riskItemIds = [...new Set(uniques.filter(i => i.riskItemId && SOURCES_RISQUE_REGISTRE.includes(i.source)).map(i => i.riskItemId as string))]
   const [familleRows, rattachementRows] = await Promise.all([
     riskItemIds.length
       ? prisma.riskItem.findMany({ where: { organizationId: orgId, id: { in: riskItemIds } }, select: { id: true, familleRisqueTic: true } })
       : Promise.resolve([]),
     chargerAxes
       ? prisma.rattachementStrategique.findMany({
-          where: { organizationId: orgId, sourceId: { in: [...new Set(items.map(i => i.sourceId))] }, axe: { strategie: { organizationId: orgId, statut: { not: 'ARCHIVEE' } } } },
+          where: { organizationId: orgId, sourceId: { in: [...new Set(clesAvantFusion)] }, axe: { strategie: { organizationId: orgId, statut: { not: 'ARCHIVEE' } } } },
           select: { sourceType: true, sourceId: true, axe: { select: { id: true, titre: true, strategie: { select: { id: true, titre: true } } } } },
           orderBy: { createdAt: 'asc' },
         })
       : Promise.resolve([]),
   ])
   const familles = new Map(familleRows.map(r => [r.id, r.familleRisqueTic]))
-  const enrichis = enrichirActions(items, familles, indexerAxes(rattachementRows))
+  const enrichis = enrichirActions(uniques, familles, indexerAxes(rattachementRows))
 
   // Recette n° 22 : pas de lien vers une source que le rôle ne peut pas ouvrir ; « Voir » pour la consultation.
-  return enrichis.map(it => porteurSeul.has(it.id) ? actionPorteurSeul(it) : { ...it, ...lienSelonRole(it.lien, access.role) })
+  return enrichis.map(it => porteurSeul.has(it.id) ? actionPorteurSeul(it) : {
+    ...it, ...lienSelonRole(it.lien, access.role),
+    origines: (it.origines ?? []).map(o => ({ ...o, lien: lienSelonRole(o.lien, access.role).lien })),
+  })
 }
 
 /** Types de lien d'un PlanAction vers un objet sans liste d'actions propre, et l'origine métier qu'ils donnent. */
@@ -332,60 +308,26 @@ const LIENS_OBJET = Object.keys(ORIGINE_PAR_LIEN) as LienObjet[]
  * analyseWhereClause). Sinon, il n'est livré qu'à son PORTEUR, réduit à l'action (actionPorteurSeul par l'appelant).
  * Les objets liés sont lus par identifiant ET organisation (aucune fuite inter-organisations), sans N+1.
  */
-async function plansLiesAuxObjets(
-  orgId: string, mod: ModulesLike,
-  access: { userId: string; correspondance?: CorrespondanceMesActions },
-  analyseIdsLisibles: string[],
-  acces: { tout: boolean; concerne: (r: string | null | undefined) => boolean },
-  plansVus: Set<string>,
-  /** Arbitrage 1.0.6 : analyses privées dont la 2ᵉ ligne lit les plans (option) — plan complet, sans lien vers l'analyse. */
-  analyseIdsPlansSansLien: string[] = [],
-): Promise<{ complets: ActionItem[]; porteurSeul: ActionItem[] }> {
+async function plansLiesAuxObjets(lecture: LecturePlans, plansVus: Set<string>): Promise<{ complets: ActionItem[]; porteurSeul: ActionItem[] }> {
+  const { orgId, access } = lecture
   const rows = (await prisma.planAction.findMany({
     where: { organizationId: orgId, liens: { some: { type: { in: LIENS_OBJET } } } },
     select: {
       id: true, titre: true, description: true, porteur: true, entite: true, entiteId: true, echeance: true, statut: true, priorite: true,
-      liens: { where: { type: { in: LIENS_OBJET } }, select: { type: true, targetId: true }, orderBy: { createdAt: 'asc' } },
+      liens: { where: { type: { in: LIENS_OBJET } }, select: { type: true, targetId: true, ref: true }, orderBy: { createdAt: 'asc' } },
     },
   })).filter(p => !plansVus.has(p.id) && p.liens.length > 0)
   if (!rows.length) return { complets: [], porteurSeul: [] }
-
-  const cibles = (type: LienObjet) => [...new Set(rows.flatMap(p => p.liens.filter(l => l.type === type).map(l => l.targetId)))]
-  const enOrg = (ids: string[]) => ({ organizationId: orgId, id: { in: ids } })
-  const [incIds, auditIds, ctlIds] = [cibles('INCIDENT'), cibles('AUDIT'), cibles('CONTROLE')]
-  const [incidents, missions, constats, controles] = await Promise.all([
-    mod.incidentsActive && incIds.length ? prisma.incident.findMany({ where: enOrg(incIds), select: { id: true } }) : Promise.resolve([]),
-    mod.auditInterneActive && auditIds.length ? prisma.auditMission.findMany({ where: enOrg(auditIds), select: { id: true, responsable: true } }) : Promise.resolve([]),
-    mod.auditInterneActive && auditIds.length
-      ? prisma.auditConstat.findMany({ where: enOrg(auditIds), select: { id: true, missionId: true, responsableAction: true, mission: { select: { responsable: true } } } })
-      : Promise.resolve([]),
-    mod.controlePermanentActive && ctlIds.length ? prisma.controle.findMany({ where: enOrg(ctlIds), select: { id: true, responsable: true } }) : Promise.resolve([]),
-  ])
-
-  // Lien profond de chaque objet lisible (clé `${type}:${id}`).
-  const lisibles = new Map<string, string | null>()
-  for (const i of incidents) lisibles.set(`INCIDENT:${i.id}`, `/incidents?incident=${encodeURIComponent(i.id)}`)
-  for (const mi of missions) {
-    if (acces.tout || acces.concerne(mi.responsable)) lisibles.set(`AUDIT:${mi.id}`, `/audit?mission=${encodeURIComponent(mi.id)}`)
-  }
-  for (const c of constats) {
-    if (acces.tout || acces.concerne(c.mission?.responsable) || acces.concerne(c.responsableAction)) {
-      lisibles.set(`AUDIT:${c.id}`, `/audit?mission=${encodeURIComponent(c.missionId)}`)
-    }
-  }
-  for (const c of controles) {
-    if (acces.tout || acces.concerne(c.responsable)) lisibles.set(`CONTROLE:${c.id}`, `/controles?controle=${encodeURIComponent(c.id)}`)
-  }
-  for (const id of analyseIdsLisibles) lisibles.set(`ANALYSE:${id}`, `/analyses/${encodeURIComponent(id)}`)
-  for (const id of analyseIdsPlansSansLien) if (!lisibles.has(`ANALYSE:${id}`)) lisibles.set(`ANALYSE:${id}`, null)
+  const origines = await lireOrigines(lecture, rows.flatMap(p => p.liens))
 
   const complets: ActionItem[] = []
   const restants: typeof rows = []
   for (const p of rows) {
-    const lien = p.liens.find(l => lisibles.get(`${l.type}:${l.targetId}`)) ?? p.liens.find(l => lisibles.has(`${l.type}:${l.targetId}`))
-    if (!lien) { restants.push(p); continue }
+    const lues = p.liens.map(l => origines.get(cleLien(l))).filter(o => !!o)
+    const o = lues.find(x => x.lien) ?? lues[0]
+    if (!o) { restants.push(p); continue }
     plansVus.add(p.id)
-    complets.push(normalizeLinkedPlanAction(p, ORIGINE_PAR_LIEN[lien.type as LienObjet], { lien: lisibles.get(`${lien.type}:${lien.targetId}`) }))
+    complets.push(normalizeLinkedPlanAction(p, o.origine, { lien: o.lien }))
   }
   if (!restants.length) return { complets, porteurSeul: [] }
 
@@ -402,15 +344,32 @@ async function plansLiesAuxObjets(
   return { complets, porteurSeul }
 }
 
+/** Charge les liens et ajustements des plans listés, lit leurs origines et fusionne (une requête par modèle, aucun N+1). */
+async function unifier(lecture: LecturePlans, items: ActionItem[], porteurSeul: ReadonlySet<string>, parents: ReadonlyMap<string, string>): Promise<ActionItem[]> {
+  const ids = [...new Set(items.map(i => i.planActionId ?? (i.source === 'RISK_ACTION' || i.source === 'PLAN_ACTION' ? i.sourceId : null)).filter(id => !!id))] as string[]
+  const rows = ids.length
+    ? await prisma.planAction.findMany({
+        where: { organizationId: lecture.orgId, id: { in: ids } },
+        select: {
+          id: true,
+          liens: { select: { type: true, targetId: true, ref: true, label: true, createdAt: true }, orderBy: { createdAt: 'asc' } },
+          ajustements: { select: { statut: true, vuLe: true, createdAt: true, lienType: true, lienTargetId: true, lienRef: true } },
+        },
+      })
+    : []
+  const origines = await lireOrigines(lecture, rows.flatMap(p => p.liens))
+  return fusionnerPlans(items, new Map(rows.map(p => [p.id, p])), origines, { porteurSeul, parents })
+}
+
 /**
  * Actions désignant l'utilisateur comme porteur dans les sources qu'il ne lit pas : analyses non supprimées de
  * l'organisation hors de son périmètre (`analyseIdsLisibles`) et, si son rôle ne lit pas la conformité, actions de
  * conformité. Requêtes préfiltrées sur l'identité (contient, casse ignorée), puis rapprochement exact (estMonAction).
  */
 async function actionsDuPorteur(
-  orgId: string, mod: ModulesLike,
-  access: { userId: string; role: UserRole; correspondance?: CorrespondanceMesActions },
-  analyseIdsLisibles: string[],
+  orgId: string, mod: ModulesPlans, access: AccesPlans, analyseIdsLisibles: string[],
+  /** Complété avec l'analyse des mesures livrées (couverture par un plan, cf. fusionnerPlans). */
+  parents: Map<string, string>,
 ): Promise<ActionItem[]> {
   const conformiteFermee = mod.conformiteActive && !peutLireConformite(access.role)
   const orgFilter = { organizationId: orgId }
@@ -458,7 +417,11 @@ async function actionsDuPorteur(
   ])
 
   const out: ActionItem[] = []
-  for (const m of mesures) if (miens(m.responsable)) out.push(normalizeMesure(m))
+  for (const m of mesures) {
+    if (!miens(m.responsable)) continue
+    parents.set(`MESURE:${m.id}`, m.analyseId)
+    out.push(normalizeMesure(m))
+  }
   for (const p of plansRisque) {
     const lien = p.liens[0]
     if (!lien || !miens(p.porteur)) continue
@@ -467,7 +430,7 @@ async function actionsDuPorteur(
   for (const t of traitements) if (miens(t.responsable)) out.push(normalizeConformiteTraitement(t))
   for (const p of plansConformite) {
     if (!miens(p.porteur)) continue
-    out.push(normalizeConformiteTraitement({ id: p.id, intitule: p.titre, responsable: p.porteur, echeance: p.echeance, statut: p.statut }))
+    out.push({ ...normalizeConformiteTraitement({ id: p.id, intitule: p.titre, responsable: p.porteur, echeance: p.echeance, statut: p.statut }), planActionId: p.id })
   }
   return out.map(actionPorteurSeul)
 }

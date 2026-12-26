@@ -150,6 +150,7 @@ export default function AdminInstancePage() {
     { key: 'adminValideurRisques', label: t.features.adminValideurRisquesTitle },
     { key: 'soaLectureSeule', label: t.features.soaLectureSeuleTitle },
     { key: 'plansPrivesSecondeLigne', label: t.features.plansPrivesSecondeLigneTitle },
+    { key: 'ajustementsAccordPorteur', label: t.plansActions.accord.titre },
     { key: 'memeValideurDeuxNiveaux', label: t.features.memeValideurDeuxNiveauxTitle },
   ]
 

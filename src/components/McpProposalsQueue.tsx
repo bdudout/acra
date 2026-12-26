@@ -11,6 +11,7 @@ import { Check, X, Bot } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n/context'
 import { apiErrorMessage } from '@/lib/api-error'
 import { METHOD_META, type RiskMethod } from '@/lib/methodes'
+import ActionsProches, { type ActionProche } from '@/components/ActionsProches'
 import { lignesDuLot, estExpiree, NATURES_PROPOSITION, STATUTS_PROPOSITION, TYPES_UNITAIRE, TYPES_LOT } from '@/lib/mcp/tampon'
 
 interface Payload {
@@ -52,6 +53,8 @@ export default function McpProposalsQueue() {
   const [erreurs, setErreurs] = useState<Record<string, string>>({})
   const [filtres, setFiltres] = useState<Filtres>(FILTRES_VIDES)
   const [emetteurs, setEmetteurs] = useState<string[]>([])
+  // Plan d'action proposé : action ouverte à compléter au lieu d'en créer une (docs/specs/plan-action-unique.md, R1).
+  const [aCompleter, setACompleter] = useState<Record<string, ActionProche | null>>({})
   // Lignes DÉCOCHÉES par lot (tout est coché par défaut).
   const [decochees, setDecochees] = useState<Record<string, number[]>>({})
 
@@ -64,10 +67,10 @@ export default function McpProposalsQueue() {
   }
   useEffect(() => { reload(filtres) }, [filtres]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function decide(id: string, action: 'accept' | 'reject', lignes?: number[]) {
+  async function decide(id: string, action: 'accept' | 'reject', lignes?: number[], completer?: string) {
     setBusy(id)
     const res = await fetch(`/api/mcp-proposals/${id}`, {
-      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(lignes ? { action, lignes } : { action }),
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, ...(lignes ? { lignes } : {}), ...(completer ? { completer } : {}) }),
     }).catch(() => null)
     setBusy(null)
     if (res && res.ok) { setItems(prev => prev.filter(p => p.id !== id)); return }
@@ -178,14 +181,17 @@ export default function McpProposalsQueue() {
                     </ul>
                   </fieldset>
                 )}
+                {p.type === 'plan_action' && decidable && acceptable && p.payload.titre && (
+                  <ActionsProches titre={p.payload.titre} selection={aCompleter[p.id] ?? null} onSelection={a => setACompleter(prev => ({ ...prev, [p.id]: a }))} />
+                )}
                 {erreurs[p.id] && <p role="alert" className="text-sm text-red-600 dark:text-red-400 mt-2">{erreurs[p.id]}</p>}
               </div>
               {decidable && <div className="flex items-center gap-2 shrink-0">
                 {acceptable ? (
-                  <button onClick={() => decide(p.id, 'accept', lignes.length > 0 && cochees.length < lignes.length ? cochees : undefined)}
+                  <button onClick={() => decide(p.id, 'accept', lignes.length > 0 && cochees.length < lignes.length ? cochees : undefined, aCompleter[p.id]?.id)}
                     disabled={busy === p.id || (lignes.length > 0 && cochees.length === 0)}
                     className="btn-primary text-xs inline-flex items-center gap-1 disabled:opacity-50">
-                    <Check size={14} aria-hidden="true" /> {lignes.length > 0 ? m.acceptSelection : m.accept}
+                    <Check size={14} aria-hidden="true" /> {lignes.length > 0 ? m.acceptSelection : aCompleter[p.id] ? t.plansActions.proches.bouton : m.accept}
                   </button>
                 ) : <span className="text-xs text-gray-500 dark:text-gray-400">{m.acceptRequiresEdit}</span>}
                 <button onClick={() => decide(p.id, 'reject')} disabled={busy === p.id}

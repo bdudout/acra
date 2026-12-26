@@ -126,15 +126,16 @@ export async function riskActionsByRiskItem(
 ): Promise<Map<string, { statut: string; echeance: Date | null }[]>> {
   const rows = await db.planAction.findMany({
     where: { organizationId, liens: { some: { type: RISQUE } } },
-    select: { statut: true, echeance: true, liens: { where: { type: RISQUE }, select: { targetId: true }, take: 1 } },
+    select: { statut: true, echeance: true, liens: { where: { type: RISQUE }, select: { targetId: true } } },
   })
   const map = new Map<string, { statut: string; echeance: Date | null }[]>()
   for (const r of rows) {
-    const riskItemId = r.liens[0]?.targetId
-    if (!riskItemId) continue
-    const arr = map.get(riskItemId) ?? []
-    arr.push({ statut: r.statut, echeance: r.echeance })
-    map.set(riskItemId, arr)
+    // Une action complétée peut traiter plusieurs risques : elle compte dans l'avancement de chacun.
+    for (const riskItemId of new Set(r.liens.map(l => l.targetId))) {
+      const arr = map.get(riskItemId) ?? []
+      arr.push({ statut: r.statut, echeance: r.echeance })
+      map.set(riskItemId, arr)
+    }
   }
   return map
 }

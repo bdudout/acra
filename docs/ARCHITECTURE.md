@@ -203,6 +203,11 @@ l'**extraire en fonction pure testée** (cf. CLAUDE.md).
   `PlansActionsView`). Filtrage à facettes + tri/filtre colonne (`table-sort`/`table-filter`).
 - **Promotion** : une mesure d'analyse ou un incident (pas encore un `PlanAction`) peut
   être **promu** en `PlanAction` rattaché (`promotable-actions.server`, `TraitementPopover`).
+- **Un seul plan d'action** (`docs/specs/plan-action-unique.md`) : on complète une action ouverte avant d'en créer
+  une. `PlanActionAjustement` garde la demande, sa raison et son demandeur ; suggestions dans `plan-action-similarite`,
+  écriture dans `plan-action-ajustements.server`, lecture dans `plan-action-fiche.server`, droits sur les origines
+  dans `plan-action-origines.server`. `/api/actions` réunit les lignes d'une même action (`origines`, `cles` = clés
+  des lignes réunies). Accord du responsable : `ajustementsAccordPorteurActive`. Export : `/api/actions/export`.
 - ⚠️ **Décision assumée** : les traitements de conformité de type `PLAN_ACTION` ne sont
   **pas** migrés de force dans `PlanAction` (friction `CLOTURE` + double-source).
   `PlanAction` est la **couche unifiante**, pas un stockage imposé. Voir la mémoire

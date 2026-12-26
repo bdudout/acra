@@ -112,6 +112,7 @@ export const GET = withAccess({ org: 'none', rateLimit: { bucket: 'org-config', 
     adminValideurRisquesActive: cfg.adminValideurRisquesActive,
     soaLectureSeuleActive: cfg.soaLectureSeuleActive,
     plansPrivesSecondeLigneActive: cfg.plansPrivesSecondeLigneActive,
+    ajustementsAccordPorteurActive: cfg.ajustementsAccordPorteurActive,
     memeValideurDeuxNiveauxActive: cfg.memeValideurDeuxNiveauxActive,
     planificationConfig: sanitizePlanificationConfig(cfg.planificationConfig),
     mcpActive: cfg.mcpActive,
@@ -306,6 +307,7 @@ export const PUT = withAccess({ org: 'none', rateLimit: { bucket: 'org-config-wr
   if (typeof body.adminValideurRisquesActive === 'boolean') data.adminValideurRisquesActive = body.adminValideurRisquesActive
   if (typeof body.soaLectureSeuleActive === 'boolean') data.soaLectureSeuleActive = body.soaLectureSeuleActive
   if (typeof body.plansPrivesSecondeLigneActive === 'boolean') data.plansPrivesSecondeLigneActive = body.plansPrivesSecondeLigneActive
+  if (typeof body.ajustementsAccordPorteurActive === 'boolean') data.ajustementsAccordPorteurActive = body.ajustementsAccordPorteurActive
   if (typeof body.memeValideurDeuxNiveauxActive === 'boolean') data.memeValideurDeuxNiveauxActive = body.memeValideurDeuxNiveauxActive
   if (typeof body.mcpActive === 'boolean') data.mcpActive = body.mcpActive
   // Taxonomie de risques : nettoyée avant stockage ([] ⇒ retour au défaut Bâle).

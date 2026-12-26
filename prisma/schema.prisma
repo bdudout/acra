@@ -1492,7 +1492,14 @@ model PlanAction {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
-  liens PlanActionLien[]
+  // Vision macro : références vers les outils de suivi (docs/specs/plan-action-unique.md, R5).
+  // identifiantsExternes : [{ systeme, valeur }] (comptabilité, budget, ticket) ; lienExterne : https seulement.
+  referenceInterne     String?
+  identifiantsExternes Json?
+  lienExterne          String?
+
+  liens       PlanActionLien[]
+  ajustements PlanActionAjustement[]
 
   @@index([organizationId])
   @@index([statut])
@@ -1516,6 +1523,33 @@ model PlanActionLien {
 
   @@index([planActionId])
   @@index([type, targetId])
+}
+
+// Ajustement demandé sur une action existante (« compléter » plutôt que créer) : ce qu'on ajoute, pourquoi, pour qui.
+// lienType / lienTargetId / lienRef : origine de la demande (mêmes valeurs que PlanActionLien).
+model PlanActionAjustement {
+  id                String     @id @default(cuid())
+  planActionId      String
+  planAction        PlanAction @relation(fields: [planActionId], references: [id], onDelete: Cascade)
+  intitule          String
+  motif             String?    @db.Text
+  lienType          String?
+  lienTargetId      String?
+  lienRef           String?
+  lienLabel         String?
+  echeanceSouhaitee DateTime?
+  // PROPOSE | RETENU | FAIT | REFUSE
+  statut            String     @default("RETENU")
+  demandeurId       String?
+  demandeurNom      String?
+  // Première lecture par le responsable (« nouveau » tant que vide).
+  vuLe              DateTime?
+  decideLe          DateTime?
+  decideParId       String?
+  motifRefus        String?    @db.Text
+  createdAt         DateTime   @default(now())
+
+  @@index([planActionId])
 }
 
 // Traitement RÉEL d'un ou plusieurs écarts de conformité (contrôles partiels /
@@ -2410,6 +2444,8 @@ model OrganizationConfig {
   soaLectureSeuleActive Boolean @default(false)
   // Plans d'action des analyses privées visibles en lecture seule par la 2e ligne (CONTROLEUR, CONFORMITE, DPO) : option à 3 niveaux, désactivée par défaut.
   plansPrivesSecondeLigneActive Boolean @default(false)
+  // Le responsable d'une action doit accepter les ajustements demandés par d'autres (PlanActionAjustement) : option à 3 niveaux, désactivée par défaut.
+  ajustementsAccordPorteurActive Boolean @default(false)
   // Double validation : la même personne peut valider les deux niveaux (organisations d'une seule personne) : option à 3 niveaux, désactivée par défaut.
   memeValideurDeuxNiveauxActive Boolean @default(false)
   // Serveur MCP (agents/LLM) pour cette organisation : désactivé par défaut ; exige aussi l'interrupteur d'instance `mcpEnabled`.

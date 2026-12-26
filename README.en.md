@@ -4,7 +4,7 @@
 
 # ACRA — Augmented Cyber (& Business) Risk Analysis
 
-**The open-source platform for cyber and business risk management and GRC — EBIOS RM, ISO/IEC 27005, ISO 31000, NIST SP 800-30, 360 projects**
+**Risk, compliance, incidents: one single action plan.** The open-source platform for cyber and business risk management and GRC — EBIOS RM, ISO/IEC 27005, ISO 31000, NIST SP 800-30, 360 projects
 
 [![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)](https://nextjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-blue?logo=typescript)](https://www.typescriptlang.org/)
@@ -32,11 +32,18 @@
 
 Each module can be enabled per organisation: a consultancy can stick to risk analysis, a bank can switch on the whole governance chain.
 
-### The problem ACRA solves
+### The goal: one single action plan
 
-A rigorous risk analysis is demanding (EBIOS RM has 5 interconnected workshops; ISO/IEC 27005 and NIST SP 800-30 each impose their own process), and it only matters if its conclusions are followed up: compliance, controls, waivers, actions. In practice this information lives in separate, hand-maintained spreadsheets.
+Risk, compliance requirement, incident, supplier: everything ends in an action. With AI, analyses and checks multiply, and so do findings. Left alone, each one opens its own mini-plan.
 
-ACRA links these pieces: a **methodological assistant** that guides you step by step with clickable examples and keeps the analysis consistent, connected to the organisation's **frameworks, controls and action plans**, with exports (PDF, Word, PowerPoint, Excel) ready for the committee or the auditor.
+ACRA does the opposite: **more findings, not more plans**.
+
+- **Add before you create**: when a similar action already exists, ACRA suggests it. You add an *adjustment*, with its reason and who asked for it.
+- **One action, one line**: it keeps all its origins (risk, requirement, finding, incident) and is counted once.
+- **The owner sees everything**: one roadmap showing what is asked, why and by when. The organisation can require the owner's agreement before an adjustment is accepted.
+- **The big picture only**: detailed tasks stay in your project tool, the budget in your accounting tool. ACRA keeps their references and exports the roadmap to Excel.
+
+Upstream, a **methodological assistant** guides the analysis step by step with clickable examples. Downstream, exports (PDF, Word, PowerPoint, Excel) are ready for the committee or the auditor. Detailed requirements (in French): [One single action plan](docs/specs/plan-action-unique.md).
 
 ### Who is it for?
 

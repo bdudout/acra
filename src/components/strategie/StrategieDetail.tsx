@@ -41,6 +41,8 @@ type Edition =
 const ONGLETS = ['cadre', 'historique', 'feuilleRoute'] as const
 const jour = (d: string | null) => (d ? d.slice(0, 10) : '')
 const cle = (sourceType: string, sourceId: string) => `${sourceType}:${sourceId}`
+/** Toutes les clés d'un élément : la sienne, puis celles des lignes réunies dans la même action. */
+const toutesCles = (e: { source: string; sourceId: string; cles?: string[] }) => [...(e.cles ?? []), cle(e.source, e.sourceId)]
 
 export default function StrategieDetail({ id, role }: { id: string; role: UserRole }) {
   const { t, locale } = useTranslation()
@@ -70,8 +72,8 @@ export default function StrategieDetail({ id, role }: { id: string; role: UserRo
     fetch('/api/kri').then(r => (r.ok ? r.json() : null)).then(d => setKris(d?.kris ?? [])).catch(() => {})
   }, [charger])
 
-  const parCle = useMemo(() => new Map(elements.map(e => [cle(e.source, e.sourceId), e])), [elements])
-  const titresElements = useMemo(() => new Map(elements.map(e => [cle(e.source, e.sourceId), e.titre])), [elements])
+  const parCle = useMemo(() => new Map(elements.flatMap(e => toutesCles(e).map(c => [c, e] as const))), [elements])
+  const titresElements = useMemo(() => new Map(elements.flatMap(e => toutesCles(e).map(c => [c, e.titre] as const))), [elements])
   const actionsFeuille = useMemo(() => elements.map(e => ({ source: e.source, sourceId: e.sourceId, titre: e.titre, statut: e.statut ?? 'A_FAIRE', echeance: e.echeance ?? null, porteur: e.porteur ?? null })), [elements])
 
   if (introuvable) return <p role="alert" className="text-sm text-red-700 dark:text-red-300">{s.erreurs.not_found}</p>
@@ -346,7 +348,7 @@ export default function StrategieDetail({ id, role }: { id: string; role: UserRo
 
           {st.axes.map((a, idx) => {
             const deja = new Set(a.rattachements.map(r => cle(r.sourceType, r.sourceId)))
-            const disponibles = elements.filter(e => !deja.has(cle(e.source, e.sourceId)))
+            const disponibles = elements.filter(e => !toutesCles(e).some(c => deja.has(c)))
             const selId = `rattacher-${a.id}`
             return (
               <article key={a.id} className="card space-y-4 p-4 sm:p-6">

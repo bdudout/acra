@@ -109,3 +109,26 @@ describe('recapEmail', () => {
     expect(m.html).not.toContain('href=')
   })
 })
+
+describe('nouveaux ajustements (plan-action-unique.md, R4)', () => {
+  const avec = (titre: string, echeance: Date | null, nouveaux: number, proposes = 0, statut = 'A_FAIRE') => ({ ...action(titre, echeance, statut), ajustements: { total: 3, nouveaux, proposes } })
+  it('un ajustement nouveau suffit à déclencher l’envoi, même sans échéance', () => {
+    const c = contenuRecap([avec('MFA', null, 2, 1)], [], 20, 14, NOW)!
+    expect(c.ajustements).toEqual([{ titre: 'MFA', nouveaux: 2, proposes: 1 }])
+    expect(c).toMatchObject({ actions: [], total: 1, autres: 0 })
+    expect(contenuRecap([avec('MFA', null, 0)], [], 20, 14, NOW)).toBeNull()
+  })
+  it('action terminée avec un ajustement proposé : signalée ; le plafond et « autres » en tiennent compte', () => {
+    expect(contenuRecap([avec('Fini', null, 1, 1, 'FAIT')], [], 20, 14, NOW)?.ajustements).toHaveLength(1)
+    const c = contenuRecap(Array.from({ length: 8 }, (_, i) => avec(`a${i}`, null, 1)), [], 5, 14, NOW)!
+    expect(c.ajustements).toHaveLength(5)
+    expect(c.autres).toBe(3)
+  })
+  it('section traduite dans les 5 langues, titre échappé', () => {
+    const contenu = contenuRecap([avec('<b>MFA</b>', null, 2, 1)], [], 20, 14, NOW)!
+    const textes = ['fr', 'en', 'de', 'es', 'it'].map(l => recapEmail(l, { sections: [{ organisation: 'Org', contenu }], url: null }))
+    expect(new Set(textes.map(m => m.text)).size).toBe(5)
+    expect(textes[0].text).toContain('2 nouveaux ajustements, dont 1 à accepter')
+    for (const m of textes) { expect(m.html).not.toContain('<b>MFA'); expect(m.text).toContain('MFA') }
+  })
+})

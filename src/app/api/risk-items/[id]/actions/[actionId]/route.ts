@@ -5,6 +5,7 @@ import { withAccess } from '@/lib/with-access.server'
 import { type SessionUser } from '@/lib/route-guard.server'
 import { validateRiskActionInput, cleanRiskActionInput } from '@/lib/risk-action'
 import { toRiskActionShape } from '@/lib/plan-action'
+import { detacherOuSupprimer } from '@/lib/plan-action-ajustements.server'
 import { auditLog, getClientIp } from '@/lib/logger'
 
 export const dynamic = 'force-dynamic'
@@ -50,11 +51,11 @@ export const PATCH = withAccess(access, async (req, { user, params: { id, action
   return NextResponse.json(toRiskActionShape(updated))
 })
 
-// DELETE /api/risk-items/[id]/actions/[actionId] — supprimer une action.
+// DELETE /api/risk-items/[id]/actions/[actionId] — supprimer une action (ou la détacher de ce risque si elle répond aussi à d'autres origines).
 export const DELETE = withAccess(access, async (req, { user, params: { id, actionId } }) => {
   const ctx = await loadAction(user, id, actionId)
   if (ctx.error) return ctx.error
-  await prisma.planAction.delete({ where: { id: actionId } })
-  await auditLog('ORGANIZATION_CONFIG_UPDATED', { userId: ctx.userId, userRole: ctx.userRole, ip: getClientIp(req), details: { scope: 'risk-action', action: 'delete', riskItemId: id, id: actionId } })
-  return NextResponse.json({ ok: true })
+  const effet = await detacherOuSupprimer(actionId, { type: 'RISQUE', targetId: id })
+  await auditLog('ORGANIZATION_CONFIG_UPDATED', { userId: ctx.userId, userRole: ctx.userRole, ip: getClientIp(req), details: { scope: 'risk-action', action: 'delete', effet, riskItemId: id, id: actionId } })
+  return NextResponse.json({ ok: true, effet })
 })

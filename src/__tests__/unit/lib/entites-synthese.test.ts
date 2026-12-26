@@ -62,6 +62,11 @@ describe('syntheseParEntite (tableaux de bord)', () => {
     ])
     expect(s.nonRattache).toMatchObject({ risques: { total: 1 }, actionsEnRetard: 0 })
   })
+  it('une action qui traite deux risques d’une entité y compte une fois', () => {
+    const partagee = ['r1', 'r2', 'r3'].map(risqueId => ({ id: 'p1', risqueId, organizationId: 'o1', statut: 'A_FAIRE', echeance: '2026-01-01' }))
+    const s = syntheseParEntite({ entites, risques, actions: partagee, now })
+    expect(s.lignes.map(l => [l.id, l.actionsEnRetard])).toEqual([['g', 1], ['dsi', 1], ['ret', 1], ['rh', 1]])
+  })
   it('sans module incidents : pas d’indicateur incidents', () => {
     expect(syntheseParEntite({ entites, risques, actions, now }).lignes[0].incidents).toBeUndefined()
   })
