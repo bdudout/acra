@@ -314,7 +314,7 @@ export function niveauxAffiches<N extends { value: number; label: string; descri
 export function ajouterPalier(seuils: Seuil[], scoreMaximal: number, label: string): Seuil[] {
   const tries = [...seuils].sort((a, b) => a.scoreMin - b.scoreMin)
   const haut = tries.pop()
-  if (!haut) return [{ scoreMin: 1, scoreMax: scoreMaximal, label, couleur: '#22c55e' }]
+  if (!haut) return seuils
   const fin = Math.min(haut.scoreMax, scoreMaximal)
   const debut = fin > haut.scoreMin ? Math.floor((haut.scoreMin + fin) / 2) + 1 : haut.scoreMax + 1
   return [...tries, { ...haut, scoreMax: debut - 1 }, { scoreMin: debut, scoreMax: Math.max(debut, haut.scoreMax), label, couleur: '#7f1d1d' }]
