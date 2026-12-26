@@ -68,6 +68,7 @@ export COMPOSE_PROJECT_NAME="acraci$(basename "$A")"
   bash scripts/acra-snapshot.sh restore "$ID" --yes
   docker compose up -d --wait app )
 [ "$(count "$A")" = "$before" ] || fail "comptes différents après restauration"
+has_doc "$A" || fail "document perdu par la restauration"
 down "$A"
 
 step "3. Mise à jour vers le commit de la PR"

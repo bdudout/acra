@@ -615,9 +615,10 @@ if ! move_all "$root" "$d"; then
 fi
 rm -rf "$s" || echo "documents : reste a supprimer $s" >&2
 '
+# Le service app n'a aucune capacité (cap_drop ALL) : root ne pourrait pas écrire dans les documents (uid 1001) sans ces trois-là.
 docs_restore() { # archive suffixe nombre-de-fichiers
   if [ -n "${ACRA_DOCUMENTS_DIR:-}" ]; then docs_stream "$1" | sh -c "$DOCS_RESTORE_SH" acra-docs-restore "$ACRA_DOCUMENTS_DIR" "$2" "$3" ""
-  else docs_stream "$1" | "${COMPOSE[@]}" run --rm --no-deps -T -u 0 --entrypoint sh app -c "$DOCS_RESTORE_SH" acra-docs-restore /app/.data/documents "$2" "$3" 1001:1001; fi
+  else docs_stream "$1" | "${COMPOSE[@]}" run --rm --no-deps -T -u 0 --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER --entrypoint sh app -c "$DOCS_RESTORE_SH" acra-docs-restore /app/.data/documents "$2" "$3" 1001:1001; fi
 }
 
 # ── restore ───────────────────────────────────────────────────────────────────────────────────────

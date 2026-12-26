@@ -37,7 +37,7 @@ beforeEach(() => {
   donnees = rollup(true)
   vi.stubGlobal('fetch', vi.fn(async (url: string) => ({ ok: true, json: async () => (url.startsWith('/api/grc/rollup') ? donnees : {}) })))
 })
-const lien = (nom: string, valeur: string) => screen.getByRole('link', { name: new RegExp(`^${nom.replace(/[()/]/g, '\\$&')}\\s*${valeur}$`) })
+const lien = (nom: string, valeur: string) => screen.getByRole('link', { name: new RegExp(`^${nom.replace(/[\\()/]/g, '\\$&')}\\s*${valeur}$`) })
 
 describe('pilotage — contenu conservé', () => {
   it('niveau global libellé, sans bandeau rouge plein ; points d’alerte dépliables et reliés', async () => {
@@ -45,7 +45,7 @@ describe('pilotage — contenu conservé', () => {
     expect(await screen.findByText(p.verdictNiveaux.ELEVE)).toBeInTheDocument()
     expect(screen.getByText(new RegExp(p.verdictTitle))).toBeInTheDocument()
     expect(container.querySelector('.bg-red-600.rounded-lg')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: new RegExp(p.verdictAlertes.replace(/[()]/g, '\\$&')) }))
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(p.verdictAlertes.replace(/[\\()]/g, '\\$&')) }))
     expect(screen.getByRole('link', { name: p.verdictSignaux.kriCritique })).toHaveAttribute('href', '/kri?statut=critique')
     expect(screen.getByRole('link', { name: p.verdictSignaux.doraMajeurs })).toHaveAttribute('href', '/incidents')
   })
@@ -77,7 +77,7 @@ describe('pilotage — contenu conservé', () => {
       [p.kriCritiques, '1', '/kri?statut=CRITIQUE'], [p.kriEnAlerte, '3', '/kri?statut=ALERTE'],
     ]
     for (const [nom, v, href] of attendus) expect(lien(nom, v), nom).toHaveAttribute('href', href)
-    expect(screen.getByRole('link', { name: new RegExp(p.perteNette.replace(/[()]/g, '\\$&')) })).toHaveAttribute('href', '/incidents')
+    expect(screen.getByRole('link', { name: new RegExp(p.perteNette.replace(/[\\()]/g, '\\$&')) })).toHaveAttribute('href', '/incidents')
     for (const texte of [p.avancement, p.enRetard, p.doraMajeurs, p.doraEvalues, p.quatreNiveauxTitre]) expect(screen.getAllByText(texte).length, texte).toBeGreaterThan(0)
     const incidents = screen.getByRole('region', { name: fr.nav.incidents })
     expect(within(incidents).getByText(p.doraMajeurs)).toBeInTheDocument()

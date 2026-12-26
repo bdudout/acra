@@ -171,7 +171,7 @@ describe('45 — blocs de réglages', () => {
     const { container } = await rendre()
     for (const titre of [...TOUJOURS, ...SELON_MODULE.map(x => x[0])]) expect(entete(titre), titre).toHaveAttribute('aria-expanded', 'false')
     expect(screen.getByRole('link', { name: new RegExp(fr.entites.title) })).toHaveAttribute('href', '/configuration/entites')
-    expect(screen.getByRole('link', { name: new RegExp(fr.personnalisation.configLink.replace(/[()]/g, '\\$&')) })).toHaveAttribute('href', '/configuration/personnalisation')
+    expect(screen.getByRole('link', { name: new RegExp(fr.personnalisation.configLink.replace(/[\\()]/g, '\\$&')) })).toHaveAttribute('href', '/configuration/personnalisation')
     // Quatre yeux : 3 niveaux, actions couvertes (mode limité), validation systématique.
     expect(container.querySelectorAll('input[name="quatreYeuxNiveau"]')).toHaveLength(3)
     expect(screen.getByText(f.quatreYeuxActionsLabel)).toBeInTheDocument()

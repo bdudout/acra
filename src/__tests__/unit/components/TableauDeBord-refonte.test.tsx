@@ -75,7 +75,7 @@ describe('tableau de bord — contenu conservé (keep 01)', () => {
     expect(screen.getByRole('button', { name: new RegExp(fr.dashboard.newAnalysis) })).toBeInTheDocument()
     expect(lien(fr.nav.admin)[0]).toHaveAttribute('href', '/admin/users')
     for (const [nom, href] of [[fr.dashboard.quickAll, '/analyses'], [fr.dashboard.quickConfig, '/configuration'], [fr.dashboard.quickAdmin, '/admin/users']] as const) expect(lien(new RegExp(nom))[0]).toHaveAttribute('href', href)
-    expect(lien(new RegExp(fr.dashboard.quickApprove.replace(/[()]/g, '\\$&')))[0]).toHaveAttribute('href', '/analyses?filter=soumis')
+    expect(lien(new RegExp(fr.dashboard.quickApprove.replace(/[\\()]/g, '\\$&')))[0]).toHaveAttribute('href', '/analyses?filter=soumis')
     expect(screen.getByRole('button', { name: new RegExp(fr.dashboard.quickExpress) })).toBeInTheDocument()
     const critique = lien(/Traiter/)
     expect(critique[0]).toHaveAttribute('href', '/analyses/a1/atelier/5')

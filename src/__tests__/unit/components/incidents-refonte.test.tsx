@@ -76,7 +76,7 @@ describe('19 — barre d’actions', () => {
     const champ = screen.getByLabelText(n.l1b.importBtn) as HTMLInputElement
     const clic = vi.spyOn(champ, 'click')
     await menu(fr.nav.plusActions)
-    fireEvent.click(screen.getByRole('menuitem', { name: new RegExp('^' + n.l1b.importBtn.replace(/[()]/g, '\\$&')) }))
+    fireEvent.click(screen.getByRole('menuitem', { name: new RegExp('^' + n.l1b.importBtn.replace(/[\\()]/g, '\\$&')) }))
     expect(clic).toHaveBeenCalled()
     fireEvent.change(champ, { target: { files: [{ text: async () => 'a;b' }] } })
     await waitFor(() => expect(fetchMock.mock.calls.some(c => c[0] === '/api/incidents/import')).toBe(true))
