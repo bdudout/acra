@@ -12,7 +12,7 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 
 /**
  * Responsable d'une action : texte libre, avec les membres proposés au format « Nom <email> ». Seule l'adresse relie
  * l'action à un compte (lib/porteur). Les membres viennent de la recherche déjà ouverte à toute personne connectée, bornée
- * à son périmètre (/api/users/search) ; si elle échoue, le champ reste un simple texte.
+ * à son périmètre (/api/users/search), elle-même comprise (`moi=1`) ; si elle échoue, le champ reste un simple texte.
  */
 export default function ResponsableInput({ value, onChange, suggestions = [], ...champ }: Props) {
   const listId = useId()
@@ -25,7 +25,7 @@ export default function ResponsableInput({ value, onChange, suggestions = [], ..
     const ctrl = new AbortController()
     const timer = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/users/search?q=${encodeURIComponent(q)}`, { signal: ctrl.signal })
+        const res = await fetch(`/api/users/search?q=${encodeURIComponent(q)}&moi=1`, { signal: ctrl.signal })
         const d = res.ok ? ((await res.json()) as { users?: { name: string | null; email: string }[] }) : null
         setMembres((d?.users ?? []).map(u => (u.name?.trim() ? `${u.name.trim()} <${u.email}>` : u.email)))
       } catch { /* texte libre */ }

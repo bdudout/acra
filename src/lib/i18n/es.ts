@@ -1061,7 +1061,7 @@ export const es: Translations = {
       enregistrer: 'Guardar',
       responsable: 'Responsable',
       avancement: 'Avance',
-      faits: '{faits} de {total} ajuste(s) hecho(s)',
+      faits: 'Ajustes hechos: {faits} de {total}',
       pourquoi: 'Por qué',
       sansOrigine: 'No hay ningún origen vinculado.',
       ajustements: 'Ajustes',

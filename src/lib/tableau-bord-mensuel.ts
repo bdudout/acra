@@ -32,7 +32,8 @@ export interface DonneesTableauBord {
   modules: { registre: boolean; incidents: boolean; dora: boolean; controles: boolean; audit: boolean; kri: boolean; derogations: boolean }
   appetit: AppetitConfig | null
   risques: { intitule: string; taxonomieCode: string | null; niveauInherent: number | null; niveauResiduel: number | null }[]
-  plans: { titre: string; statut: string; echeance: Date | null }[]
+  /** `titre` null : action comptée, mais que le destinataire ne lit pas — jamais nommée. */
+  plans: { titre: string | null; statut: string; echeance: Date | null }[]
   /** Incidents déclarés pendant le mois. */
   incidents: { intitule: string; statut: string; montantBrut: number | null; recuperations: number | null; doraCriteres: unknown }[]
   /** Exécutions de contrôles réalisées pendant le mois. */
@@ -78,7 +79,7 @@ export function construireTableauBord(d: DonneesTableauBord, now: Date): Tableau
 
   const plansRetard = d.plans.filter(p => enRetard(p, now)).sort(parEcheance)
   indicateurs.push({ cle: 'plansEnRetard', valeur: plansRetard.length, ton: ton(plansRetard.length, false) })
-  for (const p of plansRetard.slice(0, MAX_PAR_TYPE)) attention.push({ type: 'PLAN_EN_RETARD', intitule: p.titre, date: jour(p.echeance), ton: 'warning' })
+  for (const p of plansRetard.filter((x): x is typeof x & { titre: string } => x.titre !== null).slice(0, MAX_PAR_TYPE)) attention.push({ type: 'PLAN_EN_RETARD', intitule: p.titre, date: jour(p.echeance), ton: 'warning' })
 
   if (m.incidents) {
     const retenus = d.incidents.filter(i => i.statut !== 'REJETE')

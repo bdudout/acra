@@ -12,7 +12,7 @@ import type { PlanActionLien } from '@/lib/plan-action'
 
 export default function RattacherAction({ orgId, item, lien, onClose, onRattache }: {
   orgId: string
-  item: { titre: string; description: string | null }
+  item: { titre: string; description: string | null; echeance?: string | Date | null }
   lien: PlanActionLien
   onClose: () => void
   onRattache: () => void
@@ -29,7 +29,7 @@ export default function RattacherAction({ orgId, item, lien, onClose, onRattache
     setEnvoi(true); setErreur(null)
     const res = await fetch(`/api/organizations/${orgId}/plans-actions/${choix.id}/ajustements`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ intitule: item.titre, ...(item.description ? { motif: item.description } : {}), lien }),
+      body: JSON.stringify({ intitule: item.titre, ...(item.description ? { motif: item.description } : {}), ...(item.echeance ? { echeanceSouhaitee: new Date(item.echeance).toISOString().slice(0, 10) } : {}), lien }),
     }).catch(() => null)
     setEnvoi(false)
     if (res?.ok) { onRattache(); return }

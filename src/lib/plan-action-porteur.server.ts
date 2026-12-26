@@ -11,8 +11,9 @@ import type { UserRole } from './permissions'
 /** Responsable à enregistrer : texte affiché, et compte s'il est désigné par l'adresse exacte d'un membre actif. */
 async function resoudre(orgId: string, saisie: string | null | undefined): Promise<{ porteur: string | null; porteurId: string | null }> {
   const { nom, email } = lirePorteur(saisie)
-  // Adresse unique en base ; `insensitive` pour les comptes créés avec des majuscules.
-  const comptes = email ? await prisma.user.findMany({ where: { email: { equals: email, mode: 'insensitive' } }, select: { id: true } }) : []
+  // `insensitive` pour les comptes créés avec des majuscules. En base c'est un ILIKE, où « _ » et « % » sont des jokers :
+  // l'égalité exacte est revérifiée ici.
+  const comptes = email ? (await prisma.user.findMany({ where: { email: { equals: email, mode: 'insensitive' } }, select: { id: true, email: true } })).filter(c => c.email.toLowerCase() === email) : []
   if (comptes.length === 1 && (await porteurActif(orgId, comptes[0].id))) return { porteur: nom, porteurId: comptes[0].id }
   return { porteur: saisie?.trim() || null, porteurId: null }
 }

@@ -70,6 +70,11 @@ Répondre, et lire une action dont la source est fermée, est réservé au compt
 actif, écrite seule ou « Nom <email> » (le nom est alors gardé comme texte). Les écrans proposent les membres sous cette
 forme. Donner l'adresse relie le compte, même si le nom affiché ne change pas. Si le responsable ne désigne
 aucun compte (équipe, départ, action antérieure), la réponse revient à ceux qui gèrent les plans d'action.
+Les **relances** et la page « À traiter » suivent la même règle : le compte désigné, s'il est encore membre ; sinon la
+personne reconnue par la préconisation liée ou par le texte (nom, adresse), *si elle lit l'action* ; sinon ceux de la
+gouvernance qui la lisent. Une action née dans une analyse privée revient au propriétaire de l'analyse, sinon à
+l'administrateur. Le tableau de bord mensuel compte toutes les actions, mais ne nomme que celles que son destinataire
+lit. Une action déjà ouverte sur un objet mais non lisible est signalée sans titre ni identifiant.
 
 **R5 — Macro et référencée.** Une action peut porter une référence interne, des identifiants externes (comptabilité,
 budget, ticket) et un lien vers l'outil de projet.

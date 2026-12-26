@@ -1073,7 +1073,7 @@ export const fr = {
       enregistrer: 'Enregistrer',
       responsable: 'Responsable',
       avancement: 'Avancement',
-      faits: '{faits} ajustement(s) fait(s) sur {total}',
+      faits: 'Ajustements faits : {faits} sur {total}',
       pourquoi: 'Pourquoi',
       sansOrigine: 'Aucune origine n’est rattachée.',
       ajustements: 'Ajustements',

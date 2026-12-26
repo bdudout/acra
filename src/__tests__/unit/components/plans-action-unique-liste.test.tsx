@@ -28,7 +28,7 @@ const it0 = (o: Record<string, unknown>) => ({
 })
 const PLAN = it0({ id: 'PLAN_ACTION:p1', sourceId: 'p1', planActionId: 'p1', titre: 'Déploiement du MFA', lien: '/registre?item=r1', ajustements: { total: 3, nouveaux: 2, proposes: 0 },
   origines: [{ origine: 'risque', libelle: 'Rançongiciel', lien: '/registre?item=r1' }, { origine: 'conformite', libelle: 'A.5.17', lien: '/conformite/socle' }, { origine: 'incident', libelle: 'Compte piraté', lien: null }] })
-const CONSTAT = it0({ id: 'AUDIT:c1', source: 'AUDIT', lienObjet: { type: 'AUDIT', targetId: 'c1' }, origine: 'audit', sourceId: 'c1', titre: 'Accès distants sans MFA', description: 'Constat de mars', lien: '/audit?mission=m1' })
+const CONSTAT = it0({ echeance: '2026-11-30T00:00:00.000Z' as unknown as Date, id: 'AUDIT:c1', source: 'AUDIT', lienObjet: { type: 'AUDIT', targetId: 'c1' }, origine: 'audit', sourceId: 'c1', titre: 'Accès distants sans MFA', description: 'Constat de mars', lien: '/audit?mission=m1' })
 let items: Record<string, unknown>[] = []
 const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
   const corps = init?.method ? {}
@@ -103,7 +103,7 @@ describe('liste', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     const post = fetchMock.mock.calls.find(c => c[1]?.method === 'POST')!
     expect(post[0]).toBe('/api/organizations/o1/plans-actions/p1/ajustements')
-    expect(JSON.parse(String(post[1]!.body))).toEqual({ intitule: CONSTAT.titre, motif: 'Constat de mars', lien: { type: 'AUDIT', targetId: 'c1', label: CONSTAT.titre } })
+    expect(JSON.parse(String(post[1]!.body))).toEqual({ intitule: CONSTAT.titre, motif: 'Constat de mars', echeanceSouhaitee: '2026-11-30', lien: { type: 'AUDIT', targetId: 'c1', label: CONSTAT.titre } })
   })
 
   it('sans droit de gestion ou sans organisation active : pas de rattachement', async () => {

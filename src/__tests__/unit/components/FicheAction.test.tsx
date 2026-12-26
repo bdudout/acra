@@ -19,7 +19,7 @@ const PLAN = {
   ajustements: [
     aj({ id: 'j1', intitule: 'Couvrir la messagerie', motif: 'Compte piraté', statut: 'PROPOSE', nouveau: true, vuLe: null, echeanceSouhaitee: '2027-01-31T00:00:00.000Z' }),
     aj({ id: 'j2', intitule: 'Couvrir les administrateurs' }),
-    aj({ id: 'j3', intitule: 'Former les équipes', statut: 'FAIT' }),
+    aj({ id: 'j3', intitule: 'Former les équipes', statut: 'FAIT', lienType: 'RISQUE', lienTargetId: 'r9', lienLabel: 'Fuite de données', lienHref: '/registre?item=r9' }),
   ],
 }
 let droits = { modifier: true, repondre: true }
@@ -41,6 +41,12 @@ const ouvrir = async () => {
 const ligne = (texte: string) => screen.getByText(texte).closest('li')!
 
 describe('FicheAction', () => {
+  it('chaque ajustement dit d’où il vient, avec un lien vers l’objet', async () => {
+    await ouvrir()
+    const li = ligne('Former les équipes')
+    expect(li).toHaveTextContent(`${fr.plansActions.origines.risque} — Fuite de données`)
+    expect(within(li).getByRole('link', { name: 'Fuite de données' })).toHaveAttribute('href', '/registre?item=r9')
+  })
   it('montre l’action, ses origines, ses ajustements et son suivi externe', async () => {
     await ouvrir()
     expect(screen.getByText('DSI')).toBeInTheDocument()

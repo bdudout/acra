@@ -1061,7 +1061,7 @@ export const de: Translations = {
       enregistrer: 'Speichern',
       responsable: 'Verantwortlicher',
       avancement: 'Fortschritt',
-      faits: '{faits} von {total} Anpassung(en) erledigt',
+      faits: 'Erledigte Anpassungen: {faits} von {total}',
       pourquoi: 'Warum',
       sansOrigine: 'Keine Herkunft zugeordnet.',
       ajustements: 'Anpassungen',

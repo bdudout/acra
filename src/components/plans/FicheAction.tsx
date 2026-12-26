@@ -118,16 +118,7 @@ export default function FicheAction({ orgId, planId, onClose, onChange }: {
           {plan.description && <p className="mb-2 whitespace-pre-line text-base text-gray-700 wrap-break-word">{plan.description}</p>}
           {plan.liens.length === 0 ? <p className="text-sm text-gray-600">{f.sansOrigine}</p> : (
             <ul className="space-y-1 text-base">
-              {plan.liens.map(l => {
-                const origine = isLienType(l.type) ? pa.origines[ORIGINE_DU_LIEN[l.type]] : l.type
-                const texte = l.label || origine
-                return (
-                  <li key={l.id} className="text-gray-900 wrap-break-word">
-                    {l.label && <span className="text-gray-600">{origine} — </span>}
-                    {l.href ? <Link href={l.href} className="font-medium text-ebios-700 hover:underline">{texte}</Link> : texte}
-                  </li>
-                )
-              })}
+              {plan.liens.map(l => <li key={l.id} className="text-gray-900 wrap-break-word"><Origine type={l.type} label={l.label} href={l.href} /></li>)}
             </ul>
           )}
         </section>
@@ -146,6 +137,7 @@ export default function FicheAction({ orgId, planId, onClose, onChange }: {
                     </p>
                   </div>
                   {a.motif && <p className="mt-0.5 whitespace-pre-line text-sm text-gray-700 wrap-break-word">{a.motif}</p>}
+                  {a.lienType && <p className="mt-0.5 text-sm text-gray-900 wrap-break-word"><Origine type={a.lienType} label={a.lienLabel} href={a.lienHref} /></p>}
                   <p className="mt-0.5 text-sm text-gray-600 wrap-break-word">
                     {[a.demandeurNom && f.demandePar.replace('{nom}', a.demandeurNom), a.echeanceSouhaitee && f.souhaite.replace('{date}', date(a.echeanceSouhaitee))].filter(Boolean).join(' · ')}
                   </p>
@@ -206,6 +198,14 @@ function Boutons({ libelle, inactif, onAnnuler }: { libelle: string; inactif: bo
   )
 }
 const soumettre = (agir: () => void) => (e: FormEvent) => { e.preventDefault(); agir() }
+
+/** « Risque — Rançongiciel », avec un lien quand la personne peut ouvrir l'objet. */
+function Origine({ type, label, href }: { type: string; label?: string | null; href?: string | null }) {
+  const { t } = useTranslation()
+  const origine = isLienType(type) ? t.plansActions.origines[ORIGINE_DU_LIEN[type]] : type
+  const texte = label || origine
+  return <>{label && <span className="text-gray-600">{origine} — </span>}{href ? <Link href={href} className="font-medium text-ebios-700 hover:underline">{texte}</Link> : texte}</>
+}
 
 function FormRefus({ envoi, onRefus, onAnnuler }: { envoi: boolean; onRefus: (motif: string) => void; onAnnuler: () => void }) {
   const { t } = useTranslation()

@@ -13,6 +13,7 @@ import { estNouveau, lienEnAttente, liensNatifs, planLisible, plansActifsSur, SE
 import { ACTIONS_PROCHES_MAX, actionsProches } from './plan-action-similarite'
 import type { PlanActionLien, PlanActionLienType } from './plan-action'
 import { porteurActif } from './plan-action-porteur.server'
+import { getEffectiveRoleForOrg } from './org-context.server'
 import { analyseGelee } from './gel-analyse'
 import { getExigencesFor } from './referentiel.server'
 import { chargerLecturePlans, cleLien, idsPlansLisibles, lireOrigines, type LecturePlans, type LienPlan, type OrigineLue } from './plan-action-origines.server'
@@ -130,7 +131,7 @@ export function liensLus<L extends LienPlan & { id: string; createdAt?: Date }>(
  * objet, et celles qu'elle lirait dans la liste. Une action née dans une analyse privée puis complétée ici n'est pas
  * montrée aux autres.
  */
-export async function plansLisiblesSurObjet<P extends { id: string; liens?: (LienPlan & { createdAt?: Date })[]; ajustements?: Parameters<typeof lienEnAttente>[1] & object }>(
+export async function plansLisiblesSurObjet<P extends PlanAvecLiens>(
   orgId: string, plans: P[], surObjet: (l: LienPlan) => boolean, acteur: Acteur,
 ): Promise<P[]> {
   if (plans.every(p => planLisible(p, surObjet))) return plans
@@ -138,6 +139,33 @@ export async function plansLisiblesSurObjet<P extends { id: string; liens?: (Lie
   const origines = await lireOrigines(lecture, plans.flatMap(p => p.liens ?? []))
   const ids = await idsPlansLisibles(lecture, plans, origines, surObjet)
   return plans.filter(p => ids.has(p.id))
+}
+
+type PlanAvecLiens = { id: string; liens?: (LienPlan & { createdAt?: Date })[]; ajustements?: Parameters<typeof lienEnAttente>[1] & object }
+
+/** Action ouverte trouvée sur un objet, telle qu'on peut la rendre à cette personne : rien si elle ne la lit pas. */
+export async function actionExistanteLisible(orgId: string, plan: PlanAvecLiens & { titre: string; statut: string }, acteur: Acteur): Promise<{ id: string; titre: string; statut: string } | null> {
+  const [lu] = await plansLisiblesSurObjet(orgId, [plan], () => false, acteur)
+  return lu ? { id: plan.id, titre: plan.titre, statut: plan.statut } : null
+}
+
+/**
+ * Hors session (e-mails, page « À traiter ») : cette personne lit-elle cette action en entier ? Même règle que la liste, avec
+ * son rôle effectif dans l'organisation ; jamais pour une personne qui n'y a plus accès. Les droits sont calculés à la
+ * demande, une fois par personne et par organisation, sur les actions données par `plansDe`.
+ */
+export function lecteurDePlans<P extends PlanAvecLiens>(plansDe: (orgId: string) => P[]) {
+  const roles = new Map<string, Promise<UserRole | null>>()
+  const lus = new Map<string, Promise<Set<string>>>()
+  const memo = <T,>(m: Map<string, Promise<T>>, cle: string, f: () => Promise<T>) => { const v = m.get(cle) ?? f(); m.set(cle, v); return v }
+  /** Avec un rôle donné : `id` vide pour savoir ce qu'un rôle lit sans être propriétaire ni invité. */
+  const enTantQue = async (orgId: string, acteur: Acteur, plan: P) =>
+    (await memo(lus, `${orgId}|${acteur.id}|${acteur.role}`, async () => new Set((await plansLisiblesSurObjet(orgId, plansDe(orgId), () => false, acteur)).map(p => p.id)))).has(plan.id)
+  const lit = async (orgId: string, u: Acteur, plan: P) => {
+    const role = await memo(roles, `${orgId}|${u.id}`, () => getEffectiveRoleForOrg(u.id, u.role, orgId))
+    return !!role && enTantQue(orgId, { id: u.id, role }, plan)
+  }
+  return { lit, enTantQue }
 }
 
 /** Actions qui répondent aux risques d'une analyse (liens retenus vers elle), parmi celles que la personne lit. */

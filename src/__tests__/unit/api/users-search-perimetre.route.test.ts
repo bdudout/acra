@@ -86,6 +86,10 @@ describe('GET /api/users/search — périmètre', () => {
   it('membre d\'une filiale : collègues et membres « sous-arbre » du groupe ; ni sœur, ni siège seul, ni autre client, ni compte inactif', async () => {
     expect(await chercher('f1a')).toEqual(['f1b', 'groupe'])
   })
+  it('`moi=1` : la personne connectée peut se proposer elle-même, dans le même périmètre', async () => {
+    expect(await chercher('f1a', 'ANALYSTE', 'exemple&moi=1')).toEqual(['f1a', 'f1b', 'groupe'])
+    expect(await chercher('seul', 'ANALYSTE', 'exemple&moi=1')).toEqual([])
+  })
   it('membre « sous-arbre » du groupe : tout le groupe, jamais un autre client', async () => {
     expect(await chercher('groupe')).toEqual(['f1a', 'f1b', 'f2a', 'siege'])
   })

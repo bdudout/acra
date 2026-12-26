@@ -6,7 +6,7 @@
 // afin de ne pas disperser la logique polymorphe.
 
 import type { PrismaClient, Prisma } from '@prisma/client'
-import { liensActifs, SELECT_AJUSTEMENT_LIEN } from './plan-action-ajustement'
+import { liensActifs, SELECT_AJUSTEMENT_LIEN, SELECT_LIENS_PLAN } from './plan-action-ajustement'
 import { type RiskActionStatut, type ActionPriorite } from './risk-action'
 
 // Accepte le client Prisma global OU un client transactionnel ($transaction).
@@ -167,7 +167,7 @@ const CONFORMITE = 'CONFORMITE'
 export function findOpenConformiteAction(db: Db, organizationId: string, referentiel: string, ref: string) {
   return db.planAction.findFirst({
     where: { organizationId, statut: { not: 'FAIT' }, liens: { some: { type: CONFORMITE, targetId: referentiel, ref } } },
-    select: { id: true, titre: true, statut: true },
+    select: { id: true, titre: true, statut: true, ...SELECT_LIENS_PLAN },
   })
 }
 

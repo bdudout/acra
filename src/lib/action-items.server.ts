@@ -28,8 +28,9 @@ import {
   actionPorteurSeul,
   type ActionItem,
 } from './action-items'
-import { estMonAction, prefiltresPorteur } from './mes-actions'
+import { estMonAction } from './mes-actions'
 import { liensNatifs, SELECT_AJUSTEMENT_LIEN } from './plan-action-ajustement'
+import { lirePorteur } from './porteur'
 import { uid } from './uid'
 import { chargerLecturePlans, cleLien, idsPlansLisibles, lireOrigines, type AccesPlans, type LecturePlans, type ModulesPlans } from './plan-action-origines.server'
 import { isAdminRole, peutLireConformite, peutVoirStrategie, type UserRole } from './permissions'
@@ -401,7 +402,7 @@ async function unifier(lecture: LecturePlans, items: ActionItem[], porteurSeul: 
  * Actions désignant l'utilisateur comme porteur dans les sources qu'il ne lit pas : analyses non supprimées de
  * l'organisation hors de son périmètre (`analyseIdsLisibles`) et, si son rôle ne lit pas la conformité, actions de
  * conformité. Plans d'action : compte désigné (`porteurId`) seulement. Mesures et traitements, sans compte enregistré :
- * requêtes préfiltrées sur l'identité (contient, casse ignorée), puis rapprochement exact (estMonAction).
+ * requêtes préfiltrées sur l'adresse (contient, casse ignorée), puis rapprochement exact (lirePorteur).
  */
 async function actionsDuPorteur(
   orgId: string, mod: ModulesPlans, access: AccesPlans, analyseIdsLisibles: string[],
@@ -418,14 +419,14 @@ async function actionsDuPorteur(
   if (!etrangeres.length && !conformiteFermee) return []
 
   const moi = await prisma.user.findUnique({ where: { id: access.userId }, select: { name: true, email: true } })
-  const cles = moi ? prefiltresPorteur(moi, access.correspondance) : []
-  const contient = (champ: string) => cles.map(c => ({ [champ]: { contains: c, mode: 'insensitive' as const } }))
-  const miens = (porteur: unknown) => !!moi && estMonAction(typeof porteur === 'string' ? porteur : null, moi, access.correspondance)
+  // Mesure d'une analyse fermée, traitement de conformité fermé au rôle : adresse exacte seulement (chacun modifie son nom dans son profil).
+  const email = moi?.email?.trim().toLowerCase()
+  const monAdresse = (responsable: string | null) => !!email && (responsable ?? '').split(/[,;|\n]/).some(r => lirePorteur(r).email === email)
 
   const [mesures, plansRisque, traitements, plansConformite] = await Promise.all([
-    etrangeres.length && cles.length
+    etrangeres.length && email
       ? prisma.mesure.findMany({
-          where: { analyseId: { in: etrangeres }, OR: contient('responsable') },
+          where: { analyseId: { in: etrangeres }, responsable: { contains: email, mode: 'insensitive' } },
           select: { id: true, nom: true, statut: true, priorite: true, responsable: true, entite: true, entiteId: true, echeance: true, analyseId: true },
         })
       : Promise.resolve([]),
@@ -438,9 +439,9 @@ async function actionsDuPorteur(
           },
         })
       : Promise.resolve([]),
-    conformiteFermee && cles.length
+    conformiteFermee && email
       ? prisma.conformiteTraitement.findMany({
-          where: { ...orgFilter, type: 'PLAN_ACTION', OR: contient('responsable') },
+          where: { ...orgFilter, type: 'PLAN_ACTION', responsable: { contains: email, mode: 'insensitive' } },
           select: { id: true, intitule: true, responsable: true, echeance: true, statut: true, referentiel: true, refs: true },
         })
       : Promise.resolve([]),
@@ -454,7 +455,7 @@ async function actionsDuPorteur(
 
   const out: ActionItem[] = []
   for (const m of mesures) {
-    if (!miens(m.responsable)) continue
+    if (!monAdresse(m.responsable)) continue
     parents.set(`MESURE:${m.id}`, m.analyseId)
     out.push(normalizeMesure(m))
   }
@@ -463,7 +464,7 @@ async function actionsDuPorteur(
     if (!lien) continue
     out.push(normalizeAnalyseRiskPlanAction({ ...p, risqueId: lien.targetId }))
   }
-  for (const t of traitements) if (miens(t.responsable)) out.push(normalizeConformiteTraitement(t))
+  for (const t of traitements) if (monAdresse(t.responsable)) out.push(normalizeConformiteTraitement(t))
   for (const p of plansConformite) {
     out.push({ ...normalizeConformiteTraitement({ id: p.id, intitule: p.titre, responsable: p.porteur, echeance: p.echeance, statut: p.statut }), planActionId: p.id })
   }

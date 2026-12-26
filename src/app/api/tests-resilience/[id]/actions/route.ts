@@ -7,6 +7,8 @@ import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { testsResilienceContext } from '@/lib/tests-resilience.server'
 import { sanitizeConstats } from '@/lib/tests-resilience'
+import { SELECT_LIENS_PLAN } from '@/lib/plan-action-ajustement'
+import { actionExistanteLisible } from '@/lib/plan-action-fiche.server'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { rateLimit, rateLimitHeaders, LIMIT_API_WRITE } from '@/lib/rate-limit'
 
@@ -28,8 +30,9 @@ export async function POST(req: NextRequest, { params }: Params) {
   const constat = sanitizeConstats(test.constats)[index]
   if (!constat || constat.corrige) return NextResponse.json({ error: 'Constat non actionnable' }, { status: 400 })
   const ref = `constat:${index}`
-  const existing = await prisma.planAction.findFirst({ where: { organizationId: ctx.orgId, statut: { not: 'FAIT' }, liens: { some: { type: 'TEST_RESILIENCE', targetId: test.id, ref } } }, select: { id: true, titre: true, statut: true } })
-  if (existing) return NextResponse.json({ ...existing, existing: true })
+  const existing = await prisma.planAction.findFirst({ where: { organizationId: ctx.orgId, statut: { not: 'FAIT' }, liens: { some: { type: 'TEST_RESILIENCE', targetId: test.id, ref } } }, select: { id: true, titre: true, statut: true, ...SELECT_LIENS_PLAN } })
+  // Action que la personne ne lit pas : elle évite le doublon, sans titre ni identifiant.
+  if (existing) return NextResponse.json({ ...(await actionExistanteLisible(ctx.orgId, existing, { id: ctx.userId, role: ctx.role })), existing: true })
   const action = await prisma.planAction.create({ data: {
     organizationId: ctx.orgId,
     titre: `DORA — ${test.intitule} : ${constat.description}`.slice(0, 200),

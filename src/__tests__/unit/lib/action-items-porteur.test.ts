@@ -74,8 +74,9 @@ describe('gatherActionItems — actions dont la personne est porteuse (analyse n
     const etrangeres = m.analyseFindMany.mock.calls.find(([q]) => (q as { where: Where }).where.id?.notIn)?.[0] as { where: Where }
     expect(etrangeres.where).toMatchObject({ organizationId: 'org', deletedAt: null, id: { notIn: [] } })
     const mesQ = m.mesureFindMany.mock.calls.find(([q]) => q.where.analyseId.in.includes('a-privee'))?.[0]
-    expect(mesQ.where.responsable).toBeUndefined()
-    expect(mesQ.where.OR).toEqual(expect.arrayContaining([{ responsable: { contains: 'rcd.metier@example.test', mode: 'insensitive' } }]))
+    // Mesure d'une analyse fermée : par l'adresse exacte seulement, jamais par le nom.
+    expect(mesQ.where.responsable).toEqual({ contains: 'rcd.metier@example.test', mode: 'insensitive' })
+    expect(mesQ.where.OR).toBeUndefined()
   })
 
   it('EMAIL_SEUL : un plan qui désigne son compte reste le sien, quel que soit le texte ; requête par compte, jamais par nom', async () => {

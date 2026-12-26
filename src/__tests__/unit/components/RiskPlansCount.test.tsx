@@ -95,7 +95,7 @@ describe('ResponsableInput', () => {
     expect(onChange).toHaveBeenCalledWith('ali')
     rerender(<ResponsableInput value="ali" onChange={onChange} suggestions={['DSI']} aria-label="Responsable" />)
     await waitFor(() => expect(proposes(container)).toEqual(['Alice Martin <a@x.fr>', 'b@x.fr', 'DSI']))
-    expect(fetchMock.mock.calls.map(c => c[0])).toEqual(['/api/users/search?q=ali'])
+    expect(fetchMock.mock.calls.map(c => c[0])).toEqual(['/api/users/search?q=ali&moi=1'])
   })
   it('recherche refusée : simple champ texte', async () => {
     fetchMock.mockImplementation(() => Promise.resolve({ ok: false, status: 429, json: async () => ({}) }))
