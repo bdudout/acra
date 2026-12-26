@@ -1589,6 +1589,7 @@ export const es: Translations = {
     orgLevelHint: 'Exención a nivel de organización (fuera de un análisis) — siempre vinculada a un control de un marco.',
 
     empty: 'Ninguna exención en este análisis.',
+    registreVide: 'No hay exenciones que mostrar.',
     intitule: 'Título',
     intitulePlaceholder: 'Ej. MFA no desplegado en la aplicación heredada',
     dureeLabel: 'Duración (días):',

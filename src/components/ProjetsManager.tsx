@@ -15,6 +15,7 @@ import AssocierAnalyseCyber from '@/components/projet360/AssocierAnalyseCyber'
 import VueListeToggle, { useModeVue } from '@/components/VueListeToggle'
 import { Cloud, CloudLightning, CloudSun, Sun, type LucideIcon } from 'lucide-react'
 import { filtrerTrierProjets, type TriProjets } from '@/lib/projets-liste'
+import Illustration from '@/components/ui/Illustration'
 
 export interface ProjetRow { id: string; nom: string; statut: string; risques: number; updatedAt: string; analyses?: { id: string; nom: string }[]
   /** Météo réglée par le chef de projet (lib/projet-meteo) et date de mise en service (AAAA-MM-JJ). */
@@ -82,7 +83,7 @@ export default function ProjetsManager({ projets, canCreate, titre, sousTitre }:
       )}
       {/* Pas de zone de défilement : elle couperait le menu « Associer une analyse cyber ». */}
       <div className="card">
-        {projets.length === 0 ? <p className="p-6 text-base text-gray-600">{p.empty}</p> : visibles.length === 0 ? <p className="p-6 text-base text-gray-600">{p.noMatch}</p> : modeVue === 'detail' ? (
+        {projets.length === 0 ? <div className="p-6 text-center text-base text-gray-600"><Illustration id="V8" />{p.empty}</div> : visibles.length === 0 ? <div className="p-6 text-center text-base text-gray-600"><Illustration id="V12" />{p.noMatch}</div> : modeVue === 'detail' ? (
           <div className="grid gap-4 p-4 sm:grid-cols-2 xl:grid-cols-3">
             {visibles.map(pr => {
               const Meteo = pr.meteo ? METEO_ICONE[pr.meteo] : null

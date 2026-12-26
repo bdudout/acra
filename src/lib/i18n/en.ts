@@ -1589,6 +1589,7 @@ export const en: Translations = {
     orgLevelHint: 'Organisation-level waiver (outside an analysis) — always attached to a framework control.',
 
     empty: 'No waiver on this analysis.',
+    registreVide: 'No waivers to display.',
     intitule: 'Title',
     intitulePlaceholder: 'E.g. MFA not deployed on the legacy application',
     dureeLabel: 'Duration (days):',

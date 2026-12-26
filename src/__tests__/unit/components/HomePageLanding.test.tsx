@@ -5,7 +5,7 @@
  * le catalogue reflète les modules réels, l'aperçu est annoncé comme illustratif, et les avertissements
  * de démonstration restent visibles.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import HomePage from '@/app/page'
 import { fr, getT, LOCALES, type Locale } from '@/lib/i18n'
@@ -18,9 +18,6 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }))
 
 let locale: Locale = 'fr'
 
-// ─── Média simulé (jsdom ne lit pas de vidéo) ─────────────────────────────────
-const lire = vi.fn(() => Promise.resolve())
-const suspendre = vi.fn()
 let reduit = false
 let surChangement: ((e: { matches: boolean }) => void) | undefined
 let surVisibilite: ((e: { isIntersecting: boolean }[]) => void) | undefined
@@ -40,14 +37,9 @@ beforeEach(() => {
   session.status = 'unauthenticated'
   push.mockClear()
   reduit = false
-  lire.mockReset().mockImplementation(() => Promise.resolve())
-  suspendre.mockReset()
-  HTMLMediaElement.prototype.play = lire
-  HTMLMediaElement.prototype.pause = suspendre
   Element.prototype.scrollIntoView = vi.fn()
   window.matchMedia = vi.fn(() => ({ matches: reduit, addEventListener: (_: string, f: typeof surChangement) => { surChangement = f }, removeEventListener: vi.fn() })) as unknown as typeof window.matchMedia
   vi.stubGlobal('IntersectionObserver', class { constructor(f: typeof surVisibilite) { surVisibilite = f } observe() {} disconnect() {} })
-  Object.defineProperty(navigator, 'connection', { value: undefined, configurable: true })
   repondreDemo(false)
 })
 
@@ -139,12 +131,15 @@ describe('Landing — catalogue des modules', () => {
 })
 
 const demo = () => within(screen.getByTestId('demo-modules'))
-const video = () => screen.getByTestId('demo-modules').querySelector('video')
-const image = () => screen.getByTestId('demo-modules').querySelector('img')
+const scene = () => screen.getByTestId('demo-scene').dataset.scene
+const enLecture = () => demo().queryByRole('button', { name: fr.landing.demo.pause }) !== null
 const choix = () => demo().getByRole('combobox', { name: fr.landing.demo.choisir }) as HTMLSelectElement
-const avancer = (s: number) => { const v = video()!; Object.defineProperty(v, 'currentTime', { value: s, writable: true, configurable: true }); fireEvent.timeUpdate(v) }
+const avancer = (s: number) => act(() => { vi.advanceTimersByTime(s * 1000) })
 
 describe('Landing — démonstration des modules', () => {
+  beforeEach(() => { vi.useFakeTimers() })
+  afterEach(() => { vi.useRealTimers() })
+
   it('propose les 18 modules dès le premier écran et se dit fictive', () => {
     render(<HomePage />)
     expect(LANDING_ORDRE_DEMO).toHaveLength(18)
@@ -154,33 +149,34 @@ describe('Landing — démonstration des modules', () => {
 
   it('synchronise texte et film toutes les trois secondes, sans annonce vocale', () => {
     render(<HomePage />)
-    expect(lire).toHaveBeenCalled()
     LANDING_BOUCLE.forEach((id, i) => {
-      avancer(i * 3 + 0.1)
       expect(choix()).toHaveValue(id)
+      expect(scene()).toBe(String(i))
       expect(demo().getByText(items[id].exemple)).toBeInTheDocument()
+      avancer(3)
     })
+    expect(choix()).toHaveValue(LANDING_BOUCLE[0])
     expect(screen.getByTestId('demo-texte')).toHaveAttribute('aria-live', 'off')
   })
 
   it('un choix arrête la boucle et reste affiché jusqu’à la relance', () => {
     render(<HomePage />)
     fireEvent.change(choix(), { target: { value: 'registreIa' } })
-    expect(video()).toBeNull()
-    expect(image()).toHaveAttribute('src', '/vitrine/0.svg')
+    expect(enLecture()).toBe(false)
+    expect(scene()).toBe('0')
     expect(demo().getByText(items.registreIa.exemple)).toBeInTheDocument()
     act(() => surVisibilite?.([{ isIntersecting: false }]))
     act(() => surVisibilite?.([{ isIntersecting: true }]))
     expect(demo().getByText(items.registreIa.exemple)).toBeInTheDocument()
     fireEvent.click(demo().getByRole('button', { name: fr.landing.demo.lire }))
-    expect(video()).not.toBeNull()
+    expect(enLecture()).toBe(true)
     expect(choix()).toHaveValue('tiers')
   })
 
   it('pause, précédent, suivant et raccourcis', () => {
     render(<HomePage />)
     fireEvent.click(demo().getByRole('button', { name: fr.landing.demo.pause }))
-    expect(video()).toBeNull()
+    expect(enLecture()).toBe(false)
     fireEvent.click(demo().getByRole('button', { name: fr.landing.demo.precedent }))
     expect(choix()).toHaveValue(LANDING_ORDRE_DEMO[17])
     fireEvent.click(demo().getByRole('button', { name: fr.landing.demo.suivant }))
@@ -193,39 +189,31 @@ describe('Landing — démonstration des modules', () => {
 
   it('suspend hors écran puis reprend, sans relancer une pause manuelle', () => {
     render(<HomePage />)
-    suspendre.mockClear(); lire.mockClear()
     act(() => surVisibilite?.([{ isIntersecting: false }]))
-    expect(suspendre).toHaveBeenCalled()
+    avancer(10)
+    expect(choix()).toHaveValue('tiers')
     act(() => surVisibilite?.([{ isIntersecting: true }]))
-    expect(lire).toHaveBeenCalledTimes(1)
+    avancer(3)
+    expect(choix()).toHaveValue('analyses')
     fireEvent.click(demo().getByRole('button', { name: fr.landing.demo.pause }))
-    act(() => surVisibilite?.([{ isIntersecting: true }]))
-    expect(lire).toHaveBeenCalledTimes(1)
+    avancer(10)
+    expect(choix()).toHaveValue('analyses')
   })
 
-  it.each(['animations réduites', 'économie de données'])('ne charge que l’image initiale : %s', cas => {
-    if (cas === 'animations réduites') reduit = true
-    else Object.defineProperty(navigator, 'connection', { value: { saveData: true }, configurable: true })
+  it('reste sur la première scène si le visiteur a demandé moins d’animations', () => {
+    reduit = true
     render(<HomePage />)
-    expect(video()).toBeNull()
-    expect(image()).toHaveAttribute('src', '/vitrine/0.svg')
-    expect(demo().getByText(items.tiers.desc)).toBeInTheDocument()
+    avancer(10)
+    expect(enLecture()).toBe(false)
+    expect(scene()).toBe('0')
     fireEvent.click(demo().getByRole('button', { name: fr.landing.demo.suivant }))
-    expect(image()).toHaveAttribute('src', '/vitrine/1.svg')
+    expect(scene()).toBe('1')
   })
 
   it('se fige si les animations sont réduites en cours de lecture', () => {
     render(<HomePage />)
     act(() => surChangement?.({ matches: true }))
-    expect(video()).toBeNull()
-  })
-
-  it('garde image et texte si la lecture échoue', async () => {
-    lire.mockImplementation(() => Promise.reject(new Error('NotSupportedError')))
-    render(<HomePage />)
-    await vi.waitFor(() => expect(video()).toBeNull())
-    expect(image()).toHaveAttribute('src', '/vitrine/0.svg')
-    expect(demo().getByText(items.tiers.exemple)).toBeInTheDocument()
+    expect(enLecture()).toBe(false)
   })
 })
 

@@ -6,6 +6,7 @@ import { useTranslation } from '@/lib/i18n/context'
 import EcosystemRadar from '@/components/EcosystemRadar'
 import EnTetePage from '@/components/ui/EnTetePage'
 import { menace, stakeholderRef, zoneOf, type EcosystemZone } from '@/lib/ecosystem-radar'
+import Illustration from '@/components/ui/Illustration'
 
 export interface FullTier {
   id: string
@@ -117,7 +118,7 @@ export default function EcosystemFullView({ tiers, orgs }: { tiers: FullTier[]; 
       </div>
 
       {shown.length === 0
-        ? <p className="card px-4 py-10 text-center text-base text-gray-600 dark:text-gray-300">{e.empty}</p>
+        ? <div className="card px-4 py-10 text-center text-base text-gray-600 dark:text-gray-300"><Illustration id="V3" />{e.empty}</div>
         : (
           <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
             <EcosystemRadar parties={shown} hideHeader aggregated manageTiersHref="/tiers" zoomable fill />

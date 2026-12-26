@@ -9,6 +9,7 @@ import { useTranslation } from '@/lib/i18n/context'
 import { useBranding } from '@/components/BrandingProvider'
 import { cheminRetourSur } from '@/lib/callback-url'
 import LanguageSwitcher from '@/components/LanguageSwitcher'
+import AuthCadre from '@/components/AuthCadre'
 
 function SignInForm() {
   const router = useRouter()
@@ -249,7 +250,7 @@ export default function SignInPage() {
   const branding = useBranding()
 
   return (
-    <div className="min-h-screen bg-linear-to-br from-ebios-950 to-ebios-800 flex items-center justify-center p-4">
+    <AuthCadre>
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-8">
         <div className="text-center mb-8">
           <Image src="/logo-mark.png" alt="" width={334} height={384} priority className="h-16 w-auto mx-auto mb-3" />
@@ -272,6 +273,6 @@ export default function SignInPage() {
         {t.auth.signIn.backToHome}
       </Link>
     </div>
-    </div>
+    </AuthCadre>
   )
 }

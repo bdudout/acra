@@ -50,6 +50,7 @@ import type { IncidentsConfig, IncidentsConfigRaw } from '@/lib/incidents-config
 import type { LignePerte, LigneRecuperation } from '@/lib/pertes'
 import FiltreEntite from '@/components/FiltreEntite'
 import { useReferentielEntites } from '@/lib/use-referentiel-entites'
+import Illustration from '@/components/ui/Illustration'
 
 interface Incident {
   id: string; intitule: string; description: string | null
@@ -628,7 +629,7 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
           </thead>
           <tbody role="rowgroup" className="block lg:table-row-group">
             {loading ? <tr><td colSpan={9} className="px-4 py-6 text-gray-600">{t.loading}</td></tr>
-              : visibleIncidents.length === 0 ? <tr><td colSpan={9} className="px-4 py-6 text-center text-gray-600 italic">{n.empty}</td></tr>
+              : visibleIncidents.length === 0 ? <tr><td colSpan={9} className="px-4 py-6 text-center text-gray-600"><Illustration id={liste.filtree ? 'V12' : 'V4'} />{n.empty}</td></tr>
               : visibleIncidents.map(i => (
                 <tr key={i.id} role="row" className="block border-b border-gray-200 py-3 align-top lg:table-row lg:py-0">
                   <td role="cell" className={`${cellule} lg:min-w-56 lg:max-w-[24rem]`}>

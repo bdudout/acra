@@ -1588,6 +1588,7 @@ export const de: Translations = {
     orgLevelHint: 'Ausnahmegenehmigung auf Organisationsebene (außerhalb einer Analyse) — immer an eine Kontrolle eines Rahmenwerks gebunden.',
 
     empty: 'Keine Ausnahmegenehmigung für diese Analyse.',
+    registreVide: 'Keine Ausnahmegenehmigungen vorhanden.',
     intitule: 'Titel',
     intitulePlaceholder: 'Z. B. MFA nicht auf der Legacy-Anwendung ausgerollt',
     dureeLabel: 'Dauer (Tage):',

@@ -30,6 +30,7 @@ import {
   canAvisRssiDerogation, canDoubleRegardDerogation, canValiderDerogation, canCloturerDerogation, canRevoquerDerogation, canModifierDerogation, canRetirerDerogation,
   type DerogationEtat, type DerogationStatut,
 } from '@/lib/derogation'
+import Illustration from '@/components/ui/Illustration'
 
 export type { RegistreRow } from '@/lib/derogations-registre'
 
@@ -314,7 +315,7 @@ export default function DerogationsRegistre({ locale, canCreate = false, dureeDe
             {liste.loading && !liste.data ? (
               <tr><td colSpan={5} className="px-4 py-6 text-gray-600">{t.loading}</td></tr>
             ) : filtered.length === 0 ? (
-              <tr><td colSpan={5} className="px-4 py-6 text-center text-gray-600 italic">{d.empty}</td></tr>
+              <tr><td colSpan={5} className="px-4 py-6 text-center text-gray-600"><Illustration id={liste.filtree ? 'V12' : 'V5'} />{d.registreVide}</td></tr>
             ) : filtered.flatMap(r => [
               <tr key={r.id} role="row" onClick={() => toggleRow(r.id)}
                 className="block cursor-pointer border-b border-gray-200 py-3 hover:bg-gray-50 md:table-row md:py-0">

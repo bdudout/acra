@@ -22,6 +22,7 @@ import {
   STATUT_APPROBATION_LABELS,
   type UserRole, type AnalysePermission,
 } from '@/lib/permissions'
+import Illustration from '@/components/ui/Illustration'
 
 interface AccessEntry {
   id: string
@@ -457,6 +458,7 @@ export default function AccessPanel({
             « Marquer comme terminée » — une analyse approuvée est terminée ; le serveur accepte toujours la transition. */}
         {statutAffiche(statut, approuvee) === 'APPROUVEE' && (
           <div className="border-t border-gray-100 pt-4">
+            <Illustration id="T2" className="mx-auto mb-3 h-[120px] w-40" />
             <p className="text-sm text-green-700 bg-green-50 p-3 rounded-lg">
               {t.access.approvedMsg}
             </p>

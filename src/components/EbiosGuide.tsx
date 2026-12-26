@@ -28,6 +28,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { ATELIERS_META } from '@/lib/ebios-data'
 import { useTranslation } from '@/lib/i18n/context'
+import Illustration, { type IllustrationId } from '@/components/ui/Illustration'
 
 const ATELIER_LINKS = [
   'https://www.ssi.gouv.fr/uploads/2018/10/guide-methode-ebios-risk-manager.pdf#page=27',
@@ -105,6 +106,7 @@ export default function EbiosGuide() {
               {/* Détail dépliable */}
               {isOpen && (
                 <div className={`px-4 pb-4 pt-2 ${colors.bg} border-t ${colors.border}`}>
+                  <Illustration id={`A${a.num}` as IllustrationId} className="mb-2 h-[72px] w-24" />
                   <p className="text-xs text-gray-700 leading-relaxed mb-3">
                     {meta.description ?? a.description}
                   </p>

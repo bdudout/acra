@@ -17,6 +17,7 @@ import { LANDING_METHODES, type LandingModuleId } from '@/lib/landing-modules'
 import LanguageSwitcher from '@/components/LanguageSwitcher'
 import CatalogueModules from '@/components/landing/CatalogueModules'
 import DemoModules, { RaccourcisDemo } from '@/components/landing/DemoModules'
+import IllustrationAuDefilement from '@/components/landing/IllustrationAuDefilement'
 import { useDemoModules } from '@/components/landing/useDemoModules'
 
 const GITHUB_URL = 'https://github.com/bdudout/acra'
@@ -107,7 +108,8 @@ export default function HomePage() {
 
       <main id="main-content">
         <div className="landing-hero">
-          <div className={`${LARGEUR} pt-10 pb-6 sm:pt-14 lg:pt-16`}>
+          <div aria-hidden="true" className="landing-fond" style={{ animationPlayState: demo.lecture ? 'running' : 'paused' }} />
+          <div className={`${LARGEUR} relative pt-10 pb-6 sm:pt-14 lg:pt-16`}>
             <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-10">
               <div>
                 <p className="mb-4 text-xs font-bold tracking-[0.12em] text-acra-primaire uppercase">{l.surtitre}</p>
@@ -169,6 +171,7 @@ export default function HomePage() {
               <ol data-testid="landing-workshops" className="mt-10 grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-5">
                 {t.ateliersMeta.map((a, i) => (
                   <li key={a.titre} className="border-t-2 border-indigo-300 pt-4">
+                    <IllustrationAuDefilement nom={`A${i + 1}-sombre`} largeur={96} hauteur={72} delai={i * 360} className="mb-3" />
                     <span className="text-sm font-semibold text-indigo-200">{l.methodes.atelier.replace('{n}', String(i + 1))}</span>
                     <h3 className="mt-1 text-lg font-semibold text-white">{a.titre}</h3>
                     <p className="mt-1 text-sm leading-relaxed text-slate-200">{a.sousTitre}</p>
@@ -199,10 +202,13 @@ export default function HomePage() {
           <h2 id="usages-titre" className={TITRE}>{l.usages.title}</h2>
           <p className="mt-3 text-lg text-acra-secondaire">{l.usages.subtitle}</p>
           <ul className="mt-8 grid gap-x-10 gap-y-7 sm:grid-cols-2">
-            {l.usages.items.map(u => (
-              <li key={u.titre}>
+            {l.usages.items.map((u, i) => (
+              <li key={u.titre} className="flex items-start gap-5 max-sm:flex-col max-sm:gap-3">
+                <IllustrationAuDefilement nom={`U${i + 1}`} largeur={128} hauteur={96} />
+                <div>
                 <h3 className="text-lg font-semibold">{u.titre}</h3>
                 <p className="mt-1 leading-relaxed text-acra-secondaire">{u.texte}</p>
+                </div>
               </li>
             ))}
           </ul>
@@ -213,6 +219,7 @@ export default function HomePage() {
             <div>
               <h2 id="installation-titre" className={TITRE}>{l.deploiement.title}</h2>
               <p className="mt-4 text-lg leading-relaxed text-acra-secondaire">{l.deploiement.desc}</p>
+              <IllustrationAuDefilement nom="D1" largeur={420} hauteur={280} className="mt-6 max-lg:hidden" />
             </div>
             <div className="lg:pt-2">
               <ul className="space-y-3">
@@ -246,6 +253,10 @@ export default function HomePage() {
         <div className={`${LARGEUR} pb-14 sm:pb-20`}>
           <div className="flex flex-col items-start justify-between gap-6 rounded-xl bg-acra-doux p-6 sm:p-10 lg:flex-row lg:items-center">
             <h2 className="text-2xl font-bold tracking-tight text-balance sm:text-3xl">{l.ctaFinal}</h2>
+            <div className="relative ml-auto shrink-0 max-lg:hidden">
+              <IllustrationAuDefilement nom="D2" largeur={240} hauteur={133} />
+              <Image src="/logo-mark.png" alt="" width={334} height={384} className="absolute top-12 left-2 h-[53px] w-auto" />
+            </div>
             <Link href="/auth/register" className={`${BTN_PRIMAIRE} shrink-0`}>{l.startFree}<ArrowRight size={18} aria-hidden="true" /></Link>
           </div>
         </div>

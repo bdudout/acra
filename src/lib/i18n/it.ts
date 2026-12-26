@@ -1589,6 +1589,7 @@ export const it: Translations = {
     orgLevelHint: 'Deroga a livello di organizzazione (fuori da un\'analisi) — sempre collegata a un controllo di un framework.',
 
     empty: 'Nessuna deroga su questa analisi.',
+    registreVide: 'Nessuna deroga da visualizzare.',
     intitule: 'Titolo',
     intitulePlaceholder: 'Es. MFA non implementata sull\'applicazione legacy',
     dureeLabel: 'Durata (giorni):',

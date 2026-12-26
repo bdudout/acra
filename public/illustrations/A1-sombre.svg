@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" stroke="#071526" stroke-width="3.7" stroke-linejoin="round" stroke-linecap="round" fill="#EEF3FB"><style>@media (prefers-reduced-motion:no-preference){@keyframes acra-draw{from{stroke-dashoffset:var(--length)}to{stroke-dashoffset:0}}#cadre path{transform-box:fill-box;transform-origin:center;animation:acra-draw 780ms ease-in-out 0ms both;--length:358;stroke-dasharray:358}}</style>
+<g id="cadre"><path d="M110 25V21Q110 13 102 13H21Q12 13 12 22V90Q12 99 21 99H101Q110 99 110 90V42" stroke="#818CF8" fill="none"/></g>
+<g id="batiment"><path d="M40 77V31l34-6v52" fill="#96BEDD"/><path d="M74 25l12 8v45H74z" fill="#818CF8"/><path d="M50 41v4m13-6v4M50 54v4m13-6v4"/></g>
+<g id="valeurs">
+<rect x="22" y="58" width="36" height="29" rx="5" fill="#EEF3FB"/>
+<circle cx="38" cy="72.5" r="6" fill="#40C7DD"/><path d="M51 68v9"/>
+<path d="M67 61v21a15 6 0 0 0 30 0V61" fill="#40C7DD"/>
+<ellipse cx="82" cy="61" rx="15" ry="6"/><path d="M67 71a15 6 0 0 0 30 0" fill="none"/>
+</g>
+<g id="personne">
+<path d="M124 62l-4 44h7l7-32 9 32h7l-6-44z" fill="#96BEDD"/>
+<path d="M114 109h13m10 0h13" stroke="#EEF3FB"/>
+<path d="M130 42l1-7-6-2-1-12q0-9 9-9 11 0 9 10l-3 17z" fill="#E9AA7E"/>
+<path d="M124 18q0-8 12-6 12 2 4 16l-5-10z" fill="#344A6D"/>
+<path d="M124 19Q126 10 136 12Q145 14 142 25" fill="none" stroke="#96BEDD" stroke-width="2.5"/><path d="M122 66l3-20-15-9 4-8 18 9q11-3 12 10l1 18z" fill="#818CF8"/>
+<path d="M126 45l7 4" fill="none" stroke-width="3"/>
+<path d="M112 35l-7-12" stroke="#40C7DD" stroke-width="4"/><circle cx="111" cy="33" r="4" fill="#E9AA7E"/>
+</g></svg>

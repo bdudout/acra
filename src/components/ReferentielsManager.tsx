@@ -17,6 +17,7 @@ import EnTetePage from '@/components/ui/EnTetePage'
 import MenuActions from '@/components/ui/MenuActions'
 import { parseExigences, parseMissions, REFERENTIEL_TYPES } from '@/lib/referentiel'
 import { DOMAINES, DOMAINE_META } from '@/lib/referentiel-domaines'
+import Illustration from '@/components/ui/Illustration'
 
 interface CouvExigence { ref: string; nom: string; statut: string; nbControles: number; nbAnomaliesAudit: number }
 interface CouvSynthese { total: number; couverts: number; conformes: number; anomalies: number; nonCouverts: number; tauxCouverture: number; tauxConformite: number }
@@ -269,7 +270,7 @@ export default function ReferentielsManager({ canManage }: { canManage: boolean 
       <section aria-labelledby="refs-propres">
         <h2 id="refs-propres" className="mb-3 text-xl font-semibold text-gray-900">{r.yours}</h2>
         {customs.length === 0
-          ? <div className="card p-6 text-base text-gray-600">{r.empty}</div>
+          ? <div className="card p-6 text-center text-base text-gray-600"><Illustration id="V6" />{r.empty}</div>
           : tableau(customs)}
       </section>
 

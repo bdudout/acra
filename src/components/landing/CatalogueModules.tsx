@@ -39,9 +39,9 @@ export default function CatalogueModules({ onExemple }: { onExemple: (id: Landin
               {LANDING_MODULES.filter(x => x.groupe === g).map(({ id, aActiver }) => {
                 const Icon = LANDING_ICONES[id]
                 return (
-                  <li key={id} className="relative flex flex-col gap-2 rounded-2xl border border-acra-bordure bg-acra-surface p-5 hover:border-acra-primaire motion-safe:transition-colors">
+                  <li key={id} className="landing-revele group/carte relative flex flex-col gap-2 rounded-2xl border border-acra-bordure bg-acra-surface p-5 hover:border-acra-primaire motion-safe:transition-colors">
                     <div className="flex items-start gap-3">
-                      <Icon size={22} className="mt-0.5 shrink-0 text-acra-primaire" aria-hidden="true" />
+                      <Icon size={22} className="mt-0.5 shrink-0 text-acra-primaire motion-safe:transition-transform motion-safe:group-hover/carte:scale-115" aria-hidden="true" />
                       <h4 className="min-w-0 flex-1 font-semibold text-acra-encre">{m.items[id].nom}</h4>
                       {aActiver && <span className="shrink-0 rounded-full border border-acra-bordure px-2 py-0.5 text-xs font-medium text-acra-secondaire">{m.aActiver}</span>}
                     </div>

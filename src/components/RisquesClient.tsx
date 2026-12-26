@@ -9,6 +9,7 @@ import { BoutonTris, CARTES } from '@/components/tableau-cartes'
 import { nextSort, sortRows, type SortState, type SortDir } from '@/lib/table-sort'
 import { riskTreatmentHref } from '@/lib/methodes'
 import { distinctValues, applyColumnFilters, toggleColumnValue, onlyColumnValue, clearColumnFilter, type ColumnFilters } from '@/lib/table-filter'
+import Illustration from '@/components/ui/Illustration'
 
 // Couleur badge selon score de risque
 function niveauColor(score: number) {
@@ -137,7 +138,7 @@ export default function RisquesClient({
       {/* Tableau */}
       {filtered.length === 0 ? (
         <div className="card p-12 text-center">
-          <div className="mb-3 flex justify-center">{search ? <Search size={40} className="text-gray-500" aria-hidden="true" /> : <CheckCircle2 size={40} className="text-gray-500" aria-hidden="true" />}</div>
+          <Illustration id={risques.length > 0 ? 'V12' : 'V2'} />
           <p className="text-gray-700">
             {search ? t.risques.noMatch.replace('{q}', search) : noRisks}
           </p>

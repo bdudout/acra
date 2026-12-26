@@ -463,8 +463,17 @@
 .landing { color-scheme: light; }
 .dark .landing select { background-color: var(--color-acra-surface) !important; color: var(--color-acra-primaire) !important; }
 .dark .landing select option { color: var(--color-acra-encre) !important; }
-.landing-hero { background: radial-gradient(ellipse at 82% 55%, #d4d7ff 0, transparent 47%), linear-gradient(125deg, #ffffff 22%, #f1f5ff); }
-@keyframes landing-entree { from { opacity: .2; transform: translateY(9px); } }
+.landing-hero { position: relative; overflow: hidden; }
+.landing-fond { position: absolute; inset: -12px; background: url('/illustrations/H0.svg') right center / cover no-repeat; }
+@keyframes landing-derive { 50% { transform: translate(-10px, 6px); } }
+@keyframes landing-entree { from { opacity: 0; transform: translateY(14px); } }
+@media (prefers-reduced-motion: no-preference) {
+  .landing-fond { animation: landing-derive 20s ease-in-out infinite; }
+  /* Apparition au défilement, sans JavaScript ; navigateur plus ancien : contenu affiché directement. */
+  @supports (animation-timeline: view()) {
+    .landing-revele { animation: landing-entree linear both; animation-timeline: view(); animation-range: entry 0% entry 60%; }
+  }
+}
 .landing *:focus-visible { outline: 3px solid var(--color-acra-primaire); outline-offset: 3px; }
 .landing .landing-inverse *:focus-visible { outline-color: #ffffff; }
 .landing .landing-langue > div > button,

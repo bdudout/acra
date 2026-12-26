@@ -43,6 +43,7 @@ import { useListePaginee } from '@/lib/use-liste-paginee'
 import type { MetaPagination } from '@/lib/pagination'
 import { lireColonnes, ecrireColonnes, prioriteDepuisUrl, echeanceDepuisUrl, type ColonneFiltrable, type SyntheseActions } from '@/lib/action-items-liste'
 import { joursDeRetard, type ValidationAFaire } from '@/lib/mes-actions'
+import Illustration from '@/components/ui/Illustration'
 
 export interface SerializedActionItem extends Omit<ActionItem, 'echeance'> {
   echeance: string | null
@@ -319,7 +320,7 @@ export default function PlansActionsView({ orgId }: Props) {
       {/* Lecture compacte : les informations déterminantes restent visibles sans
           défilement horizontal sur téléphone. */}
       <div data-testid="actions-mobile-list" className="space-y-2 md:hidden">
-        {!chargementInitial && visibles.length === 0 && <div className="rounded-lg border border-gray-200 bg-white px-3 py-8 text-center text-gray-600">{t.plansActions.empty}</div>}
+        {!chargementInitial && visibles.length === 0 && <div className="rounded-lg border border-gray-200 bg-white px-3 py-8 text-center text-gray-600"><Illustration id={liste.filtree ? 'V12' : 'V7'} />{t.plansActions.empty}</div>}
         {visibles.map(it => {
           const eff = effectiveStatut(it, now)
           const isOrphan = it.origine === 'orpheline'
@@ -367,7 +368,7 @@ export default function PlansActionsView({ orgId }: Props) {
           </thead>
           <tbody>
             {!chargementInitial && visibles.length === 0 && (
-              <tr><td colSpan={7} className="px-3 py-8 text-center text-gray-600">{t.plansActions.empty}</td></tr>
+              <tr><td colSpan={7} className="px-3 py-8 text-center text-gray-600"><Illustration id={liste.filtree ? 'V12' : 'V7'} />{t.plansActions.empty}</td></tr>
             )}
             {visibles.map((it) => {
               const eff = effectiveStatut(it, now)

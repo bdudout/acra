@@ -43,6 +43,7 @@ import { getConformiteContext } from '@/lib/conformite.server'
 import { effectiveConformiteNiveau, usesConformiteEntity } from '@/lib/conformite-config'
 import { derogRefsActives } from '@/lib/derogation.server'
 import { isQualificationComplete, sanitizeQualification } from '@/lib/qualification'
+import Illustration, { type IllustrationId } from '@/components/ui/Illustration'
 
 export default async function AtelierPage({
   params,
@@ -385,7 +386,8 @@ export default async function AtelierPage({
               <span aria-hidden="true">›</span>
               <span aria-current="page">{t.workshop.breadcrumbAtelier} {atelierNum}</span>
             </nav>
-          } />
+          }
+          actions={<Illustration id={`A${atelierNum}` as IllustrationId} className="h-[84px] w-28 max-sm:hidden!" />} />
         <PageScrollNavigation {...t.scrollNavigation} emplacement="debut" />
 
         {/* Navigation entre étapes — commentée car dupliquée par les onglets cliquables du composant atelier */}

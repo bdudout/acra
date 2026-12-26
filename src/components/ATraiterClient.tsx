@@ -9,6 +9,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useTranslation } from '@/lib/i18n/context'
 import { formatDate } from '@/lib/format'
+import Illustration from '@/components/ui/Illustration'
 
 interface Element { categorie: string; intitule: string; type: 'EN_RETARD' | 'EN_ATTENTE' | 'ECHEANCE_PROCHE' | 'PERIODIQUE'; echeance: string | null; organisationId: string; organisation: string; lien: string; libelleCategorie: string; etat: string }
 const ORDRE = ['EN_RETARD', 'EN_ATTENTE', 'ECHEANCE_PROCHE', 'PERIODIQUE'] as const
@@ -36,7 +37,7 @@ export default function ATraiterClient() {
   }
   if (erreur) return <p role="alert" className="text-sm text-red-700">{a.erreur}</p>
   if (!items) return <p className="text-sm text-gray-500">{a.chargement}</p>
-  if (!items.length) return <p className="text-sm text-gray-600 dark:text-gray-300">{a.vide}</p>
+  if (!items.length) return <div className="py-4 text-center text-base text-gray-600 dark:text-gray-300"><Illustration id="V7" />{a.vide}</div>
   const plusieursOrgs = new Set(items.map(i => i.organisationId)).size > 1
   return (
     <div className="space-y-5">

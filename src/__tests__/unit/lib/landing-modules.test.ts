@@ -3,7 +3,8 @@
  * et ne présente pas les modules que le propriétaire ne propose pas aux clients.
  */
 import { describe, it, expect } from 'vitest'
-import { existsSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
+import { SCENES } from '@/components/landing/scenes'
 import { LANDING_BOUCLE, LANDING_GROUPES, LANDING_MODULES, LANDING_METHODES, LANDING_ORDRE_DEMO, LANDING_SCENES } from '@/lib/landing-modules'
 import { DEFAULT_ORG_CONFIG } from '@/lib/org-config'
 import { DEFAULT_METHOD, IMPLEMENTED_METHODS } from '@/lib/methodes'
@@ -35,13 +36,16 @@ describe('landing-modules', () => {
     for (const g of LANDING_GROUPES) expect(LANDING_MODULES.filter(m => m.groupe === g), g).toHaveLength(6)
     expect([...LANDING_ORDRE_DEMO].sort()).toEqual(LANDING_MODULES.map(m => m.id).sort())
     LANDING_BOUCLE.forEach((id, i) => expect(LANDING_SCENES[id]).toBe(i))
-    for (const n of new Set(Object.values(LANDING_SCENES))) expect(existsSync(`public/vitrine/${n}.svg`)).toBe(true)
-    expect(existsSync('public/vitrine/demo.mp4')).toBe(true)
+    for (const n of new Set(Object.values(LANDING_SCENES))) expect(SCENES[n]).toMatch(/^<svg /)
   })
 
-  it('sert le film sans connexion', async () => {
-    const { readFileSync } = await import('node:fs')
-    expect(readFileSync('src/proxy.ts', 'utf8')).toMatch(/matcher: .*\|mp4/)
+  it('livre des illustrations sans contenu actif ni adresse externe, immobiles si demandé', () => {
+    const fichiers = readdirSync('public/illustrations').map(f => readFileSync(`public/illustrations/${f}`, 'utf8'))
+    expect(fichiers.length).toBeGreaterThan(50)
+    for (const svg of [...fichiers, ...SCENES]) {
+      expect(svg.replace('http://www.w3.org/2000/svg', '')).not.toMatch(/<script|<foreignObject|<image|\son\w+=|javascript:|https?:/i)
+      if (svg.includes('animation:')) expect(svg).toContain('prefers-reduced-motion:no-preference')
+    }
   })
 
   it('cite toutes les méthodes livrées autres que celle par défaut', () => {

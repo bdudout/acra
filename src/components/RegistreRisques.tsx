@@ -39,6 +39,7 @@ import type { MetaPagination } from '@/lib/pagination'
 import { PREFIXE_COLONNE, lireFiltreColonne, ecrireFiltreColonne, libellesColonne, libellesDepuisCles, clesDepuisLibelles } from '@/lib/liste-colonnes'
 import { COLONNES_RISQUES, lireNiveau, type SyntheseRisques } from '@/lib/risk-items-liste'
 import SectorSuggestionsPanel from '@/components/SectorSuggestionsPanel'
+import Illustration from '@/components/ui/Illustration'
 
 /** Couleur (#) et libellé d'un niveau selon les seuils CONFIGURÉS (repli gris si la couleur est invalide). */
 function palier(n: number | null, seuils: Seuil[]): { hex: string; label: string } | null {
@@ -343,7 +344,7 @@ export default function RegistreRisques({ canEdit, canCreateProcesses = false, s
           </thead>
           <tbody className={CARTES.tbody}>
             {loading ? <tr className="max-lg:block"><td colSpan={8} className="px-4 py-6 text-gray-600 max-lg:block">…</td></tr>
-              : shown.length === 0 ? <tr className="max-lg:block"><td colSpan={8} className="px-4 py-6 text-center text-base text-gray-600 max-lg:block">{r.empty}</td></tr>
+              : shown.length === 0 ? <tr className="max-lg:block"><td colSpan={8} className="px-4 py-6 text-center text-base text-gray-600 max-lg:block"><Illustration id={liste.filtree ? 'V12' : 'V2'} />{r.empty}</td></tr>
               : shown.map(x => (
                 <Fragment key={x.id}>
                 <tr className={`${CARTES.tr} hover:bg-gray-50`}>

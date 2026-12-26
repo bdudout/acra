@@ -2,8 +2,8 @@
 // File des demandes de double validation : approuver (exécute l'action), rejeter (motif obligatoire), annuler (demandeur).
 // i18n ×5 (t.doubleValidation). Le serveur revérifie droits et conditions à chaque décision.
 import { useCallback, useEffect, useState } from 'react'
-import { CheckCheck } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n/context'
+import Illustration from '@/components/ui/Illustration'
 
 export const VALIDATIONS_CHANGEES = 'acra:validations-changees'
 
@@ -101,8 +101,8 @@ export default function DemandesValidation() {
         <section aria-labelledby="validations-attente">
           <h2 id="validations-attente" className="mb-3 text-xl font-semibold text-gray-900 dark:text-gray-100">{v.sectionAttente}</h2>
           {enAttente.length > 0 ? <ul className="space-y-3">{enAttente.map(ligne)}</ul> : (
-            <div className="card flex items-start gap-4 p-6">
-              <CheckCheck size={28} aria-hidden="true" className="shrink-0 text-gray-500" />
+            <div className="card flex flex-wrap items-center gap-4 p-6">
+              <Illustration id="V9" className="h-24 w-32 shrink-0" />
               <div>
                 <p className="text-base font-semibold text-gray-900 dark:text-gray-100">{v.aucune}</p>
                 <p className="mt-1 max-w-2xl text-sm text-gray-600 dark:text-gray-300">{v.videAide}</p>

@@ -19,6 +19,7 @@ import { DOCUMENT_TEMPLATES } from '@/lib/document-templates'
 import Pagination from '@/components/Pagination'
 import { useListePaginee } from '@/lib/use-liste-paginee'
 import type { MetaPagination } from '@/lib/pagination'
+import Illustration from '@/components/ui/Illustration'
 
 interface Doc {
   id: string; titre: string; type: string; portee: string; referentielCode: string | null; risqueId: string | null
@@ -226,7 +227,7 @@ export default function DocumentsManager({ canManage }: { canManage: boolean }) 
       )}
 
       {(synthese?.total ?? 0) === 0 ? (
-        <div className="card p-10 text-center text-base text-gray-600">{d.empty}</div>
+        <div className="card p-10 text-center text-base text-gray-600"><Illustration id="V6" />{d.empty}</div>
       ) : (
         <div className="card sm:overflow-x-auto">
           <table className="w-full text-base max-sm:block">

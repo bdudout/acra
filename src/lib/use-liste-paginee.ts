@@ -19,7 +19,12 @@ export interface ListePaginee<R> {
   recherche: string
   setRecherche: (q: string) => void
   recharger: () => void
+  /** Une recherche ou un filtre est actif : une liste vide signifie alors « aucun résultat ». */
+  filtree: boolean
 }
+
+/** Paramètres d'affichage : ils ne restreignent pas la liste. */
+const CLES_AFFICHAGE = new Set(['page', 'taille', 'tri', 'ordre', 'vue'])
 
 export function useListePaginee<R extends { pagination?: MetaPagination }>(url: string, defauts: Record<string, string> = {}): ListePaginee<R> {
   const sp = useSearchParams()
@@ -73,5 +78,7 @@ export function useListePaginee<R extends { pagination?: MetaPagination }>(url: 
     return () => { annule = true }
   }, [requete, tick])
 
-  return { data, loading, erreur, pagination: data?.pagination ?? null, param, definir, recherche, setRecherche, recharger: () => setTick(t => t + 1) }
+  const filtree = [...sp.entries()].some(([k, v]) => v !== '' && !CLES_AFFICHAGE.has(k))
+
+  return { data, loading, erreur, pagination: data?.pagination ?? null, param, definir, recherche, setRecherche, recharger: () => setTick(t => t + 1), filtree }
 }

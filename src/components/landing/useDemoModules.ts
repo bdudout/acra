@@ -1,8 +1,7 @@
 'use client'
 
 // ─── État de la démonstration des modules ─────────────────────────────────────
-// La boucle vidéo démarre seule, sauf animations réduites ou économie de données : rien d'autre que
-// l'image de la première scène n'est alors chargé. Un choix du visiteur arrête la boucle jusqu'à la relance.
+// La boucle démarre seule, sauf si le visiteur a demandé moins d'animations. Un choix l'arrête jusqu'à la relance.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { LANDING_BOUCLE, LANDING_ORDRE_DEMO, LANDING_SECONDES_PAR_SCENE, type LandingModuleId } from '@/lib/landing-modules'
@@ -10,8 +9,7 @@ import { LANDING_BOUCLE, LANDING_ORDRE_DEMO, LANDING_SECONDES_PAR_SCENE, type La
 export function useDemoModules() {
   const [actif, setActif] = useState<LandingModuleId>(LANDING_ORDRE_DEMO[0])
   const [lecture, setLecture] = useState(false)
-  const videoRef = useRef<HTMLVideoElement>(null)
-  const depart = useRef(0)
+  const sceneRef = useRef<HTMLDivElement>(null)
 
   const figer = useCallback(() => setLecture(false), [])
   const choisir = useCallback((id: LandingModuleId) => { setLecture(false); setActif(id) }, [])
@@ -24,7 +22,6 @@ export function useDemoModules() {
   }, [])
   const relancer = useCallback(() => {
     const scene = Math.max(0, (LANDING_BOUCLE as readonly LandingModuleId[]).indexOf(actif))
-    depart.current = scene * LANDING_SECONDES_PAR_SCENE
     setActif(LANDING_BOUCLE[scene])
     setLecture(true)
   }, [actif])
@@ -32,44 +29,38 @@ export function useDemoModules() {
   // Démarrage automatique et respect du réglage système, même modifié en cours de visite.
   useEffect(() => {
     const reduit = window.matchMedia?.('(prefers-reduced-motion: reduce)')
-    const economie = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData
-    if (!reduit?.matches && !economie) setLecture(true)
+    if (!reduit?.matches) setLecture(true)
     const surChangement = (e: { matches: boolean }) => { if (e.matches) figer() }
     reduit?.addEventListener('change', surChangement)
     return () => reduit?.removeEventListener('change', surChangement)
   }, [figer])
 
-  // Lecture, avec suspension hors écran ou onglet masqué (sans toucher au choix du visiteur).
+  // Scène suivante, avec suspension hors écran ou onglet masqué (sans toucher au choix du visiteur).
   useEffect(() => {
-    const v = videoRef.current
-    if (!lecture || !v) return
+    if (!lecture) return
     let visible = true
-    let monte = true
-    const lancer = () => {
-      v.play()?.catch((e: unknown) => { if (monte && (e as Error)?.name !== 'AbortError') figer() })
+    let minuterie: ReturnType<typeof setTimeout> | undefined
+    const programmer = () => {
+      clearTimeout(minuterie)
+      if (!visible || document.hidden) return
+      minuterie = setTimeout(() => {
+        setActif(id => LANDING_BOUCLE[((LANDING_BOUCLE as readonly LandingModuleId[]).indexOf(id) + 1) % LANDING_BOUCLE.length])
+      }, LANDING_SECONDES_PAR_SCENE * 1000)
     }
-    const synchroniser = () => { if (!monte) return; if (document.hidden || !visible) v.pause(); else lancer() }
-    v.currentTime = depart.current
-    lancer()
+    programmer()
     const observateur = 'IntersectionObserver' in window
-      ? new IntersectionObserver(e => { visible = e[e.length - 1].isIntersecting; synchroniser() })
+      ? new IntersectionObserver(e => { visible = e[e.length - 1].isIntersecting; programmer() })
       : null
-    observateur?.observe(v)
-    document.addEventListener('visibilitychange', synchroniser)
+    if (sceneRef.current) observateur?.observe(sceneRef.current)
+    document.addEventListener('visibilitychange', programmer)
     return () => {
-      monte = false
+      clearTimeout(minuterie)
       observateur?.disconnect()
-      document.removeEventListener('visibilitychange', synchroniser)
-      v.pause()
+      document.removeEventListener('visibilitychange', programmer)
     }
-  }, [lecture, figer])
+  }, [lecture, actif])
 
-  const surTemps = useCallback(() => {
-    const scene = Math.floor((videoRef.current?.currentTime ?? 0) / LANDING_SECONDES_PAR_SCENE)
-    setActif(LANDING_BOUCLE[Math.min(scene, LANDING_BOUCLE.length - 1)])
-  }, [])
-
-  return { actif, lecture, videoRef, choisir, decaler, relancer, figer, surTemps }
+  return { actif, lecture, sceneRef, choisir, decaler, relancer, figer }
 }
 
 export type DemoModulesEtat = ReturnType<typeof useDemoModules>

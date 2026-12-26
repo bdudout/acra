@@ -12,6 +12,7 @@ import { useSearchParams } from 'next/navigation'
 import { useTranslation } from '@/lib/i18n/context'
 import EnTetePage from '@/components/ui/EnTetePage'
 import { taxonomieLabel, type TaxonomieNode } from '@/lib/taxonomie'
+import Illustration from '@/components/ui/Illustration'
 
 type KriStatut = 'NORMAL' | 'ALERTE' | 'CRITIQUE' | 'INCONNU'
 type KriTendance = 'AMELIORATION' | 'DEGRADATION' | 'STABLE' | 'INCONNU'
@@ -204,7 +205,7 @@ export default function KriManager({ canDefine, canMeasure }: { canDefine: boole
           <button onClick={() => setFiltreStatut('')} className="inline-flex items-center gap-1 min-h-6 text-gray-700 hover:text-gray-900 pointer-coarse:min-h-11"><X size={14} aria-hidden="true" /> {k.clearFilter}</button>
         </div>
       )}
-      {(() => { const visible = filtreStatut ? data!.kris.filter(r => r.statut === filtreStatut) : data!.kris; return visible.length === 0 ? <p className="py-6 text-center text-base text-gray-600">{k.empty}</p> : (
+      {(() => { const visible = filtreStatut ? data!.kris.filter(r => r.statut === filtreStatut) : data!.kris; return visible.length === 0 ? <div className="py-6 text-center text-base text-gray-600"><Illustration id={data!.kris.length > 0 ? 'V12' : 'V11'} />{k.empty}</div> : (
         <div className="space-y-2">
           {visible.map(row => (
             <div key={row.id} className="card overflow-hidden">

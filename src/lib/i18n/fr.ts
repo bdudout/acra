@@ -1606,6 +1606,7 @@ export const fr = {
     orgLevelHint: 'Dérogation au niveau de l\'organisation (hors analyse) — toujours rattachée à un contrôle d\'un référentiel.',
 
     empty: 'Aucune dérogation sur cette analyse.',
+    registreVide: 'Aucune dérogation à afficher.',
     // Formulaire
     intitule: 'Intitulé',
     intitulePlaceholder: 'Ex. MFA non déployé sur l\'application legacy',

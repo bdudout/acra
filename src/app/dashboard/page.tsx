@@ -33,6 +33,7 @@ import { accueilRole } from '@/lib/accueil-role'
 import { isGrcActive } from '@/lib/projet360'
 import { compterStatutsAnalyses, statutAnalyseAffiche, estFinalisee, parcoursEnAteliers, cleLibelleMethode, CLASSES_TON, type TonStatut } from '@/lib/dashboard-statut'
 import { AlertCircle, AlertTriangle, Ban, BarChart3, Building2, CheckCircle2, ClipboardList, Globe, Hand, KeyRound, Landmark, Plus, Send, Settings, ShieldCheck, TrendingUp, Upload, VenetianMask, Zap } from 'lucide-react'
+import Illustration from '@/components/ui/Illustration'
 
 // Désactiver le cache Next.js pour toujours afficher les données fraîches
 /** Icône du badge de statut par teinte (n° 62). */
@@ -198,7 +199,8 @@ export default async function DashboardPage() {
 
       <main id="main-content" className="cadre py-8">
         {/* Welcome */}
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div className="relative isolate mb-6 flex flex-wrap items-center justify-between gap-3">
+          <Illustration id="T1" className="pointer-events-none absolute right-64 bottom-0 -z-10 h-[88px] w-auto max-xl:hidden!" />
           <div className="min-w-0">
             <h1 className="text-[clamp(2rem,1.5rem+1.4vw,2.375rem)] font-bold leading-tight tracking-tight text-gray-900 wrap-anywhere">
               {t.dashboard.greeting}, {session.user.name?.split(' ')[0] || t.roles.ANALYSTE} <Hand size={24} className="inline align-[-0.05em] text-amber-500" aria-hidden="true" />
@@ -325,7 +327,7 @@ export default async function DashboardPage() {
 
               {analyses.length === 0 ? (
                 <div className="card p-12 text-center">
-                  <div className="mb-4 flex justify-center text-gray-500"><ShieldCheck size={40} aria-hidden="true" /></div>
+                  <Illustration id="V1" />
                   {/* Recette n° 23 : un rôle qui ne crée pas d'analyses n'est pas invité à en créer — on lui dit qui contacter. */}
                   <h3 className="font-semibold text-gray-800 mb-2">{peutCreerAnalyse ? t.dashboard.noAnalyses : t.dashboard.noAnalysesPartage}</h3>
                   <p className="text-gray-500 text-sm mb-6">{peutCreerAnalyse ? t.dashboard.noAnalysesDesc : t.dashboard.noAnalysesPartageDesc}</p>

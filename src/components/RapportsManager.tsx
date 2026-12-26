@@ -19,6 +19,7 @@ import { PERIODE_PRESETS, periodePreset } from '@/lib/rapport-model'
 import { AXES, FREQUENCES, presetPourFrequence, PAGE_EXPORT, type AxeRapport, type FrequenceRapport, type LigneCatalogue } from '@/lib/rapport-catalogue'
 import type { ObjetBloquantLien } from '@/lib/rapport-arretes'
 import RapportBloquants from '@/components/RapportBloquants'
+import Illustration from '@/components/ui/Illustration'
 
 interface EditionRow { id: string; code: string; statut: string; periodeDebut: string; periodeFin: string; createdAt: string }
 const inp = 'min-h-10 w-full rounded-lg border border-gray-300 bg-white px-2.5 py-2 text-sm font-normal dark:bg-gray-900 dark:border-gray-600'
@@ -146,7 +147,7 @@ export default function RapportsManager() {
       {/* Éditions avant le catalogue : ce sont elles que l'on vient relire ; les plus récentes d'abord. */}
       <section className="card" aria-label={r.editionsTitre}>
         <h2 className="px-4 pt-4 text-xl font-semibold text-gray-900 dark:text-gray-100 sm:px-6 sm:pt-6">{r.editionsTitre}</h2>
-        {loading ? <p role="status" className="p-4 text-base text-gray-600 sm:p-6">{t.pagination.chargement}</p> : editions.length === 0 ? <p className="p-4 text-base text-gray-600 sm:p-6">{r.empty}</p> : (
+        {loading ? <p role="status" className="p-4 text-base text-gray-600 sm:p-6">{t.pagination.chargement}</p> : editions.length === 0 ? <div className="p-4 text-center text-base text-gray-600 sm:p-6"><Illustration id="V10" />{r.empty}</div> : (
           <table className={`${CARTES.table} mt-2`}>
             <thead className="border-b border-gray-200 text-left text-sm text-gray-600 dark:border-gray-700 dark:text-gray-300 max-lg:hidden"><tr>
               <th scope="col" className="py-2 pr-3 pl-6 font-semibold">{r.colRapport}</th><th scope="col" className="px-3 py-2 font-semibold">{r.colPeriode}</th><th scope="col" className="px-3 py-2 font-semibold">{r.colStatut}</th><th scope="col" className="px-3 py-2 font-semibold">{r.colCree}</th><th scope="col" className="px-3 py-2 font-semibold"><span className="sr-only">{cv.action}</span></th>

@@ -30,6 +30,7 @@ import HistoricImportSummaryDialog from '@/components/HistoricImportSummaryDialo
 import { checkAcraUpload, checkTabularUpload, looksLikeAcraCsv, looksLikeAcraJson } from '@/lib/import-file-format'
 import { garderBrouillon, lireFichierBrouillon, type BrouillonAtelier } from '@/lib/atelier-save'
 import type { HistoricImportDecision, HistoricSheetType } from '@/lib/historic-import'
+import Illustration from '@/components/ui/Illustration'
 
 type FilterValue = FiltreStatutAnalyse
 /** Réponse paginée de GET /api/analyses?page=… (compteurs sur toutes les analyses visibles). */
@@ -331,7 +332,7 @@ export default function AnalysesClient({ demo = false, projets360 = false, canCr
           <div className="card p-12 text-center text-gray-500">{t.loading}</div>
         ) : filtered.length === 0 ? (
           <div className="card p-12 text-center">
-            <div className="mb-4 flex justify-center text-gray-500"><Search size={40} aria-hidden="true" /></div>
+            <Illustration id={liste.filtree ? 'V12' : 'V1'} />
             <p className="text-gray-500">{t.analyses.notFound}</p>
             <div className="mt-4 flex items-center justify-center gap-3">
               <Link href="/analyses/new" className="btn-primary inline-block">{t.analyses.createBtn}</Link>

@@ -1,23 +1,24 @@
 'use client'
 
 // ─── Démonstration des 18 modules (premier écran) ─────────────────────────────
-// Film muet synchronisé avec le texte, ou image fixe. Le texte reste toujours affiché : il suffit si le film,
-// les images ou JavaScript manquent. La rotation automatique n'est pas annoncée aux lecteurs d'écran.
+// Scène animée synchronisée avec le texte, qui reste toujours affiché. La rotation automatique n'est pas annoncée
+// aux lecteurs d'écran.
 
 import { ArrowLeft, ArrowRight, Pause, Play } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n/context'
 import { LANDING_BOUCLE, LANDING_GROUPES, LANDING_MODULES, LANDING_SCENES, type LandingModuleId } from '@/lib/landing-modules'
 import { LANDING_ICONES } from './icones'
+import { SCENES } from './scenes'
 import type { DemoModulesEtat } from './useDemoModules'
 
 const BTN = 'inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg border border-acra-bordure bg-acra-surface px-3 text-sm font-semibold text-acra-encre hover:border-acra-primaire hover:text-acra-primaire'
 
 export default function DemoModules({ demo }: { demo: DemoModulesEtat }) {
   const { t } = useTranslation()
-  const { actif, lecture, videoRef, choisir, decaler, relancer, figer, surTemps } = demo
+  const { actif, lecture, sceneRef, choisir, decaler, relancer, figer } = demo
   const d = t.landing.demo
   const items = t.landing.modules.items
-  const image = `/vitrine/${LANDING_SCENES[actif]}.svg`
+  const scene = LANDING_SCENES[actif]
   const aActiver = LANDING_MODULES.find(m => m.id === actif)?.aActiver
 
   return (
@@ -44,11 +45,9 @@ export default function DemoModules({ demo }: { demo: DemoModulesEtat }) {
         </button>
       </div>
 
-      <div className="aspect-[2/1] w-full overflow-hidden bg-[#f3f5ff]">
-        {lecture
-          ? <video ref={videoRef} src="/vitrine/demo.mp4" poster={image} width={800} height={400} muted loop playsInline preload="none" aria-hidden="true" onTimeUpdate={surTemps} onError={figer} className="block size-full" />
-          // eslint-disable-next-line @next/next/no-img-element -- SVG statique : next/image n'apporte rien
-          : <img key={image} src={image} alt="" width={800} height={400} className="block size-full motion-safe:animate-[landing-entree_.3s_ease-out]" />}
+      <div ref={sceneRef} className="aspect-[2/1] w-full overflow-hidden bg-[#f3f5ff]">
+        {/* `key` : l'animation repart à chaque module. */}
+        <div key={actif} data-testid="demo-scene" data-scene={scene} aria-hidden="true" className="size-full [&>svg]:block [&>svg]:size-full" dangerouslySetInnerHTML={{ __html: SCENES[scene] }} />
       </div>
 
       <div data-testid="demo-texte" aria-live={lecture ? 'off' : 'polite'} className="min-h-40 px-4 pt-4 sm:min-h-36 sm:px-5">
@@ -71,7 +70,7 @@ export default function DemoModules({ demo }: { demo: DemoModulesEtat }) {
   )
 }
 
-/** Cinq raccourcis vers les scènes du film, sous le premier écran. */
+/** Cinq raccourcis vers les scènes de la boucle, sous le premier écran. */
 export function RaccourcisDemo({ demo }: { demo: DemoModulesEtat }) {
   const { t } = useTranslation()
   return (

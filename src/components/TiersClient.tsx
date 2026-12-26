@@ -14,6 +14,7 @@ import ConfirmDialog from '@/components/ConfirmDialog'
 import ColumnMenu from '@/components/ColumnMenu'
 import { nextSort, sortRows, type SortState, type SortDir } from '@/lib/table-sort'
 import { distinctValues, applyColumnFilters, toggleColumnValue, onlyColumnValue, clearColumnFilter, type ColumnFilters } from '@/lib/table-filter'
+import Illustration from '@/components/ui/Illustration'
 
 export interface TiersRow {
   id:          string
@@ -377,7 +378,7 @@ export default function TiersClient({ tiers, canMerge = false }: { tiers: TierRo
 
       {filtered.length === 0 ? (
         <div className="card p-10 text-center">
-          <div className="mb-3 flex justify-center">{search || zone !== 'all' || onlyCritique ? <Search size={40} className="text-gray-300" aria-hidden="true" /> : <Handshake size={40} className="text-gray-300" aria-hidden="true" />}</div>
+          <Illustration id={search || zone !== 'all' || onlyCritique ? 'V12' : 'V3'} />
           <p className="text-gray-600">{search || zone !== 'all' || onlyCritique ? t.tiers.noMatch : t.tiers.noTiers}</p>
         </div>
       ) : (
