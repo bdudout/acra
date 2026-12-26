@@ -766,7 +766,7 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
               {biens.map(b => (
                 <div key={b.id} className="flex gap-2 items-start p-3 border border-gray-200 rounded-lg">
                   <div className="min-w-0 flex-1 space-y-2">
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-[2fr_1fr] gap-2">
                       <AutocompleteInput
                         field="bienSupport"
                         value={b.nom} onChange={v => updateBien(b.id, 'nom', v)}
@@ -785,7 +785,7 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
                       <textarea
                         id={`bs-desc-${b.id}`} aria-label={t.workshop.descLabel} rows={2}
                         value={b.description} onChange={e => updateBien(b.id, 'description', e.target.value)}
-                        className="input text-sm resize-y sm:col-span-3" placeholder={t.workshop.a1.bsDescPh}
+                        className="input text-sm resize-y sm:col-span-2" placeholder={t.workshop.a1.bsDescPh}
                       />
                     </div>
                     {vms.length > 0 && (() => {

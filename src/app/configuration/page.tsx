@@ -1451,7 +1451,7 @@ export default function ConfigurationPage() {
                 const interrupteurs = g.items.filter(o => !o.choix)
                 return (
                 <SectionRepliable key={g.menu} niveau={3} titre={libelleMenu(g.menu)} resume={
-                  <div className="flex flex-col gap-x-6 gap-y-0.5 max-lg:sm:pb-2.5 max-lg:sm:pl-10 lg:w-[40rem] lg:flex-row lg:justify-between lg:py-2.5">
+                  <div className="flex flex-col gap-x-6 gap-y-0.5 max-lg:sm:pb-2.5 max-lg:sm:pl-10 lg:w-[40rem] lg:max-w-full lg:flex-row lg:justify-between lg:text-left lg:py-2.5">
                     <span className="min-w-0">{g.items.map(o => o.title).join(' · ')}</span>
                     <span className="shrink-0 font-medium text-gray-900">{t.features.resumeActives.replace('{n}', String(interrupteurs.filter(valeurEffective).length)).replace('{total}', String(interrupteurs.length))}</span>
                   </div>
