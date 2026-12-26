@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { prisma } from '@/lib/prisma'
 import Navbar from '@/components/Navbar'
+import EnTetePage from '@/components/ui/EnTetePage'
 import { getServerT, getServerLocale } from '@/lib/i18n'
 import { getAnalyseScope } from '@/lib/org-context.server'
 import { getOrgConfig } from '@/lib/org-config.server'
@@ -57,35 +58,36 @@ export default async function ConformiteSoclePage({ searchParams }: {
   const applicable = cfg.conformiteActive && usesConformiteEntity(cfg.conformiteNiveau)
   const multiSuivi = isEntiteLevelConformite(cfg.conformiteNiveau)
 
+  const retour = <Link href="/conformite" className="text-ebios-700 hover:underline">← {t.conformiteGlobal.title}</Link>
+
   return (
     <div className="min-h-screen bg-gray-50">
       <Navbar />
-      <main id="main-content" className="max-w-6xl mx-auto px-4 py-8">
-        <Link href="/conformite" className="text-sm text-ebios-600 hover:underline">← {t.conformiteGlobal.title}</Link>
-        <div className="mt-3">
+      <main id="main-content" className="cadre py-8">
           {!applicable ? (
+            <><EnTetePage avant={retour} titre={t.conformiteSocle.title} />
             <div className="card p-6">
-              <p className="text-gray-700 text-sm">{t.conformiteSocle.nonApplicable}</p>
+              <p className="text-gray-700 text-base">{t.conformiteSocle.nonApplicable}</p>
               <Link href="/configuration?section=options#conformite-config" className="inline-block mt-3 text-sm font-medium text-ebios-600 hover:underline">
                 {t.conformiteGlobal.emptyCta} →
               </Link>
-            </div>
+            </div></>
           ) : referentiels.length === 0 ? (
-            <div className="card p-6"><p className="text-gray-500 text-sm">{t.conformiteSocle.aucunReferentiel}</p></div>
+            <><EnTetePage avant={retour} titre={t.conformiteSocle.title} />
+            <div className="card p-6"><p className="text-gray-600 text-base">{t.conformiteSocle.aucunReferentiel}</p></div></>
           ) : (
             <>
               {/* Aide « ajouter un référentiel » : pertinente seulement quand on
                   choisit librement un référentiel (sélecteur), pas quand on
                   consulte la conformité d'un référentiel donné (lockRef). */}
-              {isAdminRole(instanceRole) && !lockRef && (
-                <div className="card p-4 mb-4 border-l-4 border-l-ebios-300 bg-ebios-50/40">
-                  <p className="text-sm text-gray-700">{t.conformiteSocle.customNote}</p>
-                  <Link href="/referentiels" className="inline-block mt-1.5 text-sm font-medium text-ebios-600 hover:underline">
-                    {t.conformiteSocle.customNoteLink} →
-                  </Link>
-                </div>
-              )}
               <OrgConformiteEditor
+                avant={retour}
+                note={isAdminRole(instanceRole) && !lockRef && (
+                  <p className="max-w-4xl text-sm text-gray-600">
+                    {t.conformiteSocle.customNote}{' '}
+                    <Link href="/referentiels" className="font-medium text-ebios-700 hover:underline">{t.conformiteSocle.customNoteLink} →</Link>
+                  </p>
+                )}
                 orgId={orgId}
                 orgNom={org?.nom ?? '—'}
                 referentiels={referentiels}
@@ -101,7 +103,6 @@ export default async function ConformiteSoclePage({ searchParams }: {
               />
             </>
           )}
-        </div>
       </main>
     </div>
   )

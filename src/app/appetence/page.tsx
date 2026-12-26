@@ -1,6 +1,5 @@
 import { notFound, redirect } from 'next/navigation'
 import { getServerSession } from 'next-auth'
-import { Gauge } from 'lucide-react'
 import { authOptions } from '@/lib/auth'
 import { getAnalyseScope } from '@/lib/org-context.server'
 import { hasGlobalReadDispositif, type UserRole } from '@/lib/permissions'
@@ -33,11 +32,7 @@ export default async function AppetencePage() {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       <Navbar />
-      <main id="main-content" className="max-w-6xl mx-auto px-4 py-8">
-        <header className="mb-6">
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100"><Gauge size={24} className="inline align-[-0.16em] mr-2 text-ebios-600" aria-hidden="true" />{t.appetence.title}</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">{t.appetence.subtitle}</p>
-        </header>
+      <main id="main-content" className="cadre py-8">
         <RasRadView data={data} />
         <div className="mt-6"><AppetenceHistorique /></div>
       </main>

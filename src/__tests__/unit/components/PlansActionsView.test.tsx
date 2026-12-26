@@ -31,6 +31,7 @@ vi.mock('@/lib/i18n/context', () => ({
   useTranslation: () => ({
     locale: 'fr',
     t: {
+      filtres: { title: 'Filtres' },
       entites: { filtre: { label: 'Entité', toutes: 'Toutes les entités', sousEntites: 'avec les sous-entités' } },
       pagination: { navigation: 'Pagination', resultats: '{debut} à {fin} sur {total}', parPage: 'Par page', precedente: 'Précédente', suivante: 'Suivante', page: 'Page {page} sur {pages}' },
       table: { sortAsc: 'A→Z', sortDesc: 'Z→A', sortNone: 'Sans tri', filterTitle: 'Filtrer', search: 'Rechercher', selectAll: 'Tout', selectNone: 'Aucun', onlyThis: 'Uniquement', clear: 'Effacer', menu: 'Trier et filtrer', menuFor: 'Trier et filtrer : {col}' },

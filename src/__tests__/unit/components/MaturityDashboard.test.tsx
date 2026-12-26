@@ -74,7 +74,7 @@ describe('MaturityDashboard', () => {
     render(<MaturityDashboard {...props()} />)
     const select = screen.getByLabelText('A1 Maturité cible') as HTMLSelectElement
     expect(select.value).toBe('')
-    expect(within(select).getByRole('option', { name: '= cible globale (3 — Niv3)' })).toBeTruthy()
+    expect(within(select).getByRole('option', { name: '= cible globale (3 — Niv3)', hidden: true })).toBeTruthy()
   })
 
   it('action proposée seulement pour un écart ; action existante signalée', async () => {

@@ -7,14 +7,15 @@
 // (lib/document-templates) ou téléversés. Upload/téléchargement, versions,
 // dates de revue. Cf. lib/document et /api/.../documents.
 
-import { Plus, Trash2, Download, FileText, AlertTriangle } from 'lucide-react'
+import { Plus, Trash2, Download, AlertTriangle } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from '@/lib/i18n/context'
 import { apiErrorMessage } from '@/lib/api-error'
 import ConfirmDialog from '@/components/ConfirmDialog'
+import EnTetePage from '@/components/ui/EnTetePage'
+import SectionRepliable from '@/components/ui/SectionRepliable'
 import { DOCUMENT_TYPES, DOCUMENT_PORTEES } from '@/lib/document'
 import { DOCUMENT_TEMPLATES } from '@/lib/document-templates'
-import { FilePlus2, ChevronDown } from 'lucide-react'
 import Pagination from '@/components/Pagination'
 import { useListePaginee } from '@/lib/use-liste-paginee'
 import type { MetaPagination } from '@/lib/pagination'
@@ -28,21 +29,13 @@ interface ReponseDocuments { documents: Doc[]; pagination?: MetaPagination; synt
 interface RefLite { code: string; nom: string; source: string }
 interface RiskLite { id: string; intitule: string }
 
-const TYPE_BADGE: Record<string, string> = {
-  PSSI: 'bg-ebios-100 text-ebios-700 dark:bg-ebios-500/15 dark:text-ebios-300',
-  STRATEGIE: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300',
-  POLITIQUE: 'bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300',
-  PROCEDURE: 'bg-cyan-100 text-cyan-700 dark:bg-cyan-500/15 dark:text-cyan-300',
-  PREUVE: 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300',
-  AUTRE: 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300',
-}
-
 const emptyForm = { titre: '', type: 'PSSI', portee: 'ORG', referentielId: '', risqueId: '', version: '', description: '', dateDocument: '', dateRevue: '' }
 
-function humanSize(n: number): string {
-  if (n < 1024) return `${n} o`
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} Ko`
-  return `${(n / 1024 / 1024).toFixed(1)} Mo`
+/** Taille dans la langue de l'utilisateur (« 85 o », « 12 Ko » ou « 12 kB », « 1,5 Mo »). */
+function humanSize(n: number, locale: string): string {
+  const [valeur, unit] = n < 1024 ? [n, 'byte'] : n < 1024 * 1024 ? [Math.round(n / 1024), 'kilobyte'] : [n / 1024 / 1024, 'megabyte']
+  const nom = new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: unit === 'byte' ? 'narrow' : 'short' }).formatToParts(valeur).find(p => p.type === 'unit')?.value ?? ''
+  return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(valeur)}\u00a0${nom}`
 }
 
 export default function DocumentsManager({ canManage }: { canManage: boolean }) {
@@ -104,7 +97,6 @@ export default function DocumentsManager({ canManage }: { canManage: boolean }) 
   async function del(id: string) { await fetch(`/api/documents/${id}`, { method: 'DELETE' }); setConfirmDel(null); reload() }
 
   // Modèles d'annexes (PAS, DPA, réversibilité…) : insertion en un clic comme document éditable.
-  const [showTemplates, setShowTemplates] = useState(false)
   const [insertingTpl, setInsertingTpl] = useState<string | null>(null)
   // « Déjà ajouté » : calculé par le serveur sur toute la bibliothèque (pas sur la seule page).
   const docTitres = new Set(synthese?.titresModeles ?? [])
@@ -118,57 +110,44 @@ export default function DocumentsManager({ canManage }: { canManage: boolean }) 
     reload()
   }
 
-  const inputCls = 'w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-ebios-500'
+  const inputCls = 'w-full min-h-10 px-3 py-2 text-base border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-ebios-500'
   const jour = (s: string | null) => (s ? new Date(s).toLocaleDateString(locale) : '—')
+  // Tableau : une carte par document sur téléphone, avec le nom de chaque champ.
+  const cellule = 'px-4 py-3 align-top max-sm:block max-sm:px-0 max-sm:py-0.5'
+  const etiquette = (nom: string) => <span className="mr-1 text-sm text-gray-600 sm:hidden">{nom} :</span>
   const refLabel = (code: string | null) => (code ? (refs.find(r => r.code === code)?.nom ?? code) : '—')
 
   if (loading) return <div className="text-center py-12 text-gray-500">{t.loading}</div>
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100"><FileText size={22} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {d.title}</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1 max-w-2xl">{d.subtitle}</p>
-        </div>
-        {canManage && (
-          <button onClick={openCreate} className="inline-flex items-center gap-1.5 bg-ebios-600 hover:bg-ebios-700 text-white text-sm font-medium py-2 px-3 rounded-lg">
-            <Plus size={15} aria-hidden="true" /> {d.add}
-          </button>
-        )}
-      </div>
+      <EnTetePage titre={d.title} sousTitre={<p className="max-w-3xl">{d.subtitle}</p>} actions={canManage && (
+        <button type="button" onClick={openCreate} className="btn-primary inline-flex items-center gap-2 text-sm"><Plus size={16} aria-hidden="true" /> {d.add}</button>
+      )} />
 
       {!canManage && (
-        <div className="bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-3 text-sm text-gray-500 dark:text-gray-400">{d.readOnly}</div>
+        <p className="text-sm text-gray-600">{d.readOnly}</p>
       )}
 
       {/* Modèles d'annexes contractuelles classiques — insérables en un clic. */}
       {canManage && !showForm && (
-        <div className="card overflow-hidden">
-          <button type="button" onClick={() => setShowTemplates(v => !v)} aria-expanded={showTemplates}
-            className="w-full flex items-center justify-between gap-2 px-4 py-3 text-left hover:bg-gray-50 dark:hover:bg-gray-800/60">
-            <span className="inline-flex items-center gap-2 text-sm font-medium text-gray-800 dark:text-gray-100">
-              <FilePlus2 size={16} className="text-ebios-600 dark:text-ebios-300" aria-hidden="true" /> {d.templates.title}
-            </span>
-            <ChevronDown size={16} aria-hidden="true" className={`text-gray-400 transition-transform ${showTemplates ? 'rotate-180' : ''}`} />
-          </button>
-          {showTemplates && (
-            <div className="border-t border-gray-100 dark:border-gray-700 p-4">
-              <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">{d.templates.hint}</p>
+        <SectionRepliable titre={d.templates.title} niveau={2}>
+              <p className="mb-3 text-sm text-gray-600">{d.templates.hint}</p>
+              {err && <p role="alert" className="mb-3 text-sm text-red-700">{err}</p>}
               <div className="grid gap-2 sm:grid-cols-2">
                 {DOCUMENT_TEMPLATES.map(tpl => {
                   const deja = docTitres.has(tpl.titre)
                   return (
-                    <div key={tpl.id} className="flex items-start justify-between gap-3 border border-gray-100 dark:border-gray-700 rounded-lg px-3 py-2">
+                    <div key={tpl.id} className="flex items-start justify-between gap-3 rounded-lg border border-gray-200 px-3 py-2">
                       <div className="min-w-0">
-                        <div className="text-sm font-medium text-gray-800 dark:text-gray-100">{tpl.titre}</div>
-                        <div className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">{tpl.description}</div>
+                        <div className="text-base font-medium text-gray-900">{tpl.titre}</div>
+                        <div className="mt-0.5 text-sm text-gray-600">{tpl.description}</div>
                       </div>
                       {deja ? (
-                        <span className="text-[11px] text-green-700 dark:text-green-300 whitespace-nowrap mt-0.5">{d.templates.added}</span>
+                        <span className="mt-0.5 whitespace-nowrap text-sm text-green-700">{d.templates.added}</span>
                       ) : (
                         <button onClick={() => insertTemplate(tpl.id)} disabled={insertingTpl === tpl.id}
-                          className="text-xs font-medium text-ebios-600 hover:text-ebios-700 whitespace-nowrap disabled:opacity-50 mt-0.5">
+                          className="min-h-6 whitespace-nowrap text-sm font-medium text-ebios-700 hover:underline disabled:opacity-50 pointer-coarse:min-h-11">
                           {insertingTpl === tpl.id ? d.templates.inserting : d.templates.insert}
                         </button>
                       )}
@@ -176,9 +155,7 @@ export default function DocumentsManager({ canManage }: { canManage: boolean }) 
                   )
                 })}
               </div>
-            </div>
-          )}
-        </div>
+        </SectionRepliable>
       )}
 
       {showForm && canManage && (
@@ -187,7 +164,7 @@ export default function DocumentsManager({ canManage }: { canManage: boolean }) 
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block sm:col-span-2"><span className="text-sm text-gray-700 dark:text-gray-300">{d.champ.fichier}</span>
               <input type="file" onChange={e => setFile(e.target.files?.[0] ?? null)} className={`mt-1 ${inputCls}`} required />
-              <span className="block text-xs text-gray-400 mt-1">{d.fichierHint}</span></label>
+              <span className="mt-1 block text-sm text-gray-600">{d.fichierHint}</span></label>
             <label className="block"><span className="text-sm text-gray-700 dark:text-gray-300">{d.champ.titre}</span>
               <input className={`mt-1 ${inputCls}`} value={form.titre} onChange={e => setForm({ ...form, titre: e.target.value })} required /></label>
             <label className="block"><span className="text-sm text-gray-700 dark:text-gray-300">{d.champ.type}</span>
@@ -199,7 +176,7 @@ export default function DocumentsManager({ canManage }: { canManage: boolean }) 
                 {DOCUMENT_PORTEES.map(p => <option key={p} value={p}>{d.porteeOpt[p]}</option>)}
               </select></label>
             {['PSSI', 'POLITIQUE'].includes(form.type) && form.portee !== 'REFERENTIEL' && (
-              <p className="text-xs text-ebios-600 dark:text-ebios-300">{d.linkRefHint}</p>
+              <p className="text-sm text-gray-700">{d.linkRefHint}</p>
             )}
             {form.portee === 'REFERENTIEL' && (
               <label className="block"><span className="text-sm text-gray-700 dark:text-gray-300">{d.champ.referentiel}</span>
@@ -225,7 +202,7 @@ export default function DocumentsManager({ canManage }: { canManage: boolean }) 
               <input className={`mt-1 ${inputCls}`} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} /></label>
           </div>
           <div className="flex gap-2">
-            <button type="submit" disabled={busy} className="bg-ebios-600 hover:bg-ebios-700 text-white text-sm font-medium py-2 px-4 rounded-lg disabled:opacity-50">{busy ? d.uploading : t.save}</button>
+            <button type="submit" disabled={busy} className="btn-primary text-sm">{busy ? d.uploading : t.save}</button>
             <button type="button" onClick={() => setShowForm(false)} className="btn-secondary text-sm py-2 px-4">{t.cancel}</button>
           </div>
         </form>
@@ -233,58 +210,62 @@ export default function DocumentsManager({ canManage }: { canManage: boolean }) 
 
       {(synthese?.total ?? 0) > 0 && (
         <div className="flex flex-wrap gap-2 items-center">
-          <input value={liste.recherche} onChange={e => liste.setRecherche(e.target.value)} placeholder={t.search} aria-label={t.search} className="px-2 py-1.5 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm min-w-[200px]" />
-          <select value={liste.param('type')} onChange={e => liste.definir({ type: e.target.value })} aria-label={d.champ.type} className="px-2 py-1.5 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm">
+          <input value={liste.recherche} onChange={e => liste.setRecherche(e.target.value)} placeholder={t.search} aria-label={t.search} className="min-h-10 rounded-lg border border-gray-300 bg-white px-3 py-2 text-base pointer-coarse:min-h-11 dark:bg-gray-800 dark:border-gray-600 min-w-[200px] max-sm:w-full" />
+          <select value={liste.param('type')} onChange={e => liste.definir({ type: e.target.value })} aria-label={d.champ.type} className="min-h-10 rounded-lg border border-gray-300 bg-white px-3 py-2 text-base pointer-coarse:min-h-11 dark:bg-gray-800 dark:border-gray-600">
             <option value="">{d.champ.type}</option>
             {DOCUMENT_TYPES.map(ty => <option key={ty} value={ty}>{d.typeOpt[ty]}</option>)}
           </select>
-          <select value={liste.param('portee')} onChange={e => liste.definir({ portee: e.target.value })} aria-label={d.champ.portee} className="px-2 py-1.5 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm">
+          <select value={liste.param('portee')} onChange={e => liste.definir({ portee: e.target.value })} aria-label={d.champ.portee} className="min-h-10 rounded-lg border border-gray-300 bg-white px-3 py-2 text-base pointer-coarse:min-h-11 dark:bg-gray-800 dark:border-gray-600">
             <option value="">{d.champ.portee}</option>
             {DOCUMENT_PORTEES.map(p => <option key={p} value={p}>{d.porteeOpt[p]}</option>)}
           </select>
           {(liste.recherche || liste.param('type') || liste.param('portee')) && (
-            <button onClick={() => { liste.setRecherche(''); liste.definir({ q: null, type: null, portee: null }) }} className="text-xs text-ebios-600 hover:underline">✕ {t.filtres.reset}</button>
+            <button onClick={() => { liste.setRecherche(''); liste.definir({ q: null, type: null, portee: null }) }} className="min-h-6 text-sm text-ebios-700 hover:underline pointer-coarse:min-h-11">✕ {t.filtres.reset}</button>
           )}
         </div>
       )}
 
       {(synthese?.total ?? 0) === 0 ? (
-        <div className="card p-10 text-center text-gray-400 dark:text-gray-500 text-sm">{d.empty}</div>
+        <div className="card p-10 text-center text-base text-gray-600">{d.empty}</div>
       ) : (
-        <div className="card overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-gray-50 dark:bg-gray-800 text-gray-500 dark:text-gray-400 text-xs">
+        <div className="card sm:overflow-x-auto">
+          <table className="w-full text-base max-sm:block">
+            <thead className="border-b border-gray-200 text-sm text-gray-600 max-sm:hidden">
               <tr>
-                <th className="text-left font-medium px-3 py-2">{d.col.titre}</th>
-                <th className="text-left font-medium px-3 py-2">{d.col.type}</th>
-                <th className="text-left font-medium px-3 py-2">{d.col.rattachement}</th>
-                <th className="text-left font-medium px-3 py-2">{d.col.taille}</th>
-                <th className="text-left font-medium px-3 py-2">{d.col.revue}</th>
-                <th className="px-3 py-2"></th>
+                <th scope="col" className="px-4 py-3 text-left font-semibold">{d.col.titre}</th>
+                <th scope="col" className="px-4 py-3 text-left font-semibold">{d.col.revue}</th>
+                <th scope="col" className="px-4 py-3 text-left font-semibold">{d.col.type}</th>
+                <th scope="col" className="px-4 py-3 text-left font-semibold">{d.col.rattachement}</th>
+                <th scope="col" className="px-4 py-3 text-right font-semibold">{d.col.taille}</th>
+                <td></td>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-gray-200 max-sm:block">
               {docs.map(x => (
-                <tr key={x.id} className="border-t border-gray-100 dark:border-gray-700">
-                  <td className="px-3 py-2">
-                    <div className="font-medium text-gray-800 dark:text-gray-100">{x.titre}{x.version && <span className="text-[11px] text-gray-400 ml-1.5">{x.version}</span>}</div>
-                    <div className="text-[11px] text-gray-400">{x.fichierNom}</div>
+                <tr key={x.id} className="max-sm:block max-sm:px-4 max-sm:py-3">
+                  <td className={cellule}>
+                    <div className="text-gray-900 wrap-break-word"><span className="font-semibold">{x.titre}</span>{x.version && <span className="ml-2 text-sm text-gray-600">{x.version}</span>}</div>
+                    <div className="text-sm text-gray-600 break-all">{x.fichierNom}</div>
                   </td>
-                  <td className="px-3 py-2"><span className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${TYPE_BADGE[x.type] ?? TYPE_BADGE.AUTRE}`}>{d.typeOpt[x.type as keyof typeof d.typeOpt] ?? x.type}</span></td>
-                  <td className="px-3 py-2 text-gray-500 dark:text-gray-400">
-                    {x.portee === 'REFERENTIEL' ? refLabel(x.referentielCode) : x.portee === 'RISQUE' ? (risks.find(r => r.id === x.risqueId)?.intitule ?? d.porteeOpt.RISQUE) : d.porteeOpt.ORG}
+                  <td className={`${cellule} whitespace-nowrap tabular-nums text-gray-900`}>{etiquette(d.col.revue)}<span>{jour(x.dateRevue)}</span></td>
+                  <td className={`${cellule} text-gray-700`}>{etiquette(d.col.type)}<span>{d.typeOpt[x.type as keyof typeof d.typeOpt] ?? x.type}</span></td>
+                  <td className={`${cellule} text-gray-700`}>
+                    {etiquette(d.col.rattachement)}<span>{x.portee === 'REFERENTIEL' ? refLabel(x.referentielCode) : x.portee === 'RISQUE' ? (risks.find(r => r.id === x.risqueId)?.intitule ?? d.porteeOpt.RISQUE) : d.porteeOpt.ORG}</span>
                   </td>
-                  <td className="px-3 py-2 text-gray-500 dark:text-gray-400 tabular-nums whitespace-nowrap">{humanSize(x.taille)}</td>
-                  <td className="px-3 py-2 text-gray-500 dark:text-gray-400 tabular-nums whitespace-nowrap">{jour(x.dateRevue)}</td>
-                  <td className="px-3 py-2 text-right whitespace-nowrap">
-                    <a href={`/api/documents/${x.id}/download`} className="text-gray-400 hover:text-ebios-600 p-1 inline-block" aria-label={d.download}><Download size={15} aria-hidden="true" /></a>
-                    {canManage && <button onClick={() => setConfirmDel(x.id)} className="text-gray-400 hover:text-red-600 p-1" aria-label={t.delete}><Trash2 size={15} aria-hidden="true" /></button>}
+                  <td className={`${cellule} whitespace-nowrap tabular-nums text-gray-700 sm:text-right`}>{etiquette(d.col.taille)}<span>{humanSize(x.taille, locale)}</span></td>
+                  <td className={`${cellule} max-sm:pt-2`}>
+                    <div className="flex items-center gap-1 max-sm:-ml-2 sm:justify-end">
+                      <a href={`/api/documents/${x.id}/download`} aria-label={`${d.download} — ${x.titre}`}
+                        className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-ebios-700 hover:bg-gray-100 pointer-coarse:min-h-11"><Download size={16} aria-hidden="true" /> {d.download}</a>
+                      {canManage && <button type="button" onClick={() => setConfirmDel(x.id)} aria-label={`${t.delete} — ${x.titre}`} title={t.delete}
+                        className="inline-flex size-9 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100 hover:text-red-700 pointer-coarse:size-11"><Trash2 size={16} aria-hidden="true" /></button>}
+                    </div>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <div className="px-3"><Pagination pagination={liste.pagination} onPage={page => liste.definir({ page })} onTaille={taille => liste.definir({ taille })} /></div>
+          <div className="border-t border-gray-200 px-4"><Pagination pagination={liste.pagination} onPage={page => liste.definir({ page })} onTaille={taille => liste.definir({ taille })} /></div>
         </div>
       )}
 

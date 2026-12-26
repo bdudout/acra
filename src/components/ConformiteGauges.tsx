@@ -1,5 +1,3 @@
-import { donutSegments } from '@/lib/donut'
-
 export interface GaugesLabels {
   actuelle: string; actuelleHint: string
   avecDerog: string; avecDerogHint: string
@@ -14,73 +12,52 @@ const C_ACCEPT = '#64748b'   // ardoise (acceptation de risque — parqué)
 const C_PLAN = '#2563eb'     // bleu (plan d'action — à venir)
 const C_PARTIEL = '#f59e0b'  // ambre (partiel non traité — en cours)
 
-// Un cadran (anneau) : parts « couvertes » colorées sur un total « pertinents »,
-// le reste laissant voir la piste neutre ; taux au centre.
-function Gauge({ taux, covered, pertinents, title, hint, size = 116 }: {
-  taux: number
-  covered: { value: number; color: string }[]
-  pertinents: number
-  title: string
-  hint: string
-  size?: number
-}) {
-  const stroke = 14
-  const r = (size - stroke) / 2
-  const circ = 2 * Math.PI * r
-  const parts = [
-    ...covered.map((c, i) => ({ key: `c${i}`, value: c.value, color: c.color })),
-    { key: 'reste', value: Math.max(0, pertinents - covered.reduce((s, c) => s + c.value, 0)), color: 'transparent' },
-  ]
-  const { segments } = donutSegments(parts, circ)
+interface Part { value: number; color: string }
+
+// Un taux : nom et définition à gauche, barre de 0 à 100 % (parts couvertes, puis piste neutre), pourcentage à droite.
+function Barre({ taux, parts, pertinents, titre, definition }: { taux: number; parts: Part[]; pertinents: number; titre: string; definition: string }) {
   return (
-    <div className="flex flex-col items-center text-center">
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={`${title} ${taux}%`}>
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke}
-          className="stroke-gray-200 dark:stroke-gray-700" />
-        <g transform={`rotate(-90 ${size / 2} ${size / 2})`}>
-          {segments.map(s => s.color !== 'transparent' && s.len > 0 && (
-            <circle key={s.key} cx={size / 2} cy={size / 2} r={r} fill="none" stroke={s.color} strokeWidth={stroke}
-              strokeLinecap="butt" strokeDasharray={`${s.len} ${s.gap}`} strokeDashoffset={s.offset} />
-          ))}
-        </g>
-        <text x="50%" y="50%" textAnchor="middle" dominantBaseline="central"
-          className="fill-gray-900 dark:fill-gray-50 font-bold" style={{ fontSize: 24 }}>{taux}%</text>
-      </svg>
-      <div className="mt-2 text-sm font-semibold text-gray-800 dark:text-gray-100">{title}</div>
-      <div className="text-[11px] text-gray-500 dark:text-gray-400 leading-tight max-w-[16rem]">{hint}</div>
-    </div>
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 md:grid-cols-[minmax(0,19rem)_minmax(0,1fr)_4.5rem]">
+      <div>
+        <div className="font-semibold text-gray-900">{titre}</div>
+        <div className="text-sm text-gray-600">{definition}</div>
+      </div>
+      <div role="img" aria-label={`${titre} ${taux}%`} className="flex h-5 gap-px overflow-hidden rounded-sm bg-gray-200 max-md:order-last max-md:col-span-2 dark:bg-gray-600">
+        {pertinents > 0 && parts.filter(p => p.value > 0).map(p => <span key={p.color} style={{ width: `${(p.value / pertinents) * 100}%`, backgroundColor: p.color }} />)}
+      </div>
+      <div aria-hidden="true" className="text-right text-2xl font-bold tabular-nums text-gray-900">{taux}%</div>
+    </li>
   )
 }
 
 /**
- * Trois cadrans de conformité globale (tous référentiels), progressifs :
+ * Trois taux de conformité globale (tous référentiels), progressifs, sur une échelle commune de 0 à 100 % :
  *  1. Actuelle : conformes / pertinents.
  *  2. Avec dérogations : + écarts couverts par dérogation OU acceptation de risque.
  *  3. Cible : + écarts couverts par dérogation OU plan d'action (→ conformité à terme).
  * couvDerog / couvAccept / couvPlan sont mutuellement exclusifs (cf. conformiteStats).
- * Thème clair/sombre géré.
  */
 export default function ConformiteGauges({ conforme, pertinents, couvDerog, couvAccept, couvPlan, partiel, labels }: {
   conforme: number; pertinents: number; couvDerog: number; couvAccept: number; couvPlan: number; partiel: number
   labels: GaugesLabels
 }) {
   const pct = (n: number) => (pertinents > 0 ? Math.round((n / pertinents) * 100) : 0)
-  // Les partiels non traités (ambre) restent visibles dans les trois cadrans.
+  const c = { value: conforme, color: C_CONFORME }, d = { value: couvDerog, color: C_DEROGE }
+  // Les partiels non traités (ambre) restent visibles dans les trois barres.
   const p = { value: partiel, color: C_PARTIEL }
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-        <Gauge taux={pct(conforme)} pertinents={pertinents} title={labels.actuelle} hint={labels.actuelleHint}
-          covered={[{ value: conforme, color: C_CONFORME }, p]} />
-        <Gauge taux={pct(conforme + couvDerog + couvAccept)} pertinents={pertinents} title={labels.avecDerog} hint={labels.avecDerogHint}
-          covered={[{ value: conforme, color: C_CONFORME }, { value: couvDerog, color: C_DEROGE }, { value: couvAccept, color: C_ACCEPT }, p]} />
-        <Gauge taux={pct(conforme + couvDerog + couvPlan)} pertinents={pertinents} title={labels.cible} hint={labels.cibleHint}
-          covered={[{ value: conforme, color: C_CONFORME }, { value: couvDerog, color: C_DEROGE }, { value: couvPlan, color: C_PLAN }, p]} />
-      </div>
+    <div className="space-y-6">
+      <ul className="space-y-5">
+        <Barre taux={pct(conforme)} pertinents={pertinents} titre={labels.actuelle} definition={labels.actuelleHint} parts={[c, p]} />
+        <Barre taux={pct(conforme + couvDerog + couvAccept)} pertinents={pertinents} titre={labels.avecDerog} definition={labels.avecDerogHint}
+          parts={[c, d, { value: couvAccept, color: C_ACCEPT }, p]} />
+        <Barre taux={pct(conforme + couvDerog + couvPlan)} pertinents={pertinents} titre={labels.cible} definition={labels.cibleHint}
+          parts={[c, d, { value: couvPlan, color: C_PLAN }, p]} />
+      </ul>
 
       {/* Légende partagée */}
-      <ul className="flex flex-wrap justify-center gap-x-5 gap-y-1.5 text-xs text-gray-600 dark:text-gray-300">
+      <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-gray-700">
         {[
           { c: C_CONFORME, l: labels.legendConforme },
           { c: C_PLAN, l: labels.legendPlan },
@@ -89,11 +66,11 @@ export default function ConformiteGauges({ conforme, pertinents, couvDerog, couv
           { c: C_PARTIEL, l: labels.legendPartiel },
         ].map(x => (
           <li key={x.l} className="flex items-center gap-1.5">
-            <span className="inline-block h-2.5 w-2.5 rounded-xs" style={{ backgroundColor: x.c }} aria-hidden="true" />{x.l}
+            <span className="inline-block size-3 rounded-xs" style={{ backgroundColor: x.c }} aria-hidden="true" />{x.l}
           </li>
         ))}
         <li className="flex items-center gap-1.5">
-          <span className="inline-block h-2.5 w-2.5 rounded-xs bg-gray-200 dark:bg-gray-700" aria-hidden="true" />{labels.legendReste}
+          <span className="inline-block size-3 rounded-xs bg-gray-200 dark:bg-gray-600" aria-hidden="true" />{labels.legendReste}
         </li>
       </ul>
     </div>

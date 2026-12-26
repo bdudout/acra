@@ -114,7 +114,7 @@ export default function RattacherAxeMenu({ action, axes, onRattache }: Props) {
           if (b) setPos({ top: b.bottom + 4, right: Math.max(8, window.innerWidth - b.right) })
           setOuvert(o => !o)
         }}
-        className="text-xs font-medium text-gray-600 hover:text-gray-900 hover:underline disabled:opacity-50 dark:text-gray-300">
+        className="inline-flex min-h-6 items-center whitespace-nowrap text-sm font-medium text-gray-700 hover:text-gray-900 hover:underline disabled:opacity-50 pointer-coarse:min-h-11">
         {r.bouton}
       </button>}
       {ouvert && proposes.length > 0 && (
@@ -124,15 +124,15 @@ export default function RattacherAxeMenu({ action, axes, onRattache }: Props) {
           {proposes.map(a => (
             <li key={a.axeId} role="none">
               <button type="button" role="menuitem" tabIndex={-1} onClick={() => choisir(a)}
-                className="block w-full whitespace-normal break-words px-3 py-1.5 text-left text-xs text-gray-800 hover:bg-gray-100 dark:text-gray-100 dark:hover:bg-gray-700">
-                <span className="text-gray-500 dark:text-gray-400">{a.strategieTitre}</span> — {a.axeTitre}
-                {a.strategieStatut === 'VALIDEE' && <span className="ml-1 text-[10px] uppercase text-amber-700 dark:text-amber-300">({r.validee})</span>}
+                className="block w-full whitespace-normal break-words min-h-9 px-3 py-2 text-left text-sm text-gray-800 pointer-coarse:min-h-11 hover:bg-gray-100 dark:text-gray-100 dark:hover:bg-gray-700">
+                <span className="text-gray-600 dark:text-gray-300">{a.strategieTitre}</span> — {a.axeTitre}
+                {a.strategieStatut === 'VALIDEE' && <span className="ml-1 text-gray-600 dark:text-gray-300">({r.validee})</span>}
               </button>
             </li>
           ))}
         </ul>
       )}
-      {message && <p role={message.ok ? 'status' : 'alert'} className={`mt-1 text-xs ${message.ok ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>{message.texte}</p>}
+      {message && <p role={message.ok ? 'status' : 'alert'} className={`mt-1 text-sm ${message.ok ? 'text-green-700 dark:text-green-400' : 'text-red-700'}`}>{message.texte}</p>}
       {enAttente && <JustificationDialog onConfirm={j => void envoyer(enAttente, j)} onCancel={() => setEnAttente(null)} />}
     </div>
   )

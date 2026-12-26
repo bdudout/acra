@@ -1,8 +1,8 @@
 import { notFound, redirect } from 'next/navigation'
-import { Gauge } from 'lucide-react'
 import { getServerT, getServerLocale } from '@/lib/i18n'
 import { maturityContext, maturityReferentiels, loadMaturityProfile, orgMaturityScale } from '@/lib/maturity.server'
 import Navbar from '@/components/Navbar'
+import EnTetePage from '@/components/ui/EnTetePage'
 import MaturityDashboard from '@/components/MaturityDashboard'
 
 export const dynamic = 'force-dynamic'
@@ -29,15 +29,11 @@ export default async function MaturitePage({ searchParams }: { searchParams: Pro
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       <Navbar />
-      <main id="main-content" className="max-w-6xl mx-auto px-4 py-8">
-        <header className="mb-6">
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100"><Gauge size={24} className="inline align-[-0.16em] mr-2 text-ebios-600" aria-hidden="true" />{m.title}</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">{m.subtitle}</p>
-          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{m.manageHint}</p>
-        </header>
+      <main id="main-content" className="cadre py-8">
+        <EnTetePage titre={m.title} sousTitre={<><p>{m.subtitle}</p><p className="mt-1 text-sm">{m.manageHint}</p></>} />
         {profile
           ? <MaturityDashboard key={profile.referentiel} canManage={ctx.canManage} scale={scale} referentiels={referentiels} profile={profile} />
-          : <div className="card p-6 text-sm text-gray-500">{t.conformiteSocle.aucunReferentiel}</div>}
+          : <div className="card p-6 text-base text-gray-600">{t.conformiteSocle.aucunReferentiel}</div>}
       </main>
     </div>
   )

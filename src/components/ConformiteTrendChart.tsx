@@ -96,19 +96,21 @@ export default function ConformiteTrendChart({ points, locale, granLabels, now: 
   return (
     <div>
       {/* Sélecteur de granularité */}
-      <div className="mb-1.5 flex items-center gap-1">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
         {grans.map(g => (
-          <button key={g} type="button" onClick={() => setGran(g)}
-            className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${gran === g
+          <button key={g} type="button" aria-pressed={gran === g} onClick={() => setGran(g)}
+            className={`min-h-8 rounded-full border px-3 py-1 text-sm font-medium pointer-coarse:min-h-11 ${gran === g
               ? 'border-ebios-600 bg-ebios-600 text-white'
-              : 'border-gray-300 bg-white text-gray-500 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300'}`}>
+              : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'}`}>
             {granLabels[g]}
           </button>
         ))}
-        <span className="ml-auto text-[10px] text-gray-400">{granLabels.hint}</span>
+        <span className="text-sm text-gray-600 sm:ml-auto">{granLabels.hint}</span>
       </div>
 
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`${last}%`} className="overflow-visible">
+      {/* Téléphone : la courbe garde une taille lisible et défile dans son cadre ; la page, elle, ne défile pas en largeur. */}
+      <div className="overflow-x-auto">
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="group" aria-label={`${last}%`} className="min-w-176">
         <defs>
           <linearGradient id={gradId} x1="0" x2="0" y1="0" y2="1">
             <stop offset="0%" stopColor={stroke} stopOpacity={0.18} />
@@ -121,7 +123,7 @@ export default function ConformiteTrendChart({ points, locale, granLabels, now: 
           <g key={v}>
             <line x1={PAD_L} y1={yOf(v)} x2={W - PAD_R} y2={yOf(v)}
               className="stroke-gray-100 dark:stroke-gray-700" strokeWidth={1} strokeDasharray={v === 0 || v === 100 ? undefined : '3 3'} />
-            <text x={PAD_L - 5} y={yOf(v) + 3} textAnchor="end" fontSize={9} className="fill-gray-400 dark:fill-gray-500 tabular-nums">{v}</text>
+            <text x={PAD_L - 5} y={yOf(v) + 3} textAnchor="end" fontSize={9} className="fill-gray-600 dark:fill-gray-300 tabular-nums">{v}</text>
           </g>
         ))}
 
@@ -154,7 +156,7 @@ export default function ConformiteTrendChart({ points, locale, granLabels, now: 
         {/* Ligne 1 — libellés de sous-période (mois/trimestre/semestre) */}
         {segs.map((s, i) => s.subIndex !== null && (
           <text key={`sub${s.key}`} x={segCenterX(i)} y={PAD_T + INNER_H + 13} textAnchor="middle" fontSize={8.5}
-            className="fill-gray-500 dark:fill-gray-400">{subLabel(s)}</text>
+            className="fill-gray-600 dark:fill-gray-300">{subLabel(s)}</text>
         ))}
 
         {/* Ligne 2 — libellés d'année (repliable : ▸ replié = cliquable pour déplier,
@@ -167,6 +169,10 @@ export default function ConformiteTrendChart({ points, locale, granLabels, now: 
           return (
             <text key={`yr${year}`} x={cx} y={PAD_T + INNER_H + 30} textAnchor="middle" fontSize={9.5} fontWeight={600}
               onClick={clickable ? () => toggleYear(year) : undefined}
+              {...(clickable && {
+                role: 'button', tabIndex: 0, 'aria-expanded': !span.collapsed,
+                onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleYear(year) } },
+              })}
               className={clickable
                 ? 'fill-ebios-700 dark:fill-ebios-300 cursor-pointer underline'
                 : 'fill-gray-600 dark:fill-gray-300'}>
@@ -194,6 +200,7 @@ export default function ConformiteTrendChart({ points, locale, granLabels, now: 
           )
         })()}
       </svg>
+      </div>
     </div>
   )
 }

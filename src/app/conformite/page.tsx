@@ -1,9 +1,9 @@
-import { ShieldCheck } from 'lucide-react'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 import { prisma } from '@/lib/prisma'
 import Navbar from '@/components/Navbar'
+import EnTetePage from '@/components/ui/EnTetePage'
 import { getServerT, getServerLocale } from '@/lib/i18n'
 import { getAnalyseScope, getEffectiveRoleForOrg } from '@/lib/org-context.server'
 import { peutGererConformite, type UserRole } from '@/lib/permissions'
@@ -167,18 +167,13 @@ export default async function ConformiteGlobalPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <Navbar />
-      <main id="main-content" className="max-w-6xl mx-auto px-4 py-8">
-        <div className="mb-6 flex items-start justify-between gap-4 flex-wrap">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900"><ShieldCheck size={22} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {t.conformiteGlobal.title}</h1>
-            <p className="text-gray-500 text-sm mt-0.5">{t.conformiteGlobal.subtitle}</p>
-          </div>
-          {peutGerer && <a href="/conformite/socle" className="btn-primary text-sm shrink-0">{t.conformiteGlobal.editSocle}</a>}
-        </div>
+      <main id="main-content" className="cadre py-8">
+        <EnTetePage titre={t.conformiteGlobal.title} sousTitre={<p className="max-w-3xl">{t.conformiteGlobal.subtitle}</p>}
+          actions={peutGerer && <a href="/conformite/socle" className="btn-primary text-sm">{t.conformiteGlobal.editSocle}</a>} />
 
         {rows.length > 0 && (
-          <div className="card p-5 mb-4">
-            <h2 className="text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-4">{t.conformiteGlobal.donutTitle}</h2>
+          <div className="card mb-6 p-4 sm:p-6">
+            <h2 className="mb-5 text-xl font-semibold text-gray-900">{t.conformiteGlobal.donutTitle}</h2>
             <ConformiteGauges
               conforme={g.conforme} pertinents={gPert}
               couvDerog={g.couvDerog} couvAccept={g.couvAccept} couvPlan={g.couvPlan} partiel={g.partielNet}
@@ -197,7 +192,7 @@ export default async function ConformiteGlobalPage() {
           </div>
         )}
 
-        <div className="card p-5">
+        <div className="card p-4 sm:p-6">
           <ConformiteHeatmap
             rows={rows}
             refs={refs}
@@ -212,9 +207,10 @@ export default async function ConformiteGlobalPage() {
             pptxHrefFor={(orgId, refId) => `/api/organizations/${orgId}/conformite/soa?referentiel=${encodeURIComponent(refId)}&format=pptx`}
             soaRefusFor={(orgId) => soaRefus.get(orgId) ? t.apiErrors.SOA_LECTURE_SEULE : null}
             soaRefusLabel="SoA"
+            exportAria={t.conformiteGlobal.soaSeuleLienAria}
           />
           {rows.length > 0 && (
-            <p className="text-xs text-gray-600 mt-3">{t.conformiteGlobal.legend}</p>
+            <p className="mt-4 text-sm text-gray-600">{t.conformiteGlobal.legend}</p>
           )}
         </div>
       </main>
