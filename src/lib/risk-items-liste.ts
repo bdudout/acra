@@ -2,7 +2,7 @@
 // Règles reprises de l'écran (components/RegistreRisques) pour s'exécuter sur le serveur sur des lignes LÉGÈRES :
 // pré-filtre par palier du niveau résiduel (deep-link pilotage ?niveau=), filtres de colonnes (catégorie,
 // processus, statut), recherche, tri des colonnes. Les compteurs portent sur tout le registre.
-import { niveauBucket } from '@/lib/cartographie'
+import { correspondNiveau, creerClasseur, lireFiltreNiveau, niveauxDeRisque, type RisqueDeuxCotations, type ScaleConfig } from '@/lib/risk-scale'
 import { RISK_STATUTS } from '@/lib/risk-item'
 import { applyColumnFilters, type ColumnFilters } from '@/lib/table-filter'
 import { correspond } from '@/lib/pagination'
@@ -12,9 +12,8 @@ import { mostFrequentString } from '@/lib/most-frequent'
 export const TRIS_RISQUES = ['defaut', 'intitule', 'category', 'process', 'inherent', 'residual', 'statut', 'actions'] as const
 export type TriRisque = (typeof TRIS_RISQUES)[number]
 export const COLONNES_RISQUES = ['category', 'process', 'statut'] as const
-export const NIVEAUX_FILTRE = ['eleve', 'moyen', 'faible'] as const
 
-export interface RisqueLeger {
+export interface RisqueLeger extends RisqueDeuxCotations {
   id: string
   intitule: string
   taxonomieCode: string | null
@@ -25,8 +24,6 @@ export interface RisqueLeger {
   /** Famille de risque TIC et origine (filtres de la cartographie). */
   familleRisqueTic?: string | null
   provenance?: string | null
-  niveauInherent: number | null
-  niveauResiduel: number | null
   /** Taux d'avancement du plan d'action (calculé seulement pour le tri « actions »). */
   tauxAvancement?: number
 }
@@ -41,15 +38,16 @@ export function cleColonneRisque(r: RisqueLeger, col: string): string {
   }
 }
 
-/** Palier du niveau résiduel lu dans l'URL (eleve|moyen|faible, sans casse) ; '' sinon. */
-export function lireNiveau(v: string | null | undefined): string {
-  const n = (v ?? '').toLowerCase()
-  return (NIVEAUX_FILTRE as readonly string[]).includes(n) ? n : ''
+/** Palier du niveau résiduel lu dans l'URL (rang, ou anciens mots-clés faible|moyen|eleve) ; '' sinon. */
+export function lireNiveau(v: string | null | undefined, echelle?: Partial<ScaleConfig> | null): string {
+  return lireFiltreNiveau(v, niveauxDeRisque(echelle).length)
 }
 
 /** Base de la liste : pré-filtre par palier du niveau résiduel (comme l'écran). */
-export function baseRisques<T extends RisqueLeger>(rows: readonly T[], niveau: string): T[] {
-  return niveau ? rows.filter(x => x.niveauResiduel != null && niveauBucket(x.niveauResiduel) === niveau) : [...rows]
+export function baseRisques<T extends RisqueLeger>(rows: readonly T[], niveau: string, echelle?: Partial<ScaleConfig> | null): T[] {
+  if (!niveau) return [...rows]
+  const classer = creerClasseur(echelle), total = niveauxDeRisque(echelle).length
+  return rows.filter(x => correspondNiveau(classer({ score: x.niveauResiduel, gravite: x.niveauResiduel == null ? null : x.graviteResiduelle, vraisemblance: x.vraisemblanceResiduelle }), niveau, total))
 }
 
 /** Recherche + filtres de colonnes appliqués à la base. */

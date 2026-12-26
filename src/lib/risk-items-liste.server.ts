@@ -16,5 +16,6 @@ export async function chargerRisquesLegers(orgId: string): Promise<RisqueLeger[]
     processusNom: r.processus?.nom ?? null,
     niveauInherent: niveauRisque(r.graviteInherente, r.vraisemblanceInherente),
     niveauResiduel: niveauRisque(r.graviteResiduelle, r.vraisemblanceResiduelle),
+    graviteInherente: r.graviteInherente, vraisemblanceInherente: r.vraisemblanceInherente, graviteResiduelle: r.graviteResiduelle, vraisemblanceResiduelle: r.vraisemblanceResiduelle,
   }))
 }

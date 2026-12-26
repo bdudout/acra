@@ -20,6 +20,8 @@ type Ligne = EntiteRef & { api: EntiteApi }
 interface Formulaire { id?: string; nom: string; type: TypeEntite; codeExterne: string; alias: string; parentId: string; organisationLieeId: string; valideDu: string; valideAu: string; source: string }
 
 const VIDE: Formulaire = { nom: '', type: 'DIRECTION', codeExterne: '', alias: '', parentId: '', organisationLieeId: '', valideDu: '', valideAu: '', source: 'MANUEL' }
+/** Commande d'une ligne : icône et nom visibles. */
+const COMMANDE = 'inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-sm text-gray-700 hover:bg-gray-100 hover:text-gray-900 pointer-coarse:min-h-11'
 const jour = (d: string | null) => (d ? d.slice(0, 10) : '')
 const references = (c: Compte) => c.risques + c.incidents + c.conformites + c.plansAction + c.traitementsConformite + c.mesures
 
@@ -77,7 +79,7 @@ export default function ReferentielEntites() {
   const arbre = construireArbre(visibles)
   const orgNom = new Map(data.organisations.map(o => [o.id, o.nom]))
   const verrou = form?.id ? champsVerrouilles({ source: form.source }, data.sourceVerite) : []
-  const champ = 'mt-1 block w-full rounded-sm border border-gray-300 bg-white px-2 py-1.5 text-sm disabled:bg-gray-100 disabled:text-gray-500 dark:bg-gray-800 dark:border-gray-600'
+  const champ = 'mt-1 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-600 dark:border-gray-600'
   const fmt = (d: Date) => d.toLocaleDateString(locale)
   // Descendants exclus du choix du parent (pas de boucle).
   const descendants = new Set<string>()
@@ -93,21 +95,21 @@ export default function ReferentielEntites() {
     const details = [e.codeExterne, e.alias.length ? e.alias.join(', ') : null, e.organisationLieeId && orgNom.get(e.organisationLieeId) ? r.liee.replace('{o}', orgNom.get(e.organisationLieeId)!) : null, nb ? r.references.replace('{n}', String(nb)) : null].filter(Boolean)
     return (
       <li key={e.id}>
-        <div className={`flex flex-wrap items-center gap-2 py-1.5 border-b border-gray-100 dark:border-gray-700 ${active ? '' : 'opacity-60'}`} style={{ paddingLeft: `${niveau * 1.25}rem` }}>
-          <span className="font-medium text-sm text-gray-900 dark:text-gray-100">{e.nom}</span>
-          <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-ebios-50 text-ebios-800 dark:bg-ebios-500/15 dark:text-ebios-200">{r.types[e.type as TypeEntite] ?? e.type}</span>
-          {e.source !== 'MANUEL' && <span className="text-[11px] text-gray-500">{r.sources[e.source as keyof typeof r.sources] ?? e.source}</span>}
-          {!active && n.entite.valideAu && <span className="text-[11px] text-amber-700 dark:text-amber-300">{r.close.replace('{d}', fmt(n.entite.valideAu))}</span>}
-          {details.length > 0 && <span className="text-xs text-gray-500 dark:text-gray-400">{details.join(' · ')}</span>}
+        <div className={`flex flex-wrap items-center gap-x-2 gap-y-1 py-1.5 border-b border-gray-100 dark:border-gray-700 ${active ? '' : 'bg-gray-50'}`} style={{ paddingLeft: `${niveau * 1.25}rem` }}>
+          <span className="font-medium text-gray-900 wrap-break-word">{e.nom}</span>
+          <span className="text-sm px-1.5 py-0.5 rounded-full bg-ebios-50 text-ebios-800 dark:bg-ebios-500/15 dark:text-ebios-200">{r.types[e.type as TypeEntite] ?? e.type}</span>
+          {e.source !== 'MANUEL' && <span className="text-sm text-gray-600">{r.sources[e.source as keyof typeof r.sources] ?? e.source}</span>}
+          {!active && n.entite.valideAu && <span className="text-sm text-amber-700 dark:text-amber-300">{r.close.replace('{d}', fmt(n.entite.valideAu))}</span>}
+          {details.length > 0 && <span className="text-sm text-gray-600">{details.join(' · ')}</span>}
           {data.peutModifier && (
-            <span className="ml-auto flex gap-1">
-              <button type="button" onClick={() => editer(e)} aria-label={`${r.modifier} ${e.nom}`} title={r.modifier} className="p-1 text-gray-500 hover:text-ebios-700"><Pencil size={14} aria-hidden="true" /></button>
-              {active && <button type="button" onClick={() => { setForm(null); setReorg({ id: e.id, nom: e.nom }) }} aria-label={`${r.reorganisation.ouvrir} ${e.nom}`} title={r.reorganisation.ouvrir} className="p-1 text-gray-500 hover:text-ebios-700"><GitMerge size={14} aria-hidden="true" /></button>}
+            <span className="-ml-2 flex w-full flex-wrap gap-x-1 lg:ml-auto lg:w-auto">
+              <button type="button" onClick={() => editer(e)} aria-label={`${r.modifier} ${e.nom}`} className={COMMANDE}><Pencil size={15} aria-hidden="true" />{r.modifier}</button>
+              {active && <button type="button" onClick={() => { setForm(null); setReorg({ id: e.id, nom: e.nom }) }} aria-label={`${r.reorganisation.ouvrir} ${e.nom}`} className={COMMANDE}><GitMerge size={15} aria-hidden="true" />{r.reorganisation.ouvrir}</button>}
               {active
-                ? <button type="button" onClick={() => envoyer(`/api/referentiel-entites/${e.id}`, 'PATCH', { valideAu: new Date().toISOString().slice(0, 10) })} aria-label={`${r.clore} ${e.nom}`} title={r.clore} className="p-1 text-gray-500 hover:text-amber-700"><Archive size={14} aria-hidden="true" /></button>
-                : <button type="button" onClick={() => envoyer(`/api/referentiel-entites/${e.id}`, 'PATCH', { valideAu: null })} aria-label={`${r.rouvrir} ${e.nom}`} title={r.rouvrir} className="p-1 text-gray-500 hover:text-ebios-700"><ArchiveRestore size={14} aria-hidden="true" /></button>}
+                ? <button type="button" onClick={() => envoyer(`/api/referentiel-entites/${e.id}`, 'PATCH', { valideAu: new Date().toISOString().slice(0, 10) })} aria-label={`${r.clore} ${e.nom}`} className={COMMANDE}><Archive size={15} aria-hidden="true" />{r.clore}</button>
+                : <button type="button" onClick={() => envoyer(`/api/referentiel-entites/${e.id}`, 'PATCH', { valideAu: null })} aria-label={`${r.rouvrir} ${e.nom}`} className={COMMANDE}><ArchiveRestore size={15} aria-hidden="true" />{r.rouvrir}</button>}
               {nb === 0 && e._count.enfants === 0 && (
-                <button type="button" onClick={() => { if (window.confirm(r.confirmerSuppression.replace('{n}', e.nom))) envoyer(`/api/referentiel-entites/${e.id}`, 'DELETE') }} aria-label={`${r.supprimer} ${e.nom}`} title={r.supprimer} className="p-1 text-gray-500 hover:text-red-700"><Trash2 size={14} aria-hidden="true" /></button>
+                <button type="button" onClick={() => { if (window.confirm(r.confirmerSuppression.replace('{n}', e.nom))) envoyer(`/api/referentiel-entites/${e.id}`, 'DELETE') }} aria-label={`${r.supprimer} ${e.nom}`} className={`${COMMANDE} hover:bg-red-50 hover:text-red-700`}><Trash2 size={15} aria-hidden="true" />{r.supprimer}</button>
               )}
             </span>
           )}
@@ -118,22 +120,22 @@ export default function ReferentielEntites() {
   }
 
   return (
-    <section className="card p-4 space-y-3" aria-labelledby="referentiel-entites-titre">
+    <section className="card p-4 space-y-4" aria-labelledby="referentiel-entites-titre">
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 id="referentiel-entites-titre" className="text-sm font-semibold text-gray-800 dark:text-gray-100 flex gap-2 items-center"><Network size={16} aria-hidden="true" />{r.titre}</h2>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">{r.desc}</p>
+          <h2 id="referentiel-entites-titre" className="text-xl font-semibold text-gray-900 flex gap-2 items-center"><Network size={18} className="shrink-0" aria-hidden="true" />{r.titre}</h2>
+          <p className="max-w-prose text-sm text-gray-600 mt-1">{r.desc}</p>
         </div>
         {data.peutModifier && !form && (
-          <span className="flex gap-2">
+          <span className="flex flex-wrap gap-2">
             {!rapprocher && <button type="button" onClick={() => setRapprocher(true)} className="btn-secondary text-sm inline-flex items-center gap-1.5"><Link2 size={15} aria-hidden="true" />{r.rapprochement.ouvrir}</button>}
             {!importer && <button type="button" onClick={() => setImporter(true)} className="btn-secondary text-sm inline-flex items-center gap-1.5"><Upload size={15} aria-hidden="true" />{r.import.importer}</button>}
             <button type="button" onClick={() => { setErreur(null); setDoublons([]); setForm({ ...VIDE }) }} className="btn-primary text-sm inline-flex items-center gap-1.5"><Plus size={15} aria-hidden="true" />{r.ajouter}</button>
           </span>
         )}
       </header>
-      {!data.peutModifier && <p className="text-xs text-gray-500">{r.lectureSeule}</p>}
-      {data.sourceVerite === 'ANNUAIRE' && <p className="text-xs rounded-sm bg-amber-50 text-amber-900 dark:bg-amber-500/10 dark:text-amber-200 px-2 py-1.5">{r.annuaireFaitFoi}</p>}
+      {!data.peutModifier && <p className="text-sm text-gray-600">{r.lectureSeule}</p>}
+      {data.sourceVerite === 'ANNUAIRE' && <p className="text-sm rounded-sm bg-amber-50 text-amber-900 dark:bg-amber-500/10 dark:text-amber-200 px-2 py-1.5">{r.annuaireFaitFoi}</p>}
 
       {rapprocher && data.peutModifier && (
         <RapprochementEntitesPanel entites={data.entites.filter(e => !e.valideAu || new Date(e.valideAu) > new Date()).map(e => ({ id: e.id, nom: e.nom }))} onTermine={recharger} onFermer={() => setRapprocher(false)} />
@@ -142,40 +144,40 @@ export default function ReferentielEntites() {
         <ImportEntitesPanel connecteur={!!data.connecteur} existantes={data.entites.map(e => ({ id: e.id, nom: e.nom }))} onTermine={recharger} onFermer={() => setImporter(false)} />
       )}
       {form && (
-        <div className="rounded-sm border border-gray-200 dark:border-gray-700 p-3 space-y-3">
+        <div className="rounded-lg border border-gray-200 p-4 space-y-3">
           <div className="grid sm:grid-cols-2 gap-3">
-            <label className="text-xs text-gray-600 dark:text-gray-300">{r.nom}
+            <label className="text-sm text-gray-700">{r.nom}
               <input aria-label={r.nom} value={form.nom} disabled={verrou.includes('nom')} title={verrou.includes('nom') ? r.verrouille : undefined} onChange={ev => setForm({ ...form, nom: ev.target.value })} className={champ} />
             </label>
-            <label className="text-xs text-gray-600 dark:text-gray-300">{r.type}
+            <label className="text-sm text-gray-700">{r.type}
               <select aria-label={r.type} value={form.type} onChange={ev => setForm({ ...form, type: ev.target.value as TypeEntite })} className={champ}>
                 {TYPES_ENTITE.map(ty => <option key={ty} value={ty}>{r.types[ty]}</option>)}
               </select>
             </label>
-            <label className="text-xs text-gray-600 dark:text-gray-300">{r.code}
+            <label className="text-sm text-gray-700">{r.code}
               <input aria-label={r.code} value={form.codeExterne} placeholder={r.codePh} disabled={verrou.includes('codeExterne')} title={verrou.includes('codeExterne') ? r.verrouille : undefined} onChange={ev => setForm({ ...form, codeExterne: ev.target.value })} className={champ} />
             </label>
-            <label className="text-xs text-gray-600 dark:text-gray-300">{r.alias}
+            <label className="text-sm text-gray-700">{r.alias}
               <input aria-label={r.alias} value={form.alias} placeholder={r.aliasPh} onChange={ev => setForm({ ...form, alias: ev.target.value })} className={champ} />
             </label>
-            <label className="text-xs text-gray-600 dark:text-gray-300">{r.parent}
+            <label className="text-sm text-gray-700">{r.parent}
               <select aria-label={r.parent} value={form.parentId} disabled={verrou.includes('parentId')} title={verrou.includes('parentId') ? r.verrouille : undefined} onChange={ev => setForm({ ...form, parentId: ev.target.value })} className={champ}>
                 <option value="">{r.aucunParent}</option>
                 {lignes.filter(e => !descendants.has(e.id)).sort((a, b) => a.nom.localeCompare(b.nom)).map(e => <option key={e.id} value={e.id}>{e.nom}</option>)}
               </select>
             </label>
             {form.type === 'FILIALE' && (
-              <label className="text-xs text-gray-600 dark:text-gray-300">{r.organisationLiee}
+              <label className="text-sm text-gray-700">{r.organisationLiee}
                 <select aria-label={r.organisationLiee} value={form.organisationLieeId} onChange={ev => setForm({ ...form, organisationLieeId: ev.target.value })} className={champ}>
                   <option value="">{r.aucuneOrganisation}</option>
                   {data.organisations.map(o => <option key={o.id} value={o.id}>{o.nom}</option>)}
                 </select>
               </label>
             )}
-            <label className="text-xs text-gray-600 dark:text-gray-300">{r.valideDu}
+            <label className="text-sm text-gray-700">{r.valideDu}
               <input aria-label={r.valideDu} type="date" value={form.valideDu} onChange={ev => setForm({ ...form, valideDu: ev.target.value })} className={champ} />
             </label>
-            <label className="text-xs text-gray-600 dark:text-gray-300">{r.valideAu}
+            <label className="text-sm text-gray-700">{r.valideAu}
               <input aria-label={r.valideAu} type="date" value={form.valideAu} onChange={ev => setForm({ ...form, valideAu: ev.target.value })} className={champ} />
             </label>
           </div>
@@ -183,26 +185,26 @@ export default function ReferentielEntites() {
             <div role="alert" className="text-sm rounded-sm bg-amber-50 text-amber-900 dark:bg-amber-500/10 dark:text-amber-200 px-2 py-1.5">
               <p>{r.doublon}</p>
               <ul className="list-disc ml-5">{doublons.map(d => <li key={d.id}>{d.nom}</li>)}</ul>
-              <button type="button" onClick={() => enregistrer(true)} className="btn-secondary text-xs mt-1">{r.creerQuandMeme}</button>
+              <button type="button" onClick={() => enregistrer(true)} className="btn-secondary text-sm mt-1">{r.creerQuandMeme}</button>
             </div>
           )}
-          {erreur && <p role="alert" className="text-sm text-red-600">{erreur}</p>}
+          {erreur && <p role="alert" className="text-sm text-red-700">{erreur}</p>}
           <div className="flex gap-2">
             <button type="button" onClick={() => enregistrer()} className="btn-primary text-sm">{r.enregistrer}</button>
             <button type="button" onClick={() => { setForm(null); setDoublons([]); setErreur(null) }} className="btn-secondary text-sm">{r.annuler}</button>
           </div>
         </div>
       )}
-      {!form && erreur && <p role="alert" className="text-sm text-red-600">{erreur}</p>}
+      {!form && erreur && <p role="alert" className="text-sm text-red-700">{erreur}</p>}
 
       {reorg && data.peutModifier && (
         <ReorganisationEntitePanel key={reorg.id} entite={reorg} entites={lignes.filter(e => estActive(e)).map(e => ({ id: e.id, nom: e.nom }))}
           onTermine={() => { setReorg(null); setVersion(v => v + 1); recharger() }} onAnnuler={() => setReorg(null)} />
       )}
-      <label className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
+      <label className="flex items-center gap-2 text-sm text-gray-700 pointer-coarse:min-h-11">
         <input type="checkbox" checked={closes} onChange={ev => setCloses(ev.target.checked)} aria-label={r.afficherCloses} />{r.afficherCloses}
       </label>
-      {arbre.length === 0 ? <p className="text-sm italic text-gray-600">{r.vide}</p> : <ul>{arbre.map(n => rendreNoeud(n, 0))}</ul>}
+      {arbre.length === 0 ? <p className="text-sm text-gray-600">{r.vide}</p> : <ul>{arbre.map(n => rendreNoeud(n, 0))}</ul>}
       <HistoriqueEntites key={version} />
     </section>
   )

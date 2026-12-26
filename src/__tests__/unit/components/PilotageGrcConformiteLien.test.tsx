@@ -1,5 +1,6 @@
 // Recette 2026-12-16 (v2-couloir-3, KO-D2) : le lien « Conformité » du cockpit renvoyait la DIRECTION_METIER
 // (qui ne lit pas la conformité) vers le tableau de bord. Sans droit de lecture, aucun lien vers /conformite.
+import { totauxRisques } from '../../helpers/totaux-risques'
 import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import PilotageGrc from '@/components/PilotageGrc'
@@ -17,7 +18,7 @@ vi.mock('@/components/NouvelleAnalyseMenu', () => ({ default: () => null }))
 vi.mock('@/components/ProjetsSuivi', () => ({ default: () => null }))
 vi.mock('@/components/HeatmapGridHtml', () => ({ default: () => null }))
 
-const vide = { total: 0, eleve: 0, moyen: 0, faible: 0, nonCote: 0 }
+const vide = totauxRisques({ total: 0, eleve: 0, moyen: 0, faible: 0, nonCote: 0 })
 const actions = { total: 0, faits: 0, enCours: 0, aFaire: 0, enRetard: 0, tauxAvancement: 0 }
 const ROLLUP = { active: true, orgCount: 1, modules: { incidents: false, controles: false, audit: false, appetit: false, kri: false, reglementaire: false }, consolide: { risques: vide, actions }, parOrg: [] }
 beforeEach(() => {

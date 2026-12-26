@@ -16,6 +16,8 @@ export async function GET() {
   const scope = await getAnalyseScope(userId, userRole)
   const cfg = await getOrgConfig(scope.activeOrgId)
   return NextResponse.json({
+    // Rôle EFFECTIF dans l'organisation active : le menu l'affiche ; les droits restent vérifiés par chaque route.
+    role: scope.role,
     registreRisquesActive: cfg.registreRisquesActive,
     incidentsActive: cfg.incidentsActive,
     controlePermanentActive: cfg.controlePermanentActive,

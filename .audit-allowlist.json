@@ -1,11 +1,4 @@
 {
   "_comment": "Exceptions d'audit npm SCOPÉES et DOCUMENTÉES. Chaque entrée suspend UNE advisory précise (par GHSA) sur UN paquet précis, avec justification et date de revue. scripts/audit-check.mjs échoue sur toute advisory moderate+ NON listée ici. À vider dès qu'un correctif amont existe (préférer un override dans package.json).",
-  "allow": [
-    {
-      "ghsa": "GHSA-c6wh-w8c3-cv3g",
-      "package": "glob",
-      "reason": "Contournement du motif ignore absolu quand root/cwd contient des accolades. Chemin exceljs > archiver > archiver-utils > glob, utilisé seulement par archiver.glob(), qu ACRA n appelle jamais (exceljs lit/écrit des classeurs, aucun motif de glob ni cwd issu d une saisie utilisateur). Seul correctif proposé : rétrograder exceljs (cassant). À retirer quand exceljs/archiver passent à un glob corrigé. L entrée minimatch (GHSA-g3hv-75wg-m249) est retirée : plus signalée.",
-      "review": "2027-01-15"
-    }
-  ]
+  "allow": []
 }

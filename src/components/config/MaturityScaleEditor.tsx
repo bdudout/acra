@@ -9,10 +9,11 @@
  * /api/admin/organization-config (champ echelleMaturite).
  */
 import { useEffect, useMemo, useState } from 'react'
+import SectionRepliable from '@/components/ui/SectionRepliable'
 import { useTranslation } from '@/lib/i18n/context'
 import { MATURITY_LEVELS, resolveMaturityScale, type MaturityScaleLevel } from '@/lib/maturity'
 
-export default function MaturityScaleEditor({ isAdmin }: { isAdmin: boolean }) {
+export default function MaturityScaleEditor({ isAdmin, ouvertParDefaut = true }: { isAdmin: boolean; ouvertParDefaut?: boolean }) {
   const { t } = useTranslation()
   const m = t.maturite
   const defaults = useMemo<MaturityScaleLevel[]>(() => {
@@ -57,44 +58,43 @@ export default function MaturityScaleEditor({ isAdmin }: { isAdmin: boolean }) {
   }
 
   return (
-    <section id="maturite-echelle" className="card p-5 mt-8 scroll-mt-24">
-      <h2 className="text-base font-semibold text-gray-800">{m.scale.title}</h2>
-      <p className="text-sm text-gray-500 mt-1">{m.scale.desc}</p>
-      <div className="mt-4 overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-left text-xs text-gray-500">
-              <th className="py-1 pr-3 w-16">{m.scale.level}</th>
-              <th className="py-1 pr-3 w-64">{m.scale.label}</th>
-              <th className="py-1">{m.scale.definition}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {scale.map(l => (
-              <tr key={l.niveau} className="border-t border-gray-100">
-                <td className="py-2 pr-3 font-mono font-semibold text-ebios-700">{l.niveau}</td>
-                <td className="py-2 pr-3">
-                  <input aria-label={`${m.scale.level} ${l.niveau} — ${m.scale.label}`} value={l.libelle} readOnly={!isAdmin} maxLength={80}
-                    onChange={e => update(l.niveau, 'libelle', e.target.value)}
-                    className="w-full rounded-sm border border-gray-300 px-2 py-1.5 text-sm read-only:bg-gray-50" />
-                </td>
-                <td className="py-2">
-                  <input aria-label={`${m.scale.level} ${l.niveau} — ${m.scale.definition}`} value={l.definition} readOnly={!isAdmin} maxLength={500}
-                    onChange={e => update(l.niveau, 'definition', e.target.value)}
-                    className="w-full rounded-sm border border-gray-300 px-2 py-1.5 text-sm read-only:bg-gray-50" />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+    <SectionRepliable id="maturite-echelle" titre={m.scale.title} ouvertParDefaut={ouvertParDefaut}>
+      <p className="max-w-prose text-sm text-gray-600">{m.scale.desc}</p>
+      <div className="mt-4 divide-y divide-gray-200">
+        {scale.map((l, i) => {
+          // Titres de colonne sur la première ligne en grand écran, sur chaque niveau en mobile.
+          const titre = `mb-1 block text-sm font-medium text-gray-700 ${i > 0 ? 'md:hidden' : ''}`
+          return (
+            <div key={l.niveau} className="grid gap-x-4 gap-y-2 py-3 md:grid-cols-[4rem_minmax(0,16rem)_minmax(0,1fr)]">
+              <div className="flex items-center gap-2 md:block">
+                <span className={`text-sm font-medium text-gray-700 md:mb-1 md:block ${i > 0 ? 'md:hidden' : ''}`}>{m.scale.level}</span>
+                <span className="text-lg font-bold text-ebios-700 md:leading-[2.75rem]">{l.niveau}</span>
+              </div>
+              <div>
+                <span aria-hidden="true" className={titre}>{m.scale.label}</span>
+                <input aria-label={`${m.scale.level} ${l.niveau} — ${m.scale.label}`} value={l.libelle} readOnly={!isAdmin} maxLength={80}
+                  onChange={e => update(l.niveau, 'libelle', e.target.value)}
+                  className="input font-medium read-only:bg-gray-50 dark:read-only:bg-gray-900" />
+              </div>
+              <div>
+                <span aria-hidden="true" className={titre}>{m.scale.definition}</span>
+                {/* Définition entière à l'écran ; la donnée reste sur une seule ligne. */}
+                <textarea aria-label={`${m.scale.level} ${l.niveau} — ${m.scale.definition}`} value={l.definition} readOnly={!isAdmin} maxLength={500} rows={1}
+                  onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.preventDefault() }}
+                  onChange={e => update(l.niveau, 'definition', e.target.value.replace(/\s*[\r\n]+\s*/g, ' '))}
+                  className="input block field-sizing-content min-h-11 resize-y read-only:bg-gray-50 dark:read-only:bg-gray-900" />
+              </div>
+            </div>
+          )
+        })}
       </div>
       {isAdmin && (
         <div className="mt-4 flex items-center gap-3 flex-wrap">
           <button type="button" disabled={saving} onClick={() => save(scale)} className="btn-primary text-sm disabled:opacity-50">{m.save}</button>
           <button type="button" disabled={saving} onClick={() => { setScale(defaults); save(defaults) }} className="btn-secondary text-sm disabled:opacity-50">{m.scale.reset}</button>
-          {message && <span role="status" className="text-xs text-gray-600">{message}</span>}
+          {message && <span role="status" className="text-sm text-gray-700">{message}</span>}
         </div>
       )}
-    </section>
+    </SectionRepliable>
   )
 }

@@ -162,7 +162,7 @@ export default function FrameworkControlsPanel({
                           </div>
                           {added
                             ? <span className="text-xs text-green-600 font-semibold shrink-0 ml-1">{t.workshop.addedLabel}</span>
-                            : <span className="text-xs text-indigo-600 opacity-0 group-hover:opacity-100 transition-opacity shrink-0 ml-1">
+                            : <span className="text-xs text-indigo-600 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 pointer-coarse:opacity-100 transition-opacity shrink-0 ml-1">
                                 + {actionLabel ?? t.workshop.addExample}
                               </span>
                           }

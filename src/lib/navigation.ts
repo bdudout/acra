@@ -47,6 +47,8 @@ export interface NavModules {
   strategie?: boolean
   /** Option d'organisation `soaLectureSeuleActive` : Lecteur et Métier accèdent à la SoA (lib/soa-acces.accesEcranSoa). */
   soaLectureSeule?: boolean
+  /** Rôle EFFECTIF dans l'organisation active (affichage du menu seulement) ; absent tant que /api/modules n'a pas répondu. */
+  role?: UserRole
 }
 
 /** Clé d'un lien de navigation (dashboard, analyses, risques, actions…). */

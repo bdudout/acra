@@ -27,7 +27,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       orderBy: { updatedAt: 'desc' },
     }),
     prisma.riskItem.findMany({ where: { organizationId: id } }),
-    prisma.planAction.findMany({ where: { organizationId: id } }),
+    prisma.planAction.findMany({ where: { organizationId: id }, include: { liens: true, ajustements: true } }),
   ])
   const body = JSON.stringify({ exportedAt: new Date().toISOString(), organization, analyses, riskItems, plansAction }, null, 2)
   // Export de clôture = toutes les données métier d'une organisation : tracé.

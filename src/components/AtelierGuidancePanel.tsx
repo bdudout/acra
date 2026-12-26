@@ -55,10 +55,10 @@ export default function AtelierGuidancePanel({ num }: Props) {
           onClick={() => toggle(false)}
           aria-label={g.showAria}
           title={g.panelTitle}
-          className="sticky top-24 flex h-32 w-10 flex-col items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white text-gray-500 hover:bg-ebios-50 hover:text-ebios-700 transition-colors"
+          className="sticky top-24 flex min-h-32 w-10 py-3 flex-col items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white text-gray-600 hover:bg-ebios-50 hover:text-ebios-700 transition-colors"
         >
           <span className="text-lg"><Lightbulb size={18} aria-hidden="true" /></span>
-          <span className="[writing-mode:vertical-rl] rotate-180 text-xs font-medium">{g.panelTitle}</span>
+          <span className="[writing-mode:vertical-rl] rotate-180 text-sm font-medium">{g.panelTitle}</span>
         </button>
       </aside>
     )
@@ -70,13 +70,13 @@ export default function AtelierGuidancePanel({ num }: Props) {
     <aside className="hidden lg:block w-72 shrink-0">
       <div className="sticky top-24 rounded-lg border border-gray-200 bg-white p-4">
         <div className="mb-3 flex items-center justify-between gap-2">
-          <h2 className="flex items-center gap-1.5 text-sm font-semibold text-gray-800">
+          <h2 className="flex items-center gap-1.5 text-base font-semibold text-gray-900">
             <span><Lightbulb size={18} aria-hidden="true" /></span>{g.panelTitle}
           </h2>
           <button
             type="button"
             onClick={() => toggle(true)}
-            className="text-xs text-gray-400 hover:text-gray-600"
+            className="min-h-8 px-1 text-sm text-gray-600 underline hover:text-gray-900"
           >
             {g.hide}
           </button>
@@ -84,11 +84,11 @@ export default function AtelierGuidancePanel({ num }: Props) {
 
         {/* Participants recommandés */}
         <section className="mb-4">
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500"><Users size={18} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {g.participantsTitle}
+          <h3 className="mb-2 text-sm font-semibold text-gray-700"><Users size={18} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {g.participantsTitle}
           </h3>
           <div className="flex flex-wrap gap-1.5">
             {data.participants.map(p => (
-              <span key={p} className="rounded-full border border-ebios-100 bg-ebios-50 px-2 py-0.5 text-xs font-medium text-ebios-700">
+              <span key={p} className="rounded-full border border-ebios-100 bg-ebios-50 px-2 py-0.5 text-sm font-medium text-ebios-700">
                 {p}
               </span>
             ))}
@@ -97,22 +97,22 @@ export default function AtelierGuidancePanel({ num }: Props) {
 
         {/* Conseils essentiels */}
         <section className="mb-4">
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500"><Target size={18} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {g.tipsTitle}
+          <h3 className="mb-2 text-sm font-semibold text-gray-700"><Target size={18} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {g.tipsTitle}
           </h3>
           <ul className="space-y-2">
             {data.tips.map((tip, i) => (
-              <li key={i} className="flex gap-2 text-xs text-gray-600">
+              <li key={i} className="flex gap-2 text-sm text-gray-600">
                 <span className="mt-0.5 text-ebios-500">›</span>
                 <span>{tip}</span>
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-[10px] italic text-gray-400">{g.tipsSource}</p>
+          <p className="mt-2 text-xs italic text-gray-600">{g.tipsSource}</p>
         </section>
 
         {/* En savoir plus */}
         <section>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500"><Link2 size={18} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {g.learnMore}
+          <h3 className="mb-2 text-sm font-semibold text-gray-700"><Link2 size={18} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {g.learnMore}
           </h3>
           <ul className="space-y-1">
             {GUIDANCE_LINKS.map(l => (
@@ -121,7 +121,7 @@ export default function AtelierGuidancePanel({ num }: Props) {
                   href={l.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-xs text-ebios-600 hover:text-ebios-800 hover:underline"
+                  className="inline-block py-0.5 text-sm text-ebios-700 hover:text-ebios-800 hover:underline"
                 >
                   {linkLabels[l.key] ?? l.key} ↗
                 </a>

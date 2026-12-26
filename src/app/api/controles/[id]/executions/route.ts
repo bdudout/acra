@@ -7,6 +7,7 @@ import { validateExecutionInput, cleanExecutionInput, libelleActionAnomalie, cle
 import { accesResultats } from '@/lib/acces-resultats.server'
 import { sanitizePreuves } from '@/lib/preuves'
 import { createRiskLinkedPlanAction } from '@/lib/plan-action.server'
+import { champsPorteur } from '@/lib/plan-action-porteur.server'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { peutExecuterControle } from '@/lib/permissions'
 
@@ -67,6 +68,7 @@ export const POST = withAccess({ org: 'none', rateLimit: { bucket: 'controle-exe
 
   // L'exécution et l'action générée doivent apparaître ensemble : une anomalie
   // sans son action de traitement laisserait un trou dans la piste d'audit.
+  const responsable = data.resultat === 'ANOMALIE' ? await champsPorteur(controle.organizationId, controle.responsable) : {}
   const { execution, actionCreee } = await prisma.$transaction(async tx => {
     const execution = await tx.controleExecution.create({
       data: {
@@ -84,7 +86,7 @@ export const POST = withAccess({ org: 'none', rateLimit: { bucket: 'controle-exe
         riskItemId: controle.riskItemId,
         titre: libelleActionAnomalie(controle.intitule),
         description: data.constat,
-        porteur: controle.responsable,
+        ...responsable,
         statut: 'A_FAIRE',
       })
       actionCreee = action.id

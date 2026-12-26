@@ -27,7 +27,7 @@ export default function EntiteLiens({ tier, services, contrats, contratsLibres, 
   const titre = `${c.grapheTitre} — ${tier.nom}`
 
   return (
-    <div className="mb-3 space-y-3 rounded-sm border border-gray-200 p-3 dark:border-gray-700">
+    <div className="space-y-4">
       <figure>
         <svg role="img" aria-label={titre} viewBox={`0 0 ${g.largeur} ${g.hauteur}`} className="w-full max-w-2xl" style={{ maxHeight: 320 }}>
           {g.liens.map(l => { const a = parId.get(l.de)!, b = parId.get(l.vers)!; return <line key={`${l.de}-${l.vers}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="currentColor" className="text-gray-300 dark:text-gray-600" strokeWidth={1.5} /> })}
@@ -42,7 +42,7 @@ export default function EntiteLiens({ tier, services, contrats, contratsLibres, 
             </g>
           ))}
         </svg>
-        <figcaption className="mt-1 flex gap-4 text-[11px] text-gray-500">
+        <figcaption className="mt-1 flex gap-4 text-sm text-gray-600">
           <span><span className="mr-1 inline-block h-2 w-2 rounded-full" style={{ background: COULEUR.SERVICE }} />{c.legendeServices}</span>
           <span><span className="mr-1 inline-block h-2 w-2 rounded-full" style={{ background: COULEUR.CONTRAT }} />{c.legendeContrats}</span>
         </figcaption>
@@ -50,13 +50,13 @@ export default function EntiteLiens({ tier, services, contrats, contratsLibres, 
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
-          <h4 className="text-xs font-semibold text-gray-700 dark:text-gray-200">{c.servicesRattaches}</h4>
-          {lies.length === 0 ? <p className="text-xs italic text-gray-500">{c.aucunService}</p> : (
+          <h3 className="text-base font-semibold text-gray-900 dark:text-gray-200">{c.servicesRattaches}</h3>
+          {lies.length === 0 ? <p className="text-sm italic text-gray-600">{c.aucunService}</p> : (
             <ul className="mt-1 space-y-1">
               {lies.map(s => (
                 <li key={s.key} className="flex items-center justify-between gap-2 text-sm">
-                  <span>{s.nom} <span className="text-xs text-gray-500">({c.occurrences.replace('{n}', String(s.parEntite[tier.id]?.length ?? 0)).replace('{a}', String(s.analyses.length))})</span></span>
-                  {canManage && <button type="button" className="text-xs text-red-700 hover:underline" disabled={busy} aria-label={`${c.detacher} — ${s.nom}`} onClick={() => onRattacher(s.parEntite[tier.id] ?? [], null)}>{c.detacher}</button>}
+                  <span>{s.nom} <span className="text-sm text-gray-600">({c.occurrences.replace('{n}', String(s.parEntite[tier.id]?.length ?? 0)).replace('{a}', String(s.analyses.length))})</span></span>
+                  {canManage && <button type="button" className="min-h-6 shrink-0 text-sm text-red-700 hover:underline pointer-coarse:min-h-11" disabled={busy} aria-label={`${c.detacher} — ${s.nom}`} onClick={() => onRattacher(s.parEntite[tier.id] ?? [], null)}>{c.detacher}</button>}
                 </li>
               ))}
             </ul>
@@ -70,13 +70,13 @@ export default function EntiteLiens({ tier, services, contrats, contratsLibres, 
           )}
         </div>
         <div>
-          <h4 className="text-xs font-semibold text-gray-700 dark:text-gray-200">{c.contratsAssocies}</h4>
-          {contrats.length === 0 ? <p className="text-xs italic text-gray-500">{c.aucunContrat}</p> : (
+          <h3 className="text-base font-semibold text-gray-900 dark:text-gray-200">{c.contratsAssocies}</h3>
+          {contrats.length === 0 ? <p className="text-sm italic text-gray-600">{c.aucunContrat}</p> : (
             <ul className="mt-1 space-y-1">
               {contrats.map(ct => (
                 <li key={ct.id} className="flex items-center justify-between gap-2 text-sm">
                   <span className="font-medium">{ct.reference}</span>
-                  {canManage && <button type="button" className="text-xs text-red-700 hover:underline" disabled={busy} aria-label={`${c.detacher} — ${ct.reference}`} onClick={() => onContrat(ct.id, null)}>{c.detacher}</button>}
+                  {canManage && <button type="button" className="min-h-6 shrink-0 text-sm text-red-700 hover:underline pointer-coarse:min-h-11" disabled={busy} aria-label={`${c.detacher} — ${ct.reference}`} onClick={() => onContrat(ct.id, null)}>{c.detacher}</button>}
                 </li>
               ))}
             </ul>

@@ -12,6 +12,7 @@ import { atelierContentSchema, hasAtelierContent, writeAtelierContent } from '@/
 import { normalizePatterns, PATTERNS_MAX_MAX } from '@/lib/patterns-archi'
 import { divergencesNiveauRisque } from '@/lib/import-niveau-risque'
 import { getEffectiveScaleConfig } from '@/lib/configuration-server'
+import { champsPorteur } from '@/lib/plan-action-porteur.server'
 import type { ScaleConfig } from '@/lib/risk-scale'
 
 const string = z.string().trim().min(1).max(255)
@@ -119,7 +120,15 @@ const IMPORT_TX_OPTIONS = { timeout: 60_000, maxWait: 10_000 } as const
  * (sans ref, le plan est invisible dans les compteurs du registre et son lien
  * profond est cassé).
  */
-async function writeImportContent(tx: Prisma.TransactionClient, input: AnalysisImportRequest, ctx: { analyseId: string; organizationId: string; userId: string }) {
+type ComptesResponsables = Map<string, Awaited<ReturnType<typeof champsPorteur>>>
+/** Comptes désignés par les responsables des actions importées, résolus avant la transaction. */
+async function comptesResponsables(input: AnalysisImportRequest, organizationId: string): Promise<ComptesResponsables> {
+  const out: ComptesResponsables = new Map()
+  for (const r of new Set(input.actions.map(a => a.responsible).filter((x): x is string => !!x))) out.set(r, await champsPorteur(organizationId, r))
+  return out
+}
+
+async function writeImportContent(tx: Prisma.TransactionClient, input: AnalysisImportRequest, ctx: { analyseId: string; organizationId: string; userId: string; porteurs: ComptesResponsables }) {
   const risks = new Map<string, string>()
   for (const row of input.risks) {
     const gravity = clampInt(row.gravity, 1, 4, 2) as number
@@ -148,7 +157,7 @@ async function writeImportContent(tx: Prisma.TransactionClient, input: AnalysisI
   }
   for (const row of input.actions) {
     const riskId = row.riskExternalId ? risks.get(row.riskExternalId) : undefined
-    const action = await tx.planAction.create({ data: { organizationId: ctx.organizationId, titre: row.title, description: row.description, porteur: row.responsible, echeance: optionalDate(row.dueDate), createdById: ctx.userId }, select: { id: true } })
+    const action = await tx.planAction.create({ data: { organizationId: ctx.organizationId, titre: row.title, description: row.description, ...(ctx.porteurs.get(row.responsible ?? '') ?? { porteur: row.responsible, porteurId: null }), echeance: optionalDate(row.dueDate), createdById: ctx.userId }, select: { id: true } })
     if (riskId) await link(action.id, riskId, row.title)
     if (row.externalId) actions.set(row.externalId, action.id)
   }
@@ -170,6 +179,7 @@ export async function executeAnalysisImport(input: AnalysisImportRequest, ctx: {
   const configured = resolveMethodes({ instanceEnabled: await getActiveMethodes() })
   const methode = input.analysis.methode && configured.available.includes(input.analysis.methode) ? input.analysis.methode : configured.default
   const summary = summarizeAnalysisImport(input, await getEffectiveScaleConfig(ctx.organizationId))
+  const porteurs = await comptesResponsables(input, ctx.organizationId)
   try {
     const response = await prisma.$transaction(async tx => {
     // Secteur et sous-secteurs (cohérents avec le secteur) ; hors EBIOS RM, le contexte du paquet initialise le cadrage
@@ -186,7 +196,7 @@ export async function executeAnalysisImport(input: AnalysisImportRequest, ctx: {
     }, select: { id: true, nom: true } })
     // Les ateliers 1 à 4 ne concernent que la méthode EBIOS RM : une autre méthode ne reçoit pas ces objets (signalé).
     const ateliers = methode === 'EBIOS_RM' ? await writeAtelierContent(tx, input, { analyseId: analyse.id, riskRefs: input.risks.flatMap(risk => (risk.externalId ? [risk.externalId] : [])) }) : { counts: {}, warnings: hasAtelierContent(input) ? ['atelier_content_ignored_method'] : [] }
-    await writeImportContent(tx, input, { analyseId: analyse.id, organizationId: ctx.organizationId, userId: ctx.userId })
+    await writeImportContent(tx, input, { analyseId: analyse.id, organizationId: ctx.organizationId, userId: ctx.userId, porteurs })
     const data = { analyseId: analyse.id, nom: analyse.nom, created: summary.created, warnings: [...summary.warnings, ...ateliers.warnings], ...(Object.keys(ateliers.counts).length ? { ateliers: ateliers.counts } : {}) }
     if (ctx.avantCommit) await ctx.avantCommit(tx, analyse.id)
     const receipt = await tx.analysisImport.create({ data: { organizationId: ctx.organizationId, idempotencyKey: input.idempotencyKey, source: ctx.source, payloadHash, analyseId: analyse.id, response: data }, select: { id: true } })
@@ -216,9 +226,10 @@ export async function applyAnalysisImportContent(
   ctx: { organizationId: string; userId: string; analyseId: string; avantCommit?: (tx: Prisma.TransactionClient) => Promise<void> },
   opts: { avantEcriture?: (tx: Prisma.TransactionClient) => Promise<void> } = {},
 ) {
+  const porteurs = await comptesResponsables(input, ctx.organizationId)
   return prisma.$transaction(async tx => {
     await opts.avantEcriture?.(tx)
-    await writeImportContent(tx, input, ctx)
+    await writeImportContent(tx, input, { ...ctx, porteurs })
     // Tampon MCP : marquage de la proposition dans la même transaction (une course l'annule entièrement).
     if (ctx.avantCommit) await ctx.avantCommit(tx)
     const summary = summarizeAnalysisImport(input, await getEffectiveScaleConfig(ctx.organizationId))

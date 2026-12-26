@@ -6,6 +6,7 @@
  * audit, risque (registre), incident. Le statut/priorité réutilise la logique
  * canonique de risk-action.ts (retard dérivé de l'échéance).
  */
+import { saisiePorteur } from './porteur'
 import { cleanPriorite, RISK_ACTION_STATUTS, type ActionPriorite, type RiskActionStatut } from './risk-action'
 
 // RISQUE = risque du registre d'organisation (RiskItem) ; RISQUE_ANALYSE = risque
@@ -150,7 +151,7 @@ export function cleanPlanActionInput(body: PlanActionInput): CleanPlanAction {
   return {
     titre: String(body.titre).trim().slice(0, 200),
     description: s(body?.description, 4000),
-    porteur: s(body?.porteur, 120),
+    porteur: saisiePorteur(body?.porteur),
     entite: s(body?.entite, 120),
     echeance: ech,
     priorite: cleanPriorite(body?.priorite),

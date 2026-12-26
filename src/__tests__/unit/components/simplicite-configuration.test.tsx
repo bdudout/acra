@@ -52,7 +52,8 @@ describe('/configuration (C7)', () => {
   it('échelle commune à l’instance (non modifiable) : lecture seule, délais d’échéance toujours réglables', async () => {
     reponses = { '/api/org/active': { activeOrgId: 'o1', activeRole: 'ADMIN' }, '/api/configuration': { modifiable: false } }
     await rendre()
-    expect(screen.queryByText(fr.config.saveShort)).toBeNull()
+    // Zone d'actions de l'en-tête (« Sauvegarder » est aussi le libellé, hors écran, de l'onglet Écosystème depuis le retrait des emojis).
+    expect(document.querySelector('header [data-actions]')).toBeNull()
     expect(screen.getByText(fr.config.echelleCommuneDesc)).toBeTruthy()
     await act(async () => { screen.getByText(fr.config.tabMatrixFull).click() })
     const delais = screen.getByText(fr.actionDelais.title).parentElement!.querySelectorAll('input')

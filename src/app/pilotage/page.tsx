@@ -25,7 +25,7 @@ export default async function PilotagePage() {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       <Navbar />
-      <main className="max-w-6xl mx-auto px-4 py-8">
+      <main id="main-content" className="cadre py-8">
         <Suspense fallback={null}><PilotageGrc canCreateAnalyse={canCreateAnalyse({ id: userId, role: scope.role ?? userRole }, { petiteStructure: orgConfig.petiteStructure })} projets360={orgConfig.projets360Active} lireConformite={peutLireConformite(scope.role ?? userRole)} /></Suspense>
       </main>
     </div>

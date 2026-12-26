@@ -30,13 +30,17 @@ export default function PertesEditor({ pertes, recups, config, onChange, readOnl
   const tot = totauxPertes(pertes, recups, { deviseReference: ref, taux: config.taux })
   const money = (v: number | null) => v == null ? '—' : new Intl.NumberFormat(locale, { style: 'currency', currency: ref, maximumFractionDigits: 2 }).format(v)
 
+  // Relecture d'un montant saisi (champ numérique sans séparateur) dans le format de la langue.
+  const relu = (l: { montant: number; devise: string }) => l.montant >= 1000 && /^[A-Z]{3}$/.test(l.devise)
+    ? <span className="text-sm tabular-nums text-gray-600">{new Intl.NumberFormat(locale, { style: 'currency', currency: l.devise, minimumFractionDigits: Number.isInteger(l.montant) ? 0 : 2 }).format(l.montant)}</span> : null
+
   const setP = (i: number, patch: Partial<LignePerte>) => onChange({ pertes: pertes.map((l, k) => k === i ? { ...l, ...patch } : l), recups })
   const setR = (i: number, patch: Partial<LigneRecuperation>) => onChange({ pertes, recups: recups.map((l, k) => k === i ? { ...l, ...patch } : l) })
 
   return (
     <div className="space-y-3">
       <div>
-        <p className="text-xs font-semibold text-gray-600 dark:text-gray-300">{n.pertesTitle}</p>
+        <p className="text-sm font-semibold text-gray-600">{n.pertesTitle}</p>
         <ul className="mt-1 space-y-1.5">
           {pertes.map((l, i) => (
             <li key={i} className="flex flex-wrap items-center gap-2">
@@ -51,15 +55,16 @@ export default function PertesEditor({ pertes, recups, config, onChange, readOnl
               <select aria-label={`${n.ligneStatut} — ${n.pertesTitle} ${i + 1}`} value={l.statut} disabled={readOnly} onChange={e => setP(i, { statut: e.target.value as LignePerte['statut'] })} className={inp}>
                 {STATUTS_LIGNE.map(s => <option key={s} value={s}>{statutLabels[s]}</option>)}
               </select>
-              {!readOnly && <button type="button" aria-label={`${n.retirer} — ${n.pertesTitle} ${i + 1}`} onClick={() => onChange({ pertes: pertes.filter((_, k) => k !== i), recups })} className="text-xs text-red-500 hover:underline">{n.retirer}</button>}
+              {relu(l)}
+              {!readOnly && <button type="button" aria-label={`${n.retirer} — ${n.pertesTitle} ${i + 1}`} onClick={() => onChange({ pertes: pertes.filter((_, k) => k !== i), recups })} className="text-sm text-red-700 hover:underline">{n.retirer}</button>}
             </li>
           ))}
         </ul>
-        {!readOnly && <button type="button" onClick={() => onChange({ pertes: [...pertes, { type: types[0]?.code ?? 'AUTRE', montant: 0, devise: ref, statut: 'ESTIME' }], recups })} className="mt-1.5 text-xs text-ebios-700 hover:underline">{n.addPerte}</button>}
+        {!readOnly && <button type="button" onClick={() => onChange({ pertes: [...pertes, { type: types[0]?.code ?? 'AUTRE', montant: 0, devise: ref, statut: 'ESTIME' }], recups })} className="mt-1.5 text-sm text-ebios-700 hover:underline">{n.addPerte}</button>}
       </div>
 
       <div>
-        <p className="text-xs font-semibold text-gray-600 dark:text-gray-300">{n.recupTitle}</p>
+        <p className="text-sm font-semibold text-gray-600">{n.recupTitle}</p>
         <ul className="mt-1 space-y-1.5">
           {recups.map((l, i) => (
             <li key={i} className="flex flex-wrap items-center gap-2">
@@ -70,21 +75,22 @@ export default function PertesEditor({ pertes, recups, config, onChange, readOnl
                 onChange={e => setR(i, { montant: Number(e.target.value) })} className={`${inp} w-28`} />
               <input aria-label={`${n.ligneDevise} — ${n.recupTitle} ${i + 1}`} value={l.devise} maxLength={3} disabled={readOnly}
                 onChange={e => setR(i, { devise: e.target.value.toUpperCase() })} className={`${inp} w-16`} />
-              {!readOnly && <button type="button" aria-label={`${n.retirer} — ${n.recupTitle} ${i + 1}`} onClick={() => onChange({ pertes, recups: recups.filter((_, k) => k !== i) })} className="text-xs text-red-500 hover:underline">{n.retirer}</button>}
+              {relu(l)}
+              {!readOnly && <button type="button" aria-label={`${n.retirer} — ${n.recupTitle} ${i + 1}`} onClick={() => onChange({ pertes, recups: recups.filter((_, k) => k !== i) })} className="text-sm text-red-700 hover:underline">{n.retirer}</button>}
             </li>
           ))}
         </ul>
-        {!readOnly && <button type="button" onClick={() => onChange({ pertes, recups: [...recups, { type: 'ASSURANCE', montant: 0, devise: ref }] })} className="mt-1.5 text-xs text-ebios-700 hover:underline">{n.addRecup}</button>}
+        {!readOnly && <button type="button" onClick={() => onChange({ pertes, recups: [...recups, { type: 'ASSURANCE', montant: 0, devise: ref }] })} className="mt-1.5 text-sm text-ebios-700 hover:underline">{n.addRecup}</button>}
       </div>
 
       {(pertes.length > 0 || recups.length > 0) && (
-        <dl className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-gray-600 dark:text-gray-300">
+        <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-gray-600">
           <div><dt className="inline">{sansDevise(n.montantBrut)} : </dt><dd className="inline font-medium tabular-nums">{money(tot.brut)}</dd></div>
           <div><dt className="inline">{sansDevise(n.recuperations)} : </dt><dd className="inline font-medium tabular-nums">{money(tot.recuperations)}</dd></div>
           <div><dt className="inline">{sansDevise(n.perteNetteTotale)} : </dt><dd data-testid="pertes-net" className="inline font-semibold tabular-nums">{money(tot.net)}</dd></div>
         </dl>
       )}
-      {tot.devisesSansTaux.length > 0 && <p role="status" className="text-xs text-amber-700 dark:text-amber-300">{n.devisesSansTaux.replace('{devises}', tot.devisesSansTaux.join(', '))}</p>}
+      {tot.devisesSansTaux.length > 0 && <p role="status" className="text-sm text-amber-700 dark:text-amber-300">{n.devisesSansTaux.replace('{devises}', tot.devisesSansTaux.join(', '))}</p>}
     </div>
   )
 }

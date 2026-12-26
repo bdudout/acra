@@ -5,7 +5,9 @@
 // Le vocabulaire et les champs s'enregistrent ensemble ; un gabarit s'applique après aperçu.
 
 import { useEffect, useState } from 'react'
-import { Wand2 } from 'lucide-react'
+import { Plus, Trash2 } from 'lucide-react'
+import EnTetePage from '@/components/ui/EnTetePage'
+import SectionRepliable from '@/components/ui/SectionRepliable'
 import { useTranslation } from '@/lib/i18n/context'
 import { apiErrorMessage } from '@/lib/api-error'
 import { VOCAB_TERMS, VOCAB_LOCALES, type Vocabulaire, type VocabTerm } from '@/lib/vocabulaire'
@@ -13,7 +15,6 @@ import { CHAMPS_MODULES, CHAMP_TYPES, ROLES_CHAMP, MAX_CHAMPS_PAR_MODULE, type C
 import { GABARITS } from '@/lib/gabarits'
 
 interface Changement { type: string; cle: string; avant: boolean | string | null; apres: boolean | string | null }
-const inp = 'px-2 py-1.5 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
 const slug = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 30) || 'champ'
 
 export default function PersonnalisationManager() {
@@ -81,82 +82,92 @@ export default function PersonnalisationManager() {
     return `${c.cle} → ${String(c.apres)}`
   }
 
-  if (!loaded) return <p className="text-sm text-gray-400">…</p>
-  if (!canEdit) return <p className="text-sm text-gray-500">{p.subtitle}</p>
+  if (!loaded) return <p className="text-sm text-gray-600">…</p>
+  if (!canEdit) return <p className="text-sm text-gray-600">{p.subtitle}</p>
+
+  const aucunChamp = CHAMPS_MODULES.every(m => (champs[m] ?? []).length === 0)
+  const roles = t.roles as Record<string, string>
 
   return (
     <div className="space-y-8">
-      <header><h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100"><Wand2 size={22} className="inline align-[-0.15em] mr-2" aria-hidden="true" />{p.title}</h1><p className="text-sm text-gray-500 dark:text-gray-400 mt-1">{p.subtitle}</p></header>
+      <EnTetePage titre={p.title} sousTitre={p.subtitle} className="mb-0" />
 
-      <section className="card p-4 space-y-3" aria-label={p.gabarits.title}>
-        <div><h2 className="text-sm font-semibold text-gray-800 dark:text-gray-100">{p.gabarits.title}</h2><p className="text-xs text-gray-500">{p.gabarits.hint}</p></div>
-        <div className="flex flex-wrap items-end gap-2">
-          <label className="text-xs text-gray-500">{p.gabarits.choisir}
-            <select aria-label={p.gabarits.choisir} value={gabarit} onChange={e => { setGabarit(e.target.value); setApercu(null) }} className={`${inp} block mt-1 w-72`}>
+      <section className="card space-y-4 p-4 sm:p-5" aria-label={p.gabarits.title}>
+        <div><h2 className="text-xl font-semibold text-gray-900">{p.gabarits.title}</h2><p className="mt-1 max-w-prose text-sm text-gray-600">{p.gabarits.hint}</p></div>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="w-full text-sm font-medium text-gray-700 sm:w-96">{p.gabarits.choisir}
+            <select aria-label={p.gabarits.choisir} value={gabarit} onChange={e => { setGabarit(e.target.value); setApercu(null) }} className="input mt-1 block">
               <option value="">—</option>
               {GABARITS.map(g => <option key={g.id} value={g.id}>{(p.gabarits.items as Record<string, { nom: string }>)[g.id]?.nom ?? g.id}</option>)}
             </select>
           </label>
-          <button type="button" disabled={!gabarit || busy} onClick={() => gabaritAction(true)} className="btn-secondary text-sm disabled:opacity-50">{p.gabarits.apercu}</button>
-          {apercu && apercu.length > 0 && <button type="button" disabled={busy} onClick={() => gabaritAction(false)} className="btn-primary text-sm disabled:opacity-50">{p.gabarits.appliquer}</button>}
+          <button type="button" disabled={!gabarit || busy} onClick={() => gabaritAction(true)} className="btn-secondary min-h-11 text-sm disabled:cursor-not-allowed disabled:opacity-50">{p.gabarits.apercu}</button>
+          {apercu && apercu.length > 0 && <button type="button" disabled={busy} onClick={() => gabaritAction(false)} className="btn-primary min-h-11 text-sm">{p.gabarits.appliquer}</button>}
         </div>
-        {gabarit && <p className="text-xs text-gray-500">{(p.gabarits.items as Record<string, { desc: string }>)[gabarit]?.desc}</p>}
-        {apercu && (apercu.length === 0 ? <p className="text-xs italic text-gray-500">{p.gabarits.aucunChangement}</p> : (
-          <ul aria-label={p.gabarits.changements} className="list-disc pl-5 text-xs text-gray-700 dark:text-gray-200">{apercu.map((c, i) => <li key={i}>{libelleChangement(c)}</li>)}</ul>
+        {gabarit && <p className="text-sm text-gray-600">{(p.gabarits.items as Record<string, { desc: string }>)[gabarit]?.desc}</p>}
+        {apercu && (apercu.length === 0 ? <p className="text-sm text-gray-600">{p.gabarits.aucunChangement}</p> : (
+          <ul aria-label={p.gabarits.changements} className="list-disc space-y-1 pl-5 text-sm text-gray-700">{apercu.map((c, i) => <li key={i}>{libelleChangement(c)}</li>)}</ul>
         ))}
       </section>
 
-      <section className="card p-4 space-y-3" aria-label={p.vocabulaire.title}>
-        <div><h2 className="text-sm font-semibold text-gray-800 dark:text-gray-100">{p.vocabulaire.title}</h2><p className="text-xs text-gray-500">{p.vocabulaire.hint}</p></div>
-        {(Object.keys(VOCAB_TERMS) as VocabTerm[]).map(term => (
-          <details key={term} className="border-t border-gray-100 pt-2 dark:border-gray-700">
-            <summary className="cursor-pointer text-sm text-gray-700 dark:text-gray-200">{termLabels[term]}</summary>
-            <div className="mt-2 flex flex-wrap gap-3">
-              <label className="text-xs text-gray-500">{p.vocabulaire.general}
-                <input aria-label={`${termLabels[term]} — ${p.vocabulaire.general}`} value={vocab[term]?.['*'] ?? ''} maxLength={60} onChange={e => setLabel(term, '*', e.target.value)} className={`${inp} block mt-1 w-64`} />
-              </label>
-              {VOCAB_LOCALES.map(l => (
-                <label key={l} className="text-xs text-gray-500">{l.toUpperCase()}
-                  <input aria-label={`${termLabels[term]} — ${l.toUpperCase()}`} value={vocab[term]?.[l] ?? ''} maxLength={60} onChange={e => setLabel(term, l, e.target.value)} className={`${inp} block mt-1 w-40`} />
+      {/* Un bloc par terme, replié : le libellé en vigueur reste visible, les saisies restent montées pour l'enregistrement global. */}
+      <section aria-label={p.vocabulaire.title}>
+        <h2 className="text-xl font-semibold text-gray-900">{p.vocabulaire.title}</h2>
+        <p className="mb-4 mt-1 max-w-prose text-sm text-gray-600">{p.vocabulaire.hint}</p>
+        <div className="space-y-2">
+          {(Object.keys(VOCAB_TERMS) as VocabTerm[]).map(term => (
+            <SectionRepliable key={term} niveau={3} titre={termLabels[term]} resume={[...new Set(Object.values(vocab[term] ?? {}))].filter(Boolean).join(' · ')}>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <label className="text-sm font-medium text-gray-700 sm:col-span-2 lg:col-span-3 lg:max-w-md">{p.vocabulaire.general}
+                  <input aria-label={`${termLabels[term]} — ${p.vocabulaire.general}`} value={vocab[term]?.['*'] ?? ''} maxLength={60} onChange={e => setLabel(term, '*', e.target.value)} className="input mt-1 block" />
                 </label>
-              ))}
-            </div>
-          </details>
-        ))}
+                {VOCAB_LOCALES.map(l => (
+                  <label key={l} className="text-sm font-medium text-gray-700">{l.toUpperCase()}
+                    <input aria-label={`${termLabels[term]} — ${l.toUpperCase()}`} value={vocab[term]?.[l] ?? ''} maxLength={60} onChange={e => setLabel(term, l, e.target.value)} className="input mt-1 block" />
+                  </label>
+                ))}
+              </div>
+            </SectionRepliable>
+          ))}
+        </div>
       </section>
 
-      <section className="card p-4 space-y-4" aria-label={p.champs.title}>
-        <div><h2 className="text-sm font-semibold text-gray-800 dark:text-gray-100">{p.champs.title}</h2><p className="text-xs text-gray-500">{p.champs.hint.replace('{n}', String(MAX_CHAMPS_PAR_MODULE))}</p></div>
+      <section className="card p-4 sm:p-5" aria-label={p.champs.title}>
+        <h2 className="text-xl font-semibold text-gray-900">{p.champs.title}</h2>
+        <p className="mb-4 mt-1 max-w-prose text-sm text-gray-600">{p.champs.hint.replace('{n}', String(MAX_CHAMPS_PAR_MODULE))}</p>
+        {aucunChamp && <p className="mb-3 text-sm text-gray-700">{p.champs.vide}</p>}
         {CHAMPS_MODULES.map(mod => {
           const modName = (p.champs.modules as Record<string, string>)[mod]
           const defs = champs[mod] ?? []
           return (
-            <div key={mod} className="space-y-2 border-t border-gray-100 pt-3 dark:border-gray-700">
-              <h3 className="text-xs font-semibold uppercase text-gray-500">{modName}</h3>
-              {defs.length === 0 && <p className="text-xs italic text-gray-400">{p.champs.vide}</p>}
+            <div key={mod} className="space-y-3 border-t border-gray-200 py-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-base font-semibold text-gray-900">{modName}</h3>
+                {defs.length < MAX_CHAMPS_PAR_MODULE && <button type="button" aria-label={`${p.champs.add} — ${modName}`} onClick={() => addChamp(mod)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-ebios-700 hover:bg-ebios-50 pointer-coarse:min-h-11"><Plus size={16} aria-hidden="true" />{p.champs.add}</button>}
+              </div>
               {defs.map((d, i) => (
-                <div key={i} className="flex flex-wrap items-end gap-2 rounded-lg bg-gray-50 p-2 dark:bg-gray-800/40">
-                  <label className="text-xs text-gray-500">{p.champs.label}<input aria-label={p.champs.label} value={d.label} maxLength={80} onChange={e => setChamp(mod, i, { label: e.target.value })} className={`${inp} block mt-1 w-56`} /></label>
-                  <label className="text-xs text-gray-500">{p.champs.type}
-                    <select aria-label={p.champs.type} value={d.type} onChange={e => setChamp(mod, i, { type: e.target.value as ChampDef['type'] })} className={`${inp} block mt-1`}>{CHAMP_TYPES.map(x => <option key={x} value={x}>{(p.champs.types as Record<string, string>)[x]}</option>)}</select>
+                <div key={i} className="flex flex-wrap items-end gap-3 rounded-lg border border-gray-200 bg-gray-50 p-3">
+                  <label className="w-full text-sm font-medium text-gray-700 sm:w-64">{p.champs.label}<input aria-label={p.champs.label} value={d.label} maxLength={80} onChange={e => setChamp(mod, i, { label: e.target.value })} className="input mt-1 block" /></label>
+                  <label className="text-sm font-medium text-gray-700">{p.champs.type}
+                    <select aria-label={p.champs.type} value={d.type} onChange={e => setChamp(mod, i, { type: e.target.value as ChampDef['type'] })} className="input mt-1 block">{CHAMP_TYPES.map(x => <option key={x} value={x}>{(p.champs.types as Record<string, string>)[x]}</option>)}</select>
                   </label>
-                  {d.type === 'LISTE' && <label className="text-xs text-gray-500">{p.champs.options}<input aria-label={p.champs.options} value={(d.options ?? []).join(', ')} onChange={e => setChamp(mod, i, { options: e.target.value.split(',').map(x => x.trim()).filter(Boolean) })} className={`${inp} block mt-1 w-56`} /></label>}
-                  <label className="flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-300"><input type="checkbox" aria-label={p.champs.requis} checked={!!d.requis} onChange={e => setChamp(mod, i, { requis: e.target.checked })} />{p.champs.requis}</label>
-                  <label className="text-xs text-gray-500">{p.champs.roles}
-                    <select multiple aria-label={p.champs.roles} value={d.roles ?? []} onChange={e => setChamp(mod, i, { roles: [...e.target.selectedOptions].map(o => o.value) })} className={`${inp} block mt-1 h-16`}>{ROLES_CHAMP.map(r => <option key={r} value={r}>{r}</option>)}</select>
+                  {d.type === 'LISTE' && <label className="w-full text-sm font-medium text-gray-700 sm:w-64">{p.champs.options}<input aria-label={p.champs.options} value={(d.options ?? []).join(', ')} onChange={e => setChamp(mod, i, { options: e.target.value.split(',').map(x => x.trim()).filter(Boolean) })} className="input mt-1 block" /></label>}
+                  <label className="flex min-h-11 items-center gap-1.5 text-sm text-gray-700"><input type="checkbox" aria-label={p.champs.requis} checked={!!d.requis} onChange={e => setChamp(mod, i, { requis: e.target.checked })} />{p.champs.requis}</label>
+                  <label className="text-sm font-medium text-gray-700">{p.champs.roles}
+                    <select multiple aria-label={p.champs.roles} value={d.roles ?? []} onChange={e => setChamp(mod, i, { roles: [...e.target.selectedOptions].map(o => o.value) })} className="input mt-1 block h-24">{ROLES_CHAMP.map(r => <option key={r} value={r}>{roles[r] ?? r}</option>)}</select>
                   </label>
-                  <button type="button" onClick={() => removeChamp(mod, i)} className="text-xs text-red-600 hover:underline">{p.champs.remove}</button>
+                  <button type="button" onClick={() => removeChamp(mod, i)} aria-label={`${p.champs.remove} ${d.label}`.trim()} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm text-gray-700 hover:bg-red-50 hover:text-red-700"><Trash2 size={16} aria-hidden="true" />{p.champs.remove}</button>
                 </div>
               ))}
-              {defs.length < MAX_CHAMPS_PAR_MODULE && <button type="button" aria-label={`${p.champs.add} — ${modName}`} onClick={() => addChamp(mod)} className="text-xs text-ebios-700 hover:underline">{p.champs.add}</button>}
             </div>
           )
         })}
       </section>
 
-      <div className="flex items-center gap-3">
-        <button type="button" disabled={busy} onClick={enregistrer} className="btn-primary text-sm disabled:opacity-50">{p.save}</button>
-        {msg && <span role="status" className="text-xs text-gray-600 dark:text-gray-300">{msg}</span>}
+      {/* Enregistrement global (vocabulaire et champs) : toujours à portée, quel que soit le bloc ouvert. */}
+      <div className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-gray-200 bg-gray-50 py-3">
+        <button type="button" disabled={busy} onClick={enregistrer} className="btn-primary text-sm">{p.save}</button>
+        {msg && <span role="status" className="text-sm text-gray-700">{msg}</span>}
       </div>
     </div>
   )

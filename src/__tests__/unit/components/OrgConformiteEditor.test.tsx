@@ -8,6 +8,7 @@ vi.mock('@/lib/i18n/context', () => ({
     locale: 'fr',
     t: {
       loading: '…',
+      nav: { plusActions: 'Plus d’actions' },
       conformiteSocle: {
         title: 'Socle', subtitle: 'Socle de {org}', referentiel: 'Référentiel',
         snapshot: 'Figer', snapshotting: '…', snapshotHint: 'h', saved: 'Enregistré',

@@ -8,7 +8,7 @@ import { NextRequest } from 'next/server'
 
 const m = vi.hoisted(() => ({
   session: vi.fn(), find: vi.fn(), analyseUpdate: vi.fn(), cadrageUpdate: vi.fn(), cadrageFind: vi.fn(),
-  ppDelete: vi.fn(), ppCreate: vi.fn(), derogCreate: vi.fn(), risqueFind: vi.fn(), queryRaw: vi.fn(),
+  ppCreate: vi.fn(), derogCreate: vi.fn(), risqueFind: vi.fn(), queryRaw: vi.fn(),
 }))
 vi.mock('next-auth', () => ({ getServerSession: m.session }))
 vi.mock('@/lib/auth', () => ({ authOptions: {} }))
@@ -16,10 +16,11 @@ vi.mock('@/lib/prisma', () => {
   const tx = {
     $queryRaw: m.queryRaw,
     cadrage: { findUnique: m.cadrageFind, update: m.cadrageUpdate },
+    analyse: { updateMany: vi.fn(async () => ({ count: 1 })), findUnique: vi.fn(async () => ({ revisionAtelier3: 1 })) },
+    partiePrenante: { findMany: vi.fn(async () => []), createMany: m.ppCreate },
   }
   return { prisma: {
     analyse: { findFirst: m.find, update: m.analyseUpdate },
-    partiePrenante: { deleteMany: m.ppDelete, createMany: m.ppCreate },
     derogation: { create: m.derogCreate },
     risque: { findFirst: m.risqueFind },
     $transaction: vi.fn(async (ops: unknown) => (typeof ops === 'function' ? (ops as (t: unknown) => unknown)(tx) : Promise.all(ops as unknown[]))),
@@ -61,7 +62,6 @@ beforeEach(() => {
   m.cadrageFind.mockResolvedValue({ socleSecurite: [] })
   m.cadrageUpdate.mockResolvedValue({})
   m.analyseUpdate.mockResolvedValue({})
-  m.ppDelete.mockResolvedValue({ count: 0 })
   m.ppCreate.mockResolvedValue({ count: 1 })
   m.derogCreate.mockImplementation(async ({ data }: { data: object }) => ({ id: 'd1', ...data }))
 })

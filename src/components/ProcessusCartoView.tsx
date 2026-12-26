@@ -40,46 +40,57 @@ export default function ProcessusCartoView({ processus, faits, canEdit }: { proc
   const shown = edit ?? processus
   return (
     <div className="space-y-6">
-      <section className={`rounded-lg px-4 py-3 text-sm ${TON[faits.statut]}`} role="status">
-        <p className="font-semibold">{(p.statuts as Record<string, string>)[faits.statut]}</p>
-        <p className="text-xs mt-0.5">
-          {p.derniereMaj} : {fmt(faits.derniereMaj)} · {p.prochaineRevue} : {fmt(faits.prochaineRevue)} · {p.periodicite} : {(p.periodicites as Record<string, string>)[processus.periodicite]} · {p.nbRisques.replace('{n}', String(faits.nbRisques))}
-        </p>
+      <section className={`rounded-xl px-4 py-3 ${TON[faits.statut]}`} role="status">
+        <p className="text-base font-semibold">{(p.statuts as Record<string, string>)[faits.statut]}</p>
+        <dl className="mt-2 flex flex-wrap gap-x-8 gap-y-2 text-sm">
+          <div><dt>{p.derniereMaj}</dt><dd className="font-semibold">{fmt(faits.derniereMaj)}</dd></div>
+          <div><dt>{p.prochaineRevue}</dt><dd className="font-semibold">{fmt(faits.prochaineRevue)}</dd></div>
+          <div><dt>{p.periodicite}</dt><dd className="font-semibold">{(p.periodicites as Record<string, string>)[processus.periodicite]}</dd></div>
+        </dl>
+        <p className="mt-2 text-sm">{p.nbRisques.replace('{n}', String(faits.nbRisques))}</p>
       </section>
 
       <section className="card p-6">
         {edit ? (
-          <label className="text-xs text-gray-600 dark:text-gray-300 block">{p.introductionLabel}
+          <label className="block max-w-[68ch] text-sm text-gray-700">{p.introductionLabel}
             <textarea aria-label={p.introductionLabel} rows={3} value={edit.introduction ?? ''} onChange={e => setEdit({ ...edit, introduction: e.target.value })} className={field} />
           </label>
-        ) : <p className="text-sm text-gray-700 dark:text-gray-200">{processus.introduction ?? p.introDefault}</p>}
+        ) : <p className="max-w-[68ch] text-base text-gray-700">{processus.introduction ?? p.introDefault}</p>}
 
         {edit && (
-          <label className="mt-3 block text-xs text-gray-600 dark:text-gray-300 max-w-xs">{p.periodicite}
+          <label className="mt-3 block max-w-xs text-sm text-gray-700">{p.periodicite}
             <select aria-label={p.periodicite} value={edit.periodicite} onChange={e => setEdit({ ...edit, periodicite: e.target.value as Periodicite })} className={field}>
               {PERIODICITES.map(x => <option key={x} value={x}>{(p.periodicites as Record<string, string>)[x]}</option>)}
             </select>
           </label>
         )}
 
-        <ol className="mt-5 space-y-4">
+        <ol className="mt-6 space-y-6">
           {shown.etapes.map((e, i) => (
             <li key={e.key} className="flex gap-4">
               <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-ebios-100 text-sm font-semibold text-ebios-800 dark:bg-ebios-900/40 dark:text-ebios-200">{i + 1}</span>
-              <div className="flex-1">
+              <div className="min-w-0 max-w-[68ch] flex-1">
                 {edit ? (
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    <input aria-label={`${e.titre} — titre`} value={e.titre} onChange={ev => setEdit({ ...edit, etapes: edit.etapes.map(x => x.key === e.key ? { ...x, titre: ev.target.value } : x) })} className={field} />
-                    <input aria-label={`${processus.etapes[i].titre} — ${p.responsable}`} placeholder={p.responsable} value={e.responsable ?? ''} onChange={ev => setEdit({ ...edit, etapes: edit.etapes.map(x => x.key === e.key ? { ...x, responsable: ev.target.value } : x) })} className={field} />
-                    <textarea aria-label={`${e.titre} — description`} rows={3} value={e.description} onChange={ev => setEdit({ ...edit, etapes: edit.etapes.map(x => x.key === e.key ? { ...x, description: ev.target.value } : x) })} className={`${field} sm:col-span-2`} />
-                    <input aria-label={`${processus.etapes[i].titre} — ${p.frequence}`} placeholder={p.frequence} value={e.frequence ?? ''} onChange={ev => setEdit({ ...edit, etapes: edit.etapes.map(x => x.key === e.key ? { ...x, frequence: ev.target.value } : x) })} className={field} />
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="block text-sm text-gray-700 sm:col-span-2"><span>{p.titreEtape}</span>
+                      <input aria-label={`${processus.etapes[i].titre} — ${p.titreEtape}`} value={e.titre} onChange={ev => setEdit({ ...edit, etapes: edit.etapes.map(x => x.key === e.key ? { ...x, titre: ev.target.value } : x) })} className={field} />
+                    </label>
+                    <label className="block text-sm text-gray-700 sm:col-span-2"><span>{p.descriptionEtape}</span>
+                      <textarea rows={3} aria-label={`${processus.etapes[i].titre} — ${p.descriptionEtape}`} value={e.description} onChange={ev => setEdit({ ...edit, etapes: edit.etapes.map(x => x.key === e.key ? { ...x, description: ev.target.value } : x) })} className={field} />
+                    </label>
+                    <label className="block text-sm text-gray-700"><span>{p.responsable}</span>
+                      <input aria-label={`${processus.etapes[i].titre} — ${p.responsable}`} value={e.responsable ?? ''} onChange={ev => setEdit({ ...edit, etapes: edit.etapes.map(x => x.key === e.key ? { ...x, responsable: ev.target.value } : x) })} className={field} />
+                    </label>
+                    <label className="block text-sm text-gray-700"><span>{p.frequence}</span>
+                      <input aria-label={`${processus.etapes[i].titre} — ${p.frequence}`} value={e.frequence ?? ''} onChange={ev => setEdit({ ...edit, etapes: edit.etapes.map(x => x.key === e.key ? { ...x, frequence: ev.target.value } : x) })} className={field} />
+                    </label>
                   </div>
                 ) : (
                   <>
-                    <h3 className="text-sm font-semibold text-gray-800 dark:text-gray-100">{e.titre}</h3>
-                    <p className="text-sm text-gray-600 dark:text-gray-300 mt-0.5">{e.description}</p>
+                    <h2 className="text-xl font-semibold text-gray-900">{e.titre}</h2>
+                    <p className="mt-1 text-base text-gray-700">{e.description}</p>
                     {(e.responsable || e.frequence) && (
-                      <p className="text-xs text-gray-500 mt-1">{[e.responsable && `${p.responsable} : ${e.responsable}`, e.frequence && `${p.frequence} : ${e.frequence}`].filter(Boolean).join(' · ')}</p>
+                      <p className="mt-1 text-sm text-gray-600">{[e.responsable && `${p.responsable} : ${e.responsable}`, e.frequence && `${p.frequence} : ${e.frequence}`].filter(Boolean).join(' · ')}</p>
                     )}
                   </>
                 )}
@@ -94,12 +105,12 @@ export default function ProcessusCartoView({ processus, faits, canEdit }: { proc
               <>
                 <button type="button" disabled={busy} onClick={() => put(edit)} className="btn-primary text-sm disabled:opacity-50">{p.save}</button>
                 <button type="button" onClick={() => setEdit(null)} className="btn-secondary text-sm">{p.cancel}</button>
-                <button type="button" disabled={busy} onClick={() => put({})} className="text-xs text-gray-600 hover:underline">{p.reset}</button>
+                <button type="button" disabled={busy} onClick={() => put({})} className="min-h-6 text-sm text-gray-700 underline pointer-coarse:min-h-11">{p.reset}</button>
               </>
             ) : <button type="button" onClick={() => { setMsg(null); setEdit(processus) }} className="btn-secondary text-sm">{p.edit}</button>}
-            {msg && <span role="status" className="text-xs text-gray-600">{msg}</span>}
+            {msg && <span role="status" className="text-sm text-gray-700">{msg}</span>}
           </div>
-        ) : <p className="mt-5 text-xs text-gray-500">{p.readOnly}</p>}
+        ) : <p className="mt-6 text-sm text-gray-600">{p.readOnly}</p>}
       </section>
     </div>
   )

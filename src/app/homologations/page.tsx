@@ -28,7 +28,7 @@ export default async function HomologationsPage() {
     return (
       <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
         <Navbar />
-        <main className="max-w-7xl mx-auto px-4 py-8"><p className="text-gray-600 dark:text-gray-400">{t.homologation.inactive}</p></main>
+        <main className="cadre py-8"><p className="text-gray-600 dark:text-gray-400">{t.homologation.inactive}</p></main>
       </div>
     )
   }
@@ -53,7 +53,7 @@ export default async function HomologationsPage() {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       <Navbar />
-      <main className="max-w-7xl mx-auto px-4 py-8">
+      <main className="cadre py-8">
         <HomologationsManager initial={initial} analyses={analyses} userId={userId} role={scope.role}
           membres={membres.map(m => ({ id: m.user.id, nom: m.user.name || m.user.email }))} />
       </main>

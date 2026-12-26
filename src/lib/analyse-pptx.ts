@@ -11,11 +11,13 @@
 // en dur. L'appétit vient du moteur pur (appetit.ts). pptxgenjs = JS pur.
 
 import PptxGenJS from 'pptxgenjs'
-import { execGlobalLevel, execTopRisks, execMeasuresToEngage, type ExecLevel } from './pdf-exec-summary'
+import { execGlobalLevel, execTopRisks, execMeasuresToEngage } from './pdf-exec-summary'
 import {
-  getRiskTier, getRiskLevel, buildRiskMatrixModel,
-  type RiskTier, type ScaleConfig, type EchelleNiveau, type Seuil, type MatrixModel,
+  getRiskLevel, buildRiskMatrixModel, creerClasseur, estNiveauHaut, libelleNiveauxHauts, niveauxDeRisque, traduirePalier,
+  type NiveauDeRisque, type ScaleConfig, type EchelleNiveau, type Seuil, type MatrixModel,
 } from './risk-scale'
+import { encreSurBlanc, readableTextColor } from './contrast-color'
+import { niveauxRisqueDe } from './niveaux-risque-i18n'
 import { matrixModelFromConfig } from './risk-matrix-grid'
 import { synthetiserAppetit, seuilApplicable, evaluerAppetit, APPETIT_DEFAULT, type AppetitConfig } from './appetit'
 import { SOUS_SECTEURS } from './ebios-data'
@@ -33,10 +35,7 @@ export interface RenderOpts {
 const C = {
   primary: '4338CA', ink: '111827', muted: '6B7280', white: 'FFFFFF', band: 'EEF2FF', line: 'E5E7EB',
   high: 'DC2626', medium: 'D97706', low: '16A34A', none: '9CA3AF', tile: 'F9FAFB',
-  tierCritique: 'DC2626', tierEleve: 'EA580C', tierModere: 'D97706', tierFaible: '16A34A',
 }
-const tierHex: Record<RiskTier, string> = { critique: C.tierCritique, eleve: C.tierEleve, modere: C.tierModere, faible: C.tierFaible }
-const levelHex: Record<ExecLevel, string> = { high: C.high, medium: C.medium, low: C.low, none: C.none }
 
 const SOUS_SECTEUR_LABEL = new Map<string, string>((SOUS_SECTEURS as { id: string; label: string }[]).map(s => [s.id, s.label]))
 
@@ -44,9 +43,9 @@ interface L {
   coverKicker: string; org: string; secteur: string; versionLabel: string; generatedOn: string; approvedBy: string
   statutAnalyse: Record<string, string>
   mentionLabels: Record<string, string>
-  synthTitle: string; globalLevel: Record<ExecLevel, string>; globalLevelLead: string
+  synthTitle: string; nonEvalue: string; globalLevelLead: string
   appetitBanner: string; appetitNone: string; appetitThreshold: string; lastRevision: string; currentVersion: string
-  kpiRisks: string; kpiHigh: string; kpiOutAppetit: string; kpiMeasures: string; kpiProgress: string; kpiCompliance: string
+  kpiRisks: string; kpiOutAppetit: string; kpiMeasures: string; kpiProgress: string; kpiCompliance: string
   topRisks: string; noRisks: string; outAppetit: string
   whyTitle: string; whySource: string; whyObjective: string; whyPath: string; whyImpact: string; whyNone: string
   cartoTitle: string; cartoAxisG: string; cartoAxisV: string; scaleG: string; scaleV: string; seuilsLegend: string; appetitZone: string
@@ -66,9 +65,9 @@ const FR: L = {
   coverKicker: 'Analyse de risques cyber — EBIOS Risk Manager', org: 'Organisation', secteur: 'Secteur', versionLabel: 'Version', generatedOn: 'Généré le', approvedBy: 'Approuvé par',
   statutAnalyse: { EN_COURS: 'En cours', SOUMIS: 'Soumis pour approbation', APPROUVE: 'Approuvé', REJETE: 'Rejeté', TERMINE: 'Terminé', ARCHIVE: 'Archivé' },
   mentionLabels: { NON_PROTEGEE: 'Non protégée', SENSIBLE: 'Sensible', RESTREINTE: 'Diffusion restreinte', CONFIDENTIELLE: 'Confidentielle' },
-  synthTitle: 'Synthèse pour la direction', globalLevel: { high: 'Élevé', medium: 'Moyen', low: 'Maîtrisé', none: 'Non évalué' }, globalLevelLead: 'Niveau de risque global',
+  synthTitle: 'Synthèse pour la direction', nonEvalue: 'Non évalué', globalLevelLead: 'Niveau de risque global',
   appetitBanner: 'hors appétit', appetitNone: 'Appétit au risque non défini', appetitThreshold: 'seuil', lastRevision: 'Dernière révision', currentVersion: 'Version courante',
-  kpiRisks: 'Risques identifiés', kpiHigh: 'Élevés', kpiOutAppetit: 'Hors appétit', kpiMeasures: 'Mesures', kpiProgress: 'Avancement', kpiCompliance: 'Conformité socle',
+  kpiRisks: 'Risques identifiés', kpiOutAppetit: 'Hors appétit', kpiMeasures: 'Mesures', kpiProgress: 'Avancement', kpiCompliance: 'Conformité socle',
   topRisks: 'Risques prioritaires', noRisks: 'Aucun risque évalué.', outAppetit: 'hors appétit',
   whyTitle: 'Pourquoi ces risques — scénarios majeurs', whySource: 'Source', whyObjective: 'Objectif', whyPath: 'Chemin d’attaque', whyImpact: 'Impact métier', whyNone: 'Aucun scénario stratégique renseigné.',
   cartoTitle: 'Cartographie des risques', cartoAxisG: 'Gravité →', cartoAxisV: 'Vraisemblance ↑', scaleG: 'Gravité', scaleV: 'Vraisemblance', seuilsLegend: 'Niveaux', appetitZone: 'Contour foncé = au-dessus de l’appétit',
@@ -90,9 +89,9 @@ const EN: L = {
   coverKicker: 'Cyber risk analysis — EBIOS Risk Manager', org: 'Organisation', secteur: 'Sector', versionLabel: 'Version', generatedOn: 'Generated on', approvedBy: 'Approved by',
   statutAnalyse: { EN_COURS: 'In progress', SOUMIS: 'Submitted for approval', APPROUVE: 'Approved', REJETE: 'Rejected', TERMINE: 'Completed', ARCHIVE: 'Archived' },
   mentionLabels: { NON_PROTEGEE: 'Unrestricted', SENSIBLE: 'Sensitive', RESTREINTE: 'Restricted', CONFIDENTIELLE: 'Confidential' },
-  synthTitle: 'Executive summary', globalLevel: { high: 'High', medium: 'Medium', low: 'Controlled', none: 'Not assessed' }, globalLevelLead: 'Overall risk level',
+  synthTitle: 'Executive summary', nonEvalue: 'Not assessed', globalLevelLead: 'Overall risk level',
   appetitBanner: 'above appetite', appetitNone: 'Risk appetite not defined', appetitThreshold: 'threshold', lastRevision: 'Last revision', currentVersion: 'Current version',
-  kpiRisks: 'Risks identified', kpiHigh: 'High', kpiOutAppetit: 'Above appetite', kpiMeasures: 'Measures', kpiProgress: 'Progress', kpiCompliance: 'Baseline compliance',
+  kpiRisks: 'Risks identified', kpiOutAppetit: 'Above appetite', kpiMeasures: 'Measures', kpiProgress: 'Progress', kpiCompliance: 'Baseline compliance',
   topRisks: 'Priority risks', noRisks: 'No assessed risk.', outAppetit: 'above appetite',
   whyTitle: 'Why these risks — major scenarios', whySource: 'Source', whyObjective: 'Objective', whyPath: 'Attack path', whyImpact: 'Business impact', whyNone: 'No strategic scenario provided.',
   cartoTitle: 'Risk map', cartoAxisG: 'Severity →', cartoAxisV: 'Likelihood ↑', scaleG: 'Severity', scaleV: 'Likelihood', seuilsLegend: 'Levels', appetitZone: 'Dark border = above appetite',
@@ -114,9 +113,9 @@ const DE: L = {
   coverKicker: 'Cyber-Risikoanalyse — EBIOS Risk Manager', org: 'Organisation', secteur: 'Branche', versionLabel: 'Version', generatedOn: 'Erstellt am', approvedBy: 'Genehmigt von',
   statutAnalyse: { EN_COURS: 'In Bearbeitung', SOUMIS: 'Zur Genehmigung eingereicht', APPROUVE: 'Genehmigt', REJETE: 'Abgelehnt', TERMINE: 'Abgeschlossen', ARCHIVE: 'Archiviert' },
   mentionLabels: { NON_PROTEGEE: 'Nicht eingestuft', SENSIBLE: 'Sensibel', RESTREINTE: 'Eingeschränkt', CONFIDENTIELLE: 'Vertraulich' },
-  synthTitle: 'Zusammenfassung für die Leitung', globalLevel: { high: 'Hoch', medium: 'Mittel', low: 'Beherrscht', none: 'Nicht bewertet' }, globalLevelLead: 'Gesamtrisikoniveau',
+  synthTitle: 'Zusammenfassung für die Leitung', nonEvalue: 'Nicht bewertet', globalLevelLead: 'Gesamtrisikoniveau',
   appetitBanner: 'über dem Appetit', appetitNone: 'Risikoappetit nicht definiert', appetitThreshold: 'Schwelle', lastRevision: 'Letzte Revision', currentVersion: 'Aktuelle Version',
-  kpiRisks: 'Identifizierte Risiken', kpiHigh: 'Hoch', kpiOutAppetit: 'Über Appetit', kpiMeasures: 'Maßnahmen', kpiProgress: 'Fortschritt', kpiCompliance: 'Konformität Basis',
+  kpiRisks: 'Identifizierte Risiken', kpiOutAppetit: 'Über Appetit', kpiMeasures: 'Maßnahmen', kpiProgress: 'Fortschritt', kpiCompliance: 'Konformität Basis',
   topRisks: 'Prioritäre Risiken', noRisks: 'Kein bewertetes Risiko.', outAppetit: 'über Appetit',
   whyTitle: 'Warum diese Risiken — Hauptszenarien', whySource: 'Quelle', whyObjective: 'Ziel', whyPath: 'Angriffspfad', whyImpact: 'Auswirkung', whyNone: 'Kein strategisches Szenario vorhanden.',
   cartoTitle: 'Risikokarte', cartoAxisG: 'Schwere →', cartoAxisV: 'Wahrscheinlichkeit ↑', scaleG: 'Schwere', scaleV: 'Wahrscheinlichkeit', seuilsLegend: 'Stufen', appetitZone: 'Dunkler Rahmen = über dem Appetit',
@@ -138,9 +137,9 @@ const ES: L = {
   coverKicker: 'Análisis de riesgos cibernéticos — EBIOS Risk Manager', org: 'Organización', secteur: 'Sector', versionLabel: 'Versión', generatedOn: 'Generado el', approvedBy: 'Aprobado por',
   statutAnalyse: { EN_COURS: 'En curso', SOUMIS: 'Enviado para aprobación', APPROUVE: 'Aprobado', REJETE: 'Rechazado', TERMINE: 'Finalizado', ARCHIVE: 'Archivado' },
   mentionLabels: { NON_PROTEGEE: 'Sin clasificar', SENSIBLE: 'Sensible', RESTREINTE: 'Restringido', CONFIDENTIELLE: 'Confidencial' },
-  synthTitle: 'Resumen para la dirección', globalLevel: { high: 'Alto', medium: 'Medio', low: 'Controlado', none: 'No evaluado' }, globalLevelLead: 'Nivel de riesgo global',
+  synthTitle: 'Resumen para la dirección', nonEvalue: 'No evaluado', globalLevelLead: 'Nivel de riesgo global',
   appetitBanner: 'por encima del apetito', appetitNone: 'Apetito de riesgo no definido', appetitThreshold: 'umbral', lastRevision: 'Última revisión', currentVersion: 'Versión actual',
-  kpiRisks: 'Riesgos identificados', kpiHigh: 'Altos', kpiOutAppetit: 'Fuera de apetito', kpiMeasures: 'Medidas', kpiProgress: 'Avance', kpiCompliance: 'Conformidad base',
+  kpiRisks: 'Riesgos identificados', kpiOutAppetit: 'Fuera de apetito', kpiMeasures: 'Medidas', kpiProgress: 'Avance', kpiCompliance: 'Conformidad base',
   topRisks: 'Riesgos prioritarios', noRisks: 'Ningún riesgo evaluado.', outAppetit: 'fuera de apetito',
   whyTitle: 'Por qué estos riesgos — escenarios principales', whySource: 'Fuente', whyObjective: 'Objetivo', whyPath: 'Ruta de ataque', whyImpact: 'Impacto de negocio', whyNone: 'Ningún escenario estratégico registrado.',
   cartoTitle: 'Mapa de riesgos', cartoAxisG: 'Gravedad →', cartoAxisV: 'Probabilidad ↑', scaleG: 'Gravedad', scaleV: 'Probabilidad', seuilsLegend: 'Niveles', appetitZone: 'Borde oscuro = por encima del apetito',
@@ -162,9 +161,9 @@ const IT: L = {
   coverKicker: 'Analisi dei rischi cyber — EBIOS Risk Manager', org: 'Organizzazione', secteur: 'Settore', versionLabel: 'Versione', generatedOn: 'Generato il', approvedBy: 'Approvato da',
   statutAnalyse: { EN_COURS: 'In corso', SOUMIS: 'Inviato per approvazione', APPROUVE: 'Approvato', REJETE: 'Respinto', TERMINE: 'Completato', ARCHIVE: 'Archiviato' },
   mentionLabels: { NON_PROTEGEE: 'Non classificato', SENSIBLE: 'Sensibile', RESTREINTE: 'Riservato', CONFIDENTIELLE: 'Confidenziale' },
-  synthTitle: 'Sintesi per la direzione', globalLevel: { high: 'Alto', medium: 'Medio', low: 'Controllato', none: 'Non valutato' }, globalLevelLead: 'Livello di rischio globale',
+  synthTitle: 'Sintesi per la direzione', nonEvalue: 'Non valutato', globalLevelLead: 'Livello di rischio globale',
   appetitBanner: 'oltre la propensione', appetitNone: 'Propensione al rischio non definita', appetitThreshold: 'soglia', lastRevision: 'Ultima revisione', currentVersion: 'Versione corrente',
-  kpiRisks: 'Rischi identificati', kpiHigh: 'Alti', kpiOutAppetit: 'Oltre propensione', kpiMeasures: 'Misure', kpiProgress: 'Avanzamento', kpiCompliance: 'Conformità base',
+  kpiRisks: 'Rischi identificati', kpiOutAppetit: 'Oltre propensione', kpiMeasures: 'Misure', kpiProgress: 'Avanzamento', kpiCompliance: 'Conformità base',
   topRisks: 'Rischi prioritari', noRisks: 'Nessun rischio valutato.', outAppetit: 'oltre propensione',
   whyTitle: 'Perché questi rischi — scenari principali', whySource: 'Fonte', whyObjective: 'Obiettivo', whyPath: 'Percorso di attacco', whyImpact: 'Impatto di business', whyNone: 'Nessuno scenario strategico presente.',
   cartoTitle: 'Mappa dei rischi', cartoAxisG: 'Gravità →', cartoAxisV: 'Probabilità ↑', scaleG: 'Gravità', scaleV: 'Probabilità', seuilsLegend: 'Livelli', appetitZone: 'Bordo scuro = oltre la propensione',
@@ -305,6 +304,17 @@ export async function renderAnalysePptx(analyse: Any, config: Any | null, locale
   // Échelles / matrice configurées (repli sur les défauts) — pour la cartographie fidèle
   const model = matrixModelFromConfig(config)
 
+  // Palier d'un risque selon l'échelle de l'organisation ; encre lisible sur fond blanc.
+  const classer = creerClasseur(config as Partial<ScaleConfig> | null)
+  const paliers = niveauxDeRisque(config as Partial<ScaleConfig> | null)
+  const trad = niveauxRisqueDe(locale)
+  const palierBrut = (r: Any) => classer({ score: num(r.niveauRisque), gravite: num(r.gravite), vraisemblance: num(r.vraisemblance) })
+  const palierApres = (r: Any) => (r.niveauResiduel == null ? null : classer({ score: num(r.niveauResiduel), gravite: num(r.graviteResiduelle), vraisemblance: num(r.vraisemblanceResiduelle) }))
+  const encre = (n: NiveauDeRisque | null) => (n ? hex(encreSurBlanc(n.couleur)) : C.ink)
+  const nomPalier = (n: NiveauDeRisque | null) => (n ? traduirePalier(n.label, trad) : '')
+  /** « 12 — Critique » : le palier est écrit, jamais porté par la seule couleur. */
+  const coteEtPalier = (score: unknown, n: NiveauDeRisque | null) => (num(score) ? [String(num(score)), nomPalier(n)].filter(Boolean).join(' — ') : '')
+
   // Appétit au risque
   const appetit: AppetitConfig = opts?.appetit ?? APPETIT_DEFAULT
   const appetitDefined = appetit.seuilGlobal != null || Object.keys(appetit.parCategorie ?? {}).length > 0
@@ -344,23 +354,24 @@ export async function renderAnalysePptx(analyse: Any, config: Any | null, locale
   // ── 2. Synthèse pour la direction ────────────────────────────────────────
   {
     const slide = slideHeader(pptx, L.synthTitle, '')
-    const level = execGlobalLevel(risques as { niveauRisque: number }[])
+    const level = execGlobalLevel(risques as { niveauRisque: number }[], config as Partial<ScaleConfig> | null)
+    const fond = level ? hex(level.couleur) : C.none
+    const encreBandeau = hex(readableTextColor(`#${fond}`))
     // Bandeau RAG + appétit à droite
-    slide.addShape(pptx.ShapeType.roundRect, { x: 0.5, y: 1.1, w: 12.33, h: 0.86, rectRadius: 0.06, fill: { color: levelHex[level] }, line: { type: 'none' } })
-    slide.addText(L.globalLevelLead, { x: 0.8, y: 1.2, w: 6, h: 0.3, fontSize: 12, color: 'FFFFFF' })
-    slide.addText(L.globalLevel[level], { x: 0.8, y: 1.42, w: 6, h: 0.5, fontSize: 22, bold: true, color: 'FFFFFF' })
+    slide.addShape(pptx.ShapeType.roundRect, { x: 0.5, y: 1.1, w: 12.33, h: 0.86, rectRadius: 0.06, fill: { color: fond }, line: { type: 'none' } })
+    slide.addText(L.globalLevelLead, { x: 0.8, y: 1.2, w: 6, h: 0.3, fontSize: 12, color: encreBandeau })
+    slide.addText(level ? nomPalier(level) : L.nonEvalue, { x: 0.8, y: 1.42, w: 6, h: 0.5, fontSize: 22, bold: true, color: encreBandeau })
     if (appetitDefined) {
       slide.addText([
-        { text: `${appetitSynth.horsAppetit}`, options: { fontSize: 22, bold: true, color: 'FFFFFF' } },
-        { text: `  ${L.appetitBanner}`, options: { fontSize: 12, color: 'FFFFFF' } },
-        { text: appetit.seuilGlobal != null ? `   (${L.appetitThreshold} ${appetit.seuilGlobal})` : '', options: { fontSize: 11, color: 'EEF2FF' } },
+        { text: `${appetitSynth.horsAppetit}`, options: { fontSize: 22, bold: true, color: encreBandeau } },
+        { text: `  ${L.appetitBanner}`, options: { fontSize: 12, color: encreBandeau } },
+        { text: appetit.seuilGlobal != null ? `   (${L.appetitThreshold} ${appetit.seuilGlobal})` : '', options: { fontSize: 11, color: encreBandeau } },
       ], { x: 6.9, y: 1.28, w: 5.7, h: 0.5, align: 'right' })
     } else {
-      slide.addText(L.appetitNone, { x: 6.9, y: 1.34, w: 5.7, h: 0.4, align: 'right', fontSize: 11, italic: true, color: 'EEF2FF' })
+      slide.addText(L.appetitNone, { x: 6.9, y: 1.34, w: 5.7, h: 0.4, align: 'right', fontSize: 11, italic: true, color: encreBandeau })
     }
     // KPI tiles (6)
-    const tiers = risques.map(r => getRiskTier(num(r.niveauRisque)))
-    const nHigh = tiers.filter(t => t === 'critique' || t === 'eleve').length
+    const nHigh = risques.filter(r => estNiveauHaut(palierBrut(r))).length
     const done = mesures.filter(m => s(m.statut) === 'REALISE').length
     const progress = mesures.length ? Math.round((done / mesures.length) * 100) : 0
     const socle = asArr(cadrage.socleSecurite)
@@ -368,7 +379,7 @@ export async function renderAnalysePptx(analyse: Any, config: Any | null, locale
     const confPct = socle.length ? Math.round((nConf / socle.length) * 100) : null
     const y = 2.25, w = 1.9, gap = 0.14, x0 = 0.5
     kpiTile(slide, pptx, x0 + 0 * (w + gap), y, w, L.kpiRisks, risques.length, C.ink)
-    kpiTile(slide, pptx, x0 + 1 * (w + gap), y, w, L.kpiHigh, nHigh, C.high)
+    kpiTile(slide, pptx, x0 + 1 * (w + gap), y, w, libelleNiveauxHauts(paliers, trad), nHigh, C.high)
     kpiTile(slide, pptx, x0 + 2 * (w + gap), y, w, L.kpiOutAppetit, appetitDefined ? appetitSynth.horsAppetit : '—', appetitDefined && appetitSynth.horsAppetit > 0 ? C.high : C.muted)
     kpiTile(slide, pptx, x0 + 3 * (w + gap), y, w, L.kpiMeasures, mesures.length, C.ink)
     kpiTile(slide, pptx, x0 + 4 * (w + gap), y, w, L.kpiProgress, `${progress}%`, C.primary)
@@ -387,9 +398,8 @@ export async function renderAnalysePptx(analyse: Any, config: Any | null, locale
     } else {
       const runs: PptxGenJS.TextProps[] = []
       top.forEach((r, i) => {
-        const tier = getRiskTier(num(r.niveauRisque))
         const hors = appetitDefined && appetitStatut(r) === 'HORS'
-        runs.push({ text: `${i + 1}. ${trunc(s(r.nom), 74)}  —  ${num(r.niveauRisque)} (${L.abbrevG}${num(r.gravite)}×${L.abbrevV}${num(r.vraisemblance)})`, options: { color: tierHex[tier], fontSize: 13, breakLine: !hors, paraSpaceAfter: hors ? 0 : 6 } })
+        runs.push({ text: `${i + 1}. ${trunc(s(r.nom), 74)}  —  ${coteEtPalier(r.niveauRisque, palierBrut(r))} (${L.abbrevG}${num(r.gravite)}×${L.abbrevV}${num(r.vraisemblance)})`, options: { color: encre(palierBrut(r)), fontSize: 13, breakLine: !hors, paraSpaceAfter: hors ? 0 : 6 } })
         if (hors) runs.push({ text: `   · ${L.outAppetit}`, options: { color: C.high, fontSize: 11, bold: true, breakLine: true, paraSpaceAfter: 6 } })
       })
       slide.addText(runs, { x: 0.6, y: 4.4, w: 12.2, h: 2 })
@@ -406,13 +416,15 @@ export async function renderAnalysePptx(analyse: Any, config: Any | null, locale
       const cardH = Math.min(1.75, (6.1 / nar.length) - 0.15)
       nar.forEach((sc, i) => {
         const y = 1.15 + i * (cardH + 0.15)
-        const tier = getRiskTier(sc.niveau)
+        const palier = classer({ score: sc.niveau, gravite: sc.gravite, vraisemblance: sc.vraisemblance })
+        const fondSc = palier ? hex(palier.couleur) : C.none, encreSc = hex(readableTextColor(`#${fondSc}`))
         slide.addShape(pptx.ShapeType.roundRect, { x: 0.5, y, w: 12.33, h: cardH, rectRadius: 0.05, fill: { color: C.tile }, line: { color: C.line, width: 1 } })
         // Pastille de niveau
-        slide.addShape(pptx.ShapeType.roundRect, { x: 0.7, y: y + 0.2, w: 1.15, h: 0.7, rectRadius: 0.05, fill: { color: tierHex[tier] }, line: { type: 'none' } })
+        slide.addShape(pptx.ShapeType.roundRect, { x: 0.7, y: y + 0.2, w: 1.15, h: 0.7, rectRadius: 0.05, fill: { color: fondSc }, line: { type: 'none' } })
         slide.addText([
-          { text: `${sc.niveau}`, options: { fontSize: 18, bold: true, color: 'FFFFFF', breakLine: true } },
-          { text: `${L.abbrevG}${sc.gravite}×${L.abbrevV}${sc.vraisemblance}`, options: { fontSize: 9, color: 'FFFFFF' } },
+          { text: `${sc.niveau}`, options: { fontSize: 16, bold: true, color: encreSc, breakLine: true } },
+          { text: nomPalier(palier), options: { fontSize: 8, bold: true, color: encreSc, breakLine: true } },
+          { text: `${L.abbrevG}${sc.gravite}×${L.abbrevV}${sc.vraisemblance}`, options: { fontSize: 8, color: encreSc } },
         ], { x: 0.7, y: y + 0.2, w: 1.15, h: 0.7, align: 'center', valign: 'middle' })
         slide.addText(trunc(sc.nom, 78), { x: 2.0, y: y + 0.14, w: 10.6, h: 0.34, fontSize: 13, bold: true, color: C.ink })
         const facts: PptxGenJS.TextProps[] = []
@@ -448,12 +460,9 @@ export async function renderAnalysePptx(analyse: Any, config: Any | null, locale
     scaleLine(L.scaleV, model.vraisemblanceLevels)
     // Paliers (couleurs)
     slide.addText(L.seuilsLegend, { x: lx, y: ly, w: lw, h: 0.26, fontSize: 11, bold: true, color: C.primary }); ly += 0.3
-    // Paliers ordonnés du plus faible score au plus fort
-    const seuilMin = new Map<string, { couleur: string; min: number }>()
-    model.cells.flat().forEach(c => { const cur = seuilMin.get(c.label); if (!cur || c.score < cur.min) seuilMin.set(c.label, { couleur: c.couleur, min: c.score }) })
-    Array.from(seuilMin.entries()).sort((a, b) => a[1].min - b[1].min).forEach(([label, { couleur }]) => {
+    paliers.forEach(({ label, couleur }) => {
       slide.addShape(pptx.ShapeType.rect, { x: lx, y: ly + 0.03, w: 0.22, h: 0.22, fill: { color: hex(couleur), transparency: 22 }, line: { color: C.line, width: 1 } })
-      slide.addText(label, { x: lx + 0.32, y: ly, w: lw - 0.32, h: 0.28, fontSize: 10, color: C.ink, valign: 'middle' }); ly += 0.32
+      slide.addText(traduirePalier(label, trad), { x: lx + 0.32, y: ly, w: lw - 0.32, h: 0.28, fontSize: 10, color: C.ink, valign: 'middle' }); ly += 0.32
     })
     if (seuil != null) slide.addText(L.appetitZone, { x: lx, y: ly + 0.1, w: lw, h: 0.5, fontSize: 9, italic: true, color: C.muted })
   }
@@ -483,20 +492,18 @@ export async function renderAnalysePptx(analyse: Any, config: Any | null, locale
     const head = [L.thRisk, L.thGV, L.thLevel, L.thAppetit, L.thStrategy, L.thResidual].map((t, i) => ({ text: t, options: { bold: true, color: 'FFFFFF', fill: { color: C.primary }, fontSize: 11, align: (i === 0 ? 'left' : 'center') as 'left' | 'center' } }))
     const top = execTopRisks(risques as { niveauRisque: number }[], 8) as Any[]
     const rows = top.map((r, i) => {
-      const tier = getRiskTier(num(r.niveauRisque))
       const st = appetitStatut(r)
-      const rTier = r.niveauResiduel != null ? getRiskTier(num(r.niveauResiduel)) : null
       return [
         { text: `R${risques.indexOf(r) + 1 || i + 1} · ${trunc(s(r.nom), 58)}`, options: { fontSize: 10 } },
         { text: `${num(r.gravite)}×${num(r.vraisemblance)}`, options: { fontSize: 10, align: 'center' as const, color: C.muted } },
-        { text: String(num(r.niveauRisque)), options: { fontSize: 10, bold: true, color: tierHex[tier], align: 'center' as const } },
+        { text: coteEtPalier(r.niveauRisque, palierBrut(r)), options: { fontSize: 10, bold: true, color: encre(palierBrut(r)), align: 'center' as const } },
         { text: !appetitDefined || st === 'INCONNU' ? L.empty : st === 'HORS' ? L.outAppetit : '✓', options: { fontSize: 10, align: 'center' as const, bold: st === 'HORS', color: st === 'HORS' ? C.high : C.low } },
         { text: (L.strategies[s(r.strategie)] ?? s(r.strategie)) || L.empty, options: { fontSize: 10 } },
-        { text: r.niveauResiduel != null ? String(num(r.niveauResiduel)) : L.empty, options: { fontSize: 10, bold: rTier != null, color: rTier != null ? tierHex[rTier] : C.ink, align: 'center' as const } },
+        { text: r.niveauResiduel != null ? coteEtPalier(r.niveauResiduel, palierApres(r)) : L.empty, options: { fontSize: 10, bold: r.niveauResiduel != null, color: encre(palierApres(r)), align: 'center' as const } },
       ]
     })
     slide.addTable([head, ...(rows.length ? rows : [[{ text: L.noRisks, options: { colspan: 6, italic: true, color: C.muted } }]])], {
-      x: 0.5, y: 1.2, w: 12.33, colW: [5.63, 1.2, 1.2, 1.5, 1.7, 1.1], border: { type: 'solid', color: C.line, pt: 1 }, valign: 'middle', rowH: 0.35,
+      x: 0.5, y: 1.2, w: 12.33, colW: [4.73, 1.0, 1.7, 1.5, 1.7, 1.7], border: { type: 'solid', color: C.line, pt: 1 }, valign: 'middle', rowH: 0.35,
     })
   }
 
@@ -586,15 +593,14 @@ export async function renderAnalysePptx(analyse: Any, config: Any | null, locale
       const mk = (t: string, c: boolean) => ({ text: t, options: { bold: true, color: 'FFFFFF', fill: { color: C.primary }, fontSize: 11, ...(c ? { align: 'center' as const } : {}) } })
       const head = [mk(L.thRisk, false), mk(L.abbrevG, true), mk(L.abbrevV, true), mk(L.thLevel, true)]
       const rows = scen.slice(0, 14).map(sc => {
-        const tier = getRiskTier(num(sc.niveauRisque))
         return [
           { text: trunc(s(sc.nom), 80), options: { fontSize: 10 } },
           { text: String(num(sc.gravite) || ''), options: { fontSize: 10, align: 'center' as const } },
           { text: String(num(sc.vraisemblance) || ''), options: { fontSize: 10, align: 'center' as const } },
-          { text: String(num(sc.niveauRisque) || ''), options: { fontSize: 10, bold: true, color: tierHex[tier], align: 'center' as const } },
+          { text: coteEtPalier(sc.niveauRisque, palierBrut(sc)), options: { fontSize: 10, bold: true, color: encre(palierBrut(sc)), align: 'center' as const } },
         ]
       })
-      slide.addTable([head, ...rows], { x: 0.5, y: 1.2, w: 12.33, colW: [9.33, 1.0, 1.0, 1.0], border: { type: 'solid', color: C.line, pt: 1 }, valign: 'middle', rowH: 0.34 })
+      slide.addTable([head, ...rows], { x: 0.5, y: 1.2, w: 12.33, colW: [8.53, 1.0, 1.0, 1.8], border: { type: 'solid', color: C.line, pt: 1 }, valign: 'middle', rowH: 0.34 })
     }
   }
 
@@ -617,18 +623,17 @@ export async function renderAnalysePptx(analyse: Any, config: Any | null, locale
     const slide = slideHeader(pptx, L.axRisksDetail, L.annexKicker)
     const head = [L.thRisk, L.abbrevG, L.abbrevV, L.thLevel, L.thStrategy, L.thResidual].map((t, i) => ({ text: t, options: { bold: true, color: 'FFFFFF', fill: { color: C.primary }, fontSize: 10, align: (i === 0 ? 'left' : 'center') as 'left' | 'center' } }))
     const rows = risques.slice(0, 16).map((r, i) => {
-      const tier = getRiskTier(num(r.niveauRisque))
       return [
         { text: `R${i + 1} · ${trunc(s(r.nom), 60)}`, options: { fontSize: 9 } },
         { text: String(num(r.gravite) || ''), options: { fontSize: 9, align: 'center' as const } },
         { text: String(num(r.vraisemblance) || ''), options: { fontSize: 9, align: 'center' as const } },
-        { text: String(num(r.niveauRisque) || ''), options: { fontSize: 9, bold: true, color: tierHex[tier], align: 'center' as const } },
+        { text: coteEtPalier(r.niveauRisque, palierBrut(r)), options: { fontSize: 9, bold: true, color: encre(palierBrut(r)), align: 'center' as const } },
         { text: (L.strategies[s(r.strategie)] ?? s(r.strategie)) || L.empty, options: { fontSize: 9 } },
         { text: r.niveauResiduel != null ? String(num(r.niveauResiduel)) : L.empty, options: { fontSize: 9, align: 'center' as const } },
       ]
     })
     slide.addTable([head, ...(rows.length ? rows : [[{ text: L.noRisks, options: { colspan: 6, italic: true, color: C.muted } }]])], {
-      x: 0.5, y: 1.2, w: 12.33, colW: [6.83, 0.8, 0.8, 1.1, 1.8, 1.0], border: { type: 'solid', color: C.line, pt: 1 }, valign: 'middle', rowH: 0.3,
+      x: 0.5, y: 1.2, w: 12.33, colW: [6.13, 0.8, 0.8, 1.8, 1.8, 1.0], border: { type: 'solid', color: C.line, pt: 1 }, valign: 'middle', rowH: 0.3,
     })
   }
 

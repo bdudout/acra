@@ -15,6 +15,7 @@ import { PrismaClient, UserRole } from '@prisma/client'
 import { PrismaPg } from '@prisma/adapter-pg'
 import bcrypt from 'bcryptjs'
 import { randomBytes } from 'node:crypto'
+import { DEFAULT_SEUILS_MATRICE } from '../src/lib/configuration-defaults'
 
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) })
 
@@ -40,14 +41,6 @@ const DEFAULT_ECHELLE_VRAISEMBLANCE = [
   { niveau: 2, label: 'Significative', description: 'Scénario possible, quelques cas connus', couleur: '#eab308' },
   { niveau: 3, label: 'Forte', description: 'Scénario probable dans le secteur', couleur: '#f97316' },
   { niveau: 4, label: 'Maximale', description: 'Scénario très probable ou déjà survenu', couleur: '#ef4444' },
-]
-
-// Seuils de la matrice (score = gravité × vraisemblance) — alignés sur getNiveauRisqueLabel
-const DEFAULT_SEUILS_MATRICE = [
-  { scoreMin: 1,  scoreMax: 3,  label: 'Faible',   couleur: '#22c55e' },
-  { scoreMin: 4,  scoreMax: 7,  label: 'Modéré',   couleur: '#f59e0b' },
-  { scoreMin: 8,  scoreMax: 11, label: 'Élevé',    couleur: '#f97316' },
-  { scoreMin: 12, scoreMax: 25, label: 'Critique', couleur: '#ef4444' },
 ]
 
 // ─── IDs des entités de démo ──────────────────────────────────────────────────

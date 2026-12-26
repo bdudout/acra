@@ -1,10 +1,11 @@
+import { totauxRisques } from '../../helpers/totaux-risques'
 import { describe, it, expect } from 'vitest'
 import { syntheseConformiteComite, buildComitePack, verdictGlobal, verdictDispositif, verdictSignauxActifs, baseEvaluation, COMITE_TYPES, type ComiteConsolide, valeursPack, ajouterTendances, texteTendance } from '../../../lib/comite-pack'
 
 const MODULES_ON = { risques: true, appetit: true, incidents: true, controles: true, audit: true, regulateur: true, kri: true, dora: true }
 
 const base: ComiteConsolide = {
-  risques: { total: 20, eleve: 3, moyen: 7, faible: 8, nonCote: 2 },
+  risques: totauxRisques({ total: 20, eleve: 3, moyen: 7, faible: 8, nonCote: 2 }),
   actions: { total: 12, faits: 5, enRetard: 4, tauxAvancement: 42 },
   appetit: { horsAppetit: 2, dansAppetit: 15, evalues: 17 },
   incidents: { total: 8, ouverts: 3, perteNette: 125000 },
@@ -86,7 +87,7 @@ describe('buildComitePack', () => {
 
   it('aucun highlight quand tout est au vert', () => {
     const sain: ComiteConsolide = {
-      risques: { total: 10, eleve: 0, moyen: 2, faible: 8, nonCote: 0 },
+      risques: totauxRisques({ total: 10, eleve: 0, moyen: 2, faible: 8, nonCote: 0 }),
       actions: { total: 5, faits: 5, enRetard: 0, tauxAvancement: 100 },
       appetit: { horsAppetit: 0, dansAppetit: 10, evalues: 10 },
       controles: { tauxConformite: 95, anomalies: 0 },
@@ -107,7 +108,7 @@ describe('buildComitePack', () => {
 
 describe('verdictGlobal (#134 M5 — verdict RAG en tête du pack décideur)', () => {
   it('aucune alerte → MAITRISE', () => {
-    const pack = buildComitePack('RISQUES', { risques: { total: 5, eleve: 0, moyen: 2, faible: 3, nonCote: 0 } }, MODULES_ON)
+    const pack = buildComitePack('RISQUES', { risques: totauxRisques({ total: 5, eleve: 0, moyen: 2, faible: 3, nonCote: 0 }) }, MODULES_ON)
     expect(verdictGlobal(pack).niveau).toBe('MAITRISE')
     expect(verdictGlobal(pack).alertes).toBe(0)
   })
@@ -118,7 +119,7 @@ describe('verdictGlobal (#134 M5 — verdict RAG en tête du pack décideur)', (
   it('des alertes non critiques (3) → MODERE', () => {
     const pack = buildComitePack('RISQUES', {
       appetit: { horsAppetit: 1, dansAppetit: 9, evalues: 10 },
-      risques: { total: 3, eleve: 0, moyen: 0, faible: 3, nonCote: 0 }, actions: { total: 5, faits: 1, enRetard: 2, tauxAvancement: 20 },
+      risques: totauxRisques({ total: 3, eleve: 0, moyen: 0, faible: 3, nonCote: 0 }), actions: { total: 5, faits: 1, enRetard: 2, tauxAvancement: 20 },
       controles: { tauxConformite: 50, anomalies: 3 },
     }, MODULES_ON)
     expect(verdictGlobal(pack).niveau).toBe('MODERE')
@@ -132,9 +133,9 @@ describe('verdictGlobal (#134 M5 — verdict RAG en tête du pack décideur)', (
 describe('buildComitePack — heatmap (#134 M5)', () => {
   it('passe la grille heatmap du consolidé au pack ; absente si non fournie', () => {
     const grid = { gravites: [5, 4, 3, 2, 1], vraisemblances: [1, 2, 3, 4, 5], counts: {}, buckets: {} } as never
-    const avec = buildComitePack('RISQUES', { risques: { total: 1, eleve: 0, moyen: 0, faible: 1, nonCote: 0, grid } }, MODULES_ON)
+    const avec = buildComitePack('RISQUES', { risques: totauxRisques({ total: 1, eleve: 0, moyen: 0, faible: 1, nonCote: 0, grid }) }, MODULES_ON)
     expect(avec.heatmap).toBe(grid)
-    const sans = buildComitePack('RISQUES', { risques: { total: 1, eleve: 0, moyen: 0, faible: 1, nonCote: 0 } }, MODULES_ON)
+    const sans = buildComitePack('RISQUES', { risques: totauxRisques({ total: 1, eleve: 0, moyen: 0, faible: 1, nonCote: 0 }) }, MODULES_ON)
     expect(sans.heatmap).toBeUndefined()
   })
 })
@@ -187,18 +188,18 @@ describe('buildComitePack — flag positif (RAG vert, #134)', () => {
 // numériques) ; tendance par rapport à la photo du 1er du mois (état de fin du mois précédent) ; sens favorable : baisse
 // pour les compteurs d'alerte, hausse pour les taux et ce qui est « dans l'appétit ».
 describe('tendance des indicateurs du comité', () => {
-  const c: ComiteConsolide = { risques: { total: 10, eleve: 3, moyen: 4, faible: 3, nonCote: 0 }, actions: { total: 20, faits: 10, enRetard: 2, tauxAvancement: 50 } }
+  const c: ComiteConsolide = { risques: totauxRisques({ total: 10, eleve: 3, moyen: 4, faible: 3, nonCote: 0 }), actions: { total: 20, faits: 10, enRetard: 2, tauxAvancement: 50 } }
   const m = { risques: true, appetit: false, incidents: false, controles: false, audit: false, regulateur: false, kri: false, dora: false }
   it('valeurs numériques indexées par section, pourcentages convertis, valeurs non numériques ignorées', () => {
     const v = valeursPack([buildComitePack('RISQUES', c, m)])
-    expect(v['risques.eleve']).toBe(3)
+    expect(v['risques.niveau3']).toBe(3)
     expect(v['risques.avancement']).toBe(50)
     expect(Object.keys(v).every(k => k.includes('.'))).toBe(true)
   })
   it('écart et sens favorable par rapport à la photo ; sans photo, aucune tendance', () => {
-    const pack = ajouterTendances(buildComitePack('RISQUES', c, m), { 'risques.eleve': 5, 'risques.avancement': 40, 'risques.actionsEnRetard': 2, 'risques.total': 8 })
+    const pack = ajouterTendances(buildComitePack('RISQUES', c, m), { 'risques.niveau3': 5, 'risques.avancement': 40, 'risques.actionsEnRetard': 2, 'risques.total': 8 })
     const met = (s: string, k: string) => pack.sections.find(x => x.id === s)!.metrics.find(x => x.key === k)!
-    expect(met('risques', 'eleve').tendance).toEqual({ precedent: 5, delta: -2, sens: 'BAISSE', favorable: true })
+    expect(met('risques', 'niveau3').tendance).toEqual({ precedent: 5, delta: -2, sens: 'BAISSE', favorable: true })
     expect(met('risques', 'avancement').tendance).toEqual({ precedent: 40, delta: 10, sens: 'HAUSSE', favorable: true })
     expect(met('risques', 'actionsEnRetard').tendance).toEqual({ precedent: 2, delta: 0, sens: 'STABLE', favorable: null })
     expect(met('risques', 'total').tendance?.favorable).toBeNull() // pas de sens favorable défini
@@ -218,7 +219,7 @@ describe('texteTendance (PDF, police sans flèches)', () => {
 // listés) ; 2) les alertes l'emportent ; 3) « maîtrisé, base partielle » ; 4) incident à qualifier = alerte ;
 // 5) même règle pour le cockpit, le dossier de comité et le rapport direction.
 describe('verdict — base d’évaluation (recette n° 48)', () => {
-  const vide = baseEvaluation({ risques: { total: 5, eleve: 0, moyen: 0, faible: 0, nonCote: 5 }, controles: { tauxConformite: null, anomalies: 0 }, kri: { enAlerte: 0, critique: 0, total: 2, evalues: 0 } }, { controles: true, kri: true })
+  const vide = baseEvaluation({ risques: totauxRisques({ total: 5, eleve: 0, moyen: 0, faible: 0, nonCote: 5 }), controles: { tauxConformite: null, anomalies: 0 }, kri: { enAlerte: 0, critique: 0, total: 2, evalues: 0 } }, { controles: true, kri: true })
   it('aucun risque coté et aucune alerte → NON_EVALUABLE, avec les motifs', () => {
     const v = verdictDispositif({}, vide)
     expect(v.niveau).toBe('NON_EVALUABLE')
@@ -230,12 +231,12 @@ describe('verdict — base d’évaluation (recette n° 48)', () => {
     expect(verdictDispositif({ actionsEnRetard: 2 }, vide).niveau).toBe('MODERE')
   })
   it('risques cotés mais conformité ou KRI non évalués → MAITRISE, base partielle', () => {
-    const b = baseEvaluation({ risques: { total: 5, eleve: 0, moyen: 2, faible: 1, nonCote: 2 }, controles: { tauxConformite: null, anomalies: 0 } }, { controles: true, kri: false })
+    const b = baseEvaluation({ risques: totauxRisques({ total: 5, eleve: 0, moyen: 2, faible: 1, nonCote: 2 }), controles: { tauxConformite: null, anomalies: 0 } }, { controles: true, kri: false })
     const v = verdictDispositif({}, b)
     expect(v.niveau).toBe('MAITRISE')
     expect(v.partiel).toBe(true)
     expect(v.manques).toEqual([{ cle: 'risquesNonCotes', n: 2 }, { cle: 'conformiteNonEvaluee' }])
-    const complet = verdictDispositif({}, baseEvaluation({ risques: { total: 3, eleve: 0, moyen: 1, faible: 2, nonCote: 0 }, controles: { tauxConformite: 95, anomalies: 0 }, kri: { enAlerte: 0, critique: 0, total: 1, evalues: 1 } }, { controles: true, kri: true }))
+    const complet = verdictDispositif({}, baseEvaluation({ risques: totauxRisques({ total: 3, eleve: 0, moyen: 1, faible: 2, nonCote: 0 }), controles: { tauxConformite: 95, anomalies: 0 }, kri: { enAlerte: 0, critique: 0, total: 1, evalues: 1 } }, { controles: true, kri: true }))
     expect(complet).toMatchObject({ niveau: 'MAITRISE', partiel: false, manques: [] })
   })
   it('un incident à qualifier est un signal d’alerte (non critique)', () => {
@@ -246,9 +247,9 @@ describe('verdict — base d’évaluation (recette n° 48)', () => {
     expect(verdictDispositif({})).toMatchObject({ niveau: 'MAITRISE', manques: [], partiel: false })
   })
   it('dossier de comité : même règle (base calculée à la construction du pack)', () => {
-    const pack = buildComitePack('RISQUES', { risques: { total: 5, eleve: 0, moyen: 0, faible: 0, nonCote: 5 }, incidents: { total: 2, ouverts: 2, perteNette: 0, aQualifier: 0 } }, MODULES_ON)
+    const pack = buildComitePack('RISQUES', { risques: totauxRisques({ total: 5, eleve: 0, moyen: 0, faible: 0, nonCote: 5 }), incidents: { total: 2, ouverts: 2, perteNette: 0, aQualifier: 0 } }, MODULES_ON)
     expect(verdictGlobal(pack).niveau).toBe('NON_EVALUABLE')
-    const avecIncident = buildComitePack('RISQUES', { risques: { total: 5, eleve: 0, moyen: 0, faible: 0, nonCote: 5 }, incidents: { total: 2, ouverts: 2, perteNette: 0, aQualifier: 1 } }, MODULES_ON)
+    const avecIncident = buildComitePack('RISQUES', { risques: totauxRisques({ total: 5, eleve: 0, moyen: 0, faible: 0, nonCote: 5 }), incidents: { total: 2, ouverts: 2, perteNette: 0, aQualifier: 1 } }, MODULES_ON)
     expect(verdictGlobal(avecIncident).niveau).toBe('MODERE')
   })
 })

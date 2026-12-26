@@ -4,7 +4,6 @@
 // Compatible ISO/IEC 27005:2022
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { getRiskTier, type RiskTier } from '@/lib/risk-scale'
 import type { FrameworkControl, FrameworkCategory } from '@/lib/frameworks-data'
 
 // ─── Critères DICT ────────────────────────────────────────────────────────────
@@ -863,33 +862,6 @@ export const ISO27001_ANNEXE_A: ISO27001Controle[] = [
   { ref: '8.33', type: 'TECHNOLOGIQUE', categorie: '8', nom: 'Données de test',                                                    description: 'Choisir, protéger et gérer les données de test de manière appropriée (anonymisation, pseudonymisation).' },
   { ref: '8.34', type: 'TECHNOLOGIQUE', categorie: '8', nom: 'Protection des SI pendant les tests d\'audit',                       description: 'Planifier et convenir des tests d\'audit impliquant l\'évaluation des systèmes d\'exploitation en production.' },
 ]
-
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
-// Habillage Tailwind par palier de risque (source unique : getRiskTier).
-const RISK_TIER_STYLE: Record<RiskTier, { label: string; color: string; bg: string }> = {
-  critique: { label: 'Critique', color: 'text-red-700',    bg: 'bg-red-100' },
-  eleve:    { label: 'Élevé',    color: 'text-orange-700', bg: 'bg-orange-100' },
-  modere:   { label: 'Modéré',   color: 'text-yellow-700', bg: 'bg-yellow-100' },
-  faible:   { label: 'Faible',   color: 'text-green-700',  bg: 'bg-green-100' },
-}
-
-/** Libellés traduits des paliers (KO-R6-1), lus dans `t.dashboard.chart` : le palier stocké reste la clé. */
-export type RiskTierLabels = Record<RiskTier, string>
-export function riskTierLabels(t: { dashboard: { chart: { labelCritique: string; labelEleve: string; labelModere: string; labelFaible: string } } }): RiskTierLabels {
-  const c = t.dashboard.chart
-  return { critique: c.labelCritique, eleve: c.labelEleve, modere: c.labelModere, faible: c.labelFaible }
-}
-
-/**
- * Libellé et styles (texte/fond) d'un niveau de risque, dérivés du palier du score.
- * `labels` : libellés de la langue courante (`riskTierLabels(t)`) ; à défaut, libellés français historiques.
- */
-export function getNiveauRisqueLabel(score: number, labels?: RiskTierLabels): { label: string; color: string; bg: string } {
-  const tier = getRiskTier(score)
-  const style = RISK_TIER_STYLE[tier]
-  return labels ? { ...style, label: labels[tier] } : style
-}
 
 export const ATELIERS_META = [
   {

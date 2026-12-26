@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import NouvelleAnalyseMenu from '@/components/NouvelleAnalyseMenu'
+import { fr } from '@/lib/i18n/fr'
 
 const labels = { trigger: 'Nouvelle analyse', analyse: 'Nouvelle analyse', projet360: 'Nouveau projet 360', importer: 'Importer une analyse' }
 
@@ -10,13 +11,21 @@ describe('NouvelleAnalyseMenu', () => {
     expect(screen.queryByRole('menu')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /Nouvelle analyse/ }))
     const items = screen.getAllByRole('menuitem')
-    expect(items.map(i => i.textContent)).toEqual(['Nouvelle analyse', 'Nouveau projet 360', 'Importer une analyse'])
+    for (const [i, nom] of ['Nouvelle analyse', 'Nouveau projet 360', 'Importer une analyse'].entries()) expect(items[i]).toHaveAccessibleName(nom)
+    // Refonte (vue 73) : une explication par entrée, reliée à l'entrée.
+    for (const [i, desc] of [fr.nav.descAnalyse, fr.nav.descProjet360, fr.nav.descImporter].entries()) {
+      expect(items[i]).toHaveAccessibleDescription(desc)
+      expect(screen.getByText(desc)).toBeVisible()
+    }
     expect(items.map(i => i.getAttribute('href'))).toEqual(['/analyses/new', '/projets/nouveau', '/analyses?import=1'])
   })
   it('sans module Projets 360 actif : l’entrée projet est absente', () => {
     render(<NouvelleAnalyseMenu labels={labels} projet360={false} />)
     fireEvent.click(screen.getByRole('button', { name: /Nouvelle analyse/ }))
-    expect(screen.getAllByRole('menuitem').map(i => i.textContent)).toEqual(['Nouvelle analyse', 'Importer une analyse'])
+    expect(screen.getAllByRole('menuitem')).toHaveLength(2)
+    expect(screen.getByRole('menuitem', { name: 'Nouvelle analyse' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Importer une analyse' })).toBeInTheDocument()
+    expect(screen.queryByText(fr.nav.descProjet360)).toBeNull()
   })
   it('Échap ferme le menu ; aria-expanded reflète l’état', () => {
     render(<NouvelleAnalyseMenu labels={labels} projet360 />)

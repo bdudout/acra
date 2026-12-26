@@ -43,7 +43,9 @@ describe('valeurs de contraste', () => {
 
 describe('KO-R9-2 : /registre, bouton « Supprimer »', () => {
   it('text-red-700, plus de rouge pâle', () => {
-    const l = ligneAvec('src/components/RegistreRisques.tsx', 'remove(x.id)', '{r.delete}')
+    // Refonte 2026-12 : entrée destructrice du menu de ligne ; sa couleur est posée par MenuActions.
+    expect(ligneAvec('src/components/RegistreRisques.tsx', 'remove(x.id)', 'r.delete')).toContain('danger: true')
+    const l = ligneAvec('src/components/ui/MenuActions.tsx', 'a.danger ?', 'text-')
     expect(l).not.toMatch(PALE)
     expect(l).toMatch(/(?<![\w:/-])text-red-700(?![\w/-])/)
   })
@@ -54,7 +56,7 @@ describe('KO-R9-3 : /incidents, « détecté en n j »', () => {
     const src = lire('src/components/IncidentsManager.tsx').split('\n')
     const i = src.findIndex(x => x.includes('n.detectedIn.replace'))
     const conteneur = src[i - 2]
-    expect(conteneur).toContain('block text-xs')
+    expect(conteneur).toMatch(/block text-(xs|sm)/)
     expect(conteneur).not.toMatch(PALE)
     expect(conteneur).toMatch(/(?<![\w:/-])text-gray-600(?![\w/-])/)
   })

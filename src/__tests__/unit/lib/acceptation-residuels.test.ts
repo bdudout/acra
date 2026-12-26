@@ -9,10 +9,13 @@ describe('resumeRisquesResiduels', () => {
       { niveauResiduel: 16 }, { niveauResiduel: 9 }, { niveauResiduel: 4 }, { niveauResiduel: 2 }, { niveauResiduel: 1 },
       { niveauResiduel: null },
     ])
-    expect(r).toEqual({ total: 6, parNiveau: { critique: 1, eleve: 1, modere: 1, faible: 2 }, nonCotes: 1 })
+    expect(r).toMatchObject({ total: 6, nonCotes: 1 })
+    expect(r.parNiveau.map(n => `${n.label} ${n.nombre}`)).toEqual(['Mineur 2', 'Modéré 1', 'Majeur 1', 'Critique 1'])
   })
   it('aucun risque → tout à zéro', () => {
-    expect(resumeRisquesResiduels([])).toEqual({ total: 0, parNiveau: { critique: 0, eleve: 0, modere: 0, faible: 0 }, nonCotes: 0 })
+    const r = resumeRisquesResiduels([])
+    expect(r).toMatchObject({ total: 0, nonCotes: 0 })
+    expect(r.parNiveau.map(n => n.nombre)).toEqual([0, 0, 0, 0])
   })
 })
 

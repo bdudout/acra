@@ -26,7 +26,7 @@ export default defineConfig([
   },
   globalIgnores([
     '.next/**', 'out/**', 'build/**', 'next-env.d.ts',
-    '.pdf-runtime/**', 'coverage/**', 'playwright-report/**', 'test-results/**',
+    '.pdf-runtime/**', '.seed-runtime/**', 'coverage/**', 'playwright-report/**', 'test-results/**',
     'public/**', 'rapports/**', 'docs/**', '.agents/**', '.acra-test-memory/**', '.local-fixtures/**',
   ]),
 ])

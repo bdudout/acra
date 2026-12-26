@@ -73,6 +73,7 @@ async function fakeServer(opts: { password?: string; role?: 'master' | 'slave' }
     sockets.add(sock)
     sock.on('close', () => sockets.delete(sock))
     let buf = Buffer.alloc(0)
+    let envoi = Promise.resolve()
     const authed = { ok: false }
     sock.on('data', chunk => {
       buf = Buffer.concat([buf, chunk as Buffer])
@@ -86,7 +87,13 @@ async function fakeServer(opts: { password?: string; role?: 'master' | 'slave' }
         out += reply(cmd, authed)
       }
       // Réponse découpée en deux paquets : le client doit réassembler.
-      if (out) { const half = Math.ceil(out.length / 2); sock.write(out.slice(0, half)); setTimeout(() => sock.write(out.slice(half)), 2) }
+      // Envois mis à la suite : deux paquets reçus à moins de 2 ms ne doivent pas entremêler leurs réponses.
+      if (out) envoi = envoi.then(async () => {
+        const half = Math.ceil(out.length / 2)
+        sock.write(out.slice(0, half))
+        await new Promise(r => setTimeout(r, 2))
+        if (!sock.destroyed) sock.write(out.slice(half))
+      })
     })
   })
   await new Promise<void>(r => server.listen(0, '127.0.0.1', r))

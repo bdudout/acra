@@ -61,6 +61,13 @@ describe('tableau de bord mensuel', () => {
     expect(t.attention.find(a => a.type === 'PLAN_EN_RETARD')).toMatchObject({ intitule: 'MFA partout', date: jour(-10).toISOString().slice(0, 10) })
   })
 
+  it('action que le destinataire ne lit pas (titre null) : comptée, jamais nommée, et ne prend la place d’aucune autre', () => {
+    const plans = [...Array.from({ length: 3 }, () => ({ titre: null, statut: 'A_FAIRE', echeance: jour(-30) })), { titre: 'Lisible', statut: 'A_FAIRE', echeance: jour(-1) }]
+    const t = construireTableauBord({ ...vide, plans }, now)
+    expect(val(t, 'plansEnRetard')).toBe(4)
+    expect(t.attention.filter(a => a.type === 'PLAN_EN_RETARD').map(a => a.intitule)).toEqual(['Lisible'])
+  })
+
   it('liste courte : au plus 3 par type et 12 en tout', () => {
     const risques = Array.from({ length: 10 }, (_, i) => ({ intitule: `R${i}`, taxonomieCode: null, niveauInherent: 20, niveauResiduel: 16 }))
     const plans = Array.from({ length: 10 }, (_, i) => ({ titre: `P${i}`, statut: 'A_FAIRE', echeance: jour(-i - 1) }))

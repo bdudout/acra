@@ -6,6 +6,7 @@
 // en cas d'échec). Valeurs et défauts : lib/options-golden.
 
 import { useState } from 'react'
+import SectionRepliable from '@/components/ui/SectionRepliable'
 import { useTranslation } from '@/lib/i18n/context'
 import {
   GROUPES_CHAMPS_INCIDENT, MODES_QUALITE_REGLEMENTAIRE, SECTIONS_COMITE, lireRecapActions,
@@ -18,7 +19,7 @@ function basculer<T extends string>(liste: readonly T[], canon: readonly T[], x:
   return canon.filter(c => (c === x ? coche : liste.includes(c)))
 }
 
-export default function OptionsGoldenEditor({ initial, disabled = false }: { initial: OptionsGolden; disabled?: boolean }) {
+export default function OptionsGoldenEditor({ initial, disabled = false, ouvertParDefaut = true }: { initial: OptionsGolden; disabled?: boolean; ouvertParDefaut?: boolean }) {
   const { t } = useTranslation()
   const l = t.features.optionsGolden
   const [opts, setOpts] = useState<OptionsGolden>(initial)
@@ -52,13 +53,12 @@ export default function OptionsGoldenEditor({ initial, disabled = false }: { ini
   const sections = l.sections as Record<SectionComite, string>
 
   return (
-    <section className="mt-8 card p-6">
-      <h2 className="text-base font-semibold text-gray-800 mb-1">{l.titre}</h2>
-      <p className="text-sm text-gray-500 mb-4">{l.desc}</p>
-      <div className="space-y-5 p-4 rounded-lg border border-gray-200 bg-gray-50">
-        <fieldset>
-          <legend className="block text-sm font-medium text-gray-700 mb-1">{l.neutresLabel}</legend>
-          <p className="text-xs text-gray-500 mb-2">{l.neutresAide}</p>
+    <SectionRepliable titre={l.titre} niveau={3} ouvertParDefaut={ouvertParDefaut}>
+      <p className="mb-4 max-w-prose text-sm text-gray-600">{l.desc}</p>
+      <div className="space-y-6">
+        <fieldset className="min-w-0">
+          <legend className="block text-sm font-medium text-gray-900 mb-1">{l.neutresLabel}</legend>
+          <p className="text-sm max-w-prose text-gray-600 mb-2">{l.neutresAide}</p>
           <div className="flex flex-col gap-1.5">
             {GROUPES_CHAMPS_INCIDENT.map(g => (
               <label key={g} className="text-sm text-gray-700 flex items-center gap-2">
@@ -70,8 +70,8 @@ export default function OptionsGoldenEditor({ initial, disabled = false }: { ini
           </div>
         </fieldset>
 
-        <fieldset>
-          <legend className="block text-sm font-medium text-gray-700 mb-1">{l.reglLabel}</legend>
+        <fieldset className="min-w-0">
+          <legend className="block text-sm font-medium text-gray-900 mb-1">{l.reglLabel}</legend>
           <div role="radiogroup" aria-label={l.reglLabel} className="flex flex-col gap-1.5">
             {MODES_QUALITE_REGLEMENTAIRE.map(mo => (
               <label key={mo} className="text-sm text-gray-700 flex items-center gap-2">
@@ -81,11 +81,11 @@ export default function OptionsGoldenEditor({ initial, disabled = false }: { ini
               </label>
             ))}
           </div>
-          <p className="text-xs text-gray-500 mt-1">{l.reglAide}</p>
+          <p className="text-sm max-w-prose text-gray-600 mt-1">{l.reglAide}</p>
         </fieldset>
 
-        <fieldset>
-          <legend className="block text-sm font-medium text-gray-700 mb-1">{l.sectionsLabel}</legend>
+        <fieldset className="min-w-0">
+          <legend className="block text-sm font-medium text-gray-900 mb-1">{l.sectionsLabel}</legend>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
             {SECTIONS_COMITE.map(s => (
               <label key={s} className="text-sm text-gray-700 flex items-center gap-2">
@@ -102,12 +102,12 @@ export default function OptionsGoldenEditor({ initial, disabled = false }: { ini
             onChange={e => enregistrer('approbationApresValidationGlobale', e.target.checked)} />
           <span>
             {l.approbationTitre}
-            <span className="block text-xs text-gray-500">{l.approbationDesc}</span>
+            <span className="block text-sm max-w-prose text-gray-600">{l.approbationDesc}</span>
           </span>
         </label>
 
-        <fieldset>
-          <legend className="block text-sm font-medium text-gray-700 mb-1">{l.mesActionsLabel}</legend>
+        <fieldset className="min-w-0">
+          <legend className="block text-sm font-medium text-gray-900 mb-1">{l.mesActionsLabel}</legend>
           <div role="radiogroup" aria-label={l.mesActionsLabel} className="flex flex-col gap-1.5">
             {CORRESPONDANCES_MES_ACTIONS.map(c => (
               <label key={c} className="text-sm text-gray-700 flex items-center gap-2">
@@ -117,11 +117,11 @@ export default function OptionsGoldenEditor({ initial, disabled = false }: { ini
               </label>
             ))}
           </div>
-          <p className="text-xs text-gray-500 mt-1">{l.mesActionsAide}</p>
+          <p className="text-sm max-w-prose text-gray-600 mt-1">{l.mesActionsAide}</p>
         </fieldset>
 
-        <fieldset>
-          <legend className="block text-sm font-medium text-gray-700 mb-1">{l.recapLabel}</legend>
+        <fieldset className="min-w-0">
+          <legend className="block text-sm font-medium text-gray-900 mb-1">{l.recapLabel}</legend>
           <label className="text-sm text-gray-700 flex items-start gap-2">
             <input type="checkbox" className="mt-1" checked={opts.recapActions.actif} disabled={verrou}
               onChange={e => enregistrerRecap({ actif: e.target.checked })} />
@@ -138,13 +138,13 @@ export default function OptionsGoldenEditor({ initial, disabled = false }: { ini
               </label>
             ))}
           </div>
-          <p className="text-xs text-gray-500 mt-1">{l.recapAide}</p>
+          <p className="text-sm max-w-prose text-gray-600 mt-1">{l.recapAide}</p>
         </fieldset>
 
         {msg && (msg.ok
-          ? <p role="status" className="text-xs text-green-700">{msg.texte}</p>
-          : <p role="alert" className="text-xs text-red-700">{msg.texte}</p>)}
+          ? <p role="status" className="text-sm text-green-700">{msg.texte}</p>
+          : <p role="alert" className="text-sm text-red-700">{msg.texte}</p>)}
       </div>
-    </section>
+    </SectionRepliable>
   )
 }

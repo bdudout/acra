@@ -3,6 +3,7 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import AnalysesChart from '@/components/AnalysesChart'
+import { niveauxDeRisque } from '@/lib/risk-scale'
 import { fr } from '@/lib/i18n/fr'
 
 vi.mock('@/lib/i18n/context', async () => {
@@ -18,20 +19,20 @@ const analyse = (statut: string, approuveLe: string | null = null) => ({
 
 describe('AnalysesChart — statut finalisé (n° 62)', () => {
   it('analyse approuvée : 100 % et libellé « Approuvée »', () => {
-    render(<AnalysesChart analyses={[analyse('APPROUVE')]} />)
+    render(<AnalysesChart niveaux={niveauxDeRisque()} analyses={[analyse('APPROUVE')]} />)
     expect(screen.getByText('100%')).toBeInTheDocument()
     expect(screen.getByText(fr.statusLabels.APPROUVE)).toBeInTheDocument()
   })
   it('fusion visuelle : TERMINE approuvée → « Approuvée » ; TERMINE jamais approuvée → « Terminée »', () => {
-    const { unmount } = render(<AnalysesChart analyses={[analyse('TERMINE', '2026-12-01')]} />)
+    const { unmount } = render(<AnalysesChart niveaux={niveauxDeRisque()} analyses={[analyse('TERMINE', '2026-12-01')]} />)
     expect(screen.getByText(fr.statusLabels.APPROUVE)).toBeInTheDocument()
     expect(screen.queryByText(fr.statusLabels.TERMINE)).toBeNull()
     unmount()
-    render(<AnalysesChart analyses={[analyse('TERMINE')]} />)
+    render(<AnalysesChart niveaux={niveauxDeRisque()} analyses={[analyse('TERMINE')]} />)
     expect(screen.getByText(fr.statusLabels.TERMINE)).toBeInTheDocument()
   })
   it('analyse en cours à l’atelier 5 : 80 %', () => {
-    render(<AnalysesChart analyses={[analyse('EN_COURS')]} />)
+    render(<AnalysesChart niveaux={niveauxDeRisque()} analyses={[analyse('EN_COURS')]} />)
     expect(screen.getByText('80%')).toBeInTheDocument()
   })
 })

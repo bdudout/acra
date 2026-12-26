@@ -1,11 +1,12 @@
 'use client'
 
-import { AlertCircle, AlertTriangle, CheckCircle2, Lock, Mail, Smartphone } from 'lucide-react'
+import { AlertCircle, AlertTriangle, CheckCircle2, Clock, Info, Lock, Mail, Smartphone } from 'lucide-react'
 import { useState, useEffect, useCallback, useId } from 'react'
 import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import Navbar from '@/components/Navbar'
 import AdminNav from '@/components/AdminNav'
+import EnTetePage from '@/components/ui/EnTetePage'
 import Switch from '@/components/Switch'
 import { useTranslation } from '@/lib/i18n/context'
 
@@ -127,6 +128,12 @@ const MFA_UI_VISIBLE = true
  * bout). Repasser à `true` une fois le canal SMS opérationnel.
  */
 const SMS_MFA_AVAILABLE = false
+
+/** État écrit de l'interrupteur (déjà annoncé par aria-checked : masqué aux lecteurs d'écran). */
+function EtatInterrupteur({ actif }: { actif: boolean }) {
+  const { t } = useTranslation()
+  return <span aria-hidden="true" className="text-sm text-gray-600">{actif ? t.interfacesConfig.enabled : t.interfacesConfig.disabled}</span>
+}
 
 export default function AdminSecurityPage() {
   const { t } = useTranslation()
@@ -284,15 +291,11 @@ export default function AdminSecurityPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <Navbar />
-      <main id="main-content" className="max-w-6xl mx-auto px-4 py-8">
+      <main id="main-content" className="cadre py-8">
 
         <AdminNav active="security" />
 
-        {/* Contenu contraint en largeur pour garder des formulaires lisibles,
-            tout en laissant la navigation admin s'aligner comme les autres pages */}
-        <div className="max-w-3xl">
-        <h1 className="text-2xl font-bold text-gray-900 mb-1">{t.passwordPolicy.title}</h1>
-        <p className="text-gray-500 text-sm mb-8">{t.passwordPolicy.subtitle}</p>
+        <EnTetePage titre={t.passwordPolicy.title} sousTitre={t.passwordPolicy.subtitle} />
 
         {/* ── Bandeau confirmation MFA — visible admins uniquement ─────────── */}
         {MFA_UI_VISIBLE && policy.mfaPendingConfirmation && countdown !== null && countdown > 0 && (
@@ -300,18 +303,18 @@ export default function AdminSecurityPage() {
             {/* En-tête */}
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div className="flex items-center gap-2">
-                <span className="text-xl">⏱️</span>
+                <Clock size={20} className="shrink-0 text-amber-800" aria-hidden="true" />
                 <p className="font-semibold text-amber-900 text-sm">{t.mfa.pendingTitle}</p>
               </div>
-              <span className="text-xs bg-amber-200 text-amber-800 px-2 py-0.5 rounded-full font-medium whitespace-nowrap">
+              <span className="text-sm bg-amber-200 text-amber-800 px-2 py-0.5 rounded-full font-medium whitespace-nowrap">
                 {t.mfa.pendingAdminOnly}
               </span>
             </div>
 
             {/* Étapes à suivre */}
             <div>
-              <p className="text-xs font-medium text-amber-800 mb-1">{t.mfa.pendingWhatToDo}</p>
-              <ol className="text-xs text-amber-700 space-y-1 list-decimal list-inside">
+              <p className="text-sm font-medium text-amber-800 mb-1">{t.mfa.pendingWhatToDo}</p>
+              <ol className="text-sm text-amber-700 space-y-1 list-decimal list-inside">
                 <li>{t.mfa.pendingStep1}</li>
                 <li>{t.mfa.pendingStep2}</li>
                 <li>{t.mfa.pendingStep3}</li>
@@ -320,7 +323,7 @@ export default function AdminSecurityPage() {
             </div>
 
             {/* Conséquences */}
-            <div className="rounded-lg bg-amber-100 border border-amber-200 px-3 py-2 text-xs space-y-1">
+            <div className="rounded-lg bg-amber-100 border border-amber-200 px-3 py-2 text-sm space-y-1">
               <p>
                 <span className="font-semibold text-green-700"><CheckCircle2 size={15} className="inline align-[-0.15em] mr-1 text-green-600" aria-hidden="true" /> {t.mfa.pendingIfConfirm}</span>
                 {' '}<span className="text-amber-700">{t.mfa.pendingIfConfirmDesc}</span>
@@ -360,9 +363,9 @@ export default function AdminSecurityPage() {
         )}
 
         {loading ? (
-          <div className="text-center py-16 text-gray-500">{t.loading}</div>
+          <div className="text-center py-16 text-gray-600">{t.loading}</div>
         ) : (
-          <form onSubmit={handleSave} className="card p-6 space-y-6">
+          <form onSubmit={handleSave} className="card p-4 sm:p-6 space-y-6">
 
             {saved && (
               <div className="bg-green-50 border border-green-200 text-green-700 rounded-xl px-4 py-3 text-sm">
@@ -375,6 +378,9 @@ export default function AdminSecurityPage() {
               </div>
             )}
 
+            {/* Deux colonnes : règles du mot de passe et verrouillage ; vie du compte. L’avertissement suit son réglage. */}
+            <div className="grid gap-x-12 gap-y-6 lg:grid-cols-2">
+            <div className="min-w-0 space-y-6">
             {/* Longueur minimale */}
             <div>
               <label htmlFor={fid('minLength')} className="block text-sm font-medium text-gray-700 mb-1">
@@ -389,7 +395,7 @@ export default function AdminSecurityPage() {
                   onChange={e => setPolicy(p => ({ ...p, minLength: parseInt(e.target.value) || 8 }))}
                   className="input w-24"
                 />
-                <span className="text-sm text-gray-500">{t.passwordPolicy.minLengthHint}</span>
+                <span className="text-sm text-gray-600">{t.passwordPolicy.minLengthHint}</span>
               </div>
             </div>
 
@@ -406,6 +412,7 @@ export default function AdminSecurityPage() {
                 <label key={field} className="flex items-center gap-3 cursor-pointer select-none group">
                   <Switch checked={!!policy[field]} onToggle={() => toggle(field)} label={label} />
                   <span className="text-sm text-gray-700 group-hover:text-gray-900">{label}</span>
+                  <EtatInterrupteur actif={!!policy[field]} />
                 </label>
               ))}
             </div>
@@ -424,13 +431,13 @@ export default function AdminSecurityPage() {
                   onChange={e => setPolicy(p => ({ ...p, maxAgeDays: parseInt(e.target.value) || 0 }))}
                   className="input w-24"
                 />
-                <span className="text-sm text-gray-500">{t.passwordPolicy.maxAgeDaysHint}</span>
+                <span className="text-sm text-gray-600">{t.passwordPolicy.maxAgeDaysHint}</span>
               </div>
             </div>
 
             {/* Verrouillage de compte */}
             <div className="border-t border-gray-100 pt-5">
-              <h2 className="text-sm font-semibold text-gray-800 mb-4">{t.passwordPolicy.lockoutSectionTitle}</h2>
+              <h2 className="text-xl font-semibold text-gray-900 mb-4">{t.passwordPolicy.lockoutSectionTitle}</h2>
 
               <div className="space-y-4">
                 <div>
@@ -446,7 +453,7 @@ export default function AdminSecurityPage() {
                       onChange={e => setPolicy(p => ({ ...p, maxFailedAttempts: parseInt(e.target.value) || 0 }))}
                       className="input w-24"
                     />
-                    <span className="text-sm text-gray-500">{t.passwordPolicy.maxFailedAttemptsHint}</span>
+                    <span className="text-sm text-gray-600">{t.passwordPolicy.maxFailedAttemptsHint}</span>
                   </div>
                 </div>
 
@@ -463,16 +470,19 @@ export default function AdminSecurityPage() {
                       onChange={e => setPolicy(p => ({ ...p, lockoutDurationMinutes: parseInt(e.target.value) || 15 }))}
                       className="input w-24"
                     />
-                    <span className="text-sm text-gray-500">{t.passwordPolicy.lockoutDurationMinutesHint}</span>
+                    <span className="text-sm text-gray-600">{t.passwordPolicy.lockoutDurationMinutesHint}</span>
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Désactivation par inactivité (#12) */}
-            <div className="border-t border-gray-100 pt-5">
-              <h2 id={fid('resetModeTitle')} className="text-sm font-semibold text-gray-800 mb-1">{t.passwordPolicy.resetModeTitle}</h2>
-              <p className="text-xs text-gray-500 mb-3">{t.passwordPolicy.resetModeDesc}</p>
+            </div>
+
+            <div className="min-w-0 space-y-6">
+            {/* Mode de réinitialisation du mot de passe */}
+            <div className="max-lg:border-t border-gray-100 max-lg:pt-5">
+              <h2 id={fid('resetModeTitle')} className="text-xl font-semibold text-gray-900 mb-1">{t.passwordPolicy.resetModeTitle}</h2>
+              <p className="text-sm text-gray-600 mb-3">{t.passwordPolicy.resetModeDesc}</p>
               <select
                 id={fid('resetMode')} aria-labelledby={fid('resetModeTitle')} value={policy.passwordResetMode}
                 onChange={e => setPolicy(p => ({ ...p, passwordResetMode: e.target.value as PasswordResetMode }))}
@@ -485,8 +495,8 @@ export default function AdminSecurityPage() {
 
             {/* Désactivation par inactivité (#12) */}
             <div className="border-t border-gray-100 pt-5">
-              <h2 className="text-sm font-semibold text-gray-800 mb-1">{t.passwordPolicy.inactivityTitle}</h2>
-              <p className="text-xs text-gray-500 mb-3">{t.passwordPolicy.inactivityDesc}</p>
+              <h2 className="text-xl font-semibold text-gray-900 mb-1">{t.passwordPolicy.inactivityTitle}</h2>
+              <p className="text-sm text-gray-600 mb-3">{t.passwordPolicy.inactivityDesc}</p>
               <label htmlFor={fid('inactivityDays')} className="block text-sm font-medium text-gray-700 mb-1">
                 {t.passwordPolicy.inactivityDaysLimit}
               </label>
@@ -499,44 +509,51 @@ export default function AdminSecurityPage() {
                   onChange={e => setPolicy(p => ({ ...p, inactivityDaysLimit: parseInt(e.target.value) || 0 }))}
                   className="input w-24"
                 />
-                <span className="text-sm text-gray-500">{t.passwordPolicy.inactivityHint}</span>
+                <span className="text-sm text-gray-600">{t.passwordPolicy.inactivityHint}</span>
               </div>
             </div>
 
             <div className="border-t border-gray-100 pt-5">
-              <h2 className="text-sm font-semibold text-gray-800 mb-1">{t.passwordPolicy.selfDeleteTitle}</h2>
-              <p className="text-xs text-gray-500 mb-3">{t.passwordPolicy.selfDeleteDesc}</p>
-              <Switch checked={policy.selfServiceAccountDeletion} onToggle={() => setPolicy(p => ({ ...p, selfServiceAccountDeletion: !p.selfServiceAccountDeletion }))} label={t.passwordPolicy.selfDeleteLabel} />
+              <h2 className="text-xl font-semibold text-gray-900 mb-1">{t.passwordPolicy.selfDeleteTitle}</h2>
+              <p className="text-sm text-gray-600 mb-3">{t.passwordPolicy.selfDeleteDesc}</p>
+              <label className="inline-flex cursor-pointer select-none items-center gap-3">
+                <Switch checked={policy.selfServiceAccountDeletion} onToggle={() => setPolicy(p => ({ ...p, selfServiceAccountDeletion: !p.selfServiceAccountDeletion }))} label={t.passwordPolicy.selfDeleteLabel} />
+                <EtatInterrupteur actif={policy.selfServiceAccountDeletion} />
+              </label>
             </div>
 
             {/* Vérification email à l'inscription */}
             <div className="border-t border-gray-100 pt-5">
-              <h2 className="text-sm font-semibold text-gray-800 mb-1">{t.passwordPolicy.emailVerifTitle}</h2>
-              <p className="text-xs text-gray-500 mb-3">{t.passwordPolicy.emailVerifDesc}</p>
+              <h2 className="text-xl font-semibold text-gray-900 mb-1">{t.passwordPolicy.emailVerifTitle}</h2>
+              <p className="text-sm text-gray-600 mb-3">{t.passwordPolicy.emailVerifDesc}</p>
               <label className={`flex items-center gap-3 select-none group ${smtpReady ? 'cursor-pointer' : 'cursor-not-allowed'}`}>
                 {/* Sans SMTP prêt, on peut désactiver mais pas activer (comportement inchangé). */}
                 <Switch checked={policy.requireEmailVerification} onToggle={() => toggle('requireEmailVerification')}
                   disabled={!smtpReady && !policy.requireEmailVerification} label={t.passwordPolicy.emailVerifLabel} />
                 <span className="text-sm text-gray-700 group-hover:text-gray-900">{t.passwordPolicy.emailVerifLabel}</span>
+                <EtatInterrupteur actif={policy.requireEmailVerification} />
               </label>
               {!smtpReady && (
-                <p className="mt-2 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                <p className="mt-2 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
                   <AlertTriangle size={15} className="inline align-[-0.15em] mr-1 text-amber-600" aria-hidden="true" /> {t.mfa.smtpRequired}{' '}
                   <a href="/admin/smtp" className="underline font-medium">{t.mfa.smtpConfigLink}</a>
                 </p>
               )}
               {policy.requireEmailVerification && (
-                <p className="mt-2 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                <p className="mt-2 text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
                   <AlertTriangle size={15} className="inline align-[-0.15em] mr-1 text-amber-600" aria-hidden="true" /> {t.passwordPolicy.emailVerifWarning}
                 </p>
               )}
             </div>
 
+            </div>
+            </div>
+
             {/* ── Authentification forte (MFA) — masquée tant que non appliquée au login (option a) ── */}
             {MFA_UI_VISIBLE && (
             <div className="border-t border-gray-100 pt-5">
-              <h2 className="text-sm font-semibold text-gray-800 mb-1">{t.mfa.sectionTitle}</h2>
-              <p className="text-xs text-gray-500 mb-3">{t.mfa.sectionDesc}</p>
+              <h2 className="text-xl font-semibold text-gray-900 mb-1">{t.mfa.sectionTitle}</h2>
+              <p className="text-sm text-gray-600 mb-3">{t.mfa.sectionDesc}</p>
 
 
               {/* Activer/désactiver le MFA — exige un SMTP activé ET testé (seul canal disponible) */}
@@ -544,9 +561,10 @@ export default function AdminSecurityPage() {
                 <Switch checked={policy.mfaEnabled} onToggle={() => setPolicy(p => ({ ...p, mfaEnabled: !p.mfaEnabled }))}
                   disabled={!smtpReady && !policy.mfaEnabled} label={t.mfa.enableLabel} />
                 <span className="text-sm font-medium text-gray-700 group-hover:text-gray-900">{t.mfa.enableLabel}</span>
+                <EtatInterrupteur actif={policy.mfaEnabled} />
               </label>
               {!smtpReady && (
-                <p className="mb-4 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                <p className="mb-4 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
                   <AlertTriangle size={15} className="inline align-[-0.15em] mr-1 text-amber-600" aria-hidden="true" /> {t.mfa.smtpRequired}{' '}
                   <a href="/admin/smtp" className="underline font-medium">{t.mfa.smtpConfigLink}</a>
                 </p>
@@ -557,7 +575,7 @@ export default function AdminSecurityPage() {
 
                   {/* Méthodes */}
                   <div>
-                    <p className="text-xs font-medium text-gray-700 mb-2">{t.mfa.methodsLabel}</p>
+                    <p className="text-sm font-medium text-gray-700 mb-2">{t.mfa.methodsLabel}</p>
                     <div className="space-y-2">
                       <label className="flex items-center gap-2 cursor-pointer">
                         <input
@@ -581,20 +599,23 @@ export default function AdminSecurityPage() {
                       )}
                     </div>
                     {!policy.mfaMethodEmail && !policy.mfaMethodSms && (
-                      <p className="mt-2 text-xs text-red-600">{t.mfa.atLeastOneMethod}</p>
+                      <p className="mt-2 text-sm text-red-600">{t.mfa.atLeastOneMethod}</p>
                     )}
                   </div>
 
                   {policy.mfaMethodEmail && (
                     <div className="rounded-xl border border-ebios-100 bg-ebios-50/50 p-4">
                       <h3 className="text-sm font-semibold text-gray-800">{t.mfa.trustedDeviceTitle}</h3>
-                      <p className="mt-1 text-xs text-gray-600">{t.mfa.trustedDeviceDesc}</p>
+                      <p className="mt-1 text-sm text-gray-600">{t.mfa.trustedDeviceDesc}</p>
                       <div className="mt-3 flex flex-wrap items-center gap-3">
+                        <label className="inline-flex cursor-pointer select-none items-center gap-3">
                         <Switch checked={policy.trustedDeviceEnabled} onToggle={() => setPolicy(p => ({ ...p, trustedDeviceEnabled: !p.trustedDeviceEnabled }))}
                           label={t.mfa.trustedDeviceEnable} />
                         <span className="text-sm text-gray-700">{t.mfa.trustedDeviceEnable}</span>
+                        <EtatInterrupteur actif={policy.trustedDeviceEnabled} />
+                        </label>
                         {policy.trustedDeviceEnabled && (
-                          <label className="ml-auto flex items-center gap-2 text-sm text-gray-700">
+                          <label className="flex items-center gap-2 text-sm lg:ml-auto text-gray-700">
                             {t.mfa.trustedDeviceDuration}
                             <input
                               type="number"
@@ -612,8 +633,8 @@ export default function AdminSecurityPage() {
 
                   {/* Portée */}
                   <div>
-                    <p className="text-xs font-medium text-gray-700 mb-2">{t.mfa.scopeLabel}</p>
-                    <div className="flex gap-3">
+                    <p className="text-sm font-medium text-gray-700 mb-2">{t.mfa.scopeLabel}</p>
+                    <div className="flex flex-wrap gap-x-4 gap-y-2">
                       {(['ALL', 'ADMIN_ONLY'] as const).map(scope => (
                         <label key={scope} className="flex items-center gap-2 cursor-pointer">
                           <input
@@ -635,16 +656,16 @@ export default function AdminSecurityPage() {
                   {/* Config SMS — visible uniquement si SMS coché */}
                   {SMS_MFA_AVAILABLE && policy.mfaMethodSms && (
                     <div className="bg-gray-50 rounded-xl p-4 space-y-4 border border-gray-200">
-                      <p className="text-xs font-semibold text-gray-800"><Smartphone size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.mfa.smsProviderTitle}</p>
+                      <p className="text-sm font-semibold text-gray-800"><Smartphone size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.mfa.smsProviderTitle}</p>
 
                       {/* Avertissement sécurité clés */}
-                      <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                      <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
                         <AlertTriangle size={15} className="inline align-[-0.15em] mr-1 text-amber-600" aria-hidden="true" /> {t.mfa.smsKeysWarning}
                       </p>
 
                       {/* Provider */}
                       <div>
-                        <label htmlFor={fid('smsProvider')} className="block text-xs font-medium text-gray-700 mb-1">{t.mfa.smsProviderLabel}</label>
+                        <label htmlFor={fid('smsProvider')} className="block text-sm font-medium text-gray-700 mb-1">{t.mfa.smsProviderLabel}</label>
                         <select
                           id={fid('smsProvider')} value={policy.smsProvider}
                           onChange={e => setPolicy(p => ({ ...p, smsProvider: e.target.value as SmsProvider }))}
@@ -658,7 +679,7 @@ export default function AdminSecurityPage() {
 
                       {/* API Key */}
                       <div>
-                        <label htmlFor={fid('smsApiKey')} className="block text-xs font-medium text-gray-700 mb-1">
+                        <label htmlFor={fid('smsApiKey')} className="block text-sm font-medium text-gray-700 mb-1">
                           {policy.smsProvider === 'TWILIO' ? 'Account SID' :
                            policy.smsProvider === 'OVH'    ? 'Application Key' :
                            t.mfa.smsApiKeyLabel}
@@ -675,7 +696,7 @@ export default function AdminSecurityPage() {
 
                       {/* API Secret */}
                       <div>
-                        <label htmlFor={fid('smsApiSecret')} className="block text-xs font-medium text-gray-700 mb-1">
+                        <label htmlFor={fid('smsApiSecret')} className="block text-sm font-medium text-gray-700 mb-1">
                           {policy.smsProvider === 'TWILIO' ? 'Auth Token' :
                            policy.smsProvider === 'OVH'    ? 'Application Secret' :
                            t.mfa.smsApiSecretLabel}
@@ -692,7 +713,7 @@ export default function AdminSecurityPage() {
 
                       {/* Sender ID */}
                       <div>
-                        <label htmlFor={fid('smsSenderId')} className="block text-xs font-medium text-gray-700 mb-1">{t.mfa.smsSenderIdLabel}</label>
+                        <label htmlFor={fid('smsSenderId')} className="block text-sm font-medium text-gray-700 mb-1">{t.mfa.smsSenderIdLabel}</label>
                         <input
                           type="text"
                           id={fid('smsSenderId')} value={policy.smsSenderId ?? ''}
@@ -700,7 +721,7 @@ export default function AdminSecurityPage() {
                           placeholder={policy.smsProvider === 'TWILIO' ? '+33600000000' : 'ACRA'}
                           className="input text-sm"
                         />
-                        <p className="mt-1 text-xs text-gray-600">{t.mfa.smsSenderIdHint}</p>
+                        <p className="mt-1 text-sm text-gray-600">{t.mfa.smsSenderIdHint}</p>
                       </div>
                     </div>
                   )}
@@ -725,17 +746,17 @@ export default function AdminSecurityPage() {
             Section SSO (Single Sign-On)
             ════════════════════════════════════════════════════════════════ */}
         <div className="mt-10">
-          <h1 className="text-2xl font-bold text-gray-900 mb-1">{t.sso.sectionTitle}</h1>
-          <p className="text-gray-500 text-sm mb-2">{t.sso.sectionDesc}</p>
+          <h2 className="text-xl font-semibold text-gray-900 mb-1">{t.sso.sectionTitle}</h2>
+          <p className="text-gray-600 text-sm mb-2">{t.sso.sectionDesc}</p>
           {/* Badge admin-only */}
-          <p className="text-xs text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg px-3 py-2 mb-6 inline-block">
+          <p className="text-sm text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg px-3 py-2 mb-6 inline-block">
             {t.sso.adminOnlyNotice}
           </p>
 
           {ssoLoading ? (
-            <div className="text-center py-12 text-gray-500">{t.loading}</div>
+            <div className="text-center py-12 text-gray-600">{t.loading}</div>
           ) : (
-            <form onSubmit={handleSsoSave} className="card p-6 space-y-6">
+            <form onSubmit={handleSsoSave} className="card p-4 sm:p-6 space-y-6">
 
               {ssoSaved && (
                 <div className="bg-green-50 border border-green-200 text-green-700 rounded-xl px-4 py-3 text-sm">
@@ -750,12 +771,12 @@ export default function AdminSecurityPage() {
 
               {/* Bandeau "à venir" */}
               <div className="flex items-start gap-2 bg-blue-50 border border-blue-200 rounded-lg px-3 py-2">
-                <span className="text-blue-500 mt-0.5">ℹ️</span>
-                <p className="text-xs text-blue-700">{t.sso.comingSoonNotice}</p>
+                <Info size={16} className="mt-0.5 shrink-0 text-blue-700" aria-hidden="true" />
+                <p className="text-sm text-blue-700">{t.sso.comingSoonNotice}</p>
               </div>
 
               {/* Avertissement secrets */}
-              <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+              <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
                 <AlertTriangle size={15} className="inline align-[-0.15em] mr-1 text-amber-600" aria-hidden="true" /> {t.sso.keysWarning}
               </p>
 
@@ -764,6 +785,7 @@ export default function AdminSecurityPage() {
                 {/* Vrai bouton role="switch" : focusable, activable par Espace et Entrée (WCAG 2.1.1). */}
                 <Switch checked={sso.enabled} onToggle={() => setSso(s => ({ ...s, enabled: !s.enabled }))} label={t.sso.enableLabel} />
                 <span className="text-sm font-medium text-gray-700 group-hover:text-gray-900">{t.sso.enableLabel}</span>
+                <EtatInterrupteur actif={sso.enabled} />
               </label>
 
               {sso.enabled && (
@@ -772,19 +794,19 @@ export default function AdminSecurityPage() {
                   {/* Aide : brancher un LDAP via OIDC + exemple concret */}
                   <div className="rounded-xl border border-ebios-200 bg-ebios-50 px-4 py-3 text-sm">
                     <p className="font-semibold text-ebios-900 dark:text-ebios-100">{t.sso.ldapHelpTitle}</p>
-                    <p className="text-ebios-800/90 dark:text-ebios-200 mt-1 text-xs leading-relaxed">{t.sso.ldapHelpIntro}</p>
-                    <p className="font-medium text-ebios-900 dark:text-ebios-100 mt-2 text-xs">{t.sso.ldapHelpExampleTitle}</p>
-                    <ul className="mt-1 space-y-0.5 text-xs text-ebios-800/90 dark:text-ebios-200 font-mono">
+                    <p className="text-ebios-800/90 dark:text-ebios-200 mt-1 text-sm leading-relaxed">{t.sso.ldapHelpIntro}</p>
+                    <p className="font-medium text-ebios-900 dark:text-ebios-100 mt-2 text-sm">{t.sso.ldapHelpExampleTitle}</p>
+                    <ul className="mt-1 space-y-0.5 text-sm text-ebios-800/90 dark:text-ebios-200 font-mono">
                       <li>• {t.sso.ldapHelpEx1}</li>
                       <li>• {t.sso.ldapHelpEx2}</li>
                       <li>• {t.sso.ldapHelpEx3}</li>
                     </ul>
-                    <p className="text-xs text-ebios-800/90 dark:text-ebios-200 mt-1.5">{t.sso.ldapHelpEx4}</p>
+                    <p className="text-sm text-ebios-800/90 dark:text-ebios-200 mt-1.5">{t.sso.ldapHelpEx4}</p>
                   </div>
 
                   {/* Sélecteur de protocole */}
                   <div>
-                    <p className="text-xs font-medium text-gray-700 mb-2">{t.sso.protocolLabel}</p>
+                    <p className="text-sm font-medium text-gray-700 mb-2">{t.sso.protocolLabel}</p>
                     <div className="flex gap-4">
                       {(['SAML', 'OIDC'] as const).map(p => (
                         <label key={p} className="flex items-center gap-2 cursor-pointer">
@@ -805,41 +827,41 @@ export default function AdminSecurityPage() {
                   {/* ── SAML ────────────────────────────────────────────── */}
                   {sso.protocol === 'SAML' && (
                     <div className="bg-gray-50 rounded-xl p-4 space-y-4 border border-gray-200">
-                      <p className="text-xs font-semibold text-gray-800"><Lock size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.sso.samlSection}</p>
-                      <div className="rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-800">
+                      <p className="text-sm font-semibold text-gray-800"><Lock size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.sso.samlSection}</p>
+                      <div className="rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-sm text-amber-800">
                         {t.sso.samlMaintenanceNotice}
                       </div>
 
                       {/* SP Entity ID */}
                       <div>
-                        <label htmlFor={fid('samlEntityId')} className="block text-xs font-medium text-gray-700 mb-1">{t.sso.samlEntityId}</label>
+                        <label htmlFor={fid('samlEntityId')} className="block text-sm font-medium text-gray-700 mb-1">{t.sso.samlEntityId}</label>
                         <input type="text" id={fid('samlEntityId')} value={sso.samlEntityId ?? ''} placeholder={t.sso.samlEntityIdPh}
                           onChange={e => setSso(s => ({ ...s, samlEntityId: e.target.value || null }))}
                           className="input text-sm" />
-                        <p className="mt-1 text-xs text-gray-600">{t.sso.samlEntityIdHint}</p>
+                        <p className="mt-1 text-sm text-gray-600">{t.sso.samlEntityIdHint}</p>
                       </div>
 
                       {/* IdP SSO URL */}
                       <div>
-                        <label htmlFor={fid('samlSsoUrl')} className="block text-xs font-medium text-gray-700 mb-1">{t.sso.samlSsoUrl}</label>
+                        <label htmlFor={fid('samlSsoUrl')} className="block text-sm font-medium text-gray-700 mb-1">{t.sso.samlSsoUrl}</label>
                         <input type="url" id={fid('samlSsoUrl')} value={sso.samlSsoUrl ?? ''} placeholder={t.sso.samlSsoUrlPh}
                           onChange={e => setSso(s => ({ ...s, samlSsoUrl: e.target.value || null }))}
                           className="input text-sm" />
-                        <p className="mt-1 text-xs text-gray-600">{t.sso.samlSsoUrlHint}</p>
+                        <p className="mt-1 text-sm text-gray-600">{t.sso.samlSsoUrlHint}</p>
                       </div>
 
                       {/* Certificat */}
                       <div>
-                        <label htmlFor={fid('samlCertificate')} className="block text-xs font-medium text-gray-700 mb-1">{t.sso.samlCertificate}</label>
+                        <label htmlFor={fid('samlCertificate')} className="block text-sm font-medium text-gray-700 mb-1">{t.sso.samlCertificate}</label>
                         <textarea rows={5} id={fid('samlCertificate')} value={sso.samlCertificate ?? ''} placeholder={t.sso.samlCertPh}
                           onChange={e => setSso(s => ({ ...s, samlCertificate: e.target.value || null }))}
                           className="input text-xs font-mono resize-y" />
-                        <p className="mt-1 text-xs text-gray-600">{t.sso.samlCertHint}</p>
+                        <p className="mt-1 text-sm text-gray-600">{t.sso.samlCertHint}</p>
                       </div>
 
                       {/* Algorithme de signature */}
                       <div>
-                        <label htmlFor={fid('samlSignAlgo')} className="block text-xs font-medium text-gray-700 mb-1">{t.sso.samlSignAlgo}</label>
+                        <label htmlFor={fid('samlSignAlgo')} className="block text-sm font-medium text-gray-700 mb-1">{t.sso.samlSignAlgo}</label>
                         <select id={fid('samlSignAlgo')} value={sso.samlSignAlgorithm}
                           onChange={e => setSso(s => ({ ...s, samlSignAlgorithm: e.target.value as SsoSignAlgo }))}
                           className="input text-sm">
@@ -853,20 +875,20 @@ export default function AdminSecurityPage() {
                   {/* ── OIDC ────────────────────────────────────────────── */}
                   {sso.protocol === 'OIDC' && (
                     <div className="bg-gray-50 rounded-xl p-4 space-y-4 border border-gray-200">
-                      <p className="text-xs font-semibold text-gray-800"><Lock size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.sso.oidcSection}</p>
+                      <p className="text-sm font-semibold text-gray-800"><Lock size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.sso.oidcSection}</p>
 
                       {/* Issuer URL */}
                       <div>
-                        <label htmlFor={fid('oidcIssuerUrl')} className="block text-xs font-medium text-gray-700 mb-1">{t.sso.oidcIssuerUrl}</label>
+                        <label htmlFor={fid('oidcIssuerUrl')} className="block text-sm font-medium text-gray-700 mb-1">{t.sso.oidcIssuerUrl}</label>
                         <input type="url" id={fid('oidcIssuerUrl')} value={sso.oidcIssuerUrl ?? ''} placeholder={t.sso.oidcIssuerUrlPh}
                           onChange={e => setSso(s => ({ ...s, oidcIssuerUrl: e.target.value || null }))}
                           className="input text-sm" />
-                        <p className="mt-1 text-xs text-gray-600">{t.sso.oidcIssuerUrlHint}</p>
+                        <p className="mt-1 text-sm text-gray-600">{t.sso.oidcIssuerUrlHint}</p>
                       </div>
 
                       {/* Client ID */}
                       <div>
-                        <label htmlFor={fid('oidcClientId')} className="block text-xs font-medium text-gray-700 mb-1">{t.sso.oidcClientId}</label>
+                        <label htmlFor={fid('oidcClientId')} className="block text-sm font-medium text-gray-700 mb-1">{t.sso.oidcClientId}</label>
                         <input type="text" id={fid('oidcClientId')} value={sso.oidcClientId ?? ''} placeholder={t.sso.oidcClientIdPh}
                           onChange={e => setSso(s => ({ ...s, oidcClientId: e.target.value || null }))}
                           className="input text-sm" autoComplete="off" />
@@ -874,7 +896,7 @@ export default function AdminSecurityPage() {
 
                       {/* Client Secret */}
                       <div>
-                        <label htmlFor={fid('oidcClientSecret')} className="block text-xs font-medium text-gray-700 mb-1">{t.sso.oidcClientSecret}</label>
+                        <label htmlFor={fid('oidcClientSecret')} className="block text-sm font-medium text-gray-700 mb-1">{t.sso.oidcClientSecret}</label>
                         <input type="password" id={fid('oidcClientSecret')} value={sso.oidcClientSecret ?? ''} placeholder="••••••••••••"
                           onChange={e => setSso(s => ({ ...s, oidcClientSecret: e.target.value || null }))}
                           className="input text-sm" autoComplete="new-password" />
@@ -882,78 +904,79 @@ export default function AdminSecurityPage() {
 
                       {/* Scopes */}
                       <div>
-                        <label htmlFor={fid('oidcScopes')} className="block text-xs font-medium text-gray-700 mb-1">{t.sso.oidcScopes}</label>
+                        <label htmlFor={fid('oidcScopes')} className="block text-sm font-medium text-gray-700 mb-1">{t.sso.oidcScopes}</label>
                         <input type="text" id={fid('oidcScopes')} value={sso.oidcScopes}
                           onChange={e => setSso(s => ({ ...s, oidcScopes: e.target.value }))}
                           className="input text-sm" />
-                        <p className="mt-1 text-xs text-gray-600">{t.sso.oidcScopesHint}</p>
+                        <p className="mt-1 text-sm text-gray-600">{t.sso.oidcScopesHint}</p>
                       </div>
 
                       {/* Redirect URI (read-only) */}
                       <div>
-                        <label htmlFor={fid('oidcRedirectUri')} className="block text-xs font-medium text-gray-700 mb-1">{t.sso.oidcRedirectUri}</label>
+                        <label htmlFor={fid('oidcRedirectUri')} className="block text-sm font-medium text-gray-700 mb-1">{t.sso.oidcRedirectUri}</label>
                         <input type="text" readOnly
                           id={fid('oidcRedirectUri')} value={typeof window !== 'undefined' ? `${window.location.origin}/api/auth/callback/sso` : '/api/auth/callback/sso'}
                           className="input text-sm bg-gray-100 text-gray-600 cursor-default select-all" />
-                        <p className="mt-1 text-xs text-gray-600">{t.sso.oidcRedirectUriHint}</p>
+                        <p className="mt-1 text-sm text-gray-600">{t.sso.oidcRedirectUriHint}</p>
                       </div>
                     </div>
                   )}
 
                   {/* ── Paramètres communs ───────────────────────────────── */}
                   <div className="border-t border-gray-100 pt-4 space-y-4">
-                    <p className="text-xs font-semibold text-gray-800">{t.sso.commonSection}</p>
+                    <p className="text-sm font-semibold text-gray-800">{t.sso.commonSection}</p>
 
                     {/* Auto-provisioning */}
                     <label className="flex items-start gap-3 cursor-pointer select-none group">
-                      <Switch size="sm" className="mt-0.5" checked={sso.autoProvision} onToggle={() => setSso(s => ({ ...s, autoProvision: !s.autoProvision }))}
+                      <Switch checked={sso.autoProvision} onToggle={() => setSso(s => ({ ...s, autoProvision: !s.autoProvision }))}
                         label={t.sso.autoProvision} />
                       <div>
-                        <span className="text-sm font-medium text-gray-700 group-hover:text-gray-900">{t.sso.autoProvision}</span>
-                        <p className="text-xs text-gray-600 mt-0.5">{t.sso.autoProvisionDesc}</p>
+                        <span className="text-sm font-medium text-gray-700 group-hover:text-gray-900">{t.sso.autoProvision}</span>{' '}
+                        <EtatInterrupteur actif={sso.autoProvision} />
+                        <p className="text-sm text-gray-600 mt-0.5">{t.sso.autoProvisionDesc}</p>
                       </div>
                     </label>
 
                     {/* Rôle par défaut — visible si autoProvision */}
                     {sso.autoProvision && (
                       <div>
-                        <label htmlFor={fid('defaultRole')} className="block text-xs font-medium text-gray-700 mb-1">{t.sso.defaultRole}</label>
+                        <label htmlFor={fid('defaultRole')} className="block text-sm font-medium text-gray-700 mb-1">{t.sso.defaultRole}</label>
                         <select id={fid('defaultRole')} value={sso.defaultRole}
                           onChange={e => setSso(s => ({ ...s, defaultRole: e.target.value as UserRoleEnum }))}
                           className="input text-sm">
                           {/* Libellés traduits ; la valeur envoyée reste le code du rôle. */}
                           {SSO_DEFAULT_ROLES.map(r => <option key={r} value={r}>{t.roles[r] ?? r}</option>)}
                         </select>
-                        <p className="mt-1 text-xs text-gray-600">{t.sso.defaultRoleHint}</p>
+                        <p className="mt-1 text-sm text-gray-600">{t.sso.defaultRoleHint}</p>
                       </div>
                     )}
 
                     {/* Domaines autorisés */}
                     <div>
-                      <label htmlFor={fid('allowedDomains')} className="block text-xs font-medium text-gray-700 mb-1">{t.sso.allowedDomains}</label>
+                      <label htmlFor={fid('allowedDomains')} className="block text-sm font-medium text-gray-700 mb-1">{t.sso.allowedDomains}</label>
                       <input type="text" id={fid('allowedDomains')} value={sso.allowedDomains ?? ''} placeholder={t.sso.allowedDomainsPh}
                         onChange={e => setSso(s => ({ ...s, allowedDomains: e.target.value || null }))}
                         className="input text-sm" />
-                      <p className="mt-1 text-xs text-gray-600">{t.sso.allowedDomainsHint}</p>
+                      <p className="mt-1 text-sm text-gray-600">{t.sso.allowedDomainsHint}</p>
                     </div>
 
                     {/* RBAC piloté par l'IdP : groupes → rôles */}
                     <div className="pt-2 border-t border-gray-100">
-                      <p className="text-xs font-semibold text-gray-800 mb-2">{t.sso.rbacSection}</p>
+                      <p className="text-sm font-semibold text-gray-800 mb-2">{t.sso.rbacSection}</p>
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <div>
-                          <label htmlFor={fid('groupsClaim')} className="block text-xs font-medium text-gray-700 mb-1">{t.sso.groupsClaim}</label>
+                          <label htmlFor={fid('groupsClaim')} className="block text-sm font-medium text-gray-700 mb-1">{t.sso.groupsClaim}</label>
                           <input type="text" id={fid('groupsClaim')} value={sso.oidcGroupsClaim ?? ''} placeholder="groups"
                             onChange={e => setSso(s => ({ ...s, oidcGroupsClaim: e.target.value || null }))}
                             className="input text-sm" />
-                          <p className="mt-1 text-xs text-gray-600">{t.sso.groupsClaimHint}</p>
+                          <p className="mt-1 text-sm text-gray-600">{t.sso.groupsClaimHint}</p>
                         </div>
                         <div className="md:col-span-2">
-                          <label htmlFor={fid('roleMapping')} className="block text-xs font-medium text-gray-700 mb-1">{t.sso.roleMapping}</label>
+                          <label htmlFor={fid('roleMapping')} className="block text-sm font-medium text-gray-700 mb-1">{t.sso.roleMapping}</label>
                           <textarea id={fid('roleMapping')} value={roleMappingText} rows={4} placeholder={t.sso.roleMappingPh}
                             onChange={e => setRoleMappingText(e.target.value)}
                             className="input text-sm font-mono" />
-                          <p className="mt-1 text-xs text-gray-600">{t.sso.roleMappingHint}</p>
+                          <p className="mt-1 text-sm text-gray-600">{t.sso.roleMappingHint}</p>
                         </div>
                       </div>
                     </div>
@@ -969,7 +992,6 @@ export default function AdminSecurityPage() {
               </div>
             </form>
           )}
-        </div>
         </div>
       </main>
     </div>

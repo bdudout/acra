@@ -90,7 +90,7 @@ export default function SmtpConfigPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <Navbar />
-      <main id="main-content" className="max-w-6xl mx-auto px-4 py-8">
+      <main id="main-content" className="cadre py-8">
         <AdminNav active="smtp" />
 
         <div className="max-w-3xl">

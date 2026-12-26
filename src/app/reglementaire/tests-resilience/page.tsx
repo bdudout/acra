@@ -1,7 +1,7 @@
 import { notFound, redirect } from 'next/navigation'
-import { ClipboardCheck } from 'lucide-react'
 import { getServerT } from '@/lib/i18n'
 import { testsResilienceContext } from '@/lib/tests-resilience.server'
+import EnTetePage from '@/components/ui/EnTetePage'
 import Navbar from '@/components/Navbar'
 import TestsResilienceManager from '@/components/TestsResilienceManager'
 
@@ -20,11 +20,8 @@ export default async function TestsResiliencePage() {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       <Navbar />
-      <main id="main-content" className="max-w-6xl mx-auto px-4 py-8">
-        <header className="mb-6">
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100"><ClipboardCheck size={24} className="inline align-[-0.16em] mr-2 text-ebios-600" aria-hidden="true" />{t.testsResilience.title}</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">{t.testsResilience.subtitle}</p>
-        </header>
+      <main id="main-content" className="cadre py-8">
+        <EnTetePage titre={t.testsResilience.title} sousTitre={t.testsResilience.subtitle} />
         <TestsResilienceManager />
       </main>
     </div>

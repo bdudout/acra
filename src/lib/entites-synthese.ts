@@ -4,7 +4,7 @@
 // « non rattachés ». Rattachement d'un objet : lien `entiteId`, à défaut texte libre identique (lib/entites-filtre).
 import { estActive, type EntiteRef } from './entites'
 import { optionsEntites, resoudreEntite } from './entites-filtre'
-import { rollupRisks, type RiskLite, type RiskTotals } from './grc-rollup'
+import { rollupRisks, type EchellesPosture, type RiskLite, type RiskTotals } from './grc-rollup'
 import { rollupIncidents, type CockpitIncident, type IncidentTotals } from './grc-cockpit'
 import { summarizeActions, type ActionLike } from './risk-action'
 
@@ -36,17 +36,21 @@ export interface LigneSynthese { id: string; nom: string; niveau: number; risque
  *  retard, incidents (base de pertes) si le module est actif. Les entités sans aucun objet sont omises. */
 export function syntheseParEntite(o: {
   entites: EntiteRef[]; now: Date
+  /** Échelles de risque des organisations (défaut : échelle livrée). */
+  echelles?: EchellesPosture
   risques: (RiskLite & Lien & { id: string })[]
-  actions: (ActionLike & { risqueId: string })[]
+  /** `id` : une action qui traite plusieurs risques de l'entité y compte une fois. */
+  actions: (ActionLike & { risqueId: string; id?: string })[]
   incidents?: (CockpitIncident & Lien)[]
 }): { lignes: LigneSynthese[]; nonRattache: Omit<LigneSynthese, 'id' | 'nom' | 'niveau'> } {
-  const actionsDe = new Map<string, ActionLike[]>()
+  const actionsDe = new Map<string, (ActionLike & { id?: string })[]>()
+  const uniques = (l: (ActionLike & { id?: string })[]) => { const vus = new Set<string>(); return l.filter(a => !a.id || (!vus.has(a.id) && !!vus.add(a.id))) }
   for (const a of o.actions) actionsDe.set(a.risqueId, [...(actionsDe.get(a.risqueId) ?? []), a])
   const r = repartirParEntite(o.entites, o.risques, x => x)
   const inc = o.incidents ? repartirParEntite(o.entites, o.incidents, x => x) : null
   const indicateurs = (risques: typeof o.risques, incidents?: (CockpitIncident & Lien)[]) => ({
-    risques: rollupRisks(risques),
-    actionsEnRetard: summarizeActions(risques.flatMap(x => actionsDe.get(x.id) ?? []), o.now).enRetard,
+    risques: rollupRisks(risques, o.echelles),
+    actionsEnRetard: summarizeActions(uniques(risques.flatMap(x => actionsDe.get(x.id) ?? [])), o.now).enRetard,
     ...(incidents ? { incidents: rollupIncidents(incidents) } : {}),
   })
   const lignes = r.lignes.map((l, i) => ({ id: l.id, nom: l.nom, niveau: l.niveau, ...indicateurs(l.items, inc?.lignes[i].items) }))

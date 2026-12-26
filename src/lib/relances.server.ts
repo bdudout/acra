@@ -8,6 +8,8 @@
 //    projet 360 à approuver, dérogation en revue.
 // Chaque source garde ses règles, son paramétrage et son marqueur anti-doublon (`rappelLe` ou
 // `alerteeLe`) : le passage est idempotent, quel que soit le nombre d'appels.
+import { liensActifs, liensNatifs, SELECT_LIENS_PLAN } from '@/lib/plan-action-ajustement'
+import { lecteurDePlans } from '@/lib/plan-action-fiche.server'
 import { prisma } from './prisma'
 import { getOrgConfig } from './org-config.server'
 import { evaluerKri, type KriSens } from './kri'
@@ -17,7 +19,8 @@ import { resolveAuditConfig, type AuditConfig } from './audit-config'
 import { calculerRappels } from './audit-rappels'
 import { prochaineEcheance, etatEcheance, type Periodicite } from './controle'
 import { needsExpiryAlert, joursAvantExpiration, type DerogationStatut } from './derogation'
-import { cheminRelance } from '@/lib/relances-chemins'
+import { cheminPlanAction, cheminRelance } from '@/lib/relances-chemins'
+import type { CorrespondanceMesActions } from '@/lib/mes-actions'
 import { sanitizeApprobations } from './projet360'
 import { relanceHomologation } from './homologation'
 import { validateurSuppression } from './projet360-suppression'
@@ -42,11 +45,12 @@ const AUDIT_ROLES = { AUDITE: GOUVERNANCE, AUDIT: ['AUDITEUR', 'ADMIN'] }
 const URGENCE: Record<RelanceItem['type'], number> = { EN_RETARD: 0, EN_ATTENTE: 1, ECHEANCE_PROCHE: 2, PERIODIQUE: 3 }
 
 type Destinataire = { email: string; locale: string | null }
-type Membre = { role: string; user: { id: string; email: string; name: string | null; isActive: boolean; locale: string | null } }
+type Membre = { role: string; user: { id: string; email: string; name: string | null; role: string; isActive: boolean; locale: string | null } }
 type Config = {
   relances: RelancesConfig; controle: boolean; audit: boolean; auditConfig: AuditConfig; derogations: boolean; derogationAlerteJours: number; secondeLigne: boolean; auditeurHorsDefinition: boolean
   reglementaire: boolean; kri: boolean; homologations: boolean; conformite: boolean; acceptationRisques: boolean; petiteStructure: boolean
   incidents: boolean; mcp: boolean; planification: ReturnType<typeof sanitizePlanificationConfig>; registreIa: boolean
+  correspondance?: CorrespondanceMesActions
 }
 
 export interface ResultatRelances {
@@ -89,7 +93,7 @@ async function passageRelances(now: Date, apercu: boolean): Promise<ResultatRela
     }),
     prisma.planAction.findMany({
       where: { statut: { in: ['A_FAIRE', 'EN_COURS'] } },
-      select: { id: true, organizationId: true, titre: true, echeance: true, createdAt: true, rappelLe: true, porteur: true, liens: { where: { type: 'PRECONISATION' }, select: { targetId: true } } },
+      select: { id: true, organizationId: true, titre: true, echeance: true, createdAt: true, rappelLe: true, porteur: true, porteurId: true, ...SELECT_LIENS_PLAN },
       take: 10000,
     }),
     prisma.preconisation.findMany({
@@ -174,13 +178,14 @@ async function passageRelances(now: Date, apercu: boolean): Promise<ResultatRela
         derogations: c.derogationsActive, derogationAlerteJours: c.derogationAlerteJours ?? 30, secondeLigne: c.secondeLigneActive, auditeurHorsDefinition: c.auditeurHorsDefinition === true,
         reglementaire: !!c.reglementaireActive, kri: !!c.kriActive, homologations: !!c.homologationsActive, conformite: c.conformiteActive, acceptationRisques: c.acceptationRisquesActive, petiteStructure: c.petiteStructure,
         incidents: !!c.incidentsActive, mcp: c.mcpActive, planification: sanitizePlanificationConfig(c.planificationConfig), registreIa: !!c.registreIaActive,
+        correspondance: c.optionsGolden?.mesActions?.correspondance,
       })
     }
     return cfgCache.get(orgId)!
   }
   const membresCache = new Map<string, Membre[]>()
   const membres = async (orgId: string) => {
-    if (!membresCache.has(orgId)) membresCache.set(orgId, await prisma.orgMembership.findMany({ where: { organizationId: orgId }, select: { role: true, user: { select: { id: true, email: true, name: true, isActive: true, locale: true } } } }))
+    if (!membresCache.has(orgId)) membresCache.set(orgId, await prisma.orgMembership.findMany({ where: { organizationId: orgId }, select: { role: true, user: { select: { id: true, email: true, name: true, role: true, isActive: true, locale: true } } } }))
     return membresCache.get(orgId)!
   }
   const parRoles = async (orgId: string, roles: string[]) => (await membres(orgId)).filter(m => roles.includes(m.role)).flatMap(m => versDest(m.user))
@@ -193,10 +198,16 @@ async function passageRelances(now: Date, apercu: boolean): Promise<ResultatRela
       const ancetres = (org?.path ?? '').split('/').filter(id => id && id !== orgId)
       decideursCache.set(orgId, await prisma.orgMembership.findMany({
         where: { OR: [{ organizationId: orgId }, ...(ancetres.length ? [{ organizationId: { in: ancetres }, scope: 'SUBTREE' as const }] : [])] },
-        select: { role: true, user: { select: { id: true, email: true, name: true, isActive: true, locale: true } } },
+        select: { role: true, user: { select: { id: true, email: true, name: true, role: true, isActive: true, locale: true } } },
       }))
     }
     return decideursCache.get(orgId)!
+  }
+  /** Administrateurs de l'organisation ; à défaut, ceux qui l'administrent depuis une organisation parente. */
+  const administrateurs = async (orgId: string) => {
+    const admins = async (liste: Promise<Membre[]>) => (await liste).filter(m => m.role === 'ADMIN' && versDest(m.user).length).map(m => m.user)
+    const directs = await admins(membres(orgId))
+    return directs.length ? directs : admins(decideurs(orgId))
   }
   const destsParIds = async (orgId: string, ids: string[]) => {
     const parId = new Map((await decideurs(orgId)).map(m => [m.user.id, m.user]))
@@ -206,7 +217,7 @@ async function passageRelances(now: Date, apercu: boolean): Promise<ResultatRela
     ...reponses.map(r => r.repondantId), ...preconisations.map(p => p.responsableId), ...derogationsActives.map(d => d.demandeurId),
     ...analysesEcheance.map(a => a.userId), ...invitations.map(i => i.invitedById), ...documents.map(d => d.uploadedBy),
   ].filter((v): v is string => !!v))]
-  const users = new Map((userIds.length ? await prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, email: true, isActive: true, locale: true } }) : []).map(u => [u.id, u]))
+  const users = new Map((userIds.length ? await prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, email: true, name: true, role: true, isActive: true, locale: true } }) : []).map(u => [u.id, u]))
   const responsablePreco = new Map(preconisations.map(p => [p.id, p.responsableId]))
 
   // ─── Boîte d'envoi : une entrée par personne (e-mail), toutes organisations confondues ───
@@ -244,19 +255,51 @@ async function passageRelances(now: Date, apercu: boolean): Promise<ResultatRela
     ajouter(p.organizationId, dests, { categorie: 'PRECONISATION', intitule: p.intitule, type, echeance: jour(p.echeance) })
     marques.preconisations.push(p.id)
   }
+  const lecteur = lecteurDePlans(orgId => plans.filter(p => p.organizationId === orgId))
   for (const pa of plans) {
     const cfg = await cfgOf(pa.organizationId)
     const type = typeRelance(pa, cfg.relances, now)
     if (!type) continue
-    // Responsable : celui de la préconisation liée, sinon le porteur reconnu (e-mail ou nom), sinon la gouvernance.
-    const viaPreco = pa.liens.map(l => responsablePreco.get(l.targetId)).filter((v): v is string => !!v)
-    let dests: Destinataire[] = viaPreco.flatMap(id => versDest(users.get(id)))
-    if (!dests.length && pa.porteur) {
-      const cle = pa.porteur.trim().toLowerCase()
-      dests = (await membres(pa.organizationId)).filter(m => m.user.email.toLowerCase() === cle || (m.user.name ?? '').trim().toLowerCase() === cle).flatMap(m => versDest(m.user))
+    const lit = (u: Membre['user']) => lecteur.lit(pa.organizationId, { id: u.id, role: u.role as UserRole }, pa)
+    const lecteurs = async (us: Membre['user'][]) => {
+      const oui: Membre['user'][] = []
+      for (const u of us) if (versDest(u).length && await lit(u)) oui.push(u)
+      return oui
     }
-    if (!dests.length) dests = await parRoles(pa.organizationId, GOUVERNANCE)
-    ajouter(pa.organizationId, dests, { categorie: 'PLAN_ACTION', intitule: pa.titre, type, echeance: jour(pa.echeance) })
+    // Compte désigné d'abord, s'il est encore membre (il reçoit même une action dont la source lui est fermée). À défaut :
+    // responsable de la préconisation liée, puis personne reconnue par le texte (e-mail ou nom), mais seulement si elle LIT
+    // l'action : chacun modifie son nom dans son profil.
+    let responsables: Membre['user'][] = pa.porteurId ? (await decideurs(pa.organizationId)).map(m => m.user).filter(u => u.id === pa.porteurId && versDest(u).length) : []
+    if (!responsables.length) {
+      const viaPreco = liensActifs(pa.liens, pa.ajustements).filter(l => l.type === 'PRECONISATION').map(l => responsablePreco.get(l.targetId)).filter((v): v is string => !!v)
+      responsables = await lecteurs(viaPreco.flatMap(id => users.get(id) ?? []))
+    }
+    const cle = pa.porteur?.trim().toLowerCase()
+    if (!responsables.length && cle) {
+      responsables = await lecteurs((await membres(pa.organizationId)).map(m => m.user).filter(u => u.email.toLowerCase() === cle || (u.name ?? '').trim().toLowerCase() === cle))
+    }
+    const item: RelanceItem = { categorie: 'PLAN_ACTION', intitule: pa.titre, type, echeance: jour(pa.echeance) }
+    // Le porteur arrive sur « Mes actions » ; les autres destinataires, sur la liste complète.
+    for (const u of new Map(responsables.map(x => [x.email.toLowerCase(), x])).values()) {
+      const chemin = u.id === pa.porteurId ? '/actions?mine=1' : cheminPlanAction(pa.porteur, u, cfg.correspondance)
+      ajouter(pa.organizationId, versDest(u), chemin ? { ...item, chemin } : item)
+    }
+    if (!responsables.length) {
+      // Repli. Action née dans une analyse privée (fermée à la 2ᵉ ligne) : propriétaire de l'analyse, sinon administrateur.
+      // Autrement : ceux de la gouvernance qui lisent l'action.
+      const analyseIds = liensNatifs(pa.liens, pa.ajustements).flatMap(l => (l.type === 'ANALYSE' ? [l.targetId] : l.type === 'RISQUE_ANALYSE' && l.ref ? [l.ref] : []))
+      const privee = analyseIds.length > 0 && !(await lecteur.enTantQue(pa.organizationId, { id: '', role: 'RSSI' }, pa))
+      const parRole = async (roles: string[]) => lecteurs((await membres(pa.organizationId)).filter(m => roles.includes(m.role)).map(m => m.user))
+      let repli: Membre['user'][]
+      if (privee) {
+        const auteurs = new Set((await prisma.analyse.findMany({ where: { organizationId: pa.organizationId, id: { in: analyseIds } }, select: { userId: true } })).map(a => a.userId))
+        repli = await lecteurs((await decideurs(pa.organizationId)).map(m => m.user).filter(u => auteurs.has(u.id)))
+        if (!repli.length) repli = await lecteurs(await administrateurs(pa.organizationId))
+      } else repli = await parRole(GOUVERNANCE)
+      // Personne ne lit l'action (module éteint) : rien n'est envoyé ni marqué, elle sera relancée plus tard.
+      if (!repli.length) continue
+      ajouter(pa.organizationId, repli.flatMap(versDest), item)
+    }
     marques.plansAction.push(pa.id)
   }
   // Recommandations d'audit : règles et paramétrage de l'audit interne (auditConfig).
@@ -473,7 +516,8 @@ async function passageRelances(now: Date, apercu: boolean): Promise<ResultatRela
     marques.plansAnnee.push(a.id)
   }
 
-  // Propositions MCP en attente : ancre « analyse » → son auteur ; autres ancres → gouvernance (module MCP actif).
+  // Propositions MCP en attente : ancre « analyse » → son auteur, sinon l'administrateur (l'analyse peut être privée) ;
+  // autres ancres → gouvernance (module MCP actif).
   const analysesAncres = new Map((await (async () => {
     const ids = [...new Set(propositionsMcp.filter(p => p.targetType === 'ANALYSE').map(p => p.targetId))]
     return ids.length ? prisma.analyse.findMany({ where: { id: { in: ids } }, select: { id: true, userId: true } }) : []
@@ -482,8 +526,10 @@ async function passageRelances(now: Date, apercu: boolean): Promise<ResultatRela
     const cfg = await cfgOf(p.organizationId)
     if (!cfg.mcp || !relanceAttenteDue({ depuis: p.createdAt, rappelLe: p.rappelLe }, cfg.relances, now)) continue
     const auteur = p.targetType === 'ANALYSE' ? analysesAncres.get(p.targetId) : undefined
-    const dests = auteur ? await destsParIds(p.organizationId, [auteur]) : []
-    ajouter(p.organizationId, dests.length ? dests : await parRoles(p.organizationId, GOUVERNANCE), { categorie: 'PROPOSITION_MCP', intitule: libelleProposition(p), type: 'EN_ATTENTE', echeance: jour(p.createdAt) })
+    let dests = auteur ? await destsParIds(p.organizationId, [auteur]) : []
+    if (!dests.length) dests = p.targetType === 'ANALYSE' ? (await administrateurs(p.organizationId)).flatMap(versDest) : await parRoles(p.organizationId, GOUVERNANCE)
+    if (!dests.length) continue // personne à prévenir : non marquée, elle sera relancée plus tard
+    ajouter(p.organizationId, dests, { categorie: 'PROPOSITION_MCP', intitule: libelleProposition(p), type: 'EN_ATTENTE', echeance: jour(p.createdAt) })
     marques.propositionsMcp.push(p.id)
   }
 

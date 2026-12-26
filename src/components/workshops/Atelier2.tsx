@@ -24,7 +24,7 @@
  *  - flashMode   : mode « Flash » — conserve le flag dans la navigation vers A3
  */
 
-import { AlertTriangle, BarChart3, Bot, CheckCircle2, Clock, Sparkles, Star, Target, VenetianMask, Zap } from 'lucide-react'
+import { AlertTriangle, BarChart3, CheckCircle2, ChevronDown, Target, VenetianMask, Zap } from 'lucide-react'
 import { useMemo, useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { useTranslation } from '@/lib/i18n/context'
@@ -32,6 +32,8 @@ import { uid } from '@/lib/uid'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import BrouillonAtelier from '@/components/BrouillonAtelier'
 import ZoneEdition, { BoutonConsultation } from '@/components/workshops/ZoneEdition'
+import { BlocRepliable, BoutonSupprimer } from '@/components/workshops/ElementsAtelier'
+import { classeExemple, OngletsAtelier } from '@/components/workshops/CommunAteliers'
 import AutoSaveBadge from '@/components/AutoSaveBadge'
 import { enregistrerAtelier } from '@/lib/atelier-save'
 import { useAutoSave } from '@/lib/useAutoSave'
@@ -44,7 +46,7 @@ import PertinenceBadge from '@/components/workshops/PertinenceBadge'
 import { nouvelObjectifVise, majObjectifVise } from '@/lib/objectifs-vises'
 import { useEbiosData } from '@/lib/i18n/use-ebios-data'
 import { defaultExemplesFor, type ExemplesTranslations } from '@/lib/exemples-defaults'
-import SrOvRadar from '@/components/SrOvRadar'
+import SrOvRadar, { hexFor } from '@/components/SrOvRadar'
 import AutocompleteInput from '@/components/AutocompleteInput'
 
 interface Props {
@@ -58,19 +60,6 @@ interface Props {
 
 // uid() centralisé dans @/lib/uid (audit R05)
 
-// Static color map for categories (keys don't change with locale)
-const CATEGORY_COLORS: Record<string, string> = {
-  CYBERCRIMINEL:       'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-200',
-  ETAT_NATION:         'bg-purple-100 text-purple-700 dark:bg-purple-500/15 dark:text-purple-200',
-  CONCURRENT:          'bg-orange-100 text-orange-700 dark:bg-orange-500/15 dark:text-orange-200',
-  ACTIVISTE:           'bg-yellow-100 text-yellow-700 dark:bg-yellow-500/15 dark:text-yellow-200',
-  EMPLOYE_MALVEILLANT: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-200',
-  PRESTATAIRE:         'bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-200',
-  AMATEUR:             'bg-gray-100 text-gray-600 dark:bg-gray-500/20 dark:text-gray-300',
-  TERRORISTE:          'bg-red-200 text-red-800 dark:bg-red-500/25 dark:text-red-100',
-  AUTRE:               'bg-gray-100 text-gray-600 dark:bg-gray-500/20 dark:text-gray-300',
-}
-
 export default function Atelier2({ analyseId, initialData, analyse, flashMode, editable = true }: Props) {
   const router = useRouter()
   const { t, locale } = useTranslation()
@@ -79,15 +68,21 @@ export default function Atelier2({ analyseId, initialData, analyse, flashMode, e
 
   // Translated arrays (re-derived on locale change)
   const CATEGORIES = [
-    { value: 'CYBERCRIMINEL',       label: t.workshop.a2.cats.CYBERCRIMINEL.label,       color: CATEGORY_COLORS.CYBERCRIMINEL,       desc: t.workshop.a2.cats.CYBERCRIMINEL.desc },
-    { value: 'ETAT_NATION',         label: t.workshop.a2.cats.ETAT_NATION.label,         color: CATEGORY_COLORS.ETAT_NATION,         desc: t.workshop.a2.cats.ETAT_NATION.desc },
-    { value: 'CONCURRENT',          label: t.workshop.a2.cats.CONCURRENT.label,          color: CATEGORY_COLORS.CONCURRENT,          desc: t.workshop.a2.cats.CONCURRENT.desc },
-    { value: 'ACTIVISTE',           label: t.workshop.a2.cats.ACTIVISTE.label,           color: CATEGORY_COLORS.ACTIVISTE,           desc: t.workshop.a2.cats.ACTIVISTE.desc },
-    { value: 'EMPLOYE_MALVEILLANT', label: t.workshop.a2.cats.EMPLOYE_MALVEILLANT.label, color: CATEGORY_COLORS.EMPLOYE_MALVEILLANT, desc: t.workshop.a2.cats.EMPLOYE_MALVEILLANT.desc },
-    { value: 'PRESTATAIRE',         label: t.workshop.a2.cats.PRESTATAIRE.label,         color: CATEGORY_COLORS.PRESTATAIRE,         desc: t.workshop.a2.cats.PRESTATAIRE.desc },
-    { value: 'AMATEUR',             label: t.workshop.a2.cats.AMATEUR.label,             color: CATEGORY_COLORS.AMATEUR,             desc: t.workshop.a2.cats.AMATEUR.desc },
-    { value: 'TERRORISTE',          label: t.workshop.a2.cats.TERRORISTE.label,          color: CATEGORY_COLORS.TERRORISTE,          desc: t.workshop.a2.cats.TERRORISTE.desc },
-    { value: 'AUTRE',               label: t.workshop.a2.cats.AUTRE.label,               color: CATEGORY_COLORS.AUTRE,               desc: t.workshop.a2.cats.AUTRE.desc },
+    { value: 'CYBERCRIMINEL',       label: t.workshop.a2.cats.CYBERCRIMINEL.label,       desc: t.workshop.a2.cats.CYBERCRIMINEL.desc },
+    { value: 'ETAT_NATION',         label: t.workshop.a2.cats.ETAT_NATION.label,         desc: t.workshop.a2.cats.ETAT_NATION.desc },
+    { value: 'CONCURRENT',          label: t.workshop.a2.cats.CONCURRENT.label,          desc: t.workshop.a2.cats.CONCURRENT.desc },
+    { value: 'ACTIVISTE',           label: t.workshop.a2.cats.ACTIVISTE.label,           desc: t.workshop.a2.cats.ACTIVISTE.desc },
+    { value: 'EMPLOYE_MALVEILLANT', label: t.workshop.a2.cats.EMPLOYE_MALVEILLANT.label, desc: t.workshop.a2.cats.EMPLOYE_MALVEILLANT.desc },
+    { value: 'PRESTATAIRE',         label: t.workshop.a2.cats.PRESTATAIRE.label,         desc: t.workshop.a2.cats.PRESTATAIRE.desc },
+    { value: 'AMATEUR',             label: t.workshop.a2.cats.AMATEUR.label,             desc: t.workshop.a2.cats.AMATEUR.desc },
+    { value: 'TERRORISTE',          label: t.workshop.a2.cats.TERRORISTE.label,          desc: t.workshop.a2.cats.TERRORISTE.desc },
+    { value: 'AUTRE',               label: t.workshop.a2.cats.AUTRE.label,               desc: t.workshop.a2.cats.AUTRE.desc },
+  ]
+  const libelleCategorie = (code: string) => CATEGORIES.find(c => c.value === code)?.label ?? t.workshop.a2.cats.AUTRE.label
+  const CRITERES = [
+    { champ: 'motivationScore', label: t.workshop.a2.motivLabel },
+    { champ: 'ressourcesScore', label: t.workshop.a2.resLabel },
+    { champ: 'activiteScore', label: t.workshop.a2.actLabel },
   ]
   const SCORE_LABELS: Record<number, string> = {
     1: t.workshop.a2.scoreLabels[1],
@@ -145,7 +140,6 @@ export default function Atelier2({ analyseId, initialData, analyse, flashMode, e
   const [expandedId, setExpandedId] = useState<string | null>(null)
   // [IA — désactivé] const [aiLoading, setAiLoading] = useState(false)
   const [activeTab, setActiveTab] = useState<'saisie' | 'synthese'>('saisie')
-  const [showSrExamples, setShowSrExamples] = useState(true)
   // Garde-fou EBIOS : une SR retenue SANS objectif visé ne forme aucun couple SR/OV.
   // On empêche de passer à l'étape SR/OV tant que ce n'est pas complété, et on met
   // les SR concernées en surbrillance (recette comité).
@@ -266,42 +260,24 @@ export default function Atelier2({ analyseId, initialData, analyse, flashMode, e
 
   return (
     <div className="space-y-6">
-      <div className="bg-red-50 border border-red-200 rounded-xl p-5">
-        <div className="flex gap-3">
-          <span className="text-2xl"><VenetianMask size={24} aria-hidden="true" /></span>
-          <div className="flex-1">
-            <div className="flex items-center justify-between mb-1">
-              {/* h3 commenté : titre déjà affiché en h1 par la page atelier */}
-              {/* <h3 className="font-semibold text-red-900">{t.workshop.a2.title}</h3> */}
-              <AutoSaveBadge status={autoStatus} lastSaved={lastSaved} error={autoError} /><BrouillonAtelier analyseId={analyseId} num={2} actuel={autoSaveData} revision={Number(analyse?.revisionAtelier2 ?? 0)} />
-            </div>
-            <p className="text-sm text-red-800">{t.workshop.a2.desc}</p>
-          </div>
+      <div className="space-y-2">
+        <p className="text-base text-gray-700">{t.workshop.a2.desc}</p>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <AutoSaveBadge status={autoStatus} lastSaved={lastSaved} error={autoError} /><BrouillonAtelier analyseId={analyseId} num={2} actuel={autoSaveData} revision={Number(analyse?.revisionAtelier2 ?? 0)} />
         </div>
       </div>
 
-      {/* Onglets */}
-      <div className="flex gap-1 bg-gray-100 rounded-xl p-1">
-        <button
-          onClick={() => setActiveTab('saisie')}
-          className={`flex-1 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${activeTab === 'saisie' ? 'bg-white shadow-xs text-ebios-700' : 'text-gray-600 hover:text-gray-900'}`}
-        >
-          <VenetianMask size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" />{t.workshop.a2.tabSR}
-        </button>
-        <button
-          onClick={() => setActiveTab('synthese')}
-          className={`flex-1 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${activeTab === 'synthese' ? 'bg-white shadow-xs text-ebios-700' : 'text-gray-600 hover:text-gray-900'}`}
-        >
-          <BarChart3 size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" />{t.workshop.a2.tabCouples}
-        </button>
-      </div>
+      <OngletsAtelier actif={activeTab} onChange={setActiveTab} onglets={[
+        { id: 'saisie', label: t.workshop.a2.tabSR, Icon: VenetianMask },
+        { id: 'synthese', label: t.workshop.a2.tabCouples, Icon: BarChart3 },
+      ]} />
 
       {/* BAL-KO-2 : lecture seule réelle (onglets hors zone) */}
       <ZoneEdition editable={editable}>
       {activeTab === 'saisie' && (
         <>
           {ovWarning && (
-            <div className="rounded-xl border border-amber-300 bg-amber-50 dark:border-amber-500/40 dark:bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-200 flex items-start gap-2">
+            <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 dark:border-amber-500/40 dark:bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-200 flex items-start gap-2">
               <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
               <span>{t.workshop.a2.ovRequired}</span>
             </div>
@@ -324,64 +300,24 @@ export default function Atelier2({ analyseId, initialData, analyse, flashMode, e
           </div>
           */}
 
-          {/* Exemples */}
-          <div className="card p-5">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="font-semibold text-gray-800">{t.workshop.a2.srExTitle}</h3>
-              <button
-                onClick={() => setShowSrExamples(v => !v)}
-                className="text-xs text-blue-600 hover:text-blue-800 underline"
-              >
-                {showSrExamples ? t.workshop.hideExamples : t.workshop.showExamples}
-              </button>
-            </div>
-            {showSrExamples && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3">
-                {srExamplesRanked.map((s, i) => {
-                  const cat = CATEGORIES.find(c => c.value === s.categorie)
-                  const added = sources.some((x: any) => x.nom === s.nom)
-                  return (
-                    <button key={i} onClick={() => { if (!added) addSource(s) }}
-                      className={`text-left p-3 border rounded-lg transition-all ${
-                        added
-                          ? 'border-green-400 bg-green-50 opacity-70 cursor-default dark:border-green-600/60 dark:bg-green-500/10'
-                        : 'border-dashed border-gray-300 bg-white hover:border-red-300 hover:bg-red-50 dark:border-gray-600 dark:bg-gray-800 dark:hover:border-red-500 dark:hover:bg-red-500/10'
-                      }`}
-                    >
-                      {added && <div className="text-xs text-green-700 dark:text-green-300 font-semibold mb-1">{t.workshop.addedLabel}</div>}
-                      {!added && <PertinenceBadge ex={s} className="text-xs mb-1" />}
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${cat?.color}`}>{cat?.label}</span>
-                        <span className="text-xs font-medium text-gray-700 dark:text-gray-200">{s.nom}</span>
-                      </div>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">{s.description}</p>
-                    </button>
-                  )
-                })}
-              </div>
-            )}
-            <button onClick={() => addSource()} className="btn-secondary text-sm py-1.5">
-              {t.workshop.a2.srAddCustomBtn}
-            </button>
-          </div>
-
           {/* Liste sources */}
           <div className="card p-5">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-semibold text-gray-800">
-                {t.workshop.a2.srTitle} ({sources.length} / {retained.length})
-              </h3>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-semibold text-gray-900">{t.workshop.a2.srTitle} ({sources.length})</h2>
+                {sources.length > 0 && <p className="text-sm text-gray-600">{`${t.workshop.a2.statRetained} : ${retained.length}`}</p>}
+              </div>
+              <button type="button" onClick={() => addSource()} className="btn-secondary text-sm">{t.workshop.a2.srAddCustomBtn}</button>
             </div>
 
             {sources.length === 0 && (
-              <p className="text-sm text-gray-500 italic text-center py-8">
+              <p className="text-base text-gray-700 py-4">
                 {t.workshop.a2.srEmpty}
               </p>
             )}
 
             <div className="space-y-3">
               {sources.map(s => {
-                const cat = CATEGORIES.find(c => c.value === s.categorie)
                 const expanded = expandedId === s.id
                 return (
                   <div key={s.id} className={`border rounded-xl overflow-hidden ${
@@ -389,42 +325,41 @@ export default function Atelier2({ analyseId, initialData, analyse, flashMode, e
                       ? (ovWarning && !(s.objectifsVises?.length)
                           ? 'border-amber-400 ring-1 ring-amber-300 dark:border-amber-500/60 dark:ring-amber-500/40'
                           : 'border-gray-200')
-                      : 'border-gray-100 opacity-60'
+                      : 'border-gray-200 bg-gray-50'
                   }`}>
                     {/* Case à cocher et suppression à côté du bouton de dépliage, jamais dedans (axe nested-interactive). */}
-                    <div className="flex items-center gap-3 px-4 hover:bg-gray-50 dark:hover:bg-gray-800/60">
+                    <div className="flex items-center gap-1 pl-3 pr-2">
+                      <label className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center pointer-coarse:size-11">
                       <input type="checkbox" checked={s.retenu}
                         onChange={e => { e.stopPropagation(); updateSource(s.id, 'retenu', e.target.checked) }}
-                        className="w-4 h-4 accent-ebios-600" aria-label={`${t.workshop.retained} : ${s.nom || t.workshop.a2.srNoName}`}
+                        className="size-5 accent-ebios-600" aria-label={`${t.workshop.retained} : ${s.nom || t.workshop.a2.srNoName}`}
                       />
+                      </label>
                       <BoutonConsultation onClick={() => setExpandedId(expanded ? null : s.id)}
                         aria-expanded={expanded} aria-controls={expanded ? `sr-detail-${s.id}` : undefined}
-                        className="flex min-w-0 flex-1 flex-wrap items-center gap-3 py-4 text-left">
-                      <span className={`text-xs px-2 py-0.5 rounded-full font-medium shrink-0 ${cat?.color}`}>
-                        {cat?.label}
-                      </span>
-                      <span className="font-medium text-gray-800 dark:text-gray-100 flex-1">
-                        {s.nom || <em className="text-gray-500 dark:text-gray-400">{t.workshop.a2.srNoName}</em>}
-                      </span>
-                      <span className="flex items-center gap-2 text-xs text-gray-500">
-                        <span title={t.workshop.a2.pertGlobalLabel} className="px-2 py-0.5 bg-gray-100 rounded-sm font-medium dark:bg-gray-700 dark:text-gray-200">
-                          {t.workshop.a2.srPertLabel} {s.pertinence}/4
-                        </span>
-                        <span>{t.workshop.a2.thOV} : {s.objectifsVises?.length || 0}
-                          {(s.objectifsVises?.filter((o: any) => o.priorite === 'P1').length || 0) > 0 &&
-                            <span className="ml-1 text-ebios-700 font-semibold">
-                              ({s.objectifsVises.filter((o: any) => o.priorite === 'P1').length} P1)
+                        className="flex min-h-11 min-w-0 flex-1 items-start gap-2 py-3 text-left">
+                        <span className="min-w-0 flex-1">
+                          <span className="block font-medium text-gray-900 wrap-break-word">{s.nom || <em className="font-normal text-gray-600">{t.workshop.a2.srNoName}</em>}</span>
+                          <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-600">
+                            {!s.retenu && <span className="rounded border border-gray-300 px-1.5 font-medium text-gray-700">{t.workshop.notRetained}</span>}
+                            <Categorie code={s.categorie} label={libelleCategorie(s.categorie)} />
+                            <span className="tabular-nums">{t.workshop.a2.srPertLabel} {s.pertinence}/4</span>
+                            <span className="tabular-nums">{t.workshop.a2.thOV} : {s.objectifsVises?.length || 0}
+                              {(s.objectifsVises?.filter((o: any) => o.priorite === 'P1').length || 0) > 0 &&
+                                <span className="ml-1 text-ebios-700 font-semibold">
+                                  ({s.objectifsVises.filter((o: any) => o.priorite === 'P1').length} P1)
+                                </span>
+                              }
                             </span>
-                          }
+                          </span>
                         </span>
-                        <span className="text-gray-500" aria-hidden="true">{expanded ? '▲' : '▼'}</span>
-                      </span>
+                        <ChevronDown size={18} aria-hidden="true" className={`mt-0.5 shrink-0 text-gray-600 ${expanded ? '' : '-rotate-90'}`} />
                       </BoutonConsultation>
-                      <button aria-label={t.delete} onClick={() => { setPendingDelete({ msg: t.deleteDialog.source, action: () => removeSource(s.id) }) }} className="text-gray-500 hover:text-red-500"><span aria-hidden="true">✕</span></button>
+                      <BoutonSupprimer objet={s.nom || t.workshop.a2.srNoName} onClick={() => setPendingDelete({ msg: t.deleteDialog.source, action: () => removeSource(s.id) })} />
                     </div>
 
                     {expanded && (
-                      <div id={`sr-detail-${s.id}`} className="p-4 border-t border-gray-100 bg-gray-50 space-y-5 dark:border-gray-700 dark:bg-gray-800/60">
+                      <div id={`sr-detail-${s.id}`} className="p-4 border-t border-gray-200 bg-white space-y-5">
                         {/* Identification */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div>
@@ -440,15 +375,15 @@ export default function Atelier2({ analyseId, initialData, analyse, flashMode, e
                           <div className="sm:col-span-2">
                             <label className="label" htmlFor={`sr-desc-${s.id}`}>{t.workshop.a2.srDescOperLabel}</label>
                             <textarea id={`sr-desc-${s.id}`} value={s.description} onChange={e => updateSource(s.id, 'description', e.target.value)}
-                              className="input text-sm resize-none" rows={2} placeholder={t.ph.a2SourceTechniques} />
+                              className="input text-sm resize-y" rows={2} placeholder={t.ph.a2SourceTechniques} />
                           </div>
                         </div>
 
                         {/* Caractérisation FM4 — Motivation / Ressources / Activité */}
-                        <div className="border border-gray-200 rounded-lg p-4 bg-white dark:border-gray-700 dark:bg-gray-900">
-                          <h4 className="text-sm font-semibold text-gray-700 dark:text-gray-200 mb-3">
+                        <div className="border border-gray-200 rounded-lg p-4">
+                          <h3 className="text-base font-semibold text-gray-900 mb-3">
                             <BarChart3 size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.workshop.a2.fm4Title}
-                          </h4>
+                          </h3>
                           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                             {/* Motivation */}
                             <div>
@@ -456,10 +391,10 @@ export default function Atelier2({ analyseId, initialData, analyse, flashMode, e
                               <input type="range" min={1} max={4} value={s.motivationScore || 2}
                           id={`sr-motiv-${s.id}`}
                                 onChange={e => updateSource(s.id, 'motivationScore', parseInt(e.target.value))}
-                                className="w-full accent-red-500 mb-1"
+                                className="w-full accent-ebios-600 mb-1"
                               />
                               <input value={s.motivation} onChange={e => updateSource(s.id, 'motivation', e.target.value)}
-                                aria-label={t.workshop.a2.motivLabel} className="input text-xs" placeholder={t.ph.a2Objectif} />
+                                aria-label={t.workshop.a2.motivLabel} className="input text-sm" placeholder={t.ph.a2Objectif} />
                             </div>
                             {/* Ressources */}
                             <div>
@@ -467,10 +402,10 @@ export default function Atelier2({ analyseId, initialData, analyse, flashMode, e
                               <input type="range" min={1} max={4} value={s.ressourcesScore || 2}
                           id={`sr-res-${s.id}`}
                                 onChange={e => updateSource(s.id, 'ressourcesScore', parseInt(e.target.value))}
-                                className="w-full accent-orange-500 mb-1"
+                                className="w-full accent-ebios-600 mb-1"
                               />
                               <input value={s.ressources} onChange={e => updateSource(s.id, 'ressources', e.target.value)}
-                                aria-label={t.workshop.a2.resLabel} className="input text-xs" placeholder={t.ph.a2Ressources} />
+                                aria-label={t.workshop.a2.resLabel} className="input text-sm" placeholder={t.ph.a2Ressources} />
                             </div>
                             {/* Activité */}
                             <div>
@@ -478,44 +413,38 @@ export default function Atelier2({ analyseId, initialData, analyse, flashMode, e
                               <input type="range" min={1} max={4} value={s.activiteScore || 2}
                           id={`sr-act-${s.id}`}
                                 onChange={e => updateSource(s.id, 'activiteScore', parseInt(e.target.value))}
-                                className="w-full accent-yellow-500 mb-1"
+                                className="w-full accent-ebios-600 mb-1"
                               />
                               <input value={s.activite} onChange={e => updateSource(s.id, 'activite', e.target.value)}
-                                aria-label={t.workshop.a2.actLabel} className="input text-xs" placeholder={t.ph.a2Pertinence} />
+                                aria-label={t.workshop.a2.actLabel} className="input text-sm" placeholder={t.ph.a2Pertinence} />
                             </div>
                           </div>
-                          <div className="mt-3 p-3 bg-gray-50 rounded-lg flex items-center gap-3">
+                          <div className="mt-3 border-t border-gray-200 pt-3 flex flex-wrap items-center gap-x-3">
                             <div className="text-sm">
                               <span className="font-medium text-gray-700">{t.workshop.a2.pertGlobalLabel} </span>
-                              <span className={`font-bold text-lg ${
-                                s.pertinence >= 4 ? 'text-red-600' : s.pertinence >= 3 ? 'text-orange-700' : s.pertinence >= 2 ? 'text-yellow-700' : 'text-green-700'
-                              }`}>
+                              <span className="font-bold text-lg text-gray-900">
                                 {s.pertinence}/4 — {SCORE_LABELS[s.pertinence]}
                               </span>
                             </div>
-                            <p className="text-xs text-gray-500">{t.workshop.a2.pertAvgHint}</p>
+                            <p className="text-sm text-gray-600">{t.workshop.a2.pertAvgHint}</p>
                           </div>
                         </div>
 
                         {/* Objectifs visés (Couples SR/OV FM4) */}
                         <div>
-                          <div className="flex items-center justify-between mb-2">
-                            <h4 className="text-sm font-semibold text-gray-700">
+                          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                            <h3 className="text-base font-semibold text-gray-900">
                               <Target size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.workshop.a2.ovSectionTitle}
-                            </h4>
-                            <button onClick={() => addOV(s.id)} className="text-xs text-ebios-600 hover:underline">{t.workshop.a2.ovAddBtn}</button>
+                            </h3>
+                            <button type="button" onClick={() => addOV(s.id)} className="btn-secondary text-sm">{t.workshop.a2.ovAddBtn}</button>
                           </div>
-                          <p className="text-xs text-gray-500 mb-2">{t.workshop.a2.ovP1Hint}</p>
+                          <p className="text-sm text-gray-600 mb-2">{t.workshop.a2.ovP1Hint}</p>
                           <div className="flex flex-wrap gap-2 mb-3">
                             {ovExamples.map((ov, i) => {
                               const added = (s.objectifsVises || []).some((x: any) => x.nom === ov.nom)
                               return (
                               <button key={i} onClick={() => { if (!added) addOV(s.id, ov) }}
-                                className={`text-xs px-2 py-1 border rounded transition-all ${
-                                  added
-                                    ? 'border-green-400 bg-green-50 text-green-700 opacity-70 cursor-default'
-                                    : 'bg-white border-dashed border-gray-300 hover:border-ebios-400 hover:bg-ebios-50'
-                                }`}>
+                                className={`min-h-8 text-left text-sm px-2 py-1 text-gray-800 pointer-coarse:min-h-11 ${classeExemple(added).replace(' p-3', '')}`}>
                                 {added ? '✓' : '+'} {ov.nom}
                               </button>
                               )
@@ -523,7 +452,7 @@ export default function Atelier2({ analyseId, initialData, analyse, flashMode, e
                           </div>
                           <div className="space-y-2">
                             {(s.objectifsVises || []).map((ov: any) => (
-                              <div key={ov.id} className="flex gap-2 items-start p-3 bg-white border border-gray-200 rounded-lg">
+                              <div key={ov.id} className="flex gap-2 items-start p-3 border border-gray-200 rounded-lg">
                                 <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-2">
                                   <input value={ov.nom}
                                     onChange={e => updateOV(s.id, ov.id, 'nom', e.target.value)}
@@ -541,13 +470,13 @@ export default function Atelier2({ analyseId, initialData, analyse, flashMode, e
                                       <option value="P1">{t.workshop.a2.ovP1Option}</option>
                                       <option value="P2">{t.workshop.a2.ovP2Option}</option>
                                     </select>
-                                    <button aria-label={t.delete} onClick={() => setPendingDelete({ msg: t.deleteDialog.ov, action: () => removeOV(s.id, ov.id) })} className="text-gray-500 hover:text-red-500 px-1"><span aria-hidden="true">✕</span></button>
+                                    <BoutonSupprimer objet={ov.nom || t.workshop.a2.ovNamePh} onClick={() => setPendingDelete({ msg: t.deleteDialog.ov, action: () => removeOV(s.id, ov.id) })} />
                                   </div>
                                 </div>
                               </div>
                             ))}
                             {(s.objectifsVises || []).length === 0 && (
-                              <p className="text-xs text-gray-500 italic">{t.workshop.a2.ovEmpty}</p>
+                              <p className="text-sm text-gray-600">{t.workshop.a2.ovEmpty}</p>
                             )}
                           </div>
                         </div>
@@ -558,20 +487,35 @@ export default function Atelier2({ analyseId, initialData, analyse, flashMode, e
               })}
             </div>
           </div>
+
+          <BlocRepliable titre={t.workshop.a2.srExTitle} ouvertParDefaut={sources.length === 0}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {srExamplesRanked.map((s, i) => {
+                const added = sources.some((x: any) => x.nom === s.nom)
+                return (
+                  <button type="button" key={i} onClick={() => { if (!added) addSource(s) }} className={classeExemple(added)}>
+                    {added && <div className="text-sm text-green-700 dark:text-green-300 font-semibold mb-1">{t.workshop.addedLabel}</div>}
+                    {!added && <PertinenceBadge ex={s} className="text-sm mb-1" />}
+                    <div className="text-sm font-medium text-gray-900">{s.nom}</div>
+                    <p className="text-sm text-gray-600 mt-0.5">{s.description}</p>
+                    <div className="mt-1.5"><Categorie code={s.categorie} label={libelleCategorie(s.categorie)} /></div>
+                  </button>
+                )
+              })}
+            </div>
+          </BlocRepliable>
         </>
       )}
 
       {/* ── TABLEAU DE SYNTHÈSE FM4 ───────────────────────────────────────── */}
       {activeTab === 'synthese' && (
         <div className="space-y-4">
-          <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
-            <p className="text-sm text-blue-800">{t.workshop.a2.synthDesc}</p>
-          </div>
+          <p className="text-sm text-gray-600">{t.workshop.a2.synthDesc}</p>
 
           {/* Cartographie de type radar des couples SR/OV (EXI_M2_09) */}
           {totalCouples > 0 && (
             <div className="card p-5">
-              <h3 className="font-semibold text-gray-800 mb-3">{t.workshop.a2.radarTitle}</h3>
+              <h2 className="text-xl font-semibold text-gray-900 mb-3">{t.workshop.a2.radarTitle}</h2>
               <SrOvRadar
                 sources={sources}
                 pertinenceLabel={t.workshop.a2.thPert}
@@ -582,107 +526,92 @@ export default function Atelier2({ analyseId, initialData, analyse, flashMode, e
           )}
 
           {retained.length === 0 && (
-            <div className="card p-8 text-center text-gray-500 italic">
+            <div className="card p-8 text-center text-gray-700">
               {t.workshop.a2.synthEmpty}
             </div>
           )}
 
+          {/* Tableau ; sous 768 px, une carte par source avec le nom de chaque critère. */}
           {retained.length > 0 && (
-            <div className="card overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-gray-50 border-b border-gray-200">
+            <div className="card md:overflow-x-auto">
+              <table className="block w-full text-sm md:table">
+                <thead className="hidden bg-gray-50 border-b border-gray-200 md:table-header-group">
                   <tr>
-                    <th className="text-left p-3 font-semibold text-gray-700">{t.workshop.a2.thSR}</th>
-                    <th className="text-left p-3 font-semibold text-gray-700">{t.workshop.a2.thCat}</th>
-                    <th className="text-center p-3 font-semibold text-gray-700">{t.workshop.a2.thMotiv}</th>
-                    <th className="text-center p-3 font-semibold text-gray-700">{t.workshop.a2.thRes}</th>
-                    <th className="text-center p-3 font-semibold text-gray-700">{t.workshop.a2.thAct}</th>
-                    <th className="text-center p-3 font-semibold text-gray-700">{t.workshop.a2.thPert}</th>
-                    <th className="text-left p-3 font-semibold text-gray-700">{t.workshop.a2.thOV}</th>
+                    {[t.workshop.a2.thSR, t.workshop.a2.thCat, ...CRITERES.map(c => c.label), t.workshop.a2.thPert, t.workshop.a2.thOV].map(h => (
+                      <th key={h} scope="col" className="p-3 text-left font-semibold text-gray-700">{h}</th>
+                    ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100">
-                  {retained.map(s => {
-                    const cat = CATEGORIES.find(c => c.value === s.categorie)
-                    return (
-                      <tr key={s.id} className="hover:bg-gray-50">
-                        <td className="p-3 font-medium text-gray-800">{s.nom}</td>
-                        <td className="p-3">
-                          <span className={`text-xs px-2 py-0.5 rounded-full ${cat?.color}`}>{cat?.label}</span>
+                <tbody className="block divide-y divide-gray-200 md:table-row-group">
+                  {retained.map(s => (
+                    <tr key={s.id} className="block p-4 md:table-row md:p-0">
+                      <td className="block pb-1 text-base font-medium text-gray-900 md:table-cell md:p-3 md:text-sm">{s.nom}</td>
+                      <td className="block py-1 md:table-cell md:p-3"><Categorie code={s.categorie} label={libelleCategorie(s.categorie)} /></td>
+                      {CRITERES.map(c => (
+                        <td key={c.champ} className="flex justify-between gap-3 py-1 text-gray-700 tabular-nums md:table-cell md:p-3">
+                          <span className="md:hidden">{c.label}</span><span>{s[c.champ] || 2}/4</span>
                         </td>
-                        <td className="p-3 text-center">
-                          <ScoreCell value={s.motivationScore || 2} />
-                        </td>
-                        <td className="p-3 text-center">
-                          <ScoreCell value={s.ressourcesScore || 2} />
-                        </td>
-                        <td className="p-3 text-center">
-                          <ScoreCell value={s.activiteScore || 2} />
-                        </td>
-                        <td className="p-3 text-center">
-                          <ScoreCell value={s.pertinence} big />
-                        </td>
-                        <td className="p-3">
-                          <div className="flex flex-wrap gap-1">
-                            {(s.objectifsVises || []).map((ov: any) => (
-                              <span key={ov.id} className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                                ov.priorite === 'P1'
-                                  ? 'bg-ebios-100 text-ebios-800 border border-ebios-300'
-                                  : 'bg-gray-100 text-gray-600'
-                              }`}>
-                                {ov.priorite === 'P1' ? <Star size={12} className="inline align-[-0.1em] mr-1 text-amber-500" aria-hidden="true" /> : null}{ov.nom}
-                              </span>
-                            ))}
-                            {!(s.objectifsVises?.length) && <span className="text-xs text-gray-500 italic">{t.workshop.a2.ovEmpty}</span>}
-                          </div>
-                        </td>
-                      </tr>
-                    )
-                  })}
+                      ))}
+                      <td className="flex justify-between gap-3 py-1 text-base font-bold text-gray-900 tabular-nums md:table-cell md:p-3">
+                        <span className="md:hidden">{t.workshop.a2.thPert}</span><span>{s.pertinence}/4</span>
+                      </td>
+                      <td className="block pt-1 md:table-cell md:p-3">
+                        <span className="text-gray-600 md:hidden">{t.workshop.a2.thOV}</span>
+                        <ul className="space-y-1">
+                          {(s.objectifsVises || []).map((ov: any) => (
+                            <li key={ov.id} className="text-gray-900">
+                              <span className={`mr-1.5 rounded px-1.5 py-0.5 text-xs font-bold ${ov.priorite === 'P1' ? 'bg-ebios-100 text-ebios-800' : 'bg-gray-100 text-gray-700'}`}>{ov.priorite === 'P1' ? 'P1' : 'P2'}</span>{ov.nom}
+                            </li>
+                          ))}
+                        </ul>
+                        {!(s.objectifsVises?.length) && <span className="text-gray-600">{t.workshop.a2.ovEmpty}</span>}
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
           )}
 
-          <div className="grid grid-cols-3 gap-4">
-            <div className="card p-4 text-center">
-              <div className="text-3xl font-bold text-ebios-700">{retained.length}</div>
-              <div className="text-sm text-gray-500 mt-1">{t.workshop.a2.statRetained}</div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="card flex items-center gap-3 p-4">
+              <div className="text-2xl font-bold text-ebios-700">{retained.length}</div>
+              <div className="text-sm text-gray-700">{t.workshop.a2.statRetained}</div>
             </div>
-            <div className="card p-4 text-center">
-              <div className="text-3xl font-bold text-ebios-700">{totalCouples}</div>
-              <div className="text-sm text-gray-500 mt-1">{t.workshop.a2.statCouples}</div>
+            <div className="card flex items-center gap-3 p-4">
+              <div className="text-2xl font-bold text-ebios-700">{totalCouples}</div>
+              <div className="text-sm text-gray-700">{t.workshop.a2.statCouples}</div>
             </div>
-            <div className="card p-4 text-center">
-              <div className="text-3xl font-bold text-amber-700">{couplesP1}</div>
-              <div className="text-sm text-gray-500 mt-1">{t.workshop.a2.statP1}</div>
+            <div className="card flex items-center gap-3 p-4">
+              <div className="text-2xl font-bold text-ebios-700">{couplesP1}</div>
+              <div className="text-sm text-gray-700">{t.workshop.a2.statP1}</div>
             </div>
           </div>
         </div>
       )}
 
-      <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
-        <p className="text-sm text-blue-800">
-          <strong><CheckCircle2 size={15} className="inline align-[-0.15em] mr-1 text-green-600" aria-hidden="true" /> {t.workshop.a2.summaryLabel} :</strong> {retained.length} {t.workshop.a2.summaryText} {totalCouples} {t.workshop.a2.summaryCouple} <strong>{couplesP1} P1</strong>. {t.workshop.a2.summaryFeed}
+      <div className="border-t border-gray-200 pt-4">
+        <p className="text-sm text-gray-700">
+          <strong><CheckCircle2 size={15} className="inline align-[-0.15em] mr-1 text-ebios-700" aria-hidden="true" /> {t.workshop.a2.summaryLabel} :</strong> {retained.length} {t.workshop.a2.summaryText} {totalCouples} {t.workshop.a2.summaryCouple} <strong>{couplesP1} P1</strong>. {t.workshop.a2.summaryFeed}
         </p>
       </div>
 
       {flashMode && (
-        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-start gap-3">
+        <div className="bg-ebios-50 border border-ebios-200 rounded-xl p-4 flex items-start gap-3">
           <span className="text-xl shrink-0"><Zap size={20} aria-hidden="true" /></span>
           <div>
-            <p className="text-sm font-semibold text-amber-900">{t.analyses.expressTitle} — {t.analyses.expressSubtitle}</p>
-            <p className="text-xs text-amber-700 mt-0.5">{t.analyses.expressInfo}</p>
+            <p className="text-sm font-semibold text-gray-900">{t.analyses.expressTitle} — {t.analyses.expressSubtitle}</p>
+            <p className="text-sm text-gray-700 mt-0.5">{t.analyses.expressInfo}</p>
           </div>
         </div>
       )}
 
       {activeTab === 'saisie' ? (
-        <BoutonConsultation onClick={goToCouples} className="btn-primary w-full text-base py-3">
+        <BoutonConsultation onClick={goToCouples} className="btn-primary text-base py-3 max-sm:w-full">
           {t.workshop.a2.nextCouples}
         </BoutonConsultation>
       ) : (
-        <button onClick={save} disabled={saving} className="btn-primary w-full text-base py-3">
+        <button onClick={save} disabled={saving} className="btn-primary text-base py-3 max-sm:w-full">
           {saving ? t.workshop.saving : t.workshop.saveNext}
         </button>
       )}
@@ -700,11 +629,11 @@ export default function Atelier2({ analyseId, initialData, analyse, flashMode, e
   )
 }
 
-function ScoreCell({ value, big = false }: { value: number, big?: boolean }) {
-  const colors = ['', 'text-green-700 bg-green-50', 'text-yellow-700 bg-yellow-50', 'text-orange-700 bg-orange-50', 'text-red-600 bg-red-50']
+/** Catégorie de source : la pastille reprend la couleur du radar, le libellé porte l'information. */
+function Categorie({ code, label }: { code: string; label: string }) {
   return (
-    <span className={`inline-block px-2 py-0.5 rounded-sm font-bold ${big ? 'text-base' : 'text-xs'} ${colors[value] || colors[2]}`}>
-      {value}/4
+    <span className="inline-flex items-center gap-1.5 text-sm text-gray-700">
+      <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: hexFor(code) }} aria-hidden="true" />{label}
     </span>
   )
 }

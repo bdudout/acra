@@ -9,7 +9,7 @@
 import { useEffect, useState } from 'react'
 import { Plus, Trash2, Lightbulb, ShieldCheck, Shield, ListChecks } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n/context'
-import { resolveScaleConfig, type ScaleConfig } from '@/lib/risk-scale'
+import { resolveScaleConfig, traduirePalier, type ScaleConfig } from '@/lib/risk-scale'
 import { APPETIT_DEFAULT, type AppetitConfig } from '@/lib/appetit'
 import { prioritiseRisks, countRiskDecisions, evaluateRisk, scaleLevels, scaleSeuil, type Decision, type RiskEvaluation } from '@/lib/risque-priorisation'
 import RiskMesures from '@/components/RiskMesures'
@@ -60,8 +60,8 @@ const TIER_CLASS: Record<string, string> = {
 export type RisquesMode = 'full' | 'identify' | 'rate' | 'treat' | 'review'
 export type TreatmentSections = 'mesures' | 'plans' | 'both'
 
-export default function RisquesDirects({ analyseId, editable, suggestions, mode = 'full', withVulnerabilites = false, treatmentSections, scale, appetit, ownerSuggestions = [], withDomaine = false, suppression }: {
-  analyseId: string; editable: boolean; suggestions?: RisqueExemple[]; mode?: RisquesMode; withVulnerabilites?: boolean; treatmentSections?: TreatmentSections
+export default function RisquesDirects({ analyseId, orgId, editable, suggestions, mode = 'full', withVulnerabilites = false, treatmentSections, scale, appetit, ownerSuggestions = [], withDomaine = false, suppression }: {
+  analyseId: string; orgId?: string; editable: boolean; suggestions?: RisqueExemple[]; mode?: RisquesMode; withVulnerabilites?: boolean; treatmentSections?: TreatmentSections
   /** Échelle de l'organisation (4 ou 5 niveaux, paliers, matrice) — défaut EBIOS RM 4 niveaux. */
   scale?: Partial<ScaleConfig> | null
   /** Appétit au risque de l'organisation (critère d'acceptation de l'évaluation). */
@@ -222,10 +222,11 @@ export default function RisquesDirects({ analyseId, editable, suggestions, mode 
       {d === 'treat' ? m.decisionTreat : m.decisionAccept}
     </span>
   )
+  const nomPalier = (label: string) => traduirePalier(label, t.niveauxRisque)
   // Critère ayant fondé la décision : appétit (seuil) ou échelle de l'organisation.
   const basisText = (e: RiskEvaluation) => e.basis === 'APPETIT'
     ? m.basisAppetit.replace('{seuil}', String(e.seuilAppetit))
-    : m.basisEchelle.replace('{palier}', e.seuil.label)
+    : m.basisEchelle.replace('{palier}', nomPalier(e.seuil.label))
 
   // Niveaux sélectionnables : échelle de l'organisation (1..4 ou 1..5).
   const echelle = scaleLevels(scaleCfg)
@@ -247,8 +248,8 @@ export default function RisquesDirects({ analyseId, editable, suggestions, mode 
   // Niveau d'une étape en mots (palier de l'échelle de l'organisation) + score, couleur du palier.
   const niveauBadge = (label: string, g: number, v: number) => {
     const seuil = scaleSeuil(g, v, scaleCfg)
-    return <span role="status" aria-label={`${label} : ${seuil.label} (${g * v})`} className="mt-1 inline-flex items-center gap-1 rounded-full border border-gray-200 bg-white px-2 py-0.5 text-xs font-medium text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100">
-      {seuilDot(seuil.couleur)}{seuil.label}<span className="font-normal text-gray-400 tabular-nums">· {g * v}</span>
+    return <span role="status" aria-label={`${label} : ${nomPalier(seuil.label)} (${g * v})`} className="mt-1 inline-flex items-center gap-1 rounded-full border border-gray-200 bg-white px-2 py-0.5 text-xs font-medium text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100">
+      {seuilDot(seuil.couleur)}{nomPalier(seuil.label)}<span className="font-normal text-gray-400 tabular-nums">· {g * v}</span>
     </span>
   }
   // Étape de cotation (brut / actuel / résiduel) : G et V avec libellé du niveau, bornés par l'étape précédente ;
@@ -431,7 +432,7 @@ export default function RisquesDirects({ analyseId, editable, suggestions, mode 
                       {p360 && <td className="px-3 py-2 text-xs text-gray-600 dark:text-gray-300">{domaineLabel(r.domaine)}</td>}
                       <td className="px-3 py-2">
                         <span className="inline-flex items-center gap-1.5 text-xs text-gray-700 dark:text-gray-200">
-                          {seuilDot(e.seuil.couleur)}<span className="font-semibold tabular-nums">{e.niveau}</span> · {e.seuil.label}
+                          {seuilDot(e.seuil.couleur)}<span className="font-semibold tabular-nums">{e.niveau}</span> · {nomPalier(e.seuil.label)}
                           {r.niveauActuel != null && r.niveauActuel < r.niveauRisque && <span className="text-gray-400">({m.niveauBrut} {r.niveauRisque})</span>}
                         </span>
                       </td>
@@ -520,7 +521,7 @@ export default function RisquesDirects({ analyseId, editable, suggestions, mode 
                         <div className="space-y-2">
                           {showVulnSection && <RiskVulnerabilites analyseId={analyseId} riskId={r.id} editable={editable} initial={r.vulnerabilites ?? []} />}
                           {showMesuresSection && <RiskMesures analyseId={analyseId} riskId={r.id} editable={editable} withEfficacite={!withDomaine} onCount={n => compter(r.id, 'mesuresCount', n)} />}
-                          {showPlansSection && <RiskPlans analyseId={analyseId} riskId={r.id} editable={editable} onCount={n => compter(r.id, 'plansCount', n)} />}
+                          {showPlansSection && <RiskPlans analyseId={analyseId} orgId={orgId} riskId={r.id} editable={editable} onCount={n => compter(r.id, 'plansCount', n)} />}
                         </div>
                       </td>
                     </tr>

@@ -4,6 +4,7 @@
 //   contenant la préconisation ciblée) : + `pagination` et `synthese` (total, nombre par statut) — lot V1.
 // POST (2ᵉ ligne) : création, éventuellement depuis une réponse revue (reponseId + questionId) : la cible
 // de la question (exigence, risque, processus, point de contrôle) est alors reprise.
+import { plansDesPreconisations } from '@/lib/plan-action-fiche.server'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { auditLog, getClientIp } from '@/lib/logger'
@@ -47,12 +48,8 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     preconisations = await prisma.preconisation.findMany({ where, orderBy: ORDRE })
   }
   // Plans d'action liés (lien PRECONISATION), pour le suivi.
-  const liens = await prisma.planActionLien.findMany({
-    where: { type: 'PRECONISATION', targetId: { in: preconisations.map(p => p.id) }, planAction: { organizationId: ctx.orgId } },
-    select: { targetId: true, planAction: { select: { id: true, titre: true, statut: true, echeance: true } } },
-  })
-  const plans = new Map<string, { id: string; titre: string; statut: string; echeance: Date | null }[]>()
-  for (const l of liens) plans.set(l.targetId, [...(plans.get(l.targetId) ?? []), l.planAction])
+  const parPreconisation = await plansDesPreconisations(ctx.orgId, preconisations.map(p => p.id), { id: ctx.userId, role: ctx.role })
+  const plans = new Map([...parPreconisation].map(([id, l]) => [id, l.map(({ id, titre, statut, echeance }) => ({ id, titre, statut, echeance }))]))
   return NextResponse.json({
     preconisations: preconisations.map(p => ({ ...p, plansAction: plans.get(p.id) ?? [] })),
     canDefine: ctx.canDefine,

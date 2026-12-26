@@ -3,6 +3,10 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme {
+  /* Fond et encre de l'application (refonte 2026-12) ; les gris intermédiaires restent ceux de Tailwind. */
+  --color-gray-50: #f8fafc;
+  --color-gray-900: #17243a;
+
   --color-ebios-50: #f0f4ff;
   --color-ebios-100: #e0e9ff;
   --color-ebios-200: #c7d6fe;
@@ -20,6 +24,32 @@
   --color-risk-medium: #ca8a04;
   --color-risk-low: #16a34a;
   --color-risk-negligible: #6b7280;
+
+  /* Vitrine publique (direction « Indigo produit ») : bg-acra-*, text-acra-*, border-acra-*. */
+  --color-acra-encre: #17243a;
+  --color-acra-secondaire: #56657b;
+  --color-acra-primaire: #4338ca;
+  --color-acra-primaire-fonce: #3730a3;
+  --color-acra-doux: #eeedff;
+  --color-acra-cyan: #0891b2;
+  --color-acra-fond: #f8fafc;
+  --color-acra-bande: #eef3fb;
+  --color-acra-surface: #ffffff;
+  --color-acra-bordure: #dce4ef;
+  /* Niveaux de risque de l'aperçu : distincts de la marque, toujours accompagnés d'un libellé. */
+  --color-acra-faible: #bfe5cf;
+  --color-acra-modere: #ffe08a;
+  --color-acra-eleve: #fdba74;
+  --color-acra-critique: #f5a3ab;
+}
+
+/* Thème sombre : les gris foncés et l'accent changent de valeur, toutes les variantes `dark:` existantes suivent. */
+.dark {
+  --color-gray-950: #10192a; /* fond de page */
+  --color-gray-900: #141f33; /* panneau en retrait */
+  --color-gray-800: #18253b; /* surface : cartes, menus */
+  --color-gray-700: #324059; /* champs, filets */
+  --color-ebios-300: #b9b4ff; /* accent */
 }
 
 /*
@@ -40,15 +70,48 @@
   }
 }
 
+@utility cadre {
+  /* ── Cadre commun ─────────────────────────────────────────────────────────── */
+  /* 1180 px au plus, marge de 4 % de chaque côté, 16 px au moins. */
+  width: min(1180px, 92%, calc(100% - 2rem));
+  margin-inline: auto;
+}
+
+@utility menu-flottant {
+  /* ── Menus (MenuActions, domaines de navigation) ──────────────────────────── */
+  /* Largeur donnée par les libellés traduits, bornée à l'écran ; position posée par useMenuFlottant. */
+  @apply fixed z-50 w-max min-w-56 max-w-[min(26rem,calc(100vw-1rem))] overflow-y-auto rounded-xl
+           border border-gray-200 bg-white p-1 text-left shadow-lg;
+  /* Les surcharges « .dark .bg-white » visent les classes du balisage, pas celles d'un @apply. */
+  .dark & { @apply border-gray-600 bg-gray-800; }
+}
+
+@utility menu-element {
+  @apply flex w-full min-h-9 items-start gap-2 rounded-lg px-3 py-2 text-left text-sm font-normal
+           hover:bg-ebios-50 focus:bg-ebios-50 pointer-coarse:min-h-11;
+  .dark &:hover, .dark &:focus { @apply bg-ebios-900; }
+}
+
+@utility menu-libre {
+  /* Boutons existants placés dans un menu : même apparence que les autres éléments. */
+  & :is(a, button)[role='menuitem'] {
+    @apply flex! w-full! min-h-9 items-center justify-start! gap-2! rounded-lg! border-0! bg-transparent!
+             px-3! py-2! text-left text-sm! font-normal! text-gray-700! shadow-none! pointer-coarse:min-h-11;
+  }
+  & :is(a, button)[role='menuitem']:is(:hover, :focus) { @apply bg-ebios-50!; }
+  .dark & :is(a, button)[role='menuitem'] { @apply text-gray-200!; }
+  .dark & :is(a, button)[role='menuitem']:is(:hover, :focus) { @apply bg-ebios-900!; }
+}
+
 @utility btn-primary {
   /* ── Boutons ──────────────────────────────────────────────────────────────── */
-  @apply bg-ebios-600 hover:bg-ebios-700 text-white font-medium px-4 py-2 rounded-lg
+  @apply bg-ebios-700 hover:bg-ebios-800 text-white font-medium px-4 py-2 rounded-lg
            transition-colors disabled:opacity-50 disabled:cursor-not-allowed
            focus-visible:ring-2 focus-visible:ring-ebios-600 focus-visible:ring-offset-2;
   .dark & {
     /* ebios-600 (et non 500) : blanc sur ebios-500 ≈ 4.47:1 (sous le seuil AA 4.5).
      * ebios-600 monte à ≈ 6.3:1 tout en restant un indigo vif sur fond sombre. */
-    @apply bg-ebios-600 hover:bg-ebios-500 focus-visible:ring-offset-gray-900;
+    @apply bg-ebios-600 hover:bg-ebios-700 focus-visible:ring-offset-gray-900;
   }
 }
 
@@ -56,7 +119,7 @@
   & .btn-primary {
     /* ebios-600 (et non 500) : blanc sur ebios-500 ≈ 4.47:1 (sous le seuil AA 4.5).
      * ebios-600 monte à ≈ 6.3:1 tout en restant un indigo vif sur fond sombre. */
-    @apply bg-ebios-600 hover:bg-ebios-500 focus-visible:ring-offset-gray-900;
+    @apply bg-ebios-600 hover:bg-ebios-700 focus-visible:ring-offset-gray-900;
   }
   & .btn-secondary {
     @apply bg-gray-800 hover:bg-gray-700 text-gray-200 border-gray-600
@@ -214,7 +277,7 @@
     border-radius: 4px;
   }
   .dark *:focus-visible {
-    outline-color: #818cf8;
+    outline-color: #b9b4ff;
   }
 
   /* ── Contraste des placeholders (WCAG 1.4.3 — audit UX #4) ────────────────
@@ -244,36 +307,36 @@
  * hors @layer pour avoir la priorité maximale. */
 
 /* Surfaces principales */
-.dark .bg-white          { background-color: #1f2937 !important; } /* gray-800 */
+.dark .bg-white          { background-color: #18253b !important; } /* surface */
 /* Blanc translucide (pastilles de compteur dans les filtres) : la surcharge
  * .bg-white ne matche pas la variante d'opacité .bg-white\/60, qui restait donc
  * blanche → texte clair illisible. On la rend translucide-sombre. */
 .dark .bg-white\/60      { background-color: rgba(0,0,0,0.25) !important; }
-.dark .bg-gray-50        { background-color: #111827 !important; } /* gray-900 */
-.dark .bg-gray-100       { background-color: #1f2937 !important; }
-.dark .bg-gray-200       { background-color: #374151 !important; }
+.dark .bg-gray-50        { background-color: #10192a !important; } /* fond de page */
+.dark .bg-gray-100       { background-color: #26344e !important; }
+.dark .bg-gray-200       { background-color: #324059 !important; }
 
 /* Texte */
 .dark .text-gray-900     { color: #f9fafb !important; }
 .dark .text-gray-800     { color: #f3f4f6 !important; }
 .dark .text-gray-700     { color: #e5e7eb !important; }
 .dark .text-gray-600     { color: #d1d5db !important; }
-.dark .text-gray-500     { color: #9ca3af !important; }
+.dark .text-gray-500     { color: #aab6c8 !important; }
 
 /* Bordures */
-.dark .border-gray-100   { border-color: #374151 !important; }
-.dark .border-gray-200   { border-color: #4b5563 !important; }
-.dark .border-gray-300   { border-color: #6b7280 !important; }
+.dark .border-gray-100   { border-color: #2a3853 !important; }
+.dark .border-gray-200   { border-color: #36445e !important; }
+.dark .border-gray-300   { border-color: #6b7a94 !important; } /* contour des champs : 3:1 sur la surface */
 
 /* Fond hover + dividers */
-.dark .hover\:bg-gray-50:hover  { background-color: #1f2937 !important; }
-.dark .hover\:bg-gray-100:hover { background-color: #374151 !important; }
-.dark .divide-gray-100 > * + *  { border-color: #374151 !important; }
-.dark .divide-gray-200 > * + *  { border-color: #4b5563 !important; }
+.dark .hover\:bg-gray-50:hover  { background-color: #26344e !important; }
+.dark .hover\:bg-gray-100:hover { background-color: #324059 !important; }
+.dark .divide-gray-100 > * { border-block-end-color: #2a3853 !important; border-inline-end-color: #2a3853 !important; }
+.dark .divide-gray-200 > * { border-block-end-color: #36445e !important; border-inline-end-color: #36445e !important; }
 
 /* Tableaux */
-.dark thead, .dark .bg-gray-50 thead { background-color: #1f2937 !important; }
-.dark tbody tr:hover { background-color: #1f2937 !important; }
+.dark thead, .dark .bg-gray-50 thead { background-color: #1e2c45 !important; }
+.dark tbody tr:hover { background-color: #1e2c45 !important; }
 
 /* ── Dark mode — fonds ebios clairs ────────────────────────────────────────────
  * Sans ces overrides, bg-ebios-50/100/200 restent très clairs (#f0f4ff…) alors
@@ -287,8 +350,8 @@
 .dark .hover\:bg-ebios-200:hover { background-color: #4338ca !important; } /* ebios-700 */
 
 /* Texte ebios foncé → version claire pour rester lisible sur fond ebios sombre */
-.dark .text-ebios-600  { color: #8191f8 !important; } /* ebios-400 */
-.dark .text-ebios-700  { color: #a5b8fc !important; } /* ebios-300 */
+.dark .text-ebios-600  { color: #b9b4ff !important; } /* accent */
+.dark .text-ebios-700  { color: #b9b4ff !important; } /* accent */
 .dark .text-ebios-800  { color: #c7d6fe !important; } /* ebios-200 */
 
 /* ── Dark mode — fonds sémantiques clairs (KPI, badges, alertes, hovers) ───────
@@ -355,7 +418,7 @@
 .dark .text-indigo-700  { color: #c7d6fe !important; } /* indigo-200 */
 .dark .text-indigo-800  { color: #e0e9ff !important; } /* indigo-100 */
 .dark .text-indigo-900  { color: #e0e9ff !important; } /* indigo-100 — titres sur bg-indigo-50 assombri */
-.dark .text-ebios-500   { color: #a5b8fc !important; } /* ebios-300 — accents/indices lisibles sur fond sombre */
+.dark .text-ebios-500   { color: #b9b4ff !important; } /* accent — accents/indices lisibles sur fond sombre */
 .dark .text-teal-600    { color: #5eead4 !important; } /* teal-300   */
 .dark .text-teal-700    { color: #99f6e4 !important; } /* teal-200   */
 .dark .text-teal-800    { color: #ccfbf1 !important; } /* teal-100   */
@@ -392,3 +455,30 @@
   caret-color: #f3f4f6;
   transition: background-color 9999s ease-in-out 0s;
 }
+
+/* ── Vitrine publique ──────────────────────────────────────────────────────────
+ * La page d'accueil reste claire quel que soit le thème du visiteur : ces règles
+ * neutralisent ce que `.dark` changerait sur ses fonds blancs (contrôles natifs,
+ * contour de focus, bouton de langue). Hors @layer pour primer sur les utilitaires. */
+.landing { color-scheme: light; }
+.dark .landing select { background-color: var(--color-acra-surface) !important; color: var(--color-acra-primaire) !important; }
+.dark .landing select option { color: var(--color-acra-encre) !important; }
+.landing-hero { position: relative; overflow: hidden; }
+.landing-fond { position: absolute; inset: -12px; background: url('/illustrations/H0.svg') right center / cover no-repeat; }
+/* Petit écran : les courbes passeraient sous le texte. */
+@media (max-width: 63.99rem) { .landing-fond { background: linear-gradient(135deg, #f8fafc, #eeedff); } }
+@keyframes landing-derive { 50% { transform: translate(-10px, 6px); } }
+@keyframes landing-entree { from { transform: translateY(28px); } } /* jamais masqué : impression, captures */
+@media (prefers-reduced-motion: no-preference) {
+  .landing-fond { animation: landing-derive 20s ease-in-out infinite; }
+  /* Apparition au défilement, sans JavaScript ; navigateur plus ancien : contenu affiché directement. */
+  @supports (animation-timeline: view()) {
+    .landing-revele { animation: landing-entree linear both; animation-timeline: view(); animation-range: entry 0% entry 60%; }
+  }
+}
+.landing *:focus-visible { outline: 3px solid var(--color-acra-primaire); outline-offset: 3px; }
+.landing .landing-inverse *:focus-visible { outline-color: #ffffff; }
+.landing .landing-langue > div > button,
+.landing .landing-langue > div > button svg { color: var(--color-acra-encre); }
+.landing .landing-langue > div > button { min-height: 2.75rem; }
+.landing .landing-langue > div > button:hover { background-color: var(--color-acra-doux); }

@@ -15,7 +15,7 @@
 
 import { suggestedQualificationRisks, type QualificationAnswers, type QualificationRiskRule } from './qualification'
 import { sanitizeDirectRisque } from './risque-direct'
-import { niveauBucket } from './cartographie'
+import { classeurParOrganisation, cotationRetenue, estNiveauHaut, type Classeur } from './risk-scale'
 
 export const DOMAINES_360 = ['CYBER', 'IT', 'PROJECT', 'BUSINESS', 'FRAUD', 'OUTSOURCING'] as const
 export type Domaine360 = (typeof DOMAINES_360)[number]
@@ -390,7 +390,8 @@ export function sanitizeSources360(qualification: unknown): Record<string, Sourc
 export type ValidationProjet = 'COMPLETE' | 'PARTIELLE' | 'AUCUNE'
 export interface ProjetSuiviInput {
   id: string; nom: string; statut: string; dateEcheance: Date | null; approbations: unknown
-  risques: { niveauRisque: number; niveauResiduel: number | null }[]
+  organizationId?: string | null
+  risques: { niveauRisque: number; niveauResiduel: number | null; gravite?: number; vraisemblance?: number; graviteResiduelle?: number | null; vraisemblanceResiduelle?: number | null }[]
 }
 export interface ProjetSuivi {
   id: string; nom: string; statut: string; risques: number; eleves: number
@@ -403,17 +404,17 @@ const STATUTS_CLOS = ['APPROUVE', 'TERMINE', 'ARCHIVE']
 
 /**
  * Synthèse de suivi des projets 360 : avancement, retard d'échéance, validation
- * RSSI + Risk Manager, risques élevés (résiduel s'il est coté, sinon brut). Les
- * projets à surveiller (retard, risques élevés, validation incomplète) sont en tête.
+ * RSSI + Risk Manager, risques des paliers hauts de l'échelle de son organisation (résiduel s'il est coté, sinon brut).
+ * Les projets à surveiller (retard, risques hauts, validation incomplète) sont en tête.
  */
-export function synthetiserProjets360(rows: ProjetSuiviInput[], now: Date): ProjetsSynthese {
+export function synthetiserProjets360(rows: ProjetSuiviInput[], now: Date, classeurDe: (orgId?: string | null) => Classeur = classeurParOrganisation(() => null)): ProjetsSynthese {
   const projets = rows.map((r): ProjetSuivi => {
     const roles = new Set(sanitizeApprobations(r.approbations).map(a => a.role))
     const validation: ValidationProjet = roles.has('ADMIN') || APPROBATION_ROLES_REQUIS.every(x => roles.has(x)) ? 'COMPLETE' : roles.size > 0 ? 'PARTIELLE' : 'AUCUNE'
     const clos = STATUTS_CLOS.includes(r.statut)
     return {
       id: r.id, nom: r.nom, statut: r.statut, risques: r.risques.length,
-      eleves: r.risques.filter(x => niveauBucket(x.niveauResiduel ?? x.niveauRisque) === 'eleve').length,
+      eleves: r.risques.filter(x => estNiveauHaut(classeurDe(r.organizationId)(cotationRetenue({ ...x, niveauInherent: x.niveauRisque, graviteInherente: x.gravite, vraisemblanceInherente: x.vraisemblance })))).length,
       validation, enRetard: !clos && r.dateEcheance != null && r.dateEcheance.getTime() < now.getTime(),
       dateEcheance: r.dateEcheance ? r.dateEcheance.toISOString() : null,
     }

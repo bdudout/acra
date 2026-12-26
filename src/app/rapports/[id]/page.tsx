@@ -27,7 +27,7 @@ export default async function RapportEditionPage({ params }: { params: Promise<{
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       <div className="print:hidden"><Navbar /></div>
-      <main id="main-content" className="max-w-5xl mx-auto px-4 py-8"><RapportView id={id} /></main>
+      <main id="main-content" className="cadre py-8"><RapportView id={id} /></main>
     </div>
   )
 }

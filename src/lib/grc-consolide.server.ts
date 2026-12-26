@@ -5,11 +5,13 @@
 // Point UNIQUE consommé par les dossiers de comité ET le rapport annuel de
 // contrôle interne — évite toute duplication de requêtes/agrégations.
 
+import { plansActifsSur, SELECT_LIENS_PLAN } from '@/lib/plan-action-ajustement'
 import { prisma } from './prisma'
 import { niveauRisque } from './risk-item'
 import { summarizeActions } from './risk-action'
 import { rollupRisks, type RiskLite } from './grc-rollup'
 import { buildHeatGrid } from './carto-export'
+import { classeurParOrganisation } from './risk-scale'
 import { getEffectiveScaleConfig } from './configuration-server'
 import type { CartoRisk } from './cartographie'
 import { rollupIncidents, rollupControles, rollupControlesParNiveau, rollupAudit, type CockpitIncident, type CockpitExecution, type CockpitConstat } from './grc-cockpit'
@@ -46,7 +48,8 @@ export async function gatherGrcConsolide(
 
   const [riskRows, actionRows, incidentRows, controleRows, executionRows, missionRows, constatRows, kriRows, conformiteRows] = await Promise.all([
     prisma.riskItem.findMany({ where: orgFilter, select: { organizationId: true, taxonomieCode: true, graviteInherente: true, vraisemblanceInherente: true, graviteResiduelle: true, vraisemblanceResiduelle: true } }),
-    prisma.planAction.findMany({ where: { ...orgFilter, liens: { some: { type: 'RISQUE' } } }, select: { organizationId: true, statut: true, echeance: true } }),
+    prisma.planAction.findMany({ where: { ...orgFilter, liens: { some: { type: 'RISQUE' } } }, select: { organizationId: true, statut: true, echeance: true, ...SELECT_LIENS_PLAN } })
+      .then(l => plansActifsSur(l, x => x.type === 'RISQUE').map(({ organizationId, statut, echeance }) => ({ organizationId, statut, echeance }))),
     withIncidents ? prisma.incident.findMany({ where: orgFilter, select: { organizationId: true, statut: true, montantBrut: true, recuperations: true, doraCriteres: true } }) : Promise.resolve([]),
     withControles ? prisma.controle.findMany({ where: { ...orgFilter, actif: true }, select: { organizationId: true, niveau: true } }) : Promise.resolve([]),
     withControles ? prisma.controleExecution.findMany({ where: orgFilter, select: { organizationId: true, resultat: true, dateRealisation: true, controle: { select: { niveau: true } } } }) : Promise.resolve([]),
@@ -58,7 +61,7 @@ export async function gatherGrcConsolide(
   ])
 
   const risks: RiskLite[] = riskRows.map(r => ({
-    organizationId: r.organizationId,
+    ...r,
     niveauInherent: niveauRisque(r.graviteInherente, r.vraisemblanceInherente),
     niveauResiduel: niveauRisque(r.graviteResiduelle, r.vraisemblanceResiduelle),
   }))
@@ -76,7 +79,7 @@ export async function gatherGrcConsolide(
   const scaleConfig = await getEffectiveScaleConfig(orgId)
   const grid = buildHeatGrid(cartoRisks, 'residual', scaleConfig)
 
-  const consolide: ComiteConsolide = { risques: { ...rollupRisks(risks), grid } }
+  const consolide: ComiteConsolide = { risques: { ...rollupRisks(risks, { classeurDe: classeurParOrganisation(() => scaleConfig), affichage: scaleConfig }), grid } }
   const act = summarizeActions(actionRows, now)
   consolide.actions = { total: act.total, faits: act.faits, enRetard: act.enRetard, tauxAvancement: act.tauxAvancement }
 

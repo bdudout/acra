@@ -1,4 +1,5 @@
 // D14c — chargeur du dossier de comité : sections cochées par l'ADMIN (optionsGolden.sectionsComite) appliquées.
+import { totauxRisques } from '../../helpers/totaux-risques'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const m = vi.hoisted(() => ({ gather: vi.fn() }))
@@ -13,7 +14,7 @@ const cfg = (o: Record<string, unknown> = {}) => ({ incidentsActive: true, contr
 beforeEach(() => {
   vi.clearAllMocks()
   m.gather.mockResolvedValue({
-    consolide: { risques: { total: 3, eleve: 1, moyen: 1, faible: 1, nonCote: 0 }, incidents: { total: 2, ouverts: 1, perteNette: 0 }, conformite: { referentiels: 1, tauxConformite: 90, nonConformes: 0 } },
+    consolide: { risques: totauxRisques({ total: 3, eleve: 1, moyen: 1, faible: 1, nonCote: 0 }), incidents: { total: 2, ouverts: 1, perteNette: 0 }, conformite: { referentiels: 1, tauxConformite: 90, nonConformes: 0 } },
     modules: { risques: true, appetit: false, incidents: true, controles: false, audit: false, regulateur: false, kri: false, dora: false, conformite: true },
   })
 })

@@ -1,4 +1,5 @@
 // Cockpit de pilotage GRC — services TIC : synthèse des usages (PCI, exposition, interconnexion), combinaisons à risque.
+import { totauxRisques } from '../../helpers/totaux-risques'
 import { render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import PilotageGrc from '@/components/PilotageGrc'
@@ -16,7 +17,7 @@ vi.mock('@/components/NouvelleAnalyseMenu', () => ({ default: () => null }))
 vi.mock('@/components/ProjetsSuivi', () => ({ default: () => null }))
 vi.mock('@/components/HeatmapGridHtml', () => ({ default: () => null }))
 
-const vide = { total: 0, eleve: 0, moyen: 0, faible: 0, nonCote: 0 }
+const vide = totauxRisques({ total: 0, eleve: 0, moyen: 0, faible: 0, nonCote: 0 })
 const actions = { total: 0, faits: 0, enCours: 0, aFaire: 0, enRetard: 0, tauxAvancement: 0 }
 const rollup = (servicesTic?: object) => ({
   active: true, orgCount: 1, modules: { incidents: false, controles: false, audit: false, appetit: false, kri: false, reglementaire: true },

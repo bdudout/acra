@@ -6,14 +6,15 @@
 // workflow inline (avis RSSI, double regard, validation, clôture, révocation),
 // mêmes gardes RBAC que DerogationsPanel (lib/derogation). Cf. page /derogations.
 
-import { IdCard, X, ChevronDown, Check, Ban, Pencil, Undo2 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { X, ChevronDown, Check, Ban, Pencil, Undo2 } from 'lucide-react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useTranslation } from '@/lib/i18n/context'
 import { useModalA11y } from '@/lib/use-modal-a11y'
 import { apiErrorMessage } from '@/lib/api-error'
 import { formatDate } from '@/lib/format'
+import EnTetePage from '@/components/ui/EnTetePage'
 import AutocompleteInput from '@/components/AutocompleteInput'
 import ExampleChips from '@/components/ExampleChips'
 import { isAdminRole, type UserRole } from '@/lib/permissions'
@@ -29,6 +30,7 @@ import {
   canAvisRssiDerogation, canDoubleRegardDerogation, canValiderDerogation, canCloturerDerogation, canRevoquerDerogation, canModifierDerogation, canRetirerDerogation,
   type DerogationEtat, type DerogationStatut,
 } from '@/lib/derogation'
+import Illustration from '@/components/ui/Illustration'
 
 export type { RegistreRow } from '@/lib/derogations-registre'
 
@@ -55,12 +57,16 @@ const BADGE: Record<DerogationEtat, string> = {
   RETIREE: 'bg-gray-200 text-gray-700 dark:bg-gray-600/40 dark:text-gray-300',
 }
 
+// Cellule du tableau : bloc sous 768 px (carte), cellule au-delà ; l'intitulé de colonne n'est écrit que dans la carte.
+const cellule = 'block px-4 py-1 md:table-cell md:py-3 md:align-top'
+const intituleMobile = (texte: string) => <span className="mr-1 text-gray-600 md:hidden">{texte} :</span>
+
 /** Réponse paginée du registre (GET /api/derogations?page=…). */
 interface RegistrePage { rows: RegistreRow[]; pagination?: MetaPagination; synthese?: { total: number; compteurs: CompteursRegistre } }
 // Paramètres par défaut (stables) de la liste paginée.
 const DEFAUTS_LISTE = { filtre: FILTRE_REGISTRE_DEFAUT }
 
-export default function DerogationsRegistre({ locale, canCreate = false, dureeDefaut = 180, dureeMax = 365, userId = '', userRole = 'ANALYSTE', secondeLigneActive = true, petiteStructure = false }: { locale: string; canCreate?: boolean; dureeDefaut?: number; dureeMax?: number; userId?: string; userRole?: UserRole; secondeLigneActive?: boolean; petiteStructure?: boolean }) {
+export default function DerogationsRegistre({ locale, canCreate = false, dureeDefaut = 180, dureeMax = 365, userId = '', userRole = 'ANALYSTE', secondeLigneActive = true, petiteStructure = false, indicateurs }: { locale: string; /** Indicateurs de suivi, affichés sous le titre de la page. */ indicateurs?: ReactNode; canCreate?: boolean; dureeDefaut?: number; dureeMax?: number; userId?: string; userRole?: UserRole; secondeLigneActive?: boolean; petiteStructure?: boolean }) {
   const { t } = useTranslation()
   const d = t.derogations
   const router = useRouter()
@@ -189,8 +195,8 @@ export default function DerogationsRegistre({ locale, canCreate = false, dureeDe
   const trierPar = (cle: string) => liste.definir({ tri: cle, ordre: tri === cle && ordre === 'asc' ? 'desc' : 'asc' })
   const sens = (cle: string): 'ascending' | 'descending' | undefined => (tri === cle ? (ordre === 'asc' ? 'ascending' : 'descending') : undefined)
   const enTete = (cle: string, label: string) => (
-    <th className="px-4 py-3" aria-sort={sens(cle)}>
-      <button type="button" onClick={() => trierPar(cle)} className="uppercase hover:text-gray-800 dark:hover:text-gray-200">
+    <th role="columnheader" className="px-4 py-2 font-medium md:py-3" aria-sort={sens(cle)}>
+      <button type="button" onClick={() => trierPar(cle)} className="min-h-6 font-medium hover:text-gray-900 pointer-coarse:min-h-11">
         {label}{tri === cle ? (ordre === 'asc' ? ' ▲' : ' ▼') : ''}
       </button>
     </th>
@@ -206,30 +212,27 @@ export default function DerogationsRegistre({ locale, canCreate = false, dureeDe
 
   return (
     <div>
-      <div className="flex flex-wrap items-start justify-between gap-4 mb-1">
-        <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100"><IdCard size={22} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {d.title}</h1>
-        {canCreate && (
-          <button onClick={() => setCreating(v => !v)} className="btn-primary text-sm whitespace-nowrap">
-            {creating ? d.cancel : `+ ${d.newBtn}`}
-          </button>
-        )}
-      </div>
-      <p className="text-sm text-gray-500 dark:text-gray-400 mb-5">{d.subtitle}</p>
+      <EnTetePage titre={d.title} sousTitre={d.subtitle} actions={canCreate && (
+        <button onClick={() => setCreating(v => !v)} className="btn-primary text-sm">
+          {creating ? d.cancel : `+ ${d.newBtn}`}
+        </button>
+      )} />
+      {indicateurs}
 
-      {error && <div className="mb-3 p-2 rounded-sm bg-red-50 border border-red-200 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300">{error}</div>}
+      {error && !creating && <div role="alert" className="mb-3 p-2 rounded-sm bg-red-50 border border-red-200 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300">{error}</div>}
 
       {/* Création d'une dérogation autonome (niveau organisation) — MODALE, ne pousse plus le tableau. */}
       {creating && canCreate && (
         <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/40 p-4 sm:p-8" {...creationDialogProps} aria-label={d.newBtn} onClick={() => setCreating(false)}>
-          <div className="card p-5 space-y-2 w-full max-w-2xl mt-8" onClick={e => e.stopPropagation()}>
+          <div className="card p-5 space-y-4 w-full max-w-2xl mt-8" onClick={e => e.stopPropagation()}>
             <div className="flex items-start justify-between gap-3">
-              <h2 className="font-semibold text-gray-800 dark:text-gray-100">{d.newBtn}</h2>
-              <button onClick={() => setCreating(false)} className="text-gray-400 hover:text-gray-700 dark:hover:text-gray-200" aria-label={d.cancel}><X size={18} /></button>
+              <h2 className="text-xl font-semibold text-gray-900">{d.newBtn}</h2>
+              <button onClick={() => setCreating(false)} className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-gray-700 hover:bg-gray-100 pointer-coarse:size-11" aria-label={d.cancel}><X size={18} /></button>
             </div>
-            <p className="text-xs text-gray-500 dark:text-gray-400">{d.orgLevelHint}</p>
-            {error && <div className="p-2 rounded-sm bg-red-50 border border-red-200 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300">{error}</div>}
+            <p className="text-sm text-gray-600">{d.orgLevelHint}</p>
+            {error && <div role="alert" className="p-2 rounded-sm bg-red-50 border border-red-200 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300">{error}</div>}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <label className="block min-w-0 text-xs text-gray-600 dark:text-gray-300">
+              <label className="block min-w-0 text-sm text-gray-600">
                 <span className="block mb-1 font-medium">{d.referentiel}</span>
                 {refs.length > 0 ? (
                   <select value={form.referentiel} onChange={e => setForm(f => ({ ...f, referentiel: e.target.value, ref: '' }))} className="w-full min-w-0 px-2 py-1 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm">
@@ -240,7 +243,7 @@ export default function DerogationsRegistre({ locale, canCreate = false, dureeDe
                   <input value={form.referentiel} onChange={e => setForm(f => ({ ...f, referentiel: e.target.value }))} placeholder={d.referentiel} className="w-full min-w-0 px-2 py-1 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm" />
                 )}
               </label>
-              <label className="block min-w-0 text-xs text-gray-600 dark:text-gray-300">
+              <label className="block min-w-0 text-sm text-gray-600">
                 <span className="block mb-1 font-medium">{d.controle}</span>
                 {exigences.length > 0 ? (
                   <select value={form.ref}
@@ -254,32 +257,32 @@ export default function DerogationsRegistre({ locale, canCreate = false, dureeDe
                 )}
               </label>
             </div>
-            <label className="block text-xs text-gray-600 dark:text-gray-300">
+            <label className="block text-sm text-gray-600">
               <span className="block mb-1 font-medium">{d.intitule}</span>
               <AutocompleteInput field="mesure" lang={locale} value={form.intitule} onChange={v => setForm(f => ({ ...f, intitule: v }))}
                 placeholder={d.intitulePlaceholder} className="w-full px-2 py-1 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm" />
             </label>
             <ExampleChips items={d.examples.map((e, i) => ({ id: String(i), label: e.label }))}
               onPick={id => { const e = d.examples[Number(id)]; if (e) setForm(f => ({ ...f, motif: e.motif, mesures: e.mesures })) }} />
-            <label className="block text-xs text-gray-600 dark:text-gray-300">
+            <label className="block text-sm text-gray-600">
               <span className="block mb-1 font-medium">{d.motif}</span>
               <textarea value={form.motif} onChange={e => setForm(f => ({ ...f, motif: e.target.value }))} placeholder={d.motifPlaceholder} rows={2} className="w-full px-2 py-1 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm" />
             </label>
-            <label className="block text-xs text-gray-600 dark:text-gray-300">
+            <label className="block text-sm text-gray-600">
               <span className="block mb-1 font-medium">{d.mesuresCompensatoires}</span>
               <textarea value={form.mesures} onChange={e => setForm(f => ({ ...f, mesures: e.target.value }))} placeholder={d.mesuresPlaceholder} rows={2} className="w-full px-2 py-1 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm" />
             </label>
-            <div className="flex items-center gap-2 flex-wrap text-xs text-gray-600 dark:text-gray-300">
+            <div className="flex items-center gap-2 flex-wrap text-sm text-gray-600">
               <span className="font-medium">{d.dureeLabel}</span>
               <input type="number" min={1} max={dureeMax} value={form.dureeJours}
                 onChange={e => setForm(f => ({ ...f, dureeJours: e.target.value }))}
                 placeholder={String(dureeDefaut)} className="w-24 px-2 py-1 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm" />
-              <span className="text-gray-400">{d.dureeMaxHint?.replace('{max}', String(dureeMax))}</span>
+              <span className="text-gray-600">{d.dureeMaxHint?.replace('{max}', String(dureeMax))}</span>
               {dateFinCalc && <span className="ml-1">→ {d.dateFinLabel} : <strong className="text-gray-800 dark:text-gray-100">{dateFinCalc}</strong></span>}
             </div>
             <div className="flex gap-2 pt-1">
               <button onClick={submitCreate} disabled={busy} className="btn-primary text-sm disabled:opacity-50">{d.submit}</button>
-              <button onClick={() => setCreating(false)} className="px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 text-sm text-gray-700 dark:text-gray-200">{d.cancel}</button>
+              <button onClick={() => setCreating(false)} className="btn-secondary text-sm">{d.cancel}</button>
             </div>
           </div>
         </div>
@@ -287,98 +290,99 @@ export default function DerogationsRegistre({ locale, canCreate = false, dureeDe
 
       <div className="flex flex-wrap gap-2 mb-4 items-center">
         {filtres.map(f => (
-          <button key={f.key} onClick={() => { setOpenId(null); setDetail(null); liste.definir({ filtre: f.key }) }}
-            className={`text-sm px-3 py-1 rounded-full font-medium transition-colors ${filtre === f.key ? 'bg-ebios-600 text-white' : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700'}`}>
+          <button key={f.key} onClick={() => { setOpenId(null); setDetail(null); liste.definir({ filtre: f.key }) }} aria-pressed={filtre === f.key}
+            className={`min-h-9 text-sm px-3 py-1 rounded-full pointer-coarse:min-h-11 font-medium transition-colors ${filtre === f.key ? 'bg-ebios-600 text-white' : 'bg-white text-gray-700 border border-gray-300'}`}>
             {f.label}
           </button>
         ))}
         <input value={liste.recherche} onChange={e => liste.setRecherche(e.target.value)} placeholder={t.search} aria-label={t.search}
-          className="ml-auto min-w-[200px] px-2 py-1 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm" />
+          className="min-h-9 w-full px-3 py-1 rounded-lg sm:ml-auto sm:w-64 pointer-coarse:min-h-11 border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm" />
       </div>
 
-      <div className="card overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-left text-xs uppercase text-gray-500 dark:text-gray-400 border-b border-gray-200 dark:border-gray-700">
+      <div className="card md:overflow-x-auto">
+        {/* Sous 768 px, chaque ligne devient une carte ; les tris restent au-dessus. */}
+        <table role="table" className="block w-full text-sm md:table">
+          <thead role="rowgroup" className="block md:table-header-group">
+            <tr role="row" className="flex flex-wrap border-b border-gray-200 text-left text-gray-600 md:table-row">
               {enTete('intitule', d.intitule)}
               {enTete('analyse', d.colAnalyse)}
-              <th className="px-4 py-3">{d.portee}</th>
+              <th role="columnheader" className="hidden px-4 py-3 font-medium md:table-cell">{d.portee}</th>
               {enTete('etat', d.colEtat)}
               {enTete('echeance', d.colEcheance)}
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup" className="block md:table-row-group">
             {liste.loading && !liste.data ? (
-              <tr><td colSpan={5} className="px-4 py-6 text-gray-400">{t.loading}</td></tr>
+              <tr><td colSpan={5} className="px-4 py-6 text-gray-600">{t.loading}</td></tr>
             ) : filtered.length === 0 ? (
-              <tr><td colSpan={5} className="px-4 py-6 text-center text-gray-400 italic">{d.empty}</td></tr>
+              <tr><td colSpan={5} className="px-4 py-6 text-center text-gray-600"><Illustration id={liste.filtree ? 'V12' : 'V5'} />{d.registreVide}</td></tr>
             ) : filtered.flatMap(r => [
-              <tr key={r.id} onClick={() => toggleRow(r.id)}
-                className="border-b border-gray-100 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800/40 cursor-pointer">
-                <td className="px-4 py-3 font-medium text-gray-800 dark:text-gray-100">
-                  <span className="inline-flex items-center gap-1.5">
-                    <ChevronDown size={14} aria-hidden="true" className={`text-gray-400 transition-transform ${openId === r.id ? 'rotate-180' : ''}`} />
+              <tr key={r.id} role="row" onClick={() => toggleRow(r.id)}
+                className="block cursor-pointer border-b border-gray-200 py-3 hover:bg-gray-50 md:table-row md:py-0">
+                <td role="cell" className={`${cellule} font-medium text-gray-900`}>
+                  <button type="button" aria-expanded={openId === r.id} onClick={e => { e.stopPropagation(); void toggleRow(r.id) }} className="inline-flex min-h-6 items-start gap-1.5 text-left text-base pointer-coarse:min-h-11">
+                    <ChevronDown size={16} aria-hidden="true" className={`mt-1 shrink-0 text-gray-600 transition-transform ${openId === r.id ? 'rotate-180' : ''}`} />
                     {r.intitule}
-                  </span>
+                  </button>
                 </td>
-                <td className="px-4 py-3" onClick={e => e.stopPropagation()}>
-                  {r.analyseId && r.analyseLisible === false
+                <td role="cell" className={cellule} onClick={e => e.stopPropagation()}>
+                  {intituleMobile(d.colAnalyse)}{r.analyseId && r.analyseLisible === false
                     // Valideur sans lecture de l'analyse (EN_COURS, règle n° 63) : nom seul, lecture minimale (C-1).
-                    ? <span className="text-gray-600 dark:text-gray-300" title={d.analyseNonLisible}>{r.analyseNom}</span>
+                    ? <span className="text-gray-600" title={d.analyseNonLisible}>{r.analyseNom}</span>
                     : r.analyseId
                     ? <Link href={`/analyses/${r.analyseId}`} className="text-ebios-600 dark:text-ebios-300 hover:underline">{r.analyseNom}</Link>
-                    : <span className="text-gray-500 dark:text-gray-400 italic">{d.orgLevel}</span>}
+                    : <span className="text-gray-600 italic">{d.orgLevel}</span>}
                 </td>
-                <td className="px-4 py-3 text-gray-500 dark:text-gray-400">
-                  {(d.portees as Record<string, string>)[r.portee] ?? r.portee}
-                  {r.referentiel && <span className="block text-xs">{r.referentiel}{r.ref && ` · ${r.ref}`}</span>}
+                <td role="cell" className={`${cellule} text-gray-600`}>
+                  {intituleMobile(d.portee)}{(d.portees as Record<string, string>)[r.portee] ?? r.portee}
+                  {r.referentiel && <span className="block text-sm">{r.referentiel}{r.ref && ` · ${r.ref}`}</span>}
                 </td>
-                <td className="px-4 py-3">
-                  <span className={`text-[11px] px-2 py-0.5 rounded-full font-medium whitespace-nowrap ${BADGE[r.etat]}`}>
+                <td role="cell" className={cellule}>
+                  {intituleMobile(d.colEtat)}<span className={`inline-block text-sm px-2 py-0.5 rounded-full font-medium whitespace-nowrap ${BADGE[r.etat]}`}>
                     {(d.statuts as Record<string, string>)[r.etat] ?? r.etat}
                   </span>
                 </td>
-                <td className="px-4 py-3 text-gray-500 dark:text-gray-400 whitespace-nowrap">
-                  {r.dateFin ? (
+                <td role="cell" className={`${cellule} text-gray-600 md:whitespace-nowrap`}>
+                  {intituleMobile(d.colEcheance)}{r.dateFin ? (
                     <>
                       {formatDate(r.dateFin, locale)}
-                      {r.etat === 'EXPIRE_BIENTOT' && <span className="block text-[11px] text-amber-600">{d.expiresIn.replace('{n}', String(r.jours))}</span>}
-                      {r.etat === 'EXPIREE' && <span className="block text-[11px] text-red-600">{d.expiredSince.replace('{n}', String(-r.jours))}</span>}
+                      {r.etat === 'EXPIRE_BIENTOT' && <span className="block text-sm font-medium text-amber-700">{d.expiresIn.replace('{n}', String(r.jours))}</span>}
+                      {r.etat === 'EXPIREE' && <span className="block text-sm font-medium text-red-700">{d.expiredSince.replace('{n}', String(-r.jours))}</span>}
                     </>
                   ) : '—'}
                 </td>
               </tr>,
               openId === r.id && (
-                <tr key={r.id + '-detail'} className="bg-gray-50 dark:bg-gray-800/40 border-b border-gray-100 dark:border-gray-800">
-                  <td colSpan={5} className="px-4 py-4">
-                    {detailLoading ? <p className="text-sm text-gray-400">{t.loading}</p> : !detail ? <p className="text-sm text-gray-400">{d.detail.loadError}</p> : (
+                <tr key={r.id + '-detail'} role="row" className="block border-b border-gray-200 bg-gray-50 md:table-row">
+                  <td role="cell" colSpan={5} className="block px-4 py-4 md:table-cell">
+                    {detailLoading ? <p className="text-sm text-gray-600">{t.loading}</p> : !detail ? <p className="text-sm text-gray-600">{d.detail.loadError}</p> : (
                       <div className="space-y-3 max-w-4xl">
                         <div className="grid sm:grid-cols-2 gap-3 text-sm">
                           <div>
-                            <div className="text-xs font-semibold text-gray-500 uppercase mb-0.5">{d.detail.motif}</div>
+                            <div className="text-sm font-semibold text-gray-600 mb-0.5">{d.detail.motif}</div>
                             <p className="text-gray-800 dark:text-gray-100 whitespace-pre-wrap">{detail.motif || '—'}</p>
                           </div>
                           <div>
-                            <div className="text-xs font-semibold text-gray-500 uppercase mb-0.5">{d.detail.mesures}</div>
+                            <div className="text-sm font-semibold text-gray-600 mb-0.5">{d.detail.mesures}</div>
                             <p className="text-gray-800 dark:text-gray-100 whitespace-pre-wrap">{detail.mesuresCompensatoires || '—'}</p>
                           </div>
                         </div>
-                        <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-gray-500">
+                        <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-gray-600">
                           <span>{d.detail.demandeLe} {formatDate(detail.createdAt, locale)}</span>
                           {detail.dateDebut && <span>{d.detail.debut} {formatDate(detail.dateDebut, locale)}</span>}
                           {detail.dateFin && <span>{d.detail.fin} {formatDate(detail.dateFin, locale)}</span>}
                         </div>
                         {detail.avisRssiPar && (
-                          <div className={`text-xs rounded-lg border px-3 py-2 ${detail.avisRssiReserves ? 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200' : detail.avisRssiFavorable ? 'border-green-200 bg-green-50 text-green-800 dark:border-green-500/30 dark:bg-green-500/10 dark:text-green-300' : 'border-red-200 bg-red-50 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300'}`}>
+                          <div className={`text-sm rounded-lg border px-3 py-2 ${detail.avisRssiReserves ? 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200' : detail.avisRssiFavorable ? 'border-green-200 bg-green-50 text-green-800 dark:border-green-500/30 dark:bg-green-500/10 dark:text-green-300' : 'border-red-200 bg-red-50 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300'}`}>
                             <span className="font-semibold">{detail.avisRssiReserves ? d.detail.avisFavorableReserves : detail.avisRssiFavorable ? d.detail.avisFavorable : d.detail.avisDefavorable}</span>
                             {detail.avisRssiCommentaire && <span> — {detail.avisRssiCommentaire}</span>}
                             {detail.avisRssiReserves && <p className="mt-1 whitespace-pre-wrap"><span className="font-semibold">{d.detail.reserves} :</span> {detail.avisRssiReserves}</p>}
                           </div>
                         )}
-                        {detail.retireeLe && <p className="text-xs text-gray-600 dark:text-gray-300">{d.detail.retireeLe} {formatDate(detail.retireeLe, locale)}{detail.retraitMotif && ` — ${detail.retraitMotif}`}</p>}
-                        {detail.rejetMotif && <p className="text-xs text-red-700 dark:text-red-300">{d.detail.motifRejet} {detail.rejetMotif}</p>}
+                        {detail.retireeLe && <p className="text-sm text-gray-600">{d.detail.retireeLe} {formatDate(detail.retireeLe, locale)}{detail.retraitMotif && ` — ${detail.retraitMotif}`}</p>}
+                        {detail.rejetMotif && <p className="text-sm text-red-700 dark:text-red-300">{d.detail.motifRejet} {detail.rejetMotif}</p>}
 
-                        {actionOk && <p role="status" className="text-xs font-medium text-green-700 dark:text-green-300">{actionOk}</p>}
+                        {actionOk && <p role="status" className="text-sm font-medium text-green-700 dark:text-green-300">{actionOk}</p>}
                         {(() => {
                           const rbac = { statut: detail.statut as DerogationStatut, demandeurId: detail.demandeurId, avisRssiPar: detail.avisRssiPar }
                           const st = detail.statut
@@ -392,38 +396,38 @@ export default function DerogationsRegistre({ locale, canCreate = false, dureeDe
                           const retirer = canRetirerDerogation(sessionUser, rbac)
                           const needsComment = avis || dbl || valid || revoque || retirer
                           const hasActions = avis || dbl || valid || cloture || revoque || modifier || retirer
-                          if (!hasActions) return <p className="text-xs text-gray-400 italic">{d.detail.aucuneAction}</p>
+                          if (!hasActions) return <p className="text-sm text-gray-600 italic">{d.detail.aucuneAction}</p>
                           return (
                             <div className="space-y-2 pt-1 border-t border-gray-200 dark:border-gray-700">
-                              {actionError && <p className="text-xs text-red-600">{actionError}</p>}
+                              {actionError && <p role="alert" className="text-sm text-red-700">{actionError}</p>}
                               {(modifier || retirer) && !editForm && (
                                 <div className="flex flex-wrap items-center gap-2 rounded-lg border border-ebios-200 bg-ebios-50/60 px-3 py-2 dark:border-ebios-900/50 dark:bg-ebios-900/10">
-                                  <span className="text-xs font-medium text-ebios-800 dark:text-ebios-200">{d.detail.votreDemande}</span>
-                                  {modifier && <button disabled={actionBusy} onClick={() => setEditForm({ intitule: detail.intitule, motif: detail.motif, mesures: detail.mesuresCompensatoires })} className="btn-secondary text-xs inline-flex items-center gap-1.5 disabled:opacity-50"><Pencil size={13} aria-hidden="true" />{d.detail.modifierBtn}</button>}
-                                  {retirer && <button disabled={actionBusy} onClick={() => { if (window.confirm(d.detail.retraitConfirm)) doAction('RETIRER', { commentaire: actionComment || undefined }) }} className="text-xs px-3 py-1.5 rounded-lg border border-amber-300 bg-white text-amber-800 hover:bg-amber-50 dark:bg-gray-900 inline-flex items-center gap-1.5 disabled:opacity-50"><Undo2 size={13} aria-hidden="true" />{d.detail.retirerBtn}</button>}
+                                  <span className="text-sm font-medium text-ebios-800 dark:text-ebios-200">{d.detail.votreDemande}</span>
+                                  {modifier && <button disabled={actionBusy} onClick={() => setEditForm({ intitule: detail.intitule, motif: detail.motif, mesures: detail.mesuresCompensatoires })} className="btn-secondary text-sm inline-flex items-center gap-1.5 disabled:opacity-50"><Pencil size={13} aria-hidden="true" />{d.detail.modifierBtn}</button>}
+                                  {retirer && <button disabled={actionBusy} onClick={() => { if (window.confirm(d.detail.retraitConfirm)) doAction('RETIRER', { commentaire: actionComment || undefined }) }} className="min-h-9 text-sm px-3 py-1.5 rounded-lg pointer-coarse:min-h-11 border border-amber-300 bg-white text-amber-800 hover:bg-amber-50 dark:bg-gray-900 inline-flex items-center gap-1.5 disabled:opacity-50"><Undo2 size={13} aria-hidden="true" />{d.detail.retirerBtn}</button>}
                                 </div>
                               )}
                               {needsComment && (
-                                <textarea value={actionComment} onChange={e => setActionComment(e.target.value)} rows={2}
+                                <textarea aria-label={d.detail.commentairePlaceholder} value={actionComment} onChange={e => setActionComment(e.target.value)} rows={2}
                                   placeholder={d.detail.commentairePlaceholder}
                                   className="w-full text-sm px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100" />
                               )}
                               <div className="flex flex-wrap gap-2">
                                 {avis && <>
-                                  <button disabled={actionBusy} onClick={() => doAction('AVIS_RSSI', { favorable: true })} className="btn-primary text-xs inline-flex items-center gap-1.5 disabled:opacity-50"><Check size={13} aria-hidden="true" /> {d.detail.avisFavorableBtn}</button>
-                                  <button disabled={actionBusy || !actionComment.trim()} title={d.detail.reservesHint} onClick={() => doAction('AVIS_RSSI', { favorable: true, reserves: actionComment })} className="text-xs px-3 py-1.5 rounded-lg border border-amber-300 text-amber-800 hover:bg-amber-50 disabled:opacity-50 inline-flex items-center gap-1.5"><Check size={13} aria-hidden="true" /> {d.detail.avisReservesBtn}</button>
-                                  <button disabled={actionBusy || !actionComment.trim()} onClick={() => doAction('AVIS_RSSI', { favorable: false, commentaire: actionComment })} className="text-xs px-3 py-1.5 rounded-lg border border-red-300 text-red-700 hover:bg-red-50 disabled:opacity-50 inline-flex items-center gap-1.5"><Ban size={13} aria-hidden="true" /> {d.detail.avisDefavorableBtn}</button>
+                                  <button disabled={actionBusy} onClick={() => doAction('AVIS_RSSI', { favorable: true })} className="btn-primary text-sm inline-flex items-center gap-1.5 disabled:opacity-50"><Check size={13} aria-hidden="true" /> {d.detail.avisFavorableBtn}</button>
+                                  <button disabled={actionBusy || !actionComment.trim()} title={d.detail.reservesHint} onClick={() => doAction('AVIS_RSSI', { favorable: true, reserves: actionComment })} className="min-h-9 text-sm px-3 py-1.5 rounded-lg pointer-coarse:min-h-11 border border-amber-300 text-amber-800 hover:bg-amber-50 disabled:opacity-50 inline-flex items-center gap-1.5"><Check size={13} aria-hidden="true" /> {d.detail.avisReservesBtn}</button>
+                                  <button disabled={actionBusy || !actionComment.trim()} onClick={() => doAction('AVIS_RSSI', { favorable: false, commentaire: actionComment })} className="min-h-9 text-sm px-3 py-1.5 rounded-lg pointer-coarse:min-h-11 border border-red-300 text-red-700 hover:bg-red-50 disabled:opacity-50 inline-flex items-center gap-1.5"><Ban size={13} aria-hidden="true" /> {d.detail.avisDefavorableBtn}</button>
                                 </>}
                                 {dbl && <>
-                                  <button disabled={actionBusy} onClick={() => doAction('DOUBLE_REGARD', { favorable: true })} className="btn-primary text-xs inline-flex items-center gap-1.5 disabled:opacity-50"><Check size={13} aria-hidden="true" /> {d.detail.validerBtn}</button>
-                                  <button disabled={actionBusy || !actionComment.trim()} onClick={() => doAction('DOUBLE_REGARD', { favorable: false, commentaire: actionComment })} className="text-xs px-3 py-1.5 rounded-lg border border-red-300 text-red-700 hover:bg-red-50 disabled:opacity-50 inline-flex items-center gap-1.5"><Ban size={13} aria-hidden="true" /> {d.detail.rejeterBtn}</button>
+                                  <button disabled={actionBusy} onClick={() => doAction('DOUBLE_REGARD', { favorable: true })} className="btn-primary text-sm inline-flex items-center gap-1.5 disabled:opacity-50"><Check size={13} aria-hidden="true" /> {d.detail.validerBtn}</button>
+                                  <button disabled={actionBusy || !actionComment.trim()} onClick={() => doAction('DOUBLE_REGARD', { favorable: false, commentaire: actionComment })} className="min-h-9 text-sm px-3 py-1.5 rounded-lg pointer-coarse:min-h-11 border border-red-300 text-red-700 hover:bg-red-50 disabled:opacity-50 inline-flex items-center gap-1.5"><Ban size={13} aria-hidden="true" /> {d.detail.rejeterBtn}</button>
                                 </>}
                                 {valid && <>
-                                  <button disabled={actionBusy} onClick={() => doAction('VALIDER')} className="btn-primary text-xs inline-flex items-center gap-1.5 disabled:opacity-50"><Check size={13} aria-hidden="true" /> {d.detail.validerBtn}</button>
-                                  <button disabled={actionBusy || !actionComment.trim()} onClick={() => doAction('REJETER', { commentaire: actionComment })} className="text-xs px-3 py-1.5 rounded-lg border border-red-300 text-red-700 hover:bg-red-50 disabled:opacity-50 inline-flex items-center gap-1.5"><Ban size={13} aria-hidden="true" /> {d.detail.rejeterBtn}</button>
+                                  <button disabled={actionBusy} onClick={() => doAction('VALIDER')} className="btn-primary text-sm inline-flex items-center gap-1.5 disabled:opacity-50"><Check size={13} aria-hidden="true" /> {d.detail.validerBtn}</button>
+                                  <button disabled={actionBusy || !actionComment.trim()} onClick={() => doAction('REJETER', { commentaire: actionComment })} className="min-h-9 text-sm px-3 py-1.5 rounded-lg pointer-coarse:min-h-11 border border-red-300 text-red-700 hover:bg-red-50 disabled:opacity-50 inline-flex items-center gap-1.5"><Ban size={13} aria-hidden="true" /> {d.detail.rejeterBtn}</button>
                                 </>}
-                                {cloture && <button disabled={actionBusy} onClick={() => doAction('CLOTURER', { commentaire: actionComment || undefined })} className="text-xs px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50">{d.detail.cloturerBtn}</button>}
-                                {revoque && <button disabled={actionBusy || !actionComment.trim()} onClick={() => doAction('REVOQUER', { commentaire: actionComment })} className="text-xs px-3 py-1.5 rounded-lg border border-red-300 text-red-700 hover:bg-red-50 disabled:opacity-50">{d.detail.revoquerBtn}</button>}
+                                {cloture && <button disabled={actionBusy} onClick={() => doAction('CLOTURER', { commentaire: actionComment || undefined })} className="min-h-9 text-sm px-3 py-1.5 rounded-lg pointer-coarse:min-h-11 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50">{d.detail.cloturerBtn}</button>}
+                                {revoque && <button disabled={actionBusy || !actionComment.trim()} onClick={() => doAction('REVOQUER', { commentaire: actionComment })} className="min-h-9 text-sm px-3 py-1.5 rounded-lg pointer-coarse:min-h-11 border border-red-300 text-red-700 hover:bg-red-50 disabled:opacity-50">{d.detail.revoquerBtn}</button>}
                               </div>
                               {modifier && editForm && (
                                 <div className="space-y-2 pt-2">
@@ -431,8 +435,8 @@ export default function DerogationsRegistre({ locale, canCreate = false, dureeDe
                                   <textarea aria-label={d.motif} value={editForm.motif} rows={2} onChange={e => setEditForm(f => f && ({ ...f, motif: e.target.value }))} className="w-full text-sm px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900" />
                                   <textarea aria-label={d.mesuresCompensatoires} value={editForm.mesures} rows={2} onChange={e => setEditForm(f => f && ({ ...f, mesures: e.target.value }))} className="w-full text-sm px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900" />
                                   <div className="flex gap-2">
-                                    <button disabled={actionBusy} onClick={() => doAction('MODIFIER', { intitule: editForm.intitule, motif: editForm.motif, mesuresCompensatoires: editForm.mesures })} className="btn-primary text-xs disabled:opacity-50">{d.detail.enregistrerBtn}</button>
-                                    <button disabled={actionBusy} onClick={() => setEditForm(null)} className="text-xs px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-600">{d.cancel}</button>
+                                    <button disabled={actionBusy} onClick={() => doAction('MODIFIER', { intitule: editForm.intitule, motif: editForm.motif, mesuresCompensatoires: editForm.mesures })} className="btn-primary text-sm disabled:opacity-50">{d.detail.enregistrerBtn}</button>
+                                    <button disabled={actionBusy} onClick={() => setEditForm(null)} className="min-h-9 text-sm px-3 py-1.5 rounded-lg pointer-coarse:min-h-11 border border-gray-300 dark:border-gray-600">{d.cancel}</button>
                                   </div>
                                 </div>
                               )}

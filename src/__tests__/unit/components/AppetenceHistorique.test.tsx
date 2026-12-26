@@ -17,7 +17,7 @@ describe('AppetenceHistorique', () => {
     render(<AppetenceHistorique />)
     const table = await screen.findByRole('table', { name: /Historique/ })
     const rows = within(table).getAllByRole('row').slice(1)
-    expect(rows[0]).toHaveTextContent('2026-10'); expect(rows[0]).toHaveTextContent('Amélioration'); expect(rows[1]).toHaveTextContent('2026-09')
+    expect(rows[0]).toHaveTextContent('octobre 2026'); expect(rows[0]).toHaveTextContent('Amélioration'); expect(rows[1]).toHaveTextContent('septembre 2026')
     expect(screen.getByRole('link', { name: /Exporter \(Excel\)/ }).getAttribute('href')).toContain('/api/appetence/historique?format=xlsx')
   })
   it('« Figer le mois » enregistre l’instantané (rôle d’écriture) puis recharge ; absent sans droit d’écriture', async () => {

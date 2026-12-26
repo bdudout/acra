@@ -1,11 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import {
   computeRiskScore,
-  getRiskLevelFromSeuils,
-  getRiskLevel,
+  getRiskLevel, ajouterPalier, classerRisque,
   resolveScaleConfig,
   buildRiskMatrixModel,
-  getRiskTier,
   buildDefaultQualitativeMatrix,
   type ScaleConfig,
 } from '@/lib/risk-scale'
@@ -23,53 +21,19 @@ describe('risk-scale — calcul du niveau de risque (source unique)', () => {
     })
   })
 
-  describe('getRiskLevelFromSeuils', () => {
-    it('retourne le seuil correspondant au score', () => {
-      expect(getRiskLevelFromSeuils(1, DEFAULT_SEUILS_MATRICE)?.label).toBe('Faible')
-      expect(getRiskLevelFromSeuils(3, DEFAULT_SEUILS_MATRICE)?.label).toBe('Faible')
-      expect(getRiskLevelFromSeuils(6, DEFAULT_SEUILS_MATRICE)?.label).toBe('Modéré')
-      expect(getRiskLevelFromSeuils(10, DEFAULT_SEUILS_MATRICE)?.label).toBe('Élevé')
-      expect(getRiskLevelFromSeuils(12, DEFAULT_SEUILS_MATRICE)?.label).toBe('Critique')
-      expect(getRiskLevelFromSeuils(25, DEFAULT_SEUILS_MATRICE)?.label).toBe('Critique')
-    })
-
-    it('retourne null hors de toute plage', () => {
-      expect(getRiskLevelFromSeuils(0, DEFAULT_SEUILS_MATRICE)).toBeNull()
-    })
-  })
-
   describe('getRiskLevel', () => {
     it('combine score et seuils de la config', () => {
       expect(getRiskLevel(4, 4, DEFAULT4).label).toBe('Critique') // 16
       expect(getRiskLevel(3, 4, DEFAULT4).label).toBe('Critique') // 12
-      expect(getRiskLevel(2, 4, DEFAULT4).label).toBe('Élevé')    // 8
+      expect(getRiskLevel(2, 4, DEFAULT4).label).toBe('Majeur')   // 8
       expect(getRiskLevel(2, 3, DEFAULT4).label).toBe('Modéré')   // 6
-      expect(getRiskLevel(1, 1, DEFAULT4).label).toBe('Faible')   // 1
+      expect(getRiskLevel(1, 1, DEFAULT4).label).toBe('Mineur')   // 1
     })
 
     it('a toujours un label et une couleur (jamais null)', () => {
       const lvl = getRiskLevel(0, 0, DEFAULT4)
       expect(lvl.label).toBeTruthy()
       expect(lvl.couleur).toMatch(/^#/)
-    })
-  })
-
-  describe('getRiskTier — classification canonique (listes/dashboard)', () => {
-    it('classe selon les seuils par défaut 4/8/12', () => {
-      expect(getRiskTier(1)).toBe('faible')
-      expect(getRiskTier(3)).toBe('faible')
-      expect(getRiskTier(4)).toBe('modere')
-      expect(getRiskTier(7)).toBe('modere')
-      expect(getRiskTier(8)).toBe('eleve')
-      expect(getRiskTier(11)).toBe('eleve')
-      expect(getRiskTier(12)).toBe('critique')
-      expect(getRiskTier(25)).toBe('critique')
-    })
-
-    it('est cohérent avec getNiveauRisqueLabel (mêmes frontières)', () => {
-      // bornes critiques : 11 → non critique, 12 → critique
-      expect(getRiskTier(11)).not.toBe('critique')
-      expect(getRiskTier(12)).toBe('critique')
     })
   })
 
@@ -172,5 +136,25 @@ describe('risk-scale — calcul du niveau de risque (source unique)', () => {
       expect(m.cells[0][0].vraisemblance).toBe(4)
       expect(m.cells[3][0].vraisemblance).toBe(1)
     })
+  })
+})
+
+describe('ajouterPalier — cinquième niveau de risque sur demande', () => {
+  it('4 niveaux par défaut, dans les deux tailles d’échelle', () => {
+    expect(buildDefaultConfig(4).seuilsMatrice.map(s => s.label)).toEqual(['Mineur', 'Modéré', 'Majeur', 'Critique'])
+    expect(buildDefaultConfig(5).seuilsMatrice).toHaveLength(4)
+  })
+  it.each([[4, 14, 15, 16], [5, 18, 19, 25]])('échelle à %i : le palier haut est partagé, sans trou ni recouvrement', (nb, finCritique, debutNouveau, scoreMax) => {
+    const l = ajouterPalier(buildDefaultConfig(nb).seuilsMatrice, scoreMax, 'Niveau 5')
+    expect(l).toHaveLength(5)
+    expect(l[3]).toMatchObject({ label: 'Critique', scoreMin: 12, scoreMax: finCritique })
+    expect(l[4]).toMatchObject({ label: 'Niveau 5', scoreMin: debutNouveau, scoreMax: 25 })
+    const cfg = { nbNiveaux: nb, seuilsMatrice: l }
+    expect(classerRisque({ score: scoreMax }, cfg)).toMatchObject({ rang: 5, total: 5, tier: 'critique' })
+    expect(classerRisque({ score: 12 }, cfg)).toMatchObject({ rang: 4, label: 'Critique' })
+  })
+  it('un palier d’un seul score n’est pas vidé', () => {
+    const l = ajouterPalier([{ scoreMin: 1, scoreMax: 15, label: 'A', couleur: '#22c55e' }, { scoreMin: 16, scoreMax: 16, label: 'B', couleur: '#ef4444' }], 16, 'C')
+    expect(l.map(s => [s.scoreMin, s.scoreMax])).toEqual([[1, 15], [16, 16], [17, 17]])
   })
 })

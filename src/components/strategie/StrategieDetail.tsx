@@ -14,6 +14,7 @@ import { useTranslation } from '@/lib/i18n/context'
 import { STRATEGIE_TYPES, lireIdentifiantsExternes, type IdentifiantExterne, type StrategieType } from '@/lib/strategie'
 import { droitsStrategie, libelleValeur, messageErreurStrategie, modeEditionCadre } from '@/lib/strategie-ui'
 import type { UserRole } from '@/lib/permissions'
+import EnTetePage from '@/components/ui/EnTetePage'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import JustificationDialog from './JustificationDialog'
 import IdentifiantsEditor, { IdentifiantsCompacts, identifiantsPourApi, type IdentifiantsSaisie } from './IdentifiantsEditor'
@@ -40,6 +41,8 @@ type Edition =
 const ONGLETS = ['cadre', 'historique', 'feuilleRoute'] as const
 const jour = (d: string | null) => (d ? d.slice(0, 10) : '')
 const cle = (sourceType: string, sourceId: string) => `${sourceType}:${sourceId}`
+/** Toutes les clés d'un élément : la sienne, puis celles des lignes réunies dans la même action. */
+const toutesCles = (e: { source: string; sourceId: string; cles?: string[] }) => [...(e.cles ?? []), cle(e.source, e.sourceId)]
 
 export default function StrategieDetail({ id, role }: { id: string; role: UserRole }) {
   const { t, locale } = useTranslation()
@@ -69,11 +72,11 @@ export default function StrategieDetail({ id, role }: { id: string; role: UserRo
     fetch('/api/kri').then(r => (r.ok ? r.json() : null)).then(d => setKris(d?.kris ?? [])).catch(() => {})
   }, [charger])
 
-  const parCle = useMemo(() => new Map(elements.map(e => [cle(e.source, e.sourceId), e])), [elements])
-  const titresElements = useMemo(() => new Map(elements.map(e => [cle(e.source, e.sourceId), e.titre])), [elements])
+  const parCle = useMemo(() => new Map(elements.flatMap(e => toutesCles(e).map(c => [c, e] as const))), [elements])
+  const titresElements = useMemo(() => new Map(elements.flatMap(e => toutesCles(e).map(c => [c, e.titre] as const))), [elements])
   const actionsFeuille = useMemo(() => elements.map(e => ({ source: e.source, sourceId: e.sourceId, titre: e.titre, statut: e.statut ?? 'A_FAIRE', echeance: e.echeance ?? null, porteur: e.porteur ?? null })), [elements])
 
-  if (introuvable) return <p role="alert" className="text-sm text-red-600 dark:text-red-300">{s.erreurs.not_found}</p>
+  if (introuvable) return <p role="alert" className="text-sm text-red-700 dark:text-red-300">{s.erreurs.not_found}</p>
   if (!data) return <p className="text-sm text-gray-600 dark:text-gray-400">{u.chargement}</p>
   const st = data.strategie
   const mode = modeEditionCadre(st.statut, data.cadreFige)
@@ -209,9 +212,10 @@ export default function StrategieDetail({ id, role }: { id: string; role: UserRo
     if (nid) router.push(`/strategie/${nid}`)
   }
 
-  const champ = 'mt-1 block w-full rounded-sm border border-gray-300 bg-white px-2 py-1.5 text-sm dark:bg-gray-800 dark:border-gray-600'
-  const lbl = 'block text-xs text-gray-600 dark:text-gray-300'
-  const btnIcone = 'btn-secondary text-xs p-1.5 disabled:opacity-40 disabled:cursor-not-allowed'
+  const champ = 'mt-1 block min-h-10 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-normal dark:bg-gray-800 dark:border-gray-600'
+  const lbl = 'block text-sm font-medium text-gray-700 dark:text-gray-300'
+  // Sans bordure : les contrôles désactivés d'un cadre figé restent présents, mais discrets.
+  const btnIcone = 'inline-flex size-9 items-center justify-center rounded-lg text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent dark:text-gray-200 dark:hover:bg-gray-700 pointer-coarse:size-11'
   const descFige = mode === 'fige' ? 'cadre-fige-info' : undefined
   const ids = lireIdentifiantsExternes(st.identifiantsExternes) ?? []
 
@@ -219,7 +223,7 @@ export default function StrategieDetail({ id, role }: { id: string; role: UserRo
     const editionId = edition && 'id' in edition ? edition.id : undefined
     if (!edition || edition.kind !== cible.kind || editionId !== cible.id || (edition.kind === 'objectif' && edition.axeId !== cible.axeId)) return null
     return (
-      <form onSubmit={enregistrerEdition} className="mt-2 space-y-2 rounded-md border border-gray-200 dark:border-gray-700 p-3">
+      <form onSubmit={enregistrerEdition} className="mt-2 space-y-3 rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
         {edition.kind === 'axe' && (<>
           <label className={lbl}>{u.titreAxe}<input className={champ} required maxLength={200} value={edition.titre} onChange={e => setEdition({ ...edition, titre: e.target.value })} /></label>
           <label className={lbl}>{u.descriptionAxe}<textarea className={champ} rows={2} maxLength={4000} value={edition.description} onChange={e => setEdition({ ...edition, description: e.target.value })} /></label>
@@ -257,8 +261,8 @@ export default function StrategieDetail({ id, role }: { id: string; role: UserRo
           <IdentifiantsEditor value={edition.ids} onChange={v => setEdition({ ...edition, ids: v })} />
         </>)}
         <div className="flex gap-2">
-          <button type="submit" className="btn-primary text-xs">{u.enregistrer}</button>
-          <button type="button" className="btn-secondary text-xs" onClick={() => setEdition(null)}>{u.annuler}</button>
+          <button type="submit" className="btn-primary text-sm">{u.enregistrer}</button>
+          <button type="button" className="btn-secondary text-sm" onClick={() => setEdition(null)}>{u.annuler}</button>
         </div>
       </form>
     )
@@ -272,51 +276,49 @@ export default function StrategieDetail({ id, role }: { id: string; role: UserRo
 
   return (
     <div className="space-y-5">
-      <Link href="/strategie" className="text-sm text-ebios-700 dark:text-ebios-300 inline-flex items-center gap-1"><ArrowLeft size={14} aria-hidden="true" />{u.retour}</Link>
-
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100"><Target size={22} className="inline align-[-0.15em] mr-2 text-ebios-600" aria-hidden="true" />{st.titre}</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1 flex flex-wrap gap-x-3 gap-y-1 items-center">
+      <EnTetePage titre={st.titre}
+        avant={<Link href="/strategie" className="inline-flex items-center gap-1 text-ebios-700 hover:underline dark:text-ebios-300"><ArrowLeft size={16} aria-hidden="true" />{u.retour}</Link>}
+        sousTitre={<>
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span>{typeLib}</span>
             <span>{periodeLisible(st.periodeDebut, st.periodeFin, locale) ?? u.periodeVide}</span>
-            <span className={`text-xs px-1.5 py-0.5 rounded-sm ${STATUT_STYLE[st.statut] ?? ''}`}>{(s.statuts as Record<string, string>)[st.statut] ?? st.statut}</span>
             <span>{u.versionN.replace('{n}', String(st.version))}</span>
+            <span className={`rounded-full px-2.5 py-0.5 text-sm ${STATUT_STYLE[st.statut] ?? ''}`}>{(s.statuts as Record<string, string>)[st.statut] ?? st.statut}</span>
             {st.referenceInterne && <span>{libelleValeur(u.gabaritChamp, u.referenceInterne, st.referenceInterne)}</span>}
             {ids.length > 0 && <span>{ids.map(e => `${e.systeme} ${e.valeur}`).join(', ')}</span>}
           </p>
-          {st.description && <p className="text-sm text-gray-700 dark:text-gray-200 mt-2 whitespace-pre-line">{st.description}</p>}
-        </div>
-        <div className="flex flex-wrap gap-2">
+          {st.description && <p className="mt-2 max-w-3xl whitespace-pre-line text-gray-800 dark:text-gray-200">{st.description}</p>}
+        </>}
+        actions={<>
           {droits.rediger && st.statut === 'BROUILLON' && <button type="button" className="btn-secondary text-sm inline-flex items-center gap-1" onClick={() => ouvrirStrategie(false)}><Pencil size={14} aria-hidden="true" />{u.modifier}</button>}
           {droits.rediger && st.statut === 'VALIDEE' && <button type="button" className="btn-secondary text-sm" onClick={() => ouvrirStrategie(true)}>{u.modifierIdentifiants}</button>}
           {droits.valider && st.statut === 'BROUILLON' && <button type="button" className="btn-primary text-sm" onClick={() => setConfirm('valider')}>{u.valider}</button>}
           {droits.rediger && st.statut === 'VALIDEE' && <button type="button" className="btn-primary text-sm" onClick={nouvelleVersion}>{u.nouvelleVersion}</button>}
           {droits.valider && st.statut === 'VALIDEE' && <button type="button" className="btn-secondary text-sm" onClick={() => setConfirm('archiver')}>{u.archiver}</button>}
-        </div>
-      </header>
+        </>} />
       {formulaireEdition({ kind: 'strategie' })}
 
-      {st.valideeLe && st.statut !== 'BROUILLON' && (
-        <p className="rounded-md bg-green-50 dark:bg-green-500/10 border border-green-200 dark:border-green-500/30 px-3 py-2 text-sm text-green-800 dark:text-green-200">
-          {u.bandeauValidee.replace('{date}', new Date(st.valideeLe).toLocaleDateString(locale)).replace('{nom}', st.valideeParNom ?? '—')}
-        </p>
+      {/* Un seul encart d'état : validation, puis ce qui reste modifiable (motif commun des contrôles désactivés). */}
+      {((st.valideeLe && st.statut !== 'BROUILLON') || mode === 'fige' || mode === 'justifiee' || mode === 'lecture') && (
+        <div className="space-y-1 rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">
+          {st.valideeLe && st.statut !== 'BROUILLON' && <p className="font-medium">{u.bandeauValidee.replace('{date}', new Date(st.valideeLe).toLocaleDateString(locale)).replace('{nom}', st.valideeParNom ?? '—')}</p>}
+          {mode === 'fige' && <p id="cadre-fige-info">{u.cadreFigeInfo}</p>}
+          {mode === 'justifiee' && <p>{u.cadreJustifieInfo}</p>}
+          {mode === 'lecture' && <p>{u.archiveeInfo}</p>}
+        </div>
       )}
-      {mode === 'fige' && <p id="cadre-fige-info" className="text-sm text-amber-700 dark:text-amber-300">{u.cadreFigeInfo}</p>}
-      {mode === 'justifiee' && <p className="text-sm text-gray-600 dark:text-gray-300">{u.cadreJustifieInfo}</p>}
-      {mode === 'lecture' && <p className="text-sm text-gray-600 dark:text-gray-300">{u.archiveeInfo}</p>}
       {erreur && (
-        <p role="alert" className="text-sm text-red-600 dark:text-red-300">
+        <p role="alert" className="text-sm text-red-700 dark:text-red-300">
           {erreur.msg}{erreur.versionId && <> <Link href={`/strategie/${erreur.versionId}`} className="underline">{u.ouvrirVersion}</Link></>}
         </p>
       )}
       {info && <p role="status" className="text-sm text-amber-700 dark:text-amber-300">{info}</p>}
 
-      <div role="tablist" aria-label={st.titre} className="flex gap-1.5 border-b border-gray-200 dark:border-gray-700">
+      <div role="tablist" aria-label={st.titre} className="flex flex-wrap gap-1.5 border-b border-gray-200 dark:border-gray-700">
         {ONGLETS.map(o => (
           <button key={o} id={`onglet-${o}`} type="button" role="tab" aria-selected={onglet === o} aria-controls={`panneau-${o}`}
             tabIndex={onglet === o ? 0 : -1} onClick={() => setOnglet(o)} onKeyDown={clavierOnglets}
-            className={`px-3 py-2 text-sm -mb-px border-b-2 ${onglet === o ? 'border-ebios-600 text-ebios-700 dark:text-ebios-300 font-medium' : 'border-transparent text-gray-500'}`}>{u.onglets[o]}</button>
+            className={`px-3 py-2 text-base -mb-px border-b-2 pointer-coarse:min-h-11 ${onglet === o ? 'border-ebios-600 text-ebios-700 dark:text-ebios-300 font-medium' : 'border-transparent text-gray-600 dark:text-gray-300'}`}>{u.onglets[o]}</button>
         ))}
       </div>
 
@@ -335,24 +337,24 @@ export default function StrategieDetail({ id, role }: { id: string; role: UserRo
       {onglet === 'cadre' && (
         <section role="tabpanel" id="panneau-cadre" aria-labelledby="onglet-cadre" className="space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <h2 id="axes-titre" className="text-sm font-semibold text-gray-800 dark:text-gray-100">{u.axes}</h2>
+            <h2 id="axes-titre" className="text-xl font-semibold text-gray-900 dark:text-gray-100">{u.axes}</h2>
             {cadreVisible && (
               <button type="button" className="btn-secondary text-sm inline-flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed" disabled={!cadreActif} aria-describedby={descFige}
                 onClick={() => setEdition({ kind: 'axe', titre: '', description: '' })}><Plus size={14} aria-hidden="true" />{u.ajouterAxe}</button>
             )}
           </div>
           {formulaireEdition({ kind: 'axe' })}
-          {st.axes.length === 0 && <p className="text-sm text-gray-500">{u.aucunAxe}</p>}
+          {st.axes.length === 0 && <p className="card p-6 text-base text-gray-600">{u.aucunAxe}</p>}
 
           {st.axes.map((a, idx) => {
             const deja = new Set(a.rattachements.map(r => cle(r.sourceType, r.sourceId)))
-            const disponibles = elements.filter(e => !deja.has(cle(e.source, e.sourceId)))
+            const disponibles = elements.filter(e => !toutesCles(e).some(c => deja.has(c)))
             const selId = `rattacher-${a.id}`
             return (
-              <article key={a.id} className="card p-4 space-y-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <h3 className="font-semibold text-gray-900 dark:text-gray-100">{a.titre}</h3>
+              <article key={a.id} className="card space-y-4 p-4 sm:p-6">
+                <div className="flex flex-wrap items-start justify-between gap-2 sm:flex-nowrap">
+                  <div className="min-w-48 grow">
+                    <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 wrap-break-word">{a.titre}</h3>
                     {a.description && <p className="text-sm text-gray-600 dark:text-gray-300 whitespace-pre-line">{a.description}</p>}
                   </div>
                   {cadreVisible && (
@@ -375,15 +377,15 @@ export default function StrategieDetail({ id, role }: { id: string; role: UserRo
 
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <h4 className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{u.objectifs}</h4>
+                    <h4 className="text-base font-semibold text-gray-800 dark:text-gray-100">{u.objectifs}</h4>
                     {cadreVisible && (
-                      <button type="button" className="btn-secondary text-xs inline-flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed" disabled={!cadreActif} aria-describedby={descFige}
+                      <button type="button" className="btn-secondary text-sm inline-flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed" disabled={!cadreActif} aria-describedby={descFige}
                         onClick={() => setEdition({ kind: 'objectif', axeId: a.id, titre: '', indicateur: '', cible: '', echeance: '', kriId: '' })}><Plus size={13} aria-hidden="true" />{u.ajouterObjectif}</button>
                     )}
                   </div>
                   {formulaireEdition({ kind: 'objectif', axeId: a.id })}
-                  {a.objectifs.length === 0 ? <p className="text-sm text-gray-500">{u.aucunObjectif}</p> : (
-                    <ul className="mt-1 space-y-1.5">
+                  {a.objectifs.length === 0 ? <p className="text-sm text-gray-600">{u.aucunObjectif}</p> : (
+                    <ul className="mt-1 divide-y divide-gray-100 dark:divide-gray-700">
                       {a.objectifs.map(o => {
                         const kri = o.kriId ? kris.find(k => k.id === o.kriId)?.intitule ?? o.kriId : null
                         const details = [
@@ -393,11 +395,16 @@ export default function StrategieDetail({ id, role }: { id: string; role: UserRo
                           kri && libelleValeur(u.gabaritChamp, u.champs.kriId, kri),
                         ].filter(Boolean).join(' · ')
                         return (
-                          <li key={o.id} className="text-sm">
+                          <li key={o.id} className="py-2 text-sm">
                             <div className="flex items-start justify-between gap-2">
-                              <div>
-                                <p className="font-medium text-gray-800 dark:text-gray-100">{o.titre}</p>
-                                {details && <p className="text-xs text-gray-500 dark:text-gray-400">{details}</p>}
+                              <div className="min-w-0 grow">
+                                <p className="text-base font-medium text-gray-900 dark:text-gray-100">{o.titre}</p>
+                                <div className="flex flex-wrap items-baseline gap-x-4">
+                                  {details && <p className="text-sm text-gray-600 dark:text-gray-300">{details}</p>}
+                                  <IdentifiantsCompacts key={`ids-${o.id}-${String(o.referenceInterne)}-${JSON.stringify(o.identifiantsExternes ?? null)}`}
+                                    referenceInterne={o.referenceInterne ?? null} identifiantsExternes={lireIdentifiantsExternes(o.identifiantsExternes)}
+                                    onSave={peutIds ? v => enregistrerIds(`/api/strategies/${id}/objectifs/${o.id}`, v) : undefined} />
+                                </div>
                               </div>
                               {cadreVisible && (
                                 <div className="flex gap-1 shrink-0">
@@ -409,9 +416,6 @@ export default function StrategieDetail({ id, role }: { id: string; role: UserRo
                               )}
                             </div>
                             {formulaireEdition({ kind: 'objectif', axeId: a.id, id: o.id })}
-                            <IdentifiantsCompacts key={`ids-${o.id}-${String(o.referenceInterne)}-${JSON.stringify(o.identifiantsExternes ?? null)}`}
-                              referenceInterne={o.referenceInterne ?? null} identifiantsExternes={lireIdentifiantsExternes(o.identifiantsExternes)}
-                              onSave={peutIds ? v => enregistrerIds(`/api/strategies/${id}/objectifs/${o.id}`, v) : undefined} />
                           </li>
                         )
                       })}
@@ -420,18 +424,18 @@ export default function StrategieDetail({ id, role }: { id: string; role: UserRo
                 </div>
 
                 <div>
-                  <h4 className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{u.rattachements}</h4>
-                  {a.rattachements.length === 0 ? <p className="text-sm text-gray-500">{u.aucunRattachement}</p> : (
+                  <h4 className="text-base font-semibold text-gray-800 dark:text-gray-100">{u.rattachements}</h4>
+                  {a.rattachements.length === 0 ? <p className="text-sm text-gray-600">{u.aucunRattachement}</p> : (
                     <ul className="mt-1 space-y-1">
                       {a.rattachements.map(r => {
                         const el = parCle.get(cle(r.sourceType, r.sourceId))
                         const titre = el?.titre ?? u.elementInconnu.replace('{id}', r.sourceId)
                         return (
-                          <li key={r.id} className="text-sm flex items-center justify-between gap-2">
-                            <span>
-                              <span className="text-xs text-gray-500 mr-1.5">{(u.sources as Record<string, string>)[r.sourceType] ?? r.sourceType}</span>
-                              {el?.lien ? <Link href={el.lien} className="text-ebios-700 dark:text-ebios-300 hover:underline">{titre}</Link> : <span>{titre}</span>}
-                              <span className="text-xs text-gray-600 dark:text-gray-400 ml-1.5">{libelleValeur(u.gabaritChamp, u.provenance, (s.provenances as Record<string, string>)[r.provenance] ?? r.provenance)}</span>
+                          <li key={r.id} className="flex items-center justify-between gap-2 text-sm">
+                            <span className="min-w-0 wrap-break-word">
+                              <span className="mr-1.5 text-gray-600 dark:text-gray-300">{(u.sources as Record<string, string>)[r.sourceType] ?? r.sourceType}</span>
+                              {el?.lien ? <Link href={el.lien} className="font-medium text-ebios-700 dark:text-ebios-300 hover:underline">{titre}</Link> : <span>{titre}</span>}
+                              <span className="ml-1.5 text-gray-600 dark:text-gray-300">{libelleValeur(u.gabaritChamp, u.provenance, (s.provenances as Record<string, string>)[r.provenance] ?? r.provenance)}</span>
                             </span>
                             {peutRattacher && (
                               <button type="button" className={btnIcone} aria-label={u.retirer.replace('{titre}', titre)}
@@ -442,7 +446,7 @@ export default function StrategieDetail({ id, role }: { id: string; role: UserRo
                       })}
                     </ul>
                   )}
-                  {peutRattacher && (disponibles.length === 0 ? <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">{u.aucuneAction}</p> : (
+                  {peutRattacher && (disponibles.length === 0 ? <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">{u.aucuneAction}</p> : (
                     <div className="mt-2 flex flex-wrap items-end gap-2">
                       <div className="flex-1 min-w-[14rem]">
                         <label htmlFor={selId} className={lbl}>{u.choisirAction}</label>

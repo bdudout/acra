@@ -7,6 +7,7 @@ vi.mock('@/lib/api-auth.server', () => ({ authenticateApiRequest: m.auth }))
 vi.mock('@/lib/prisma', () => ({ prisma: { controle: { findFirst: m.find }, $transaction: async (fn: (tx: unknown) => unknown) => fn(m.tx) } }))
 vi.mock('@/lib/org-config.server', () => ({ getOrgConfig: m.config }))
 vi.mock('@/lib/plan-action.server', () => ({ createRiskLinkedPlanAction: m.action }))
+vi.mock('@/lib/plan-action-porteur.server', () => ({ champsPorteur: vi.fn(async (_o: string, porteur: string) => ({ porteur, porteurId: 'u9' })) }))
 vi.mock('@/lib/logger', () => ({ auditLog: m.audit, getClientIp: () => '127.0.0.1' }))
 vi.mock('@/lib/rate-limit', () => ({ rateLimit: m.rl, LIMIT_API_WRITE: { limit: 30, windowMs: 60000 } }))
 
@@ -36,7 +37,7 @@ describe('POST /api/v1/controls/[id]/results', () => {
     expect(res.status).toBe(201)
     const data = m.tx.controleExecution.create.mock.calls[0][0].data
     expect(data).toMatchObject({ controleId: 'c1', organizationId: 'o1', resultat: 'ANOMALIE', source: 'API', executantId: 'api:k1' })
-    expect(m.action).toHaveBeenCalled()
+    expect(m.action.mock.calls[0][1]).toMatchObject({ porteur: 'RSSI', porteurId: 'u9' })
     expect((await res.json()).actionCreee).toBe('a1')
     expect(m.audit).toHaveBeenCalled()
   })

@@ -14,11 +14,11 @@ describe('emailLocale', () => {
 describe('tableauBordEmail — tableau de bord mensuel', () => {
   const sections = [
     { organisation: 'Banque <Groupe>', indicateurs: [
-      { cle: 'risquesEleves' as const, valeur: 2, ton: 'danger' as const },
+      { cle: 'risquesEleves' as const, valeur: 2, ton: 'danger' as const, paliers: ['Majeur', 'Critique'] },
       { cle: 'perteNetteMois' as const, valeur: 40000, unite: '€' as const, ton: 'warning' as const },
       { cle: 'tauxConformite' as const, valeur: 92, unite: '%' as const, ton: 'success' as const },
     ], attention: [
-      { type: 'RISQUE_ELEVE' as const, intitule: 'Panne <SI> paiements', niveau: 16, ton: 'danger' as const },
+      { type: 'RISQUE_ELEVE' as const, intitule: 'Panne <SI> paiements', niveau: 16, palier: 'Critique', ton: 'danger' as const },
       { type: 'PLAN_EN_RETARD' as const, intitule: 'MFA partout', date: '2026-09-15', ton: 'warning' as const },
       { type: 'DEROGATION_A_EXPIRER' as const, intitule: 'TLS 1.0', date: '2026-10-20', ton: 'warning' as const },
     ] },
@@ -30,7 +30,7 @@ describe('tableauBordEmail — tableau de bord mensuel', () => {
     expect(m.text).toContain('■ Banque <Groupe>')
     expect(m.text).toMatch(/Perte nette du mois : 40\s000 €/)
     expect(m.text).toContain('Contrôles conformes : 92 %')
-    expect(m.text).toContain('• Risque élevé — Panne <SI> paiements (niveau 16)')
+    expect(m.text).toContain('• Risque de niveau Critique — Panne <SI> paiements (niveau 16)')
     expect(m.text).toContain('• Plan d’action en retard — MFA partout (échéance le 2026-09-15)')
     expect(m.text).toContain('• Dérogation à expirer — TLS 1.0 (fin le 2026-10-20)')
     expect(m.text).toContain('■ Assurance')
@@ -44,9 +44,9 @@ describe('tableauBordEmail — tableau de bord mensuel', () => {
   it('traduit (mois et libellés), repli français', () => {
     const en = tableauBordEmail('en', { mois: new Date('2026-09-01T00:00:00Z'), sections, url: null })
     expect(en.subject).toBe('[ACRA] Dashboard — September 2026')
-    expect(en.text).toContain('High risk — Panne <SI> paiements (level 16)')
+    expect(en.text).toContain('Critical risk — Panne <SI> paiements (level 16)')
     expect(tableauBordEmail('de', { mois: new Date('2026-09-01T00:00:00Z'), sections, url: null }).subject).toContain('September 2026')
-    expect(tableauBordEmail('zz', { mois: new Date('2026-09-01T00:00:00Z'), sections, url: null }).text).toContain('Risques élevés : 2')
+    expect(tableauBordEmail('zz', { mois: new Date('2026-09-01T00:00:00Z'), sections, url: null }).text).toContain('Risques de niveau Majeur / Critique : 2')
   })
 })
 

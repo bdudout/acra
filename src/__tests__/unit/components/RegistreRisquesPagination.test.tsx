@@ -60,7 +60,9 @@ describe('RegistreRisques — liste paginée côté serveur', () => {
   it('une suppression recharge la page courante', async () => {
     render(<RegistreRisques canEdit />)
     await screen.findByText('Fraude au président')
-    fireEvent.click(screen.getByRole('button', { name: 'Supprimer' }))
+    // Refonte 2026-12 : « Supprimer » est dans le menu de la ligne.
+    fireEvent.click(screen.getByRole('button', { name: 'Plus d’actions — Fraude au président' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Supprimer' }))
     await waitFor(() => expect(listeCalls()).toHaveLength(2))
     expect(fetchMock.mock.calls.some(c => c[0] === '/api/risk-items/r1' && c[1]?.method === 'DELETE')).toBe(true)
   })

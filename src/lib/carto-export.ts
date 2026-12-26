@@ -3,8 +3,8 @@
 // PDF : synthèse, grille de heat map (gravité × vraisemblance) et ventilations.
 // Logique PURE (réutilise buildHeatmap/aggregateByDimension), testée.
 
-import { buildHeatmap, aggregateByDimension, CARTO_MAX, type CartoRisk, type CartoMode, type NiveauBucket } from './cartographie'
-import { getRiskLevel, type ScaleConfig } from './risk-scale'
+import { buildHeatmap, aggregateByDimension, CARTO_MAX, type CartoRisk, type CartoMode } from './cartographie'
+import { creerClasseur, type CompteNiveau, type ScaleConfig } from './risk-scale'
 
 /** Risque enrichi pour l'export de la cartographie (CartoRisk + statut + provenance). */
 export interface CartoExportRisk extends CartoRisk {
@@ -23,17 +23,16 @@ export interface HeatGrid {
   vraisemblances: number[]
   /** counts[gravite][vraisemblance] = nombre de risques (0 si cellule vide). */
   counts: Record<number, Record<number, number>>
-  /** Palier de chaque cellule non vide, pour la couleur. */
-  buckets: Record<number, Record<number, NiveauBucket>>
-  /** Couleur (#rrggbb) de CHAQUE cellule selon la matrice configurée (si fournie). */
-  couleurs?: Record<number, Record<number, string>>
+  /** Couleur (#rrggbb) de CHAQUE cellule selon l'échelle de l'organisation. */
+  couleurs: Record<number, Record<number, string>>
 }
 
 /** Jeu de données complet d'export de la cartographie (mode, totaux, grille, risques). */
 export interface CartoExportData {
   mode: CartoMode
   total: number
-  parBucket: Record<NiveauBucket, number>
+  /** Un compteur par palier de l'échelle, du plus bas au plus haut. */
+  niveaux: CompteNiveau[]
   nonCotes: number
   grid: HeatGrid
   /** `label` est résolu par l'appelant (libellé traduit de la taxonomie). */
@@ -44,11 +43,11 @@ export interface CartoExportData {
 
 /**
  * Grille dense (toutes les cellules) à partir de la heat map creuse.
- * Si `config` (matrice configurée) est fourni, chaque cellule reçoit sa couleur
- * de palier exacte (`couleurs`), pour une heat map FIDÈLE à /configuration.
+ * Chaque cellule reçoit la couleur de son palier (échelle de l'organisation, défaut livré sinon).
  */
 export function buildHeatGrid(risks: CartoRisk[], mode: CartoMode, config?: Partial<ScaleConfig> | null): HeatGrid {
-  const heat = buildHeatmap(risks, mode)
+  const heat = buildHeatmap(risks, mode, config)
+  const classer = creerClasseur(config)
   // Dimension de la grille FIDÈLE à l'échelle configurée (4 ou 5 niveaux) quand
   // une config est fournie — cohérence avec le registre et la cartographie (qui
   // utilisent buildRiskMatrixModel). Sans config : 5×5 par défaut (rétrocompat).
@@ -56,13 +55,12 @@ export function buildHeatGrid(risks: CartoRisk[], mode: CartoMode, config?: Part
   const gravites = Array.from({ length: max }, (_, i) => max - i)
   const vraisemblances = Array.from({ length: max }, (_, i) => i + 1)
   const counts: Record<number, Record<number, number>> = {}
-  const buckets: Record<number, Record<number, NiveauBucket>> = {}
   const couleurs: Record<number, Record<number, string>> = {}
   for (const g of gravites) {
-    counts[g] = {}; buckets[g] = {}; couleurs[g] = {}
+    counts[g] = {}; couleurs[g] = {}
     for (const v of vraisemblances) {
       counts[g][v] = 0
-      if (config) couleurs[g][v] = getRiskLevel(g, v, config).couleur
+      couleurs[g][v] = classer({ gravite: g, vraisemblance: v })!.couleur
     }
   }
   for (const cell of heat.cells) {
@@ -70,9 +68,8 @@ export function buildHeatGrid(risks: CartoRisk[], mode: CartoMode, config?: Part
     // plus large) — évite d'écrire dans une cellule inexistante.
     if (counts[cell.gravite]?.[cell.vraisemblance] === undefined) continue
     counts[cell.gravite][cell.vraisemblance] = cell.risqueIds.length
-    buckets[cell.gravite][cell.vraisemblance] = cell.bucket
   }
-  return config ? { gravites, vraisemblances, counts, buckets, couleurs } : { gravites, vraisemblances, counts, buckets }
+  return { gravites, vraisemblances, counts, couleurs }
 }
 
 /**
@@ -86,22 +83,22 @@ export function buildCartoExport(
   categorieLabel?: (code: string) => string | null,
   config?: Partial<ScaleConfig> | null,
 ): CartoExportData {
-  const heat = buildHeatmap(risks, mode)
+  const heat = buildHeatmap(risks, mode, config)
   const strip = (b: { key: string; label: string | null; count: number; maxNiveau: number | null }) =>
     ({ key: b.key, label: b.label, count: b.count, maxNiveau: b.maxNiveau })
   return {
     mode,
     total: risks.length,
-    parBucket: heat.parBucket,
+    niveaux: heat.niveaux,
     nonCotes: heat.totalNonCote,
     grid: buildHeatGrid(risks, mode, config),
-    parCategorie: aggregateByDimension(risks, 'taxonomie', mode).map(b => ({
+    parCategorie: aggregateByDimension(risks, 'taxonomie', mode, config).map(b => ({
       key: b.key,
       label: b.key && categorieLabel ? categorieLabel(b.key) : null,
       count: b.count,
       maxNiveau: b.maxNiveau,
     })),
-    parProcessus: aggregateByDimension(risks, 'processus', mode).map(strip),
-    parEntite: aggregateByDimension(risks, 'entite', mode).map(strip),
+    parProcessus: aggregateByDimension(risks, 'processus', mode, config).map(strip),
+    parEntite: aggregateByDimension(risks, 'entite', mode, config).map(strip),
   }
 }

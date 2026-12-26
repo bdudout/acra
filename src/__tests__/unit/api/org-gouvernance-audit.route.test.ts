@@ -15,11 +15,14 @@ vi.mock('@/lib/logger', () => ({ auditLog: vi.fn(), getClientIp: () => '10.0.0.1
 vi.mock('@/lib/entites.server', () => ({ entiteIdPourTexte: vi.fn(async () => null) }))
 vi.mock('@/lib/org-config.server', () => ({ getOrgConfig: vi.fn(async () => ({ conformiteActive: true, conformiteNiveau: 'ORGANISATION' })) }))
 vi.mock('@/lib/conformite-config', async (orig) => ({ ...(await orig<object>()), usesConformiteEntity: () => true }))
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
+vi.mock('@/lib/row-lock.server', () => ({ lockPlanAction: vi.fn() }))
+vi.mock('@/lib/prisma', () => {
+  const prisma = {
+    $transaction: async (fn: (tx: unknown) => unknown) => fn(prisma),
+    user: { findUnique: vi.fn(async () => ({ name: 'U', email: 'u@x' })) },
     planAction: {
       create: vi.fn(async () => ({ id: 'pa1', titre: 'T', liens: [] })),
-      findFirst: vi.fn(async () => ({ id: 'pa1' })),
+      findFirst: vi.fn(async () => ({ id: 'pa1', titre: 'T', porteur: null, porteurId: null, liens: [], ajustements: [] })),
       update: vi.fn(async () => ({ id: 'pa1', liens: [] })),
       delete: vi.fn(async () => ({ id: 'pa1' })),
     },
@@ -30,9 +33,10 @@ vi.mock('@/lib/prisma', () => ({
       update: vi.fn(async () => ({ id: 't1' })),
       delete: vi.fn(async () => ({ id: 't1' })),
     },
-    analyse: { findFirst: vi.fn(async () => ({ referentielMesures: 'ISO27001', cadrage: { socleSecurite: [{ ref: 'A.5.1', statut: 'conforme' }] } })) },
-  },
-}))
+    analyse: { findMany: vi.fn(async () => []), findFirst: vi.fn(async () => ({ referentielMesures: 'ISO27001', cadrage: { socleSecurite: [{ ref: 'A.5.1', statut: 'conforme' }] } })) },
+  }
+  return { prisma }
+})
 
 import { auditLog } from '@/lib/logger'
 import { POST as planPost } from '@/app/api/organizations/[orgId]/plans-actions/route'

@@ -76,6 +76,24 @@ describe('Questionnaire360 — persistance et risques proposés', () => {
     const oui = within(screen.getByRole('radiogroup', { name: 'Le projet expose-t-il un service sur Internet ?' })).getByRole('radio', { name: 'Oui' }) as HTMLInputElement
     expect(oui.checked).toBe(true)
   })
+
+  it('les tiers enregistrés et leur révision survivent au changement de phase', async () => {
+    fetchMock.mockImplementation((url: string) => ok(url === '/api/analyses/a1/tiers' ? { ok: true, revision: 6 } : { risques: [], sources: [], tiers: [], noms: [] }))
+    const phases = [
+      { key: 'qualification', type: 'qualification' as const, label: 'Qualification 360' },
+      { key: 'appreciation', type: 'appreciation' as const, label: 'Appréciation' },
+    ]
+    render(<PhasedRiskWorkshop analyseId="a1" editable phases={phases} projet360={{ answers: {}, appetitSeuil: null, tiers: [{ id: 'p1', nom: 'Ancien', type: 'FOURNISSEUR' }], tiersRevision: 5 }} />)
+    fireEvent.change(screen.getByLabelText('Nom du tiers 1'), { target: { value: 'Nouveau' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer les tiers' }))
+    await screen.findByText('Tiers enregistrés.')
+    fireEvent.click(screen.getByRole('button', { name: /Appréciation/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Qualification 360/ }))
+    expect((screen.getByLabelText('Nom du tiers 1') as HTMLInputElement).value).toBe('Nouveau')
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer les tiers' }))
+    const envois = () => fetchMock.mock.calls.filter(c => c[0] === '/api/analyses/a1/tiers').map(c => c[1].headers['If-Match'])
+    await waitFor(() => expect(envois()).toEqual(['5', '6']))
+  })
 })
 
 describe('QualificationRisksDialog — bilan', () => {

@@ -19,7 +19,7 @@ const BADGE: Record<string, string> = {
   SOUMIS: 'bg-green-100 text-green-800 dark:bg-green-500/15 dark:text-green-300',
   EN_RETARD: 'bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300',
   A_FAIRE: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
-  EN_ATTENTE: 'bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-300',
+  EN_ATTENTE: 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300',
 }
 
 export default function NotificationsPanel({ horloges, canQualify, busy, onMark, onUnmark }: {
@@ -34,7 +34,7 @@ export default function NotificationsPanel({ horloges, canQualify, busy, onMark,
   const statuts = n.notifStatuts as Record<string, string>
   const fmt = (iso: string) => new Date(iso).toLocaleString(locale)
 
-  if (horloges.length === 0) return <p className="text-sm italic text-gray-500">{n.notifNone}</p>
+  if (horloges.length === 0) return <p className="text-sm italic text-gray-600">{n.notifNone}</p>
   return (
     <div className="space-y-4">
       {horloges.map(h => (
@@ -47,7 +47,7 @@ export default function NotificationsPanel({ horloges, canQualify, busy, onMark,
                 <li key={p.code} className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 dark:border-gray-800 pt-2 first:border-t-0 first:pt-0">
                   <div>
                     <p className="text-sm text-gray-700 dark:text-gray-200">{p.label ?? (p.labelKey ? tr(p.labelKey) : p.code)}</p>
-                    <p className="text-[11px] text-gray-400">
+                    <p className="text-sm text-gray-600">
                       {n.notifEcheance} : {p.echeance ? fmt(p.echeance) : '—'}
                       {p.soumisLe && ` · ${n.notifSoumisLe} ${fmt(p.soumisLe)}`}
                       {p.reference && ` · ${p.reference}`}
@@ -55,17 +55,17 @@ export default function NotificationsPanel({ horloges, canQualify, busy, onMark,
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${BADGE[p.statut] ?? BADGE.EN_ATTENTE}`}>{statuts[p.statut] ?? p.statut}</span>
+                    <span className={`text-sm px-2 py-0.5 rounded-full font-medium ${BADGE[p.statut] ?? BADGE.EN_ATTENTE}`}>{statuts[p.statut] ?? p.statut}</span>
                     {canQualify && p.statut !== 'SOUMIS' && (
                       <>
                         <input aria-label={n.notifReference} placeholder={n.notifReference} value={refs[key] ?? ''} maxLength={120}
                           onChange={e => setRefs(r => ({ ...r, [key]: e.target.value }))}
-                          className="px-2 py-1 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-xs w-44" />
-                        <button type="button" disabled={busy} onClick={() => onMark(h.regime, p.code, refs[key] ?? '')} className="btn-secondary text-[11px] disabled:opacity-50">{n.notifMarquer}</button>
+                          className="px-2 py-1 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm w-44" />
+                        <button type="button" disabled={busy} onClick={() => onMark(h.regime, p.code, refs[key] ?? '')} className="btn-secondary text-sm disabled:opacity-50">{n.notifMarquer}</button>
                       </>
                     )}
                     {canQualify && p.statut === 'SOUMIS' && (
-                      <button type="button" disabled={busy} onClick={() => onUnmark(h.regime, p.code)} className="text-[11px] text-gray-500 underline hover:no-underline disabled:opacity-50">{n.notifAnnuler}</button>
+                      <button type="button" disabled={busy} onClick={() => onUnmark(h.regime, p.code)} className="text-sm text-gray-600 underline hover:no-underline disabled:opacity-50">{n.notifAnnuler}</button>
                     )}
                   </div>
                 </li>
@@ -74,7 +74,7 @@ export default function NotificationsPanel({ horloges, canQualify, busy, onMark,
           </ul>
         </section>
       ))}
-      <p className="text-[11px] text-gray-400">{n.notifDisclaimer}</p>
+      <p className="text-sm text-gray-600">{n.notifDisclaimer}</p>
     </div>
   )
 }

@@ -10,6 +10,7 @@ import { getOrgConfig } from './org-config.server'
 import { voitTousLesResultats } from './acces-resultats'
 import { sanitizePlanificationConfig, TYPES_PLAN, cleanRealisations, statutLigne, tauxRealisation, type CandidatRealisation, type PlanificationConfig, type Realisation, type StatutRealisation, type TypePlan } from './planification'
 import type { UserRole } from './permissions'
+import { getEffectiveScaleConfig } from './configuration-server'
 import { anglesMorts, carteSuccesseurs, entitesSollicitees, sollicitationsMultiples, type LigneVue } from './planification-vue'
 
 export interface ContextePlan { userId: string; role: UserRole; orgId: string; cfg: PlanificationConfig; modules: Record<TypePlan, boolean> }
@@ -156,7 +157,7 @@ export async function calculerVueGlobale(c: ContextePlan, annee: number) {
     }),
     lignes,
     sollicitations: sollicitationsMultiples(lignesEntites, noms),
-    anglesMorts: anglesMorts({ maintenant, seuilAns: c.cfg.seuilAnglesMortsAns, risques, processus, dernieresCouvertures: derniere, prevus: { risques: cibles('risques'), processus: cibles('processus') } }),
+    anglesMorts: anglesMorts({ maintenant, seuilAns: c.cfg.seuilAnglesMortsAns, risques, processus, dernieresCouvertures: derniere, prevus: { risques: cibles('risques'), processus: cibles('processus') }, echelle: await getEffectiveScaleConfig(c.orgId) }),
   }
 }
 

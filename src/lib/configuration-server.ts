@@ -11,7 +11,7 @@
 
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
-import { resolveScaleConfig, type ScaleConfig } from '@/lib/risk-scale'
+import { classeurParOrganisation, resolveScaleConfig, type Classeur, type ScaleConfig } from '@/lib/risk-scale'
 import { isDemoMode } from '@/lib/demo'
 
 export const ROOT_ORG_ID = 'global'
@@ -99,4 +99,31 @@ export async function getEffectiveScaleConfig(orgId?: string | null): Promise<Sc
     if (r) return resolveScaleConfig(r as unknown as Partial<ScaleConfig>)
   }
   return resolveScaleConfig(null)
+}
+
+/**
+ * Échelles effectives de plusieurs organisations (vues consolidées), en trois requêtes au plus quel que soit le nombre
+ * d'organisations ou de risques. Même résolution que `getEffectiveScaleConfig`.
+ */
+export async function getEffectiveScaleConfigs(orgIds: readonly (string | null | undefined)[]): Promise<(orgId?: string | null) => ScaleConfig> {
+  const ids = [...new Set(orgIds.filter((x): x is string => !!x))]
+  if (await getScalesScope() === 'SHARED' || ids.length === 0) {
+    const commune = resolveScaleConfig(await prisma.configuration.findUnique({ where: { id: ROOT_ORG_ID } }) as unknown as Partial<ScaleConfig> | null)
+    return () => commune
+  }
+  const orgs = await prisma.organization.findMany({ where: { id: { in: ids } }, select: { id: true, path: true } })
+  const chemins = new Map(orgs.map(o => { const p = (o.path ?? '').split('/').filter(Boolean); return [o.id, p.length ? p : [o.id]] as const }))
+  const rows = await prisma.configuration.findMany({ where: { id: { in: [...new Set([ROOT_ORG_ID, ...[...chemins.values()].flat()])] } } })
+  const parId = new Map(rows.map(r => [r.id, resolveScaleConfig(r as unknown as Partial<ScaleConfig>)]))
+  const defaut = resolveScaleConfig(null)
+  return orgId => {
+    if (!orgId) return parId.get(ROOT_ORG_ID) ?? defaut // sans organisation : ligne racine, comme getEffectiveScaleConfig(null)
+    const proche = [...(chemins.get(orgId) ?? [orgId])].reverse().find(id => parId.has(id))
+    return (proche && parId.get(proche)) || defaut
+  }
+}
+
+/** Classeur de risques par organisation (`classer(orgId)({ score, gravite, vraisemblance })`). */
+export async function getClasseurs(orgIds: readonly (string | null | undefined)[]): Promise<(orgId?: string | null) => Classeur> {
+  return classeurParOrganisation(await getEffectiveScaleConfigs(orgIds))
 }

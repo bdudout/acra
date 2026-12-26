@@ -58,7 +58,10 @@ case "$a" in
   *"find /app/.data"*) cat "$FAKE_DIR/docs_files" 2>/dev/null || echo 3 ;;
   *"pg_dump"*) if f dump_fail; then printf 'PARTIAL'; exit 1; fi; if f dump; then cat "$FAKE_DIR/dump"; else printf 'PGDMP-FAKE'; fi ;;
   *"pg_restore --list"*) cat > /dev/null; if f list_fail; then exit 1; fi; if f restore_list_many; then exec awk 'BEGIN { print "; Archive"; print "123; 0 0 TABLE DATA public User x"; for (n = 1; n <= 100000; n++) print "999; 0 0 COMMENT public filler-" n }'; elif f restore_list; then cat "$FAKE_DIR/restore_list"; else printf '; Archive\\n123; 0 0 TABLE DATA public User x\\n'; fi ;;
-  *"run --rm"*"tar"*) f tar_fail && exit 1; printf 'docs' | gzip ;;
+  *acra-docs-restore*) f docs_restore_fail && exit 1
+    script=""; while [ "$1" != acra-docs-restore ]; do script="$1"; shift; done
+    mkdir -p "$FAKE_DIR/volume/documents"; exec sh -c "$script" acra-docs-restore "$FAKE_DIR/volume/documents" "$3" "$4" "" ;;
+  *"run --rm"*"tar"*) f tar_fail && exit 1; src="$FAKE_DIR/volume"; if [ ! -d "$src/documents" ]; then mkdir -p "$src/documents"; echo docs > "$src/documents/doc1.txt"; fi; tar -cf - -C "$src" documents | gzip ;;
   *coherence-documents*) f no_app && exit 1; if f bucket_gap; then echo 'wget: server returned error: HTTP/1.1 409 Conflict' >&2; exit 1; fi; echo '{"ok":true,"references":2,"manquants":0}' ;;
   *api/cron/sauvegarde-base*) f no_app && exit 1; echo '{"ok":true}' ;;
   *wget*) case "$a" in *" -S "*) if f kill_launcher_on_smoke; then kill "-$(cat "$FAKE_DIR/kill_signal" 2>/dev/null || echo TERM)" "$(cat "$FAKE_DIR/kill_launcher_on_smoke")"; rm "$FAKE_DIR/kill_launcher_on_smoke"; fi; if f smoke_fail; then echo 'CI_SMOKE_FAILURE_DETAIL' >&2; else echo "  HTTP/1.1 200 OK" >&2; fi ;; *) if f health_json; then cat "$FAKE_DIR/health_json"; else rev="$(cat "$FAKE_DIR/health_stuck" 2>/dev/null || cat "$FAKE_DIR/served_rev" 2>/dev/null || cat "$FAKE_DIR/health_rev" 2>/dev/null || echo unknown)"; printf '{"status":"ok","db":"connected","version":"x","revision":"%s"}' "$rev"; fi ;; esac ;;

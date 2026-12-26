@@ -4,7 +4,7 @@
 
 # ACRA — Augmented Cyber (& Business) Risk Analysis
 
-**Die Open-Source-Plattform für Cyber- und Geschäftsrisikomanagement und GRC — EBIOS RM, ISO/IEC 27005, ISO 31000, NIST SP 800-30, 360-Projekte**
+**Risiken, Compliance, Vorfälle: ein einziger Maßnahmenplan.** Die Open-Source-Plattform für Cyber- und Geschäftsrisikomanagement und GRC — EBIOS RM, ISO/IEC 27005, ISO 31000, NIST SP 800-30, 360-Projekte
 
 [![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)](https://nextjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-blue?logo=typescript)](https://www.typescriptlang.org/)
@@ -33,11 +33,18 @@
 
 Jedes Modul ist je Organisation aktivierbar: Eine Beratung bleibt bei der Risikoanalyse, eine Bank aktiviert die gesamte Governance-Kette.
 
-### Das Problem, das ACRA löst
+### Das Ziel: ein einziger Maßnahmenplan
 
-Eine sorgfältige Risikoanalyse ist anspruchsvoll (EBIOS RM umfasst 5 verknüpfte Workshops; ISO/IEC 27005 und NIST SP 800-30 geben jeweils einen eigenen Prozess vor) und zählt nur, wenn ihre Ergebnisse weiterverfolgt werden: Compliance, Kontrollen, Ausnahmen, Maßnahmen. In der Praxis liegen diese Informationen in getrennten, manuell gepflegten Tabellen.
+Risiko, Compliance-Anforderung, Vorfall, Lieferant: Alles mündet in eine Maßnahme. Mit KI nehmen Analysen und Prüfungen zu, und damit auch die Feststellungen. Ohne Vorkehrung eröffnet jede ihren eigenen Mini-Plan.
 
-ACRA verbindet diese Glieder: ein **methodischer Assistent**, der Schritt für Schritt mit anklickbaren Beispielen führt und die Analyse konsistent hält, verknüpft mit den **Rahmenwerken, Kontrollen und Maßnahmenplänen** der Organisation, mit Exporten (PDF, Word, PowerPoint, Excel) für Gremium oder Prüfer.
+ACRA macht das Gegenteil: **mehr Feststellungen, nicht mehr Pläne**.
+
+- **Erst ergänzen, dann anlegen**: Gibt es bereits eine ähnliche Maßnahme, schlägt ACRA sie vor. Sie fügen eine *Anpassung* hinzu, mit Grund und Anforderer.
+- **Eine Maßnahme, eine Zeile**: Sie behält alle Ursprünge (Risiko, Anforderung, Feststellung, Vorfall) und zählt nur einmal.
+- **Verantwortliche sehen alles**: eine einzige Roadmap mit dem, was verlangt wird, warum und bis wann. Die Organisation kann ihre Zustimmung zu Anpassungen vorschreiben.
+- **Nur der Überblick**: Einzelaufgaben bleiben im Projektwerkzeug, das Budget im Buchhaltungswerkzeug. ACRA hält deren Referenzen fest und exportiert die Roadmap nach Excel.
+
+Davor führt ein **methodischer Assistent** Schritt für Schritt mit anklickbaren Beispielen durch die Analyse. Danach stehen Exporte (PDF, Word, PowerPoint, Excel) für Gremium oder Prüfer bereit. Ausführliche Anforderungen (auf Französisch): [Ein einziger Maßnahmenplan](docs/specs/plan-action-unique.md).
 
 ### Für wen?
 
@@ -153,7 +160,7 @@ Gesamtes operationelles Risiko eines Projekts, Vorgehen nach **ISO 31000:2018**:
 - **Excel (.xlsx)**-Export mit allen tabellarischen Daten pro Blatt
 - **JSON**-Export (vollständiges, re-importierbares Backup) und **CSV** (tabellarische Daten)
 - Analyse-Import aus JSON oder CSV
-- **Gremien-Pakete** (PDF) mit einem **Banner „Gesamtrisikoniveau"** (Ampel HOCH / MITTEL / BEHERRSCHT) sowie einer **Risiko-Heatmap** (Schwere × Eintrittswahrscheinlichkeit) — die Kernaussage einer Vorstandsvorlage auf einen Blick
+- **Gremien-Pakete** (PDF) mit einem **Banner „Gesamtrisikoniveau"** (Ampel SCHWERWIEGEND / MÄSSIG / GERING) sowie einer **Risiko-Heatmap** (Schwere × Eintrittswahrscheinlichkeit) — die Kernaussage einer Vorstandsvorlage auf einen Blick
 
 ### 🗄️ Datenschutz (DSB / DSGVO)
 
@@ -219,18 +226,26 @@ Verbindungsleitfaden für einen Assistenten (Schlüssel, Transport, Werkzeuge, F
 
 ## 🎬 Demo
 
-![ACRA-Demo — kompletter Durchlauf einer Risikoanalyse](docs/screenshots/acra-demo.gif)
+![ACRA-Demo — Startseite, Dashboard und wichtigste Module](docs/screenshots/acra-demo.gif)
 
 ## 📸 Oberflächen-Vorschau
 
 | | Helles Theme | Dunkles Theme |
 |---|---|---|
+| **Startseite** | ![](docs/screenshots/accueil-light.png) | ![](docs/screenshots/accueil-dark.png) |
+| **Maßnahmenpläne** | ![](docs/screenshots/plans-action-light.png) | ![](docs/screenshots/plans-action-dark.png) |
+| **Maßnahmenblatt (Ursprünge und Anpassungen)** | ![](docs/screenshots/plan-fiche-light.png) | ![](docs/screenshots/plan-fiche-dark.png) |
+| **Roadmap** | ![](docs/screenshots/plan-feuille-light.png) | ![](docs/screenshots/plan-feuille-dark.png) |
 | **Dashboard** | ![](docs/screenshots/dashboard-light.png) | ![](docs/screenshots/dashboard-dark.png) |
 | **Meine Analysen** | ![](docs/screenshots/analyses-light.png) | ![](docs/screenshots/analyses-dark.png) |
 | **Workshop 1 — Rahmen & Basis** | ![](docs/screenshots/atelier1-light.png) | ![](docs/screenshots/atelier1-dark.png) |
 | **Workshop 5 — Risikobehandlung** | ![](docs/screenshots/atelier5-light.png) | ![](docs/screenshots/atelier5-dark.png) |
 | **Risiko-Mapping** | ![](docs/screenshots/risques-light.png) | ![](docs/screenshots/risques-dark.png) |
 | **Workshop 3 — Ökosystem-Kartierung** | ![](docs/screenshots/ecosystem-radar-light.png) | ![](docs/screenshots/ecosystem-radar-dark.png) |
+| **360°-Projekt** | ![](docs/screenshots/projet-360-light.png) | ![](docs/screenshots/projet-360-dark.png) |
+| **Vorfälle & Verluste** | ![](docs/screenshots/grc-incidents-light.png) | ![](docs/screenshots/grc-incidents-dark.png) |
+| **Konformität** | ![](docs/screenshots/grc-conformite-light.png) | ![](docs/screenshots/grc-conformite-dark.png) |
+| **Reifegrad** | ![](docs/screenshots/maturite-light.png) | ![](docs/screenshots/maturite-dark.png) |
 | **Konfiguration (Skalen & Matrix)** | ![](docs/screenshots/configuration-light.png) | ![](docs/screenshots/configuration-dark.png) |
 | **Administration** | ![](docs/screenshots/admin-light.png) | ![](docs/screenshots/admin-dark.png) |
 | **Audit-Protokoll** | ![](docs/screenshots/admin-audit-light.png) | ![](docs/screenshots/admin-audit-dark.png) |
@@ -241,8 +256,8 @@ Verbindungsleitfaden für einen Assistenten (Schlüssel, Transport, Werkzeuge, F
 
 Über die Risikoanalyse (EBIOS RM, ISO/IEC 27005, ISO 31000, NIST SP 800-30) hinaus bringt ACRA eine **vollständige GRC-Basis** mit, die nach dem Modell der **drei Verteidigungslinien** strukturiert ist, für regulierte Einheiten (Banken, Versicherungen, Gesundheitswesen) konzipiert und an **DORA**, **NIS2** und **ISO/IEC 27001/27002** ausgerichtet. Jedes Modul ist pro Organisation aktivierbar; die Navigation wechselt automatisch in den „GRC-Modus", sobald ein Modul der 2./3. Linie aktiv ist.
 
-Sechs Menüs: **Steuerung**, **Risikomanagement**, **Register** (Risiken, Kampagnen, Prozesse, Vorfälle, IKT, DSGVO, KI),
-**Kontrolle & Revision**, **Konformität** und **Regulatorisch** (DORA, Aufsichtsverfolgung, Resilienztests, Berichte).
+Fünf Menüs: **Steuerung**, **Risikomanagement**, **Register** (Risiken, Prozesse, Vorfälle, IKT, DSGVO, KI),
+**Konformität** und **Regulatorisch** (DORA, Aufsichtsverfolgung, Resilienztests, Berichte) — ein sechstes, **Kontrolle & Revision**, erscheint, wenn diese Module aktiviert sind.
 
 **Branchenspezifische Inhalte**: Kataloge von Prozessen, Risiken, Musterkontrollen, KRI und Prüfungsaufträgen je Branche
 (Bank, Versicherung, Versicherungsvereine, Gesundheit, Sozialschutz, öffentlicher Sektor, Industrie, Verteidigung, Bildung,
@@ -266,8 +281,6 @@ Die **mitgelieferten Frameworks** (ISO 27001, NIST CSF/800-53, CIS, ANSSI, HDS, 
 
 Die **abgeleitete Abdeckung** eines Frameworks: der Status jeder Anforderung (konform / teilweise / Anomalie / nicht abgedeckt) wird aus den **realen Kontrollen**, die sie abdecken, und aus Prüffeststellungen berechnet — hier die StarBank-ISMS-Richtlinie, abgedeckt durch permanente Kontrollen.
 
-<img src="docs/screenshots/grc-couverture-light.png" width="49%"> <img src="docs/screenshots/grc-couverture-dark.png" width="49%">
-
 ### 🚨 Vorfälle & Verluste — DORA-Meldung (Art. 19)
 
 Meldung in der 1. Linie, Qualifizierung in der 2. Linie, Verluste in **LDC**-Logik (brutto, Rückflüsse, netto). Jeder Vorfall wird **automatisch nach DORA klassifiziert** (gering / erheblich / schwer); für schwere Vorfälle werden die **Meldefristen nach Art. 19** (erste / Zwischen- / Abschlussmeldung) berechnet und verfolgt, und das **ITS-Register** ist exportierbar.
@@ -282,13 +295,15 @@ Meldung in der 1. Linie, Qualifizierung in der 2. Linie, Verluste in **LDC**-Log
 
 Bibliothek **permanenter Kontrollen**, an das Raster (Risiko / Prozess / Framework-Anforderung) gebunden, periodisch ausgeführt, mit **beobachteter Wirksamkeit** (RCSA-Schleife) und **N1-Kontrollkampagnen**. In der 3. Linie plant die **interne Revision** Prüfungen, formuliert **Feststellungen** (Kritikalität + Empfehlung) und verfolgt deren Behebung; die Empfehlungen der **Aufsichtsbehörde** (ACPR/EZB) werden im selben Ablauf verfolgt.
 
-<img src="docs/screenshots/grc-controles-light.png" width="49%"> <img src="docs/screenshots/grc-audit-light.png" width="49%">
+> 🚧 Diese Module werden **noch ausgebaut** und vom Administrator aktiviert: vor dem Regelbetrieb bitte prüfen.
 
 ### 🛡️ Konformität & 🗂️ Dokumentenbibliothek
 
 Verfolgung der **Konformität** je Framework (Multi-Organisations-Heatmap, **SoA**-Export CSV/PDF) und GRC-**Dokumentenbibliothek** (ISMS-Richtlinie, Strategien, Richtlinien): versionierter Upload, an ein Framework / Risiko / eine Organisation gebunden, authentifizierter Download.
 
-<img src="docs/screenshots/grc-conformite-light.png" width="49%"> <img src="docs/screenshots/grc-documents-light.png" width="49%">
+<img src="docs/screenshots/grc-conformite-light.png" width="49%"> <img src="docs/screenshots/grc-conformite-dark.png" width="49%">
+
+<img src="docs/screenshots/grc-documents-light.png" width="49%">
 
 ### 📄 Gebrauchsfertige regulatorische Ergebnisse
 
@@ -298,10 +313,6 @@ Verfolgung der **Konformität** je Framework (Multi-Organisations-Heatmap, **SoA
 - **Jährlicher interner Kontrollbericht** — 3 Verteidigungslinien + DORA-Resilienzteil (PDF **und PPTX**)
 - **DORA-ITS-Register** schwerer Vorfälle (Art. 19) und **Informationsregister der IKT-Drittparteien** (Art. 28) — CSV
 - **Risiko-Landkarte** (PDF)
-
-Beispiel — **jährlicher interner Kontrollbericht** (aus den StarBank-Demodaten erzeugt): Gesamtbeurteilung, Aufmerksamkeitspunkte, dann Zusammenfassung je Verteidigungslinie (permanente Kontrolle, Risikomanagement & Konformität, Revision) und DORA-Resilienzteil.
-
-<img src="docs/screenshots/grc-rapport-controle-interne.png" width="60%">
 
 ---
 

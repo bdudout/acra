@@ -8,6 +8,7 @@
  * Type-safe : chaque locale DOIT implémenter `PdfStrings` (tsc échoue sinon), ce
  * qui garantit la complétude des traductions. Repli FR si la locale est inconnue.
  */
+import { NIVEAUX_RISQUE } from '@/lib/niveaux-risque-i18n'
 import type { Locale } from '@/lib/i18n'
 
 interface ScaleRow { label: string; description: string }
@@ -25,19 +26,20 @@ export interface PdfStrings {
     versionLabel: string; revisionsTitle: string; revisionsHeaders: string[]; revisionCycles: Record<string, string>
   }
   footer: { confidential: string; page: (n: number, total: number) => string }
-  risk: { critique: string; eleve: string; modere: string; faible: string }
+  /** Libellés des paliers de l'échelle de risque livrée (un libellé personnalisé reste tel quel). */
+  risk: Record<string, string>
   summary: {
     banner: string; intro: string
     conclNone: string
-    conclCritiques: (total: number, crit: number, p1: number) => string
-    conclEleves: (total: number, eleves: number, mesures: number) => string
-    conclModeres: (total: number, mesures: number) => string
+    conclCritiques: (total: number, crit: number, p1: number, niveau: string) => string
+    conclEleves: (total: number, eleves: number, mesures: number, niveau: string) => string
+    conclModeres: (total: number, mesures: number, niveaux: string) => string
     kpiRisques: (n: number) => string
-    kpiCritiques: (n: number) => string
+    kpiCritiques: (n: number, niveau: string) => string
     kpiReduits: (n: number) => string
     kpiRealisees: (n: number) => string
     matrixBrute: string; matrixResiduelle: string; ecoMapTitle: string
-    distribTitle: string; distribCritique: string; distribEleve: string; distribModere: string; distribFaible: string
+    distribTitle: string
     top5Title: string; top5Headers: string[]
     actionTitle: string
     statutRealise: string; statutEnCours: string; statutAFaire: string; statutReporte: string
@@ -49,7 +51,7 @@ export interface PdfStrings {
   /** Résumé exécutif non technique en tête de rapport (issue #76). */
   execSummary: {
     banner: string; intro: string; globalLabel: string
-    levels: { high: string; medium: string; low: string; none: string }
+    nonEvalue: string
     levelTexts: { high: string; medium: string; low: string; none: string }
     topRisksTitle: string; topMeasuresTitle: string
     noRisk: string; noMeasure: string
@@ -101,20 +103,20 @@ const fr: PdfStrings = {
     versionLabel: 'Version', revisionsTitle: 'Historique des versions', revisionsHeaders: ['Version', 'Type', 'Date', 'Ateliers', 'Modifications'], revisionCycles: { OPERATIONNEL: 'Opérationnelle', STRATEGIQUE: 'Stratégique' },
   },
   footer: { confidential: 'Confidentiel — généré le', page: (n, t) => `Page ${n} / ${t}` },
-  risk: { critique: 'Critique', eleve: 'Élevé', modere: 'Modéré', faible: 'Faible' },
+  risk: NIVEAUX_RISQUE.fr,
   summary: {
     banner: 'SYNTHÈSE EXÉCUTIVE',
     intro: "Cette synthèse présente les résultats de l'analyse de risques réalisée selon la méthode EBIOS Risk Manager (ANSSI), compatible ISO/IEC 27005. L'objectif est d'identifier les menaces pesant sur l'organisation, d'évaluer leur impact potentiel et de définir un plan d'action pour les traiter.",
     conclNone: "L'analyse n'a pas encore identifié de risques formalisés. Les ateliers de travail sont en cours.",
-    conclCritiques: (total, crit, p1) => `L'analyse a identifié ${total} ${total === 1 ? 'risque' : 'risques'}, dont ${crit} de niveau CRITIQUE nécessitant une action immédiate.` + (p1 > 0 ? ` ${p1} ${p1 === 1 ? 'mesure prioritaire (P1) a été définie' : 'mesures prioritaires (P1) ont été définies'} pour y répondre.` : ''),
-    conclEleves: (total, eleves, mesures) => `L'analyse a identifié ${total} ${total === 1 ? 'risque' : 'risques'}, dont ${eleves} de niveau ÉLEVÉ à traiter en priorité.` + (mesures > 0 ? ` ${mesures} ${mesures === 1 ? 'mesure de sécurité a été définie' : 'mesures de sécurité ont été définies'}.` : ''),
-    conclModeres: (total, mesures) => `L'analyse a identifié ${total} ${total === 1 ? 'risque' : 'risques'} de niveaux modérés à faibles.` + (mesures > 0 ? ` ${mesures} ${mesures === 1 ? 'mesure de sécurité a été définie' : 'mesures de sécurité ont été définies'}.` : ''),
+    conclCritiques: (total, crit, p1, niveau) => `L'analyse a identifié ${total} ${total === 1 ? 'risque' : 'risques'}, dont ${crit} de niveau ${niveau} nécessitant une action immédiate.` + (p1 > 0 ? ` ${p1} ${p1 === 1 ? 'mesure prioritaire (P1) a été définie' : 'mesures prioritaires (P1) ont été définies'} pour y répondre.` : ''),
+    conclEleves: (total, eleves, mesures, niveau) => `L'analyse a identifié ${total} ${total === 1 ? 'risque' : 'risques'}, dont ${eleves} de niveau ${niveau} à traiter en priorité.` + (mesures > 0 ? ` ${mesures} ${mesures === 1 ? 'mesure de sécurité a été définie' : 'mesures de sécurité ont été définies'}.` : ''),
+    conclModeres: (total, mesures, niveaux) => `L'analyse a identifié ${total} ${total === 1 ? 'risque' : 'risques'}, aucun de niveau ${niveaux}.` + (mesures > 0 ? ` ${mesures} ${mesures === 1 ? 'mesure de sécurité a été définie' : 'mesures de sécurité ont été définies'}.` : ''),
     kpiRisques: (n) => n === 1 ? 'Risque identifié' : 'Risques identifiés',
-    kpiCritiques: (n) => n === 1 ? 'Risque critique' : 'Risques critiques',
+    kpiCritiques: (n, niveau) => `${n === 1 ? 'Risque' : 'Risques'} de niveau ${niveau}`,
     kpiReduits: (n) => n === 1 ? 'Risque réduit' : 'Risques réduits',
     kpiRealisees: (n) => n === 1 ? 'Mesure réalisée' : 'Mesures réalisées',
     matrixBrute: 'Matrice des risques bruts', matrixResiduelle: 'Matrice des risques résiduels', ecoMapTitle: 'Écosystème — cartographie de menace',
-    distribTitle: 'Répartition des risques initiaux', distribCritique: 'Critique (>=12)', distribEleve: 'Élevé (8-11)', distribModere: 'Modéré (4-7)', distribFaible: 'Faible (1-3)',
+    distribTitle: 'Répartition des risques initiaux',
     top5Title: 'Top 5 des risques les plus élevés', top5Headers: ['Risque', 'Score initial', 'Niveau', 'Stratégie', 'Score résiduel'],
     actionTitle: "Avancement du plan d'action",
     statutRealise: 'Réalisé', statutEnCours: 'En cours', statutAFaire: 'À faire', statutReporte: 'Reporté',
@@ -124,7 +126,7 @@ const fr: PdfStrings = {
   },
   execSummary: {
     banner: "Résumé exécutif", intro: "Cette synthèse en une page s'adresse à un lecteur non spécialiste (direction, assureur, ordre professionnel, partenaire). Elle résume le niveau de risque et les actions prioritaires.", globalLabel: "Niveau de risque global",
-    levels: { high: "Élevé", medium: "Modéré", low: "Maîtrisé", none: "À évaluer" },
+    nonEvalue: "À évaluer",
     levelTexts: { high: "Des risques majeurs nécessitent une action rapide de la direction.", medium: "Des risques notables sont à traiter selon le plan d'action.", low: "Les risques identifiés sont sous contrôle ; maintenir la vigilance.", none: "Analyse en cours : les risques ne sont pas encore évalués." },
     topRisksTitle: "Principaux risques", topMeasuresTitle: "Premières actions à engager",
     noRisk: "Aucun risque évalué pour le moment.", noMeasure: "Aucune action définie pour le moment.",
@@ -195,20 +197,20 @@ const en: PdfStrings = {
     versionLabel: 'Version', revisionsTitle: 'Version history', revisionsHeaders: ['Version', 'Type', 'Date', 'Workshops', 'Changes'], revisionCycles: { OPERATIONNEL: 'Operational', STRATEGIQUE: 'Strategic' },
   },
   footer: { confidential: 'Confidential — generated on', page: (n, t) => `Page ${n} / ${t}` },
-  risk: { critique: 'Critical', eleve: 'High', modere: 'Moderate', faible: 'Low' },
+  risk: NIVEAUX_RISQUE.en,
   summary: {
     banner: 'EXECUTIVE SUMMARY',
     intro: 'This summary presents the results of the risk analysis carried out using the EBIOS Risk Manager method (ANSSI), compatible with ISO/IEC 27005. The objective is to identify the threats to the organisation, assess their potential impact and define an action plan to address them.',
     conclNone: 'The analysis has not yet identified any formalised risks. The workshops are in progress.',
-    conclCritiques: (total, crit, p1) => `The analysis identified ${total} ${total === 1 ? 'risk' : 'risks'}, including ${crit} at CRITICAL level requiring immediate action.` + (p1 > 0 ? ` ${p1} ${p1 === 1 ? 'priority (P1) measure has been defined' : 'priority (P1) measures have been defined'} to address them.` : ''),
-    conclEleves: (total, eleves, mesures) => `The analysis identified ${total} ${total === 1 ? 'risk' : 'risks'}, including ${eleves} at HIGH level to be treated as a priority.` + (mesures > 0 ? ` ${mesures} ${mesures === 1 ? 'security measure has been defined' : 'security measures have been defined'}.` : ''),
-    conclModeres: (total, mesures) => `The analysis identified ${total} ${total === 1 ? 'risk' : 'risks'} of moderate to low levels.` + (mesures > 0 ? ` ${mesures} ${mesures === 1 ? 'security measure has been defined' : 'security measures have been defined'}.` : ''),
+    conclCritiques: (total, crit, p1, niveau) => `The analysis identified ${total} ${total === 1 ? 'risk' : 'risks'}, including ${crit} at ${niveau} level requiring immediate action.` + (p1 > 0 ? ` ${p1} ${p1 === 1 ? 'priority (P1) measure has been defined' : 'priority (P1) measures have been defined'} to address them.` : ''),
+    conclEleves: (total, eleves, mesures, niveau) => `The analysis identified ${total} ${total === 1 ? 'risk' : 'risks'}, including ${eleves} at ${niveau} level to be treated as a priority.` + (mesures > 0 ? ` ${mesures} ${mesures === 1 ? 'security measure has been defined' : 'security measures have been defined'}.` : ''),
+    conclModeres: (total, mesures, niveaux) => `The analysis identified ${total} ${total === 1 ? 'risk' : 'risks'}, none rated ${niveaux}.` + (mesures > 0 ? ` ${mesures} ${mesures === 1 ? 'security measure has been defined' : 'security measures have been defined'}.` : ''),
     kpiRisques: (n) => n === 1 ? 'Identified risk' : 'Identified risks',
-    kpiCritiques: (n) => n === 1 ? 'Critical risk' : 'Critical risks',
+    kpiCritiques: (n, niveau) => `${n === 1 ? 'Risk' : 'Risks'} rated ${niveau}`,
     kpiReduits: (n) => n === 1 ? 'Reduced risk' : 'Reduced risks',
     kpiRealisees: (n) => n === 1 ? 'Completed measure' : 'Completed measures',
     matrixBrute: 'Inherent risk matrix', matrixResiduelle: 'Residual risk matrix', ecoMapTitle: 'Ecosystem — threat mapping',
-    distribTitle: 'Distribution of initial risks', distribCritique: 'Critical (>=12)', distribEleve: 'High (8-11)', distribModere: 'Moderate (4-7)', distribFaible: 'Low (1-3)',
+    distribTitle: 'Distribution of initial risks',
     top5Title: 'Top 5 highest risks', top5Headers: ['Risk', 'Initial score', 'Level', 'Strategy', 'Residual score'],
     actionTitle: 'Action plan progress',
     statutRealise: 'Completed', statutEnCours: 'In progress', statutAFaire: 'To do', statutReporte: 'Postponed',
@@ -218,7 +220,7 @@ const en: PdfStrings = {
   },
   execSummary: {
     banner: "Executive summary", intro: "This one-page summary is intended for a non-specialist reader (management, insurer, professional body, partner). It outlines the risk level and the priority actions.", globalLabel: "Overall risk level",
-    levels: { high: "High", medium: "Moderate", low: "Under control", none: "To be assessed" },
+    nonEvalue: "To be assessed",
     levelTexts: { high: "Major risks require prompt action from management.", medium: "Significant risks should be addressed according to the action plan.", low: "Identified risks are under control; maintain vigilance.", none: "Analysis in progress: risks have not yet been assessed." },
     topRisksTitle: "Main risks", topMeasuresTitle: "First actions to take",
     noRisk: "No risk assessed yet.", noMeasure: "No action defined yet.",
@@ -289,20 +291,20 @@ const de: PdfStrings = {
     versionLabel: 'Version', revisionsTitle: 'Versionsverlauf', revisionsHeaders: ['Version', 'Typ', 'Datum', 'Workshops', 'Änderungen'], revisionCycles: { OPERATIONNEL: 'Operativ', STRATEGIQUE: 'Strategisch' },
   },
   footer: { confidential: 'Vertraulich — erstellt am', page: (n, t) => `Seite ${n} / ${t}` },
-  risk: { critique: 'Kritisch', eleve: 'Hoch', modere: 'Mittel', faible: 'Niedrig' },
+  risk: NIVEAUX_RISQUE.de,
   summary: {
     banner: 'MANAGEMENT-ZUSAMMENFASSUNG',
     intro: 'Diese Zusammenfassung stellt die Ergebnisse der Risikoanalyse nach der Methode EBIOS Risk Manager (ANSSI), kompatibel mit ISO/IEC 27005, dar. Ziel ist es, die Bedrohungen für die Organisation zu identifizieren, ihre möglichen Auswirkungen zu bewerten und einen Maßnahmenplan zu deren Behandlung festzulegen.',
     conclNone: 'Die Analyse hat noch keine formalisierten Risiken identifiziert. Die Workshops sind im Gange.',
-    conclCritiques: (total, crit, p1) => `Die Analyse hat ${total} ${total === 1 ? 'Risiko' : 'Risiken'} identifiziert, davon ${crit} der Stufe KRITISCH, die sofortiges Handeln erfordern.` + (p1 > 0 ? ` ${p1} ${p1 === 1 ? 'vorrangige Maßnahme (P1) wurde definiert' : 'vorrangige Maßnahmen (P1) wurden definiert'}.` : ''),
-    conclEleves: (total, eleves, mesures) => `Die Analyse hat ${total} ${total === 1 ? 'Risiko' : 'Risiken'} identifiziert, davon ${eleves} der Stufe HOCH, die vorrangig zu behandeln sind.` + (mesures > 0 ? ` ${mesures} ${mesures === 1 ? 'Sicherheitsmaßnahme wurde definiert' : 'Sicherheitsmaßnahmen wurden definiert'}.` : ''),
-    conclModeres: (total, mesures) => `Die Analyse hat ${total} ${total === 1 ? 'Risiko' : 'Risiken'} mittlerer bis niedriger Stufe identifiziert.` + (mesures > 0 ? ` ${mesures} ${mesures === 1 ? 'Sicherheitsmaßnahme wurde definiert' : 'Sicherheitsmaßnahmen wurden definiert'}.` : ''),
+    conclCritiques: (total, crit, p1, niveau) => `Die Analyse hat ${total} ${total === 1 ? 'Risiko' : 'Risiken'} identifiziert, davon ${crit} der Stufe ${niveau}, die sofortiges Handeln erfordern.` + (p1 > 0 ? ` ${p1} ${p1 === 1 ? 'vorrangige Maßnahme (P1) wurde definiert' : 'vorrangige Maßnahmen (P1) wurden definiert'}.` : ''),
+    conclEleves: (total, eleves, mesures, niveau) => `Die Analyse hat ${total} ${total === 1 ? 'Risiko' : 'Risiken'} identifiziert, davon ${eleves} der Stufe ${niveau}, die vorrangig zu behandeln sind.` + (mesures > 0 ? ` ${mesures} ${mesures === 1 ? 'Sicherheitsmaßnahme wurde definiert' : 'Sicherheitsmaßnahmen wurden definiert'}.` : ''),
+    conclModeres: (total, mesures, niveaux) => `Die Analyse hat ${total} ${total === 1 ? 'Risiko' : 'Risiken'} identifiziert, keines der Stufe ${niveaux}.` + (mesures > 0 ? ` ${mesures} ${mesures === 1 ? 'Sicherheitsmaßnahme wurde definiert' : 'Sicherheitsmaßnahmen wurden definiert'}.` : ''),
     kpiRisques: (n) => n === 1 ? 'Identifiziertes Risiko' : 'Identifizierte Risiken',
-    kpiCritiques: (n) => n === 1 ? 'Kritisches Risiko' : 'Kritische Risiken',
+    kpiCritiques: (n, niveau) => `${n === 1 ? 'Risiko' : 'Risiken'} der Stufe ${niveau}`,
     kpiReduits: (n) => n === 1 ? 'Reduziertes Risiko' : 'Reduzierte Risiken',
     kpiRealisees: (n) => n === 1 ? 'Umgesetzte Maßnahme' : 'Umgesetzte Maßnahmen',
     matrixBrute: 'Brutto-Risikomatrix', matrixResiduelle: 'Rest-Risikomatrix', ecoMapTitle: 'Ökosystem — Bedrohungskartierung',
-    distribTitle: 'Verteilung der anfänglichen Risiken', distribCritique: 'Kritisch (>=12)', distribEleve: 'Hoch (8-11)', distribModere: 'Mittel (4-7)', distribFaible: 'Niedrig (1-3)',
+    distribTitle: 'Verteilung der anfänglichen Risiken',
     top5Title: 'Top 5 der höchsten Risiken', top5Headers: ['Risiko', 'Anfangswert', 'Stufe', 'Strategie', 'Restwert'],
     actionTitle: 'Fortschritt des Maßnahmenplans',
     statutRealise: 'Umgesetzt', statutEnCours: 'In Bearbeitung', statutAFaire: 'Zu erledigen', statutReporte: 'Verschoben',
@@ -312,7 +314,7 @@ const de: PdfStrings = {
   },
   execSummary: {
     banner: "Zusammenfassung für die Leitung", intro: "Diese einseitige Zusammenfassung richtet sich an nicht spezialisierte Leser (Leitung, Versicherer, Berufskammer, Partner). Sie fasst das Risikoniveau und die vorrangigen Maßnahmen zusammen.", globalLabel: "Gesamtrisikoniveau",
-    levels: { high: "Hoch", medium: "Mittel", low: "Unter Kontrolle", none: "Zu bewerten" },
+    nonEvalue: "Zu bewerten",
     levelTexts: { high: "Schwerwiegende Risiken erfordern rasches Handeln der Leitung.", medium: "Erhebliche Risiken sind gemäß Maßnahmenplan zu behandeln.", low: "Die identifizierten Risiken sind unter Kontrolle; Wachsamkeit bewahren.", none: "Analyse läuft: Risiken wurden noch nicht bewertet." },
     topRisksTitle: "Wichtigste Risiken", topMeasuresTitle: "Erste zu ergreifende Maßnahmen",
     noRisk: "Noch kein Risiko bewertet.", noMeasure: "Noch keine Maßnahme definiert.",
@@ -383,20 +385,20 @@ const es: PdfStrings = {
     versionLabel: 'Versión', revisionsTitle: 'Historial de versiones', revisionsHeaders: ['Versión', 'Tipo', 'Fecha', 'Talleres', 'Cambios'], revisionCycles: { OPERATIONNEL: 'Operativa', STRATEGIQUE: 'Estratégica' },
   },
   footer: { confidential: 'Confidencial — generado el', page: (n, t) => `Página ${n} / ${t}` },
-  risk: { critique: 'Crítico', eleve: 'Alto', modere: 'Moderado', faible: 'Bajo' },
+  risk: NIVEAUX_RISQUE.es,
   summary: {
     banner: 'RESUMEN EJECUTIVO',
     intro: 'Este resumen presenta los resultados del análisis de riesgos realizado según el método EBIOS Risk Manager (ANSSI), compatible con ISO/IEC 27005. El objetivo es identificar las amenazas para la organización, evaluar su impacto potencial y definir un plan de acción para tratarlas.',
     conclNone: 'El análisis aún no ha identificado riesgos formalizados. Los talleres están en curso.',
-    conclCritiques: (total, crit, p1) => `El análisis identificó ${total} ${total === 1 ? 'riesgo' : 'riesgos'}, de los cuales ${crit} de nivel CRÍTICO que requieren acción inmediata.` + (p1 > 0 ? ` Se ${p1 === 1 ? 'ha definido' : 'han definido'} ${p1} ${p1 === 1 ? 'medida prioritaria (P1)' : 'medidas prioritarias (P1)'} para responder.` : ''),
-    conclEleves: (total, eleves, mesures) => `El análisis identificó ${total} ${total === 1 ? 'riesgo' : 'riesgos'}, de los cuales ${eleves} de nivel ALTO a tratar de forma prioritaria.` + (mesures > 0 ? ` Se ${mesures === 1 ? 'ha definido' : 'han definido'} ${mesures} ${mesures === 1 ? 'medida de seguridad' : 'medidas de seguridad'}.` : ''),
-    conclModeres: (total, mesures) => `El análisis identificó ${total} ${total === 1 ? 'riesgo' : 'riesgos'} de niveles moderados a bajos.` + (mesures > 0 ? ` Se ${mesures === 1 ? 'ha definido' : 'han definido'} ${mesures} ${mesures === 1 ? 'medida de seguridad' : 'medidas de seguridad'}.` : ''),
+    conclCritiques: (total, crit, p1, niveau) => `El análisis identificó ${total} ${total === 1 ? 'riesgo' : 'riesgos'}, de los cuales ${crit} de nivel ${niveau} que requieren acción inmediata.` + (p1 > 0 ? ` Se ${p1 === 1 ? 'ha definido' : 'han definido'} ${p1} ${p1 === 1 ? 'medida prioritaria (P1)' : 'medidas prioritarias (P1)'} para responder.` : ''),
+    conclEleves: (total, eleves, mesures, niveau) => `El análisis identificó ${total} ${total === 1 ? 'riesgo' : 'riesgos'}, de los cuales ${eleves} de nivel ${niveau} a tratar de forma prioritaria.` + (mesures > 0 ? ` Se ${mesures === 1 ? 'ha definido' : 'han definido'} ${mesures} ${mesures === 1 ? 'medida de seguridad' : 'medidas de seguridad'}.` : ''),
+    conclModeres: (total, mesures, niveaux) => `El análisis identificó ${total} ${total === 1 ? 'riesgo' : 'riesgos'}, ninguno de nivel ${niveaux}.` + (mesures > 0 ? ` Se ${mesures === 1 ? 'ha definido' : 'han definido'} ${mesures} ${mesures === 1 ? 'medida de seguridad' : 'medidas de seguridad'}.` : ''),
     kpiRisques: (n) => n === 1 ? 'Riesgo identificado' : 'Riesgos identificados',
-    kpiCritiques: (n) => n === 1 ? 'Riesgo crítico' : 'Riesgos críticos',
+    kpiCritiques: (n, niveau) => `${n === 1 ? 'Riesgo' : 'Riesgos'} de nivel ${niveau}`,
     kpiReduits: (n) => n === 1 ? 'Riesgo reducido' : 'Riesgos reducidos',
     kpiRealisees: (n) => n === 1 ? 'Medida realizada' : 'Medidas realizadas',
     matrixBrute: 'Matriz de riesgos brutos', matrixResiduelle: 'Matriz de riesgos residuales', ecoMapTitle: 'Ecosistema — mapa de amenazas',
-    distribTitle: 'Distribución de los riesgos iniciales', distribCritique: 'Crítico (>=12)', distribEleve: 'Alto (8-11)', distribModere: 'Moderado (4-7)', distribFaible: 'Bajo (1-3)',
+    distribTitle: 'Distribución de los riesgos iniciales',
     top5Title: 'Top 5 de los riesgos más altos', top5Headers: ['Riesgo', 'Puntuación inicial', 'Nivel', 'Estrategia', 'Puntuación residual'],
     actionTitle: 'Avance del plan de acción',
     statutRealise: 'Realizado', statutEnCours: 'En curso', statutAFaire: 'Por hacer', statutReporte: 'Aplazado',
@@ -406,7 +408,7 @@ const es: PdfStrings = {
   },
   execSummary: {
     banner: "Resumen ejecutivo", intro: "Esta síntesis de una página está dirigida a un lector no especializado (dirección, asegurador, colegio profesional, socio). Resume el nivel de riesgo y las acciones prioritarias.", globalLabel: "Nivel de riesgo global",
-    levels: { high: "Alto", medium: "Moderado", low: "Bajo control", none: "Por evaluar" },
+    nonEvalue: "Por evaluar",
     levelTexts: { high: "Riesgos importantes que requieren una acción rápida de la dirección.", medium: "Riesgos notables que deben tratarse según el plan de acción.", low: "Los riesgos identificados están bajo control; mantener la vigilancia.", none: "Análisis en curso: los riesgos aún no se han evaluado." },
     topRisksTitle: "Principales riesgos", topMeasuresTitle: "Primeras acciones a emprender",
     noRisk: "Ningún riesgo evaluado por el momento.", noMeasure: "Ninguna acción definida por el momento.",
@@ -477,20 +479,20 @@ const it: PdfStrings = {
     versionLabel: 'Versione', revisionsTitle: 'Cronologia delle versioni', revisionsHeaders: ['Versione', 'Tipo', 'Data', 'Workshop', 'Modifiche'], revisionCycles: { OPERATIONNEL: 'Operativa', STRATEGIQUE: 'Strategica' },
   },
   footer: { confidential: 'Riservato — generato il', page: (n, t) => `Pagina ${n} / ${t}` },
-  risk: { critique: 'Critico', eleve: 'Elevato', modere: 'Moderato', faible: 'Basso' },
+  risk: NIVEAUX_RISQUE.it,
   summary: {
     banner: 'SINTESI ESECUTIVA',
     intro: "Questa sintesi presenta i risultati dell'analisi dei rischi svolta secondo il metodo EBIOS Risk Manager (ANSSI), compatibile con ISO/IEC 27005. L'obiettivo è identificare le minacce per l'organizzazione, valutarne l'impatto potenziale e definire un piano d'azione per trattarle.",
     conclNone: "L'analisi non ha ancora identificato rischi formalizzati. I workshop sono in corso.",
-    conclCritiques: (total, crit, p1) => `L'analisi ha identificato ${total} ${total === 1 ? 'rischio' : 'rischi'}, di cui ${crit} di livello CRITICO che richiedono un'azione immediata.` + (p1 > 0 ? ` ${p1 === 1 ? 'È stata definita' : 'Sono state definite'} ${p1} ${p1 === 1 ? 'misura prioritaria (P1)' : 'misure prioritarie (P1)'}.` : ''),
-    conclEleves: (total, eleves, mesures) => `L'analisi ha identificato ${total} ${total === 1 ? 'rischio' : 'rischi'}, di cui ${eleves} di livello ELEVATO da trattare in via prioritaria.` + (mesures > 0 ? ` ${mesures === 1 ? 'È stata definita' : 'Sono state definite'} ${mesures} ${mesures === 1 ? 'misura di sicurezza' : 'misure di sicurezza'}.` : ''),
-    conclModeres: (total, mesures) => `L'analisi ha identificato ${total} ${total === 1 ? 'rischio' : 'rischi'} di livello da moderato a basso.` + (mesures > 0 ? ` ${mesures === 1 ? 'È stata definita' : 'Sono state definite'} ${mesures} ${mesures === 1 ? 'misura di sicurezza' : 'misure di sicurezza'}.` : ''),
+    conclCritiques: (total, crit, p1, niveau) => `L'analisi ha identificato ${total} ${total === 1 ? 'rischio' : 'rischi'}, di cui ${crit} di livello ${niveau} che richiedono un'azione immediata.` + (p1 > 0 ? ` ${p1 === 1 ? 'È stata definita' : 'Sono state definite'} ${p1} ${p1 === 1 ? 'misura prioritaria (P1)' : 'misure prioritarie (P1)'}.` : ''),
+    conclEleves: (total, eleves, mesures, niveau) => `L'analisi ha identificato ${total} ${total === 1 ? 'rischio' : 'rischi'}, di cui ${eleves} di livello ${niveau} da trattare in via prioritaria.` + (mesures > 0 ? ` ${mesures === 1 ? 'È stata definita' : 'Sono state definite'} ${mesures} ${mesures === 1 ? 'misura di sicurezza' : 'misure di sicurezza'}.` : ''),
+    conclModeres: (total, mesures, niveaux) => `L'analisi ha identificato ${total} ${total === 1 ? 'rischio' : 'rischi'}, nessuno di livello ${niveaux}.` + (mesures > 0 ? ` ${mesures === 1 ? 'È stata definita' : 'Sono state definite'} ${mesures} ${mesures === 1 ? 'misura di sicurezza' : 'misure di sicurezza'}.` : ''),
     kpiRisques: (n) => n === 1 ? 'Rischio identificato' : 'Rischi identificati',
-    kpiCritiques: (n) => n === 1 ? 'Rischio critico' : 'Rischi critici',
+    kpiCritiques: (n, niveau) => `${n === 1 ? 'Rischio' : 'Rischi'} di livello ${niveau}`,
     kpiReduits: (n) => n === 1 ? 'Rischio ridotto' : 'Rischi ridotti',
     kpiRealisees: (n) => n === 1 ? 'Misura realizzata' : 'Misure realizzate',
     matrixBrute: 'Matrice dei rischi lordi', matrixResiduelle: 'Matrice dei rischi residui', ecoMapTitle: 'Ecosistema — mappa delle minacce',
-    distribTitle: 'Distribuzione dei rischi iniziali', distribCritique: 'Critico (>=12)', distribEleve: 'Elevato (8-11)', distribModere: 'Moderato (4-7)', distribFaible: 'Basso (1-3)',
+    distribTitle: 'Distribuzione dei rischi iniziali',
     top5Title: 'Top 5 dei rischi più elevati', top5Headers: ['Rischio', 'Punteggio iniziale', 'Livello', 'Strategia', 'Punteggio residuo'],
     actionTitle: "Avanzamento del piano d'azione",
     statutRealise: 'Realizzato', statutEnCours: 'In corso', statutAFaire: 'Da fare', statutReporte: 'Rinviato',
@@ -500,7 +502,7 @@ const it: PdfStrings = {
   },
   execSummary: {
     banner: "Sintesi esecutiva", intro: "Questa sintesi di una pagina è destinata a un lettore non specialista (direzione, assicuratore, ordine professionale, partner). Riassume il livello di rischio e le azioni prioritarie.", globalLabel: "Livello di rischio complessivo",
-    levels: { high: "Elevato", medium: "Moderato", low: "Sotto controllo", none: "Da valutare" },
+    nonEvalue: "Da valutare",
     levelTexts: { high: "Rischi importanti che richiedono un'azione rapida della direzione.", medium: "Rischi rilevanti da trattare secondo il piano d'azione.", low: "I rischi identificati sono sotto controllo; mantenere la vigilanza.", none: "Analisi in corso: i rischi non sono ancora stati valutati." },
     topRisksTitle: "Rischi principali", topMeasuresTitle: "Prime azioni da intraprendere",
     noRisk: "Nessun rischio valutato al momento.", noMeasure: "Nessuna azione definita al momento.",

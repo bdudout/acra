@@ -19,10 +19,10 @@ export default function RisquesRegistrePicker({ risks, value, onChange }: { risk
     <div className="space-y-2">
       {choisis.length > 0 && (
         <div>
-          <p className="mb-1 text-xs text-gray-500 dark:text-gray-400">{n.risquesChoisis.replace('{n}', String(choisis.length))}</p>
+          <p className="mb-1 text-sm text-gray-600">{n.risquesChoisis.replace('{n}', String(choisis.length))}</p>
           <ul className="flex flex-wrap gap-1.5">
             {choisis.map(r => (
-              <li key={r.id} className="inline-flex items-center gap-1 rounded-full bg-ebios-50 px-2 py-0.5 text-xs text-ebios-800 dark:bg-ebios-500/15 dark:text-ebios-200">
+              <li key={r.id} className="inline-flex items-center gap-1 rounded-full bg-ebios-50 px-2 py-0.5 text-sm text-ebios-800 dark:bg-ebios-500/15 dark:text-ebios-200">
                 {r.intitule}
                 <button type="button" aria-label={n.retirerRisque.replace('{nom}', r.intitule)} onClick={() => toggle(r.id)} className="text-ebios-500 hover:text-red-600"><X size={12} aria-hidden="true" /></button>
               </li>
@@ -32,7 +32,7 @@ export default function RisquesRegistrePicker({ risks, value, onChange }: { risk
       )}
       <input type="search" aria-label={n.rechercherRisque} placeholder={n.rechercherRisque} value={q} onChange={e => setQ(e.target.value)}
         className="w-full rounded-sm border border-gray-300 bg-white px-2 py-1.5 text-sm dark:bg-gray-800 dark:border-gray-600" />
-      {visibles.length === 0 ? <p className="text-xs italic text-gray-400">{n.aucunRisqueTrouve}</p> : (
+      {visibles.length === 0 ? <p className="text-sm italic text-gray-600">{n.aucunRisqueTrouve}</p> : (
         <ul className="max-h-48 overflow-y-auto rounded-sm border border-gray-200 dark:border-gray-700 divide-y divide-gray-100 dark:divide-gray-800">
           {visibles.map(r => (
             <li key={r.id}>

@@ -5,6 +5,7 @@ const guard = vi.hoisted(() => ({ value: { ok: true, analyse: { id: 'p1', organi
 vi.mock('next-auth', () => ({ getServerSession: vi.fn(async () => ({ user: { id: 'u', role: 'LECTEUR' } })) }))
 vi.mock('@/lib/auth', () => ({ authOptions: {} }))
 vi.mock('@/lib/prisma', () => ({ prisma: db }))
+vi.mock('@/lib/org-context.server', () => ({ getEffectiveRoleForOrg: vi.fn(async () => 'LECTEUR') }))
 vi.mock('@/lib/analyse-direct-risk.server', () => ({ guardLectureProjet360: vi.fn(async () => guard.value) }))
 import { GET } from '@/app/api/analyses/[id]/plans-projet/route'
 
@@ -14,8 +15,8 @@ beforeEach(() => {
   guard.value = { ok: true, analyse: { id: 'p1', organizationId: 'o1' } }
   db.risque.findMany.mockResolvedValue([{ id: 'r1', nom: 'Fuite', niveauRisque: 12, niveauActuel: 9 }, { id: 'r2', nom: 'Retard', niveauRisque: 4, niveauActuel: null }])
   db.planAction.findMany.mockResolvedValue([
-    { id: 'a', titre: 'Former l’équipe', statut: 'A_FAIRE', priorite: 'MAJEUR', echeance: null, porteur: null, liens: [{ targetId: 'r2' }] },
-    { id: 'b', titre: 'Chiffrer les sauvegardes', statut: 'EN_COURS', priorite: 'MAJEUR', echeance: null, porteur: 'DSI', liens: [{ targetId: 'r1' }] },
+    { id: 'a', titre: 'Former l’équipe', statut: 'A_FAIRE', priorite: 'MAJEUR', echeance: null, porteur: null, ajustements: [], liens: [{ type: 'RISQUE_ANALYSE', targetId: 'r2', ref: 'p1' }] },
+    { id: 'b', titre: 'Chiffrer les sauvegardes', statut: 'EN_COURS', priorite: 'MAJEUR', echeance: null, porteur: 'DSI', ajustements: [], liens: [{ type: 'RISQUE_ANALYSE', targetId: 'r1', ref: 'p1' }] },
   ])
 })
 

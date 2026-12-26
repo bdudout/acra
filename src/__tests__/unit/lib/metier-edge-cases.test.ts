@@ -7,7 +7,7 @@
  * susceptibles de régresser silencieusement.
  */
 import { describe, it, expect } from 'vitest'
-import { getRiskLevel, getRiskTier, type ScaleConfig } from '@/lib/risk-scale'
+import { classerRisque, getRiskLevel, type ScaleConfig } from '@/lib/risk-scale'
 import { evaluerAppetit, seuilApplicable, type AppetitConfig } from '@/lib/appetit'
 import { evaluerKri, tendanceKri, type KriSeuils } from '@/lib/kri'
 import { resolveModuleActivation, sanitizeModulesPolicy } from '@/lib/module-policy'
@@ -40,13 +40,8 @@ describe('risk-scale — bords', () => {
     expect(getRiskLevel(1, 1, cfg).label).toBe('Bas')
   })
 
-  it('getRiskTier respecte les frontières inclusives 4 / 8 / 12', () => {
-    expect(getRiskTier(3)).toBe('faible')
-    expect(getRiskTier(4)).toBe('modere')
-    expect(getRiskTier(7)).toBe('modere')
-    expect(getRiskTier(8)).toBe('eleve')
-    expect(getRiskTier(11)).toBe('eleve')
-    expect(getRiskTier(12)).toBe('critique')
+  it('frontières inclusives de l’échelle livrée : 4, 8 et 12', () => {
+    expect([3, 4, 7, 8, 11, 12].map(score => classerRisque({ score })?.label)).toEqual(['Mineur', 'Modéré', 'Modéré', 'Majeur', 'Majeur', 'Critique'])
   })
 })
 

@@ -8,18 +8,25 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ChevronDown, ChevronRight, FileBarChart, Plus } from 'lucide-react'
+import { ChevronDown, ChevronRight, Plus } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n/context'
 import { apiErrorMessage } from '@/lib/api-error'
+import EnTetePage from '@/components/ui/EnTetePage'
+import { CARTES } from '@/components/tableau-cartes'
 import ModuleGuide from '@/components/ModuleGuide'
 import RapportsGabaritsEditor from '@/components/RapportsGabaritsEditor'
 import { PERIODE_PRESETS, periodePreset } from '@/lib/rapport-model'
 import { AXES, FREQUENCES, presetPourFrequence, PAGE_EXPORT, type AxeRapport, type FrequenceRapport, type LigneCatalogue } from '@/lib/rapport-catalogue'
 import type { ObjetBloquantLien } from '@/lib/rapport-arretes'
 import RapportBloquants from '@/components/RapportBloquants'
+import Illustration from '@/components/ui/Illustration'
 
 interface EditionRow { id: string; code: string; statut: string; periodeDebut: string; periodeFin: string; createdAt: string }
-const inp = 'px-2 py-1.5 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
+const inp = 'min-h-10 w-full rounded-lg border border-gray-300 bg-white px-2.5 py-2 text-sm font-normal dark:bg-gray-900 dark:border-gray-600'
+const lbl = 'text-sm font-medium text-gray-700 dark:text-gray-300'
+// Mêmes largeurs pour les trois axes du catalogue.
+const COLONNES = ['26%', '18%', '17%', '14%', '12%', '13%']
+const EDITIONS_VISIBLES = 6
 type CatalogueData = Record<AxeRapport, LigneCatalogue[]>
 const LANGS = ['fr', 'en', 'de', 'es', 'it']
 
@@ -52,6 +59,7 @@ export default function RapportsManager() {
   const [lignes, setLignes] = useState<CatalogueData | null>(null)
   const [isAdmin, setIsAdmin] = useState(false)
   const [catOuvert, setCatOuvert] = useState(true)
+  const [toutesEditions, setToutesEditions] = useState(false)
   const [freqErreur, setFreqErreur] = useState<string | null>(null)
   const catalogue = { ...r.catalogue, ...r.catalogueCtl, ...r.catalogueAud } as Record<string, { titre: string; desc: string }>
   const presets = r.presets as Record<string, string>
@@ -96,88 +104,116 @@ export default function RapportsManager() {
   const rc = t.rapportCatalogue
   const day = (iso: string) => new Date(iso).toLocaleDateString(locale, { timeZone: 'UTC' })
   return (
-    <div className="space-y-5">
-      <header>
-        <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100"><FileBarChart size={22} className="inline align-[-0.15em] mr-2" aria-hidden="true" />{r.title}</h1>
-        <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">{r.subtitle}</p>
-      </header>
-      <ModuleGuide guide={r.guide} />
-      {canWrite && !open && <button type="button" onClick={() => setOpen(true)} className="btn-primary text-sm inline-flex items-center gap-1.5"><Plus size={15} aria-hidden="true" />{r.generer}</button>}
-      {!loading && !canWrite && <p className="text-xs text-gray-500">{r.lecteur}</p>}
+    <div>
+      <EnTetePage titre={r.title} sousTitre={r.subtitle} actions={canWrite && !open && (
+        <button type="button" onClick={() => setOpen(true)} className="btn-primary text-sm inline-flex min-h-10 items-center gap-1.5"><Plus size={16} aria-hidden="true" />{r.generer}</button>
+      )} />
+      <div className="space-y-5">
+      <ModuleGuide guide={r.guide} replie />
+      {!loading && !canWrite && <p className="text-sm text-gray-600 dark:text-gray-300">{r.lecteur}</p>}
       {open && (
-        <section className="card p-4 space-y-3" aria-label={r.generer}>
-          <div className="flex flex-wrap gap-3">
-            <label className="text-xs text-gray-500">{r.choisir}
+        <section className="card space-y-4 p-4 sm:p-6" aria-label={r.generer}>
+          <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100">{r.generer}</h2>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <label className={lbl}>{r.choisir}
               <select aria-label={r.choisir} value={code} onChange={e => setCode(e.target.value)} className={`${inp} block mt-1`}>
                 {disponibles.map(d => <option key={d.code} value={d.code}>{catalogue[d.code]?.titre ?? d.code}</option>)}
               </select>
             </label>
-            <label className="text-xs text-gray-500">{r.periode}
+            <label className={lbl}>{r.periode}
               <select aria-label={r.periode} value={preset} onChange={e => setPreset(e.target.value)} className={`${inp} block mt-1`}>
                 {[...PERIODE_PRESETS, 'PERSO'].map(p => <option key={p} value={p}>{presets[p]}</option>)}
               </select>
             </label>
             {preset === 'PERSO' && (<>
-              <label className="text-xs text-gray-500">{r.debut}<input type="date" aria-label={r.debut} value={debut} onChange={e => setDebut(e.target.value)} className={`${inp} block mt-1`} /></label>
-              <label className="text-xs text-gray-500">{r.fin}<input type="date" aria-label={r.fin} value={fin} onChange={e => setFin(e.target.value)} className={`${inp} block mt-1`} /></label>
+              <label className={lbl}>{r.debut}<input type="date" aria-label={r.debut} value={debut} onChange={e => setDebut(e.target.value)} className={`${inp} block mt-1`} /></label>
+              <label className={lbl}>{r.fin}<input type="date" aria-label={r.fin} value={fin} onChange={e => setFin(e.target.value)} className={`${inp} block mt-1`} /></label>
             </>)}
-            <label className="text-xs text-gray-500">{r.langue}
+            <label className={lbl}>{r.langue}
               <select aria-label={r.langue} value={langue} onChange={e => setLangue(e.target.value)} className={`${inp} block mt-1`}>
                 {LANGS.map(l => <option key={l} value={l}>{l.toUpperCase()}</option>)}
               </select>
             </label>
           </div>
-          {catalogue[code] && <p className="text-xs text-gray-500">{catalogue[code].desc}</p>}
-          <div className="flex items-center gap-2">
+          {catalogue[code] && <p className="text-sm text-gray-600 dark:text-gray-300">{catalogue[code].desc}</p>}
+          <div className="flex flex-wrap items-center gap-2">
             <button type="button" disabled={busy || !code} onClick={() => generer()} className="btn-primary text-sm disabled:opacity-50">{r.generate}</button>
-            <button type="button" onClick={() => setOpen(false)} className="text-sm text-gray-500 hover:underline">{r.cancel}</button>
-            {error && <span role="alert" className="text-xs text-red-700">{error}</span>}
+            <button type="button" onClick={() => setOpen(false)} className="btn-secondary text-sm">{r.cancel}</button>
+            {error && <span role="alert" className="text-sm text-red-700">{error}</span>}
           </div>
           <RapportBloquants bloquants={bloquants} />
         </section>
       )}
+      {/* Éditions avant le catalogue : ce sont elles que l'on vient relire ; les plus récentes d'abord. */}
+      <section className="card" aria-label={r.editionsTitre}>
+        <h2 className="px-4 pt-4 text-xl font-semibold text-gray-900 dark:text-gray-100 sm:px-6 sm:pt-6">{r.editionsTitre}</h2>
+        {loading ? <p role="status" className="p-4 text-base text-gray-600 sm:p-6">{t.pagination.chargement}</p> : editions.length === 0 ? <div className="p-4 text-center text-base text-gray-600 sm:p-6"><Illustration id="V10" />{r.empty}</div> : (
+          <table className={`${CARTES.table} mt-2`}>
+            <thead className="border-b border-gray-200 text-left text-sm text-gray-600 dark:border-gray-700 dark:text-gray-300 max-lg:hidden"><tr>
+              <th scope="col" className="py-2 pr-3 pl-6 font-semibold">{r.colRapport}</th><th scope="col" className="px-3 py-2 font-semibold">{r.colPeriode}</th><th scope="col" className="px-3 py-2 font-semibold">{r.colStatut}</th><th scope="col" className="px-3 py-2 font-semibold">{r.colCree}</th><th scope="col" className="px-3 py-2 font-semibold"><span className="sr-only">{cv.action}</span></th>
+            </tr></thead>
+            <tbody className={CARTES.tbody}>
+              {(toutesEditions ? editions : editions.slice(0, EDITIONS_VISIBLES)).map(e => (
+                <tr key={e.id} className={CARTES.tr}>
+                  <td className={`${CARTES.td} ${CARTES.large} text-base font-medium text-gray-900 dark:text-gray-100 lg:pl-6`}>{catalogue[e.code]?.titre ?? e.code}</td>
+                  <td data-libelle={r.colPeriode} className={`${CARTES.td} ${CARTES.libelle} tabular-nums`}>{day(e.periodeDebut)} → {day(e.periodeFin)}</td>
+                  <td data-libelle={r.colStatut} className={`${CARTES.td} ${CARTES.libelle}`}><span className={`inline-block rounded-full px-2.5 py-0.5 text-sm font-medium ${STATUT_BADGE[e.statut] ?? STATUT_BADGE.BROUILLON}`}>{(r.statuts as Record<string, string>)[e.statut] ?? e.statut}</span></td>
+                  <td data-libelle={r.colCree} className={`${CARTES.td} ${CARTES.libelle} text-gray-600 dark:text-gray-300`}>{new Date(e.createdAt).toLocaleDateString(locale)}</td>
+                  <td className={`${CARTES.td} lg:pr-6 lg:text-right`}><Link href={`/rapports/${e.id}`} className="inline-flex min-h-6 items-center font-medium text-ebios-700 hover:underline pointer-coarse:min-h-11">{r.actions.voir}</Link></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        {editions.length > EDITIONS_VISIBLES && (
+          <div className="border-t border-gray-200 px-4 py-3 dark:border-gray-700 sm:px-6">
+            <button type="button" aria-expanded={toutesEditions} onClick={() => setToutesEditions(o => !o)} className="btn-secondary text-sm">{toutesEditions ? r.editionsMoins : r.editionsToutes.replace('{n}', String(editions.length))}</button>
+          </div>
+        )}
+      </section>
       {lignes && (
-        <section className="card p-4 space-y-3" aria-label={cv.titre}>
-          <button type="button" aria-expanded={catOuvert} onClick={() => setCatOuvert(o => !o)} aria-label={catOuvert ? cv.replier : cv.deplier} className="flex items-center gap-1.5 text-left">
+        <section className="card space-y-4 p-4 sm:p-6" aria-label={cv.titre}>
+          <button type="button" aria-expanded={catOuvert} onClick={() => setCatOuvert(o => !o)} aria-label={catOuvert ? cv.replier : cv.deplier} className="flex min-h-11 items-center gap-1.5 text-left">
             {catOuvert ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
-            <h2 className="font-semibold text-gray-800 dark:text-gray-100">{cv.titre}</h2>
+            <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100">{cv.titre}</h2>
           </button>
           {catOuvert && (<>
-            <p className="text-xs text-gray-500 dark:text-gray-400">{cv.desc}</p>
-            {AXES.every(a => lignes[a].length === 0) && <p className="text-xs italic text-gray-400">{cv.vide}</p>}
+            <p className="text-sm text-gray-600 dark:text-gray-300">{cv.desc}</p>
+            {AXES.every(a => lignes[a].length === 0) && <p className="text-base text-gray-600">{cv.vide}</p>}
             {AXES.filter(a => lignes[a].length > 0).map(axe => (
-              <div key={axe} className="overflow-x-auto">
-                <h3 className="text-xs font-semibold uppercase text-gray-500 mb-1">{(rc.axes as Record<string, string>)[axe]}</h3>
-                <table className="w-full text-xs">
-                  <thead><tr className="text-left text-gray-500 border-b border-gray-200 dark:border-gray-700">
-                    <th className="px-2 py-1">{cv.rapport}</th><th className="px-2 py-1">{cv.dest}</th><th className="px-2 py-1">{cv.freq}</th><th className="px-2 py-1">{cv.der}</th><th className="px-2 py-1">{cv.pro}</th><th className="px-2 py-1">{cv.action}</th>
+              <div key={axe}>
+                <h3 className="mb-1 text-base font-semibold text-gray-800 dark:text-gray-100">{(rc.axes as Record<string, string>)[axe]}</h3>
+                <table className={`${CARTES.table} lg:table-fixed`}>
+                  <colgroup>{COLONNES.map((l, i) => <col key={i} style={{ width: l }} />)}</colgroup>
+                  <thead className="border-b border-gray-200 text-left text-sm text-gray-600 dark:border-gray-700 dark:text-gray-300 max-lg:hidden"><tr>
+                    {[cv.rapport, cv.dest, cv.freq, cv.der, cv.pro, cv.action].map(c => <th key={c} scope="col" className="px-3 py-2 align-bottom font-semibold">{c}</th>)}
                   </tr></thead>
-                  <tbody>
+                  <tbody className={CARTES.tbody}>
                     {lignes[axe].map(l => {
                       const libelle = (rc.libelles as Record<string, string>)[l.code] ?? l.code
                       const freqs = rc.frequences as Record<string, string>
                       return (
-                        <tr key={l.code} className="border-b border-gray-100 dark:border-gray-800 align-top">
-                          <td className="px-2 py-1 font-medium text-gray-800 dark:text-gray-100">{libelle}</td>
-                          <td className="px-2 py-1">{l.destinataires.map(d => (rc.destinataires as Record<string, string>)[d] ?? d).join(', ')}</td>
-                          <td className="px-2 py-1">
+                        <tr key={l.code} className={`${CARTES.tr} max-lg:px-0`}>
+                          <td className={`${CARTES.td} ${CARTES.large} font-medium text-gray-900 dark:text-gray-100 max-lg:text-base wrap-break-word`}>{libelle}</td>
+                          <td data-libelle={cv.dest} className={`${CARTES.td} ${CARTES.libelle}`}>{l.destinataires.map(d => (rc.destinataires as Record<string, string>)[d] ?? d).join(', ')}</td>
+                          <td data-libelle={cv.freq} className={`${CARTES.td} ${CARTES.libelle}`}>
                             {isAdmin ? (
                               <select aria-label={`${cv.freqLabel} ${libelle}`} value={l.frequence} onChange={e => void changerFrequence(l.code, e.target.value as FrequenceRapport)} className={inp}>
                                 {FREQUENCES.map(f => <option key={f} value={f}>{freqs[f]}</option>)}
                               </select>
                             ) : freqs[l.frequence]}
                           </td>
-                          <td className="px-2 py-1">
+                          <td data-libelle={cv.der} className={`${CARTES.td} ${CARTES.libelle}`}>
                             {l.derniereEdition ? (
                               <Link href={`/rapports/${l.derniereEdition.id}`} className="text-ebios-700 hover:underline">
                                 {new Date(l.derniereEdition.createdAt).toLocaleDateString(locale, { timeZone: 'UTC' })} · {(r.statuts as Record<string, string>)[l.derniereEdition.statut] ?? l.derniereEdition.statut}
                               </Link>
                             ) : l.editionCode ? cv.aucune : cv.aucuneEcheance}
                           </td>
-                          <td className="px-2 py-1 tabular-nums">{l.prochaineEcheance ? new Date(l.prochaineEcheance).toLocaleDateString(locale, { timeZone: 'UTC' }) : cv.aucuneEcheance}</td>
-                          <td className="px-2 py-1">
+                          <td data-libelle={cv.pro} className={`${CARTES.td} ${CARTES.libelle} tabular-nums`}>{l.prochaineEcheance ? new Date(l.prochaineEcheance).toLocaleDateString(locale, { timeZone: 'UTC' }) : cv.aucuneEcheance}</td>
+                          <td className={`${CARTES.td} ${CARTES.large}`}>
                             {l.arretable
-                              ? (canWrite && <button type="button" disabled={busy} onClick={() => arreter(l)} aria-label={`${cv.arreter} — ${libelle}`} className="btn-secondary text-xs disabled:opacity-50">{cv.arreter}</button>)
+                              ? (canWrite && <button type="button" disabled={busy} onClick={() => arreter(l)} aria-label={`${cv.arreter} — ${libelle}`} className="btn-secondary whitespace-nowrap px-3! text-sm disabled:opacity-50 pointer-coarse:min-h-11">{cv.arreter}</button>)
                               : (PAGE_EXPORT[l.code] && <Link href={PAGE_EXPORT[l.code]} className="text-ebios-700 hover:underline">{cv.exporter}</Link>)}
                           </td>
                         </tr>
@@ -187,47 +223,28 @@ export default function RapportsManager() {
                 </table>
               </div>
             ))}
-            {freqErreur && <p role="alert" className="text-xs text-red-700">{freqErreur}</p>}
-            {!open && error && <p role="alert" className="text-xs text-red-700">{error}</p>}
+            {freqErreur && <p role="alert" className="text-sm text-red-700">{freqErreur}</p>}
+            {!open && error && <p role="alert" className="text-sm text-red-700">{error}</p>}
             {!open && <RapportBloquants bloquants={bloquants} />}
           </>)}
         </section>
       )}
       {livrableDora && (
-        <section className="card p-4 flex flex-wrap items-end justify-between gap-3" aria-label={r.livrableDora.titre}>
+        <section className="card flex flex-wrap items-end justify-between gap-4 p-4 sm:p-6" aria-label={r.livrableDora.titre}>
           <div className="max-w-2xl">
-            <h2 className="font-semibold text-gray-800 dark:text-gray-100">{r.livrableDora.titre}</h2>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{r.livrableDora.desc}</p>
+            <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100">{r.livrableDora.titre}</h2>
+            <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">{r.livrableDora.desc}</p>
           </div>
           <div className="flex items-end gap-2">
-            <label className="text-xs text-gray-500">{r.livrableDora.annee}
-              <input type="number" min={2023} max={2100} value={anneeDora} onChange={e => setAnneeDora(Number(e.target.value) || new Date().getUTCFullYear())} className={`${inp} block mt-1 w-24`} />
+            <label className={lbl}>{r.livrableDora.annee}
+              <input type="number" min={2023} max={2100} value={anneeDora} onChange={e => setAnneeDora(Number(e.target.value) || new Date().getUTCFullYear())} className={`${inp} block mt-1 w-28!`} />
             </label>
             <a href={`/api/reglementaire/reexamen-dora?annee=${anneeDora}`} className="btn-secondary text-sm">{r.livrableDora.telecharger}</a>
           </div>
         </section>
       )}
-      <div className="card overflow-x-auto">
-        {loading ? <p className="p-5 text-sm text-gray-400">…</p> : editions.length === 0 ? <p className="p-5 text-sm italic text-gray-400">{r.empty}</p> : (
-          <table className="w-full text-sm">
-            <thead><tr className="text-left text-xs uppercase text-gray-500 border-b border-gray-200 dark:border-gray-700">
-              <th className="px-4 py-2">{r.colRapport}</th><th className="px-4 py-2">{r.colPeriode}</th><th className="px-4 py-2">{r.colStatut}</th><th className="px-4 py-2">{r.colCree}</th><th className="px-4 py-2" />
-            </tr></thead>
-            <tbody>
-              {editions.map(e => (
-                <tr key={e.id} className="border-b border-gray-100 dark:border-gray-800">
-                  <td className="px-4 py-2 font-medium text-gray-800 dark:text-gray-100">{catalogue[e.code]?.titre ?? e.code}</td>
-                  <td className="px-4 py-2 text-xs tabular-nums">{day(e.periodeDebut)} → {day(e.periodeFin)}</td>
-                  <td className="px-4 py-2"><span className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${STATUT_BADGE[e.statut] ?? STATUT_BADGE.BROUILLON}`}>{(r.statuts as Record<string, string>)[e.statut] ?? e.statut}</span></td>
-                  <td className="px-4 py-2 text-xs text-gray-500">{new Date(e.createdAt).toLocaleDateString(locale)}</td>
-                  <td className="px-4 py-2 text-right"><Link href={`/rapports/${e.id}`} className="text-ebios-700 hover:underline text-xs">{r.actions.voir}</Link></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
       <RapportsGabaritsEditor codes={disponibles.map(d => d.code)} />
+      </div>
     </div>
   )
 }

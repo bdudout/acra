@@ -8,12 +8,16 @@
 // ColumnMenu (lib/table-sort + table-filter). Pendant analyse : RisquesClient.
 // Liste paginée côté serveur (lot V1) : filtres, tri, recherche et page dans l'URL (lib/use-liste-paginee),
 // exécutés par GET /api/risk-items?page= (lib/risk-items-liste).
+// Le registre précède les risques proposés, repliés dès qu'il n'est pas vide ; sous 1024 px, une carte par risque (tableau-cartes).
 
 import QualiteDonnee from '@/components/QualiteDonnee'
 import type { BlocageDemandeValidation } from '@/lib/qualite-demande'
 import RisquesViewTabs from '@/components/RisquesViewTabs'
-import { AlertTriangle, Info, NotebookText, X } from 'lucide-react'
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { AlertTriangle, ChevronDown, Info, X } from 'lucide-react'
+import { Fragment, useEffect, useId, useMemo, useRef, useState } from 'react'
+import EnTetePage from '@/components/ui/EnTetePage'
+import MenuActions from '@/components/ui/MenuActions'
+import { BoutonTris, CARTES } from '@/components/tableau-cartes'
 import { FAMILLES_RISQUE_TIC } from '@/lib/famille-risque-tic'
 import { useTranslation } from '@/lib/i18n/context'
 import { useModalA11y } from '@/lib/use-modal-a11y'
@@ -24,8 +28,8 @@ import RiskActionsPanel, { type ActionsSummary } from '@/components/RiskActionsP
 import RiskTiersPanel from '@/components/RiskTiersPanel'
 import PropositionsRisquesTic from '@/components/PropositionsRisquesTic'
 import AutocompleteInput from '@/components/AutocompleteInput'
-import { resolveScaleConfig, getRiskLevelFromSeuils, type ScaleConfig, type EchelleNiveau, type Seuil } from '@/lib/risk-scale'
-import { readableTextColor } from '@/lib/contrast-color'
+import { creerClasseur, libelleFiltreNiveau, resolveScaleConfig, type ScaleConfig, type EchelleNiveau } from '@/lib/risk-scale'
+import PastilleNiveau from '@/components/PastilleNiveau'
 import ColumnMenu from '@/components/ColumnMenu'
 import { nextSort, type SortState, type SortDir } from '@/lib/table-sort'
 import { toggleColumnValue, onlyColumnValue, clearColumnFilter, type ColumnFilters } from '@/lib/table-filter'
@@ -35,13 +39,7 @@ import type { MetaPagination } from '@/lib/pagination'
 import { PREFIXE_COLONNE, lireFiltreColonne, ecrireFiltreColonne, libellesColonne, libellesDepuisCles, clesDepuisLibelles } from '@/lib/liste-colonnes'
 import { COLONNES_RISQUES, lireNiveau, type SyntheseRisques } from '@/lib/risk-items-liste'
 import SectorSuggestionsPanel from '@/components/SectorSuggestionsPanel'
-
-/** Couleur (#) d'un niveau selon les seuils CONFIGURÉS (repli gris si absent). */
-function niveauHex(n: number | null, seuils: Seuil[]): string | null {
-  if (n == null) return null
-  const h = (getRiskLevelFromSeuils(n, seuils)?.couleur ?? '').replace('#', '')
-  return /^[0-9a-fA-F]{6}$/.test(h) ? `#${h}` : '#9ca3af'
-}
+import Illustration from '@/components/ui/Illustration'
 
 interface Risk {
   id: string; intitule: string; taxonomieCode: string | null; familleRisqueTic?: string | null; processusId: string | null
@@ -76,8 +74,8 @@ export default function RegistreRisques({ canEdit, canCreateProcesses = false, s
   const risks = useMemo(() => liste.data?.risks ?? [], [liste.data])
   const synthese = liste.data?.synthese ?? null
   const loading = liste.loading && !liste.data
-  // Deep-link pilotage : ?niveau=eleve|moyen|faible → pré-filtre par palier du niveau résiduel (appliqué par le serveur).
-  const filtreNiveau = lireNiveau(liste.param('niveau'))
+  // Deep-link pilotage : ?niveau=<rang> (anciens mots-clés eleve|moyen|faible acceptés) → pré-filtre par palier du niveau résiduel (appliqué par le serveur).
+  const filtreNiveau = lireNiveau(liste.param('niveau'), scaleConfig)
   const [taxo, setTaxo] = useState<TaxonomieNode[]>([])
   const [procs, setProcs] = useState<Proc[]>([])
   const [form, setForm] = useState<Form>(EMPTY)
@@ -147,6 +145,7 @@ export default function RegistreRisques({ canEdit, canCreateProcesses = false, s
 
   function startEdit(x: Risk) {
     setEditId(x.id); setShowForm(true); setError(null)
+    document.getElementById('registre-intitule')?.focus() // formulaire déjà ouvert : le ramène à l'écran
     setForm({
       intitule: x.intitule, taxonomieCode: x.taxonomieCode ?? '', familleTic: x.familleRisqueTic ?? '', processusId: x.processusId ?? '',
       entite: x.entite ?? '', proprietaire: x.proprietaire ?? '', statut: x.statut,
@@ -185,7 +184,7 @@ export default function RegistreRisques({ canEdit, canCreateProcesses = false, s
   }
 
   const sel = 'px-2 py-1.5 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
-  const lbl = 'flex flex-col gap-1 text-xs font-medium text-gray-700 dark:text-gray-200'
+  const lbl = 'flex flex-col gap-1 text-sm font-medium text-gray-700 dark:text-gray-200'
   // Sélecteur de cotation : niveaux et libellés de l'ÉCHELLE CONFIGURÉE (pas 1-5 codé en dur).
   // Libellé visible associé (« Gravité (inhérent) »…) : plus de « G »/« V » seuls (audit UX C2).
   const cote = (id: string, v: string, set: (s: string) => void, levels: EchelleNiveau[], nom: string) => (
@@ -197,6 +196,16 @@ export default function RegistreRisques({ canEdit, canCreateProcesses = false, s
     </label>
   )
   const [infoFamille, setInfoFamille] = useState(false)
+  const [trisOuverts, setTrisOuverts] = useState(false)
+  const enTeteId = useId()
+  const [nbPropositions, setNbPropositions] = useState(0)
+  // Note et palier écrits ensemble : la couleur n'est jamais seule à porter le niveau.
+  const classer = creerClasseur(scale)
+  const niveau = (n: number | null, gravite?: number | null, vraisemblance?: number | null) => {
+    const p = n == null ? null : classer({ score: n, gravite, vraisemblance })
+    if (!p) return <span className="text-gray-600">—</span>
+    return <PastilleNiveau niveau={p} score={n} trad={t.niveauxRisque} />
+  }
 
   // Filtres de colonnes « façon tableur » : le serveur fournit les clés distinctes (code, nom, statut), l'écran
   // en affiche les libellés et place les clés autorisées dans l'URL (col_<colonne>).
@@ -230,22 +239,15 @@ export default function RegistreRisques({ canEdit, canCreateProcesses = false, s
   return (
     <div>
       <RisquesViewTabs current="liste" />
-      <div className="flex items-center justify-between mb-1">
-        <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100"><NotebookText size={22} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {r.title}</h1>
-        <div className="flex items-center gap-2">
-          {canEdit && !showForm && <button ref={nouveauRef} onClick={() => { setForm({ ...EMPTY, entite: defaultEntite }); setEditId(null); setError(null); setShowForm(true) }} className="btn-primary text-sm">{r.newBtn}</button>}
-        </div>
-      </div>
-      <p className="text-sm text-gray-500 dark:text-gray-400 mb-5">{r.subtitle}</p>
-      {canEdit && <SectorSuggestionsPanel canCreateProcesses={canCreateProcesses} kinds={['RISK']} associer onImported={() => { void reload() }} />}
-      {canEdit && <PropositionsRisquesTic peutVoir={peutVoirPropositionsTic} onValidee={() => { void reload() }} />}
+      <EnTetePage titre={r.title} sousTitre={r.subtitle}
+        actions={canEdit && !showForm && <button ref={nouveauRef} type="button" onClick={() => { setForm({ ...EMPTY, entite: defaultEntite }); setEditId(null); setError(null); setShowForm(true) }} className="btn-primary text-sm pointer-coarse:min-h-11">{r.newBtn}</button>} />
 
       {info && <p role="status" className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">{info} <a href="/validations" className="underline">{t.doubleValidation.menu}</a></p>}
-      {error && !showForm && <p role="alert" className="mb-4 text-sm text-red-600">{error}</p>}
+      {error && !showForm && <p role="alert" className="mb-4 text-sm text-red-700">{error}</p>}
       {canEdit && showForm && (
         <div {...formDialogProps} aria-label={editId ? r.editTitle : r.addTitle} className="card p-4 mb-5 space-y-3">
-          <p className="text-sm font-semibold text-gray-700 dark:text-gray-200">{editId ? r.editTitle : r.addTitle}</p>
-          {error && <p className="text-xs text-red-600">{error}</p>}
+          <h2 className="text-xl font-semibold text-gray-900">{editId ? r.editTitle : r.addTitle}</h2>
+          {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
           <label htmlFor="registre-intitule" className={lbl}>{r.labelIntitule}
             <input id="registre-intitule" value={form.intitule} onChange={e => setForm(f => ({ ...f, intitule: e.target.value }))} placeholder={r.intitulePlaceholder} className={`${sel} w-full font-normal`} />
           </label>
@@ -269,7 +271,7 @@ export default function RegistreRisques({ canEdit, canCreateProcesses = false, s
           </div>
           {/* Famille de risque TIC : axe distinct de la catégorie (lib/famille-risque-tic), facultatif. Les références
               réglementaires (texte inchangé) restent derrière l'infobulle (i) pour ne pas alourdir le formulaire (C2). */}
-          <div className="flex flex-wrap items-center gap-2 text-xs text-gray-700 dark:text-gray-200">
+          <div className="flex flex-wrap items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
             <label htmlFor="registre-famille-tic" className="font-medium">{r.familleTic.label}</label>
             <select id="registre-famille-tic" value={form.familleTic} onChange={e => setForm(f => ({ ...f, familleTic: e.target.value }))} className={`${sel} w-full max-w-full`}>
               <option value="">{r.familleTic.none}</option>
@@ -277,12 +279,12 @@ export default function RegistreRisques({ canEdit, canCreateProcesses = false, s
             </select>
             <button type="button" onClick={() => setInfoFamille(v => !v)} aria-expanded={infoFamille} aria-controls="registre-famille-tic-hint"
               aria-label={r.familleTic.infoBtn} title={r.familleTic.infoBtn}
-              className="rounded-full p-0.5 text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-100">
+              className="inline-flex size-6 items-center justify-center rounded-full pointer-coarse:size-11 text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-100">
               <Info size={15} aria-hidden="true" />
             </button>
-            {infoFamille && <p id="registre-famille-tic-hint" className="w-full text-[11px] text-gray-600 dark:text-gray-300">{r.familleTic.hint}</p>}
+            {infoFamille && <p id="registre-famille-tic-hint" className="w-full text-sm text-gray-600 dark:text-gray-300">{r.familleTic.hint}</p>}
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 items-end">
+          <div className="grid grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
             {cote('registre-gi', form.gi, v => setForm(f => ({ ...f, gi: v })), graviteLevels, r.cotation.gi)}
             {cote('registre-vi', form.vi, v => setForm(f => ({ ...f, vi: v })), vraisLevels, r.cotation.vi)}
             {cote('registre-gr', form.gr, v => setForm(f => ({ ...f, gr: v })), graviteLevels, r.cotation.gr)}
@@ -295,56 +297,62 @@ export default function RegistreRisques({ canEdit, canCreateProcesses = false, s
           </div>
           <div className="flex gap-2">
             <button onClick={submit} disabled={busy} className="btn-primary text-sm disabled:opacity-50">{editId ? r.save : r.add}</button>
-            <button onClick={fermerFormulaire} className="text-sm text-gray-500 hover:text-gray-700">{r.cancel}</button>
+            <button onClick={fermerFormulaire} className="btn-secondary text-sm">{r.cancel}</button>
           </div>
         </div>
       )}
 
-      <div className="mb-3">
-        <input type="search" value={liste.recherche} onChange={e => liste.setRecherche(e.target.value)} placeholder={t.risques.searchPh} aria-label={t.risques.searchPh} className={`${sel} w-full sm:w-72`} />
+      <div className="mb-3 flex flex-wrap items-center gap-3">
+        <input type="search" value={liste.recherche} onChange={e => liste.setRecherche(e.target.value)} placeholder={t.risques.searchPh} aria-label={t.risques.searchPh} className="input w-full sm:w-72" />
+        <BoutonTris ouvert={trisOuverts} onBascule={() => setTrisOuverts(o => !o)} controle={enTeteId} />
+        {nbPropositions > 0 && <a href="#propositions-tic" className="inline-flex min-h-6 items-center text-sm text-ebios-700 underline pointer-coarse:min-h-11 sm:ml-auto">{t.propositionsTic.compteur.replace('{n}', String(nbPropositions))}</a>}
+        {/* Le panneau de suggestions s'ouvre sous la barre, sur toute la largeur. */}
+        {canEdit && <div className={`has-[section]:w-full [&>div]:mb-0 ${nbPropositions > 0 ? '' : 'sm:ml-auto'}`}><SectorSuggestionsPanel canCreateProcesses={canCreateProcesses} kinds={['RISK']} associer onImported={() => { void reload() }} /></div>}
       </div>
       {filtreNiveau && (
         <div className="mb-3 flex items-center gap-2 text-sm">
           <span className="px-2 py-0.5 rounded-full bg-ebios-100 text-ebios-800 dark:bg-ebios-500/15 dark:text-ebios-300 font-medium">
-            {filtreNiveau === 'eleve' ? t.pilotage.eleves : filtreNiveau === 'moyen' ? t.pilotage.moyens : t.pilotage.faibles}
+            {filtreNiveau === 'nonCote' ? t.cartographie.nonCotes : libelleFiltreNiveau(filtreNiveau, scale, t.niveauxRisque)}
           </span>
-          <button onClick={() => liste.definir({ niveau: null })} className="inline-flex items-center gap-1 text-gray-500 hover:text-gray-800 dark:hover:text-gray-200"><X size={14} /> {t.actions.clearFilters}</button>
+          <button onClick={() => liste.definir({ niveau: null })} className="inline-flex min-h-6 items-center gap-1 text-gray-600 underline hover:text-gray-900 pointer-coarse:min-h-11"><X size={14} aria-hidden="true" /> {t.actions.clearFilters}</button>
         </div>
       )}
-      <div className="card overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-left text-xs uppercase text-gray-500 dark:text-gray-400 border-b border-gray-200 dark:border-gray-700">
-              <ColumnMenu label={r.colIntitule} sortKey="intitule" sort={sort} onSortCycle={onSort} onSortDir={onSortDir} onSortClear={() => setSort(null)} className="px-4 py-3" />
-              <ColumnMenu label={r.colCategory} sortKey="category" sort={sort} onSortCycle={onSort} onSortDir={onSortDir} onSortClear={() => setSort(null)} className="px-4 py-3"
+      <div className="card lg:overflow-x-auto">
+        <table className={CARTES.table}>
+          <thead id={enTeteId} className={CARTES.thead(trisOuverts)}>
+            <tr className={CARTES.trEntete}>
+              <ColumnMenu label={r.colIntitule} sortKey="intitule" sort={sort} onSortCycle={onSort} onSortDir={onSortDir} onSortClear={() => setSort(null)} className={CARTES.th} />
+              <ColumnMenu label={r.colCategory} sortKey="category" sort={sort} onSortCycle={onSort} onSortDir={onSortDir} onSortClear={() => setSort(null)} className={CARTES.th}
                 values={distinctRisk('category')} allowed={colFilters.category} onToggle={onColToggle} onOnly={onColOnly} onClearFilter={onColClear} />
-              <ColumnMenu label={r.colProcess} sortKey="process" sort={sort} onSortCycle={onSort} onSortDir={onSortDir} onSortClear={() => setSort(null)} className="px-4 py-3"
+              <ColumnMenu label={r.colProcess} sortKey="process" sort={sort} onSortCycle={onSort} onSortDir={onSortDir} onSortClear={() => setSort(null)} className={CARTES.th}
                 values={distinctRisk('process')} allowed={colFilters.process} onToggle={onColToggle} onOnly={onColOnly} onClearFilter={onColClear} />
-              <ColumnMenu label={r.colInherent} sortKey="inherent" sort={sort} onSortCycle={onSort} onSortDir={onSortDir} onSortClear={() => setSort(null)} className="px-4 py-3" />
-              <ColumnMenu label={r.colResidual} sortKey="residual" sort={sort} onSortCycle={onSort} onSortDir={onSortDir} onSortClear={() => setSort(null)} className="px-4 py-3" />
-              <ColumnMenu label={r.colStatut} sortKey="statut" sort={sort} onSortCycle={onSort} onSortDir={onSortDir} onSortClear={() => setSort(null)} className="px-4 py-3"
+              <ColumnMenu label={r.colInherent} sortKey="inherent" sort={sort} onSortCycle={onSort} onSortDir={onSortDir} onSortClear={() => setSort(null)} className={CARTES.th} />
+              <ColumnMenu label={r.colResidual} sortKey="residual" sort={sort} onSortCycle={onSort} onSortDir={onSortDir} onSortClear={() => setSort(null)} className={CARTES.th} />
+              <ColumnMenu label={r.colStatut} sortKey="statut" sort={sort} onSortCycle={onSort} onSortDir={onSortDir} onSortClear={() => setSort(null)} className={CARTES.th}
                 values={distinctRisk('statut')} allowed={colFilters.statut} onToggle={onColToggle} onOnly={onColOnly} onClearFilter={onColClear} />
-              <ColumnMenu label={r.colActions} sortKey="actions" sort={sort} onSortCycle={onSort} onSortDir={onSortDir} onSortClear={() => setSort(null)} className="px-4 py-3" />
-              {canEdit && <th className="px-4 py-3" />}
+              <ColumnMenu label={r.colActions} sortKey="actions" sort={sort} onSortCycle={onSort} onSortDir={onSortDir} onSortClear={() => setSort(null)} className={CARTES.th} />
+              {canEdit && <th className="px-3 py-2 max-lg:hidden" />}
             </tr>
           </thead>
-          <tbody>
-            {loading ? <tr><td colSpan={8} className="px-4 py-6 text-gray-400">…</td></tr>
-              : shown.length === 0 ? <tr><td colSpan={8} className="px-4 py-6 text-center text-gray-500 italic">{r.empty}</td></tr>
+          <tbody className={CARTES.tbody}>
+            {loading ? <tr className="max-lg:block"><td colSpan={8} className="px-4 py-6 text-gray-600 max-lg:block">…</td></tr>
+              : shown.length === 0 ? <tr className="max-lg:block"><td colSpan={8} className="px-4 py-6 text-center text-base text-gray-600 max-lg:block"><Illustration id={liste.filtree ? 'V12' : 'V2'} />{r.empty}</td></tr>
               : shown.map(x => (
                 <Fragment key={x.id}>
-                <tr className="border-b border-gray-100 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800/40">
-                  <td className="px-4 py-3 font-medium text-gray-800 dark:text-gray-100">
-                    {x.intitule}
-                    {x.provenance !== 'MANUEL' && <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded-sm bg-ebios-100 text-ebios-700">{x.provenance}</span>}
-                    {x.entite && <span className="block text-xs text-gray-500">{x.entite}</span>}
-                    <div className="mt-1 font-normal"><QualiteDonnee cibleType="RISK_ITEM" cibleId={x.id} statut={x.statutQualite} contestee={x.contestee} enValidation={x.validationEnAttente} blocageDemande={x.blocageDemande} peutDemander={canEdit} onChange={reload} /></div>
+                <tr className={`${CARTES.tr} hover:bg-gray-50`}>
+                  <td className={`${CARTES.td} ${CARTES.large} text-gray-900`}>
+                    <span className="block text-base font-medium wrap-break-word">{x.intitule}</span>
+                    {(x.entite || x.provenance !== 'MANUEL') && <span className="flex flex-wrap items-center gap-x-2 text-sm text-gray-600">
+                      {x.entite && <span>{x.entite}</span>}
+                      {x.provenance !== 'MANUEL' && <span className="rounded-sm bg-ebios-100 px-1.5 text-ebios-800">{(t.filtres.origins as Record<string, string>)[x.provenance] ?? x.provenance}</span>}
+                    </span>}
+                    <div className="mt-1"><QualiteDonnee cibleType="RISK_ITEM" cibleId={x.id} statut={x.statutQualite} contestee={x.contestee} enValidation={x.validationEnAttente} blocageDemande={x.blocageDemande} peutDemander={canEdit} onChange={reload} /></div>
                   </td>
-                  <td className="px-4 py-3 text-gray-500 dark:text-gray-400">{taxoLabel(x.taxonomieCode)}</td>
-                  <td className="px-4 py-3 text-gray-500 dark:text-gray-400">{x.processusNom ?? '—'}</td>
-                  <td className="px-4 py-3">{(() => { const hex = niveauHex(x.niveauInherent, scale.seuilsMatrice); return <span className="text-[11px] px-2 py-0.5 rounded-full font-medium" style={hex ? { backgroundColor: hex, color: readableTextColor(hex) } : undefined}>{x.niveauInherent ?? '—'}</span> })()}</td>
-                  <td className="px-4 py-3">
-                    {(() => { const hex = niveauHex(x.niveauResiduel, scale.seuilsMatrice); return <span className="text-[11px] px-2 py-0.5 rounded-full font-medium" style={hex ? { backgroundColor: hex, color: readableTextColor(hex) } : undefined}>{x.niveauResiduel ?? '—'}</span> })()}
+                  <td data-libelle={r.colCategory} className={`${CARTES.td} ${CARTES.libelle} text-gray-600 max-lg:order-3`}>{taxoLabel(x.taxonomieCode)}</td>
+                  <td data-libelle={r.colProcess} className={`${CARTES.td} ${CARTES.libelle} text-gray-600 max-lg:order-3`}>{x.processusNom ?? '—'}</td>
+                  <td data-libelle={r.colInherent} className={`${CARTES.td} ${CARTES.libelle} max-lg:order-1`}>{niveau(x.niveauInherent)}</td>
+                  <td data-libelle={r.colResidual} className={`${CARTES.td} ${CARTES.libelle} max-lg:order-1`}>
+                    {niveau(x.niveauResiduel)}
                     {x.controleEfficacite && x.controleEfficacite.vraisemblanceSuggeree != null && x.controleEfficacite.evaluees > 0 && x.controleEfficacite.vraisemblanceSuggeree !== x.vraisemblanceResiduelle && (
                       <button
                         onClick={() => appliquerSuggestion(x, 'controles')}
@@ -352,7 +360,7 @@ export default function RegistreRisques({ canEdit, canCreateProcesses = false, s
                           .replace('{n}', String(x.controleEfficacite.evaluees))
                           .replace('{t}', String(x.controleEfficacite.tauxConformite))
                           .replace('{v}', String(x.controleEfficacite.vraisemblanceSuggeree))}
-                        className="block mt-1 text-[10px] text-ebios-600 hover:underline whitespace-nowrap"
+                        className="mt-1 block min-h-6 text-left text-sm text-ebios-700 hover:underline pointer-coarse:min-h-11"
                       >
                         {r.calibration.badgeControles.replace('{v}', String(x.controleEfficacite.vraisemblanceSuggeree))}
                       </button>
@@ -363,7 +371,7 @@ export default function RegistreRisques({ canEdit, canCreateProcesses = false, s
                         title={r.calibration.hint
                           .replace('{n}', String(x.calibration.occurrences))
                           .replace('{v}', String(x.calibration.vraisemblanceSuggeree))}
-                        className="block mt-1 text-[10px] text-ebios-600 hover:underline whitespace-nowrap"
+                        className="mt-1 block min-h-6 text-left text-sm text-ebios-700 hover:underline pointer-coarse:min-h-11"
                       >
                         {r.calibration.badge
                           .replace('{n}', String(x.calibration.occurrences))
@@ -371,21 +379,24 @@ export default function RegistreRisques({ canEdit, canCreateProcesses = false, s
                       </button>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-xs text-gray-500 dark:text-gray-400">{(r.statuts as Record<string, string>)[x.statut] ?? x.statut}</td>
-                  <td className="px-4 py-3">
-                    <button onClick={() => setExpandedId(id => id === x.id ? null : x.id)} className="inline-flex items-center gap-1.5 text-xs">
+                  <td data-libelle={r.colStatut} className={`${CARTES.td} ${CARTES.libelle} text-gray-700 max-lg:order-2`}>{(r.statuts as Record<string, string>)[x.statut] ?? x.statut}</td>
+                  <td data-libelle={r.colActions} className={`${CARTES.td} ${CARTES.libelle} max-lg:order-2`}>
+                    <button type="button" aria-expanded={expandedId === x.id} onClick={() => setExpandedId(id => id === x.id ? null : x.id)} className="inline-flex min-h-6 items-center gap-1.5 text-sm pointer-coarse:min-h-11">
+                      <span className="sr-only">{r.colActions} — {x.intitule} : </span>
                       <ProgressBadge s={x.actionsSummary} labels={r.plan} />
-                      <span className="text-gray-500">{expandedId === x.id ? '▾' : '▸'}</span>
+                      <ChevronDown size={16} aria-hidden="true" className={`shrink-0 text-gray-600 ${expandedId === x.id ? 'rotate-180' : ''}`} />
                     </button>
                   </td>
-                  {canEdit && <td className="px-4 py-3 whitespace-nowrap text-right">
-                    <button onClick={() => startEdit(x)} className="text-xs text-ebios-600 hover:underline mr-2">{r.edit}</button>
-                    <button onClick={() => remove(x.id)} className="text-xs text-red-700 hover:underline">{r.delete}</button>
+                  {canEdit && <td className={`${CARTES.td} ${CARTES.large} max-lg:order-4 lg:text-right`}>
+                    <span className="inline-flex items-center gap-1">
+                      <button type="button" onClick={() => startEdit(x)} className="btn-secondary px-3 py-1.5 text-sm pointer-coarse:min-h-11">{r.edit}</button>
+                      <MenuActions variante="icone" libelle={t.nav.plusActionsDe.replace('{nom}', x.intitule)} actions={[{ libelle: r.delete, danger: true, onSelect: () => remove(x.id) }]} />
+                    </span>
                   </td>}
                 </tr>
                 {expandedId === x.id && (
-                  <tr className="bg-gray-50/60 dark:bg-gray-800/30">
-                    <td colSpan={canEdit ? 8 : 7} className="px-4 py-4">
+                  <tr className="bg-gray-50 max-lg:block">
+                    <td colSpan={canEdit ? 8 : 7} className="px-4 py-4 max-lg:block">
                       <RiskActionsPanel riskId={x.id} canEdit={canEdit} onChange={reload} />
                       <RiskTiersPanel riskId={x.id} />
                     </td>
@@ -397,20 +408,22 @@ export default function RegistreRisques({ canEdit, canCreateProcesses = false, s
         </table>
       </div>
       <Pagination pagination={liste.pagination} onPage={page => liste.definir({ page })} onTaille={taille => liste.definir({ taille })} />
+      {/* Montées une fois la liste connue : repliées si le registre n'est pas vide. */}
+      {canEdit && !loading && <PropositionsRisquesTic peutVoir={peutVoirPropositionsTic} repliee={(synthese?.total ?? 0) > 0} onNombre={setNbPropositions} onValidee={() => { void reload() }} />}
     </div>
   )
 }
 
 // Pastille de synthèse du plan d'action : taux d'avancement + alerte de retard.
 function ProgressBadge({ s, labels }: { s: ActionsSummary; labels: Record<string, string> }) {
-  if (s.total === 0) return <span className="text-[11px] px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 dark:bg-gray-700">{labels.none}</span>
+  if (s.total === 0) return <span className="text-sm px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 dark:bg-gray-700">{labels.none}</span>
   const cls = s.enRetard > 0 ? 'bg-red-100 text-red-800 dark:bg-red-500/20 dark:text-red-300'
     : s.tauxAvancement === 100 ? 'bg-green-100 text-green-800 dark:bg-green-500/15 dark:text-green-300'
     : 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300'
   return (
-    <span className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${cls}`}>
+    <span className={`whitespace-nowrap text-sm px-2 py-0.5 rounded-full font-medium ${cls}`}>
       {s.tauxAvancement}% · {s.faits}/{s.total}
-      {s.enRetard > 0 && <span className="ml-1"><AlertTriangle size={15} className="inline align-[-0.15em] mr-1 text-amber-600" aria-hidden="true" /> {s.enRetard}</span>}
+      {s.enRetard > 0 && <span className="ml-1"><AlertTriangle size={15} className="inline align-[-0.15em] mr-1" aria-hidden="true" /> {s.enRetard}</span>}
     </span>
   )
 }

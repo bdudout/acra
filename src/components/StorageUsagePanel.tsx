@@ -94,7 +94,7 @@ export default function StorageUsagePanel() {
   if (data.scope === 'organization') {
     return (
       <section className="space-y-2">
-        <h3 className="flex items-center gap-1.5 text-sm font-semibold text-gray-800"><HardDrive size={15} aria-hidden="true" /> {s.title}</h3>
+        <h2 className="flex items-center gap-2 text-xl font-semibold text-gray-900"><HardDrive size={20} aria-hidden="true" /> {s.title}</h2>
         <p className="text-sm">{fill(s.docCount, { n: String(data.documents.count) })}</p>
         <p className="text-sm text-gray-600">{fill(s.docTotal, { size: size(data.documents.totalBytes) })}</p>
       </section>
@@ -113,34 +113,34 @@ export default function StorageUsagePanel() {
   const cats = s.cats as Record<string, string>
   const countOf = (id: string) => preview.find(p => p.id === id)?.count ?? 0
   const toggle = (id: CleanupId) => setSelected(cur => (cur.includes(id) ? cur.filter(x => x !== id) : CLEANUP_CATEGORIES.map(c => c.id).filter(x => cur.includes(x) || x === id)))
-  const blockCls = 'rounded-md border border-gray-200 p-3 space-y-1 text-sm'
+  const blockCls = 'rounded-lg border border-gray-200 p-4 space-y-1.5 text-sm'
 
   return (
-    <section className="space-y-3">
+    <section className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="flex items-center gap-1.5 text-sm font-semibold text-gray-800"><HardDrive size={15} aria-hidden="true" /> {s.title}</h3>
-        <button type="button" className="btn-secondary flex items-center gap-1 text-xs disabled:opacity-50" disabled={busy} onClick={() => void load(true)}><RefreshCw size={12} aria-hidden="true" /> {s.refresh}</button>
+        <h2 className="flex items-center gap-2 text-xl font-semibold text-gray-900"><HardDrive size={20} aria-hidden="true" /> {s.title}</h2>
+        <button type="button" className="btn-secondary flex items-center gap-1.5 text-sm disabled:opacity-50" disabled={busy} onClick={() => void load(true)}><RefreshCw size={14} aria-hidden="true" /> {s.refresh}</button>
       </div>
-      <p className="text-xs text-gray-500">{s.intro} {fill(s.measured, { when: when(r.measuredAt) })}</p>
+      <p className="text-sm text-gray-600">{fill(s.measured, { when: when(r.measuredAt) })}</p>
       {alerts.map(a => (
-        <p key={a.kind} role="alert" className={`flex items-center gap-1.5 rounded-sm px-3 py-2 text-sm ${COLOR[a.status]}`}><AlertTriangle size={15} aria-hidden="true" /> {alertText(a)}</p>
+        <p key={a.kind} role="alert" className={`flex items-start gap-2 rounded-lg px-3 py-2 text-sm ${COLOR[a.status]}`}><AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" /> <span>{alertText(a)}</span></p>
       ))}
 
       <div className="grid gap-3 md:grid-cols-2">
         <div data-testid="block-db" className={blockCls}>
           <p className="flex items-center justify-between font-medium">{s.db} {badge(r.db.status)}</p>
           <p>{s.dbTotal} : {size(r.db.totalBytes)}</p>
-          <p className="text-xs text-gray-500">{s.dbTables}</p>
-          <ul className="text-xs text-gray-700">
+          <p className="text-sm text-gray-600">{s.dbTables}</p>
+          <ul className="text-sm text-gray-700">
             {r.db.tables.map(tb => (
-              <li key={tb.name}>{tb.name} · {size(tb.totalBytes)} · {tb.live} {s.live} · {tb.dead} {s.dead} {tb.vacuum && <strong className="text-amber-700">{s.vacuum}</strong>}</li>
+              <li key={tb.name} className="wrap-anywhere">{tb.name} · {size(tb.totalBytes)} · {tb.live} {s.live} · {tb.dead} {s.dead} {tb.vacuum && <strong className="text-amber-800">{s.vacuum}</strong>}</li>
             ))}
           </ul>
           {r.db.tables.some(tb => tb.vacuum) && (
             <div className="space-y-1">
-              <p className="text-xs text-gray-500">{s.vacuumNote}</p>
+              <p className="text-sm text-gray-600">{s.vacuumNote}</p>
               <button type="button" className="btn-secondary text-sm disabled:opacity-50" disabled={busy} onClick={() => void runVacuum(r.db.tables.filter(tb => tb.vacuum).map(tb => tb.name))}>{s.vacuumButton}</button>
-              {vacMessage && <p className="text-xs text-ebios-700">{vacMessage}</p>}
+              {vacMessage && <p className="text-sm text-ebios-700">{vacMessage}</p>}
             </div>
           )}
         </div>
@@ -148,45 +148,47 @@ export default function StorageUsagePanel() {
         <div data-testid="block-documents" className={blockCls}>
           <p className="flex items-center justify-between font-medium">{s.docs} {badge(r.documents.status)}</p>
           <p>{fill(s.docCount, { n: String(r.documents.count) })} · {fill(s.docTotal, { size: size(r.documents.totalBytes) })}</p>
-          <p className="text-xs text-gray-600">{r.documents.volume ? fill(s.docFree, { free: size(r.documents.volume.freeBytes), total: size(r.documents.volume.totalBytes), percent: String(r.documents.volume.percent) }) : s.docS3}</p>
-          {r.documents.byOrg.length > 0 && (<><p className="text-xs text-gray-500">{s.docOrg}</p>
-            <ul className="text-xs text-gray-700">{r.documents.byOrg.map(o => <li key={o.organizationId}><span>{o.name}</span> · {o.count} · {size(o.bytes)}</li>)}</ul></>)}
+          <p className="text-sm text-gray-600">{r.documents.volume ? fill(s.docFree, { free: size(r.documents.volume.freeBytes), total: size(r.documents.volume.totalBytes), percent: String(r.documents.volume.percent) }) : s.docS3}</p>
+          {r.documents.byOrg.length > 0 && (<><p className="text-sm text-gray-600">{s.docOrg}</p>
+            <ul className="text-sm text-gray-700">{r.documents.byOrg.map(o => <li key={o.organizationId}><span>{o.name}</span> · {o.count} · {size(o.bytes)}</li>)}</ul></>)}
         </div>
 
         <div data-testid="block-backups" className={blockCls}>
           <p className="flex items-center justify-between font-medium">{s.bk} {badge(r.backups?.status ?? 'UNKNOWN')}</p>
           {r.backups ? (<>
             <p>{fill(s.bkPoints, { n: String(r.backups.points), size: size(r.backups.totalBytes) })}</p>
-            {r.backups.freeBytes !== null && <p className="text-xs text-gray-600">{fill(s.bkFree, { free: size(r.backups.freeBytes) })}</p>}
-            {r.backups.oldestAt && r.backups.newestAt && <p className="text-xs text-gray-600">{fill(s.bkRange, { oldest: new Date(r.backups.oldestAt).toLocaleDateString(locale), newest: new Date(r.backups.newestAt).toLocaleDateString(locale) })}</p>}
-          </>) : <p className="text-xs text-gray-600">{s.bkNone}</p>}
+            {r.backups.freeBytes !== null && <p className="text-sm text-gray-600">{fill(s.bkFree, { free: size(r.backups.freeBytes) })}</p>}
+            {r.backups.oldestAt && r.backups.newestAt && <p className="text-sm text-gray-600">{fill(s.bkRange, { oldest: new Date(r.backups.oldestAt).toLocaleDateString(locale), newest: new Date(r.backups.newestAt).toLocaleDateString(locale) })}</p>}
+          </>) : <p className="text-sm text-gray-600">{s.bkNone}</p>}
         </div>
 
         <div data-testid="block-host" className={blockCls}>
           <p className="flex items-center justify-between font-medium">{s.host} {badge(r.host?.status ?? 'UNKNOWN')}</p>
           {r.host ? (<>
-            <p className="text-xs text-gray-700">{s.hostImages} {size(r.host.images.sizeBytes)} · {s.hostCache} {size(r.host.buildCache.sizeBytes)} · {s.hostVolumes} {size(r.host.volumes.sizeBytes)} · {s.hostContainers} {size(r.host.containers.sizeBytes)}</p>
+            <p className="text-sm text-gray-700">{s.hostImages} {size(r.host.images.sizeBytes)} · {s.hostCache} {size(r.host.buildCache.sizeBytes)} · {s.hostVolumes} {size(r.host.volumes.sizeBytes)} · {s.hostContainers} {size(r.host.containers.sizeBytes)}</p>
             <p>{fill(s.hostReclaim, { size: size(r.host.reclaimableBytes) })}</p>
-            <p className="text-xs text-gray-500">{s.hostHint}</p>
-          </>) : <p className="text-xs text-gray-600">{s.hostNone}</p>}
+            <p className="text-sm text-gray-600">{s.hostHint}</p>
+          </>) : <p className="text-sm text-gray-600">{s.hostNone}</p>}
         </div>
       </div>
 
-      <p data-testid="trend" className="text-xs text-gray-600"><strong>{s.trend}</strong> : {days === null ? s.trendNone : fill(s.trendFull, { days: String(days) })}</p>
+      <p data-testid="trend" className="text-sm text-gray-600"><strong>{s.trend}</strong> : {days === null ? s.trendNone : fill(s.trendFull, { days: String(days) })}</p>
 
       <div data-testid="block-cleanable" className={blockCls}>
         <p className="font-medium">{s.clTitle}</p>
         <p>{fill(s.clLine, { count: String(r.cleanable.count), size: size(r.cleanable.bytes) })}</p>
-        <p className="text-xs text-gray-600">{r.cleanup.autoCleanup ? s.clAuto : '—'} · {r.cleanup.lastCleanupAt ? fill(s.clLast, { when: when(r.cleanup.lastCleanupAt) }) : s.clNever}</p>
+        <p className="text-sm text-gray-600">{r.cleanup.autoCleanup ? s.clAuto : '—'} · {r.cleanup.lastCleanupAt ? fill(s.clLast, { when: when(r.cleanup.lastCleanupAt) }) : s.clNever}</p>
+        <div className="flex flex-wrap gap-2 pt-1">
         <button type="button" className="btn-secondary text-sm disabled:opacity-50" disabled={r.cleanable.count === 0} onClick={() => { setClMessage(null); setOpen(o => !o) }}>{s.clButton}</button>
-        <button type="button" className="btn-secondary ml-2 text-sm disabled:opacity-50" disabled>{s.reportsButton}</button>
-        <p className="text-xs text-gray-500">{s.reportsNone}</p>
+        <button type="button" className="btn-secondary text-sm disabled:opacity-50" disabled>{s.reportsButton}</button>
+        </div>
+        <p className="text-sm text-gray-600">{s.reportsNone}</p>
         {open && (
           <div {...dialogProps} aria-label={s.clModal} className="mt-2 space-y-2 rounded-md border border-gray-200 p-3">
-            <p className="text-xs text-gray-500">{s.clIntro}</p>
+            <p className="text-sm text-gray-600">{s.clIntro}</p>
             <ul className="space-y-1">
               {CLEANUP_CATEGORIES.map(c => (
-                <li key={c.id}><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={selected.includes(c.id)} onChange={() => toggle(c.id)} /> {cats[c.id]} <span className="text-xs text-gray-500">({countOf(c.id)})</span></label></li>
+                <li key={c.id}><label className="flex min-h-8 items-center gap-2 text-sm pointer-coarse:min-h-11"><input type="checkbox" checked={selected.includes(c.id)} onChange={() => toggle(c.id)} /> {cats[c.id]} <span className="text-sm text-gray-600">({countOf(c.id)})</span></label></li>
               ))}
             </ul>
             <div className="flex items-center gap-3">
@@ -197,12 +199,14 @@ export default function StorageUsagePanel() {
         )}
       </div>
 
-      <div className="flex flex-wrap items-end gap-3 text-sm">
-        <span className="font-medium">{s.thTitle}</span>
-        <label className="flex items-center gap-1">{s.thWarn}<input type="number" className="input w-16" value={warn} onChange={e => setWarn(e.target.value)} /></label>
-        <label className="flex items-center gap-1">{s.thCrit}<input type="number" className="input w-16" value={crit} onChange={e => setCrit(e.target.value)} /></label>
+      <div className="border-t border-gray-200 pt-4 text-sm">
+        <h3 className="mb-2 font-semibold text-gray-900">{s.thTitle}</h3>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <label className="flex items-center gap-2">{s.thWarn}<input type="number" className="input w-20" value={warn} onChange={e => setWarn(e.target.value)} /></label>
+        <label className="flex items-center gap-2">{s.thCrit}<input type="number" className="input w-20" value={crit} onChange={e => setCrit(e.target.value)} /></label>
         <button type="button" className="btn-secondary text-sm disabled:opacity-50" disabled={busy} onClick={() => void saveThresholds()}>{s.thSave}</button>
-        {thMessage && <span className="text-xs text-ebios-700">{thMessage}</span>}
+        {thMessage && <span className="text-sm text-ebios-700">{thMessage}</span>}
+        </div>
       </div>
     </section>
   )

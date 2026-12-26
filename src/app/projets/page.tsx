@@ -1,6 +1,5 @@
 import { notFound, redirect } from 'next/navigation'
 import { getServerSession } from 'next-auth'
-import { Briefcase } from 'lucide-react'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { getAnalyseScope } from '@/lib/org-context.server'
@@ -42,12 +41,8 @@ export default async function ProjetsPage({ searchParams }: { searchParams: Prom
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       <Navbar />
-      <main id="main-content" className="max-w-6xl mx-auto px-4 py-8">
-        <header className="mb-6">
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100"><Briefcase size={24} className="inline align-[-0.16em] mr-2 text-ebios-600" aria-hidden="true" />{t.projets.title}</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">{t.projets.subtitle}</p>
-        </header>
-        <ProjetsManager projets={projets} canCreate={Boolean(scope.activeOrgId) && canCreateAnalyse({ id: userId, role: scope.role }, await optionsStructure(scope.activeOrgId))} />
+      <main id="main-content" className="cadre py-8">
+        <ProjetsManager titre={t.projets.title} sousTitre={t.projets.subtitle} projets={projets} canCreate={Boolean(scope.activeOrgId) && canCreateAnalyse({ id: userId, role: scope.role }, await optionsStructure(scope.activeOrgId))} />
       </main>
     </div>
   )

@@ -3,6 +3,7 @@
 // TERMINE) et analyses approuvées comptées avec les terminées. Libellés : `t.statusLabels[cle]`.
 // Fusion visuelle (2026-12-18) : une TERMINE issue d'une approbation s'affiche et se compte « Approuvée ».
 import { cleLibelleStatut, estCloturee, statutAffiche } from '@/lib/analyse-statut-affichage'
+import { DEFAULT_METHOD, isRiskMethod, type RiskMethod } from '@/lib/methodes'
 
 export type StatutAnalyseAffiche = 'EN_COURS' | 'SOUMIS' | 'APPROUVE' | 'REJETE' | 'TERMINE'
 export type TonStatut = 'encours' | 'soumis' | 'finalise' | 'rejete'
@@ -13,7 +14,7 @@ const TONS: Record<StatutAnalyseAffiche, TonStatut> = {
 
 /** Classes de badge par teinte (statiques, hors i18n). */
 export const CLASSES_TON: Record<TonStatut, string> = {
-  encours:  'bg-orange-100 text-orange-700',
+  encours:  'bg-gray-100 text-gray-700',
   soumis:   'bg-blue-100 text-blue-700',
   finalise: 'bg-green-100 text-green-700',
   rejete:   'bg-red-100 text-red-700',
@@ -47,4 +48,17 @@ export function compterStatutsAnalyses(analyses: { statut: string | null; approu
     terminees: n('TERMINE'),
     finalisees: analyses.filter(a => estFinalisee(a.statut)).length,
   }
+}
+
+/** Seul EBIOS RM avance d'atelier en atelier ; les autres méthodes (projet 360, ISO…) ne font pas progresser `atelierCourant`. */
+export function parcoursEnAteliers(methode: string | null | undefined): boolean {
+  return (methode ?? DEFAULT_METHOD) === DEFAULT_METHOD
+}
+
+const CLES_METHODE: Record<RiskMethod, string> = {
+  EBIOS_RM: 'ebiosRm', ISO_27005: 'iso27005', NIST_800_30: 'nist80030', ISO_31000: 'iso31000', PROJET_360: 'projet360',
+}
+/** Clé de `t.methodes` d'une méthode d'analyse (méthode inconnue → EBIOS RM, le défaut). */
+export function cleLibelleMethode(methode: string | null | undefined): string {
+  return CLES_METHODE[isRiskMethod(methode) ? methode : DEFAULT_METHOD]
 }

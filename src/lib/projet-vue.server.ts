@@ -3,6 +3,8 @@
 // plans d'action (par priorité) et indicateurs (date de mise en service comprise), analyses cyber liées accessibles et
 // leurs risques à traiter non importés, droits de validation (mêmes règles que la page de l'analyse : rôle effectif
 // dans l'organisation, petite structure, auto-validation mono-utilisateur).
+import { SELECT_LIENS_PLAN } from '@/lib/plan-action-ajustement'
+import { plansDeLAnalyse } from '@/lib/plan-action-fiche.server'
 import { prisma } from '@/lib/prisma'
 import { analyseAccessWhere, getEffectiveRoleForOrg } from '@/lib/org-context.server'
 import { getOrgConfig, optionsStructure } from '@/lib/org-config.server'
@@ -60,11 +62,11 @@ export async function chargerVueProjet(id: string, userId: string, instanceRole:
   const synthese = syntheseProjet(analyse.risques, ctx)
 
   // Plans rattachés aux risques du projet (terminés compris : avancement), ordonnés par priorité.
-  const plansBruts = analyse.organizationId ? await prisma.planAction.findMany({
+  const plansBruts = analyse.organizationId ? await plansDeLAnalyse(analyse.organizationId, await prisma.planAction.findMany({
     where: { organizationId: analyse.organizationId, liens: { some: { type: 'RISQUE_ANALYSE', ref: analyse.id } } },
-    select: { id: true, titre: true, statut: true, priorite: true, echeance: true, porteur: true, liens: { where: { type: 'RISQUE_ANALYSE', ref: analyse.id }, select: { targetId: true } } },
+    select: { id: true, titre: true, statut: true, priorite: true, echeance: true, porteur: true, ...SELECT_LIENS_PLAN },
     take: 500,
-  }) : []
+  }), analyse.id, { id: userId, role }) : []
   const risqueParId = new Map(analyse.risques.map(r => [r.id, r]))
   const refs = refsRisquesCotes(analyse.risques)
   const plans = trierPlansParPriorite(plansBruts.map(pl => ({
@@ -111,7 +113,7 @@ export async function chargerVueProjet(id: string, userId: string, instanceRole:
       analyseId: analyse.id, statut: analyse.risquesResiduelsStatut ?? 'EN_ATTENTE',
       le: analyse.risquesResiduelsLe ? analyse.risquesResiduelsLe.toISOString() : null,
       commentaire: analyse.risquesResiduelsCommentaire ?? null,
-      statutAnalyse: analyse.statut, resume: resumeRisquesResiduels(analyse.risques), risquesHref: riskTreatmentHref(analyse.id, analyse.methode),
+      statutAnalyse: analyse.statut, resume: resumeRisquesResiduels(analyse.risques, scale), risquesHref: riskTreatmentHref(analyse.id, analyse.methode),
       canAct: canAcceptResidualRisks(userWorkflow, orgConfig.acceptationRisquesActive),
       gelActive: orgConfig.gelApresAcceptationActive, canReopen: canEdit, locale,
     } : undefined,

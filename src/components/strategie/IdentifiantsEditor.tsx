@@ -20,37 +20,37 @@ export default function IdentifiantsEditor({ value, onChange }: { value: Identif
   const { t } = useTranslation()
   const u = t.strategie.ui
   const id = useId()
-  const champ = 'mt-1 block w-full rounded-sm border border-gray-300 bg-white px-2 py-1.5 text-sm dark:bg-gray-800 dark:border-gray-600'
+  const champ = 'mt-1 block min-h-10 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-normal dark:bg-gray-800 dark:border-gray-600'
   const liste = value.identifiantsExternes
   const maj = (i: number, p: Partial<IdentifiantExterne>) => onChange({ ...value, identifiantsExternes: liste.map((e, k) => (k === i ? { ...e, ...p } : e)) })
 
   return (
     <fieldset className="space-y-2">
-      <legend className="text-xs font-semibold text-gray-700 dark:text-gray-200">{u.identifiantsInternes}</legend>
-      <label className="block text-xs text-gray-600 dark:text-gray-300">{u.referenceInterne}
+      <legend className="text-sm font-semibold text-gray-700 dark:text-gray-200">{u.identifiantsInternes}</legend>
+      <label className="block text-sm text-gray-600 dark:text-gray-300">{u.referenceInterne}
         <input className={champ} maxLength={REFERENCE_INTERNE_MAX} value={value.referenceInterne}
           onChange={e => onChange({ ...value, referenceInterne: e.target.value })} />
       </label>
       <div>
-        <p className="text-xs text-gray-600 dark:text-gray-300">{u.identifiantsExternes}</p>
-        <p id={`${id}-aide`} className="text-xs text-gray-600 dark:text-gray-400">{u.identifiantsAide}</p>
+        <p className="text-sm text-gray-600 dark:text-gray-300">{u.identifiantsExternes}</p>
+        <p id={`${id}-aide`} className="text-sm text-gray-600 dark:text-gray-400">{u.identifiantsAide}</p>
         <ul className="space-y-1.5 mt-1">
           {liste.map((e, i) => (
             <li key={i} className="flex items-end gap-2">
-              <label className="flex-1 text-xs text-gray-600 dark:text-gray-300">
+              <label className="flex-1 text-sm text-gray-600 dark:text-gray-300">
                 <span aria-hidden="true">{u.systeme}</span>
                 <input className={champ} aria-label={`${u.systeme} ${i + 1}`} maxLength={IDENTIFIANT_SYSTEME_MAX} value={e.systeme} onChange={ev => maj(i, { systeme: ev.target.value })} />
               </label>
-              <label className="flex-1 text-xs text-gray-600 dark:text-gray-300">
+              <label className="flex-1 text-sm text-gray-600 dark:text-gray-300">
                 <span aria-hidden="true">{u.valeur}</span>
                 <input className={champ} aria-label={`${u.valeur} ${i + 1}`} maxLength={IDENTIFIANT_VALEUR_MAX} value={e.valeur} onChange={ev => maj(i, { valeur: ev.target.value })} />
               </label>
-              <button type="button" className="btn-secondary text-xs p-1.5" aria-label={u.retirerIdentifiant.replace('{n}', String(i + 1))}
+              <button type="button" className="btn-secondary p-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 inline-flex items-center justify-center" aria-label={u.retirerIdentifiant.replace('{n}', String(i + 1))}
                 onClick={() => onChange({ ...value, identifiantsExternes: liste.filter((_, k) => k !== i) })}><X size={14} aria-hidden="true" /></button>
             </li>
           ))}
         </ul>
-        <button type="button" className="btn-secondary text-xs mt-1.5 inline-flex items-center gap-1" aria-describedby={`${id}-aide`}
+        <button type="button" className="btn-secondary text-sm mt-1.5 inline-flex items-center gap-1" aria-describedby={`${id}-aide`}
           disabled={liste.length >= IDENTIFIANTS_EXTERNES_MAX}
           onClick={() => onChange({ ...value, identifiantsExternes: [...liste, { systeme: '', valeur: '' }] })}>
           <Plus size={13} aria-hidden="true" />{u.ajouterIdentifiant}
@@ -81,13 +81,13 @@ export function IdentifiantsCompacts({ referenceInterne, identifiantsExternes, o
   const n = nombreIdentifiants({ referenceInterne, identifiantsExternes })
   if (!onSave && n === 0) return null
   return (
-    <div className="text-xs">
-      <button type="button" aria-expanded={ouvert} className="text-gray-500 dark:text-gray-400 hover:underline"
+    <div className={`text-sm ${ouvert ? 'w-full' : ''}`}>
+      <button type="button" aria-expanded={ouvert} className="min-h-6 text-gray-600 underline-offset-2 hover:underline dark:text-gray-300 pointer-coarse:min-h-11"
         onClick={() => { if (!ouvert) setSaisie(init()); setOuvert(!ouvert) }}>{u.identifiantsInternesN.replace('{n}', String(n))}</button>
       {ouvert && <div className="mt-2 space-y-2">
         {onSave ? (<>
           <IdentifiantsEditor value={saisie} onChange={setSaisie} />
-          <button type="button" className="btn-primary text-xs" onClick={() => { void onSave(identifiantsPourApi(saisie)) }}>{u.enregistrer}</button>
+          <button type="button" className="btn-primary text-sm" onClick={() => { void onSave(identifiantsPourApi(saisie)) }}>{u.enregistrer}</button>
         </>) : (
           <p className="text-gray-600 dark:text-gray-300">{[referenceInterne, ...(identifiantsExternes ?? []).map(e => `${e.systeme} ${e.valeur}`)].filter(Boolean).join(', ')}</p>
         )}

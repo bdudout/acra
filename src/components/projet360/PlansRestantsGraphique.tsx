@@ -30,9 +30,9 @@ export default function PlansRestantsGraphique({ data }: { data: DonneesRestants
   const graduations = [0, Math.round(data.total / 2), data.total].filter((v, i, a) => a.indexOf(v) === i)
 
   return (
-    <figure className="card p-5">
-      <figcaption className="text-base font-semibold text-gray-900 dark:text-gray-100">{l.plansRestants}</figcaption>
-      <p className="mb-2 text-xs text-gray-500 dark:text-gray-400">{l.plansRestantsHint}</p>
+    <figure className="card p-4 sm:p-6">
+      <figcaption className="text-xl font-semibold text-gray-900 dark:text-gray-100">{l.plansRestants}</figcaption>
+      <p className="mb-2 mt-1 text-sm text-gray-600 dark:text-gray-300">{l.plansRestantsHint}</p>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={description} className="h-auto w-full">
         {graduations.map(v => (
           <g key={v}>
@@ -47,7 +47,7 @@ export default function PlansRestantsGraphique({ data }: { data: DonneesRestants
         <line x1={x(jour)} x2={x(jour)} y1={M.h} y2={H - M.b} stroke={C.jour} strokeWidth={1} strokeDasharray="2 3" />
         <circle cx={x(jour)} cy={y(data.aujourdhui.restants)} r={5} fill={C.jour} />
       </svg>
-      <div className="mt-2 flex flex-wrap gap-4 text-xs text-gray-600 dark:text-gray-300">
+      <div className="mt-2 flex flex-wrap gap-4 text-sm text-gray-600 dark:text-gray-300">
         <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="inline-block h-0.5 w-5" style={{ backgroundColor: C.prevu }} />{l.prevu}</span>
         <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="inline-block h-0 w-5 border-t-2 border-dashed" style={{ borderColor: C.cible }} />{l.cible}</span>
         <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="inline-block h-2.5 w-2.5 rounded-full" style={{ backgroundColor: C.jour }} />{l.aujourdhui}</span>

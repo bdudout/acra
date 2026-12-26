@@ -9,6 +9,7 @@
 import { prisma } from './prisma'
 import { normalizeMesure, normalizeIncident } from './action-items'
 import type { PlanActionLienType } from './plan-action'
+import { analyseWhereClause, type UserRole } from './permissions'
 
 interface ModulesLike { incidentsActive: boolean }
 
@@ -26,14 +27,14 @@ export interface PromotableAction {
 }
 
 /**
- * Actions promotables de l'org : mesures d'analyse (toujours) + incidents ouverts
+ * Actions promotables de l'org : mesures des analyses que l'utilisateur LIT (analyses privées exclues) + incidents ouverts
  * (si module actif). Les actions du registre / conformité / orphelines sont déjà
  * des PlanAction → exclues (elles se rattachent directement).
  */
-export async function gatherPromotableActions(orgId: string, mod: ModulesLike): Promise<PromotableAction[]> {
+export async function gatherPromotableActions(orgId: string, mod: ModulesLike, acteur: { id: string; role: UserRole }): Promise<PromotableAction[]> {
   const [mesures, incidents] = await Promise.all([
     prisma.mesure.findMany({
-      where: { analyse: { organizationId: orgId } },
+      where: { analyse: { AND: [{ organizationId: orgId }, analyseWhereClause(acteur.id, acteur.role, { visibleOrgIds: [orgId], isSuperAdmin: false })] } },
       select: { id: true, nom: true, description: true, statut: true, priorite: true, responsable: true, entite: true, echeance: true, analyseId: true },
     }),
     mod.incidentsActive
@@ -50,7 +51,7 @@ export async function gatherPromotableActions(orgId: string, mod: ModulesLike): 
     out.push({
       key: `MESURE:${m.id}`, titre: it.titre, porteur: it.porteur,
       echeance: it.echeance ? it.echeance.toISOString() : null, priorite: it.priorite, statut: it.statut,
-      origine: 'risque', originLien: { type: 'ANALYSE', targetId: m.analyseId, label: it.titre.slice(0, 200) },
+      origine: 'risque', originLien: { type: 'ANALYSE', targetId: m.analyseId, ref: m.id, label: it.titre.slice(0, 200) },
     })
   }
   for (const i of incidents) {

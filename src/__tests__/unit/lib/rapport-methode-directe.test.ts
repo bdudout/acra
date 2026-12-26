@@ -39,7 +39,7 @@ describe('buildDirectReport', () => {
 
   it('synthèse : décisions, sans propriétaire, répartition par palier', () => {
     expect(r.synthese).toMatchObject({ total: 2, aTraiter: 1, acceptables: 1, sansProprietaire: 1, mesures: 2, plans: 1 })
-    expect(r.synthese.parPalier.map(p => [p.label, p.count])).toEqual([['Faible', 0], ['Modéré', 1], ['Élevé', 0], ['Critique', 1]])
+    expect(r.synthese.parPalier.map(p => [p.label, p.count])).toEqual([['Mineur', 0], ['Modéré', 1], ['Majeur', 0], ['Critique', 1]])
   })
 
   it('produit un bilan par domaine pour une analyse Projet 360', () => {

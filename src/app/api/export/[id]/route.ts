@@ -1,8 +1,9 @@
+import { getEffectiveScaleConfig } from '@/lib/configuration-server'
 import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { analyseAccessWhere } from '@/lib/org-context.server'
+import { analyseAccessWhere, getEffectiveRoleForOrg } from '@/lib/org-context.server'
 import { droitLectureAnalyse } from '@/lib/analyse-lecture.server'
 import { rateLimit, rateLimitHeaders, LIMIT_EXPORT } from '@/lib/rate-limit'
 import { sanitizeForSpreadsheet } from '@/lib/spreadsheet-safe'
@@ -80,7 +81,8 @@ export async function GET(
     const safeName = analyse.nom.replace(/[^a-zA-Z0-9\-_]/g, '-').slice(0, 64)
     const base = `acra-${analyse.methode.toLowerCase().replace(/_/g, '-')}-${safeName}`
     try {
-      const report = await loadDirectReport(analyse)
+      const role = (analyse.organizationId ? await getEffectiveRoleForOrg(userId, userRole, analyse.organizationId) : null) ?? 'LECTEUR'
+      const report = await loadDirectReport(analyse, { id: userId, role })
       if (format === 'xlsx') {
         const wb = await buildDirectReportWorkbook(report, locale)
         const buffer = await wb.xlsx.writeBuffer()
@@ -116,7 +118,7 @@ export async function GET(
       const { renderAnalysePDF } = loadPdfRuntime('pdf-template')
       const { accesUtilisateurs: _ac, ...pdfData } = analyse
       // Échelles configurées par l'organisation (annexe dynamique du PDF)
-      const config = await prisma.configuration.findUnique({ where: { id: 'global' } }).catch(() => null)
+      const config = await getEffectiveScaleConfig(analyse.organizationId).catch(() => null)
       // Locale du rapport (?lang=) — validée contre la liste connue, repli fr
       const langParam = searchParams.get('lang')
       const locale = ['fr', 'en', 'de', 'es', 'it'].includes(langParam ?? '') ? (langParam as string) : 'fr'
@@ -141,7 +143,7 @@ export async function GET(
       const { renderAnalysePptx } = await import('@/lib/analyse-pptx')
       const { getOrgConfig } = await import('@/lib/org-config.server')
       const { accesUtilisateurs: _ap, ...pptxData } = analyse
-      const config = await prisma.configuration.findUnique({ where: { id: 'global' } }).catch(() => null)
+      const config = await getEffectiveScaleConfig(analyse.organizationId).catch(() => null)
       // Appétit au risque résolu dans l'arbre d'organisations (best-effort)
       const orgCfg = await getOrgConfig(analyse.organizationId).catch(() => null)
       // Nom de l'approbateur (si l'analyse a été approuvée)
@@ -150,7 +152,7 @@ export async function GET(
         : null
       const langParam = searchParams.get('lang')
       const locale = ['fr', 'en', 'de', 'es', 'it'].includes(langParam ?? '') ? (langParam as string) : 'fr'
-      const buffer = await renderAnalysePptx(pptxData as Record<string, unknown>, config, locale, {
+      const buffer = await renderAnalysePptx(pptxData as Record<string, unknown>, config && { ...config }, locale, {
         appetit: orgCfg?.appetitRisque,
         approbateurNom: approbateur?.name ?? approbateur?.email ?? undefined,
       })
@@ -173,10 +175,10 @@ export async function GET(
     try {
       const { renderAnalyseDocx } = await import('@/lib/analyse-docx')
       const { accesUtilisateurs: _ad, ...docxData } = analyse
-      const config = await prisma.configuration.findUnique({ where: { id: 'global' } }).catch(() => null)
+      const config = await getEffectiveScaleConfig(analyse.organizationId).catch(() => null)
       const langParam = searchParams.get('lang')
       const locale = ['fr', 'en', 'de', 'es', 'it'].includes(langParam ?? '') ? (langParam as string) : 'fr'
-      const buffer = await renderAnalyseDocx(docxData as Record<string, unknown>, config, locale)
+      const buffer = await renderAnalyseDocx(docxData as Record<string, unknown>, config && { ...config }, locale)
       const safeName = analyse.nom.replace(/[^a-zA-Z0-9\-_]/g, '-').slice(0, 64)
       return new NextResponse(buffer as unknown as ArrayBuffer, {
         headers: {
@@ -279,7 +281,8 @@ export async function GET(
   if (format === 'xlsx') {
     // Classeur complet libellé dans la langue de l'utilisateur (?lang= prioritaire, sinon cookie de langue).
     const xlsxLocale = resolveExportLocale(searchParams.get('lang'), await getServerLocale())
-    const wb = buildAnalyseWorkbook(analyse as unknown as AnalyseXlsx, xlsxLocale)
+    const echelle = await getEffectiveScaleConfig(analyse.organizationId).catch(() => null)
+    const wb = buildAnalyseWorkbook(analyse as unknown as AnalyseXlsx, xlsxLocale, echelle?.nbNiveaux)
 
     const buf = await wb.xlsx.writeBuffer()
     const safeName = analyse.nom.replace(/[^a-zA-Z0-9\-_]/g, '-').slice(0, 64)

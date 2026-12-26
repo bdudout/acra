@@ -13,9 +13,9 @@ describe('synthèse d’un projet 360', () => {
       r('b', 3, 3),
       r('c', 1, 2),
     ], ctx)
-    expect(s.paliers.map(p => p.label)).toEqual(['Faible', 'Modéré', 'Élevé', 'Critique'])
+    expect(s.paliers.map(p => p.label)).toEqual(['Mineur', 'Modéré', 'Majeur', 'Critique'])
     const parLabel = Object.fromEntries(s.paliers.map(p => [p.label, [p.brut, p.actuel, p.residuel]]))
-    expect(parLabel).toEqual({ Faible: [1, 1, 1], Modéré: [0, 0, 1], Élevé: [1, 2, 1], Critique: [1, 0, 0] })
+    expect(parLabel).toEqual({ Mineur: [1, 1, 1], Modéré: [0, 0, 1], Majeur: [1, 2, 1], Critique: [1, 0, 0] })
     expect(s.total).toBe(3)
   })
   it('décisions et principaux risques (niveau actuel décroissant, 5 au plus)', () => {

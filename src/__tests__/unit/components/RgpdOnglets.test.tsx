@@ -35,7 +35,7 @@ describe('RgpdOnglets — registre du sous-traitant désactivé', () => {
   })
   it('administrateur : lien vers la configuration des fonctionnalités', () => {
     render(<RgpdOnglets sousTraitant={false} estAdmin />)
-    expect(screen.getByRole('link', { name: /Activer le registre du sous-traitant/ })).toHaveAttribute('href', '/configuration')
+    expect(screen.getByRole('link', { name: /Activer le registre du sous-traitant/ })).toHaveAttribute('href', '/configuration?section=options')
   })
   it('module actif : pas d’explication', () => {
     render(<RgpdOnglets sousTraitant estAdmin={false} />)

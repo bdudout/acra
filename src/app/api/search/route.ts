@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { getClasseurs } from '@/lib/configuration-server'
 import { analyseWhereClause, type UserRole } from '@/lib/permissions'
 import { getAnalyseScope } from '@/lib/org-context.server'
 import { rateLimit, rateLimitHeaders, LIMIT_SEARCH } from '@/lib/rate-limit'
@@ -50,8 +51,10 @@ export async function GET(req: NextRequest) {
         id: true,
         nom: true,
         niveauRisque: true,
+        gravite: true,
+        vraisemblance: true,
         analyseId: true,
-        analyse: { select: { nom: true } },
+        analyse: { select: { nom: true, organizationId: true } },
       },
       take: 5,
       orderBy: { niveauRisque: 'desc' },
@@ -75,5 +78,10 @@ export async function GET(req: NextRequest) {
     }),
   ])
 
-  return NextResponse.json({ analyses, risques, actions })
+  // Palier de chaque risque selon l'échelle de son organisation (lib/risk-scale).
+  const classeurDe = await getClasseurs(risques.map(r => r.analyse.organizationId))
+  return NextResponse.json({
+    analyses, actions,
+    risques: risques.map(({ gravite, vraisemblance, analyse, ...r }) => ({ ...r, analyse: { nom: analyse.nom }, niveau: classeurDe(analyse.organizationId)({ score: r.niveauRisque, gravite, vraisemblance }) })),
+  })
 }

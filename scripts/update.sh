@@ -246,7 +246,7 @@ rescue_documents() {
   RESCUED=1
 }
 INSTANCE_UP=0
-"${COMPOSE[@]}" ps --status running --services 2>/dev/null | grep -qx db && INSTANCE_UP=1
+"${COMPOSE[@]}" ps --status running --services 2>/dev/null | grep -x db >/dev/null && INSTANCE_UP=1
 
 if [ "$INSTANCE_UP" -eq 1 ]; then
   rescue_documents || fail documents_rescue_failed "Sauvegarde des documents impossible : mise à jour annulée avant toute modification."
@@ -299,7 +299,7 @@ if [ "$INSTANCE_UP" -eq 1 ]; then
       do_rollback documents_restore_failed 1 || exit 1
       exit 1
     fi
-    "${COMPOSE[@]}" exec -T -u 0 app chown -R 1001:1001 /app/.data/documents >/dev/null 2>&1 || true
+    "${COMPOSE[@]}" exec -T --privileged -u 0 app chown -R 1001:1001 /app/.data/documents >/dev/null 2>&1 || true
   fi
   [ "$RC" -eq 0 ] && echo "✓ ACRA $TO opérationnel." || echo "✗ Mise à jour échouée : voir le statut (retour arrière tenté)." >&2
   exit "$RC"

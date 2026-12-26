@@ -7,6 +7,7 @@
 // constats, risques du registre liés). Export du rapport de réexamen (art. 6 § 5).
 
 import { useEffect, useState } from 'react'
+import { AlertTriangle, CheckCircle2 } from 'lucide-react'
 import ExampleChips from '@/components/ExampleChips'
 import ModuleGuide from '@/components/ModuleGuide'
 import { useTranslation } from '@/lib/i18n/context'
@@ -31,7 +32,12 @@ const EMPTY: Form = { intitule: '', type: 'VULNERABILITY', perimetre: '', foncti
 const day = (iso: string | null) => (iso ? iso.slice(0, 10) : '')
 const asConstats = (v: unknown): Constat[] => (Array.isArray(v) ? (v as Constat[]) : [])
 const asIds = (v: unknown): string[] => (Array.isArray(v) ? (v as string[]) : [])
+const lien = 'min-h-6 font-medium text-ebios-700 hover:underline disabled:opacity-50 pointer-coarse:min-h-11'
 const input = 'mt-1 block w-full rounded-sm border border-gray-300 bg-white px-2 py-1.5 text-sm dark:bg-gray-800 dark:border-gray-600'
+
+// Cellule du tableau : bloc sous 768 px (carte), cellule au-delà ; l'intitulé de colonne n'est écrit que dans la carte.
+const cellule = 'block px-4 py-1 md:table-cell md:py-3 md:align-top'
+const intituleMobile = (texte: string) => <span className="mr-1 text-gray-600 md:hidden">{texte} :</span>
 
 export default function TestsResilienceManager() {
   const { t, locale } = useTranslation()
@@ -115,7 +121,7 @@ export default function TestsResilienceManager() {
   const focusId = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('test') : null
   useEffect(() => { if (data && focusId) document.getElementById(`test-${focusId}`)?.scrollIntoView?.({ block: 'center' }) }, [data, focusId])
 
-  if (!data) return <p className="text-sm text-gray-400">…</p>
+  if (!data) return <p role="status" className="text-sm text-gray-600">{t.loading}</p>
   const s = data.stats
   const fmt = (iso: string) => new Date(iso).toLocaleDateString(locale)
   const tlpt = s.tlpt.dernier
@@ -126,14 +132,14 @@ export default function TestsResilienceManager() {
     { label: r.statFonctions, value: String(s.fonctionsCritiquesTestees), sub: '' },
     { label: r.statConstats, value: String(s.constats.ouverts), sub: s.constats.ouvertsCritiques ? r.statCritiques.replace('{n}', String(s.constats.ouvertsCritiques)) : '' },
     { label: r.statNonIndep, value: String(s.nonIndependants), sub: '' },
-    { label: r.statTlpt, value: tlpt, sub: '' },
+    { label: r.statTlpt, value: tlpt, sub: types.TLPT },
   ]
 
   return (
     <div className="space-y-6">
       <ModuleGuide guide={r.guide} />
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <label className="text-xs text-gray-600 dark:text-gray-300">{r.annee}
+        <label className="text-sm text-gray-600">{r.annee}
           <select aria-label={r.annee} value={data.annee} onChange={e => load(Number(e.target.value))} className={input}>
             {[...new Set([...data.annees, data.annee + 1])].sort((a, b) => b - a).map(a => <option key={a} value={a}>{a}</option>)}
           </select>
@@ -143,12 +149,12 @@ export default function TestsResilienceManager() {
         </div>
       </div>
 
-      <dl className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         {tiles.map(tile => (
-          <div key={tile.label} className="card px-3 py-2">
-            <dt className="text-[11px] uppercase tracking-wide text-gray-500">{tile.label}</dt>
-            <dd className="text-base font-semibold tabular-nums">{tile.value}</dd>
-            {tile.sub && <dd className="text-xs text-gray-500">{tile.sub}</dd>}
+          <div key={tile.label} className="card px-4 py-3 max-lg:last:col-span-2">
+            <dt className="text-sm text-gray-600">{tile.label}</dt>
+            <dd className={`font-semibold tabular-nums text-gray-900 ${tile.value.length > 8 ? 'text-base' : 'text-2xl'}`}>{tile.value}</dd>
+            {tile.sub && <dd className="text-sm text-gray-600">{tile.sub}</dd>}
           </div>
         ))}
       </dl>
@@ -158,39 +164,39 @@ export default function TestsResilienceManager() {
           <div className="grid gap-3 md:grid-cols-2">
             {!form.id && <div className="md:col-span-2"><ExampleChips items={r.examples.map((e, i) => ({ id: String(i), label: e.intitule }))}
               onPick={id => { const e = r.examples[Number(id)]; if (e) setForm(f => f && ({ ...f, intitule: e.intitule, type: e.type, perimetre: e.perimetre, fonctionCritique: e.fonctionCritique, testeur: e.testeur })) }} /></div>}
-            <label className="text-xs text-gray-600 dark:text-gray-300">{r.intitule}<input aria-label={r.intitule} value={form.intitule} maxLength={300} onChange={e => setForm({ ...form, intitule: e.target.value })} className={input} /></label>
-            <label className="text-xs text-gray-600 dark:text-gray-300">{r.type}
+            <label className="text-sm text-gray-600">{r.intitule}<input aria-label={r.intitule} value={form.intitule} maxLength={300} onChange={e => setForm({ ...form, intitule: e.target.value })} className={input} /></label>
+            <label className="text-sm text-gray-600">{r.type}
               <select aria-label={r.type} value={form.type} onChange={e => setForm({ ...form, type: e.target.value })} className={input}>
                 {TEST_RESILIENCE_TYPES.map(ty => <option key={ty} value={ty}>{types[ty]}</option>)}
               </select>
             </label>
-            <label className="text-xs text-gray-600 dark:text-gray-300 md:col-span-2">{r.perimetre}<input aria-label={r.perimetre} value={form.perimetre} onChange={e => setForm({ ...form, perimetre: e.target.value })} className={input} /></label>
-            <label className="text-xs text-gray-600 dark:text-gray-300">{r.testeur}
+            <label className="text-sm text-gray-600 md:col-span-2">{r.perimetre}<input aria-label={r.perimetre} value={form.perimetre} onChange={e => setForm({ ...form, perimetre: e.target.value })} className={input} /></label>
+            <label className="text-sm text-gray-600">{r.testeur}
               <select aria-label={r.testeur} value={form.testeur} onChange={e => setForm({ ...form, testeur: e.target.value })} className={input}>
                 {TESTEURS.map(x => <option key={x} value={x}>{testeurs[x]}</option>)}
               </select>
             </label>
-            <label className="text-xs text-gray-600 dark:text-gray-300">{r.statut}
+            <label className="text-sm text-gray-600">{r.statut}
               <select aria-label={r.statut} value={form.statut} onChange={e => setForm({ ...form, statut: e.target.value })} className={input}>
                 {TEST_RESILIENCE_STATUTS.map(x => <option key={x} value={x}>{statuts[x]}</option>)}
               </select>
             </label>
-            <label className="text-xs text-gray-600 dark:text-gray-300">{r.datePrevue}<input type="date" aria-label={r.datePrevue} value={form.datePrevue} onChange={e => setForm({ ...form, datePrevue: e.target.value })} className={input} /></label>
-            <label className="text-xs text-gray-600 dark:text-gray-300">{r.dateRealisation}<input type="date" aria-label={r.dateRealisation} value={form.dateRealisation} onChange={e => setForm({ ...form, dateRealisation: e.target.value })} className={input} /></label>
+            <label className="text-sm text-gray-600">{r.datePrevue}<input type="date" aria-label={r.datePrevue} value={form.datePrevue} onChange={e => setForm({ ...form, datePrevue: e.target.value })} className={input} /></label>
+            <label className="text-sm text-gray-600">{r.dateRealisation}<input type="date" aria-label={r.dateRealisation} value={form.dateRealisation} onChange={e => setForm({ ...form, dateRealisation: e.target.value })} className={input} /></label>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.fonctionCritique} onChange={e => setForm({ ...form, fonctionCritique: e.target.checked })} />{r.fonctionCritique}</label>
             {/* Fonction testée et durée de reprise constatée : comparées au RTO et à la tolérance d'impact (vue des dépendances). */}
-            <label className="text-xs text-gray-600 dark:text-gray-300">{r.processusTeste}
+            <label className="text-sm text-gray-600">{r.processusTeste}
               <select aria-label={r.processusTeste} value={form.processusId} onChange={e => setForm({ ...form, processusId: e.target.value })} className={input}>
                 <option value="">—</option>
                 {processus.map(p => <option key={p.id} value={p.id}>{p.nom}{p.criticiteDora === 'CRITIQUE' || p.criticiteDora === 'IMPORTANTE' ? ' (FCI)' : ''}</option>)}
               </select></label>
-            <label className="text-xs text-gray-600 dark:text-gray-300">{r.dureeReprise}<input type="number" min={0} step={0.25} aria-label={r.dureeReprise} value={form.dureeRepriseHeures} onChange={e => setForm({ ...form, dureeRepriseHeures: e.target.value })} className={input} /></label>
+            <label className="text-sm text-gray-600">{r.dureeReprise}<input type="number" min={0} step={0.25} aria-label={r.dureeReprise} value={form.dureeRepriseHeures} onChange={e => setForm({ ...form, dureeRepriseHeures: e.target.value })} className={input} /></label>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.independant} onChange={e => setForm({ ...form, independant: e.target.checked })} />{r.independant}</label>
-            <label className="text-xs text-gray-600 dark:text-gray-300 md:col-span-2">{r.resultat}<textarea aria-label={r.resultat} value={form.resultat} rows={2} onChange={e => setForm({ ...form, resultat: e.target.value })} className={input} /></label>
+            <label className="text-sm text-gray-600 md:col-span-2">{r.resultat}<textarea aria-label={r.resultat} value={form.resultat} rows={2} onChange={e => setForm({ ...form, resultat: e.target.value })} className={input} /></label>
           </div>
 
           <fieldset>
-            <legend className="text-xs font-semibold text-gray-700 dark:text-gray-200">{r.constats}</legend>
+            <legend className="text-sm font-semibold text-gray-700 dark:text-gray-200">{r.constats}</legend>
             <ul className="mt-2 space-y-2">
               {form.constats.map((c, i) => (
                 <li key={i} className="flex flex-wrap items-center gap-2">
@@ -198,19 +204,19 @@ export default function TestsResilienceManager() {
                   <select aria-label={r.severite} value={c.severite} onChange={e => setForm({ ...form, constats: form.constats.map((x, j) => j === i ? { ...x, severite: Number(e.target.value) } : x) })} className="rounded-sm border border-gray-300 px-1 py-1 text-sm dark:bg-gray-800 dark:border-gray-600">
                     {[1, 2, 3, 4].map(n => <option key={n} value={n}>{n}</option>)}
                   </select>
-                  <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={c.corrige} onChange={e => setForm({ ...form, constats: form.constats.map((x, j) => j === i ? { ...x, corrige: e.target.checked } : x) })} />{r.corrige}</label>
+                  <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={c.corrige} onChange={e => setForm({ ...form, constats: form.constats.map((x, j) => j === i ? { ...x, corrige: e.target.checked } : x) })} />{r.corrige}</label>
                 </li>
               ))}
             </ul>
-            <button type="button" onClick={() => setForm({ ...form, constats: [...form.constats, { description: '', severite: 2, corrige: false }] })} className="mt-2 text-xs text-ebios-700 hover:underline">{r.addConstat}</button>
+            <button type="button" onClick={() => setForm({ ...form, constats: [...form.constats, { description: '', severite: 2, corrige: false }] })} className={`${lien} mt-2 text-sm`}>{r.addConstat}</button>
           </fieldset>
 
           {risks.length > 0 && (
             <fieldset>
-              <legend className="text-xs font-semibold text-gray-700 dark:text-gray-200">{r.risques}</legend>
+              <legend className="text-sm font-semibold text-gray-700 dark:text-gray-200">{r.risques}</legend>
               <div className="mt-1 max-h-40 overflow-y-auto grid gap-1 sm:grid-cols-2">
                 {risks.map(k => (
-                  <label key={k.id} className="flex items-center gap-2 text-xs">
+                  <label key={k.id} className="flex items-center gap-2 text-sm">
                     <input type="checkbox" checked={form.riskItemIds.includes(k.id)}
                       onChange={e => setForm({ ...form, riskItemIds: e.target.checked ? [...form.riskItemIds, k.id] : form.riskItemIds.filter(x => x !== k.id) })} />
                     {k.intitule}
@@ -223,35 +229,56 @@ export default function TestsResilienceManager() {
           <div className="flex items-center gap-2">
             <button type="button" disabled={busy || !form.intitule.trim()} onClick={save} className="btn-primary text-sm disabled:opacity-50">{r.save}</button>
             <button type="button" onClick={() => setForm(null)} className="btn-secondary text-sm">{r.cancel}</button>
-            {msg && <span role="status" className="text-xs text-red-700">{msg}</span>}
+            {msg && <span role="alert" className="text-sm text-red-700">{msg}</span>}
           </div>
         </section>
       )}
 
-      <div className="card overflow-x-auto">
-        {data.tests.length === 0 ? <p className="p-5 text-sm italic text-gray-400">{r.empty}</p> : (
-          <table className="w-full text-sm">
-            <thead><tr className="text-left text-xs uppercase text-gray-500 border-b border-gray-200 dark:border-gray-700">
-              <th className="px-3 py-2">{r.intitule}</th><th className="px-3 py-2">{r.type}</th><th className="px-3 py-2">{r.statut}</th>
-              <th className="px-3 py-2">{r.dateRealisation}</th><th className="px-3 py-2">{r.constats}</th><th className="px-3 py-2" />
+      <div className="card md:overflow-x-auto">
+        {data.tests.length === 0 ? <p className="p-5 text-sm italic text-gray-600">{r.empty}</p> : (
+          // Sous 768 px, chaque ligne devient une carte.
+          <table role="table" className="block w-full text-sm md:table">
+            <thead role="rowgroup" className="hidden md:table-header-group"><tr role="row" className="border-b border-gray-200 text-left text-gray-600">
+              <th className="px-4 py-3 font-medium">{r.intitule}</th><th className="px-4 py-3 font-medium">{r.type}</th><th className="px-4 py-3 font-medium">{r.statut}</th>
+              <th className="px-4 py-3 font-medium">{r.dateRealisation}</th><th className="px-4 py-3 font-medium">{r.constats}</th><th className="px-4 py-3" />
             </tr></thead>
-            <tbody>
+            <tbody role="rowgroup" className="block md:table-row-group">
               {data.tests.map(row => {
                 const cs = asConstats(row.constats)
                 return (
-                  <tr key={row.id} id={`test-${row.id}`} className={`border-b border-gray-100 dark:border-gray-800 ${focusId === row.id ? 'bg-amber-50 dark:bg-amber-500/10' : ''}`}>
-                    <td className="px-3 py-2 font-medium">{row.intitule}{row.fonctionCritique && <span className="ml-2 rounded-full bg-indigo-50 px-1.5 py-0.5 text-[10px] text-indigo-700" title={r.fonctionCritique}>FCI</span>}</td>
-                    <td className="px-3 py-2 text-xs">{types[row.type] ?? row.type}</td>
-                    <td className="px-3 py-2 text-xs">{statuts[row.statut] ?? row.statut}</td>
-                    <td className="px-3 py-2 text-xs tabular-nums">{row.dateRealisation ? fmt(row.dateRealisation) : '—'}</td>
-                    <td className="px-3 py-2 text-xs">{cs.length === 0 ? '—' : <ul className="space-y-1">{cs.map((c, index) => {
+                  <tr key={row.id} id={`test-${row.id}`} role="row" className={`block border-b border-gray-200 py-3 md:table-row md:py-0 ${focusId === row.id ? 'bg-amber-50 dark:bg-amber-500/10' : ''}`}>
+                    <td role="cell" className={cellule}><span className="block text-base font-medium text-gray-900">{row.intitule}</span>{row.fonctionCritique && <span className="mt-1 inline-block rounded-full bg-indigo-50 px-2 py-0.5 text-sm text-indigo-700">{`${r.fonctionCritique} (FCI)`}</span>}</td>
+                    <td role="cell" className={cellule}>{intituleMobile(r.type)}<span>{types[row.type] ?? row.type}</span></td>
+                    <td role="cell" className={cellule}>{intituleMobile(r.statut)}<span>{statuts[row.statut] ?? row.statut}</span></td>
+                    <td role="cell" className={`${cellule} tabular-nums`}>{intituleMobile(r.dateRealisation)}{row.dateRealisation ? fmt(row.dateRealisation) : '—'}</td>
+                    <td role="cell" className={cellule}>{intituleMobile(r.constats)}{cs.length === 0 ? '—' : <ul className="space-y-3 max-md:mt-1">{cs.map((c, index) => {
                       const key = `${row.id}:${index}`
-                      return <li key={key}><span className={c.corrige ? 'text-green-700' : 'text-amber-700'}>{c.corrige ? '✓' : `S${c.severite}`} · {c.description}</span>{(() => { const a = data.actionsParConstat?.[row.id]?.[index]; if (!a || c.corrige) return null; return a.ouvertes > 0 ? <span className="ml-2 text-gray-500">{r.actionsOpen.replace('{n}', String(a.ouvertes))}</span> : <>{<span className="ml-2 text-green-700">{r.actionsDone}</span>}{data.canWrite && <button type="button" disabled={actionBusy === key} onClick={() => closeFinding(row.id, index)} className="ml-2 text-ebios-700 hover:underline disabled:opacity-50">{r.proposeClose}</button>}</> })()}{data.canWrite && !c.corrige && <><button type="button" disabled={actionBusy === key} onClick={() => promoteFinding(row.id, index)} className="ml-2 text-ebios-700 hover:underline disabled:opacity-50">{r.createAction}</button>{actionMsg[key] && <span role="status" className="ml-2 text-gray-500">{actionMsg[key]}</span>}</>}</li>
+                      const a = c.corrige ? undefined : data.actionsParConstat?.[row.id]?.[index]
+                      return (
+                        <li key={key}>
+                          <span className={`flex items-center gap-1.5 font-medium ${c.corrige ? 'text-green-700' : 'text-amber-700'}`}>
+                            {c.corrige ? <CheckCircle2 size={16} className="shrink-0" aria-hidden="true" /> : <AlertTriangle size={16} className="shrink-0" aria-hidden="true" />}
+                            <span>{c.corrige ? r.corrige : `${r.severite} ${c.severite} (S${c.severite})`}</span>
+                          </span>
+                          <span className="block text-gray-800">{c.description}</span>
+                          {/* Avancement et actions, avec leur constat. */}
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                            {a && (a.ouvertes > 0
+                              ? <span className="text-gray-600">{r.actionsOpen.replace('{n}', String(a.ouvertes))}</span>
+                              : <>
+                                  <span className="text-green-700">{r.actionsDone}</span>
+                                  {data.canWrite && <button type="button" disabled={actionBusy === key} onClick={() => closeFinding(row.id, index)} className={lien}>{r.proposeClose}</button>}
+                                </>)}
+                            {data.canWrite && !c.corrige && <button type="button" disabled={actionBusy === key} onClick={() => promoteFinding(row.id, index)} className={lien}>{r.createAction}</button>}
+                            {data.canWrite && !c.corrige && actionMsg[key] && <span role="status" className="text-gray-600">{actionMsg[key]}</span>}
+                          </div>
+                        </li>
+                      )
                     })}</ul>}</td>
-                    <td className="px-3 py-2 text-right whitespace-nowrap">
+                    <td role="cell" className={`${cellule} whitespace-nowrap md:text-right ${data.canWrite ? '' : 'max-md:hidden'}`}>
                       {data.canWrite && <>
-                        <button type="button" onClick={() => edit(row)} className="text-xs text-ebios-700 hover:underline mr-3">{r.edit}</button>
-                        <button type="button" onClick={() => remove(row.id)} className="text-xs text-red-700 hover:underline">{r.delete}</button>
+                        <button type="button" onClick={() => edit(row)} className={`${lien} mr-4`}>{r.edit}</button>
+                        <button type="button" onClick={() => remove(row.id)} className="min-h-6 font-medium text-red-700 hover:underline pointer-coarse:min-h-11">{r.delete}</button>
                       </>}
                     </td>
                   </tr>
@@ -261,7 +288,7 @@ export default function TestsResilienceManager() {
           </table>
         )}
       </div>
-      {!data.canWrite && <p className="text-xs text-gray-500">{r.readOnly}</p>}
+      {!data.canWrite && <p className="text-sm text-gray-600">{r.readOnly}</p>}
     </div>
   )
 }

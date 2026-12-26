@@ -1,6 +1,6 @@
 'use client'
 
-import { buildRiskMatrixModel, resolveScaleConfig, type ScaleConfig } from '@/lib/risk-scale'
+import { traduirePalier, buildRiskMatrixModel, resolveScaleConfig, type ScaleConfig } from '@/lib/risk-scale'
 import { readableTextColor } from '@/lib/contrast-color'
 import { useTranslation } from '@/lib/i18n/context'
 
@@ -42,15 +42,19 @@ function RiskBadge({ refId, couleur, title }: { refId: string; couleur: string; 
 export default function RiskMatrix({
   risks,
   config,
+  compacteMobile = false,
 }: {
   risks: RiskItem[]
   config?: Partial<ScaleConfig> | null
+  /** Marges internes réduites sous 640 px, pour que la grille 4 × 4 tienne en entier sur un téléphone. */
+  compacteMobile?: boolean
 }) {
   const { t } = useTranslation()
   // Traduit un libellé d'échelle/seuil PAR DÉFAUT ; un libellé personnalisé reste inchangé.
   const trL = (l: string) => (t.scaleDefaults as Record<string, string>)[l] ?? l
   const model = buildRiskMatrixModel(config)
   const { graviteLevels } = model
+  const serre = compacteMobile ? ' max-sm:px-1' : ''
 
   // Couleur (seuil) d'une cellule donnée
   const allCells = model.cells.flat()
@@ -68,20 +72,20 @@ export default function RiskMatrix({
   // Légende : seuils distincts, ordonnés du moins grave au plus grave
   const legend = [...resolveScaleConfig(config).seuilsMatrice]
     .sort((a, b) => a.scoreMin - b.scoreMin)
-    .map(s => ({ label: s.label, couleur: s.couleur }))
+    .map(s => ({ label: traduirePalier(s.label, t.niveauxRisque), couleur: s.couleur }))
 
   return (
-    <div className="overflow-x-auto max-w-full min-w-0">
+    <div role="region" aria-label={t.a11y.riskMatrix} tabIndex={0} className="overflow-x-auto max-w-full min-w-0">
       <table className="text-xs border-collapse w-full max-w-lg" role="grid" aria-label={t.a11y.riskMatrix}>
         <caption className="sr-only">{t.matrix.caption}</caption>
         <thead>
           <tr>
-            <th scope="col" className="p-2 text-gray-500 text-left">
+            <th scope="col" className={`p-2 text-gray-500 text-left${serre}`}>
               <span className="sr-only">{t.matrix.axis}</span>
               <span aria-hidden="true">{t.matrix.axis}</span>
             </th>
             {graviteLevels.map(g => (
-              <th key={g.niveau} scope="col" className="p-2 text-center text-gray-600 font-medium w-24">
+              <th key={g.niveau} scope="col" className={`p-2 text-center text-gray-600 font-medium w-24${serre}`}>
                 {trL(g.label)}
               </th>
             ))}
@@ -92,7 +96,7 @@ export default function RiskMatrix({
             const vLabel = trL(model.vraisemblanceLevels.find(v => v.niveau === row[0]?.vraisemblance)?.label ?? '')
             return (
               <tr key={ri}>
-                <th scope="row" className="p-2 text-gray-600 font-medium text-right pr-4">
+                <th scope="row" className={`p-2 text-gray-600 font-medium text-right pr-4${serre}`}>
                   {vLabel}
                 </th>
                 {row.map(cell => {
@@ -101,7 +105,7 @@ export default function RiskMatrix({
                   return (
                     <td
                       key={cell.gravite}
-                      className="p-2 border border-gray-200 align-top h-14 w-24"
+                      className={`p-2 border border-gray-200 align-top h-14 w-24${serre}`}
                       style={{ backgroundColor: withAlpha(cell.couleur, '26') }}
                       aria-label={t.matrix.cellAria
                         .replace('{v}', vLabel).replace('{g}', gLabel).replace('{niveau}', trL(cell.label))

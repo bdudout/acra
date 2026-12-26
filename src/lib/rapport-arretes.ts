@@ -153,6 +153,7 @@ export function buildRapportComite(pack: ComitePack, periode: Periode, now: Date
       if (pct != null) kpi.unite = 'pct'
       else if (m.key === 'perteNette') kpi.unite = 'devise'
       if (m.alerte) kpi.alerte = true
+      if (m.palier) kpi.paliers = [m.palier]
       return kpi
     }) }],
   }))

@@ -7,9 +7,11 @@
 // grille ConformiteGrid + l'API /api/organizations/[orgId]/conformite.
 
 import { grouperReferentielsSocle } from '@/lib/socle-referentiels'
-import { useEffect, useMemo, useState } from 'react'
-import { ShieldCheck, Save, CheckCircle2, Trash2 } from 'lucide-react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Save, CheckCircle2, Trash2 } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n/context'
+import EnTetePage from '@/components/ui/EnTetePage'
+import MenuActions from '@/components/ui/MenuActions'
 import ConformiteGrid from '@/components/ConformiteGrid'
 import ConformiteHistory from '@/components/ConformiteHistory'
 import TraitementsRegistre from '@/components/TraitementsRegistre'
@@ -19,7 +21,10 @@ import { confronterDeclaration, type CouvertureExigenceLite } from '@/lib/confor
 
 interface RefOpt { code: string; nom: string }
 
-export default function OrgConformiteEditor({ orgId, orgNom, referentiels, initialRef, multiSuivi = false, lockRef = false, recommandes = [] }: {
+const etiquette = 'block min-w-0 text-sm font-medium text-gray-700'
+const champ = 'mt-1 block min-h-10 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-base text-gray-900 pointer-coarse:min-h-11 dark:border-gray-600 dark:bg-gray-800'
+
+export default function OrgConformiteEditor({ orgId, orgNom, referentiels, initialRef, multiSuivi = false, lockRef = false, recommandes = [], avant, note }: {
   orgId: string
   orgNom: string
   referentiels: RefOpt[]
@@ -30,6 +35,10 @@ export default function OrgConformiteEditor({ orgId, orgNom, referentiels, initi
   lockRef?: boolean
   /** n° 53 : codes recommandés pour le secteur de l'organisation, présentés en tête du sélecteur. */
   recommandes?: string[]
+  /** Lien de retour, au-dessus du titre. */
+  avant?: ReactNode
+  /** Aide affichée après le titre. */
+  note?: ReactNode
 }) {
   const { t, locale } = useTranslation()
   const c = t.conformiteSocle
@@ -152,116 +161,104 @@ export default function OrgConformiteEditor({ orgId, orgNom, referentiels, initi
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2"><ShieldCheck size={22} aria-hidden="true" /> {c.title}</h1>
-          <p className="text-gray-500 text-sm mt-0.5 max-w-2xl">{c.subtitle.replace('{org}', orgNom)}</p>
-        </div>
-        <div className="flex items-end gap-3">
+    <div className="space-y-6">
+      <EnTetePage avant={avant} titre={c.title} sousTitre={<p className="max-w-3xl">{c.subtitle.replace('{org}', orgNom)}</p>}
+        actions={<>
           {savedAt && (
-            <span className="self-center inline-flex items-center gap-1 text-xs text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-500/10 border border-green-200 dark:border-green-500/30 rounded-full px-2.5 py-1">
-              <CheckCircle2 size={14} aria-hidden="true" /> {c.saved}
+            <span role="status" className="inline-flex items-center gap-1 text-sm text-green-700">
+              <CheckCircle2 size={16} aria-hidden="true" /> {c.saved}
             </span>
           )}
-          {lockRef ? (
-            <div className="text-xs text-gray-500">
-              <span className="block font-medium mb-1">{c.referentiel}</span>
-              <span className="inline-block border border-gray-200 dark:border-gray-700 rounded-md px-2.5 py-1.5 text-sm font-medium text-gray-800 dark:text-gray-100 bg-gray-50 dark:bg-gray-800 min-w-48">
-                {referentiels.find(r => r.code === ref)?.nom ?? ref}
-              </span>
-            </div>
-          ) : (
-            <label className="text-xs text-gray-500">
-              <span className="block font-medium mb-1">{c.referentiel}</span>
-              <select value={ref} onChange={e => setRef(e.target.value)} className="border border-gray-300 rounded-md px-2 py-1.5 text-sm bg-white text-gray-800 min-w-48">
-                {(() => {
-                  const g = grouperReferentielsSocle(referentiels, recommandes)
-                  const opt = (r: RefOpt) => <option key={r.code} value={r.code}>{r.nom}</option>
-                  return g.recommandes.length
-                    ? <><optgroup label={c.recommandesSecteur}>{g.recommandes.map(opt)}</optgroup><optgroup label={c.autresReferentiels}>{g.autres.map(opt)}</optgroup></>
-                    : g.autres.map(opt)
-                })()}
-              </select>
-            </label>
-          )}
-          <button onClick={figerVersion} disabled={snapshotting || stats.evalues === 0}
-            className="btn-secondary text-sm py-1.5 px-3 disabled:opacity-50 inline-flex items-center gap-1.5" title={c.snapshotHint}>
-            <Save size={14} aria-hidden="true" /> {snapshotting ? c.snapshotting : c.snapshot}
+          <button type="button" onClick={figerVersion} disabled={snapshotting || stats.evalues === 0} title={c.snapshotHint}
+            className="btn-secondary inline-flex items-center gap-2 text-sm disabled:opacity-50">
+            <Save size={16} aria-hidden="true" /> {snapshotting ? c.snapshotting : c.snapshot}
           </button>
-          {stats.evalues > 0 && (
-            <button onClick={arreterSuivi}
-              className="text-sm py-1.5 px-3 inline-flex items-center gap-1.5 rounded-md border border-red-200 text-red-600 hover:bg-red-50 dark:border-red-500/30 dark:text-red-400 dark:hover:bg-red-500/10">
-              <Trash2 size={14} aria-hidden="true" /> {c.stopBtn}
-            </button>
-          )}
-        </div>
-      </div>
+          {/* Arrêter le suivi supprime l'historique : à part de « Figer », avec la même confirmation. */}
+          {stats.evalues > 0 && <MenuActions libelle={t.nav.plusActions} variante="icone" actions={[{ libelle: c.stopBtn, Icone: Trash2, danger: true, onSelect: arreterSuivi }]} />}
+        </>} />
 
-      {/* Sélecteur de suivi (portée ENTITE : plusieurs suivis nommés par référentiel) */}
-      {multiSuivi && (
-        <div className="flex flex-wrap items-end gap-3 rounded-lg border border-gray-200 bg-gray-50 px-4 py-2.5">
-          <label className="text-xs text-gray-500">
-            <span className="block font-medium mb-1">{c.suiviLabel}</span>
-            <select value={entite} onChange={e => setEntite(e.target.value)} className="border border-gray-300 rounded-md px-2 py-1.5 text-sm bg-white text-gray-800 min-w-56">
+      {note}
+
+      <div className="grid items-end gap-4 md:grid-cols-2">
+        {lockRef ? (
+          <div className="text-sm text-gray-600">
+            <span className="block font-medium">{c.referentiel}</span>
+            <span className="mt-1 block text-lg font-semibold text-gray-900">{referentiels.find(r => r.code === ref)?.nom ?? ref}</span>
+          </div>
+        ) : (
+          <label className={etiquette}>
+            <span>{c.referentiel}</span>
+            <select value={ref} onChange={e => setRef(e.target.value)} className={champ}>
+              {(() => {
+                const g = grouperReferentielsSocle(referentiels, recommandes)
+                const opt = (r: RefOpt) => <option key={r.code} value={r.code}>{r.nom}</option>
+                return g.recommandes.length
+                  ? <><optgroup label={c.recommandesSecteur}>{g.recommandes.map(opt)}</optgroup><optgroup label={c.autresReferentiels}>{g.autres.map(opt)}</optgroup></>
+                  : g.autres.map(opt)
+              })()}
+            </select>
+          </label>
+        )}
+        {/* Sélecteur de suivi (portée ENTITE : plusieurs suivis nommés par référentiel) */}
+        {multiSuivi && (
+          <label className={etiquette}>
+            <span>{c.suiviLabel}</span>
+            <select value={entite} onChange={e => setEntite(e.target.value)} className={champ}>
               <option value="">{c.suiviOrg}</option>
               {suivis.filter(s => s.entite).map(s => (
                 <option key={s.entite} value={s.entite}>{(s.nom || s.entite)} — {s.taux}%</option>
               ))}
             </select>
           </label>
-          <label className="text-xs text-gray-500 flex-1 min-w-48">
-            <span className="block font-medium mb-1">{c.suiviNew}</span>
-            <div className="flex gap-2">
-              <input value={newSuivi} onChange={e => setNewSuivi(e.target.value)} placeholder={c.suiviNewPh}
-                className="border border-gray-300 rounded-md px-2 py-1.5 text-sm bg-white text-gray-800 flex-1" />
-              <button onClick={creerSuivi} disabled={!newSuivi.trim()} className="btn-secondary text-sm py-1.5 px-3 disabled:opacity-50">{c.suiviAdd}</button>
-            </div>
-          </label>
-        </div>
-      )}
+        )}
+        {multiSuivi && (
+          <div className="flex items-end gap-2 md:col-start-2">
+            <label className={`${etiquette} grow`}>
+              <span>{c.suiviNew}</span>
+              <input value={newSuivi} onChange={e => setNewSuivi(e.target.value)} placeholder={c.suiviNewPh} className={champ} />
+            </label>
+            <button type="button" onClick={creerSuivi} disabled={!newSuivi.trim()} className="btn-secondary min-h-10 text-sm disabled:opacity-50">{c.suiviAdd}</button>
+          </div>
+        )}
+      </div>
 
       {/* Reprendre la conformité d'une analyse — proposé UNIQUEMENT tant que le suivi
           est vide (première fois) ; inutile une fois le référentiel déjà renseigné. */}
       {analysesDispo.length > 0 && stats.evalues === 0 && (
-        <div className="flex flex-wrap items-center gap-2 text-sm rounded-lg border border-ebios-200 bg-ebios-50/60 px-4 py-2.5 dark:border-ebios-500/30 dark:bg-ebios-500/10">
-          <span className="text-ebios-800 dark:text-ebios-200">{c.importLabel}</span>
-          <select value={importFrom} onChange={e => setImportFrom(e.target.value)} className="border border-gray-300 dark:border-gray-600 rounded-md px-2 py-1 text-sm bg-white text-gray-800 dark:bg-gray-800 dark:text-gray-100 min-w-48">
+        <div className="card flex flex-wrap items-center gap-3 px-4 py-3 text-base">
+          <span className="text-gray-900">{c.importLabel}</span>
+          <select value={importFrom} onChange={e => setImportFrom(e.target.value)} aria-label={c.importLabel} className={`${champ} mt-0! w-auto! max-w-full`}>
             <option value="">{c.importSelect}</option>
             {analysesDispo.map(a => <option key={a.id} value={a.id}>{a.nom} ({a.count})</option>)}
           </select>
-          <button onClick={reprendreAnalyse} disabled={!importFrom || importing} className="btn-secondary text-xs py-1 px-2.5 disabled:opacity-50">
+          <button onClick={reprendreAnalyse} disabled={!importFrom || importing} className="btn-secondary min-h-10 text-sm disabled:opacity-50">
             {importing ? c.importing : c.importBtn}
           </button>
         </div>
       )}
 
-      {error && <div className="rounded-lg border border-red-200 bg-red-50 text-red-700 px-3 py-2 text-sm">{error}</div>}
+      {error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 text-red-700 px-3 py-2 text-sm">{error}</div>}
 
       {!loading && nbAnomalies > 0 && (
-        <div role="status" className="rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
+        <div role="status" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-base text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
           {t.conformiteConstats.banner.replace('{n}', String(nbAnomalies))}
           {nbDivergences > 0 && <> {t.conformiteConstats.bannerDivergences.replace('{n}', String(nbDivergences))}</>}
         </div>
       )}
 
       {loading
-        ? <p className="text-gray-400 text-sm py-8 text-center">{t.loading}</p>
-        : <ConformiteGrid controles={controles} entries={entries} onChange={onChange} showVulnCatalog={false} constats={constats}
-            traitementCtx={{ orgId, referentiel: ref, entite }} onTraitementsChanged={() => setTraitementsKey(k => k + 1)} />}
-
-      {/* Registre des traitements réels (plans / dérogations / acceptations de risque) */}
-      {!loading && (
-        <TraitementsRegistre key={`${ref}|${entite}|${traitementsKey}`} orgId={orgId} referentiel={ref} entite={entite} locale={locale} canEdit />
-      )}
-
-      {/* Historique & tendance du taux (comme le dashboard) — la version se fige via
-          le bouton « Figer » de l'en-tête, donc canEdit=false ici (pas de doublon). */}
-      {!loading && (
-        <div className="rounded-lg border border-gray-200 bg-white px-4 py-3 dark:border-gray-700 dark:bg-gray-800">
-          <ConformiteHistory key={`${ref}|${entite}|${reloadKey}`} orgId={orgId} referentiel={ref} entite={entite} locale={locale} canEdit={false} />
-        </div>
-      )}
+        ? <p className="py-8 text-center text-base text-gray-600">{t.loading}</p>
+        : <ConformiteGrid controles={controles} entries={entries} onChange={onChange} showVulnCatalog={false} constats={constats} pleineHauteur
+            traitementCtx={{ orgId, referentiel: ref, entite }} onTraitementsChanged={() => setTraitementsKey(k => k + 1)}
+            apresStatistiques={<>
+              {/* Avant la liste (longue et sans défilement interne), repliés : toujours à portée. */}
+              {/* Historique & tendance du taux — la version se fige via le bouton « Figer » de l'en-tête, donc canEdit=false. */}
+              <div className="card px-4 py-3 [&>div]:mt-0 [&>div]:border-t-0 [&>div]:pt-0">
+                <ConformiteHistory key={`${ref}|${entite}|${reloadKey}`} orgId={orgId} referentiel={ref} entite={entite} locale={locale} canEdit={false} />
+              </div>
+              {/* Registre des traitements réels (plans / dérogations / acceptations de risque) */}
+              <TraitementsRegistre key={`${ref}|${entite}|${traitementsKey}`} orgId={orgId} referentiel={ref} entite={entite} locale={locale} canEdit />
+            </>} />}
     </div>
   )
 }

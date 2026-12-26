@@ -9,9 +9,12 @@ import { getOrgConfig } from '@/lib/org-config.server'
 import { type UserRole } from '@/lib/permissions'
 import { niveauRisque } from '@/lib/risk-item'
 import { summarizeActions } from '@/lib/risk-action'
+import { risquesTraites } from '@/lib/plan-action.server'
+import { SELECT_AJUSTEMENT_LIEN } from '@/lib/plan-action-ajustement'
 import { rollupRisks, rollupByOrg, type RiskLite, type ScopedAction } from '@/lib/grc-rollup'
 import { buildHeatGrid } from '@/lib/carto-export'
-import { getEffectiveScaleConfig } from '@/lib/configuration-server'
+import { getEffectiveScaleConfigs } from '@/lib/configuration-server'
+import { classeurParOrganisation } from '@/lib/risk-scale'
 import { isGrcActive, synthetiserProjets360 } from '@/lib/projet360'
 import { analyseWhereClause } from '@/lib/permissions'
 import type { CartoRisk } from '@/lib/cartographie'
@@ -78,10 +81,10 @@ export async function GET(req: NextRequest) {
     prisma.planAction.findMany({
       where: { ...orgFilter, liens: { some: { type: 'RISQUE' } } },
       select: {
-        organizationId: true, statut: true, echeance: true,
-        liens: { where: { type: 'RISQUE' }, select: { targetId: true }, take: 1 },
+        id: true, organizationId: true, statut: true, echeance: true,
+        liens: { select: { type: true, targetId: true, ref: true, createdAt: true } }, ajustements: { select: SELECT_AJUSTEMENT_LIEN },
       },
-    }),
+    }).then(rows => rows.map(({ ajustements: _a, ...a }) => ({ ...a, liens: [...risquesTraites({ liens: a.liens, ajustements: _a })].map(targetId => ({ targetId })) }))),
     withIncidents
       ? prisma.incident.findMany({ where: orgFilter, select: { organizationId: true, statut: true, montantBrut: true, recuperations: true, entite: true, entiteId: true } })
       : Promise.resolve([]),
@@ -134,16 +137,16 @@ export async function GET(req: NextRequest) {
     niveauInherent: niveauRisque(r.graviteInherente, r.vraisemblanceInherente),
     niveauResiduel: niveauRisque(r.graviteResiduelle, r.vraisemblanceResiduelle),
   }))
-  const kept = applyFilters(enriched, filters, { entites })
+  // Chaque risque est classé avec l'échelle de SA propre organisation ; compteurs et heat map affichés sur celle de l'organisation active.
+  const echelleDe = await getEffectiveScaleConfigs([scope.activeOrgId, ...orgs.map(o => o.id)])
+  const scaleConfig = echelleDe(scope.activeOrgId)
+  const echelles = { classeurDe: classeurParOrganisation(echelleDe), affichage: scaleConfig }
+  const kept = applyFilters(enriched, filters, { entites, echelle: scaleConfig, classeurDe: echelles.classeurDe })
   const keptIds = new Set(kept.map(r => r.id))
 
-  const risks: RiskLite[] = kept.map(r => ({
-    organizationId: r.organizationId,
-    niveauInherent: r.niveauInherent,
-    niveauResiduel: r.niveauResiduel,
-  }))
+  const risks: RiskLite[] = kept
   const actions: ScopedAction[] = actionRows
-    .filter(a => keptIds.has(a.liens[0]?.targetId ?? ''))
+    .filter(a => a.liens.some(l => keptIds.has(l.targetId))) // une action = un compte, quel que soit le nombre de risques
     .map(a => ({ organizationId: a.organizationId, statut: a.statut, echeance: a.echeance }))
   const now = new Date()
 
@@ -216,7 +219,7 @@ export async function GET(req: NextRequest) {
   const ctrlMap = withControles ? controlesByOrgComptes(controleRows, executions) : null
   const audMap = withAudit ? auditByOrg(missionRows, constats, now) : null
 
-  const parOrg = rollupByOrg(orgs, risks, actions, now).map(o => ({
+  const parOrg = rollupByOrg(orgs, risks, actions, now, echelles).map(o => ({
     ...o,
     ...(incMap ? { incidents: incMap.get(o.orgId) ?? { total: 0, ouverts: 0, perteNette: 0 } } : {}),
     ...(ctrlMap ? { controles: ctrlMap.get(o.orgId) ?? { controles: 0, evaluees: 0, conformes: 0, anomalies: 0, tauxConformite: null } } : {}),
@@ -226,17 +229,14 @@ export async function GET(req: NextRequest) {
     ...(withReglementaire ? { doraMajeurs: doraByOrg.get(o.orgId) ?? 0 } : {}),
   }))
 
-  // Matrice configurée pour une heat map fidèle (roll-up : échelle de l'org visible / racine).
-  const scaleConfig = await getEffectiveScaleConfig(orgIds[0] ?? null)
-
   // Suivi des projets 360 (module Projets 360) : mêmes analyses que l'onglet Projets,
   // bornées au périmètre de lecture de l'utilisateur.
   const projets = orgConfig.projets360Active
     ? synthetiserProjets360((await prisma.analyse.findMany({
         where: { AND: [analyseWhereClause(userId, scope.role, scope.scope)], ...orgFilter, methode: 'PROJET_360', deletedAt: null },
-        select: { id: true, nom: true, statut: true, dateEcheance: true, approbations: true, risques: { select: { niveauRisque: true, niveauResiduel: true } } },
+        select: { id: true, nom: true, statut: true, dateEcheance: true, approbations: true, organizationId: true, risques: { select: { niveauRisque: true, niveauResiduel: true, gravite: true, vraisemblance: true, graviteResiduelle: true, vraisemblanceResiduelle: true } } },
         take: 500,
-      })), now)
+      })), now, echelles.classeurDe)
     : null
 
   return NextResponse.json({
@@ -244,7 +244,7 @@ export async function GET(req: NextRequest) {
     orgCount: orgs.length,
     modules: { projets: projets !== null, incidents: withIncidents, controles: withControles, audit: withAudit, appetit: appetitDefini, ras: appetitDefini && orgConfig.appetenceActive, kri: withKri, reglementaire: withReglementaire },
     consolide: {
-      risques: { ...rollupRisks(risks), grid: buildHeatGrid(kept.map((r): CartoRisk => ({
+      risques: { ...rollupRisks(risks, echelles), grid: buildHeatGrid(kept.map((r): CartoRisk => ({
         id: r.id, intitule: '', taxonomieCode: null, processusId: null, processusNom: null, entite: null,
         graviteInherente: r.graviteInherente, vraisemblanceInherente: r.vraisemblanceInherente,
         graviteResiduelle: r.graviteResiduelle, vraisemblanceResiduelle: r.vraisemblanceResiduelle,
@@ -252,9 +252,9 @@ export async function GET(req: NextRequest) {
       actions: summarizeActions(actions, now),
       // Synthèse par entité du référentiel (sous-entités cumulées), sur les risques et incidents retenus.
       ...(entites.length ? { parEntite: syntheseParEntite({
-        entites, now,
-        risques: kept.map(r => ({ id: r.id, organizationId: r.organizationId, niveauInherent: r.niveauInherent, niveauResiduel: r.niveauResiduel, entiteId: r.entiteId, entite: r.entite })),
-        actions: actionRows.filter(a => keptIds.has(a.liens[0]?.targetId ?? '')).map(a => ({ risqueId: a.liens[0]!.targetId, statut: a.statut, echeance: a.echeance })),
+        entites, now, echelles,
+        risques: kept,
+        actions: actionRows.flatMap(a => a.liens.filter(l => keptIds.has(l.targetId)).map(l => ({ id: a.id, risqueId: l.targetId, statut: a.statut, echeance: a.echeance }))),
         ...(withIncidents ? { incidents } : {}),
       }) } : {}),
       ...(projets ? { projets } : {}),

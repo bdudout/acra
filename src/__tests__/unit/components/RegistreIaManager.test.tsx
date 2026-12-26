@@ -60,7 +60,8 @@ describe('RegistreIaManager', () => {
   it('suppression après confirmation', async () => {
     fetchMock.mockImplementation((u: string, i?: RequestInit) => Promise.resolve(route(u, i)))
     render(<RegistreIaManager />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Supprimer — Présélection des candidatures' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Plus d’actions — Présélection des candidatures' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Supprimer' }))
     await waitFor(() => expect(fetchMock.mock.calls.some(c => c[0] === '/api/registre-ia/s1' && c[1]?.method === 'DELETE')).toBe(true))
   })
   it('lecture seule (contrôle, audit) : ni import, ni ajout, ni modification, ni suppression', async () => {
@@ -69,6 +70,6 @@ describe('RegistreIaManager', () => {
     await screen.findByText('Présélection des candidatures')
     expect(screen.queryByRole('button', { name: 'Importer des systèmes types' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Ajouter un système' })).toBeNull()
-    expect(screen.queryByRole('button', { name: /Modifier —|Supprimer —/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Modifier —|Supprimer —|Plus d’actions —/ })).toBeNull()
   })
 })

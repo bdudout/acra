@@ -21,6 +21,7 @@ import {
 import { peutGererConformite, peutLireConformite, type UserRole } from './permissions'
 import { sansRubriquesVides } from './incident-gabarit'
 import { FAMILLES_RISQUE_TIC, cleanFamilleRisqueTic, type FamilleRisqueTic } from './famille-risque-tic'
+import { compterAjustements, lienEnAttente, type CompteAjustements } from './plan-action-ajustement'
 
 export const ACTION_SOURCES = ['MESURE', 'RISK_ACTION', 'CONFORMITE', 'AUDIT', 'CONTROLE', 'INCIDENT', 'PLAN_ACTION'] as const
 /** Source technique d'un plan d'action (modèle Prisma d'origine). */
@@ -33,6 +34,9 @@ export type ActionSource = (typeof ACTION_SOURCES)[number]
 export const ACTION_ORIGINES = ['risque', 'conformite', 'controle', 'audit', 'regulateur', 'incident', 'resilience', 'preconisation', 'orpheline'] as const
 /** Typologie métier d'origine d'un plan d'action, exposée comme facette de filtre (vue /actions). */
 export type ActionOrigine = (typeof ACTION_ORIGINES)[number]
+
+/** Origine d'une action, lisible par l'utilisateur (`libelle` vide et `lien` null : objet non nommé). */
+export interface OrigineAction { origine: ActionOrigine; libelle: string; lien: string | null }
 
 /** Objet canonique d'un plan d'action, quelle que soit sa source d'origine. */
 export interface ActionItem {
@@ -55,6 +59,29 @@ export interface ActionItem {
   familleRisqueTic?: FamilleRisqueTic | null
   categorie?: ActionCategorie
   axes?: AxeRattache[]
+  // Un seul plan d'action (facultatifs, posés par fusionnerPlans) : toutes les origines lisibles (principale en tête),
+  // plan d'action porteur de la ligne (null : mesure, constat, anomalie, incident ou traitement sans plan), ajustements,
+  // et autres clés `${source}:${sourceId}` désignant la même action (autres origines du plan, objets couverts).
+  origines?: OrigineAction[]
+  planActionId?: string | null
+  ajustements?: CompteAjustements
+  cles?: string[]
+  /** « Mes actions » : objet dont je suis responsable, déjà traité par l'action d'une autre personne. */
+  /** L'utilisateur est le compte désigné comme responsable de l'action. */
+  estPorteur?: boolean
+  couvertePar?: { planActionId: string; titre: string }
+  /** Ligne sans plan (constat, incident, anomalie, mesure) : lien exact à poser pour la rattacher à une action ; null sinon. */
+  lienObjet?: { type: 'AUDIT' | 'INCIDENT' | 'CONTROLE' | 'ANALYSE'; targetId: string; ref?: string } | null
+}
+
+/** Origines métier d'une action, sans doublon, principale en tête. */
+export function originesDe(it: Pick<ActionItem, 'origine' | 'origines'>): ActionOrigine[] {
+  return [...new Set([it.origine, ...(it.origines ?? []).map(o => o.origine)])]
+}
+
+/** La clé (`source`, `sourceId`) désigne-t-elle cette action, directement ou par une autre de ses origines ? */
+export function porteCle(it: { source: string; sourceId: string; cles?: string[] }, source: string, sourceId: string): boolean {
+  return (it.source === source && it.sourceId === sourceId) || (it.cles ?? []).includes(`${source}:${sourceId}`)
 }
 
 // ─── Catégorie automatique (lot S2) ──────────────────────────────────────────
@@ -109,8 +136,103 @@ export const SOURCES_RISQUE_REGISTRE: readonly ActionSource[] = ['RISK_ACTION', 
 export function enrichirActions(items: ActionItem[], familles: Map<string, string | null>, axes: Map<string, AxeRattache[]>): ActionItem[] {
   return items.map(it => {
     const famille = it.riskItemId && SOURCES_RISQUE_REGISTRE.includes(it.source) ? cleanFamilleRisqueTic(familles.get(it.riskItemId)) : null
-    return { ...it, familleRisqueTic: famille, categorie: categorieAction({ origine: it.origine, familleRisqueTic: famille }), axes: axes.get(it.id) ?? [] }
+    // Axes rattachés sous n'importe laquelle des clés de l'action (rattachement antérieur à la fusion compris).
+    const parAxe = new Map([it.id, ...(it.cles ?? [])].flatMap(c => axes.get(c) ?? []).map(a => [a.axeId, a]))
+    return { ...it, familleRisqueTic: famille, categorie: categorieAction({ origine: it.origine, familleRisqueTic: famille }), axes: [...parAxe.values()] }
   })
+}
+
+// ─── Une action, une ligne (docs/specs/plan-action-unique.md, R3) ───
+/** `titre` et la suite : champs du PlanAction, qui font foi sur ceux de la ligne (lue par une de ses origines). */
+export interface DetailPlan extends Partial<OrphanPlanActionRow> {
+  id: string
+  liens: { type: string; targetId: string; ref?: string | null; createdAt?: Date }[]
+  /** La personne est le compte désigné comme responsable. */
+  estPorteur?: boolean
+  ajustements: { statut: string; vuLe?: Date | null; createdAt?: Date; lienType?: string | null; lienTargetId?: string | null; lienRef?: string | null }[]
+}
+/** Champs repris de l'action elle-même : une ligne lue par la conformité ou le registre n'en connaît qu'une partie. */
+function champsDuPlan(d: DetailPlan | undefined): Partial<ActionItem> {
+  if (!d?.titre) return {}
+  const { titre, description, porteur, entite, entiteId, echeance, statut, priorite } = normalizeOrphanPlanAction({ ...d, titre: d.titre })
+  return { titre, description, porteur, entite, entiteId, echeance, statut, priorite }
+}
+/** Sources sous lesquelles un même PlanAction peut apparaître (l'ordre des lignes désigne l'origine principale). */
+const SOURCES_PLAN: readonly ActionSource[] = ['RISK_ACTION', 'PLAN_ACTION', 'CONFORMITE']
+/** Plan d'action porteur de la ligne ; null : mesure, constat, incident, anomalie ou traitement sans plan. */
+export const planDe = (it: ActionItem): string | null => it.planActionId ?? (it.source === 'RISK_ACTION' || it.source === 'PLAN_ACTION' ? it.sourceId : null)
+
+/** Lien exact qui couvrirait cette ligne ; null si l'objet n'est pas ouvert à l'utilisateur (ligne sans lien profond). */
+function lienObjetDe(it: ActionItem, parent: string | undefined): ActionItem['lienObjet'] {
+  if (!it.lien) return null
+  if (it.source === 'AUDIT' || it.source === 'INCIDENT') return { type: it.source, targetId: it.sourceId }
+  if (it.source === 'CONTROLE' && parent) return { type: 'CONTROLE', targetId: parent, ref: it.sourceId }
+  return it.source === 'MESURE' && parent ? { type: 'ANALYSE', targetId: parent, ref: it.sourceId } : null
+}
+
+/**
+ * Fusionne les lignes d'un même plan (la première garde son `id` : les rattachements stratégiques en dépendent) et retire
+ * les constats, incidents, anomalies et mesures qu'un plan DE LA LISTE couvre exactement (AUDIT / INCIDENT : `targetId` ;
+ * CONTROLE / ANALYSE : `ref`, vérifiée avec le parent `parents` = contrôle de l'exécution, analyse de la mesure). Un lien
+ * sans `ref`, ou apporté par un ajustement encore proposé, ne couvre rien. `origines` : origines LISIBLES, par clé
+ * `type|targetId|ref` ; une origine absente n'est pas nommée. `porteurSeul` : actions réduites, sans aucune origine nommée.
+ * `mien` (« Mes actions ») : un objet qui m'est confié, couvert par l'action d'une autre personne, garde sa ligne.
+ */
+export function fusionnerPlans(
+  items: ActionItem[], details: ReadonlyMap<string, DetailPlan>, origines: ReadonlyMap<string, OrigineAction>,
+  o: { porteurSeul: ReadonlySet<string>; parents: ReadonlyMap<string, string>; mien?: (o: { porteur: string | null; estPorteur?: boolean }) => boolean },
+): ActionItem[] {
+  // Objets couverts par les plans présents dans la liste → plan qui les couvre.
+  const couverts = new Map<string, string>()
+  for (const id of new Set(items.map(planDe))) {
+    const d = id ? details.get(id) : undefined
+    for (const l of d?.liens ?? []) {
+      const cle = l.type === 'AUDIT' || l.type === 'INCIDENT' ? `${l.type}:${l.targetId}`
+        : l.type === 'CONTROLE' && l.ref ? `CONTROLE:${l.ref}` : l.type === 'ANALYSE' && l.ref ? `MESURE:${l.ref}` : null
+      if (!cle || couverts.has(cle) || lienEnAttente(l, d!.ajustements)) continue
+      if (l.ref && l.type !== 'AUDIT' && l.type !== 'INCIDENT' && o.parents.get(cle) !== l.targetId) continue
+      couverts.set(cle, d!.id)
+    }
+  }
+  const absorbes = new Map<string, string[]>()
+  for (const it of items) {
+    const p = planDe(it) ? undefined : couverts.get(it.id)
+    if (p) absorbes.set(p, [...(absorbes.get(p) ?? []), it.id])
+  }
+
+  const vus = new Set<string>()
+  const out: ActionItem[] = []
+  for (const it of items) {
+    const planId = planDe(it)
+    if (!planId) {
+      const par = details.get(couverts.get(it.id) ?? '')
+      if (par && !(o.mien?.({ porteur: it.porteur }) && !o.mien({ porteur: str(par.porteur), estPorteur: par.estPorteur }))) continue
+      out.push({
+        ...it, planActionId: null, origines: [{ origine: it.origine, libelle: it.titre, lien: it.lien }], ajustements: compterAjustements([]),
+        lienObjet: par ? null : lienObjetDe(it, o.parents.get(it.id)), ...(par ? { couvertePar: { planActionId: par.id, titre: par.titre ?? '' } } : {}),
+      })
+      continue
+    }
+    if (vus.has(planId)) continue
+    vus.add(planId)
+    const d = details.get(planId)
+    const lues: OrigineAction[] = []
+    if (!o.porteurSeul.has(it.id)) {
+      for (const l of d?.liens ?? []) {
+        const lue = origines.get(`${l.type}|${l.targetId}|${l.ref ?? ''}`)
+        if (lue && !lues.some(x => x.origine === lue.origine && x.libelle === lue.libelle && x.lien === lue.lien)) lues.push({ origine: lue.origine, libelle: lue.libelle, lien: lue.lien })
+      }
+    }
+    // Principale en tête : celle de la ligne (même lien profond), à défaut la première de même origine.
+    let i = it.lien ? lues.findIndex(x => x.lien === it.lien) : -1
+    if (i < 0) i = lues.findIndex(x => x.origine === it.origine)
+    const principale = i >= 0 ? lues.splice(i, 1)[0] : { origine: it.origine, libelle: '', lien: it.lien }
+    out.push({
+      ...it, ...champsDuPlan(d), origine: principale.origine, planActionId: planId, origines: [principale, ...lues], ajustements: compterAjustements(d?.ajustements, d?.estPorteur), ...(d?.estPorteur ? { estPorteur: true } : {}),
+      cles: [...SOURCES_PLAN.map(s => `${s}:${planId}`).filter(c => c !== it.id), ...(absorbes.get(planId) ?? [])],
+    })
+  }
+  return out
 }
 
 // ─── Lien selon le rôle (recette n° 22) ───
@@ -135,7 +257,10 @@ export function lienSelonRole(lien: string | null, role: UserRole): { lien: stri
  * description, sans lien profond ni rattachement au risque, en consultation seule.
  */
 export function actionPorteurSeul(it: ActionItem): ActionItem {
-  return { ...it, description: null, lien: null, riskItemId: null, lecture: true }
+  return {
+    ...it, description: null, lien: null, riskItemId: null, lecture: true,
+    ...(it.origines ? { origines: [{ origine: it.origine, libelle: '', lien: null }] } : {}),
+  }
 }
 
 interface LienOpt { lien?: string | null }
@@ -406,11 +531,13 @@ export function filterActionItems(items: ActionItem[], f: ActionItemFiltre, now:
   const q = f.q?.trim().toLowerCase()
   return items.filter((it) => {
     if (f.source && it.source !== f.source) return false
-    if (f.origine && it.origine !== f.origine) return false
+    if (f.origine && !originesDe(it).includes(f.origine)) return false
     if (f.priorite && it.priorite !== f.priorite) return false
     if (f.statut && effectiveStatut(it, now) !== f.statut) return false
     if (f.echeanceBucket && !matchEcheanceBucket(it, f.echeanceBucket, now)) return false
-    if (f.categorie && (it.categorie ?? categorieAction(it)) !== f.categorie) return false
+    // Catégorie de l'action, ou celle d'une de ses autres origines.
+    if (f.categorie && (it.categorie ?? categorieAction(it)) !== f.categorie
+      && !originesDe(it).slice(1).some(origine => categorieAction({ origine }) === f.categorie)) return false
     if (f.axe) {
       const axes = it.axes ?? []
       if (f.axe === AXE_NON_RATTACHE ? axes.length > 0 : !axes.some(a => a.axeId === f.axe)) return false

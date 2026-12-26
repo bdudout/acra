@@ -4,6 +4,7 @@
 // EXEMPLES SECTORIELS (livrés, non org-scopés), et la POSTURE de l'organisation
 // (synthèse LECTURE SEULE, STRICTEMENT org-scopée). Aucune écriture.
 
+import { planLisible, SELECT_LIENS_PLAN } from '@/lib/plan-action-ajustement'
 import { prisma } from '@/lib/prisma'
 import { analysesVisibles } from './acteur.server'
 import { isAdminRole } from '@/lib/permissions'
@@ -15,7 +16,8 @@ import { SECTOR_FAMILIES, sectorExemplesFor, type SectorExempleCategory } from '
 import { selectableSousSecteurIds } from '@/lib/sous-secteurs'
 import { ARCHI_PATTERNS, normalizePatterns, patternHelp, patternLabel } from '@/lib/patterns-archi'
 import { ASSISTANT_GUIDANCE } from '@/lib/mcp/assistant-guidance'
-import { getRiskTier, type RiskTier } from '@/lib/risk-scale'
+import { compterNiveaux, creerClasseur, type Classeur, type NiveauDeRisque, type RisqueCote, type RiskTier } from '@/lib/risk-scale'
+import { getEffectiveScaleConfig } from '@/lib/configuration-server'
 import type { Locale } from '@/lib/i18n/index'
 import { toolText, type McpTool, type McpToolResult } from './protocol'
 import type { McpContext } from './tools.server'
@@ -105,12 +107,14 @@ export const readSectorExamplesTool: McpTool<McpContext> = {
   },
 }
 
-/** Compte des risques par palier (faible/modéré/élevé/critique) via `getRiskTier`. */
-function bucketByTier(scores: (number | null | undefined)[]): Record<RiskTier, number> {
+/** Compte par teinte de palier (clés stables : faible = le plus bas, critique = le plus haut de l'échelle). */
+function bucketByTier(classes: (NiveauDeRisque | null)[]): Record<RiskTier, number> {
   const acc: Record<RiskTier, number> = { faible: 0, modere: 0, eleve: 0, critique: 0 }
-  for (const s of scores) if (typeof s === 'number' && s > 0) acc[getRiskTier(s)]++
+  for (const n of classes) if (n) acc[n.tier]++
   return acc
 }
+/** Un risque de score nul ou absent n'est pas coté. */
+const classe = (classer: Classeur, r: RisqueCote) => (r.score ? classer(r) : null)
 
 /** Additionne les `_count` d'un groupBy Prisma dans un dictionnaire clé→total. */
 function tally(rows: { _count: number }[], keyOf: (r: never) => string): Record<string, number> {
@@ -136,26 +140,35 @@ export const readRiskPostureTool: McpTool<McpContext> = {
     const orgId = ctx.organizationId
     // Analyses comptées = celles que le créateur de la clé voit à l'écran (MCP-1).
     const whereAnalyses = { organizationId: orgId, deletedAt: null, AND: [analysesVisibles(ctx)] }
-    // Plans d'action : hors administrateur, ceux rattachés à une analyse non visible (lien ANALYSE ou RISQUE_ANALYSE)
-    // sont exclus ; les plans d'autres origines (conformité, contrôle…) restent comptés.
-    const wherePlans = isAdminRole(ctx.acteur.role) ? { organizationId: orgId } : await (async () => {
-      const ids = (await prisma.analyse.findMany({ where: whereAnalyses, select: { id: true } })).map(a => a.id)
-      return {
-        organizationId: orgId,
-        NOT: { liens: { some: { OR: [{ type: 'ANALYSE', targetId: { notIn: ids } }, { type: 'RISQUE_ANALYSE', ref: { notIn: ids } }] } } },
-      }
-    })()
+    // Plans d'action : hors administrateur, ceux NÉS dans des analyses non visibles seulement sont exclus (même règle que
+    // la liste : un lien apporté par un ajustement ne cache pas l'action) ; les autres origines restent comptées.
+    const plansParStatut = async () => {
+      if (isAdminRole(ctx.acteur.role)) return prisma.planAction.groupBy({ by: ['statut'], where: { organizationId: orgId }, _count: true })
+      const [visibles, plans] = await Promise.all([
+        prisma.analyse.findMany({ where: whereAnalyses, select: { id: true } }),
+        prisma.planAction.findMany({ where: { organizationId: orgId }, select: { statut: true, ...SELECT_LIENS_PLAN } }),
+      ])
+      const ids = new Set(visibles.map(a => a.id)), n = new Map<string, number>()
+      const lisible = (l: { type: string; targetId: string; ref: string | null }) => (l.type === 'ANALYSE' ? ids.has(l.targetId) : l.type !== 'RISQUE_ANALYSE' || ids.has(l.ref ?? ''))
+      for (const p of plans) if (planLisible(p, lisible)) n.set(p.statut, (n.get(p.statut) ?? 0) + 1)
+      return [...n].map(([statut, _count]) => ({ statut, _count }))
+    }
     const [byStatut, byResiduel, risques, plansByStatut, analysesTotal] = await Promise.all([
       prisma.analyse.groupBy({ by: ['statut'], where: whereAnalyses, _count: true }),
       prisma.analyse.groupBy({ by: ['risquesResiduelsStatut'], where: whereAnalyses, _count: true }),
       prisma.risque.findMany({
         where: { analyse: whereAnalyses },
-        select: { niveauRisque: true, niveauResiduel: true },
+        select: { niveauRisque: true, niveauResiduel: true, gravite: true, vraisemblance: true, graviteResiduelle: true, vraisemblanceResiduelle: true },
       }),
-      prisma.planAction.groupBy({ by: ['statut'], where: wherePlans, _count: true }),
+      plansParStatut(),
       prisma.analyse.count({ where: whereAnalyses }),
     ])
 
+    const echelle = await getEffectiveScaleConfig(orgId)
+    const classer = creerClasseur(echelle)
+    const initiaux = risques.map(r => classe(classer, { score: r.niveauRisque, gravite: r.gravite, vraisemblance: r.vraisemblance }))
+    const residuels = risques.map(r => classe(classer, { score: r.niveauResiduel, gravite: r.graviteResiduelle, vraisemblance: r.vraisemblanceResiduelle }))
+    const compteResiduel = compterNiveaux(residuels, echelle)
     return toolText({
       analyses: {
         total: analysesTotal,
@@ -164,8 +177,10 @@ export const readRiskPostureTool: McpTool<McpContext> = {
       },
       risques: {
         total: risques.length,
-        parNiveauInitial: bucketByTier(risques.map(r => r.niveauRisque)),
-        parNiveauResiduel: bucketByTier(risques.map(r => r.niveauResiduel)),
+        parNiveauInitial: bucketByTier(initiaux),
+        parNiveauResiduel: bucketByTier(residuels),
+        // Paliers réglés par l'organisation (libellés de sa configuration), du plus bas au plus haut.
+        niveaux: compterNiveaux(initiaux, echelle).map((n, i) => ({ rang: n.rang, libelle: n.label, initial: n.nombre, residuel: compteResiduel[i].nombre })),
       },
       plansAction: {
         total: plansByStatut.reduce((n, r) => n + (r as { _count: number })._count, 0),

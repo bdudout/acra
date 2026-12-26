@@ -20,7 +20,7 @@ import ContexteEditor from '@/components/ContexteEditor'
 import Questionnaire360 from '@/components/projet360/Questionnaire360'
 import ImportCyberRisks from '@/components/projet360/ImportCyberRisks'
 import Dashboard360 from '@/components/projet360/Dashboard360'
-import ProjectTiers from '@/components/projet360/ProjectTiers'
+import ProjectTiers, { type Tier } from '@/components/projet360/ProjectTiers'
 import PlansParPriorite from '@/components/projet360/PlansParPriorite'
 import FichiersProjet from '@/components/projet360/FichiersProjet'
 import ActifsProjet from '@/components/projet360/ActifsProjet'
@@ -43,12 +43,14 @@ export interface WorkshopPhase {
 }
 
 export default function PhasedRiskWorkshop({
-  analyseId, editable, phases, perimetre, objectifs, perimetreLabel, objectifsLabel, noContext, phasesLabel, peutGouvernerCritere,
+  analyseId, orgId, editable, phases, perimetre, objectifs, perimetreLabel, objectifsLabel, noContext, phasesLabel, peutGouvernerCritere,
   guidanceTitle, guidanceHide, guidanceShow, risqueSuggestions,
   contexteSave, contexteSaved, perimetrePlaceholder, objectifsPlaceholder, initialPhaseKey,
   withVulnerabilites, scale, appetit, ownerSuggestions, projet360,
 }: {
   analyseId: string
+  /** Organisation de l'analyse : les actions proches y sont cherchées (et non dans l'organisation active). */
+  orgId?: string
   editable: boolean
   /** Échelle de l'organisation (4 ou 5 niveaux, paliers, matrice) — P1 de l'audit. */
   scale?: Partial<ScaleConfig> | null
@@ -80,7 +82,9 @@ export default function PhasedRiskWorkshop({
   /** Ouvre directement cette phase (deep-link `?phase=`), ex. depuis le registre. */
   initialPhaseKey?: string
   /** Analyse projet 360 : réponses du questionnaire et seuil d'appétit global (tableau de bord). */
-  projet360?: { answers: Record<string, boolean>; sources?: Record<string, string>; appetitSeuil: number | null; tiers: { id: string; nom: string; type: string }[]
+  projet360?: { answers: Record<string, boolean>; sources?: Record<string, string>; appetitSeuil: number | null; tiers: Tier[]
+    /** Révision des tiers au chargement (verrou optimiste de PUT /api/analyses/[id]/tiers). */
+    tiersRevision?: number
     /** Suppression d'un risque soumise à validation (RM, ou RSSI si cyber) : rôle effectif et configuration. */
     suppression?: { role: string; validationActive: boolean; petiteStructure?: boolean }
     /** Date de mise en service (AAAA-MM-JJ) : plans prévus après elle signalés en phase de traitement. */
@@ -98,6 +102,8 @@ export default function PhasedRiskWorkshop({
   // sans cela, il repartirait des réponses chargées avec la page).
   const [answers360, setAnswers360] = useState(projet360?.answers ?? {})
   const [sources360, setSources360] = useState(projet360?.sources)
+  // Même raison pour les tiers : liste et révision du dernier enregistrement.
+  const [tiers360, setTiers360] = useState({ tiers: projet360?.tiers ?? [], revision: projet360?.tiersRevision })
 
   return (
     <div>
@@ -157,7 +163,7 @@ export default function PhasedRiskWorkshop({
           <ActifsProjet analyseId={analyseId} editable={editable} />
           <Questionnaire360 analyseId={analyseId} editable={editable} initialAnswers={answers360} sources={sources360} onSaved={a => { setAnswers360(a); setSources360(undefined) }} onRisksCreated={() => setRegistryKey(k => k + 1)} />
           {editable && <ImportCyberRisks analyseId={analyseId} onImported={() => setRegistryKey(k => k + 1)} onVoirRisques={() => { const i = phases.findIndex(ph => ph.key === 'appreciation'); if (i >= 0) setActive(i) }} />}
-          <ProjectTiers analyseId={analyseId} initial={projet360.tiers} editable={editable} />
+          <ProjectTiers analyseId={analyseId} initial={tiers360.tiers} revision={tiers360.revision} editable={editable} onSaved={(tiers, revision) => setTiers360({ tiers, revision })} />
         </>
       ) : phase.type === 'note' ? (
         <section className="card p-6">
@@ -173,7 +179,7 @@ export default function PhasedRiskWorkshop({
               les phases d'appréciation ISO 27005. */}
           {projet360?.contexte && phase.key === 'appreciation' && editable && <ImportRisquesTypes analyseId={analyseId} contexte={projet360.contexte} onImported={() => setRegistryKey(k => k + 1)} />}
           {projet360 && phase.key === 'traitement' && <PlansParPriorite analyseId={analyseId} reloadKey={registryKey} editable={editable} miseEnService={projet360.miseEnService ?? null} />}
-          <RisquesDirects key={`${phase.key}-${registryKey}`} suppression={projet360?.suppression} analyseId={analyseId} editable={editable && phase.type !== 'review'} withDomaine={!!projet360}
+          <RisquesDirects key={`${phase.key}-${registryKey}`} suppression={projet360?.suppression} analyseId={analyseId} orgId={orgId} editable={editable && phase.type !== 'review'} withDomaine={!!projet360}
             mode={phase.type === 'review' ? 'review' : (phase.apprMode ?? 'full')}
             withVulnerabilites={withVulnerabilites}
             scale={scale} appetit={appetit} ownerSuggestions={ownerSuggestions}

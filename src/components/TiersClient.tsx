@@ -14,6 +14,7 @@ import ConfirmDialog from '@/components/ConfirmDialog'
 import ColumnMenu from '@/components/ColumnMenu'
 import { nextSort, sortRows, type SortState, type SortDir } from '@/lib/table-sort'
 import { distinctValues, applyColumnFilters, toggleColumnValue, onlyColumnValue, clearColumnFilter, type ColumnFilters } from '@/lib/table-filter'
+import Illustration from '@/components/ui/Illustration'
 
 export interface TiersRow {
   id:          string
@@ -45,7 +46,7 @@ const ZONE_STYLE: Record<EcosystemZone, { badge: string; dot: string }> = {
 type TierRow = ConsolidatedTier & { estTic?: boolean; ticCriticite?: string | null }
 
 export default function TiersClient({ tiers, canMerge = false }: { tiers: TierRow[]; canMerge?: boolean }) {
-  const { t } = useTranslation()
+  const { t, locale } = useTranslation()
   const router = useRouter()
   const [search, setSearch] = useState('')
   const [zone, setZone] = useState<EcosystemZone | 'all'>('all')
@@ -176,27 +177,73 @@ export default function TiersClient({ tiers, canMerge = false }: { tiers: TierRo
     { key: 'veille',   label: radar.zoneVeille,  count: counts.veille,   active: 'bg-green-100 text-green-800' },
   ]
 
+  // Ordre des colonnes : les analyses liées juste après leur tiers. Dernière colonne : menu ouvert vers la gauche.
+  const colonnes: { key: string; label: string; filtre?: boolean; className: string }[] = [
+    { key: 'nom', label: t.tiers.colTiers, className: 'text-left' },
+    { key: 'analyse', label: t.tiers.colAnalyse, filtre: true, className: 'text-left' },
+    { key: 'type', label: t.tiers.colType, filtre: true, className: 'text-left' },
+    { key: 'menace', label: radar.menaceLabel, className: 'hidden text-right md:table-cell' },
+    { key: 'zone', label: t.tiers.colZone, filtre: true, className: 'text-left [&>.absolute]:right-0 [&>.absolute]:left-auto' },
+  ]
+  const nombre = (n: number) => n.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
+  // Contenus communs aux cartes (petit écran) et au tableau.
+  const pastilleZone = (z: EcosystemZone) => (
+    <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-sm font-medium ${ZONE_STYLE[z].badge}`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${ZONE_STYLE[z].dot}`} aria-hidden="true" />{zoneLabel[z]}
+    </span>
+  )
+  const nomTier = (x: TierRow) => (
+    <>
+      <div className="text-base font-medium text-gray-900 wrap-break-word">
+        {x.critique && <span className="mr-1 text-amber-500" role="img" aria-label={t.workshop.a3.ppCritiqueLabel} title={t.workshop.a3.ppCritiqueLabel}>★</span>}{x.nom}
+      </div>
+      {x.occurrences > 1 && <div className="mt-0.5 text-sm text-gray-600">{x.occurrences} {t.tiers.occurrences}</div>}
+      {x.estTic && (
+        <span className="mt-1 inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-100 px-2 py-0.5 text-sm font-medium text-sky-800" title={t.tiers.ticBadgeHint}>
+          <ScrollText size={14} aria-hidden="true" /> {t.tiers.ticBadge}
+        </span>
+      )}
+    </>
+  )
+  const analysesLiees = (x: TierRow) => (
+    <ul className="flex flex-wrap gap-x-4 gap-y-1">
+      {x.analyses.map(a => (
+        <li key={a.analyseId} className="text-sm text-gray-600">
+          <Link href={`/analyses/${a.analyseId}/atelier/3`} className="inline-flex min-h-6 items-center text-ebios-700 hover:underline pointer-coarse:min-h-11"
+            title={`${zoneLabel[a.zone]} · ${radar.menaceLabel} ${nombre(a.menace)}`}>{a.analyseNom}</Link>
+          {/* Zone de l'analyse en toutes lettres seulement si elle diffère de celle du tiers. */}
+          {a.zone !== x.zone && <span className="ml-1">({zoneLabel[a.zone]})</span>}
+          {a.entite && <span className="ml-1 inline-flex items-center gap-1 rounded-sm bg-slate-100 px-1.5 text-slate-700"><Building2 size={12} aria-hidden="true" /> {a.entite}</span>}
+        </li>
+      ))}
+    </ul>
+  )
+
   return (
     <div>
       {/* Filtres par zone */}
       <div className="flex flex-wrap gap-2 mb-4">
-        <span className="text-xs text-gray-500 self-center font-medium uppercase tracking-wide w-full sm:w-auto">{t.tiers.zoneLabel}</span>
+        <span className="w-full self-center text-sm font-medium text-gray-600 sm:w-auto">{t.tiers.zoneLabel}</span>
         {filters.map(f => (
           <button
             key={f.key}
+            type="button"
             onClick={() => setZone(f.key)}
-            className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${zone === f.key ? f.active : 'bg-white text-gray-600 border border-gray-200 hover:border-gray-300'}`}
+            aria-pressed={zone === f.key}
+            className={`rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors pointer-coarse:min-h-11 ${zone === f.key ? `${f.active} border-gray-400` : 'border-gray-200 bg-white text-gray-700 hover:border-gray-400'}`}
           >
             {f.label} <span className="text-gray-600">({f.count})</span>
           </button>
         ))}
         {/* Filtre indépendant : uniquement les tiers critiques */}
         <button
+          type="button"
           onClick={() => setOnlyCritique(v => !v)}
           aria-pressed={onlyCritique}
-          className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors border ${onlyCritique ? 'bg-amber-100 text-amber-800 border-amber-200' : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300'}`}
+          className={`rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors pointer-coarse:min-h-11 ${onlyCritique ? 'border-gray-400 bg-amber-100 text-amber-800' : 'border-gray-200 bg-white text-gray-700 hover:border-gray-400'}`}
         >
-          <span className="text-amber-500">★</span> {t.tiers.filterCritique} <span className="text-gray-600">({critiqueCount})</span>
+          <span className="text-amber-500" aria-hidden="true">★</span> {t.tiers.filterCritique} <span className="text-gray-600">({critiqueCount})</span>
         </button>
       </div>
 
@@ -206,22 +253,25 @@ export default function TiersClient({ tiers, canMerge = false }: { tiers: TierRo
         value={search}
         onChange={e => setSearch(e.target.value)}
         placeholder={t.tiers.searchPh}
-        className="input w-full mb-4 text-sm"
+        aria-label={t.tiers.searchPh}
+        className="input mb-4 w-full text-base"
       />
+
+      {/* Résultat de la fusion : hors du panneau, qui disparaît quand il ne reste plus de doublon. */}
+      {mergeMsg && <p className="mb-4 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-800" role="status">{mergeMsg}</p>}
 
       {/* Doublons potentiels : suggestion + fusion optionnelle (étape 2b) + ignorer */}
       {visibleDups.length > 0 && (
-        <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3">
-          <p className="text-sm font-semibold text-amber-900"><AlertTriangle size={15} className="inline align-[-0.15em] mr-1 text-amber-600" aria-hidden="true" /> {t.tiers.dupHintTitle} ({visibleDups.length})</p>
-          <p className="text-xs text-amber-800 mt-0.5">{t.tiers.dupHintText}</p>
-          {mergeMsg && <p className="text-xs font-medium text-amber-900 mt-2" role="status">{mergeMsg}</p>}
+        <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-4">
+          <p className="text-base font-semibold text-amber-900"><AlertTriangle size={15} className="inline align-[-0.15em] mr-1 text-amber-600" aria-hidden="true" /> {t.tiers.dupHintTitle} ({visibleDups.length})</p>
+          <p className="mt-1 text-sm text-amber-800">{t.tiers.dupHintText}</p>
           <ul className="mt-2 space-y-2">
             {visibleDups.map(g => {
               const sig = tierGroupSignature(g)
               return (
-              <li key={sig} className="text-xs text-amber-900">
-                <span>• {g.map(x => x.nom).join('  ·  ')}</span>
-                <span className="inline-flex items-center gap-1.5 ml-2 align-middle">
+              <li key={sig} className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-amber-900">
+                <span className="font-medium">{g.map(x => x.nom).join('  ·  ')}</span>
+                <span className="inline-flex max-w-full flex-wrap items-center gap-2">
                   {canMerge && (
                     <>
                       <label className="sr-only" htmlFor={`merge-target-${sig}`}>{t.tiers.mergeTo}</label>
@@ -230,7 +280,7 @@ export default function TiersClient({ tiers, canMerge = false }: { tiers: TierRo
                         value={mergeTarget[sig] ?? defaultTarget(g)}
                         onChange={e => setMergeTarget(m => ({ ...m, [sig]: e.target.value }))}
                         disabled={busy}
-                        className="rounded-sm border border-amber-300 bg-white px-1.5 py-0.5 text-[11px] text-amber-900"
+                        className="min-h-8 max-w-full rounded-sm border border-amber-300 bg-white px-2 py-1 text-sm text-amber-900 pointer-coarse:min-h-11"
                       >
                         {g.map(x => <option key={x.key} value={x.nom}>{x.nom}</option>)}
                       </select>
@@ -238,7 +288,7 @@ export default function TiersClient({ tiers, canMerge = false }: { tiers: TierRo
                         type="button"
                         onClick={() => setConfirmSig(sig)}
                         disabled={busy}
-                        className="rounded-sm bg-amber-700 px-2 py-0.5 text-[11px] font-medium text-white hover:bg-amber-800 disabled:opacity-50"
+                        className="min-h-8 rounded-sm bg-amber-700 px-3 py-1 text-sm font-medium text-white hover:bg-amber-800 disabled:opacity-50 pointer-coarse:min-h-11"
                       >
                         {t.tiers.mergeBtn}
                       </button>
@@ -247,7 +297,7 @@ export default function TiersClient({ tiers, canMerge = false }: { tiers: TierRo
                   <button
                     type="button"
                     onClick={() => persistIgnored([...ignoredSigs, sig])}
-                    className="rounded-sm border border-amber-300 bg-white px-2 py-0.5 text-[11px] font-medium text-amber-800 hover:bg-amber-100"
+                    className="min-h-8 rounded-sm border border-amber-300 bg-white px-3 py-1 text-sm font-medium text-amber-800 hover:bg-amber-100 pointer-coarse:min-h-11"
                   >
                     {t.tiers.dupIgnore}
                   </button>
@@ -261,7 +311,8 @@ export default function TiersClient({ tiers, canMerge = false }: { tiers: TierRo
               <button
                 type="button"
                 onClick={() => setShowIgnored(v => !v)}
-                className="text-[11px] text-amber-700 underline hover:text-amber-900"
+                aria-expanded={showIgnored}
+                className="min-h-6 text-sm text-amber-800 underline hover:text-amber-900 pointer-coarse:min-h-11"
               >
                 {ignoredDups.length} {t.tiers.dupIgnoredCount} — {showIgnored ? t.tiers.dupHideIgnored : t.tiers.dupShowIgnored}
               </button>
@@ -270,12 +321,12 @@ export default function TiersClient({ tiers, canMerge = false }: { tiers: TierRo
                   {ignoredDups.map(g => {
                     const sig = tierGroupSignature(g)
                     return (
-                      <li key={sig} className="text-[11px] text-amber-700 flex items-center gap-2">
-                        <span className="line-through opacity-70">{g.map(x => x.nom).join('  ·  ')}</span>
+                      <li key={sig} className="flex flex-wrap items-center gap-2 text-sm text-amber-800">
+                        <span className="line-through">{g.map(x => x.nom).join('  ·  ')}</span>
                         <button
                           type="button"
                           onClick={() => persistIgnored(ignoredSigs.filter(s => s !== sig))}
-                          className="underline hover:text-amber-900"
+                          className="min-h-6 underline hover:text-amber-900 pointer-coarse:min-h-11"
                         >
                           {t.tiers.dupRestore}
                         </button>
@@ -291,8 +342,8 @@ export default function TiersClient({ tiers, canMerge = false }: { tiers: TierRo
 
       {/* Aucun doublon visible mais des groupes ignorés : accès à la restauration */}
       {visibleDups.length === 0 && ignoredDups.length > 0 && (
-        <div className="mb-4 text-xs text-gray-600">
-          <button type="button" onClick={() => setShowIgnored(v => !v)} className="underline hover:text-gray-600">
+        <div className="mb-4 text-sm text-gray-600">
+          <button type="button" aria-expanded={showIgnored} onClick={() => setShowIgnored(v => !v)} className="min-h-6 underline hover:text-gray-900 pointer-coarse:min-h-11">
             {ignoredDups.length} {t.tiers.dupIgnoredCount} — {showIgnored ? t.tiers.dupHideIgnored : t.tiers.dupShowIgnored}
           </button>
           {showIgnored && (
@@ -300,9 +351,9 @@ export default function TiersClient({ tiers, canMerge = false }: { tiers: TierRo
               {ignoredDups.map(g => {
                 const sig = tierGroupSignature(g)
                 return (
-                  <li key={sig} className="flex items-center gap-2">
+                  <li key={sig} className="flex flex-wrap items-center gap-2">
                     <span className="line-through">{g.map(x => x.nom).join('  ·  ')}</span>
-                    <button type="button" onClick={() => persistIgnored(ignoredSigs.filter(s => s !== sig))} className="underline hover:text-gray-600">
+                    <button type="button" onClick={() => persistIgnored(ignoredSigs.filter(s => s !== sig))} className="min-h-6 underline hover:text-gray-900 pointer-coarse:min-h-11">
                       {t.tiers.dupRestore}
                     </button>
                   </li>
@@ -327,95 +378,55 @@ export default function TiersClient({ tiers, canMerge = false }: { tiers: TierRo
 
       {filtered.length === 0 ? (
         <div className="card p-10 text-center">
-          <div className="mb-3 flex justify-center">{search || zone !== 'all' || onlyCritique ? <Search size={40} className="text-gray-300" aria-hidden="true" /> : <Handshake size={40} className="text-gray-300" aria-hidden="true" />}</div>
-          <p className="text-gray-500">{search || zone !== 'all' || onlyCritique ? t.tiers.noMatch : t.tiers.noTiers}</p>
+          <Illustration id={search || zone !== 'all' || onlyCritique ? 'V12' : 'V3'} />
+          <p className="text-gray-600">{search || zone !== 'all' || onlyCritique ? t.tiers.noMatch : t.tiers.noTiers}</p>
         </div>
       ) : (
         <>
-          <p className="text-xs text-gray-500 mb-1">{filtered.length} / {tiers.length} {t.tiers.countLabel}</p>
-          <p className="text-xs text-gray-600 italic mb-3">{t.workshop.a3.radar.multiLegend}</p>
-          <div data-testid="tiers-mobile-list" className="space-y-2 sm:hidden">
+          <p className="text-sm text-gray-600">{filtered.length} / {tiers.length} {t.tiers.countLabel}</p>
+          <p className="mb-3 text-sm text-gray-600">{t.workshop.a3.radar.multiLegend}</p>
+          {/* Petit écran : les tris des en-têtes de colonnes, sans le tableau. */}
+          <label className="mb-3 block text-sm text-gray-700 sm:hidden">{t.tiers.trierPar}
+            <select aria-label={t.tiers.trierPar} className="input mt-1 block w-full text-base" value={sort ? `${sort.key}:${sort.dir}` : ''}
+              onChange={e => { const [key, dir] = e.target.value.split(':'); setSort(key ? { key, dir: dir as SortDir } : null) }}>
+              <option value="">{t.table.sortNone}</option>
+              {colonnes.flatMap(c => [<option key={`${c.key}:asc`} value={`${c.key}:asc`}>{c.label} — {t.table.sortAsc}</option>, <option key={`${c.key}:desc`} value={`${c.key}:desc`}>{c.label} — {t.table.sortDesc}</option>])}
+            </select>
+          </label>
+          <div data-testid="tiers-mobile-list" className="space-y-3 sm:hidden">
             {shown.map(x => (
-              <div key={x.key} className="rounded-xl border border-gray-200 bg-white p-3 shadow-xs">
+              <div key={x.key} className="card p-4">
                 <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0 font-medium text-gray-800">
-                    {x.critique && <span className="mr-1 text-amber-500" title={t.workshop.a3.ppCritiqueLabel}>★</span>}{x.nom}
-                    <div className="mt-0.5 text-xs font-normal text-gray-500">{ppTypes[x.type] ?? x.type}</div>
-                  </div>
-                  <span className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${ZONE_STYLE[x.zone].badge}`}><span className={`h-1.5 w-1.5 rounded-full ${ZONE_STYLE[x.zone].dot}`} />{zoneLabel[x.zone]}</span>
+                  <div className="min-w-0">{nomTier(x)}<div className="mt-0.5 text-sm text-gray-600">{ppTypes[x.type] ?? x.type}</div></div>
+                  {pastilleZone(x.zone)}
                 </div>
-                <div className="mt-2 text-xs text-gray-500">{radar.menaceLabel} <strong className="text-gray-800">{x.menace.toFixed(2)}</strong> · {t.workshop.a3.ppExpLabel} {x.exposition} · {t.workshop.a3.ppFiabLabel} {x.fiabilite}</div>
-                <div className="mt-2 flex flex-col gap-1">
-                  {x.analyses.map(a => <Link key={a.analyseId} href={`/analyses/${a.analyseId}/atelier/3`} className="inline-flex items-center gap-1 text-xs text-ebios-600 hover:underline"><span className={`h-1.5 w-1.5 shrink-0 rounded-full ${ZONE_STYLE[a.zone].dot}`} />{a.analyseNom}</Link>)}
-                </div>
+                <div className="mt-2 text-sm text-gray-600">{radar.menaceLabel} <strong className="text-gray-900">{nombre(x.menace)}</strong> · {t.workshop.a3.ppExpLabel} {x.exposition} · {t.workshop.a3.ppFiabLabel} {x.fiabilite}</div>
+                <div className="mt-2">{analysesLiees(x)}</div>
               </div>
             ))}
           </div>
-          <div data-testid="tiers-desktop-table" className="hidden card overflow-hidden sm:block">
+          {/* Pas d'« overflow-hidden » : il rognait le menu de tri et de filtre des colonnes quand la liste est courte. */}
+          <div data-testid="tiers-desktop-table" className="hidden card sm:block">
             <table className="w-full text-sm">
-              <thead className="bg-gray-50 border-b border-gray-200">
+              <thead className="border-b border-gray-200">
                 <tr>
-                  <ColumnMenu label={t.tiers.colTiers} sortKey="nom" sort={sort} onSortCycle={onSort} onSortDir={onSortDir} onSortClear={() => setSort(null)} className="text-xs font-semibold text-gray-500 uppercase tracking-wide" />
-                  <ColumnMenu label={t.tiers.colType} sortKey="type" sort={sort} onSortCycle={onSort} onSortDir={onSortDir} onSortClear={() => setSort(null)} className="text-xs font-semibold text-gray-500 uppercase tracking-wide hidden sm:table-cell"
-                    values={distinctTier('type')} allowed={colFilters.type} onToggle={onColToggle} onOnly={onColOnly} onClearFilter={onColClear} />
-                  <ColumnMenu label={t.tiers.colAnalyse} sortKey="analyse" sort={sort} onSortCycle={onSort} onSortDir={onSortDir} onSortClear={() => setSort(null)} className="text-xs font-semibold text-gray-500 uppercase tracking-wide"
-                    values={distinctTier('analyse')} allowed={colFilters.analyse} onToggle={onColToggle} onOnly={onColOnly} onClearFilter={onColClear} />
-                  <ColumnMenu label={radar.menaceLabel} sortKey="menace" sort={sort} onSortCycle={onSort} onSortDir={onSortDir} onSortClear={() => setSort(null)} align="center" className="text-xs font-semibold text-gray-500 uppercase tracking-wide hidden md:table-cell" />
-                  <ColumnMenu label={t.tiers.colZone} sortKey="zone" sort={sort} onSortCycle={onSort} onSortDir={onSortDir} onSortClear={() => setSort(null)} align="center" className="text-xs font-semibold text-gray-500 uppercase tracking-wide"
-                    values={distinctTier('zone')} allowed={colFilters.zone} onToggle={onColToggle} onOnly={onColOnly} onClearFilter={onColClear} />
+                  {colonnes.map(c => (
+                    <ColumnMenu key={c.key} label={c.label} sortKey={c.key} sort={sort} onSortCycle={onSort} onSortDir={onSortDir} onSortClear={() => setSort(null)} className={`text-sm text-gray-600 ${c.className}`}
+                      {...(c.filtre ? { values: distinctTier(c.key), allowed: colFilters[c.key], onToggle: onColToggle, onOnly: onColOnly, onClearFilter: onColClear } : {})} />
+                  ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100">
+              <tbody className="divide-y divide-gray-200">
                 {shown.map(x => (
-                  <tr key={x.key} className="hover:bg-gray-50 transition-colors">
-                    <td className="px-4 py-3 max-w-xs">
-                      <div className="font-medium text-gray-800">
-                        {x.critique && <span className="text-amber-500 mr-1" title={t.workshop.a3.ppCritiqueLabel}>★</span>}
-                        {x.nom}
-                        {x.estTic && (
-                          <span className="ml-1.5 inline-flex items-center gap-0.5 rounded-full bg-sky-100 text-sky-700 border border-sky-200 px-1.5 py-px text-[10px] font-medium align-middle"
-                            title={t.tiers.ticBadgeHint}>
-                            <ScrollText size={9} aria-hidden="true" /> {t.tiers.ticBadge}
-                          </span>
-                        )}
-                      </div>
-                      {x.occurrences > 1 && (
-                        <div className="text-[10px] text-gray-600 mt-0.5">{x.occurrences} {t.tiers.occurrences}</div>
-                      )}
+                  <tr key={x.key} className="align-top transition-colors hover:bg-gray-50">
+                    <td className="px-3 py-3">{nomTier(x)}</td>
+                    <td className="px-3 py-3">{analysesLiees(x)}</td>
+                    <td className="px-3 py-3 text-gray-700">{ppTypes[x.type] ?? x.type}</td>
+                    <td className="hidden px-3 py-3 text-right md:table-cell">
+                      <span className="text-base font-bold tabular-nums text-gray-900">{nombre(x.menace)}</span>
+                      <div className="text-sm text-gray-600">{t.workshop.a3.ppExpLabel} {x.exposition} · {t.workshop.a3.ppFiabLabel} {x.fiabilite}</div>
                     </td>
-                    <td className="px-4 py-3 hidden sm:table-cell">
-                      <span className="text-xs text-gray-600">{ppTypes[x.type] ?? x.type}</span>
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex flex-col gap-0.5">
-                        {x.analyses.map(a => (
-                          <Link key={a.analyseId} href={`/analyses/${a.analyseId}/atelier/3`}
-                            className="text-xs text-ebios-600 hover:text-ebios-800 hover:underline inline-flex items-center gap-1">
-                            <span
-                              className={`h-1.5 w-1.5 rounded-full shrink-0 ${ZONE_STYLE[a.zone].dot}`}
-                              title={`${zoneLabel[a.zone]} · ${radar.menaceLabel} ${a.menace.toFixed(2)}`}
-                              aria-hidden="true"
-                            />
-                            {a.analyseNom}
-                            {a.entite && (
-                              <span className="ml-1 inline-flex items-center gap-1 rounded-sm bg-slate-100 px-1.5 py-px text-[10px] font-medium text-slate-600">
-                                <Building2 size={10} aria-hidden="true" /> {a.entite}
-                              </span>
-                            )}
-                          </Link>
-                        ))}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-center hidden md:table-cell">
-                      <span className="text-sm font-bold text-gray-800">{x.menace.toFixed(2)}</span>
-                      <div className="text-[10px] text-gray-600">{t.workshop.a3.ppExpLabel} {x.exposition} · {t.workshop.a3.ppFiabLabel} {x.fiabilite}</div>
-                    </td>
-                    <td className="px-4 py-3 text-center">
-                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${ZONE_STYLE[x.zone].badge}`}>
-                        <span className={`h-1.5 w-1.5 rounded-full ${ZONE_STYLE[x.zone].dot}`} />
-                        {zoneLabel[x.zone]}
-                      </span>
-                    </td>
+                    <td className="px-3 py-3">{pastilleZone(x.zone)}</td>
                   </tr>
                 ))}
               </tbody>

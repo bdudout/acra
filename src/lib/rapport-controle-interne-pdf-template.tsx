@@ -6,6 +6,7 @@
  * Compilé en CJS autonome par scripts/compile-pdf-template.mjs, chargé au RUNTIME.
  */
 
+import { libellePalier } from '@/lib/niveaux-risque-i18n'
 import { Document, Page, Text, View, StyleSheet, renderToBuffer } from '@react-pdf/renderer'
 import type { RapportControleInterne, LigneDefense } from '@/lib/rapport-controle-interne'
 import { formatNumber } from '@/lib/format'
@@ -50,11 +51,11 @@ type Strings = {
 }
 
 const SECTION_FR = { risques: 'Cartographie des risques', appetit: 'Appétit au risque', incidents: 'Incidents & pertes', controles: 'Contrôle permanent', audit: 'Audit interne', regulateur: 'Suivi régulateur', kri: 'Indicateurs clés (KRI)', dora: 'Résilience opérationnelle TIC (DORA)' }
-const METRIC_FR = { total: 'Total', eleve: 'Élevés', moyen: 'Moyens', faible: 'Faibles', nonCote: 'Non cotés', actionsTotal: 'Actions', avancement: 'Avancement', actionsEnRetard: 'Actions en retard', horsAppetit: 'Hors appétit', dansAppetit: 'Dans l\'appétit', evalues: 'Évalués', ouverts: 'Ouverts', perteNette: 'Perte nette (€)', tauxConformite: 'Taux de conformité', anomalies: 'Anomalies', tauxConformiteN1: 'Conformité N1 (1re ligne)', anomaliesN1: 'Anomalies N1', tauxConformiteN2: 'Conformité N2 (2e ligne)', anomaliesN2: 'Anomalies N2', critiques: 'Constats critiques', recosEnRetard: 'Recos en retard', echues: 'Échéances dépassées', sous30j: 'Sous 30 jours', enAlerte: 'En alerte', critique: 'Critiques', majeurs: 'Incidents majeurs' }
+const METRIC_FR = { total: 'Total', nonCote: 'Non cotés', actionsTotal: 'Actions', avancement: 'Avancement', actionsEnRetard: 'Actions en retard', horsAppetit: 'Hors appétit', dansAppetit: 'Dans l\'appétit', evalues: 'Évalués', ouverts: 'Ouverts', perteNette: 'Perte nette (€)', tauxConformite: 'Taux de conformité', anomalies: 'Anomalies', tauxConformiteN1: 'Conformité N1 (1re ligne)', anomaliesN1: 'Anomalies N1', tauxConformiteN2: 'Conformité N2 (2e ligne)', anomaliesN2: 'Anomalies N2', critiques: 'Constats critiques', recosEnRetard: 'Recos en retard', echues: 'Échéances dépassées', sous30j: 'Sous 30 jours', enAlerte: 'En alerte', critique: 'Critiques', majeurs: 'Incidents majeurs' }
 const HL_FR = { horsAppetit: 'risque(s) hors appétit', actionsEnRetard: 'action(s) de traitement en retard', conformiteFaible: '% de conformité du contrôle permanent (sous le seuil)', constatsCritiques: 'constat(s) d\'audit critiques ouverts', regulateurEchu: 'recommandation(s) régulateur échue(s)', kriCritique: 'KRI en zone critique', doraMajeurs: 'incident(s) majeur(s) lié(s) aux TIC (DORA)', incidentsOuverts: 'incident(s) opérationnel(s) ouvert(s)' }
 
 const SECTION_EN = { risques: 'Risk map', appetit: 'Risk appetite', incidents: 'Incidents & losses', controles: 'Permanent control', audit: 'Internal audit', regulateur: 'Regulator tracking', kri: 'Key risk indicators (KRI)', dora: 'ICT operational resilience (DORA)' }
-const METRIC_EN = { total: 'Total', eleve: 'High', moyen: 'Medium', faible: 'Low', nonCote: 'Unrated', actionsTotal: 'Actions', avancement: 'Progress', actionsEnRetard: 'Overdue actions', horsAppetit: 'Outside appetite', dansAppetit: 'Within appetite', evalues: 'Evaluated', ouverts: 'Open', perteNette: 'Net loss (€)', tauxConformite: 'Compliance rate', anomalies: 'Anomalies', tauxConformiteN1: 'N1 compliance (1st line)', anomaliesN1: 'N1 anomalies', tauxConformiteN2: 'N2 compliance (2nd line)', anomaliesN2: 'N2 anomalies', critiques: 'Critical findings', recosEnRetard: 'Overdue recs', echues: 'Overdue', sous30j: 'Within 30 days', enAlerte: 'In alert', critique: 'Critical', majeurs: 'Major incidents' }
+const METRIC_EN = { total: 'Total', nonCote: 'Unrated', actionsTotal: 'Actions', avancement: 'Progress', actionsEnRetard: 'Overdue actions', horsAppetit: 'Outside appetite', dansAppetit: 'Within appetite', evalues: 'Evaluated', ouverts: 'Open', perteNette: 'Net loss (€)', tauxConformite: 'Compliance rate', anomalies: 'Anomalies', tauxConformiteN1: 'N1 compliance (1st line)', anomaliesN1: 'N1 anomalies', tauxConformiteN2: 'N2 compliance (2nd line)', anomaliesN2: 'N2 anomalies', critiques: 'Critical findings', recosEnRetard: 'Overdue recs', echues: 'Overdue', sous30j: 'Within 30 days', enAlerte: 'In alert', critique: 'Critical', majeurs: 'Major incidents' }
 const HL_EN = { horsAppetit: 'risk(s) outside appetite', actionsEnRetard: 'overdue treatment action(s)', conformiteFaible: '% permanent-control compliance (below threshold)', constatsCritiques: 'open critical audit finding(s)', regulateurEchu: 'overdue regulator recommendation(s)', kriCritique: 'KRI in critical zone', doraMajeurs: 'major ICT-related incident(s) (DORA)', incidentsOuverts: 'open operational incident(s)' }
 
 const STRINGS: Record<string, Strings> = {
@@ -158,7 +159,7 @@ function RapportPDF({ rapport, locale, orgNom, annee, dateStr }: { rapport: Rapp
                   {sec.metrics.map((mt, mi) => (
                     <View key={`m-${gi}-${si}-${mi}`} style={s.kpi}>
                       <View style={s.kpiInner}>
-                        <Text style={s.kpiLabel}>{S.metric[mt.key] ?? mt.key}</Text>
+                        <Text style={s.kpiLabel}>{mt.palier ? libellePalier(mt.palier, locale) : S.metric[mt.key] ?? mt.key}</Text>
                         <Text style={[s.kpiValue, mt.alerte ? { color: COLORS.danger } : mt.positif ? { color: COLORS.ok } : {}]}>
                           {mt.key === 'perteNette' && typeof mt.value === 'number' ? `${formatNumber(mt.value, locale).replace(/[\u202f\u00a0]/g, ' ')} €` : String(mt.value)}
                         </Text>

@@ -3,6 +3,8 @@
 // Logique PURE : validation, normalisation, statut effectif (retard dérivé de
 // l'échéance) et synthèse d'avancement. L'UI/API ne fait que consommer.
 
+import { saisiePorteur } from './porteur'
+
 export const RISK_ACTION_STATUTS = ['A_FAIRE', 'EN_COURS', 'FAIT'] as const
 /** Statut d'une action de traitement : à faire → en cours → fait (le retard se dérive de l'échéance). */
 export type RiskActionStatut = (typeof RISK_ACTION_STATUTS)[number]
@@ -98,7 +100,7 @@ export function cleanRiskActionInput(body: RiskActionInput): CleanRiskAction {
   return {
     intitule: String(body.intitule).trim(),
     description: typeof body.description === 'string' && body.description.trim() ? body.description.trim() : null,
-    responsable: typeof body.responsable === 'string' && body.responsable.trim() ? body.responsable.trim() : null,
+    responsable: saisiePorteur(body.responsable),
     echeance: parseDate(body.echeance),
     statut: RISK_ACTION_STATUTS.includes(s) ? s : 'A_FAIRE',
     priorite: cleanPriorite(body.priorite),

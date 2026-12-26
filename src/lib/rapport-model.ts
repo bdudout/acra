@@ -18,7 +18,8 @@ export type RapportStatut = (typeof RAPPORT_STATUTS)[number]
 
 /** Cellule de tableau : texte/nombre, ou clé i18n à résoudre à l'affichage. */
 export type Cellule = string | number | null | { k: string }
-export interface Kpi { cle: string; valeur: number | string; alerte?: boolean; unite?: 'devise' | 'jours' | 'pct' }
+/** `paliers` : libellés configurés de l'échelle de risque, figés avec l'édition et traduits à l'affichage ({niveaux} du libellé, ou libellé entier). */
+export interface Kpi { cle: string; valeur: number | string; alerte?: boolean; unite?: 'devise' | 'jours' | 'pct'; paliers?: string[] }
 export type Bloc =
   | { type: 'kpis'; items: Kpi[] }
   | { type: 'tableau'; titre?: string; colonnes: string[]; lignes: Cellule[][] }

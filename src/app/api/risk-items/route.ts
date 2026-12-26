@@ -7,7 +7,8 @@ import { withAccess } from '@/lib/with-access.server'
 import { peutEcrireRegistreRisques } from '@/lib/permissions'
 import { validateRiskItemInput, cleanRiskItem, niveauRisque } from '@/lib/risk-item'
 import { summarizeActions } from '@/lib/risk-action'
-import { riskActionsByRiskItem } from '@/lib/plan-action.server'
+import { riskActionsByRiskItem, risquesTraites } from '@/lib/plan-action.server'
+import { SELECT_AJUSTEMENT_LIEN } from '@/lib/plan-action-ajustement'
 import { suggestCalibration, type IncidentLite } from '@/lib/incident'
 import { evaluerEfficacite } from '@/lib/controle'
 import { auditLog, getClientIp } from '@/lib/logger'
@@ -17,6 +18,7 @@ import { lirePagination, paginer, trier } from '@/lib/pagination'
 import { lireFiltresColonnes } from '@/lib/liste-colonnes'
 import { chargerRisquesLegers } from '@/lib/risk-items-liste.server'
 import { TRIS_RISQUES, COLONNES_RISQUES, baseRisques, filtrerRisques, lireNiveau, syntheseRisques, valeurTriRisque, type RisqueLeger } from '@/lib/risk-items-liste'
+import { getEffectiveScaleConfig } from '@/lib/configuration-server'
 import { cleanAppetitConfig } from '@/lib/appetit'
 import { statutCreationRegistre } from '@/lib/double-validation'
 import { demanderAcceptationRegistre } from '@/lib/double-validation.server'
@@ -50,7 +52,8 @@ export const GET = withAccess({ org: 'none' }, async (req, { user }) => {
   if (pg) {
     // Lot V1 : requête LÉGÈRE sur tout le registre (filtres, tri, compteurs), détail de la seule page.
     const legers: RisqueLeger[] = await chargerRisquesLegers(orgId)
-    const base = baseRisques(legers, lireNiveau(sp.get('niveau')))
+    const echelle = sp.get('niveau') ? await getEffectiveScaleConfig(orgId) : null
+    const base = baseRisques(legers, lireNiveau(sp.get('niveau'), echelle), echelle)
     synthese = syntheseRisques(legers, base)
     const filtres = filtrerRisques(base, { q: pg.q, colonnes: lireFiltresColonnes(sp, COLONNES_RISQUES) })
     // Tri par avancement du plan d'action : seul cas où les actions de tout le registre sont lues (statut + échéance).
@@ -135,12 +138,11 @@ async function actionsDesRisques(orgId: string, ids: string[]): Promise<Map<stri
   const page = new Set(ids)
   const rows = await prisma.planAction.findMany({
     where: { organizationId: orgId, liens: { some: { type: 'RISQUE', targetId: { in: ids } } } },
-    select: { statut: true, echeance: true, liens: { where: { type: 'RISQUE' }, select: { targetId: true }, take: 1 } },
+    select: { statut: true, echeance: true, liens: { select: { type: true, targetId: true, ref: true, createdAt: true } }, ajustements: { select: SELECT_AJUSTEMENT_LIEN } },
   })
-  // Même rattachement que riskActionsByRiskItem : le PREMIER lien RISQUE de l'action.
-  for (const r of rows) {
-    const id = r.liens[0]?.targetId
-    if (!id || !page.has(id)) continue
+  // Même rattachement que riskActionsByRiskItem : chacun des risques que l'action traite.
+  for (const r of rows) for (const id of risquesTraites(r)) {
+    if (!page.has(id)) continue
     const arr = map.get(id) ?? []
     arr.push({ statut: r.statut, echeance: r.echeance })
     map.set(id, arr)

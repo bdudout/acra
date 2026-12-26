@@ -7,6 +7,7 @@ import Link from 'next/link'
 import { useTranslation } from '@/lib/i18n/context'
 import LanguageSwitcher from '@/components/LanguageSwitcher'
 import { signIn } from 'next-auth/react'
+import Illustration from '@/components/ui/Illustration'
 
 /**
  * Page de vérification d'e-mail (mode démo) : le testeur saisit le code OTP reçu par
@@ -78,6 +79,7 @@ function VerifyEmailForm() {
         <h1 className="text-2xl font-bold text-gray-900">{t.auth.appName}</h1>
       </div>
 
+      <Illustration id="C2" theme="clair" className="mx-auto mb-3 h-[135px] w-[180px]" />
       <h2 className="text-xl font-semibold text-gray-800 mb-1">{t.auth.verifyEmail.title}</h2>
       <p className="text-sm text-gray-500 mb-6">
         {t.auth.verifyEmail.description} <span className="font-medium text-gray-700">{email}</span>

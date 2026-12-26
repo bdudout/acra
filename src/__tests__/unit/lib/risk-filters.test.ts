@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  matchesFilters, applyFilters, riskNiveauBucket, activeFilterCount,
+  matchesFilters, applyFilters, activeFilterCount,
   parseFilters, filtersToQuery, distinctEntites, FAMILLE_TIC_NON_RENSEIGNEE, type FilterableRisk,
 } from '@/lib/risk-filters'
 
@@ -12,15 +12,18 @@ function mk(p: Partial<FilterableRisk>): FilterableRisk {
   }
 }
 
-describe('riskNiveauBucket', () => {
-  it('résiduel prioritaire, repli inhérent, sinon nonCote', () => {
-    expect(riskNiveauBucket(mk({ niveauInherent: 20, niveauResiduel: 4 }))).toBe('faible')
-    expect(riskNiveauBucket(mk({ niveauInherent: 20, niveauResiduel: null }))).toBe('eleve')
-    expect(riskNiveauBucket(mk({}))).toBe('nonCote')
+describe('filtre de niveau', () => {
+  it('rang du palier, sur le résiduel puis l’inhérent, ou sur l’inhérent seul', () => {
+    expect(matchesFilters(mk({ niveauInherent: 20, niveauResiduel: 4 }), { niveau: '2' })).toBe(true)
+    expect(matchesFilters(mk({ niveauInherent: 20 }), { niveau: '4' })).toBe(true)
+    expect(matchesFilters(mk({ niveauInherent: 20, niveauResiduel: 2 }), { niveau: '4', mode: 'inherent' })).toBe(true)
+    expect(matchesFilters(mk({ niveauResiduel: 2 }), { niveau: 'nonCote', mode: 'inherent' })).toBe(true)
   })
-  it('mode inherent ignore le résiduel', () => {
-    expect(riskNiveauBucket(mk({ niveauInherent: 20, niveauResiduel: 2 }), 'inherent')).toBe('eleve')
-    expect(riskNiveauBucket(mk({ niveauInherent: null, niveauResiduel: 2 }), 'inherent')).toBe('nonCote')
+  it('anciens liens : eleve = Majeur et Critique, moyen = Modéré, faible = Mineur', () => {
+    const garde = (niveau: string) => [2, 6, 9, 16].filter(n => matchesFilters(mk({ niveauResiduel: n }), { niveau }))
+    expect(garde('eleve')).toEqual([9, 16])
+    expect(garde('moyen')).toEqual([6])
+    expect(garde('faible')).toEqual([2])
   })
 })
 

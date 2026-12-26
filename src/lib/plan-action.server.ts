@@ -6,11 +6,14 @@
 // afin de ne pas disperser la logique polymorphe.
 
 import type { PrismaClient, Prisma } from '@prisma/client'
-import { prisma } from './prisma'
+import { liensActifs, SELECT_AJUSTEMENT_LIEN, SELECT_LIENS_PLAN } from './plan-action-ajustement'
 import { type RiskActionStatut, type ActionPriorite } from './risk-action'
 
 // Accepte le client Prisma global OU un client transactionnel ($transaction).
 type Db = PrismaClient | Prisma.TransactionClient
+
+// Liens et ajustements : de quoi appliquer la règle de visibilité (lib/plan-action-fiche.server, plansLisiblesSurObjet).
+const LIENS_LUS = { liens: { select: { type: true, targetId: true, ref: true, createdAt: true } }, ajustements: { select: SELECT_AJUSTEMENT_LIEN } } as const
 
 const RISQUE = 'RISQUE'
 // Risque d'ANALYSE (méthodes à saisie directe ISO 27005 / 31000) : targetId =
@@ -25,6 +28,8 @@ export interface CreateRiskActionArgs {
   titre: string
   description?: string | null
   porteur?: string | null
+  /** Compte désigné par `porteur` (lib/plan-action-porteur.server, champsPorteur). */
+  porteurId?: string | null
   echeance?: Date | null
   statut?: RiskActionStatut
   priorite?: ActionPriorite
@@ -40,6 +45,7 @@ export function createRiskLinkedPlanAction(db: Db, a: CreateRiskActionArgs) {
       titre: a.titre,
       description: a.description ?? null,
       porteur: a.porteur ?? null,
+      porteurId: a.porteurId ?? null,
       echeance: a.echeance ?? null,
       statut: a.statut ?? 'A_FAIRE',
       priorite: a.priorite ?? 'MAJEUR',
@@ -60,6 +66,7 @@ export function findRiskLinkedPlanActions(db: Db, organizationId: string, riskIt
   return db.planAction.findMany({
     where: riskActionWhere(organizationId, riskItemId),
     orderBy: [{ echeance: 'asc' }, { createdAt: 'asc' }],
+    include: LIENS_LUS,
   })
 }
 
@@ -75,6 +82,8 @@ export interface CreateAnalyseRiskActionArgs {
   titre: string
   description?: string | null
   porteur?: string | null
+  /** Compte désigné par `porteur` (lib/plan-action-porteur.server, champsPorteur). */
+  porteurId?: string | null
   entite?: string | null
   echeance?: Date | null
   statut?: RiskActionStatut
@@ -91,6 +100,7 @@ export function createAnalyseRiskPlanAction(db: Db, a: CreateAnalyseRiskActionAr
       titre: a.titre,
       description: a.description ?? null,
       porteur: a.porteur ?? null,
+      porteurId: a.porteurId ?? null,
       entite: a.entite ?? null,
       echeance: a.echeance ?? null,
       statut: a.statut ?? 'A_FAIRE',
@@ -112,7 +122,13 @@ export function findAnalyseRiskPlanActions(db: Db, organizationId: string, risqu
   return db.planAction.findMany({
     where: analyseRiskActionWhere(organizationId, risqueId),
     orderBy: [{ echeance: 'asc' }, { createdAt: 'asc' }],
+    include: LIENS_LUS,
   })
+}
+
+/** Risques du registre que l'action traite vraiment (liens RISQUE, hors ajustements encore proposés). */
+export function risquesTraites(p: { liens: { type: string; targetId: string; ref?: string | null; createdAt?: Date }[]; ajustements?: Parameters<typeof liensActifs>[1] }): Set<string> {
+  return new Set(liensActifs(p.liens, p.ajustements).filter(l => l.type === RISQUE).map(l => l.targetId))
 }
 
 /**
@@ -126,15 +142,17 @@ export async function riskActionsByRiskItem(
 ): Promise<Map<string, { statut: string; echeance: Date | null }[]>> {
   const rows = await db.planAction.findMany({
     where: { organizationId, liens: { some: { type: RISQUE } } },
-    select: { statut: true, echeance: true, liens: { where: { type: RISQUE }, select: { targetId: true }, take: 1 } },
+    select: { statut: true, echeance: true, ...LIENS_LUS },
   })
   const map = new Map<string, { statut: string; echeance: Date | null }[]>()
   for (const r of rows) {
-    const riskItemId = r.liens[0]?.targetId
-    if (!riskItemId) continue
-    const arr = map.get(riskItemId) ?? []
-    arr.push({ statut: r.statut, echeance: r.echeance })
-    map.set(riskItemId, arr)
+    // Une action complétée peut traiter plusieurs risques : elle compte dans l'avancement de chacun, sauf si l'ajout
+    // attend encore l'accord du responsable.
+    for (const riskItemId of risquesTraites(r)) {
+      const arr = map.get(riskItemId) ?? []
+      arr.push({ statut: r.statut, echeance: r.echeance })
+      map.set(riskItemId, arr)
+    }
   }
   return map
 }
@@ -149,14 +167,14 @@ const CONFORMITE = 'CONFORMITE'
 export function findOpenConformiteAction(db: Db, organizationId: string, referentiel: string, ref: string) {
   return db.planAction.findFirst({
     where: { organizationId, statut: { not: 'FAIT' }, liens: { some: { type: CONFORMITE, targetId: referentiel, ref } } },
-    select: { id: true, titre: true, statut: true },
+    select: { id: true, titre: true, statut: true, ...SELECT_LIENS_PLAN },
   })
 }
 
 /** Crée un PlanAction rattaché à un point de référentiel (lien CONFORMITE). Utilisable en transaction. */
 export function createConformitePlanAction(db: Db, a: {
   organizationId: string; referentiel: string; ref: string; label: string
-  titre: string; description?: string | null; porteur?: string | null; createdById?: string | null
+  titre: string; description?: string | null; porteur?: string | null; porteurId?: string | null; createdById?: string | null
 }) {
   return db.planAction.create({
     data: {
@@ -164,6 +182,7 @@ export function createConformitePlanAction(db: Db, a: {
       titre: a.titre,
       description: a.description ?? null,
       porteur: a.porteur ?? null,
+      porteurId: a.porteurId ?? null,
       statut: 'A_FAIRE',
       priorite: 'MAJEUR',
       createdById: a.createdById ?? null,

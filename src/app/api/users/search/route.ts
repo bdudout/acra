@@ -33,7 +33,8 @@ export async function GET(req: NextRequest) {
   const users = await prisma.user.findMany({
     where: {
       isActive: true,
-      id: { not: userId }, // ne pas se proposer soi-même
+      // Partage, invitation : ne pas se proposer soi-même. `moi=1` (responsable d'une action) : on peut se désigner.
+      ...(req.nextUrl.searchParams.get('moi') === '1' ? {} : { id: { not: userId } }),
       AND: [
         perimetre,
         { OR: [{ email: { contains: q, mode: 'insensitive' } }, { name: { contains: q, mode: 'insensitive' } }] },

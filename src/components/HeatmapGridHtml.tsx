@@ -1,48 +1,45 @@
 'use client'
 
 import type { HeatGrid } from '@/lib/carto-export'
+import { useTranslation } from '@/lib/i18n/context'
+import { readableTextColor } from '@/lib/contrast-color'
 
 // Heatmap gravité × vraisemblance en HTML (cockpit /pilotage, #136). Pendant du
-// composant PDF `pdf-heatmap.tsx` — même sémantique de couleur (vert/orange/rouge).
-function cellClass(bucket: string | undefined): string {
-  return bucket === 'eleve' ? 'bg-red-600'
-    : bucket === 'moyen' ? 'bg-amber-500'
-    : bucket === 'faible' ? 'bg-green-600'
-    : 'bg-gray-100 dark:bg-gray-800'
-}
+// composant PDF `pdf-heatmap.tsx` — couleurs de l'échelle de l'organisation, en `style` pour choisir l'encre lisible.
 
 export default function HeatmapGridHtml({ grid, axisLabel }: { grid?: HeatGrid; axisLabel: string }) {
+  const { t } = useTranslation()
+  const { axisGravite, axisVraisemblance } = t.cartographie
   if (!grid?.gravites?.length) return null
   return (
-    // Conteneur scrollable : sur mobile / échelle large, la matrice défile dans sa
-    // propre boîte sans jamais pousser un scroll horizontal sur toute la page.
-    <div className="max-w-full overflow-x-auto -mx-1 px-1">
-    <div className="inline-block">
-      {grid.gravites.map(g => (
-        <div key={g} className="flex">
-          <div className="w-5 h-8 flex items-center justify-center text-[10px] text-gray-400">{g}</div>
-          {grid.vraisemblances.map(v => {
-            const n = grid.counts[g]?.[v] ?? 0
-            // Couleur fidèle à la matrice configurée si fournie, sinon palier 3 couleurs.
-            const couleur = grid.couleurs?.[g]?.[v]
-            return (
-              <div key={v}
-                style={couleur ? { backgroundColor: couleur } : undefined}
-                className={`w-11 h-8 flex items-center justify-center text-xs font-bold text-white border border-white dark:border-gray-900 ${couleur ? '' : cellClass(grid.buckets[g]?.[v])}`}>
-                {n > 0 ? n : ''}
-              </div>
-            )
-          })}
-        </div>
-      ))}
-      <div className="flex">
-        <div className="w-5" />
-        {grid.vraisemblances.map(v => (
-          <div key={v} className="w-11 h-5 flex items-center justify-center text-[10px] text-gray-400">{v}</div>
+    <div className="flex max-w-xl gap-1">
+      <span className="rotate-180 self-center text-sm text-gray-600 [writing-mode:vertical-rl] dark:text-gray-300">{axisGravite}</span>
+      <div className="min-w-0 flex-1">
+        {grid.gravites.map(g => (
+          <div key={g} className="flex">
+            <div className="flex h-11 w-6 shrink-0 items-center justify-center text-sm text-gray-600 dark:text-gray-300">{g}</div>
+            {grid.vraisemblances.map(v => {
+              const n = grid.counts[g]?.[v] ?? 0
+              const couleur = grid.couleurs?.[g]?.[v]
+              return (
+                <div key={v} title={`${axisGravite} ${g} × ${axisVraisemblance} ${v} : ${n}`}
+                  style={couleur ? { backgroundColor: couleur, color: readableTextColor(couleur) } : undefined}
+                  className={`flex h-11 min-w-0 flex-1 items-center justify-center border border-white text-base font-bold dark:border-gray-800 ${couleur ? '' : 'bg-gray-100'}`}>
+                  {n > 0 ? n : ''}
+                </div>
+              )
+            })}
+          </div>
         ))}
+        <div className="flex">
+          <div className="w-6 shrink-0" />
+          {grid.vraisemblances.map(v => (
+            <div key={v} className="flex h-6 min-w-0 flex-1 items-center justify-center text-sm text-gray-600 dark:text-gray-300">{v}</div>
+          ))}
+        </div>
+        <p className="ml-6 text-center text-sm text-gray-600 dark:text-gray-300">{axisVraisemblance}</p>
+        <p className="ml-6 mt-1 text-center text-xs text-gray-600 dark:text-gray-300">{axisLabel}</p>
       </div>
-      <p className="text-[10px] text-gray-400 mt-1 ml-5">{axisLabel}</p>
-    </div>
     </div>
   )
 }

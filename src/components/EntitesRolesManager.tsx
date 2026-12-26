@@ -7,7 +7,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { Building2, UserPlus, Trash2, Plus, CornerDownRight } from 'lucide-react'
+import { UserPlus, Trash2, Plus, CornerDownRight } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n/context'
 import { ROLES_ATTRIBUABLES } from '@/lib/permissions'
 import { isApiErrorCode } from '@/lib/api-error'
@@ -104,33 +104,28 @@ export default function EntitesRolesManager({ orgId, demo = false }: { orgId: st
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2"><Building2 size={22} aria-hidden="true" /> {e.title}</h1>
-        <p className="text-gray-500 text-sm mt-0.5 max-w-2xl">{e.subtitle}</p>
-      </div>
-
       {demo && <p role="note" className="rounded-lg border border-amber-200 bg-amber-50 dark:bg-amber-500/10 dark:border-amber-500/30 px-3 py-2 text-sm text-amber-900 dark:text-amber-100">{t.demoGardes.limitesEntites.replace('{sousOrgs}', String(DEMO_MAX_SOUS_ORGS)).replace('{invitations}', String(DEMO_MAX_INVITATIONS_PAR_ORG))}</p>}
-      {error && <div className="rounded-lg border border-red-200 bg-red-50 text-red-700 px-3 py-2 text-sm">{error}</div>}
+      {error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 text-red-700 px-3 py-2 text-sm">{error}</div>}
       {notice && <div role="status" className="rounded-lg border border-green-200 bg-green-50 text-green-800 px-3 py-2 text-sm">{notice}</div>}
 
       {/* Ajouter une entité */}
       <div className="card p-4">
-        <h2 className="text-sm font-semibold text-gray-800 mb-3">{e.addTitle}</h2>
+        <h2 className="text-xl font-semibold text-gray-900 mb-3 wrap-break-word">{e.addTitle}</h2>
         <div className="flex flex-wrap items-end gap-3">
-          <label className="text-xs text-gray-500 flex-1 min-w-[16rem]">
+          <label className="text-sm text-gray-700 flex-1 min-w-[16rem]">
             <span className="block font-medium mb-1">{e.nomLabel}</span>
             <input value={newNom} onChange={ev => setNewNom(ev.target.value)} placeholder={e.nomPh}
-              className="w-full border border-gray-300 rounded-md px-2 py-1.5 text-sm bg-white text-gray-800" />
+              className="input" />
           </label>
-          <label className="text-xs text-gray-500 min-w-56">
+          <label className="text-sm text-gray-700 min-w-56">
             <span className="block font-medium mb-1">{e.parentLabel}</span>
             <select value={newParent} onChange={ev => setNewParent(ev.target.value)}
-              className="w-full border border-gray-300 rounded-md px-2 py-1.5 text-sm bg-white text-gray-800">
+              className="input">
               {entites.map(x => <option key={x.id} value={x.isRoot ? '' : x.id}>{' '.repeat(x.depth * 2)}{x.nom}{x.isRoot ? ` (${e.rootBadge})` : ''}</option>)}
             </select>
           </label>
           <button onClick={creerEntite} disabled={adding || !newNom.trim()}
-            className="btn-primary text-sm py-1.5 px-3 inline-flex items-center gap-1.5 disabled:opacity-50">
+            className="btn-primary text-sm min-h-11 inline-flex items-center gap-1.5 disabled:opacity-50">
             <Plus size={14} aria-hidden="true" /> {adding ? e.adding : e.addBtn}
           </button>
         </div>
@@ -139,18 +134,18 @@ export default function EntitesRolesManager({ orgId, demo = false }: { orgId: st
       <div className="grid md:grid-cols-2 gap-4">
         {/* Arborescence */}
         <div className="card p-4">
-          <h2 className="text-sm font-semibold text-gray-800 mb-3">{e.treeTitle}</h2>
+          <h2 className="text-xl font-semibold text-gray-900 mb-3 wrap-break-word">{e.treeTitle}</h2>
           {loading ? <p className="text-gray-600 text-sm py-6 text-center">{e.loading}</p> : (
             <ul className="space-y-1">
               {entites.map(x => (
                 <li key={x.id}>
-                  <button onClick={() => setSelId(x.id)}
+                  <button onClick={() => setSelId(x.id)} aria-pressed={selId === x.id}
                     style={{ paddingLeft: `${8 + x.depth * 18}px` }}
-                    className={`w-full text-left rounded-md px-2 py-1.5 text-sm flex items-center gap-1.5 transition ${selId === x.id ? 'bg-ebios-50 ring-1 ring-ebios-300 text-ebios-900 dark:text-ebios-100' : 'hover:bg-gray-50 text-gray-800'}`}>
-                    {x.depth > 0 && <CornerDownRight size={13} className="text-gray-300 shrink-0" aria-hidden="true" />}
-                    <span className="font-medium truncate">{x.nom}</span>
-                    {x.isRoot && <span className="rounded-sm bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-gray-600 shrink-0">{e.rootBadge}</span>}
-                    <span className="ml-auto text-[11px] text-gray-600 shrink-0">{e.membresN.replace('{n}', String(x.membres))}</span>
+                    className={`w-full text-left rounded-md px-2 py-2 text-sm flex items-center gap-1.5 transition-colors pointer-coarse:min-h-11 ${selId === x.id ? 'bg-ebios-50 ring-1 ring-ebios-300 text-ebios-900 dark:text-ebios-100' : 'hover:bg-gray-50 text-gray-800'}`}>
+                    {x.depth > 0 && <CornerDownRight size={13} className="text-gray-500 shrink-0" aria-hidden="true" />}
+                    <span className="min-w-0 font-medium wrap-break-word">{x.nom}</span>
+                    {x.isRoot && <span className="rounded-sm bg-gray-100 px-1.5 py-0.5 text-sm font-medium text-gray-600 shrink-0">{e.rootBadge}</span>}
+                    <span className="ml-auto text-sm text-gray-600 shrink-0">{e.membresN.replace('{n}', String(x.membres))}</span>
                   </button>
                 </li>
               ))}
@@ -164,48 +159,49 @@ export default function EntitesRolesManager({ orgId, demo = false }: { orgId: st
             <p className="text-gray-600 text-sm py-6 text-center">{e.selectEntite}</p>
           ) : (
             <>
-              <h2 className="text-sm font-semibold text-gray-800 mb-3">{e.membresTitle.replace('{nom}', selected.nom)}</h2>
+              <h2 className="text-xl font-semibold text-gray-900 mb-3 wrap-break-word">{e.membresTitle.replace('{nom}', selected.nom)}</h2>
               <ul className="divide-y divide-gray-100 mb-4">
                 {members.length === 0 && <li className="text-gray-600 text-sm py-3">{e.noMembers}</li>}
                 {members.map(m => (
                   <li key={m.id} className="flex items-center gap-2 py-2 text-sm">
                     <div className="min-w-0">
-                      <div className="text-gray-800 truncate">{m.user.name || m.user.email}</div>
-                      <div className="text-[11px] text-gray-600 truncate">
+                      <div className="font-medium text-gray-900 wrap-break-word">{m.user.name || m.user.email}</div>
+                      <div className="text-gray-600 wrap-break-word">
                         {m.user.email} · {(t.roles as Record<string, string>)[m.role] ?? m.role} · {m.scope === 'SUBTREE' ? e.scopeSubtree : e.scopeNode}
                       </div>
                     </div>
-                    <button onClick={() => retirerMembre(m.id)} title={e.remove}
-                      className="ml-auto text-gray-500 hover:text-red-600 shrink-0"><Trash2 size={15} aria-hidden="true" /></button>
+                    <button onClick={() => retirerMembre(m.id)} aria-label={`${e.remove} ${m.user.name || m.user.email}`}
+                      className="ml-auto inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-2 text-gray-700 hover:bg-red-50 hover:text-red-700 pointer-coarse:min-h-11"><Trash2 size={15} aria-hidden="true" />{e.remove}</button>
                   </li>
                 ))}
               </ul>
 
               <div className="border-t border-gray-100 pt-3 space-y-2">
-                <label className="text-xs text-gray-500 block">
+                <label className="text-sm text-gray-700 block">
                   <span className="block font-medium mb-1">{e.emailLabel}</span>
                   <input value={mEmail} onChange={ev => setMEmail(ev.target.value)} placeholder={e.emailPh} type="email"
-                    className="w-full border border-gray-300 rounded-md px-2 py-1.5 text-sm bg-white text-gray-800" />
+                    className="input" />
                 </label>
                 <div className="flex flex-wrap gap-2">
-                  <label className="text-xs text-gray-500 flex-1 min-w-36">
+                  <label className="text-sm text-gray-700 flex-1 min-w-36">
                     <span className="block font-medium mb-1">{e.roleLabel}</span>
-                    <select value={mRole} onChange={ev => setMRole(ev.target.value as AssignableRole)}
-                      className="w-full border border-gray-300 rounded-md px-2 py-1.5 text-sm bg-white text-gray-800">
+                    <select value={mRole} aria-describedby="invitation-role-description" onChange={ev => setMRole(ev.target.value as AssignableRole)}
+                      className="input">
                       {ASSIGNABLE_ROLES.map(r => <option key={r} value={r}>{t.roles[r]}</option>)}
                     </select>
                   </label>
-                  <label className="text-xs text-gray-500 flex-1 min-w-36">
+                  <label className="text-sm text-gray-700 flex-1 min-w-36">
                     <span className="block font-medium mb-1">{e.scopeLabel}</span>
                     <select value={mScope} onChange={ev => setMScope(ev.target.value as 'NODE' | 'SUBTREE')}
-                      className="w-full border border-gray-300 rounded-md px-2 py-1.5 text-sm bg-white text-gray-800">
+                      className="input">
                       <option value="NODE">{e.scopeNode}</option>
                       <option value="SUBTREE">{e.scopeSubtree}</option>
                     </select>
                   </label>
                 </div>
+                <p id="invitation-role-description" aria-live="polite" className="text-sm text-gray-600">{t.roleDescriptions[mRole]}</p>
                 <button onClick={ajouterMembre} disabled={addingMember || !mEmail.trim()}
-                  className="btn-secondary text-sm py-1.5 px-3 inline-flex items-center gap-1.5 disabled:opacity-50">
+                  className="btn-secondary text-sm inline-flex items-center gap-1.5 disabled:opacity-50">
                   <UserPlus size={14} aria-hidden="true" /> {e.addMember}
                 </button>
               </div>
@@ -215,9 +211,9 @@ export default function EntitesRolesManager({ orgId, demo = false }: { orgId: st
       </div>
 
       {/* Note TPE : périmètres nommés au lieu d'entités */}
-      <div className="card p-4 border-l-4 border-l-ebios-300 bg-ebios-50/40">
+      <div className="px-1">
         <p className="text-sm text-gray-700">{e.tpeNote}</p>
-        <Link href="/conformite/socle" className="inline-block mt-1.5 text-sm font-medium text-ebios-600 hover:underline">{e.tpeNoteLink} →</Link>
+        <Link href="/conformite/socle" className="inline-block mt-1 text-sm font-medium text-ebios-700 hover:underline">{e.tpeNoteLink} →</Link>
       </div>
     </div>
   )

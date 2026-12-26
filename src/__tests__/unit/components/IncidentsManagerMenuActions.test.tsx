@@ -50,7 +50,7 @@ describe('IncidentsManager — menu « Actions » (K1)', () => {
     expect(menu.closest('table')).toBeNull()
     expect(menu.style.position).toBe('fixed')
     const items = within(menu).getAllByRole('menuitem').map(b => b.textContent)
-    expect(items).toEqual(['Qualifier', 'Associer des risques', 'Créer le risque', 'Déclaration', 'Suppr.'])
+    expect(items).toEqual(['Qualifier', 'Associer des risques', 'Créer le risque', 'Déclaration', 'Supprimer'])
     // Le focus va sur la première action.
     expect(document.activeElement).toBe(within(menu).getByRole('menuitem', { name: 'Qualifier' }))
   })
@@ -66,7 +66,7 @@ describe('IncidentsManager — menu « Actions » (K1)', () => {
     expect(document.activeElement).toBe(within(menu).getByRole('menuitem', { name: 'Associer des risques' }))
     fireEvent.keyDown(menu, { key: 'ArrowUp' })
     fireEvent.keyDown(menu, { key: 'ArrowUp' })
-    expect(document.activeElement).toBe(within(menu).getByRole('menuitem', { name: 'Suppr.' }))
+    expect(document.activeElement).toBe(within(menu).getByRole('menuitem', { name: 'Supprimer' }))
   })
   it('un clic à l’extérieur ferme le menu ; « Déclaration » ouvre la modale', async () => {
     const { bouton } = await ouvrirMenu()
@@ -101,7 +101,7 @@ describe('IncidentsManager — menu « Actions », clavier dès la 1ʳᵉ ouvert
     fireEvent.keyDown(menu, { key: 'ArrowUp' })
     expect(document.activeElement).toBe(item('Qualifier'))
     fireEvent.keyDown(menu, { key: 'End' })
-    expect(document.activeElement).toBe(item('Suppr.'))
+    expect(document.activeElement).toBe(item('Supprimer'))
     fireEvent.keyDown(menu, { key: 'Home' })
     expect(document.activeElement).toBe(item('Qualifier'))
     fireEvent.keyDown(menu, { key: 'Escape' })

@@ -68,7 +68,9 @@ describe('GET /risques (compteurs de traitement)', () => {
   it('annote chaque risque avec ses mesures existantes et ses plans d’action', async () => {
     risqueFindMany.mockResolvedValue([{ id: 'r1', nom: 'VPN', gravite: 3, vraisemblance: 2, niveauRisque: 6, strategie: 'REDUIRE' }])
     mesureFindMany.mockResolvedValue([{ risqueId: 'r1' }, { risqueId: 'r1' }])
-    planActionFindMany.mockResolvedValue([{ liens: [{ targetId: 'r1' }] }])
+    planActionFindMany.mockResolvedValue([
+      { id: 'pa1', liens: [{ type: 'RISQUE_ANALYSE', targetId: 'r1', ref: 'an1' }], ajustements: [] },
+    ])
 
     const res = await GET({} as never, P)
     expect(res.status).toBe(200)

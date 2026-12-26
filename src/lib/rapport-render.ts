@@ -22,7 +22,11 @@ const premier = (tr: Traducteur, base: string, cle: string): string | undefined 
   return undefined
 }
 export const titreSection = (id: string, tr: Traducteur): string => premier(tr, 'sections', id) ?? id
-export const libelleKpi = (cle: string, tr: Traducteur): string => premier(tr, 'kpis', cle) ?? cle
+/** Libellé d'un indicateur ; ceux de l'échelle de risque portent leurs paliers (éditions antérieures : Majeur et Critique, mêmes bornes). */
+export const libelleKpi = (cle: string, tr: Traducteur, paliers?: string[]): string => {
+  const noms = (paliers ?? ['Majeur', 'Critique']).map(l => tr(`niveauxRisque.${l}`) ?? l).join(' / ')
+  return premier(tr, 'kpis', cle)?.replace('{niveaux}', noms) ?? (paliers ? noms : cle)
+}
 export const libelleColonne = (cle: string, tr: Traducteur): string => {
   const direct = tr(cle)
   if (direct !== undefined) return direct
@@ -47,7 +51,7 @@ export function contenuVersFeuilles(c: RapportContenu, tr: Traducteur, locale: s
   return c.sections.map(s => {
     const lignes: (string | number)[][] = []
     for (const b of s.blocs as Bloc[]) {
-      if (b.type === 'kpis') for (const k of b.items) lignes.push([libelleKpi(k.cle, tr), formaterKpi(k, c.deviseReference, locale, tr)])
+      if (b.type === 'kpis') for (const k of b.items) lignes.push([libelleKpi(k.cle, tr, k.paliers), formaterKpi(k, c.deviseReference, locale, tr)])
       else if (b.type === 'tableau') {
         lignes.push(b.colonnes.map(x => libelleColonne(x, tr)))
         for (const l of b.lignes) lignes.push(l.map(x => resoudreCellule(x, tr)))
@@ -73,7 +77,7 @@ export function contenuVersDocument(c: RapportContenu, tr: Traducteur, locale: s
     sections: c.sections.map(s => {
       const out: DocumentRapport['sections'][number] = { titre: titreSection(s.id, tr), kpis: [], tables: [], textes: [] }
       for (const b of s.blocs as Bloc[]) {
-        if (b.type === 'kpis') for (const k of b.items) out.kpis.push({ label: libelleKpi(k.cle, tr), valeur: String(formaterKpi(k, c.deviseReference, locale, tr)), alerte: !!k.alerte })
+        if (b.type === 'kpis') for (const k of b.items) out.kpis.push({ label: libelleKpi(k.cle, tr, k.paliers), valeur: String(formaterKpi(k, c.deviseReference, locale, tr)), alerte: !!k.alerte })
         else if (b.type === 'tableau') out.tables.push({ colonnes: b.colonnes.map(x => libelleColonne(x, tr)), lignes: b.lignes.map(l => l.map(x => String(resoudreCellule(x, tr)))) })
         else out.textes.push(tr(b.cle) ?? b.cle)
       }

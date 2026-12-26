@@ -4,9 +4,10 @@ import { moveMethode, setMethodeActive } from '@/lib/methodes'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
-import { Server } from 'lucide-react'
 import Navbar from '@/components/Navbar'
 import AdminNav from '@/components/AdminNav'
+import EnTetePage from '@/components/ui/EnTetePage'
+import SectionRepliable from '@/components/ui/SectionRepliable'
 import { useTranslation } from '@/lib/i18n/context'
 import { isAdminRole } from '@/lib/permissions'
 import ApiKeysManager from '@/components/ApiKeysManager'
@@ -149,8 +150,12 @@ export default function AdminInstancePage() {
     { key: 'adminValideurRisques', label: t.features.adminValideurRisquesTitle },
     { key: 'soaLectureSeule', label: t.features.soaLectureSeuleTitle },
     { key: 'plansPrivesSecondeLigne', label: t.features.plansPrivesSecondeLigneTitle },
+    { key: 'ajustementsAccordPorteur', label: t.plansActions.accord.titre },
     { key: 'memeValideurDeuxNiveaux', label: t.features.memeValideurDeuxNiveauxTitle },
   ]
+
+  const nomMethode = (m: string) => (t.methodes as Record<string, string>)[METHODE_I18N[m] ?? ''] ?? m
+  const modeApplique = membership && t.membershipConfig.effective.replace('{mode}', t.membershipConfig.modes[membership.effective === 'INVITATION' ? 'INVITATION' : 'DIRECT'].title)
 
   if (status === 'loading' || !isAdmin) {
     return <div className="min-h-screen bg-gray-50 dark:bg-gray-900"><Navbar /><div className="flex items-center justify-center h-64 text-gray-500">{t.loading}</div></div>
@@ -159,48 +164,45 @@ export default function AdminInstancePage() {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       <Navbar />
-      <main id="main-content" tabIndex={-1} className="max-w-4xl mx-auto px-4 py-8 space-y-6">
+      <main id="main-content" tabIndex={-1} className="cadre py-8 space-y-6">
         <AdminNav active="instance" />
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mt-2"><Server size={22} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {t.instanceAdmin.title}</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">{t.instanceAdmin.subtitle}</p>
-        </div>
+        <EnTetePage titre={t.instanceAdmin.title} sousTitre={t.instanceAdmin.subtitle} />
 
         {isSuperAdmin && (
-          <section className="card p-6">
-            <h2 className="text-base font-semibold text-gray-800 dark:text-gray-100 mb-1">{t.branding.sectionTitle}</h2>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">{t.branding.sectionDesc}</p>
+          <section className="card p-4 sm:p-6">
+            <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100 mb-1">{t.branding.sectionTitle}</h2>
+            <p className="text-sm text-gray-600 dark:text-gray-300 mb-4">{t.branding.sectionDesc}</p>
             <div className="flex flex-wrap gap-4 items-end">
               <label className="text-sm text-gray-700 dark:text-gray-300 flex-1 min-w-[180px]">
-                <span className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">{t.branding.nameLabel}</span>
+                <span className="block font-medium mb-1">{t.branding.nameLabel}</span>
                 <input value={brandName} onChange={e => setBrandName(e.target.value)} placeholder={t.auth.appName} maxLength={120}
-                  className="w-full px-2 py-1.5 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm" />
+                  className="input" />
               </label>
               <label className="text-sm text-gray-700 dark:text-gray-300 flex-1 min-w-[220px]">
-                <span className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">{t.branding.baselineLabel}</span>
+                <span className="block font-medium mb-1">{t.branding.baselineLabel}</span>
                 <input value={brandBaseline} onChange={e => setBrandBaseline(e.target.value)} placeholder={t.auth.appSubtitle} maxLength={120}
-                  className="w-full px-2 py-1.5 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm" />
+                  className="input" />
               </label>
-              <button onClick={saveBranding} className="btn-primary text-sm">{brandSaved ? t.config.savedLabel : t.config.saveShort}</button>
+              <button onClick={saveBranding} className="btn-primary text-sm">{brandSaved ? t.config.savedLabel : t.save}</button>
             </div>
-            <p className="text-xs text-gray-600 dark:text-gray-300 mt-2">{t.branding.hint}</p>
+            <p className="text-sm text-gray-600 dark:text-gray-300 mt-3">{t.branding.hint}</p>
           </section>
         )}
 
         {isSuperAdmin && (
-          <section className="card p-6">
-            <h2 className="text-base font-semibold text-gray-800 dark:text-gray-100 mb-1">{t.modulesPolicy.sectionTitle}</h2>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">{t.modulesPolicy.sectionDesc}</p>
-            <div className="space-y-6">
+          <section className="card p-4 sm:p-6">
+            <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100 mb-1">{t.modulesPolicy.sectionTitle}</h2>
+            <p className="text-sm text-gray-600 dark:text-gray-300 mb-4">{t.modulesPolicy.sectionDesc}</p>
+            <div className="gap-x-10 lg:columns-2">
               {grouperParMenu(modules, m => menuDuModule(m.key as GovernableModule)).map(g => (
-                <div key={g.menu}>
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-2">{libelleMenu(g.menu)}</h3>
-                  <div className="space-y-3">
+                <div key={g.menu} className="mb-6 break-inside-avoid">
+                  <h3 className="mb-1 font-semibold text-gray-900 dark:text-gray-100">{libelleMenu(g.menu)}</h3>
+                  <div className="divide-y divide-gray-200 border-y border-gray-200 dark:divide-gray-700 dark:border-gray-700">
               {g.items.map(m => (
-                <div key={m.key} className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800">
-                  <span className="text-sm font-medium text-gray-800 dark:text-gray-100">{m.label}</span>
+                <div key={m.key} className="grid items-center gap-x-4 gap-y-1 py-2 sm:grid-cols-[minmax(0,1fr)_14rem]">
+                  <span className="text-sm text-gray-800 dark:text-gray-100">{m.label}</span>
                   <select value={modulesPolicy[m.key] ?? 'PER_ORG'} aria-label={t.a11y.policyFor.replace('{module}', m.label)} onChange={e => saveModulesPolicy(m.key, e.target.value)}
-                    className="px-2 py-1.5 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm">
+                    className="input py-1.5 pointer-coarse:min-h-11">
                     <option value="PER_ORG">{t.modulesPolicy.perOrg}</option>
                     <option value="FORCE_ON">{t.modulesPolicy.forceOn}</option>
                     <option value="FORCE_OFF">{t.modulesPolicy.forceOff}</option>
@@ -211,14 +213,13 @@ export default function AdminInstancePage() {
                 </div>
               ))}
             </div>
-            <p className="text-xs text-gray-600 dark:text-gray-300 mt-2">{t.modulesPolicy.hint}</p>
+            <p className="text-sm text-gray-600 dark:text-gray-300 mt-3">{t.modulesPolicy.hint}</p>
           </section>
         )}
 
         {isSuperAdmin && (
-          <section className="card p-6">
-            <h2 className="text-base font-semibold text-gray-800 dark:text-gray-100 mb-1">{t.interfacesConfig.sectionTitle}</h2>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">{t.interfacesConfig.sectionDesc}</p>
+          <SectionRepliable titre={t.interfacesConfig.sectionTitle} resume={<>{t.interfacesConfig.apiTitle} : {apiEnabled ? t.interfacesConfig.enabled : t.interfacesConfig.disabled} · {t.interfacesConfig.mcpTitle} : {mcpEnabled ? t.interfacesConfig.enabled : t.interfacesConfig.disabled}</>}>
+            <p className="text-sm text-gray-600 dark:text-gray-300 mb-4">{t.interfacesConfig.sectionDesc}</p>
             <div className="space-y-3">
               {([
                 { key: 'apiEnabled' as const, value: apiEnabled, title: t.interfacesConfig.apiTitle, desc: t.interfacesConfig.apiDesc },
@@ -227,9 +228,9 @@ export default function AdminInstancePage() {
                 <div key={row.key} className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800">
                   <div className="min-w-0 flex-1">
                     <div className="text-sm font-medium text-gray-800 dark:text-gray-100">{row.title}</div>
-                    <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{row.desc}</div>
+                    <div className="text-sm text-gray-600 dark:text-gray-300 mt-0.5">{row.desc}</div>
                   </div>
-                  <label className="inline-flex items-center gap-2 shrink-0 cursor-pointer">
+                  <label className="inline-flex min-h-9 w-28 items-center gap-2 shrink-0 cursor-pointer pointer-coarse:min-h-11">
                     <input type="checkbox" checked={row.value} aria-label={row.title} onChange={e => saveInterfaceToggle(row.key, e.target.checked)}
                       className="h-4 w-4 rounded-sm border-gray-300 dark:border-gray-600" />
                     <span className="text-sm text-gray-700 dark:text-gray-300">{row.value ? t.interfacesConfig.enabled : t.interfacesConfig.disabled}</span>
@@ -237,36 +238,35 @@ export default function AdminInstancePage() {
                 </div>
               ))}
             </div>
-            <p className="text-xs text-gray-600 dark:text-gray-300 mt-2">{t.interfacesConfig.hint}</p>
-          </section>
+            <p className="text-sm text-gray-600 dark:text-gray-300 mt-3">{t.interfacesConfig.hint}</p>
+          </SectionRepliable>
         )}
 
         {isSuperAdmin && (
-          <section className="card p-6">
-            <h2 className="text-base font-semibold text-gray-800 dark:text-gray-100 mb-1">{t.methodesConfig.sectionTitle}</h2>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">{t.methodesConfig.sectionDesc}</p>
+          <SectionRepliable titre={t.methodesConfig.sectionTitle} resume={<>{t.methodesConfig.defaultBadge} : {nomMethode(methodesActives[0])}</>}>
+            <p className="text-sm text-gray-600 dark:text-gray-300 mb-4">{t.methodesConfig.sectionDesc}</p>
             <div className="space-y-3">
               {[...methodesActives, ...methodesImplemented.filter(m => !methodesActives.includes(m))].map(mk => {
                 const locked = mk === 'EBIOS_RM'
                 const on = locked || methodesActives.includes(mk)
                 const rank = methodesActives.indexOf(mk)
-                const name = (t.methodes as Record<string, string>)[METHODE_I18N[mk] ?? ''] ?? mk
+                const name = nomMethode(mk)
                 return (
                   <div key={mk} className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800">
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-gray-800 dark:text-gray-100">{name}
                         {rank === 0 && <span className="rounded-full bg-ebios-100 px-2 py-0.5 text-xs font-semibold text-ebios-800 dark:bg-ebios-900/40 dark:text-ebios-200">{t.methodesConfig.defaultBadge}</span>}
-                        {rank >= 0 && <span className="text-xs font-normal text-gray-500">{t.methodesConfig.rank.replace('{n}', String(rank + 1))}</span>}
+                        {rank >= 0 && <span className="text-sm font-normal text-gray-600 dark:text-gray-300">{t.methodesConfig.rank.replace('{n}', String(rank + 1))}</span>}
                       </div>
-                      {locked && <div className="text-xs text-gray-600 dark:text-gray-300 mt-0.5">{t.methodesConfig.ebiosLocked}</div>}
+                      {locked && <div className="text-sm text-gray-600 dark:text-gray-300 mt-0.5">{t.methodesConfig.ebiosLocked}</div>}
                     </div>
                     {rank >= 0 && (
                       <div className="flex shrink-0 gap-1">
-                        <button type="button" className="btn-secondary px-2 py-1 text-xs" disabled={rank === 0} aria-label={t.methodesConfig.moveUp.replace('{name}', name)} onClick={() => saveMethodes(moveMethode(methodesActives, mk, 'up'))}>↑</button>
-                        <button type="button" className="btn-secondary px-2 py-1 text-xs" disabled={rank === methodesActives.length - 1} aria-label={t.methodesConfig.moveDown.replace('{name}', name)} onClick={() => saveMethodes(moveMethode(methodesActives, mk, 'down'))}>↓</button>
+                        <button type="button" className="btn-secondary size-9 p-0! text-sm pointer-coarse:size-11" disabled={rank === 0} aria-label={t.methodesConfig.moveUp.replace('{name}', name)} onClick={() => saveMethodes(moveMethode(methodesActives, mk, 'up'))}>↑</button>
+                        <button type="button" className="btn-secondary size-9 p-0! text-sm pointer-coarse:size-11" disabled={rank === methodesActives.length - 1} aria-label={t.methodesConfig.moveDown.replace('{name}', name)} onClick={() => saveMethodes(moveMethode(methodesActives, mk, 'down'))}>↓</button>
                       </div>
                     )}
-                    <label className={`inline-flex items-center gap-2 shrink-0 ${locked ? 'opacity-60' : 'cursor-pointer'}`}>
+                    <label className={`inline-flex min-h-9 w-28 items-center gap-2 shrink-0 pointer-coarse:min-h-11 ${locked ? 'opacity-60' : 'cursor-pointer'}`}>
                       <input type="checkbox" checked={on} aria-label={name} disabled={locked} onChange={e => toggleMethode(mk, e.target.checked)}
                         className="h-4 w-4 rounded-sm border-gray-300 dark:border-gray-600" />
                       <span className="text-sm text-gray-700 dark:text-gray-300">{on ? t.interfacesConfig.enabled : t.interfacesConfig.disabled}</span>
@@ -275,22 +275,21 @@ export default function AdminInstancePage() {
                 )
               })}
             </div>
-            <p className="text-xs text-gray-600 dark:text-gray-300 mt-2">{t.methodesConfig.hint}</p>
-          </section>
+            <p className="text-sm text-gray-600 dark:text-gray-300 mt-3">{t.methodesConfig.hint}</p>
+          </SectionRepliable>
         )}
 
         {isSuperAdmin && (
-          <section className="card p-6">
-            <h2 className="text-base font-semibold text-gray-800 dark:text-gray-100 mb-1">{t.tachesPlanifiees.sectionTitle}</h2>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">{t.tachesPlanifiees.sectionDesc}</p>
+          <section className="card p-4 sm:p-6">
+            <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100 mb-1">{t.tachesPlanifiees.sectionTitle}</h2>
+            <p className="text-sm text-gray-600 dark:text-gray-300 mb-4">{t.tachesPlanifiees.sectionDesc}</p>
             <TachesPlanifiees />
           </section>
         )}
 
         {isSuperAdmin && membership && (
-          <section className="card p-6">
-            <h2 className="text-base font-semibold text-gray-800 dark:text-gray-100 mb-1">{t.membershipConfig.sectionTitle}</h2>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">{t.membershipConfig.sectionDesc}</p>
+          <SectionRepliable titre={t.membershipConfig.sectionTitle} resume={modeApplique}>
+            <p className="text-sm text-gray-600 dark:text-gray-300 mb-4">{t.membershipConfig.sectionDesc}</p>
             <div className="space-y-2">
               {(['AUTO', 'DIRECT', 'INVITATION'] as const).map(m => (
                 <label key={m} className="flex items-start gap-3 p-3 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 cursor-pointer">
@@ -298,22 +297,22 @@ export default function AdminInstancePage() {
                     onChange={() => saveMembership({ mode: m })} className="mt-1 h-4 w-4" />
                   <span className="min-w-0">
                     <span className="block text-sm font-medium text-gray-800 dark:text-gray-100">{t.membershipConfig.modes[m].title}</span>
-                    <span className="block text-xs text-gray-500 dark:text-gray-400 mt-0.5">{t.membershipConfig.modes[m].desc}</span>
+                    <span className="block text-sm text-gray-600 dark:text-gray-300 mt-0.5">{t.membershipConfig.modes[m].desc}</span>
                   </span>
                 </label>
               ))}
             </div>
             <p className="text-sm text-gray-700 dark:text-gray-300 mt-3">
-              {t.membershipConfig.effective.replace('{mode}', t.membershipConfig.modes[membership.effective === 'INVITATION' ? 'INVITATION' : 'DIRECT'].title)}
-              {' '}<span className="text-xs text-gray-500">({membership.instanceOpen ? t.membershipConfig.instanceOpen : t.membershipConfig.instanceClosed})</span>
+              {modeApplique}
+              {' '}<span className="text-gray-600 dark:text-gray-300">({membership.instanceOpen ? t.membershipConfig.instanceOpen : t.membershipConfig.instanceClosed})</span>
             </p>
             <label className="mt-3 inline-flex items-center gap-2 cursor-pointer">
               <input type="checkbox" checked={membership.notify} onChange={e => saveMembership({ notify: e.target.checked })}
                 className="h-4 w-4 rounded-sm border-gray-300 dark:border-gray-600" />
               <span className="text-sm text-gray-700 dark:text-gray-300">{t.membershipConfig.notify}</span>
             </label>
-            <p className="text-xs text-gray-600 dark:text-gray-300 mt-2">{t.membershipConfig.hint}</p>
-          </section>
+            <p className="text-sm text-gray-600 dark:text-gray-300 mt-3">{t.membershipConfig.hint}</p>
+          </SectionRepliable>
         )}
 
         {isAdmin && <ApiKeysManager demo={demo} />}

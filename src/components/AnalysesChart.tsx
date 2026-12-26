@@ -4,14 +4,16 @@
 //
 // Carte récapitulative d'une analyse EBIOS : statut, atelier courant, compteurs
 // (sources de risque, scénarios, risques, mesures) et niveaux de risque
-// inhérent/résiduel via getRiskTier. Cliquable → ouvre l'analyse.
+// classés selon l'échelle de leur organisation. Cliquable → ouvre l'analyse.
 
 import { CheckCircle2, Landmark, Settings } from 'lucide-react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useTranslation } from '@/lib/i18n/context'
-import { getRiskTier } from '@/lib/risk-scale'
-import { estFinalisee } from '@/lib/dashboard-statut'
-import { cleLibelleStatut } from '@/lib/analyse-statut-affichage'
+import { compterNiveaux, traduirePalier, type NiveauDeRisque } from '@/lib/risk-scale'
+import { couleurPalier } from '@/components/PastilleNiveau'
+import { cleLibelleMethode, estFinalisee, parcoursEnAteliers } from '@/lib/dashboard-statut'
+import { avancementAnalyse, cleLibelleStatut } from '@/lib/analyse-statut-affichage'
 
 interface Analyse {
   id: string
@@ -20,15 +22,19 @@ interface Analyse {
   /** Date d'approbation : une TERMINE approuvée s'affiche « Approuvée » (fusion visuelle). */
   approuveLe?: Date | string | null
   atelierCourant: number
+  /** Méthode d'analyse ; absente = EBIOS RM. Les étapes « Atelier n/5 » ne valent que pour EBIOS RM. */
+  methode?: string | null
   updatedAt: Date | string
   isSocle?: boolean
-  risques: { niveauRisque: number; niveauResiduel: number | null; strategie: string }[]
+  risques: { niveauRisque: number; niveauResiduel: number | null; strategie: string; niveau: NiveauDeRisque | null }[]
   mesures: { statut: string; priorite: number }[]
   _count: { sourcesRisque: number; scenariosStrategiques: number; risques: number; mesures: number }
 }
 
 interface Props {
   analyses: Analyse[]
+  /** Paliers de l'échelle affichée, du plus bas au plus haut. */
+  niveaux: NiveauDeRisque[]
 }
 
 const STRAT_COLORS: Record<string, string> = {
@@ -39,132 +45,125 @@ const STRAT_COLORS: Record<string, string> = {
   SURVEILLER: '#8b5cf6',
 }
 
-function getNiveauColor(n: number) {
-  if (n >= 12) return '#ef4444'
-  if (n >= 8)  return '#f97316'
-  if (n >= 4)  return '#f59e0b'
-  return '#22c55e'
-}
-
-export default function AnalysesChart({ analyses }: Props) {
+export default function AnalysesChart({ analyses, niveaux }: Props) {
   const { t } = useTranslation()
   const router = useRouter()
   const c = t.dashboard.chart
+  const nom = (n: NiveauDeRisque) => traduirePalier(n.label, t.niveauxRisque)
 
   if (analyses.length === 0) return null
 
   // Limiter l'affichage à 8 analyses pour lisibilité
   const shown = analyses.slice(0, 8)
   const maxRisques = Math.max(...shown.map(a => a._count.risques), 1)
-  const maxMesures = Math.max(...shown.map(a => a._count.mesures), 1)
+
+  const colonnes: [string, string][] = [
+    [c.colAnalyse, 'text-left pr-3'], [c.colProgress, 'text-left px-2'], [c.colSR, 'text-right px-2'], [c.colScenarios, 'text-right px-2'],
+    [c.colRisks, 'text-left px-2'], [nom(niveaux[niveaux.length - 1]), 'text-right px-2'], [c.colProfile, 'text-left pl-3'],
+  ]
+  // Téléphone : chaque ligne devient une carte, chaque valeur porte le nom de sa colonne (rôles ARIA explicites : `display` les efface).
+  const cellule = 'max-sm:flex max-sm:min-h-6 max-sm:items-center max-sm:justify-between max-sm:gap-3 sm:py-3 sm:px-2'
+  const intitule = (texte: string) => <span aria-hidden="true" className="text-sm text-gray-600 sm:hidden">{texte}</span>
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Tableau comparatif */}
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-gray-100">
-              <th className="text-left py-2 pr-4 text-xs font-semibold text-gray-500 uppercase tracking-wide">{c.colAnalyse}</th>
-              <th className="text-center py-2 px-2 text-xs font-semibold text-gray-500 uppercase tracking-wide">{c.colProgress}</th>
-              <th className="text-center py-2 px-2 text-xs font-semibold text-gray-500 uppercase tracking-wide">{c.colSR}</th>
-              <th className="text-center py-2 px-2 text-xs font-semibold text-gray-500 uppercase tracking-wide">{c.colScenarios}</th>
-              <th className="text-center py-2 px-2 text-xs font-semibold text-gray-500 uppercase tracking-wide">{c.colRisks}</th>
-              <th className="text-center py-2 px-2 text-xs font-semibold text-gray-500 uppercase tracking-wide">{c.colCritical}</th>
-              <th className="text-left py-2 pl-4 text-xs font-semibold text-gray-500 uppercase tracking-wide">{c.colProfile}</th>
+      <div className="sm:overflow-x-auto">
+        <table role="table" className="w-full text-sm max-sm:block">
+          <thead role="rowgroup" className="max-sm:sr-only">
+            <tr role="row" className="border-b border-gray-200">
+              {colonnes.map(([nom, cls]) => <th key={nom} role="columnheader" scope="col" className={`py-2 text-xs font-semibold text-gray-600 ${cls}`}>{nom}</th>)}
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-50">
+          <tbody role="rowgroup" className="divide-y divide-gray-200 max-sm:block">
             {shown.map(a => {
               const fini = estFinalisee(a.statut)
-              const pct = fini ? 100 : Math.round(((a.atelierCourant - 1) / 5) * 100)
-              const critiques = a.risques.filter(r => getRiskTier(r.niveauRisque) === 'critique').length
-              const moyens = a.risques.filter(r => getRiskTier(r.niveauRisque) === 'eleve').length
-              const moderes = a.risques.filter(r => getRiskTier(r.niveauRisque) === 'modere').length
-              const faibles = a.risques.filter(r => getRiskTier(r.niveauRisque) === 'faible').length
+              const enAteliers = parcoursEnAteliers(a.methode)
+              const pct = avancementAnalyse(a.statut, a.atelierCourant)
+              const profil = compterNiveaux(a.risques.map(r => r.niveau), niveaux).reverse()
+              const critiques = profil[0].nombre
 
               return (
                 <tr
                   key={a.id}
-                  className="hover:bg-gray-50 cursor-pointer transition-colors"
+                  role="row"
+                  className="hover:bg-gray-50 cursor-pointer transition-colors max-sm:block max-sm:space-y-1 max-sm:py-3"
                   onClick={() => router.push(`/analyses/${a.id}`)}
                   title={c.openAnalysis.replace('{nom}', a.nom)}
                 >
-                  <td className="py-3 pr-4">
-                    <div className="flex items-center gap-1.5">
-                      <div className="font-medium text-ebios-700 text-sm truncate max-w-[130px] hover:underline" title={a.nom}>
+                  <td role="cell" className="max-sm:block max-sm:pb-1 sm:min-w-40 sm:py-3 sm:pr-3">
+                    <div className="flex items-start gap-1.5">
+                      <Link href={`/analyses/${a.id}`} onClick={e => e.stopPropagation()} className="min-w-0 font-medium text-ebios-700 text-sm wrap-break-word hover:underline max-sm:text-base">
                         {a.nom}
-                      </div>
+                      </Link>
                       {a.isSocle && (
                         <span className="text-xs shrink-0" title={t.a11y.baselineAnalysis}><Landmark size={18} aria-hidden="true" /></span>
                       )}
                     </div>
-                    <div className={`text-xs mt-0.5 ${fini ? 'text-green-700' : 'text-orange-700'}`}>
-                      {fini ? <><CheckCircle2 size={12} className="inline align-[-0.15em] mr-1" aria-hidden="true" />{t.statusLabels[cleLibelleStatut(a.statut, !!a.approuveLe)] ?? c.statusDone}</> : <><Settings size={12} className="inline align-[-0.15em] mr-1" aria-hidden="true" />{`${c.statusAtelier} ${a.atelierCourant}/5`}</>}
+                    <div className={`text-sm mt-0.5 ${fini ? 'text-green-700' : 'text-gray-600'}`}>
+                      {fini ? <><CheckCircle2 size={12} className="inline align-[-0.15em] mr-1" aria-hidden="true" />{t.statusLabels[cleLibelleStatut(a.statut, !!a.approuveLe)] ?? c.statusDone}</> : !enAteliers ? (t.methodes as Record<string, string>)[cleLibelleMethode(a.methode)] : <><Settings size={12} className="inline align-[-0.15em] mr-1" aria-hidden="true" />{`${c.statusAtelier} ${a.atelierCourant}/5`}</>}
                     </div>
                   </td>
-                  <td className="py-3 px-2">
-                    <div className="flex items-center gap-2">
-                      <div className="w-16 bg-gray-100 rounded-full h-2 shrink-0">
+                  <td role="cell" className={cellule}>
+                    {intitule(c.colProgress)}
+                    {!fini && !enAteliers ? <span className="text-gray-600">—</span> : <div className="flex items-center gap-2">
+                      <div className="w-16 bg-gray-200 rounded-full h-2 shrink-0 xl:w-20">
                         <div
-                          className={`h-2 rounded-full ${pct === 100 ? 'bg-green-500' : 'bg-ebios-500'}`}
+                          className={`h-2 rounded-full ${pct === 100 ? 'bg-green-600' : 'bg-ebios-500'}`}
                           style={{ width: `${pct}%` }}
                         />
                       </div>
-                      <span className="text-xs text-gray-500 w-8">{pct}%</span>
-                    </div>
+                      <span className="w-9 text-right text-sm tabular-nums text-gray-600">{pct}%</span>
+                    </div>}
                   </td>
-                  <td className="py-3 px-2 text-center">
-                    <span className="text-sm font-medium text-gray-700">{a._count.sourcesRisque}</span>
+                  <td role="cell" className={`${cellule} sm:text-right`}>
+                    {intitule(c.colSR)}
+                    <span className="text-sm font-medium tabular-nums text-gray-700">{a._count.sourcesRisque}</span>
                   </td>
-                  <td className="py-3 px-2 text-center">
-                    <span className="text-sm font-medium text-gray-700">{a._count.scenariosStrategiques}</span>
+                  <td role="cell" className={`${cellule} sm:text-right`}>
+                    {intitule(c.colScenarios)}
+                    <span className="text-sm font-medium tabular-nums text-gray-700">{a._count.scenariosStrategiques}</span>
                   </td>
-                  <td className="py-3 px-2 text-center">
+                  <td role="cell" className={cellule}>
+                    {intitule(c.colRisks)}
                     {/* Barre proportionnelle */}
                     <div className="flex items-center gap-1.5">
-                      <div className="w-16 bg-gray-100 rounded-full h-2 shrink-0">
+                      <div className="w-10 bg-gray-200 rounded-full h-2 shrink-0">
                         <div
                           className="h-2 rounded-full bg-ebios-500"
                           style={{ width: `${(a._count.risques / maxRisques) * 100}%` }}
                         />
                       </div>
-                      <span className="text-xs text-gray-600">{a._count.risques}</span>
+                      <span className="text-sm font-medium tabular-nums text-gray-700">{a._count.risques}</span>
                     </div>
                   </td>
-                  <td className="py-3 px-2 text-center">
+                  <td role="cell" className={`${cellule} sm:text-right`}>
+                    {intitule(nom(niveaux[niveaux.length - 1]))}
                     {critiques > 0 ? (
-                      <span className="inline-block text-xs font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700">
+                      <span className="inline-block text-sm font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700">
                         {critiques}
                       </span>
                     ) : (
-                      <span className="text-xs text-green-600">—</span>
+                      <span className="text-sm text-gray-600">—</span>
                     )}
                   </td>
-                  <td className="py-3 pl-4">
+                  <td role="cell" className={`${cellule} sm:pl-3`}>
+                    {intitule(c.colProfile)}
                     {a.risques.length > 0 ? (
-                      <div className="flex gap-0.5 items-center">
+                      <div className="flex gap-0.5 items-center" role="img"
+                        aria-label={profil.filter(n => n.nombre > 0).map(n => `${nom(n)} : ${n.nombre}`).join(', ')}>
                         {/* Stacked mini-bar */}
-                        {[
-                          { count: critiques, color: '#ef4444', label: c.labelCritique },
-                          { count: moyens,    color: '#f97316', label: c.labelEleve },
-                          { count: moderes,   color: '#f59e0b', label: c.labelModere },
-                          { count: faibles,   color: '#22c55e', label: c.labelFaible },
-                        ].filter(s => s.count > 0).map((s, i) => (
+                        {profil.filter(n => n.nombre > 0).map(n => (
                           <div
-                            key={i}
-                            title={`${s.count} ${s.label}`}
+                            key={n.rang}
+                            title={`${n.nombre} ${nom(n)}`}
                             className="h-4 rounded-xs shrink-0"
-                            style={{
-                              width: `${(s.count / a.risques.length) * 64}px`,
-                              backgroundColor: s.color,
-                              minWidth: s.count > 0 ? '6px' : 0,
-                            }}
+                            style={{ width: `${(n.nombre / a.risques.length) * 64}px`, backgroundColor: couleurPalier(n), minWidth: '6px' }}
                           />
                         ))}
                       </div>
                     ) : (
-                      <span className="text-xs text-gray-500 italic">{c.noRisk}</span>
+                      <span className="text-sm text-gray-600 italic">{c.noRisk}</span>
                     )}
                   </td>
                 </tr>
@@ -175,24 +174,14 @@ export default function AnalysesChart({ analyses }: Props) {
       </div>
 
       {/* Légende */}
-      <div className="flex flex-wrap gap-4 pt-2 border-t border-gray-100 text-xs text-gray-500">
-        <div className="flex items-center gap-1.5">
-          <div className="w-3 h-3 rounded-xs bg-red-400" />
-          <span>{c.legendCritical}</span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <div className="w-3 h-3 rounded-xs bg-orange-400" />
-          <span>{c.legendHigh}</span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <div className="w-3 h-3 rounded-xs bg-yellow-400" />
-          <span>{c.legendMedium}</span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <div className="w-3 h-3 rounded-xs bg-green-400" />
-          <span>{c.legendLow}</span>
-        </div>
-        <div className="ml-auto text-gray-500">{c.srLegend}</div>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 pt-3 border-t border-gray-200 text-sm text-gray-600">
+        {[...niveaux].reverse().map(n => (
+          <div key={n.rang} className="flex items-center gap-1.5">
+            <div className="w-3 h-3 rounded-xs" style={{ backgroundColor: couleurPalier(n) }} />
+            <span>{nom(n)}</span>
+          </div>
+        ))}
+        <div className="sm:ml-auto">{c.srLegend}</div>
       </div>
     </div>
   )

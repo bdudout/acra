@@ -9,10 +9,10 @@ export default function RisquesViewTabs({ current }: { current: 'liste' | 'carte
   const { t } = useTranslation()
   const tab = (href: string, label: string, on: boolean) => (
     <Link href={href} aria-current={on ? 'page' : undefined}
-      className={`px-3 py-1.5 text-sm rounded-md ${on ? 'bg-white dark:bg-gray-700 text-ebios-700 dark:text-ebios-300 font-medium shadow-xs' : 'text-gray-600 dark:text-gray-300 hover:text-gray-900'}`}>{label}</Link>
+      className={`inline-flex items-center px-3 py-1.5 text-sm rounded-md pointer-coarse:min-h-11 ${on ? 'bg-ebios-100 text-ebios-800 font-semibold ring-1 ring-inset ring-ebios-600 dark:ring-ebios-300' : 'text-gray-700 hover:text-gray-900'}`}>{label}</Link>
   )
   return (
-    <div className="inline-flex gap-1 bg-gray-100 dark:bg-gray-800 rounded-lg p-0.5 mb-3" role="navigation" aria-label={t.nav.registre}>
+    <div className="inline-flex gap-1 bg-gray-100 rounded-lg p-0.5 mb-3" role="navigation" aria-label={t.nav.registre}>
       {tab('/registre', t.nav.vueListe, current === 'liste')}
       {tab('/cartographie', t.nav.cartographie, current === 'carte')}
     </div>

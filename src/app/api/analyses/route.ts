@@ -51,8 +51,8 @@ const createSchema = z.object({
 // `?page=N&taille=&tri=&ordre=&q=&filter=&tag=` : liste paginée de l'écran « Analyses » (lot V1).
 const SELECT_LISTE = {
   id: true, nom: true, description: true, organisation: true,
-  secteur: true, statut: true, approuveLe: true, atelierCourant: true, tags: true,
-  isSocle: true, socleId: true,
+  secteur: true, statut: true, approuveLe: true, atelierCourant: true, methode: true, tags: true,
+  isSocle: true, socleId: true, organizationId: true,
   socle: { select: { id: true, nom: true } },
   createdAt: true, updatedAt: true,
   _count: { select: { sourcesRisque: true, scenariosStrategiques: true, risques: true, mesures: true } },

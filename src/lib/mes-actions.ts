@@ -6,6 +6,7 @@
 // Mode réglable par l'ADMIN (option golden `mesActions.correspondance`, lib/options-golden) : NOM_OU_EMAIL (défaut) ou
 // EMAIL_SEUL (adresse complète uniquement, pour les organisations où des homonymes existent).
 
+import { lirePorteur } from './porteur'
 import { effectiveStatut } from './risk-action'
 
 export const CORRESPONDANCES_MES_ACTIONS = ['NOM_OU_EMAIL', 'EMAIL_SEUL'] as const
@@ -34,7 +35,7 @@ export function estMonAction(porteur: string | null | undefined, user: IdentiteU
     if (/[._-]/.test(local)) cles.add(local)
   }
   if (!cles.size) return false
-  return (porteur ?? '').split(/[,;/|\n]/).some(p => { const n = normaliser(p); return !!n && cles.has(n) })
+  return (porteur ?? '').split(/[,;/|\n]/).some(p => { const n = normaliser(p.includes('<') ? lirePorteur(p).email ?? p : p); return !!n && cles.has(n) })
 }
 
 /**
@@ -54,9 +55,9 @@ export function prefiltresPorteur(user: IdentiteUtilisateur, mode: Correspondanc
   return [...out]
 }
 
-/** Actions dont le porteur désigne l'utilisateur. */
-export function filtrerMesActions<T extends { porteur: string | null }>(items: T[], user: IdentiteUtilisateur, mode: CorrespondanceMesActions = 'NOM_OU_EMAIL'): T[] {
-  return items.filter(i => estMonAction(i.porteur, user, mode))
+/** Actions dont le porteur désigne l'utilisateur, ou dont il est le compte désigné (`estPorteur`). */
+export function filtrerMesActions<T extends { porteur: string | null; estPorteur?: boolean }>(items: T[], user: IdentiteUtilisateur, mode: CorrespondanceMesActions = 'NOM_OU_EMAIL'): T[] {
+  return items.filter(i => i.estPorteur || estMonAction(i.porteur, user, mode))
 }
 
 /**

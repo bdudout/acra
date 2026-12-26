@@ -4,6 +4,9 @@
 // Réservé aux analyses dont la méthode autorise la saisie directe (cf.
 // lib/methodes.ts) ; en EBIOS RM les risques dérivent des scénarios.
 
+import { SELECT_LIENS_PLAN } from '@/lib/plan-action-ajustement'
+import { plansDeLAnalyse } from '@/lib/plan-action-fiche.server'
+import { getEffectiveRoleForOrg } from '@/lib/org-context.server'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { withAccess } from '@/lib/with-access.server'
@@ -34,7 +37,7 @@ export const GET = withAccess({ org: 'none' }, async (_req, { user, params: { id
         organizationId: g.analyse.organizationId ?? undefined,
         liens: { some: { type: 'RISQUE_ANALYSE', ref: g.analyse.id } },
       },
-      select: { liens: { where: { type: 'RISQUE_ANALYSE', ref: g.analyse.id }, select: { targetId: true } } },
+      select: { id: true, ...SELECT_LIENS_PLAN },
     }),
   ])
   const mesuresCount = new Map<string, number>()
@@ -42,7 +45,9 @@ export const GET = withAccess({ org: 'none' }, async (_req, { user, params: { id
     if (mesure.risqueId) mesuresCount.set(mesure.risqueId, (mesuresCount.get(mesure.risqueId) ?? 0) + 1)
   }
   const plansCount = new Map<string, number>()
-  for (const plan of plans) {
+  const orgId = g.analyse.organizationId
+  const role = orgId ? (await getEffectiveRoleForOrg(user.id, user.role, orgId)) ?? 'LECTEUR' : 'LECTEUR'
+  for (const plan of orgId ? await plansDeLAnalyse(orgId, plans, g.analyse.id, { id: user.id, role }) : []) {
     for (const lien of plan.liens) plansCount.set(lien.targetId, (plansCount.get(lien.targetId) ?? 0) + 1)
   }
   return NextResponse.json({

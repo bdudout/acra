@@ -21,7 +21,7 @@
  */
 
 import PartyTierLink from '@/components/PartyTierLink'
-import { AlertTriangle, BookOpen, CheckCircle2, ClipboardList, FileText, Handshake, Lightbulb, Map as MapIcon, Puzzle, ShieldCheck, Star } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ClipboardList, Handshake, Plus, ShieldCheck } from 'lucide-react'
 import { useMemo, useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { useTranslation } from '@/lib/i18n/context'
@@ -30,6 +30,8 @@ import { uid } from '@/lib/uid'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import BrouillonAtelier from '@/components/BrouillonAtelier'
 import ZoneEdition, { BoutonConsultation } from '@/components/workshops/ZoneEdition'
+import { BlocRepliable, BoutonSupprimer, VerbeDepliage } from '@/components/workshops/ElementsAtelier'
+import { OngletsAtelier } from '@/components/workshops/CommunAteliers'
 import AutoSaveBadge from '@/components/AutoSaveBadge'
 import { enregistrerAtelier } from '@/lib/atelier-save'
 import { useAutoSave } from '@/lib/useAutoSave'
@@ -44,7 +46,8 @@ import PertinenceBadge from '@/components/workshops/PertinenceBadge'
 import { PRIORITES_MESURE, comparePriorite, measuresApplyingTo } from '@/lib/ecosystem-measures'
 import { CONTRACTUAL_CLAUSE_KEYS, contractualClauseMeasure, isContractualMeasure, groupMeasuresByPartiePrenante } from '@/lib/ecosystem-contractual-clauses'
 import { defaultExemplesFor, type ExemplesTranslations } from '@/lib/exemples-defaults'
-import { getRiskTier, type RiskTier } from '@/lib/risk-scale'
+import PastilleNiveau from '@/components/PastilleNiveau'
+import { creerClasseur, niveauxAffiches, scoreMaximal, traduirePalier, type ScaleConfig } from '@/lib/risk-scale'
 import FrameworkControlsPanel from '@/components/FrameworkControlsPanel'
 import EcosystemRadar from '@/components/EcosystemRadar'
 import { menace as menaceOf, zoneOf, type EcosystemZone } from '@/lib/ecosystem-radar'
@@ -60,6 +63,8 @@ interface Props {
   flashMode?: boolean
   /** Édition autorisée (faux = analyse gelée/validée → lecture seule, pas d'auto-save). */
   editable?: boolean
+  /** Échelle configurée (4 ou 5 niveaux) : curseurs, libellés et score maximal. */
+  scaleConfig?: ScaleConfig | null
 }
 
 // uid() centralisé dans @/lib/uid (audit R05)
@@ -94,9 +99,9 @@ function CritereSlider({ label, value, max, levelName, accent, onChange }: {
 }) {
   return (
     <div>
-      <div className="text-xs text-gray-500 mb-0.5">
-        {label} <span className="font-medium text-gray-700">{levelName}</span>
-        <span className="text-gray-500"> ({Number(value).toFixed(1)})</span>
+      <div className="mb-0.5 text-sm text-gray-600">
+        {label} : <span className="font-medium text-gray-800">{levelName}</span>
+        <span> ({Number(value).toFixed(1)})</span>
       </div>
       <input type="range" min={1} max={max} step={0.1} value={value} aria-label={label} aria-valuetext={`${levelName} (${Number(value).toFixed(1)})`}
         onChange={e => onChange(parseFloat(e.target.value))}
@@ -105,21 +110,23 @@ function CritereSlider({ label, value, max, levelName, accent, onChange }: {
   )
 }
 
-const NIVEAU_RISQUE_COLOR: Record<RiskTier, string> = {
-  critique: 'bg-red-100 text-red-700 border-red-200',
-  eleve:    'bg-orange-100 text-orange-700 border-orange-200',
-  modere:   'bg-yellow-100 text-yellow-700 border-yellow-200',
-  faible:   'bg-green-100 text-green-700 border-green-200',
-}
-function getNiveauRisqueColor(score: number) {
-  return NIVEAU_RISQUE_COLOR[getRiskTier(score)]
-}
-
-export default function Atelier3({ analyseId, initialData, analyse, flashMode, editable = true }: Props) {
+export default function Atelier3({ analyseId, initialData, analyse, flashMode, editable = true, scaleConfig }: Props) {
   const router = useRouter()
   const { t, locale } = useTranslation()
-  const { NIVEAUX_VRAISEMBLANCE, NIVEAUX_GRAVITE, SOUS_SECTEURS } = useEbiosData()
+  const { NIVEAUX_VRAISEMBLANCE: NIVEAUX_VRAISEMBLANCE_LIVRES, NIVEAUX_GRAVITE: NIVEAUX_GRAVITE_LIVRES, SOUS_SECTEURS } = useEbiosData()
+  const trNiveau = (l: string) => (t.scaleDefaults as Record<string, string>)[l] ?? l
+  const scoreMax = scoreMaximal(scaleConfig)
+  const NIVEAUX_GRAVITE = niveauxAffiches(NIVEAUX_GRAVITE_LIVRES, scaleConfig, 'echelleGravite', trNiveau)
+  const NIVEAUX_VRAISEMBLANCE = niveauxAffiches(NIVEAUX_VRAISEMBLANCE_LIVRES, scaleConfig, 'echelleVraisemblance', trNiveau)
   const sousSecteurLabel = SOUS_SECTEURS.find((s: { id: string }) => s.id === analyse?.sousSecteur)?.label ?? null
+
+  const nombre = (v: number, d: number) => v.toLocaleString(locale, { minimumFractionDigits: d, maximumFractionDigits: d })
+  // Niveau de risque selon l'échelle de l'organisation : score, score maximal et palier écrits ensemble.
+  const classer = creerClasseur(scaleConfig)
+  const pastille = (gravite: number, vraisemblance: number, score: number, titre?: string) => {
+    const n = classer({ score, gravite, vraisemblance })
+    return n && <PastilleNiveau niveau={n} trad={t.niveauxRisque}>{`${titre ? `${titre} ` : ''}${score}/${scoreMax} — ${traduirePalier(n.label, t.niveauxRisque)}`}</PastilleNiveau>
+  }
 
   // Translated arrays (re-derived on locale change)
   const TYPES_PP = [
@@ -183,10 +190,14 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
   const [highlightPP, setHighlightPP] = useState<string | null>(null)
   // PP survolée sur le radar → surlignage temporaire de la ligne du tableau
   const [hoverPP, setHoverPP] = useState<string | null>(null)
+  // Fiches de parties prenantes dépliées (repliées au départ, contenu toujours monté)
+  const [openPP, setOpenPP] = useState<Set<string>>(() => new Set())
+  const togglePP = (id: string) => setOpenPP(prev => { const n = new Set(prev); if (!n.delete(id)) n.add(id); return n })
 
   // Clic sur un point du radar → défile vers la carte de la PP et la surligne brièvement
   function focusPartiePrenante(id: string) {
     setTab('pp')
+    setOpenPP(prev => new Set(prev).add(id))
     setHighlightPP(id)
     requestAnimationFrame(() => {
       document.getElementById(`pp-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
@@ -208,16 +219,10 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
   const { flash: flashMesEco, isAdded: isMesEcoAdded } = useAddedFeedback()
 
   // ── Auto-save (defined after state declarations below) ───────────────────
-  const [showPpExamples, setShowPpExamples] = useState(true)
-  const [showScenExamples, setShowScenExamples] = useState(true)
-  // Exemples ISO27005 masqués par défaut : le référentiel A1 est présenté en priorité
-  const [showMesEcoEx, setShowMesEcoEx] = useState(false)
-  const [showISO27001Eco, setShowISO27001Eco] = useState<string | null>(null) // stores scenario id
   // Composer de l'onglet « Mesures » (référentiel + manuel + clauses contractuelles)
   const [composerScenarioId, setComposerScenarioId] = useState('')
   const [composerPP, setComposerPP] = useState('')
   const [composerManual, setComposerManual] = useState('')
-  const [showComposerFw, setShowComposerFw] = useState(false)
   const [groupByPP, setGroupByPP] = useState(false)
 
   // Chaque PP reçoit une clé stable (cle) — générée si absente (legacy) — pour relier
@@ -244,6 +249,7 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
     const sansEr = scenarios.filter(s => erIdsOf(s).length === 0)
     if (sansEr.length > 0) {
       setErGateWarning(true)
+      setExpanded(sansEr[0].id) // le champ à compléter est visible
       window.scrollTo({ top: 0, behavior: 'auto' })
       return
     }
@@ -289,8 +295,9 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
     const penetration = exemple?.penetration ?? 2
     const maturite    = exemple?.maturite    ?? 3
     const confiance   = exemple?.confiance   ?? 3
+    const id = uid()
     const nouvelle = {
-      id: uid(),
+      id,
       cle: uid(),
       nom: exemple?.nom || '',
       type: exemple?.type || (parent ? parent.type : 'PRESTATAIRE'),
@@ -310,6 +317,8 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
       if (i < 0) return [...prev, nouvelle]
       return [...prev.slice(0, i + 1), nouvelle, ...prev.slice(i + 1)]
     })
+    // Fiche vierge : ouverte pour la saisie. Exemple prérempli : reste repliée, on peut en choisir plusieurs de suite.
+    if (!exemple) setOpenPP(prev => new Set(prev).add(id))
   }
 
   function updatePP(id: string, field: string, value: any) {
@@ -362,7 +371,7 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
         const ids: string[] = Array.isArray(value) ? value : []
         up.evenementRedouteRef = ids[0] || '' // garde l'ancien champ synchronisé (ER primaire)
         if (ids.length > 0) {
-          up.gravite = graviteHeritee(ids, evenementsRedoutes, up.gravite)
+          up.gravite = graviteHeritee(ids, evenementsRedoutes, up.gravite, NIVEAUX_GRAVITE.length)
           up.niveauRisque = up.vraisemblance * up.gravite
         }
       }
@@ -401,7 +410,7 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
     }
     if (byVm.size < 2) return
     const fragments = [...byVm.entries()].map(([vmId, erIds]) => {
-      const g = graviteHeritee(erIds, evenementsRedoutes, sc.gravite)
+      const g = graviteHeritee(erIds, evenementsRedoutes, sc.gravite, NIVEAUX_GRAVITE.length)
       return {
         ...sc, id: uid(),
         nom: `${sc.nom} — ${vmLabel(vmId)}`,
@@ -449,8 +458,6 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
         ],
       }
     }))
-    // Ne pas fermer le panel : l'utilisateur peut ajouter plusieurs mesures d'affilée
-    // setShowISO27001Eco(null)  ← commenté intentionnellement
   }
 
   /** Ajoute une clause contractuelle (RGPD, PAS, SLA…) taguée au prestataire. */
@@ -528,10 +535,10 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
     veille:   ppLive.filter(p => p.zone === 'veille'),
   }
   // Métadonnées d'affichage des 3 zones de dangerosité (cartographie FM5).
-  const ZONE_INFO: Record<EcosystemZone, { title: string; desc: string; border: string; bg: string; titleColor: string; dot: string }> = {
-    danger:   { title: t.workshop.a3.zoneDangerTitle,   desc: t.workshop.a3.zoneDangerDesc,   border: 'border-orange-200', bg: 'bg-orange-50', titleColor: 'text-orange-800', dot: 'bg-orange-500' },
-    controle: { title: t.workshop.a3.zoneControleTitle, desc: t.workshop.a3.zoneControleDesc, border: 'border-yellow-200', bg: 'bg-yellow-50', titleColor: 'text-yellow-800', dot: 'bg-yellow-500' },
-    veille:   { title: t.workshop.a3.zoneVeilleTitle,   desc: t.workshop.a3.zoneVeilleDesc,   border: 'border-green-200',  bg: 'bg-green-50',  titleColor: 'text-green-800',  dot: 'bg-green-500' },
+  const ZONE_INFO: Record<EcosystemZone, { title: string; desc: string }> = {
+    danger:   { title: t.workshop.a3.zoneDangerTitle,   desc: t.workshop.a3.zoneDangerDesc },
+    controle: { title: t.workshop.a3.zoneControleTitle, desc: t.workshop.a3.zoneControleDesc },
+    veille:   { title: t.workshop.a3.zoneVeilleTitle,   desc: t.workshop.a3.zoneVeilleDesc },
   }
   const ZONE_ORDER: EcosystemZone[] = ['danger', 'controle', 'veille']
   // Libellés/échelles des 4 sous-critères (échelle configurable).
@@ -542,119 +549,68 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
     { key: 'confiance',   label: t.workshop.a3.ppConfianceLabel,   accent: 'accent-green-600', echelle: echelles.confiance },
   ] as const
 
+  const nomReferentiel = FRAMEWORK_META[analyse?.referentielMesures as FrameworkId]?.nom ?? t.workshop.a5.chooseRef
+  const selectPriorite = (m: any, onChange: (v: string) => void) => (
+    <select value={m.priorite || 'P2'} aria-label={t.workshop.a3.measPrioriteLabel} onChange={e => onChange(e.target.value)} className="input">
+      {PRIORITES_MESURE.map(pr => <option key={pr} value={pr}>{t.workshop.a3.measPriorites[pr]}</option>)}
+    </select>
+  )
+  const selectStatut = (m: any, onChange: (v: string) => void) => (
+    <select value={m.statut || 'A_FAIRE'} aria-label={t.a11y.measureStatus} onChange={e => onChange(e.target.value)} className="input">
+      <option value="A_FAIRE">{t.workshop.a3.statutFaire}</option>
+      <option value="EN_COURS">{t.workshop.a3.statutEnCours}</option>
+      <option value="REALISE">{t.workshop.a3.statutRealise}</option>
+    </select>
+  )
+  /** Mesure de la vue consolidée : intitulé entier, puis rattachement, priorité et statut (empilés sur mobile). */
+  const ligneMesure = (m: any, rattachement: string) => (
+    <li key={m.id} className="flex flex-col gap-3 py-3 sm:flex-row sm:items-start">
+      <div className="min-w-0 flex-1">
+        <p className="text-base text-gray-900 wrap-break-word">{m.mesure}</p>
+        {m.description && <p className="mt-0.5 text-sm text-gray-600 wrap-break-word">{m.description}</p>}
+        <p className="mt-0.5 flex flex-wrap gap-x-3 text-sm text-gray-600">
+          <span>{rattachement}</span>
+          {isContractualMeasure(m) && <span className="font-medium text-gray-700">{t.workshop.a3.measTypeContractuelle}</span>}
+          {m._mutualisee && <span className="font-medium text-gray-700">{t.workshop.a3.measMutualisee}</span>}
+        </p>
+      </div>
+      <div className="grid shrink-0 grid-cols-2 gap-2 sm:w-96">
+        {selectPriorite(m, v => updateMesureEcoAny(m.id, 'priorite', v))}
+        {selectStatut(m, v => updateMesureEcoAny(m.id, 'statut', v))}
+      </div>
+    </li>
+  )
+
   return (
     <div className="space-y-6">
-      <div className="bg-orange-50 border border-orange-200 rounded-xl p-5">
-        <div className="flex gap-3">
-          <span className="text-2xl"><MapIcon size={24} aria-hidden="true" /></span>
-          <div className="flex-1">
-            <div className="flex items-center justify-between mb-1">
-              {/* h3 commenté : titre déjà affiché en h1 par la page atelier */}
-              {/* <h3 className="font-semibold text-orange-900">{t.workshop.a3.title}</h3> */}
-              <AutoSaveBadge status={autoStatus} lastSaved={lastSaved} error={autoError} /><BrouillonAtelier analyseId={analyseId} num={3} actuel={autoSaveData} revision={Number(analyse?.revisionAtelier3 ?? 0)} />
-            </div>
-            <p className="text-sm text-orange-800">{t.workshop.a3.desc}</p>
-          </div>
+      <div>
+        <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+          <AutoSaveBadge status={autoStatus} lastSaved={lastSaved} error={autoError} /><BrouillonAtelier analyseId={analyseId} num={3} actuel={autoSaveData} revision={Number(analyse?.revisionAtelier3 ?? 0)} />
         </div>
+        <p className="text-base text-gray-700">{t.workshop.a3.desc}</p>
       </div>
 
       {/* Onglets */}
-      <div className="flex gap-1 bg-gray-100 rounded-xl p-1">
-        {[
-          { id: 'pp',        label: <><Handshake size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" />{`${t.workshop.a3.tabEco} (${parties.length})`}</> },
-          { id: 'scenarios', label: <><ClipboardList size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" />{`${t.workshop.a3.tabScen} (${scenarios.length})`}</> },
-          { id: 'mesures',   label: <><ShieldCheck size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" />{t.workshop.a3.ecoMeasLabel}</> },
-        ].map(tabItem => (
-          <button key={tabItem.id} onClick={() => setTab(tabItem.id as any)}
-            className={`flex-1 py-2 rounded-lg text-sm font-medium transition-colors ${tab === tabItem.id ? 'bg-white shadow-xs text-ebios-700' : 'text-gray-600 hover:text-gray-900'}`}>
-            {tabItem.label}
-          </button>
-        ))}
-      </div>
+      <OngletsAtelier actif={tab} onChange={setTab} onglets={[
+        { id: 'pp',        label: `${t.workshop.a3.tabEco} (${parties.length})`,    Icon: Handshake },
+        { id: 'scenarios', label: `${t.workshop.a3.tabScen} (${scenarios.length})`, Icon: ClipboardList },
+        { id: 'mesures',   label: t.workshop.a3.ecoMeasLabel,                       Icon: ShieldCheck },
+      ]} />
 
       {/* BAL-KO-2 : lecture seule réelle (onglets hors zone) */}
       <ZoneEdition editable={editable}>
       {/* ── PARTIES PRENANTES ─────────────────────────────────────────────── */}
       {tab === 'pp' && (
         <div className="space-y-4">
-          <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
-            <p className="text-sm text-blue-800">{t.workshop.a3.ppInfoText}</p>
-          </div>
+          <p className="text-base text-gray-700">{t.workshop.a3.ppInfoText}</p>
 
           <div className="card p-5">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="font-semibold text-gray-800">{t.workshop.a3.ecoExTitle}</h3>
-              <button
-                onClick={() => setShowPpExamples(v => !v)}
-                className="text-xs text-blue-600 hover:text-blue-800 underline"
-              >
-                {showPpExamples ? t.workshop.hideExamples : t.workshop.showExamples}
-              </button>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-xl font-semibold text-gray-900">{t.workshop.a3.ppEvalTitle} ({parties.length})</h2>
+              <button type="button" onClick={() => addPP()} className="btn-secondary min-h-11 text-sm">{t.workshop.a3.ppAddManual}</button>
             </div>
-            {showPpExamples && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3">
-                {ppExamplesSector.map((p: any, i) => {
-                  const d = ppDerived(p)
-                  const { label, color } = getZoneLabel(d.zone)
-                  const added = parties.some((x: any) => x.nom === p.nom)
-                  return (
-                    <button key={i} onClick={() => { if (!added) addPP(p) }}
-                      className={`text-left p-3 border rounded-lg transition-all ${
-                        added
-                          ? 'border-green-400 bg-green-50 opacity-70 cursor-default'
-                          : 'border-dashed border-gray-300 hover:border-ebios-300 hover:bg-ebios-50'
-                      }`}>
-                      {added && <div className="text-xs text-green-700 font-semibold mb-1">{t.workshop.addedLabel}</div>}
-                      {!added && <PertinenceBadge ex={p} className="text-xs mb-1" />}
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="text-xs font-medium text-gray-700">{p.nom}</span>
-                        <span className={`text-xs font-bold ${color}`}>{label}</span>
-                      </div>
-                      <div className="text-xs text-gray-500">{t.workshop.a3.ppExpLabel} : {d.exposition} · {t.workshop.a3.ppFiabLabel} : {d.fiabilite} · {t.workshop.a3.ppMenaceLabel} : {d.menace.toFixed(2)}</div>
-                    </button>
-                  )
-                })}
-              </div>
-            )}
-            <button onClick={() => addPP()} className="btn-secondary text-sm py-1.5">{t.workshop.a3.ppAddManual}</button>
-          </div>
-
-          {/* Radar de menace de l'écosystème (vue polaire) */}
-          {parties.length > 0 && (
-            <div className="mb-4">
-              <EcosystemRadar parties={ppLive} onSelect={focusPartiePrenante} echelles={echelles}
-                onEditShortName={(id, v) => updatePP(id, 'nomCourt', v)} onHover={setHoverPP} />
-            </div>
-          )}
-
-          {/* Cartographie des zones de dangerosité FM5 */}
-          {parties.length > 0 && (
-            <div className="card p-5">
-              <h3 className="font-semibold text-gray-800 mb-3"><MapIcon size={18} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {t.workshop.a3.ppMapTitle}</h3>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                {ZONE_ORDER.map(zone => {
-                  const info = ZONE_INFO[zone]
-                  return (
-                    <div key={zone} className={`border ${info.border} rounded-lg p-3 ${info.bg}`}>
-                      <div className="flex items-center gap-2 mb-2">
-                        <span className={`w-3 h-3 rounded-full ${info.dot}`}></span>
-                        <span className={`text-sm font-semibold ${info.titleColor}`}>{info.title}</span>
-                      </div>
-                      <p className="text-xs text-gray-600 mb-2">{info.desc}</p>
-                      {ppByZone[zone].length === 0 ? <p className="text-xs text-gray-500 italic">{t.workshop.a3.zoneEmpty}</p> :
-                        ppByZone[zone].map(p => <PPZoneCard key={p.id} pp={p} getZoneLabel={getZoneLabel} />)
-                      }
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-          )}
-
-          <div className="card p-5">
-            <h3 className="font-semibold text-gray-800 mb-4">{t.workshop.a3.ppEvalTitle} ({parties.length})</h3>
             {parties.length === 0 && (
-              <p className="text-sm text-gray-500 italic text-center py-8">{t.workshop.a3.ppEmpty}</p>
+              <p className="py-4 text-center text-base text-gray-600">{t.workshop.a3.ppEmpty}</p>
             )}
             {/* Auto-complétion des noms de tiers déjà saisis dans d'autres analyses */}
             <datalist id="acra-tiers-known">
@@ -663,31 +619,59 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
             <div className="space-y-2">
               {parties.map(p => {
                 const d = ppDerived(p)
-                const { label, color } = getZoneLabel(d.zone)
+                const { label, color, dot } = getZoneLabel(d.zone)
                 const rang = p.rang || 1
+                const ouvert = openPP.has(p.id)
                 // Guide ANSSI : on n'approfondit (PP connexes) que les tiers critiques
                 // ou en zone danger/contrôle, jusqu'au rang 3.
                 const peutConnexe = (d.zone !== 'veille' || p.critique) && rang < 3
                 return (
                   <div key={p.id} id={`pp-${p.id}`}
                     style={rang > 1 ? { marginLeft: (rang - 1) * 20 } : undefined}
-                    className={`flex gap-3 items-start p-3 rounded-lg transition-colors ${rang > 1 ? 'border-l-2 border-ebios-200 ' : ''}${(highlightPP === p.id || hoverPP === p.id) ? 'bg-ebios-50 ring-2 ring-ebios-400' : 'bg-gray-50'}`}>
-                    <div className="flex-1 space-y-2">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <input value={p.nom} onChange={e => updatePP(p.id, 'nom', e.target.value)}
-                          list="acra-tiers-known"
-                          aria-label={t.workshop.nameLabel} className="input text-sm" placeholder={t.workshop.nameLabel} />
-                        <select value={p.type} onChange={e => updatePP(p.id, 'type', e.target.value)} aria-label={t.workshop.typeLabel} className="input text-sm">
-                          {TYPES_PP.map(tp => <option key={tp.value} value={tp.value}>{tp.label}</option>)}
-                        </select>
+                    className={`scroll-mt-28 rounded-lg border border-gray-200 transition-colors ${(highlightPP === p.id || hoverPP === p.id) ? 'bg-ebios-50 ring-2 ring-ebios-400' : 'bg-white'}`}>
+                    <div className="flex items-center gap-1 pr-2">
+                      <BoutonConsultation onClick={() => togglePP(p.id)} aria-expanded={ouvert} aria-controls={`pp-fiche-${p.id}`}
+                        className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-left">
+                        <span className="min-w-0 flex-1 basis-48">
+                          <span className="block font-medium text-gray-900 wrap-break-word">{p.nom || <em className="text-gray-600">{t.workshop.nameLabel}</em>}</span>
+                          <span className="mt-0.5 flex flex-wrap gap-x-3 text-sm text-gray-600">
+                            <span>{TYPES_PP.find(x => x.value === p.type)?.label ?? t.workshop.a3.ppTypes.AUTRE}</span>
+                            {rang > 1 && <span>{`${t.workshop.a3.rangBadge} ${rang}`}</span>}
+                            {p.critique && <span><span className="text-amber-500" aria-hidden="true">★</span> {t.workshop.a3.ppCritiqueLabel}</span>}
+                          </span>
+                        </span>
+                        <span className="w-36 shrink-0 text-sm">
+                          <span className="flex items-center gap-1.5"><span className={`size-2.5 rounded-full ${dot}`} aria-hidden="true" /><span className={`font-semibold ${color}`}>{label}</span></span>
+                          <span className="block text-gray-600">{t.workshop.a3.ppMenaceLabel} {nombre(d.menace, 2)}</span>
+                        </span>
+                        <VerbeDepliage ouvert={ouvert} />
+                      </BoutonConsultation>
+                      <BoutonSupprimer objet={p.nom || t.workshop.nameLabel} onClick={() => setPendingDelete({ msg: t.deleteDialog.pp, action: () => setParties(prev => prev.filter(x => x.id !== p.id)) })} />
+                    </div>
+                    <div id={`pp-fiche-${p.id}`} hidden={!ouvert} className="border-t border-gray-200 p-4">
+                      <div className="space-y-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="label" htmlFor={`pp-nom-${p.id}`}>{t.workshop.nameLabel}</label>
+                          <input id={`pp-nom-${p.id}`} value={p.nom} onChange={e => updatePP(p.id, 'nom', e.target.value)}
+                            list="acra-tiers-known" className="input" />
+                        </div>
+                        <div>
+                          <label className="label" htmlFor={`pp-type-${p.id}`}>{t.workshop.typeLabel}</label>
+                          <select id={`pp-type-${p.id}`} value={p.type} onChange={e => updatePP(p.id, 'type', e.target.value)} className="input">
+                            {TYPES_PP.map(tp => <option key={tp.value} value={tp.value}>{tp.label}</option>)}
+                          </select>
+                        </div>
                         {/* Nom court : libellé affiché sur le radar (sinon réf T1, T2…). */}
-                        <input value={p.nomCourt ?? ''} onChange={e => updatePP(p.id, 'nomCourt', e.target.value.slice(0, 12))}
-                          maxLength={12} aria-label={t.workshop.a3.ppNomCourtPlaceholder} className="input text-sm sm:col-span-2"
-                          placeholder={t.workshop.a3.ppNomCourtPlaceholder} />
+                        <div className="sm:col-span-2">
+                          <label className="label" htmlFor={`pp-court-${p.id}`}>{t.workshop.a3.ppNomCourtPlaceholder}</label>
+                          <input id={`pp-court-${p.id}`} value={p.nomCourt ?? ''} onChange={e => updatePP(p.id, 'nomCourt', e.target.value.slice(0, 12))}
+                            maxLength={12} className="input" />
+                        </div>
                         <PartyTierLink name={p.nom} tierId={p.tierId} tiers={tierIdentities} disabled={editable === false} onChange={v => updatePP(p.id, 'tierId', v)} />
                       </div>
                       {/* Exposition = dépendance × pénétration · Fiabilité = maturité × confiance */}
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
                         {CRIT_META.map(cm => (
                           <CritereSlider key={cm.key}
                             label={cm.label}
@@ -698,30 +682,87 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
                             onChange={v => updatePP(p.id, cm.key, v)} />
                         ))}
                       </div>
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-600 pt-1 border-t border-gray-100">
-                        {rang > 1 && <span className="rounded-sm bg-ebios-100 text-ebios-700 px-1.5 py-0.5 font-medium">{t.workshop.a3.rangBadge} {rang}</span>}
-                        <span>{t.workshop.a3.ppExpLabel} <span className="font-semibold text-gray-800">{d.exposition.toFixed(1)}</span></span>
-                        <span>{t.workshop.a3.ppFiabLabel} <span className="font-semibold text-gray-800">{d.fiabilite.toFixed(1)}</span></span>
-                        <span>{t.workshop.a3.ppMenaceLabel} <span className="font-semibold text-gray-800">{d.menace.toFixed(2)}</span></span>
-                        <span className={`font-bold ${color}`}>{label}</span>
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-gray-200 pt-3 text-sm text-gray-600">
+                        <span>{t.workshop.a3.ppExpLabel} <span className="font-semibold text-gray-800">{nombre(d.exposition, 1)}</span></span>
+                        <span>{t.workshop.a3.ppFiabLabel} <span className="font-semibold text-gray-800">{nombre(d.fiabilite, 1)}</span></span>
+                        <label className="flex min-h-9 cursor-pointer items-center gap-2 pointer-coarse:min-h-11">
+                          <input type="checkbox" checked={!!p.critique} onChange={e => updatePP(p.id, 'critique', e.target.checked)}
+                            className="size-4 accent-ebios-600" />
+                          <span className={p.critique ? 'font-semibold text-gray-800' : ''}><span className="text-amber-500" aria-hidden="true">★</span> {t.workshop.a3.ppCritiqueLabel}</span>
+                        </label>
                         {peutConnexe && (
                           <button type="button" onClick={() => addPP(undefined, p)}
-                            className="text-ebios-600 hover:text-ebios-800 underline">+ {t.workshop.a3.addConnexe} ({t.workshop.a3.rangBadge} {rang + 1})</button>
+                            className="min-h-9 text-left text-ebios-700 underline hover:text-ebios-800 pointer-coarse:min-h-11 dark:text-ebios-300">+ {t.workshop.a3.addConnexe} ({t.workshop.a3.rangBadge} {rang + 1})</button>
                         )}
-                        <label className="ml-auto flex items-center gap-1.5 cursor-pointer text-gray-600">
-                          <input type="checkbox" checked={!!p.critique} onChange={e => updatePP(p.id, 'critique', e.target.checked)}
-                            className="accent-red-600" />
-                          <span className={p.critique ? 'font-semibold text-amber-700' : ''}><span className="text-amber-500">★</span> {t.workshop.a3.ppCritiqueLabel}</span>
-                        </label>
+                      </div>
                       </div>
                     </div>
-                    <button aria-label={t.delete} onClick={() => setPendingDelete({ msg: t.deleteDialog.pp, action: () => setParties(prev => prev.filter(x => x.id !== p.id)) })}
-                      className="text-gray-500 hover:text-red-500 mt-1"><span aria-hidden="true">✕</span></button>
                   </div>
                 )
               })}
             </div>
           </div>
+
+          <BlocRepliable titre={t.workshop.a3.ecoExTitle} ouvertParDefaut={parties.length === 0}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {ppExamplesSector.map((p: any, i) => {
+                const d = ppDerived(p)
+                const { label, color, dot } = getZoneLabel(d.zone)
+                const added = parties.some((x: any) => x.nom === p.nom)
+                return (
+                  <button key={i} type="button" onClick={() => { if (!added) addPP(p) }}
+                    className={`rounded-lg border p-3 text-left text-sm transition-colors ${
+                      added ? 'cursor-default border-gray-200 bg-gray-50' : 'border-dashed border-gray-300 hover:border-ebios-400 hover:bg-ebios-50'
+                    }`}>
+                    {added && <span className="mb-1 block font-semibold text-green-700">{t.workshop.addedLabel}</span>}
+                    {!added && <PertinenceBadge ex={p} className="text-sm mb-1" />}
+                    <span className="flex items-start justify-between gap-3">
+                      <span className="min-w-0 text-base font-medium text-gray-800">{p.nom}</span>
+                      <span className="inline-flex shrink-0 items-center gap-1.5 pt-0.5"><span className={`size-2.5 rounded-full ${dot}`} aria-hidden="true" /><span className={`font-semibold ${color}`}>{label}</span></span>
+                    </span>
+                    <span className="mt-1 block text-gray-600">{t.workshop.a3.ppExpLabel} {nombre(d.exposition, 0)} · {t.workshop.a3.ppFiabLabel} {nombre(d.fiabilite, 0)} · {t.workshop.a3.ppMenaceLabel} {nombre(d.menace, 2)}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </BlocRepliable>
+
+          {/* Radar de menace de l'écosystème (vue polaire) */}
+          {parties.length > 0 && (
+            <EcosystemRadar parties={ppLive} onSelect={focusPartiePrenante} echelles={echelles}
+              onEditShortName={(id, v) => updatePP(id, 'nomCourt', v)} onHover={setHoverPP} />
+          )}
+
+          {/* Cartographie des zones de dangerosité FM5 */}
+          {parties.length > 0 && (
+            <div className="card p-5">
+              <h2 className="mb-3 text-xl font-semibold text-gray-900">{t.workshop.a3.ppMapTitle}</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                {ZONE_ORDER.map(zone => {
+                  const info = ZONE_INFO[zone]
+                  return (
+                    <section key={zone} className="rounded-lg border border-gray-200 p-3">
+                      <h3 className="flex items-center gap-2 text-base font-semibold text-gray-900">
+                        <span className={`size-3 shrink-0 rounded-full ${ZONE_COLOR[zone].dot}`} aria-hidden="true" /><span>{info.title}</span>
+                      </h3>
+                      <p className="mb-2 mt-1 text-sm text-gray-600">{info.desc}</p>
+                      {ppByZone[zone].length === 0 ? <p className="text-sm text-gray-600">{t.workshop.a3.zoneEmpty}</p> :
+                        <ul className="divide-y divide-gray-200 text-sm">
+                          {ppByZone[zone].map(p => (
+                            <li key={p.id} className="flex items-start justify-between gap-3 py-1.5">
+                              <span className="min-w-0 text-gray-800 wrap-break-word">{p.nom}</span>
+                              <span className="font-semibold tabular-nums text-gray-800">{nombre(p.menace, 2)}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      }
+                    </section>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
           <BoutonConsultation onClick={() => setTab('scenarios')} className="btn-primary">{t.workshop.a3.ppNextBtn}</BoutonConsultation>
         </div>
       )}
@@ -729,98 +770,27 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
       {/* ── SCÉNARIOS STRATÉGIQUES ───────────────────────────────────────── */}
       {tab === 'scenarios' && (
         <div className="space-y-4">
-          <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
-            <p className="text-sm text-blue-800">
-              {t.workshop.a3.scenDesc}
-              {couplesDisponibles.length === 0 && <strong className="text-orange-700"> {t.workshop.a3.scenNoCouples}</strong>}
+          <p className="text-base text-gray-700">{t.workshop.a3.scenDesc}</p>
+          {couplesDisponibles.length === 0 && (
+            <p className="flex items-start gap-2 text-base font-medium text-gray-800">
+              <AlertTriangle size={18} className="mt-1 shrink-0 text-amber-600" aria-hidden="true" /> {t.workshop.a3.scenNoCouples}
             </p>
-          </div>
+          )}
           {erGateWarning && (
-            <div className="rounded-xl border border-amber-300 bg-amber-50 dark:border-amber-500/40 dark:bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-200 flex items-start gap-2">
+            <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 dark:border-amber-500/40 dark:bg-amber-500/10 px-4 py-3 text-base text-amber-800 dark:text-amber-200 flex items-start gap-2">
               <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
               <span>{t.workshop.a3.scenErRequired}</span>
             </div>
           )}
 
-          {/* ── Propositions par critère DICT ─────────────────────────── */}
           <div className="card p-5">
-            <div className="flex items-center justify-between mb-2">
-              <h3 className="font-semibold text-gray-800"><Lightbulb size={18} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {t.workshop.a3.scenExTitle}</h3>
-              <button
-                onClick={() => setShowScenExamples(v => !v)}
-                className="text-xs text-blue-600 hover:text-blue-800 underline"
-              >
-                {showScenExamples ? t.workshop.hideExamples : t.workshop.showExamples}
-              </button>
-            </div>
-            {showScenExamples && (
-              <>
-                <p className="text-xs text-gray-500 mb-3">{t.workshop.a3.scenExInfo}</p>
-                {(['D', 'I', 'C', 'T'] as const).map(critere => {
-                  const critColors: Record<string, string> = {
-                    D: 'border-green-200 bg-green-50 dark:border-green-500/30 dark:bg-green-500/10',
-                    I: 'border-blue-200 bg-blue-50 dark:border-blue-500/30 dark:bg-blue-500/10',
-                    C: 'border-red-200 bg-red-50 dark:border-red-500/30 dark:bg-red-500/10',
-                    T: 'border-yellow-200 bg-yellow-50 dark:border-yellow-500/30 dark:bg-yellow-500/10',
-                  }
-                  const critLabels: Record<string, string> = {
-                    D: t.workshop.a1.vmDictD,
-                    I: t.workshop.a1.vmDictI,
-                    C: t.workshop.a1.vmDictC,
-                    T: t.workshop.a1.vmDictT,
-                  }
-                  const exemples = scExamplesRanked.filter(e => e.critere === critere)
-                  const alreadyHas = scenarios.some(s => s.nom && exemples.some(e => e.nom === s.nom))
-                  return (
-                    <div key={critere} className={`mb-3 border rounded-lg p-3 ${critColors[critere]}`}>
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-xs font-semibold text-gray-700 dark:text-gray-100">{critLabels[critere]}</span>
-                        {alreadyHas && <span className="text-xs text-green-700 dark:text-green-400 font-medium">✓ {t.workshop.a3.scenExCritere} couvert</span>}
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                        {exemples.map((ex, i) => {
-                          const alreadyAdded = scenarios.some(s => s.nom === ex.nom)
-                          return (
-                            <button
-                              key={i}
-                              onClick={() => !alreadyAdded && addScenario(ex)}
-                              disabled={alreadyAdded}
-                              className={`text-left p-2.5 rounded-lg border transition-colors text-xs ${
-                                alreadyAdded
-                                  ? 'border-gray-200 bg-white dark:bg-gray-800 dark:border-gray-700 opacity-50 cursor-not-allowed'
-                                  : 'border-dashed border-gray-300 bg-white dark:bg-gray-800 dark:border-gray-600 hover:border-ebios-400 hover:bg-ebios-50 dark:hover:border-ebios-400 dark:hover:bg-ebios-500/20 cursor-pointer'
-                              }`}
-                            >
-                              {!alreadyAdded && <PertinenceBadge ex={ex} className="text-[11px] mb-0.5" />}
-                              <div className="font-medium text-gray-700 dark:text-gray-100 mb-1 leading-tight">{ex.nom}</div>
-                              <div className="text-gray-500 dark:text-gray-400 leading-tight">{ex.description.slice(0, 80)}…</div>
-                              <div className="flex gap-2 mt-1.5">
-                                <span className="text-gray-500 dark:text-gray-400">V{ex.vraisemblanceDefaut}</span>
-                                <span className="text-gray-500 dark:text-gray-400">G{ex.graviteDefaut}</span>
-                                <span className={`font-medium ${ex.vraisemblanceDefaut * ex.graviteDefaut >= 8 ? 'text-red-600' : 'text-yellow-700'}`}>
-                                  ={ex.vraisemblanceDefaut * ex.graviteDefaut}
-                                </span>
-                                {alreadyAdded && <span className="text-green-700 ml-auto">✓ ajouté</span>}
-                              </div>
-                            </button>
-                          )
-                        })}
-                      </div>
-                    </div>
-                  )
-                })}
-              </>
-            )}
-          </div>
-
-          <div className="card p-5">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-semibold text-gray-800">{t.workshop.a3.scenTitle} ({scenarios.length})</h3>
-              <button onClick={() => addScenario()} className="btn-primary text-sm py-1.5">{t.workshop.a3.scenAddBtn}</button>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-xl font-semibold text-gray-900">{t.workshop.a3.scenTitle} ({scenarios.length})</h2>
+              <button type="button" onClick={() => addScenario()} className="btn-secondary min-h-11 text-sm">{t.workshop.a3.scenAddBtn}</button>
             </div>
 
             {scenarios.length === 0 && (
-              <p className="text-sm text-gray-500 italic text-center py-8">
+              <p className="py-4 text-center text-base text-gray-600">
                 {t.workshop.a3.scenEmpty}
               </p>
             )}
@@ -830,49 +800,47 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
                 <div key={s.id} className={`border rounded-xl overflow-hidden ${
                   erGateWarning && erIdsOf(s).length === 0
                     ? 'border-amber-400 ring-1 ring-amber-300 dark:border-amber-500/60 dark:ring-amber-500/40'
-                    : s.retenu ? 'border-gray-200' : 'border-gray-100 opacity-60'
+                    : s.retenu ? 'border-gray-200' : 'border-dashed border-gray-300 bg-gray-50'
                 }`}>
                   {/* Case à cocher et suppression à côté du bouton de dépliage, jamais dedans (axe nested-interactive). */}
-                  <div className="flex items-center gap-3 px-4 hover:bg-gray-50">
-                    <input type="checkbox" checked={s.retenu}
-                      onChange={e => { e.stopPropagation(); updateScenario(s.id, 'retenu', e.target.checked) }}
-                      aria-label={`${t.workshop.retained} : ${s.nom || t.workshop.a3.scenNoTitle}`}
-                      className="w-4 h-4 accent-ebios-600" />
+                  <div className="flex items-center gap-1 pl-4 pr-2 hover:bg-gray-50">
+                    <label className="flex min-h-11 shrink-0 items-center gap-2 pr-2 text-sm text-gray-700">
+                      <input type="checkbox" checked={s.retenu}
+                        onChange={e => updateScenario(s.id, 'retenu', e.target.checked)}
+                        aria-label={`${t.workshop.retained} : ${s.nom || t.workshop.a3.scenNoTitle}`}
+                        className="size-4 accent-ebios-600" />
+                      <span className="hidden sm:inline" aria-hidden="true">{t.workshop.retained}</span>
+                    </label>
                     <BoutonConsultation onClick={() => setExpanded(expanded === s.id ? null : s.id)} aria-expanded={expanded === s.id}
-                      className="flex min-w-0 flex-1 flex-wrap items-center gap-3 py-4 text-left">
-                    <span className="font-medium text-gray-800 flex-1">
-                      {s.nom || <em className="text-gray-500">{t.workshop.a3.scenNoTitle}</em>}
-                    </span>
-                    {s.coupleLabel && (
-                      <span className="text-xs text-gray-500 hidden sm:block max-w-xs truncate">{s.coupleLabel}</span>
-                    )}
-                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium border ${getNiveauRisqueColor(s.niveauRisque)}`}>
-                      {t.workshop.a3.scenRiskBadge} {s.niveauRisque}/16
-                    </span>
-                    <span className="text-gray-500" aria-hidden="true">{expanded === s.id ? '▲' : '▼'}</span>
+                      className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 py-3 text-left">
+                      <span className="min-w-0 flex-1 basis-48">
+                        <span className="block font-medium text-gray-900 wrap-break-word">{s.nom || <em className="text-gray-600">{t.workshop.a3.scenNoTitle}</em>}</span>
+                        {s.coupleLabel && <span className="mt-0.5 block text-sm text-gray-600 wrap-break-word">{s.coupleLabel}</span>}
+                      </span>
+                      {pastille(s.gravite, s.vraisemblance, s.niveauRisque, t.workshop.a3.scenRiskBadge)}
+                      <VerbeDepliage ouvert={expanded === s.id} />
                     </BoutonConsultation>
-                    <button aria-label={t.delete} onClick={() => { setPendingDelete({ msg: t.deleteDialog.scenStrat, action: () => setScenarios(prev => prev.filter(x => x.id !== s.id)) }) }}
-                      className="text-gray-500 hover:text-red-500"><span aria-hidden="true">✕</span></button>
+                    <BoutonSupprimer objet={s.nom || t.workshop.a3.scenNoTitle} onClick={() => setPendingDelete({ msg: t.deleteDialog.scenStrat, action: () => setScenarios(prev => prev.filter(x => x.id !== s.id)) })} />
                   </div>
 
                   {expanded === s.id && (
-                    <div className="p-4 border-t border-gray-100 bg-gray-50 space-y-4">
+                    <div className="space-y-5 border-t border-gray-200 p-4">
                       {/* Traçabilité vers Atelier 2 */}
-                      <div className="border border-indigo-200 rounded-lg p-3 bg-indigo-50">
-                        <h4 className="text-xs font-semibold text-indigo-700 mb-2">{t.workshop.a3.traceTitle}</h4>
+                      <div>
+                        <label className="label" htmlFor={`ss-couple-${s.id}`}>{t.workshop.a3.traceTitle}</label>
                         {couplesDisponibles.length > 0 ? (
-                          <select value={s.coupleLabel || ''} aria-label={t.workshop.a3.selectCouplePh}
+                          <select id={`ss-couple-${s.id}`} value={s.coupleLabel || ''}
                             onChange={e => updateScenario(s.id, 'coupleLabel', e.target.value)}
-                            className="input text-sm">
+                            className="input">
                             <option value="">{t.workshop.a3.selectCouplePh}</option>
                             {couplesDisponibles.map(c => (
                               <option key={c.id} value={c.label}>
-                                {c.priorite === 'P1' ? <><Star size={12} className="inline align-[-0.1em] mr-1 text-amber-500" aria-hidden="true" />P1 </> : 'P2 '}{c.label}
+                                {`${c.priorite === 'P1' ? '★ P1' : 'P2'} ${c.label}`}
                               </option>
                             ))}
                           </select>
                         ) : (
-                          <p className="text-xs text-indigo-600 italic">{t.workshop.a3.scenCompleteA2}</p>
+                          <p className="text-sm text-gray-600">{t.workshop.a3.scenCompleteA2}</p>
                         )}
                       </div>
 
@@ -881,43 +849,43 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
                           <label className="label" htmlFor={`ss-nom-${s.id}`}>{t.workshop.nameLabel}</label>
                           <input value={s.nom} onChange={e => updateScenario(s.id, 'nom', e.target.value)}
                         id={`ss-nom-${s.id}`}
-                            className="input text-sm" placeholder={t.ph.a3Scenario} />
+                            className="input" placeholder={t.ph.a3Scenario} />
                         </div>
                         <div>
                           <label className="label" htmlFor={`ss-ov-${s.id}`}>{t.workshop.a3.scenOVLabel}</label>
                           <input value={s.objectifVise} onChange={e => updateScenario(s.id, 'objectifVise', e.target.value)}
                         id={`ss-ov-${s.id}`}
-                            className="input text-sm" placeholder={t.ph.a3Feared} />
+                            className="input" placeholder={t.ph.a3Feared} />
                         </div>
                       </div>
 
                       {/* Lien vers Atelier 1 — ER (multi-sélection → gravité héritée = max, fiche Club EBIOS) */}
                       {evenementsRedoutes.length > 0 && (
                         <div>
-                          <label className="label">{t.workshop.a3.erLinkLabel}</label>
-                          <div className="space-y-1 rounded-lg border border-gray-200 p-2">
+                          <p className="label" id={`ss-er-${s.id}`}>{t.workshop.a3.erLinkLabel}</p>
+                          <div role="group" aria-labelledby={`ss-er-${s.id}`} className="space-y-1 rounded-lg border border-gray-200 p-3">
                             {evenementsRedoutes.map((er: any) => {
                               const checked = erIdsOf(s).includes(er.id)
                               const g = er.graviteDefaut ?? er.gravite
                               return (
-                                <label key={er.id} className="flex items-start gap-2 text-sm cursor-pointer">
+                                <label key={er.id} className="flex cursor-pointer items-start gap-2 py-1 text-base">
                                   <input type="checkbox" checked={checked}
-                                    onChange={() => toggleEr(s.id, er.id)} className="mt-0.5 accent-ebios-600" />
+                                    onChange={() => toggleEr(s.id, er.id)} className="mt-1 size-4 accent-ebios-600" />
                                   <span className="flex-1">{er.description}</span>
-                                  {g != null && <span className="text-xs text-gray-500 shrink-0">G{g}</span>}
+                                  {g != null && <span className="text-sm text-gray-600 shrink-0">{t.workshop.a3.scenGLabel} G{g}</span>}
                                 </label>
                               )
                             })}
                           </div>
                           {erIdsOf(s).length > 0 && (
-                            <p className="text-xs text-gray-500 mt-1">{t.workshop.a3.graviteHeriteeHint}</p>
+                            <p className="mt-1 text-sm text-gray-600">{t.workshop.a3.graviteHeriteeHint}</p>
                           )}
                           {risqueSurevaluation(erIdsOf(s), evenementsRedoutes) && (
-                            <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-800">
+                            <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
                               <p className="font-medium">{t.workshop.a3.surevalTitle}</p>
                               <p className="mt-0.5">{t.workshop.a3.surevalDesc.replace('{vms}', valeursMetierConcernees(erIdsOf(s), evenementsRedoutes).map(vmLabel).join(', '))}</p>
                               <button type="button" onClick={() => scinderScenario(s.id)}
-                                className="mt-1.5 underline font-medium text-amber-900">{t.workshop.a3.scinderBtn}</button>
+                                className="mt-1.5 min-h-9 text-left font-medium text-amber-900 underline pointer-coarse:min-h-11">{t.workshop.a3.scinderBtn}</button>
                             </div>
                           )}
                         </div>
@@ -927,211 +895,198 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
                         <label className="label" htmlFor={`ss-desc-${s.id}`}>{t.workshop.a3.attackPathLabel}</label>
                         <textarea value={s.description} onChange={e => updateScenario(s.id, 'description', e.target.value)}
                         id={`ss-desc-${s.id}`}
-                          className="input text-sm resize-none" rows={3}
+                          className="input field-sizing-content min-h-24 resize-y" rows={3}
                           placeholder={t.ph.a3Desc} />
                       </div>
 
-                      <div className="grid grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
                           <label className="label" htmlFor={`ss-vrais-${s.id}`}>{t.workshop.a3.vraisLabel} V{s.vraisemblance} — {NIVEAUX_VRAISEMBLANCE[s.vraisemblance - 1]?.label}</label>
-                          <input type="range" min={1} max={4} value={s.vraisemblance}
+                          <input type="range" min={1} max={NIVEAUX_GRAVITE.length} value={s.vraisemblance}
                           id={`ss-vrais-${s.id}`}
                             onChange={e => updateScenario(s.id, 'vraisemblance', parseInt(e.target.value))}
                             className="w-full accent-ebios-600" />
-                          <p className="text-xs text-gray-500 mt-1">{NIVEAUX_VRAISEMBLANCE[s.vraisemblance - 1]?.description}</p>
+                          <p className="text-sm text-gray-600 mt-1">{NIVEAUX_VRAISEMBLANCE[s.vraisemblance - 1]?.description}</p>
                         </div>
                         <div>
-                          <label className="label" htmlFor={`ss-grav-${s.id}`}>{t.workshop.a3.scenGLabel} G{s.gravite} — {NIVEAUX_GRAVITE[s.gravite - 1]?.label}{erIdsOf(s).length > 0 && <span className="ml-1 text-xs text-ebios-600">({t.workshop.a3.graviteHeriteeBadge})</span>}</label>
-                          <input type="range" min={1} max={4} value={s.gravite}
+                          <label className="label" htmlFor={`ss-grav-${s.id}`}>{t.workshop.a3.scenGLabel} G{s.gravite} — {NIVEAUX_GRAVITE[s.gravite - 1]?.label}{erIdsOf(s).length > 0 && <span className="ml-1 text-sm text-ebios-700 dark:text-ebios-300">({t.workshop.a3.graviteHeriteeBadge})</span>}</label>
+                          <input type="range" min={1} max={NIVEAUX_GRAVITE.length} value={s.gravite}
                           id={`ss-grav-${s.id}`}
                             onChange={e => updateScenario(s.id, 'gravite', parseInt(e.target.value))}
-                            className="w-full accent-red-500" />
-                          <p className="text-xs text-gray-500 mt-1">{NIVEAUX_GRAVITE[s.gravite - 1]?.description}</p>
+                            className="w-full accent-ebios-600" />
+                          <p className="text-sm text-gray-600 mt-1">{NIVEAUX_GRAVITE[s.gravite - 1]?.description}</p>
                         </div>
                       </div>
-                      <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium border ${getNiveauRisqueColor(s.niveauRisque)}`}>
-                        {t.workshop.a3.riskNiveauLabel} {s.niveauRisque}/16
-                        {getRiskTier(s.niveauRisque) === 'critique' && ` — ${t.workshop.a3.riskCritique}`}
-                        {getRiskTier(s.niveauRisque) === 'eleve' && ` — ${t.workshop.a3.riskEleve}`}
-                        {getRiskTier(s.niveauRisque) === 'modere' && ` — ${t.workshop.a3.riskModere}`}
-                        {getRiskTier(s.niveauRisque) === 'faible' && ` — ${t.workshop.a3.riskFaible}`}
-                      </div>
+                      {pastille(s.gravite, s.vraisemblance, s.niveauRisque, t.workshop.a3.riskNiveauLabel)}
 
-                      {/* Mesures écosystème inline */}
-                      <div>
-                        <div className="flex items-center justify-between mb-2">
-                          <label className="label mb-0">{t.workshop.a3.measEcoSectionLabel}</label>
-                          <button onClick={() => addMesureEcosysteme(s.id)} className="text-xs text-ebios-600 hover:underline">{t.workshop.a3.measAddBtn}</button>
+                      {/* Mesures écosystème du scénario : la saisie d'abord, les propositions ensuite */}
+                      <div className="space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h3 className="text-base font-semibold text-gray-900">{t.workshop.a3.measEcoSectionLabel}</h3>
+                          <button type="button" onClick={() => addMesureEcosysteme(s.id)} className="btn-secondary min-h-11 text-sm">{t.workshop.a3.measAddBtn}</button>
                         </div>
-
-                        {/* Propositions ISO 27005 / ISO 27001 */}
-                        <div className="mb-3 border border-dashed border-blue-200 rounded-lg">
-                          <div className="flex items-center justify-between px-3 py-2 bg-blue-50 rounded-t-lg flex-wrap gap-2">
-                            <span className="text-xs font-semibold text-blue-800">{t.workshop.a3.measEcoExTitle}</span>
-                            <div className="flex items-center gap-3">
-                              <button
-                                onClick={() => setShowISO27001Eco(showISO27001Eco === s.id ? null : s.id)}
-                                className={`text-xs underline font-medium transition-colors ${showISO27001Eco === s.id ? 'text-indigo-700 hover:text-indigo-900' : 'text-indigo-600 hover:text-indigo-800'}`}
-                              >
-                                {showISO27001Eco === s.id
-                                  ? `${t.workshop.a5.measRefHide} — ${FRAMEWORK_META[analyse?.referentielMesures as FrameworkId]?.nom ?? ''}`
-                                  : `▼ ${FRAMEWORK_META[analyse?.referentielMesures as FrameworkId]?.nom ?? t.workshop.a5.chooseRef}`}
-                              </button>
-                              <button
-                                onClick={() => setShowMesEcoEx(v => !v)}
-                                className="text-xs text-blue-600 hover:text-blue-800 underline"
-                              >
-                                {showMesEcoEx ? t.workshop.hideExamples : t.workshop.showExamples}
-                              </button>
-                            </div>
-                          </div>
-                          {showMesEcoEx && (
-                            <>
-                              <p className="text-xs text-blue-700 px-3 py-1.5 border-b border-blue-100">{t.workshop.a3.measEcoExInfo}</p>
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 p-2">
-                                {meExamples.map((ex, i) => {
-                                  const added = (s.mesuresEcosysteme || []).some((x: any) => x.mesure === ex.mesure)
-                                  return (
-                                  <button key={i}
-                                    onClick={() => { if (!added) addMesureEcosysteme(s.id, '', ex.mesure) }}
-                                    className={`text-left p-2 border rounded transition-all ${
-                                      added
-                                        ? 'bg-green-50 border-green-400 opacity-70 cursor-default'
-                                        : 'bg-white border-dashed border-gray-200 hover:border-blue-300 hover:bg-blue-50'
-                                    }`}>
-                                    {added && <div className="text-xs text-green-700 font-semibold mb-0.5">{t.workshop.addedLabel}</div>}
-                                    {!added && <PertinenceBadge ex={ex} className="text-[11px] mb-0.5" />}
-                                    <div className="flex items-center gap-1.5 mb-0.5">
-                                      <span className={`text-xs px-1 py-0.5 rounded font-medium ${
-                                        ex.type === 'TECHNIQUE' ? 'bg-blue-100 text-blue-700' :
-                                        ex.type === 'DETECTIVE' ? 'bg-teal-100 text-teal-700' :
-                                        ex.type === 'PHYSIQUE'  ? 'bg-amber-100 text-amber-700' :
-                                        'bg-purple-100 text-purple-700'
-                                      }`}>{ex.type}</span>
-                                      <span className="text-xs text-gray-500">{t.workshop.a3.measEcoExRef} {ex.iso27005}</span>
-                                    </div>
-                                    <div className="text-xs font-medium text-gray-700">{ex.mesure}</div>
-                                  </button>
-                                  )
-                                })}
+                        {(s.mesuresEcosysteme || []).map((m: any) => {
+                          const ppKnown = parties.some((p: any) => p.nom === m.partiePrenante)
+                          return (
+                            <div key={m.id} className="space-y-2 rounded-lg border border-gray-200 p-3">
+                              <div className="flex items-start gap-1">
+                                <div className="min-w-0 flex-1">
+                                  <AutocompleteInput field="mesure" lang={locale} value={m.mesure}
+                                    onChange={v => updateMesure(s.id, m.id, 'mesure', v)}
+                                    aria-label={t.workshop.a3.measPh} className="input w-full" placeholder={t.workshop.a3.measPh} />
+                                </div>
+                                <BoutonSupprimer objet={m.mesure || t.workshop.a3.measPh} onClick={() => setPendingDelete({ msg: t.deleteDialog.mesureEco, action: () => removeMesure(s.id, m.id) })} />
                               </div>
-                            </>
-                          )}
-                          {showISO27001Eco === s.id && (
-                            <div className="p-2 border-t border-blue-100">
-                              <p className="text-xs text-gray-500 mb-2 px-1">
-                                {t.workshop.a5.frameworkAddDesc}
-                              </p>
-                              <FrameworkControlsPanel
-                                frameworkId={analyse?.referentielMesures || 'ISO27001'}
-                                customControles={analyse?.cadrage?.customControles}
-                                onSelect={controle => addMesureEcosystemeISO27001(s.id, controle)}
-                              />
+                              <input value={m.description || ''}
+                                onChange={e => updateMesure(s.id, m.id, 'description', e.target.value)}
+                                aria-label={t.workshop.a3.measDescPh} className="input" placeholder={t.workshop.a3.measDescPh} />
+                              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                                <select value={ppKnown ? m.partiePrenante : (m.partiePrenante ? '__legacy__' : '')}
+                                  onChange={e => updateMesure(s.id, m.id, 'partiePrenante', e.target.value === '__legacy__' ? m.partiePrenante : e.target.value)}
+                                  className="input" aria-label={t.workshop.a3.measPPPh}>
+                                  <option value="">{t.workshop.a3.measPPPh}</option>
+                                  {parties.map((p: any) => (
+                                    <option key={p.id} value={p.nom}>{p.nom}</option>
+                                  ))}
+                                  {m.partiePrenante && !ppKnown && (
+                                    <option value="__legacy__">{m.partiePrenante}</option>
+                                  )}
+                                </select>
+                                {selectPriorite(m, v => updateMesure(s.id, m.id, 'priorite', v))}
+                                {selectStatut(m, v => updateMesure(s.id, m.id, 'statut', v))}
+                              </div>
+                              {scenarios.length > 1 && (
+                                <div className="flex flex-wrap items-center gap-2 text-sm">
+                                  <span className="text-gray-600">{t.workshop.a3.measAlsoApply}</span>
+                                  {scenarios.filter((sc: any) => sc.id !== s.id).map((sc: any) => {
+                                    const on = Array.isArray(m.scenarioIds) && m.scenarioIds.includes(sc.id)
+                                    return (
+                                      <button key={sc.id} type="button" aria-pressed={on}
+                                        onClick={() => toggleMesureScenario(s.id, m.id, sc.id)}
+                                        className={`min-h-8 rounded-lg border px-2 py-1 text-left transition-colors pointer-coarse:min-h-11 ${
+                                          on ? 'border-ebios-300 bg-ebios-100 font-medium text-ebios-800' : 'border-gray-300 bg-white text-gray-700 hover:border-ebios-400'
+                                        }`}>
+                                        {on ? '✓ ' : ''}{sc.nom || t.workshop.a3.scenNoTitle}
+                                      </button>
+                                    )
+                                  })}
+                                </div>
+                              )}
                             </div>
-                          )}
-                        </div>
+                          )
+                        })}
 
-                        <div className="flex flex-wrap gap-1 mb-2">
+                        <div className="flex flex-wrap gap-2">
                           {MESURES_ECOSYSTEME_TYPES.map((m, i) => {
                             const key = `mestype-${s.id}-${i}`
                             const added = isMesEcoAdded(key)
                             return (
-                            <button key={i} onClick={() => { addMesureEcosysteme(s.id, '', m); flashMesEco(key) }}
-                              className={`text-xs px-2 py-0.5 border rounded transition-all ${
-                                added
-                                  ? 'bg-green-50 border-green-400 text-green-700 opacity-70 cursor-default'
-                                  : 'bg-white border-dashed border-gray-200 hover:border-ebios-400 hover:bg-ebios-50'
-                              }`}>
-                              {added ? '✓' : '+'} {m}
-                            </button>
+                              <button key={i} type="button" onClick={() => { addMesureEcosysteme(s.id, '', m); flashMesEco(key) }}
+                                className={`min-h-8 rounded-lg border px-2.5 py-1 text-left text-sm transition-colors pointer-coarse:min-h-11 ${
+                                  added ? 'border-green-400 bg-green-50 text-green-700' : 'border-dashed border-gray-300 bg-white text-gray-700 hover:border-ebios-400 hover:bg-ebios-50'
+                                }`}>
+                                {added ? '✓' : '+'} {m}
+                              </button>
                             )
                           })}
                         </div>
-                        {(s.mesuresEcosysteme || []).length > 0 && (
-                          <div className="space-y-1">
-                            {s.mesuresEcosysteme.map((m: any) => {
-                              const ppKnown = parties.some((p: any) => p.nom === m.partiePrenante)
+
+                        <BlocRepliable niveau={4} paresseux titre={`${t.workshop.a3.measComposerFrameworkToggle} — ${nomReferentiel}`}>
+                          <p className="mb-2 text-sm text-gray-600">{t.workshop.a5.frameworkAddDesc}</p>
+                          <FrameworkControlsPanel
+                            frameworkId={analyse?.referentielMesures || 'ISO27001'}
+                            customControles={analyse?.cadrage?.customControles}
+                            onSelect={controle => addMesureEcosystemeISO27001(s.id, controle)}
+                          />
+                        </BlocRepliable>
+                        <BlocRepliable niveau={4} titre={t.workshop.a3.measEcoExTitle}>
+                          <p className="mb-2 text-sm text-gray-600">{t.workshop.a3.measEcoExInfo}</p>
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            {meExamples.map((ex, i) => {
+                              const added = (s.mesuresEcosysteme || []).some((x: any) => x.mesure === ex.mesure)
                               return (
-                              <div key={m.id} className="p-2 bg-white border border-gray-100 rounded-sm space-y-1">
-                                <div className="flex gap-2 items-center">
-                                  <div className="flex-1">
-                                    <AutocompleteInput field="mesure" lang={locale} value={m.mesure}
-                                      onChange={v => updateMesure(s.id, m.id, 'mesure', v)}
-                                      aria-label={t.workshop.a3.measPh} className="input text-xs w-full" placeholder={t.workshop.a3.measPh} />
-                                  </div>
-                                  <select value={m.priorite || 'P2'}
-                                    onChange={e => updateMesure(s.id, m.id, 'priorite', e.target.value)}
-                                    className="input text-xs w-32" title={t.workshop.a3.measPrioriteLabel}>
-                                    {PRIORITES_MESURE.map(pr => (
-                                      <option key={pr} value={pr}>{t.workshop.a3.measPriorites[pr]}</option>
-                                    ))}
-                                  </select>
-                                  <select value={m.statut} aria-label={t.a11y.measureStatus}
-                                    onChange={e => updateMesure(s.id, m.id, 'statut', e.target.value)}
-                                    className="input text-xs w-28">
-                                    <option value="A_FAIRE">{t.workshop.a3.statutFaire}</option>
-                                    <option value="EN_COURS">{t.workshop.a3.statutEnCours}</option>
-                                    <option value="REALISE">{t.workshop.a3.statutRealise}</option>
-                                  </select>
-                                  <button aria-label={t.delete} onClick={() => setPendingDelete({ msg: t.deleteDialog.mesureEco, action: () => removeMesure(s.id, m.id) })} className="text-gray-500 hover:text-red-500"><span aria-hidden="true">✕</span></button>
-                                </div>
-                                <div className="flex gap-2 items-center">
-                                  <input value={m.description || ''}
-                                    onChange={e => updateMesure(s.id, m.id, 'description', e.target.value)}
-                                    aria-label={t.workshop.a3.measDescPh} className="input text-xs flex-1" placeholder={t.workshop.a3.measDescPh} />
-                                  <select value={ppKnown ? m.partiePrenante : (m.partiePrenante ? '__legacy__' : '')}
-                                    onChange={e => updateMesure(s.id, m.id, 'partiePrenante', e.target.value === '__legacy__' ? m.partiePrenante : e.target.value)}
-                                    className="input text-xs w-44" title={t.workshop.a3.measPPPh}>
-                                    <option value="">{t.workshop.a3.measPPPh}</option>
-                                    {parties.map((p: any) => (
-                                      <option key={p.id} value={p.nom}>{p.nom}</option>
-                                    ))}
-                                    {m.partiePrenante && !ppKnown && (
-                                      <option value="__legacy__">{m.partiePrenante}</option>
-                                    )}
-                                  </select>
-                                </div>
-                                {scenarios.length > 1 && (
-                                  <div className="flex flex-wrap gap-1 items-center">
-                                    <span className="text-[11px] text-gray-500">{t.workshop.a3.measAlsoApply}</span>
-                                    {scenarios.filter((sc: any) => sc.id !== s.id).map((sc: any) => {
-                                      const on = Array.isArray(m.scenarioIds) && m.scenarioIds.includes(sc.id)
-                                      return (
-                                        <button
-                                          key={sc.id}
-                                          type="button"
-                                          onClick={() => toggleMesureScenario(s.id, m.id, sc.id)}
-                                          title={sc.nom}
-                                          className={`text-[11px] px-1.5 py-0.5 rounded border transition-colors max-w-[160px] truncate ${
-                                            on ? 'bg-ebios-100 border-ebios-300 text-ebios-800 font-medium' : 'bg-white border-gray-200 text-gray-500 hover:border-ebios-300'
-                                          }`}
-                                        >
-                                          {on ? '✓ ' : ''}{sc.nom || '—'}
-                                        </button>
-                                      )
-                                    })}
-                                  </div>
-                                )}
-                              </div>
+                                <button key={i} type="button"
+                                  onClick={() => { if (!added) addMesureEcosysteme(s.id, '', ex.mesure) }}
+                                  className={`rounded-lg border p-3 text-left text-sm transition-colors ${
+                                    added ? 'cursor-default border-gray-200 bg-gray-50' : 'border-dashed border-gray-300 bg-white hover:border-ebios-400 hover:bg-ebios-50'
+                                  }`}>
+                                  {added && <span className="mb-0.5 block font-semibold text-green-700">{t.workshop.addedLabel}</span>}
+                                  {!added && <PertinenceBadge ex={ex} className="text-sm mb-0.5" />}
+                                  <span className="block font-medium text-gray-800">{ex.mesure}</span>
+                                  <span className="mt-0.5 block text-gray-600">
+                                    {(t.actions.type as Record<string, string>)[ex.type] ?? ex.type} · {t.workshop.a3.measEcoExRef} {ex.iso27005}
+                                  </span>
+                                </button>
                               )
                             })}
                           </div>
-                        )}
+                        </BlocRepliable>
                       </div>
                     </div>
                   )}
                 </div>
               ))}
             </div>
-          </div>
 
-          <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
-            <p className="text-sm text-blue-800">
-              <strong><CheckCircle2 size={15} className="inline align-[-0.15em] mr-1 text-green-600" aria-hidden="true" /> {retained.length}</strong> {t.workshop.a3.scenSummaryRetenu} {scenarios.length} {t.workshop.a3.scenSummaryTotal}
+            <p className="mt-4 text-base text-gray-700">
+              <CheckCircle2 size={16} className="mr-1.5 inline align-[-0.15em] text-green-600" aria-hidden="true" />
+              <strong>{retained.length}</strong> {t.workshop.a3.scenSummaryRetenu} {scenarios.length} {t.workshop.a3.scenSummaryTotal}
             </p>
           </div>
 
-          <BoutonConsultation onClick={goToMesures} className="btn-primary w-full text-base py-3">
+          {/* ── Propositions par critère DICT ─────────────────────────── */}
+          <BlocRepliable titre={t.workshop.a3.scenExTitle} ouvertParDefaut={scenarios.length === 0}>
+            <p className="mb-4 text-base text-gray-600">{t.workshop.a3.scenExInfo}</p>
+            <div className="space-y-6">
+              {(['D', 'I', 'C', 'T'] as const).map(critere => {
+                const critLabels: Record<string, string> = {
+                  D: t.workshop.a1.vmDictD,
+                  I: t.workshop.a1.vmDictI,
+                  C: t.workshop.a1.vmDictC,
+                  T: t.workshop.a1.vmDictT,
+                }
+                const exemples = scExamplesRanked.filter(e => e.critere === critere)
+                const alreadyHas = scenarios.some(s => s.nom && exemples.some(e => e.nom === s.nom))
+                return (
+                  <section key={critere}>
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-base font-semibold text-gray-900">{critLabels[critere]}</h3>
+                      {alreadyHas && <span className="text-sm font-medium text-green-700">✓ {t.workshop.a3.scenExCouvert}</span>}
+                    </div>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {exemples.map((ex, i) => {
+                        const alreadyAdded = scenarios.some(s => s.nom === ex.nom)
+                        const score = ex.vraisemblanceDefaut * ex.graviteDefaut
+                        return (
+                          <button key={i} type="button"
+                            onClick={() => !alreadyAdded && addScenario(ex)}
+                            disabled={alreadyAdded}
+                            className={`rounded-lg border p-3 text-left text-sm transition-colors ${
+                              alreadyAdded
+                                ? 'cursor-not-allowed border-gray-200 bg-gray-50'
+                                : 'cursor-pointer border-dashed border-gray-300 bg-white hover:border-ebios-400 hover:bg-ebios-50'
+                            }`}>
+                            {alreadyAdded
+                              ? <span className="mb-1 block font-semibold text-green-700">{t.workshop.addedLabel}</span>
+                              : <PertinenceBadge ex={ex} className="text-sm mb-1" />}
+                            <span className="block text-base font-medium text-gray-800">{ex.nom}</span>
+                            <span className="mt-1 block text-gray-600">{ex.description}</span>
+                            <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-gray-600">
+                              <span>{t.workshop.a3.vraisLabel} V{ex.vraisemblanceDefaut}</span>
+                              <span>{t.workshop.a3.scenGLabel} G{ex.graviteDefaut}</span>
+                              {pastille(ex.graviteDefaut, ex.vraisemblanceDefaut, score)}
+                            </span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </section>
+                )
+              })}
+            </div>
+          </BlocRepliable>
+
+          <BoutonConsultation onClick={goToMesures} className="btn-primary w-full text-base py-3 sm:w-auto">
             {t.workshop.a3.nextMesures}
           </BoutonConsultation>
         </div>
@@ -1159,23 +1114,58 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
         const clausesAllowed = !composerPP || PROVIDER_TYPES.includes(selectedPPType)
         return (
         <div className="space-y-4">
-          <div className="bg-green-50 border border-green-200 rounded-xl p-4">
-            <p className="text-sm text-green-800">{t.workshop.a3.measEcoDesc}</p>
-          </div>
+          <p className="text-base text-gray-700">{t.workshop.a3.measEcoDesc}</p>
 
-          {/* ── Composer : référentiel + manuel + clauses contractuelles ── */}
-          <div className="card p-5 border-l-4 border-l-ebios-400">
-            <h3 className="font-semibold text-gray-800 mb-1"><Puzzle size={18} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {t.workshop.a3.measComposerTitle}</h3>
-            <p className="text-xs text-gray-500 mb-3">{t.workshop.a3.measComposerIntro}</p>
+          {/* Bascule d'affichage */}
+          {allEco.length > 0 && (
+            <div className="flex w-fit max-w-full flex-wrap items-center gap-1 rounded-lg bg-gray-100 p-1">
+              {[
+                { id: false, label: t.workshop.a3.measGroupByScenario },
+                { id: true,  label: t.workshop.a3.measGroupByPP },
+              ].map(opt => (
+                <BoutonConsultation key={String(opt.id)} onClick={() => setGroupByPP(opt.id)} aria-pressed={groupByPP === opt.id}
+                  className={`min-h-9 rounded-md px-3 py-1.5 text-sm font-medium transition-colors pointer-coarse:min-h-11 ${groupByPP === opt.id ? 'bg-white shadow-xs text-ebios-700' : 'text-gray-600 hover:text-gray-900'}`}>
+                  {opt.label}
+                </BoutonConsultation>
+              ))}
+            </div>
+          )}
+
+          {/* ── Vue par partie prenante ── */}
+          {groupByPP && ppGroups.map(g => (
+            <div key={g.partiePrenante || '__none__'} className="card p-5">
+              <h2 className="mb-2 text-xl font-semibold text-gray-900 wrap-break-word">{g.partiePrenante || t.workshop.a3.measGroupPPUnassigned} <span className="text-sm font-normal text-gray-600">({g.measures.length})</span></h2>
+              <ul className="divide-y divide-gray-200">
+                {[...g.measures].sort((a, b) => comparePriorite(a, b)).map((m: any) => ligneMesure(m, m._ownerNom))}
+              </ul>
+            </div>
+          ))}
+
+          {/* ── Vue par scénario ── */}
+          {!groupByPP && scenarios.filter(s => measuresApplyingTo(scenarios, s.id).length > 0).map(s => (
+            <div key={s.id} className="card p-5">
+              <h2 className="text-xl font-semibold text-gray-900 wrap-break-word">{s.nom || t.workshop.a3.scenNoTitle}</h2>
+              {s.coupleLabel && <p className="mt-0.5 text-sm text-gray-600">{t.workshop.a3.coupleLabel} {s.coupleLabel}</p>}
+              <ul className="mt-2 divide-y divide-gray-200">
+                {measuresApplyingTo(scenarios, s.id).sort((a, b) => comparePriorite(a, b)).map((m: any) => ligneMesure(m, `${t.workshop.a3.measThPP} : ${m.partiePrenante || '—'}`))}
+              </ul>
+            </div>
+          ))}
+
+          {/* ── Composer : manuel + référentiel + clauses contractuelles ── */}
+          <div className="card p-5">
+            <h2 className="mb-1 text-xl font-semibold text-gray-900">{t.workshop.a3.measComposerTitle}</h2>
+            <p className="mb-4 text-base text-gray-600">{t.workshop.a3.measComposerIntro}</p>
+            {allEco.length === 0 && retained.length > 0 && <p className="mb-4 text-base font-medium text-gray-800">{t.workshop.a3.measEcoEmpty}</p>}
 
             {retained.length === 0 ? (
-              <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+              <p className="text-base font-medium text-gray-800">
                 {t.workshop.a3.measComposerNoScenario}
               </p>
             ) : (
-              <>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
-                  <div>
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="min-w-0">
                     <label className="label" htmlFor="mes-scenario">{t.workshop.a3.measComposerScenario}</label>
                     <select id="mes-scenario" className="input" value={composerTarget} onChange={e => setComposerScenarioId(e.target.value)}>
                       {retained.map(s => (
@@ -1183,7 +1173,7 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
                       ))}
                     </select>
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <label className="label" htmlFor="mes-partie">{t.workshop.a3.measComposerPP}</label>
                     <select id="mes-partie" className="input" value={composerPP} onChange={e => setComposerPP(e.target.value)}>
                       <option value="">{t.workshop.a3.measComposerPPNone}</option>
@@ -1195,7 +1185,7 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
                 </div>
 
                 {/* Ajout manuel */}
-                <div className="flex gap-2 mb-3">
+                <div className="flex flex-col gap-2 sm:flex-row">
                   <input
                     className="input flex-1"
                     placeholder={t.workshop.a3.measComposerManualPh}
@@ -1209,178 +1199,59 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
                       }
                     }}
                   />
-                  <button
+                  <button type="button"
                     onClick={() => { if (composerManual.trim()) { addMesureEcosysteme(composerTarget, composerPP, composerManual.trim()); setComposerManual('') } }}
                     disabled={!composerManual.trim()}
-                    className="btn-secondary whitespace-nowrap disabled:opacity-50"
+                    className="btn-secondary min-h-11 whitespace-nowrap disabled:opacity-50"
                   >
                     {t.workshop.a3.measComposerManualAdd}
                   </button>
                 </div>
 
                 {/* Depuis un référentiel (même sélecteur que l'A5) */}
-                <div className="mb-3 border border-dashed border-indigo-200 rounded-lg">
-                  <button
-                    onClick={() => setShowComposerFw(v => !v)}
-                    className="w-full flex items-center justify-between px-3 py-2 bg-indigo-50 rounded-t-lg text-xs font-semibold text-indigo-800"
-                  >
-                    <span><BookOpen size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.workshop.a3.measComposerFrameworkToggle} — {FRAMEWORK_META[analyse?.referentielMesures as FrameworkId]?.nom ?? t.workshop.a5.chooseRef}</span>
-                    <span>{showComposerFw ? '▲' : '▼'}</span>
-                  </button>
-                  {showComposerFw && (
-                    <div className="p-2">
-                      <FrameworkControlsPanel
-                        frameworkId={analyse?.referentielMesures || 'ISO27001'}
-                        customControles={analyse?.cadrage?.customControles}
-                        onSelect={controle => addMesureEcosystemeISO27001(composerTarget, controle, composerPP)}
-                      />
-                    </div>
-                  )}
-                </div>
+                <BlocRepliable niveau={3} paresseux titre={`${t.workshop.a3.measComposerFrameworkToggle} — ${nomReferentiel}`}>
+                  <FrameworkControlsPanel
+                    frameworkId={analyse?.referentielMesures || 'ISO27001'}
+                    customControles={analyse?.cadrage?.customControles}
+                    onSelect={controle => addMesureEcosystemeISO27001(composerTarget, controle, composerPP)}
+                  />
+                </BlocRepliable>
 
                 {/* Clauses contractuelles par prestataire */}
-                <div className="border border-dashed border-purple-200 rounded-lg">
-                  <div className="px-3 py-2 bg-purple-50 rounded-t-lg">
-                    <span className="text-xs font-semibold text-purple-800"><FileText size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.workshop.a3.measClausesTitle}</span>
-                    <p className="text-xs text-purple-700 mt-0.5">{t.workshop.a3.measClausesIntro}</p>
-                  </div>
+                <BlocRepliable niveau={3} titre={t.workshop.a3.measClausesTitle} ouvertParDefaut={allEco.length === 0}>
+                  <p className="text-sm text-gray-600">{t.workshop.a3.measClausesIntro}</p>
                   {!clausesAllowed && (
-                    <p className="text-xs text-amber-800 bg-amber-50 border-t border-amber-200 px-3 py-2">
-                      <AlertTriangle size={15} className="inline align-[-0.15em] mr-1 text-amber-600" aria-hidden="true" /> {t.workshop.a3.measClausesProviderHint}
+                    <p className="mt-2 text-sm font-medium text-gray-800">
+                      <AlertTriangle size={16} className="mr-1 inline align-[-0.15em] text-amber-600" aria-hidden="true" /> {t.workshop.a3.measClausesProviderHint}
                     </p>
                   )}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 p-2">
+                  <div className="mt-2 divide-y divide-gray-200">
                     {CONTRACTUAL_CLAUSE_KEYS.map(key => {
                       const label = (t.workshop.a3.measClauses as Record<string, string>)[key]
                       const title = `[${t.workshop.a3.measClauseTag}] ${label}${composerPP ? ` — ${composerPP}` : ''}`
                       const added = existingTitles.has(title)
                       const disabled = added || !clausesAllowed
                       return (
-                        <button
-                          key={key}
-                          disabled={disabled}
+                        <button key={key} type="button" disabled={disabled}
                           onClick={() => { if (!disabled) addMesureContractuelle(composerTarget, composerPP, key) }}
-                          className={`text-left p-2 border rounded transition-all ${
-                            added
-                              ? 'bg-green-50 border-green-400 opacity-70 cursor-default'
-                              : !clausesAllowed
-                                ? 'bg-gray-50 border-gray-200 opacity-50 cursor-not-allowed'
-                                : 'bg-white border-dashed border-gray-200 hover:border-purple-300 hover:bg-purple-50'
-                          }`}
-                        >
-                          {added && <div className="text-xs text-green-700 font-semibold mb-0.5">{t.workshop.addedLabel}</div>}
-                          <div className="text-xs font-medium text-gray-700">{label}</div>
-                          <div className="text-xs text-gray-500">{(t.workshop.a3.measClauseDescs as Record<string, string>)[key]}</div>
+                          className={`flex w-full flex-wrap items-start justify-between gap-x-4 gap-y-1 px-2 py-3 text-left ${disabled ? 'cursor-not-allowed' : 'hover:bg-ebios-50'}`}>
+                          <span className="min-w-0 flex-1 basis-60">
+                            <span className="block text-base font-medium text-gray-900">{label}</span>
+                            <span className="mt-0.5 block text-base text-gray-600">{(t.workshop.a3.measClauseDescs as Record<string, string>)[key]}</span>
+                          </span>
+                          {added
+                            ? <span className="shrink-0 text-sm font-semibold text-green-700">{t.workshop.addedLabel}</span>
+                            : clausesAllowed && <span className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-ebios-700 dark:text-ebios-300"><Plus size={16} aria-hidden="true" />{t.workshop.a3.measComposerManualAdd}</span>}
                         </button>
                       )
                     })}
                   </div>
-                </div>
-              </>
+                </BlocRepliable>
+              </div>
             )}
           </div>
 
-          {/* Bascule d'affichage */}
-          {allEco.length > 0 && (
-            <div className="flex items-center gap-1 bg-gray-100 rounded-lg p-1 w-fit">
-              {[
-                { id: false, label: t.workshop.a3.measGroupByScenario },
-                { id: true,  label: t.workshop.a3.measGroupByPP },
-              ].map(opt => (
-                <button
-                  key={String(opt.id)}
-                  onClick={() => setGroupByPP(opt.id)}
-                  className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${groupByPP === opt.id ? 'bg-white shadow-xs text-ebios-700' : 'text-gray-600 hover:text-gray-900'}`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {allEco.length === 0 && (
-            <div className="card p-8 text-center text-gray-500 italic">
-              {t.workshop.a3.measEcoEmpty}
-            </div>
-          )}
-
-          {/* ── Vue par prestataire ── */}
-          {groupByPP && ppGroups.map(g => (
-            <div key={g.partiePrenante || '__none__'} className="card p-5">
-              <h3 className="font-semibold text-gray-800 mb-3"><Handshake size={18} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {g.partiePrenante || <span className="italic text-gray-400">{t.workshop.a3.measGroupPPUnassigned}</span>}
-                <span className="ml-2 text-xs font-normal text-gray-500">({g.measures.length})</span>
-              </h3>
-              <ul className="space-y-1.5">
-                {g.measures.sort((a, b) => comparePriorite(a, b)).map((m: any) => (
-                  <li key={m.id} className="flex items-start gap-2 text-sm">
-                    <span className={`mt-1 h-2 w-2 rounded-full shrink-0 ${isContractualMeasure(m) ? 'bg-purple-500' : 'bg-ebios-400'}`} />
-                    <span className="flex-1">
-                      <span className="text-gray-800">{m.mesure}</span>
-                      {isContractualMeasure(m) && <span className="ml-1 text-[10px] px-1 py-0.5 rounded-sm bg-purple-100 text-purple-700 align-middle">{t.workshop.a3.measTypeContractuelle}</span>}
-                      <span className="ml-1 text-xs text-gray-500">· {m._ownerNom}</span>
-                      {m.description ? <span className="block text-xs text-gray-500">{m.description}</span> : null}
-                    </span>
-                    <select value={m.priorite || 'P2'} onChange={e => updateMesureEcoAny(m.id, 'priorite', e.target.value)}
-                      className="input text-xs py-1 w-auto min-w-38 shrink-0" title={t.workshop.a3.measPrioriteLabel}>
-                      {PRIORITES_MESURE.map(pr => <option key={pr} value={pr}>{t.workshop.a3.measPriorites[pr]}</option>)}
-                    </select>
-                    <select value={m.statut || 'A_FAIRE'} aria-label={t.a11y.measureStatus} onChange={e => updateMesureEcoAny(m.id, 'statut', e.target.value)}
-                      className="input text-xs py-1 w-auto min-w-26 shrink-0">
-                      <option value="A_FAIRE">{t.workshop.a3.statutFaire}</option>
-                      <option value="EN_COURS">{t.workshop.a3.statutEnCours}</option>
-                      <option value="REALISE">{t.workshop.a3.statutRealise}</option>
-                    </select>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-
-          {/* ── Vue par scénario (existant) ── */}
-          {!groupByPP && scenarios.filter(s => measuresApplyingTo(scenarios, s.id).length > 0).map(s => (
-            <div key={s.id} className="card p-5">
-              <h3 className="font-semibold text-gray-800 mb-1">{s.nom || t.workshop.a3.scenNoTitle}</h3>
-              {s.coupleLabel && <p className="text-xs text-gray-500 mb-3">{t.workshop.a3.coupleLabel} {s.coupleLabel}</p>}
-              <table className="w-full text-sm">
-                <thead className="bg-gray-50">
-                  <tr>
-                    <th className="text-left p-2 text-xs font-medium text-gray-600">{t.workshop.a3.measThMesure}</th>
-                    <th className="text-left p-2 text-xs font-medium text-gray-600">{t.workshop.a3.measThPriorite}</th>
-                    <th className="text-left p-2 text-xs font-medium text-gray-600">{t.workshop.a3.measThPP}</th>
-                    <th className="text-left p-2 text-xs font-medium text-gray-600">{t.workshop.a3.measThStatut}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {measuresApplyingTo(scenarios, s.id).sort((a, b) => comparePriorite(a, b)).map((m: any) => (
-                    <tr key={m.id} className="border-t border-gray-100">
-                      <td className="p-2 text-gray-800">
-                        {m.mesure}
-                        {m._mutualisee ? <span className="ml-1 text-[10px] px-1 py-0.5 rounded-sm bg-ebios-100 text-ebios-700 align-middle">{t.workshop.a3.measMutualisee}</span> : null}
-                        {m.description ? <span className="block text-xs text-gray-500">{m.description}</span> : null}
-                      </td>
-                      <td className="p-2 whitespace-nowrap">
-                        <select value={m.priorite || 'P2'} onChange={e => updateMesureEcoAny(m.id, 'priorite', e.target.value)}
-                          className="input text-xs py-1 w-auto min-w-38" title={t.workshop.a3.measPrioriteLabel}>
-                          {PRIORITES_MESURE.map(pr => <option key={pr} value={pr}>{t.workshop.a3.measPriorites[pr]}</option>)}
-                        </select>
-                      </td>
-                      <td className="p-2 text-gray-600">{m.partiePrenante || '—'}</td>
-                      <td className="p-2 whitespace-nowrap">
-                        <select value={m.statut || 'A_FAIRE'} aria-label={t.a11y.measureStatus} onChange={e => updateMesureEcoAny(m.id, 'statut', e.target.value)}
-                          className="input text-xs py-1 w-auto min-w-26">
-                          <option value="A_FAIRE">{t.workshop.a3.statutFaire}</option>
-                          <option value="EN_COURS">{t.workshop.a3.statutEnCours}</option>
-                          <option value="REALISE">{t.workshop.a3.statutRealise}</option>
-                        </select>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ))}
-
-          <button onClick={save} disabled={saving} className="btn-primary w-full text-base py-3">
+          <button onClick={save} disabled={saving} className="btn-primary w-full text-base py-3 sm:w-auto">
             {saving ? t.workshop.saving : t.workshop.saveNext}
           </button>
         </div>
@@ -1396,17 +1267,6 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
           onCancel={() => setPendingDelete(null)}
         />
       )}
-    </div>
-  )
-}
-
-function PPZoneCard({ pp, getZoneLabel }: { pp: any; getZoneLabel: (z: EcosystemZone) => { color: string } }) {
-  const d = ppDerived(pp)
-  const { color } = getZoneLabel(d.zone)
-  return (
-    <div className="flex items-center justify-between p-2 bg-white dark:bg-gray-800 rounded-sm border border-gray-100 dark:border-gray-700 mb-1">
-      <span className="text-xs font-medium text-gray-700 dark:text-gray-200">{pp.nom}</span>
-      <span className={`text-xs font-bold ${color}`}>{d.menace.toFixed(2)}</span>
     </div>
   )
 }

@@ -46,15 +46,19 @@ export function cleColonneIncident(i: IncidentLeger, col: string): string {
   }
 }
 
+/** Filtre « ouverts » (?statut=OUVERTS) : signalés et qualifiés, comme la tuile « Incidents ouverts » du cockpit. */
+export const STATUT_OUVERTS = 'OUVERTS'
+
 /** Statut du deep-link (?statut=, sans casse) ; '' s'il est inconnu. */
 export function lireStatut(v: string | null | undefined): string {
   const s = (v ?? '').toUpperCase()
-  return (INCIDENT_STATUTS as readonly string[]).includes(s) ? s : ''
+  return s === STATUT_OUVERTS || (INCIDENT_STATUTS as readonly string[]).includes(s) ? s : ''
 }
 
 /** Base de la liste : statut puis entité (sous-entités comprises sauf demande contraire), comme l'écran. */
 export function baseIncidents<T extends IncidentLeger>(rows: readonly T[], f: { statut: string; entite: string; sousEntites: boolean; entites: EntiteRef[] }): T[] {
-  return filtrerParEntite(f.statut ? rows.filter(i => i.statut === f.statut) : [...rows], f.entites, f.entite, f.sousEntites)
+  const retenu = (i: T) => f.statut === STATUT_OUVERTS ? i.statut === 'DECLARE' || i.statut === 'QUALIFIE' : i.statut === f.statut
+  return filtrerParEntite(f.statut ? rows.filter(retenu) : [...rows], f.entites, f.entite, f.sousEntites)
 }
 
 /** Recherche + filtres de colonnes appliqués à la base. */

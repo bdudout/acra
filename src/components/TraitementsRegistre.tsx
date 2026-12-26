@@ -5,8 +5,9 @@
 // Suivi des acceptations de risque (niveau maintenu) inclus. Réservé socle org.
 
 import { useCallback, useEffect, useState } from 'react'
-import { Trash2, ClipboardList, ShieldAlert, CalendarClock } from 'lucide-react'
+import { Trash2, ShieldAlert, CalendarClock } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n/context'
+import SectionRepliable from '@/components/ui/SectionRepliable'
 import { formatDate } from '@/lib/format'
 import { entryTagForType, type TraitementType } from '@/lib/conformite-traitement'
 
@@ -37,9 +38,6 @@ export default function TraitementsRegistre({ orgId, referentiel, entite, locale
   const u = c.traitementUI
   const statutLabels = c.traitementStatuts as Record<string, string>
   const [rows, setRows] = useState<Row[]>([])
-  // Repliable : le registre peut être volumineux et limiter le défilement de la
-  // grille du référentiel → on peut le replier (ouvert par défaut).
-  const [open, setOpen] = useState(true)
   const base = `/api/organizations/${orgId}/conformite/traitements`
 
   const load = useCallback(async () => {
@@ -60,47 +58,40 @@ export default function TraitementsRegistre({ orgId, referentiel, entite, locale
   if (rows.length === 0) return null // rien à afficher tant qu'aucun traitement
 
   return (
-    <div className="rounded-lg border border-gray-200 bg-white px-4 py-3 dark:border-gray-700 dark:bg-gray-800">
-      <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open}
-        className="w-full flex items-center gap-1.5 text-sm font-semibold text-gray-700 dark:text-gray-200 mb-2">
-        <span className="text-gray-400">{open ? '▾' : '▸'}</span>
-        <ClipboardList size={15} aria-hidden="true" /> {c.registreTitre}
-        <span className="ml-1 text-[11px] font-normal text-gray-400">({rows.length})</span>
-      </button>
-      {open && (
-      <ul className="divide-y divide-gray-100 dark:divide-gray-700">
+    // Repliable (le contenu reste monté) : le registre peut être volumineux ; son nombre reste visible.
+    <SectionRepliable titre={c.registreTitre} resume={rows.length}>
+      <ul className="divide-y divide-gray-200">
         {rows.map(r => (
-          <li key={r.id} className="py-2 flex items-start gap-2 text-sm">
+          <li key={r.id} className="flex items-start gap-3 py-3 text-base first:pt-0 last:pb-0">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold ${TYPE_STYLE[r.type] ?? ''}`}>
+                <span className={`rounded-full px-2 py-0.5 text-sm font-medium ${TYPE_STYLE[r.type] ?? ''}`}>
                   {(c.traitements as Record<string, string>)[entryTagForType(r.type)] ?? r.type}
                 </span>
-                <span className="font-medium text-gray-800 dark:text-gray-100 truncate">{r.intitule}</span>
-                <span className="text-[11px] text-gray-400">{u.covers.replace('{n}', String(r.refs.length))}</span>
+                <span className="font-medium min-w-0 text-gray-900 wrap-break-word">{r.intitule}</span>
+                <span className="text-sm text-gray-600">{u.covers.replace('{n}', String(r.refs.length))}</span>
                 {/* État de validation (C-5) : dérogation ou acceptation pas encore en vigueur, refusée ou expirée. */}
                 {statutLabels[r.statut] && (
-                  <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${STATUT_STYLE[r.statut] ?? ''}`}>{statutLabels[r.statut]}</span>
+                  <span className={`rounded-full px-2 py-0.5 text-sm font-medium ${STATUT_STYLE[r.statut] ?? ''}`}>{statutLabels[r.statut]}</span>
                 )}
               </div>
-              <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-gray-500 dark:text-gray-400">
+              <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-gray-600">
                 {r.responsable && <span>{u.responsable}: {r.responsable}</span>}
                 {r.echeance && <span className="inline-flex items-center gap-1"><CalendarClock size={12} aria-hidden="true" />{formatDate(r.echeance, locale)}</span>}
                 {r.type === 'ACCEPTATION_RISQUE' && r.niveauRisqueMaintenu && (
-                  <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400">
+                  <span className="inline-flex items-center gap-1 text-amber-800">
                     <ShieldAlert size={12} aria-hidden="true" />{c.registreNiveauMaintenu}{r.niveauRisque ? ` — ${r.niveauRisque}` : ''}
                   </span>
                 )}
               </div>
             </div>
             {canEdit && (
-              <button type="button" onClick={() => supprimer(r.id)} title={u.cancel}
-                className="text-gray-400 hover:text-red-600 shrink-0"><Trash2 size={15} aria-hidden="true" /></button>
+              <button type="button" onClick={() => supprimer(r.id)} title={t.delete} aria-label={`${t.delete} — ${r.intitule}`}
+                className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100 hover:text-red-700 pointer-coarse:size-11"><Trash2 size={15} aria-hidden="true" /></button>
             )}
           </li>
         ))}
       </ul>
-      )}
-    </div>
+    </SectionRepliable>
   )
 }

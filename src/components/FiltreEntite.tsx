@@ -16,7 +16,7 @@ export default function FiltreEntite({ entites, valeur, sousEntites, onChange }:
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
       <select aria-label={f.label} value={valeur} onChange={ev => onChange(ev.target.value, sousEntites)}
-        className="rounded-sm border border-gray-300 bg-white px-2 py-1 text-sm dark:bg-gray-800 dark:border-gray-600">
+        className="input min-h-10 w-auto max-w-full py-1! text-sm">
         <option value="">{f.toutes}</option>
         {optionsEntites(entites).map(o => <option key={o.id} value={o.id}>{'  '.repeat(o.niveau)}{o.nom}</option>)}
       </select>

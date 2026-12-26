@@ -3,6 +3,7 @@
 // i18n ×5 (t.doubleValidation). Le serveur revérifie droits et conditions à chaque décision.
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from '@/lib/i18n/context'
+import Illustration from '@/components/ui/Illustration'
 
 export const VALIDATIONS_CHANGEES = 'acra:validations-changees'
 
@@ -51,10 +52,43 @@ export default function DemandesValidation() {
   if (!demandes) return <p role="status" className="text-sm text-gray-600 dark:text-gray-300">{t.pagination.chargement}</p>
   // Date et heure à la minute (audit UX A9 : les secondes n'apportent rien ici).
   const date = (s: string) => new Date(s).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' })
+  const enAttente = demandes.filter(d => d.statut === 'EN_ATTENTE')
+  const passees = demandes.filter(d => d.statut !== 'EN_ATTENTE')
+  const ligne = (d: Demande) => (
+      <li key={d.id} className="card p-4 text-sm sm:p-5">
+        <p className="text-base font-semibold wrap-break-word text-gray-900 dark:text-gray-100">{libelleType(d)} — {d.libelle}</p>
+        <p className="text-sm text-gray-600 dark:text-gray-300">
+          {v.demandePar.replace('{nom}', d.demandeur ?? '—').replace('{date}', date(d.createdAt))}
+          {' · '}<span className="font-medium">{(v.statuts as Record<string, string>)[d.statut] ?? d.statut}</span>
+          {d.valideur && d.decideLe && <> · {v.decidePar.replace('{nom}', d.valideur).replace('{date}', date(d.decideLe))}</>}
+        </p>
+        {d.cibleType && (
+          <p className="text-sm text-gray-700 dark:text-gray-200">
+            {[(v.ciblesQualite as Record<string, string>)[d.cibleType] ?? d.cibleType, d.etape && (d.etapes ?? 2) > 1 ? v.etape.replace('{n}', String(d.etape)).replace('{total}', String(d.etapes ?? 2)) : null].filter(Boolean).join(' · ')}
+          </p>
+        )}
+        {d.motifSignalement && <p className="mt-1 text-sm text-gray-700 dark:text-gray-200">{v.motifSignalement} : {(v.motifsSignalement as Record<string, string>)[d.motifSignalement] ?? d.motifSignalement}</p>}
+        {d.commentaire && <p className="mt-1 text-sm text-gray-700 dark:text-gray-200">{v.commentaire} : {d.commentaire}</p>}
+        {d.motifDecision && <p className="mt-1 text-sm text-gray-700 dark:text-gray-200">{v.motif} : {(v.motifsAuto as Record<string, string>)[d.motifDecision] ?? d.motifDecision}</p>}
+        {d.peutDecider && (
+          <div className="mt-4 flex flex-wrap items-end gap-2">
+            <label className="min-w-60 grow basis-full sm:basis-0 text-sm text-gray-700 dark:text-gray-200">{v.motif}
+              <input aria-label={`${v.motif} — ${d.libelle}`} className="input mt-1 block w-full text-sm" maxLength={2000} value={motifs[d.id] ?? ''} onChange={e => setMotifs(m => ({ ...m, [d.id]: e.target.value }))} />
+            </label>
+            <button type="button" className="btn-primary min-h-10 text-sm" disabled={busy === d.id} onClick={() => void trancher(d.id, 'APPROUVER')}>{v.approuver}</button>
+            <button type="button" className="btn-secondary min-h-10 text-sm" disabled={busy === d.id || !(motifs[d.id] ?? '').trim()} onClick={() => void trancher(d.id, 'REJETER')}>{v.rejeter}</button>
+          </div>
+        )}
+        {d.peutAnnuler && <button type="button" className="btn-secondary mt-3 min-h-10 text-sm" disabled={busy === d.id} onClick={() => void trancher(d.id, 'ANNULER')}>{v.annuler}</button>}
+        {d.statut === 'EN_ATTENTE' && !d.peutDecider && !d.peutAnnuler && (
+          <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">{(d.motifNonDecidable && (v.erreurs as Record<string, string>)[d.motifNonDecidable]) || v.attenteAutre}</p>
+        )}
+      </li>
+  )
   return (
-    <div className="space-y-3">
-      <label className="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
-        <input type="checkbox" checked={historique} onChange={e => setHistorique(e.target.checked)} />{v.historique}
+    <div className="space-y-6">
+      <label className="inline-flex min-h-11 items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
+        <input type="checkbox" className="size-4" checked={historique} onChange={e => setHistorique(e.target.checked)} />{v.historique}
       </label>
       {message && <p role={message.ok ? 'status' : 'alert'} className={`text-sm ${message.ok ? 'text-green-800 dark:text-green-300' : 'text-red-700 dark:text-red-300'}`}>{message.texte}</p>}
       {erreurChargement && (
@@ -63,40 +97,26 @@ export default function DemandesValidation() {
           <button type="button" className="btn-secondary text-sm" onClick={() => void charger()}>{v.reessayer}</button>
         </div>
       )}
-      {!erreurChargement && demandes.length === 0 && <p className="text-sm text-gray-600 dark:text-gray-300">{v.aucune}</p>}
-      <ul className="space-y-3">
-        {demandes.map(d => (
-          <li key={d.id} className="card p-4 text-sm">
-            <p className="font-medium text-gray-900 dark:text-gray-100">{libelleType(d)} — {d.libelle}</p>
-            <p className="text-xs text-gray-600 dark:text-gray-300">
-              {v.demandePar.replace('{nom}', d.demandeur ?? '—').replace('{date}', date(d.createdAt))}
-              {' · '}<span className="font-medium">{(v.statuts as Record<string, string>)[d.statut] ?? d.statut}</span>
-              {d.valideur && d.decideLe && <> · {v.decidePar.replace('{nom}', d.valideur).replace('{date}', date(d.decideLe))}</>}
-            </p>
-            {d.cibleType && (
-              <p className="text-xs text-gray-700 dark:text-gray-200">
-                {[(v.ciblesQualite as Record<string, string>)[d.cibleType] ?? d.cibleType, d.etape && (d.etapes ?? 2) > 1 ? v.etape.replace('{n}', String(d.etape)).replace('{total}', String(d.etapes ?? 2)) : null].filter(Boolean).join(' · ')}
-              </p>
-            )}
-            {d.motifSignalement && <p className="mt-1 text-xs text-gray-700 dark:text-gray-200">{v.motifSignalement} : {(v.motifsSignalement as Record<string, string>)[d.motifSignalement] ?? d.motifSignalement}</p>}
-            {d.commentaire && <p className="mt-1 text-xs text-gray-700 dark:text-gray-200">{v.commentaire} : {d.commentaire}</p>}
-            {d.motifDecision && <p className="mt-1 text-xs text-gray-700 dark:text-gray-200">{v.motif} : {(v.motifsAuto as Record<string, string>)[d.motifDecision] ?? d.motifDecision}</p>}
-            {d.peutDecider && (
-              <div className="mt-2 flex flex-wrap items-end gap-2">
-                <label className="grow text-xs text-gray-700 dark:text-gray-200">{v.motif}
-                  <input aria-label={`${v.motif} — ${d.libelle}`} className="input mt-1 block w-full text-sm" maxLength={2000} value={motifs[d.id] ?? ''} onChange={e => setMotifs(m => ({ ...m, [d.id]: e.target.value }))} />
-                </label>
-                <button type="button" className="btn-primary text-sm" disabled={busy === d.id} onClick={() => void trancher(d.id, 'APPROUVER')}>{v.approuver}</button>
-                <button type="button" className="btn-secondary text-sm" disabled={busy === d.id || !(motifs[d.id] ?? '').trim()} onClick={() => void trancher(d.id, 'REJETER')}>{v.rejeter}</button>
+      {!(erreurChargement && enAttente.length === 0) && (
+        <section aria-labelledby="validations-attente">
+          <h2 id="validations-attente" className="mb-3 text-xl font-semibold text-gray-900 dark:text-gray-100">{v.sectionAttente}</h2>
+          {enAttente.length > 0 ? <ul className="space-y-3">{enAttente.map(ligne)}</ul> : (
+            <div className="card flex flex-wrap items-center gap-4 p-6">
+              <Illustration id="V9" className="h-24 w-32 shrink-0" />
+              <div>
+                <p className="text-base font-semibold text-gray-900 dark:text-gray-100">{v.aucune}</p>
+                <p className="mt-1 max-w-2xl text-sm text-gray-600 dark:text-gray-300">{v.videAide}</p>
               </div>
-            )}
-            {d.peutAnnuler && <button type="button" className="btn-secondary mt-2 text-sm" disabled={busy === d.id} onClick={() => void trancher(d.id, 'ANNULER')}>{v.annuler}</button>}
-            {d.statut === 'EN_ATTENTE' && !d.peutDecider && !d.peutAnnuler && (
-              <p className="mt-1 text-xs text-gray-500">{(d.motifNonDecidable && (v.erreurs as Record<string, string>)[d.motifNonDecidable]) || v.attenteAutre}</p>
-            )}
-          </li>
-        ))}
-      </ul>
+            </div>
+          )}
+        </section>
+      )}
+      {passees.length > 0 && (
+        <section aria-labelledby="validations-passees">
+          <h2 id="validations-passees" className="mb-3 text-xl font-semibold text-gray-900 dark:text-gray-100">{v.sectionPassees}</h2>
+          <ul className="space-y-3">{passees.map(ligne)}</ul>
+        </section>
+      )}
     </div>
   )
 }

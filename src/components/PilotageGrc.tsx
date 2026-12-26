@@ -7,10 +7,12 @@
 // et des signaux actifs (lib/comite-pack), filtrables (lib/risk-filters).
 // Pendant « cyber » : cockpit /dashboard. Vue pensée mobile-first.
 
-import { AlertTriangle, BarChart3, FileText } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { AlertTriangle, ChevronDown, Download, FileText, Gauge, Presentation } from 'lucide-react'
+import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import NouvelleAnalyseMenu from '@/components/NouvelleAnalyseMenu'
+import EnTetePage from '@/components/ui/EnTetePage'
+import MenuActions from '@/components/ui/MenuActions'
 import { useTranslation } from '@/lib/i18n/context'
 import { type TaxonomieNode } from '@/lib/taxonomie'
 import { distinctEntites, filtersToQuery } from '@/lib/risk-filters'
@@ -18,13 +20,16 @@ import { verdictDispositif, verdictSignauxActifs, type VerdictSignalKey } from '
 import HeatmapGridHtml from '@/components/HeatmapGridHtml'
 import type { HeatGrid } from '@/lib/carto-export'
 import { useFiltresUrl } from '@/lib/use-filtres-url'
+import { couleurPalier, PointNiveau } from '@/components/PastilleNiveau'
+import { libelleNiveauxHauts, traduirePalier, type NiveauDeRisque } from '@/lib/risk-scale'
+import type { RiskTotals as Totaux } from '@/lib/grc-rollup'
 import RiskFiltersBar from '@/components/RiskFiltersBar'
 import { useReferentielEntites } from '@/lib/use-referentiel-entites'
 import ProjetsSuivi from '@/components/ProjetsSuivi'
 import type { ProjetsSynthese } from '@/lib/projet360'
 import type { SyntheseUsagesTic } from '@/lib/tier-offers'
 
-interface RiskTotals { total: number; eleve: number; moyen: number; faible: number; nonCote: number; grid?: HeatGrid }
+type RiskTotals = Totaux & { grid?: HeatGrid }
 interface ActionsSummary { total: number; faits: number; enCours: number; aFaire: number; enRetard: number; tauxAvancement: number }
 interface IncidentTotals { total: number; ouverts: number; perteNette: number; aQualifier?: number }
 interface ControleTotals { controles: number; evaluees: number; conformes: number; anomalies: number; tauxConformite: number | null }
@@ -46,27 +51,24 @@ interface Rollup {
   parOrg: OrgPosture[]
 }
 
-// Barre de répartition des paliers (élevé / moyen / faible / non coté).
-function PostureBar({ t: totals }: { t: RiskTotals }) {
+// Barre de répartition des paliers (du plus haut au plus bas, puis non coté) ; chaque part est décrite en texte.
+function PostureBar({ t: totals, nonCotes, trad }: { t: RiskTotals; nonCotes: string; trad: Record<string, string> }) {
   const segs = [
-    { n: totals.eleve, c: 'bg-red-500' },
-    { n: totals.moyen, c: 'bg-amber-500' },
-    { n: totals.faible, c: 'bg-green-500' },
-    { n: totals.nonCote, c: 'bg-gray-300 dark:bg-gray-600' },
-  ]
+    ...[...totals.niveaux].reverse().map(n => ({ n: n.nombre, fond: couleurPalier(n), nom: traduirePalier(n.label, trad) })),
+    { n: totals.nonCote, fond: '#9ca3af', nom: nonCotes },
+  ].filter(x => x.n > 0)
   const tot = totals.total || 1
   return (
-    <div className="flex h-2 w-28 rounded-full overflow-hidden bg-gray-100 dark:bg-gray-700">
-      {segs.map((s, i) => s.n > 0 && <div key={i} className={s.c} style={{ width: `${(s.n / tot) * 100}%` }} title={String(s.n)} />)}
+    <div role="img" aria-label={segs.map(x => `${x.nom} : ${x.n}`).join(', ')} className="flex h-2 w-28 rounded-full overflow-hidden bg-gray-100 dark:bg-gray-700">
+      {segs.map((x, i) => <div key={i} style={{ width: `${(x.n / tot) * 100}%`, backgroundColor: x.fond }} title={`${x.nom} : ${x.n}`} />)}
     </div>
   )
 }
 
 function progressColor(s: ActionsSummary): string {
-  if (s.total === 0) return 'text-gray-400'
-  if (s.enRetard > 0) return 'text-red-600 dark:text-red-400'
-  if (s.tauxAvancement === 100) return 'text-green-600 dark:text-green-400'
-  return 'text-amber-600 dark:text-amber-400'
+  if (s.enRetard > 0) return 'text-red-700 dark:text-red-300'
+  if (s.total > 0 && s.tauxAvancement === 100) return 'text-green-700 dark:text-green-300'
+  return 'text-gray-600 dark:text-gray-300'
 }
 
 // `lireConformite` (KO-D2, recette 2026-12-16) : sans droit de lecture (ex. DIRECTION_METIER), aucun lien vers /conformite.
@@ -110,10 +112,12 @@ export default function PilotageGrc({ canCreateAnalyse = false, projets360 = fal
     window.location.href = `/api/risk-items/export?${qs.toString()}`
   }
 
-  if (loading) return <p className="text-gray-400">…</p>
-  if (!data?.active) return <p className="text-gray-400">{p.inactive}</p>
+  if (loading) return <p className="text-gray-600 dark:text-gray-300">…</p>
+  if (!data?.active) return <p className="text-gray-600 dark:text-gray-300">{p.inactive}</p>
 
   const cr = data.consolide.risques
+  // Paliers hauts réunis (« Majeur / Critique » par défaut) : colonnes de comparaison entre organisations, entités et projets.
+  const hauts = libelleNiveauxHauts(cr.niveaux, t.niveauxRisque)
   const ca = data.consolide.actions
   const ci = data.consolide.incidents
   const cc = data.consolide.controles
@@ -140,7 +144,8 @@ export default function PilotageGrc({ canCreateAnalyse = false, projets360 = fal
   }
   const verdict = verdictDispositif(signauxVerdict, baseVerdict)
   const alertesActives = verdictSignauxActifs(signauxVerdict)
-  const verdictBg = verdict.niveau === 'ELEVE' ? 'bg-red-600' : verdict.niveau === 'MODERE' ? 'bg-amber-500' : verdict.niveau === 'NON_EVALUABLE' ? 'bg-gray-500' : 'bg-green-600'
+// Niveau global : pastille teintée avec son libellé (plus de bandeau plein).
+  const verdictTon = verdict.niveau === 'ELEVE' ? 'bg-red-100 text-red-800' : verdict.niveau === 'MODERE' ? 'bg-amber-100 text-amber-800' : verdict.niveau === 'NON_EVALUABLE' ? 'bg-gray-100 text-gray-700' : 'bg-green-100 text-green-800'
   const texteManques = verdict.manques.map(m => (m.cle === 'risquesNonCotes' ? p.verdictManques.risquesNonCotes.replace('{n}', String(m.n)) : p.verdictManques[m.cle])).join(' · ')
   // Lien profond de chaque signal d'alerte vers la vue filtrée correspondante.
   const SIGNAL_HREF: Record<VerdictSignalKey, string> = {
@@ -150,97 +155,147 @@ export default function PilotageGrc({ canCreateAnalyse = false, projets360 = fal
     regulateurEchues: '/reglementaire/suivi-regulateur',
     incidentsAQualifier: '/incidents',
     horsAppetit: '/cartographie',
-    conformiteSousSeuil: '/conformite',
+    conformiteSousSeuil: '/controles', // mesure les contrôles permanents
     actionsEnRetard: '/plans-actions?statut=EN_RETARD',
   }
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-1 flex-wrap gap-2">
-        <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100"><BarChart3 size={22} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {p.title}</h1>
-        <div className="flex items-center gap-3">
-          {mod.ras && (
-            <a href={`/api/appetit/ras?lang=${locale}`}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800">
-              <FileText size={15} aria-hidden="true" /> {p.exportRas}
-            </a>
-          )}
-          <span className="text-xs text-gray-400">{p.scope.replace('{n}', String(data.orgCount))}</span>
+      <EnTetePage
+        titre={p.title}
+        sousTitre={<>{p.subtitle} <span className="whitespace-nowrap">{p.scope.replace('{n}', String(data.orgCount))}</span></>}
+        actions={<>
+          {/* Dossiers de comité et rapports : assemblage des indicateurs des modules actifs. */}
+          <MenuActions libelle={t.nav.exporter} Icone={Download} actions={[
+            mod.ras && { libelle: p.exportRas, Icone: FileText, href: `/api/appetit/ras?lang=${locale}` },
+            { libelle: `${p.comiteLabel} — ${p.comiteRisques} (PDF)`, Icone: FileText, href: `/api/comites/pack?type=RISQUES&lang=${locale}` },
+            { libelle: `${p.comiteLabel} — ${p.comiteConformite} (PDF)`, Icone: FileText, href: `/api/comites/pack?type=CONFORMITE&lang=${locale}` },
+            { libelle: `${p.comiteLabel} — ${p.comiteIncidents} (PDF)`, Icone: FileText, href: `/api/comites/pack?type=INCIDENTS&lang=${locale}` },
+            { libelle: `${p.rapportControleInterne} (PDF)`, Icone: FileText, href: `/api/reglementaire/rapport-controle-interne?lang=${locale}` },
+            { libelle: `${p.rapportControleInterne} (PPTX)`, Icone: Presentation, href: `/api/reglementaire/rapport-controle-interne?lang=${locale}&format=pptx` },
+          ]} />
           {canCreateAnalyse && (
             <NouvelleAnalyseMenu projet360={projets360}
               labels={{ trigger: t.dashboard.newAnalysis, analyse: t.dashboard.newAnalysis, projet360: t.dashboard.newProjet360, importer: t.dashboard.importAnalyse }} />
           )}
-        </div>
-      </div>
+        </>}
+      />
 
-      {/* Verdict global (RAG) — l'essentiel en un coup d'œil (#136). Le nombre de
-          points d'alerte est cliquable : il détaille LESQUELS + lien vers la vue. */}
-      <div className={`${verdictBg} rounded-lg px-4 py-3 mb-4`}>
-        <div className="flex items-baseline gap-3 flex-wrap">
-          <span className="text-white font-bold text-lg">{p.verdictTitle} : {(p.verdictNiveaux as Record<string, string>)[verdict.niveau]}</span>
+      {/* Verdict global — l'essentiel en un coup d'œil (#136). Le nombre de points
+          d'alerte est cliquable : il détaille LESQUELS + lien vers la vue. */}
+      <div className="card mb-5 px-4 py-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <Gauge size={20} className="text-gray-600 dark:text-gray-300" aria-hidden="true" />
+          <span className="font-semibold text-gray-900 dark:text-gray-100">{p.verdictTitle} :</span>
+          <span className={`rounded-full px-3 py-0.5 font-bold ${verdictTon}`}>{(p.verdictNiveaux as Record<string, string>)[verdict.niveau]}</span>
           {alertesActives.length > 0 ? (
             <button type="button" onClick={() => setShowAlertes(v => !v)} aria-expanded={showAlertes}
-              className="text-white/90 text-sm underline decoration-white/40 underline-offset-2 hover:decoration-white inline-flex items-center gap-1">
+              className="inline-flex min-h-6 items-center gap-1 text-sm font-medium text-ebios-700 underline underline-offset-2 pointer-coarse:min-h-11">
               {verdict.alertes} {p.verdictAlertes}
-              <span aria-hidden="true" className={`transition-transform ${showAlertes ? 'rotate-180' : ''}`}>▾</span>
+              <ChevronDown size={14} aria-hidden="true" className={showAlertes ? 'rotate-180' : ''} />
             </button>
           ) : (
-            <span className="text-white/90 text-sm">{verdict.alertes} {p.verdictAlertes}</span>
+            <span className="text-sm text-gray-600 dark:text-gray-300">{verdict.alertes} {p.verdictAlertes}</span>
           )}
         </div>
         {verdict.manques.length > 0 && (
-          <p className="mt-1 text-white/90 text-xs">{verdict.partiel ? `${p.verdictPartiel} : ` : ''}{texteManques}</p>
+          <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">{verdict.partiel ? `${p.verdictPartiel} : ` : ''}{texteManques}</p>
         )}
         {showAlertes && alertesActives.length > 0 && (
           <ul className="mt-2 flex flex-wrap gap-2">
             {alertesActives.map(k => (
               <li key={k}>
-                {k === 'conformiteSousSeuil' && !lireConformite ? (
-                  <span className="inline-flex items-center gap-1.5 bg-white/15 text-white text-xs px-2.5 py-1 rounded-full">
-                    <AlertTriangle size={12} aria-hidden="true" />
-                    {(p.verdictSignaux as Record<string, string>)[k] ?? k}
-                  </span>
-                ) : (
                 <Link href={SIGNAL_HREF[k]}
-                  className="inline-flex items-center gap-1.5 bg-white/15 hover:bg-white/25 text-white text-xs px-2.5 py-1 rounded-full">
-                  <AlertTriangle size={12} aria-hidden="true" />
+                  className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-gray-300 px-3 text-sm text-gray-700 hover:bg-gray-50 pointer-coarse:min-h-11">
+                  <AlertTriangle size={14} className="text-amber-700" aria-hidden="true" />
                   {(p.verdictSignaux as Record<string, string>)[k] ?? k}
                 </Link>
-                )}
               </li>
             ))}
           </ul>
         )}
       </div>
 
-      {/* Dossiers de comité (PDF) — assemblage des indicateurs des modules actifs. */}
-      <div className="flex items-center flex-wrap gap-2 mb-4 text-sm">
-        <span className="inline-flex items-center gap-1.5 text-gray-500 dark:text-gray-400"><FileText size={15} aria-hidden="true" /> {p.comiteLabel} :</span>
-        <a href={`/api/comites/pack?type=RISQUES&lang=${locale}`} className="px-2.5 py-1 rounded-lg border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800">{p.comiteRisques}</a>
-        <a href={`/api/comites/pack?type=CONFORMITE&lang=${locale}`} className="px-2.5 py-1 rounded-lg border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800">{p.comiteConformite}</a>
-        <a href={`/api/comites/pack?type=INCIDENTS&lang=${locale}`} className="px-2.5 py-1 rounded-lg border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800">{p.comiteIncidents}</a>
-        <span className="mx-1 text-gray-300 dark:text-gray-600">|</span>
-        <a href={`/api/reglementaire/rapport-controle-interne?lang=${locale}`} className="px-2.5 py-1 rounded-lg border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800">{p.rapportControleInterne} (PDF)</a>
-        <a href={`/api/reglementaire/rapport-controle-interne?lang=${locale}&format=pptx`} className="px-2.5 py-1 rounded-lg border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800" title={p.rapportControleInterne}>PPTX</a>
+      <RiskFiltersBar
+        filters={filters} onChange={setFilters} taxo={taxo} tr={tr}
+        processus={procs} entites={entites} referentiel={referentiel} niveaux={cr.niveaux} onExport={exportAs}
+      />
+      {filters.entiteId && <p className="-mt-2 mb-5 text-sm text-gray-600 dark:text-gray-300">{p.parEntite.noteFiltre}</p>}
+
+      {/* Exposition : matrice résiduelle et comptes de risques côte à côte */}
+      <div className="mb-6 grid items-stretch gap-6 lg:grid-cols-2">
+        {cr.grid && (cr.grid.gravites?.length ?? 0) > 0 && (
+          <div className="card p-4 sm:p-5">
+            <h2 className="mb-3 text-xl font-semibold text-gray-900 dark:text-gray-100">{p.heatmapTitle}</h2>
+            <HeatmapGridHtml grid={cr.grid} axisLabel={p.heatmapAxis} />
+          </div>
+        )}
+        <Groupe titre={p.total}>
+          <Indicateur label={p.total} value={cr.total} href="/registre" />
+          {[...cr.niveaux].reverse().map(n => <Indicateur key={n.rang} label={traduirePalier(n.label, t.niveauxRisque)} niveau={n} value={n.nombre} href={`/registre?niveau=${n.rang}`} />)}
+          <Indicateur label={p.avancement} value={`${ca.tauxAvancement}%`} />
+          <Indicateur label={p.enRetard} value={ca.enRetard} tone={ca.enRetard > 0 ? 'red' : undefined} />
+        </Groupe>
       </div>
-      <p className="text-sm text-gray-500 dark:text-gray-400 mb-5">{p.subtitle}</p>
+
+      {/* Indicateurs par domaine : un groupe par module actif (3 lignes de défense) */}
+      {(ci || cc || cau || cap || ck || cd) && (
+        <div className="mb-6 grid items-start gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {(ci || cd) && (
+            <Groupe titre={t.nav.incidents}>
+              {ci && <>
+                <Indicateur label={p.perteNette} value={euros(ci.perteNette)} href="/incidents" />
+                <Indicateur label={p.incidentsOuverts} value={ci.ouverts} tone={ci.ouverts > 0 ? 'amber' : undefined} href="/incidents?statut=OUVERTS" />
+              </>}
+              {cd && <>
+                <Indicateur label={p.doraMajeurs} value={cd.majeurs} tone={cd.majeurs > 0 ? 'red' : undefined} />
+                <Indicateur label={p.doraEvalues} value={cd.evalues} />
+              </>}
+            </Groupe>
+          )}
+          {cap && (
+            <Groupe titre={t.nav.appetence}>
+              <Indicateur label={p.horsAppetit} value={cap.horsAppetit} tone={cap.horsAppetit > 0 ? 'red' : undefined} href="/cartographie" />
+              <Indicateur label={p.dansAppetit} value={`${cap.dansAppetit}/${cap.evalues}`} href="/cartographie" />
+            </Groupe>
+          )}
+          {ck && (
+            <Groupe titre={t.nav.kri}>
+              <Indicateur label={p.kriCritiques} value={ck.critique} tone={ck.critique > 0 ? 'red' : undefined} href="/kri?statut=CRITIQUE" />
+              <Indicateur label={p.kriEnAlerte} value={ck.enAlerte} tone={ck.enAlerte > 0 ? 'amber' : undefined} href="/kri?statut=ALERTE" />
+            </Groupe>
+          )}
+          {cc && (
+            <Groupe titre={t.nav.controles}>
+              <Indicateur label={p.tauxConformite} value={cc.tauxConformite == null ? '—' : `${cc.tauxConformite}%`} tone={cc.tauxConformite != null && cc.tauxConformite < 80 ? 'red' : undefined} href="/controles" />
+              <Indicateur label={p.anomalies} value={cc.anomalies} tone={cc.anomalies > 0 ? 'amber' : undefined} href="/controles?vue=anomalies" />
+            </Groupe>
+          )}
+          {cau && (
+            <Groupe titre={t.nav.audit}>
+              <Indicateur label={p.constatsCritiques} value={cau.critiques} tone={cau.critiques > 0 ? 'red' : undefined} href="/audit?constat=critique" />
+              <Indicateur label={p.recosEnRetard} value={cau.recosEnRetard} tone={cau.recosEnRetard > 0 ? 'red' : undefined} href="/audit?reco=retard" />
+            </Groupe>
+          )}
+        </div>
+      )}
 
       {/* Suivi des 4 niveaux de contrôle (N1/N2 permanent, N3 audit, N4 externe). */}
       {data.consolide.quatreNiveaux && (
-        <div className="card p-4 mb-5">
-          <p className="text-sm font-semibold text-gray-700 dark:text-gray-200 mb-3">{p.quatreNiveauxTitre}</p>
+        <div className="card p-4 mb-6">
+          <h2 className="mb-3 text-xl font-semibold text-gray-900 dark:text-gray-100">{p.quatreNiveauxTitre}</h2>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             {data.consolide.quatreNiveaux.map(n => (
               <div key={n.niveau} className="rounded-lg border border-gray-200 dark:border-gray-700 p-3">
                 <div className="flex items-baseline justify-between gap-2">
-                  <span className="text-xs font-bold text-ebios-600 dark:text-ebios-300">{n.niveau}</span>
-                  <span className="text-[11px] text-gray-400">{(p.quatreNiveauxLibelles as Record<string, string>)[n.niveau]}</span>
+                  <span className="text-sm font-bold text-ebios-600 dark:text-ebios-300">{n.niveau}</span>
+                  <span className="text-sm text-gray-600 dark:text-gray-300">{(p.quatreNiveauxLibelles as Record<string, string>)[n.niveau]}</span>
                 </div>
                 <div className="mt-1 text-2xl font-bold text-gray-800 dark:text-gray-100 tabular-nums">{n.activite}</div>
-                <div className="text-[11px] text-gray-500 dark:text-gray-400">{p.quatreNiveauxActivite}</div>
-                <div className="mt-1.5 flex items-center gap-3 text-xs">
-                  <span className={n.attention > 0 ? 'text-amber-600 dark:text-amber-400 font-medium' : 'text-gray-400'}>{n.attention} {p.quatreNiveauxAttention}</span>
-                  {n.enRetard > 0 && <span className="text-red-600 dark:text-red-400 font-medium">{n.enRetard} {p.quatreNiveauxRetard}</span>}
+                <div className="text-sm text-gray-600 dark:text-gray-300">{p.quatreNiveauxActivite}</div>
+                <div className="mt-1.5 flex items-center gap-3 text-sm">
+                  <span className={n.attention > 0 ? 'text-amber-700 dark:text-amber-300 font-medium' : 'text-gray-600 dark:text-gray-300'}>{n.attention} {p.quatreNiveauxAttention}</span>
+                  {n.enRetard > 0 && <span className="text-red-700 dark:text-red-300 font-medium">{n.enRetard} {p.quatreNiveauxRetard}</span>}
                 </div>
               </div>
             ))}
@@ -248,91 +303,38 @@ export default function PilotageGrc({ canCreateAnalyse = false, projets360 = fal
         </div>
       )}
 
-      <RiskFiltersBar
-        filters={filters} onChange={setFilters} taxo={taxo} tr={tr}
-        processus={procs} entites={entites} referentiel={referentiel} onExport={exportAs}
-      />
-      {filters.entiteId && <p className="-mt-3 mb-5 text-xs text-gray-500 dark:text-gray-400">{p.parEntite.noteFiltre}</p>}
-
-      {/* Synthèse consolidée */}
-      {cr.grid && (cr.grid.gravites?.length ?? 0) > 0 && (
-        <div className="card p-4 mb-5">
-          <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-200 mb-3">{p.heatmapTitle}</h3>
-          <HeatmapGridHtml grid={cr.grid} axisLabel={p.heatmapAxis} />
-        </div>
-      )}
-
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
-        <Tile label={p.total} value={cr.total} href="/registre" />
-        <Tile label={p.eleves} value={cr.eleve} tone="red" href="/registre?niveau=eleve" />
-        <Tile label={p.moyens} value={cr.moyen} tone="amber" href="/registre?niveau=moyen" />
-        <Tile label={p.faibles} value={cr.faible} tone="green" href="/registre?niveau=faible" />
-        <Tile label={p.avancement} value={`${ca.tauxAvancement}%`} />
-        <Tile label={p.enRetard} value={ca.enRetard} tone={ca.enRetard > 0 ? 'red' : undefined} />
-      </div>
-
-      {/* Bandeau cross-module : un groupe par module actif (3 lignes de défense) */}
-      {(ci || cc || cau || cap || ck || cd) && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
-          {ci && <>
-            <Tile label={p.perteNette} value={euros(ci.perteNette)} href="/incidents" />
-            <Tile label={p.incidentsOuverts} value={ci.ouverts} tone={ci.ouverts > 0 ? 'amber' : undefined} href="/incidents?statut=DECLARE" />
-          </>}
-          {cc && <>
-            <Tile label={p.tauxConformite} value={cc.tauxConformite == null ? '—' : `${cc.tauxConformite}%`} tone={cc.tauxConformite != null && cc.tauxConformite < 80 ? 'red' : undefined} href="/controles" />
-            <Tile label={p.anomalies} value={cc.anomalies} tone={cc.anomalies > 0 ? 'amber' : undefined} href="/controles?vue=anomalies" />
-          </>}
-          {cau && <>
-            <Tile label={p.constatsCritiques} value={cau.critiques} tone={cau.critiques > 0 ? 'red' : undefined} href="/audit?constat=critique" />
-            <Tile label={p.recosEnRetard} value={cau.recosEnRetard} tone={cau.recosEnRetard > 0 ? 'red' : undefined} href="/audit?reco=retard" />
-          </>}
-          {cap && <>
-            <Tile label={p.horsAppetit} value={cap.horsAppetit} tone={cap.horsAppetit > 0 ? 'red' : undefined} href="/cartographie" />
-            <Tile label={p.dansAppetit} value={`${cap.dansAppetit}/${cap.evalues}`} tone="green" href="/cartographie" />
-          </>}
-          {ck && <>
-            <Tile label={p.kriCritiques} value={ck.critique} tone={ck.critique > 0 ? 'red' : undefined} href="/kri?statut=CRITIQUE" />
-            <Tile label={p.kriEnAlerte} value={ck.enAlerte} tone={ck.enAlerte > 0 ? 'amber' : undefined} href="/kri?statut=ALERTE" />
-          </>}
-          {cd && <>
-            <Tile label={p.doraMajeurs} value={cd.majeurs} tone={cd.majeurs > 0 ? 'red' : undefined} />
-            <Tile label={p.doraEvalues} value={cd.evalues} />
-          </>}
-        </div>
-      )}
-
       {/* Services TIC (registre TIC) : PCI, exposition, interconnexion ; combinaisons à risque en premier. */}
       {data.consolide.servicesTic && data.consolide.servicesTic.total > 0 && (() => {
         const st = data.consolide.servicesTic
         return (
-          <section aria-label={p.servicesTic} className="mb-6">
-            <h2 className="mb-2 text-sm font-semibold text-gray-700 dark:text-gray-200">{p.servicesTic} <span className="font-normal text-gray-500">({st.total})</span></h2>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <Tile label={p.ticPciExposes} value={st.pciExposes} tone={st.pciExposes > 0 ? 'red' : undefined} href="/tiers/entites" />
-              <Tile label={p.ticCritiquesViaInternet} value={st.critiquesViaInternet} tone={st.critiquesViaInternet > 0 ? 'amber' : undefined} href="/tiers/entites" />
-              <Tile label={p.ticPci} value={st.pci} href="/tiers/entites" />
-              <Tile label={p.ticExposes} value={st.exposesInternet} href="/tiers/entites" />
-              <Tile label={p.ticViaInternet} value={st.viaInternet} />
-              <Tile label={p.ticViaLs} value={st.viaLs} />
-              <Tile label={p.ticAvecSi} value={st.avecSi} />
-              <Tile label={p.ticNonQualifies} value={st.nonQualifies} tone={st.nonQualifies > 0 ? 'amber' : undefined} href="/tiers/entites" />
-            </div>
+          <section aria-label={p.servicesTic} className="card mb-6 p-4 sm:p-5">
+            <h2 className="mb-2 text-xl font-semibold text-gray-900 dark:text-gray-100">{p.servicesTic} <span className="font-normal text-gray-600 dark:text-gray-300">({st.total})</span></h2>
+            <ul className="grid gap-x-8 sm:grid-cols-2">
+              <Indicateur label={p.ticPciExposes} value={st.pciExposes} tone={st.pciExposes > 0 ? 'red' : undefined} href="/tiers/entites" />
+              <Indicateur label={p.ticCritiquesViaInternet} value={st.critiquesViaInternet} tone={st.critiquesViaInternet > 0 ? 'amber' : undefined} href="/tiers/entites" />
+              <Indicateur label={p.ticPci} value={st.pci} href="/tiers/entites" />
+              <Indicateur label={p.ticExposes} value={st.exposesInternet} href="/tiers/entites" />
+              <Indicateur label={p.ticViaInternet} value={st.viaInternet} />
+              <Indicateur label={p.ticViaLs} value={st.viaLs} />
+              <Indicateur label={p.ticAvecSi} value={st.avecSi} />
+              <Indicateur label={p.ticNonQualifies} value={st.nonQualifies} tone={st.nonQualifies > 0 ? 'amber' : undefined} href="/tiers/entites" />
+            </ul>
           </section>
         )
       })()}
 
       {/* Suivi des projets 360 (module Projets 360) */}
-      {data.consolide.projets && <div className="mb-6"><ProjetsSuivi synthese={data.consolide.projets} /></div>}
+      {data.consolide.projets && <div className="mb-6"><ProjetsSuivi synthese={data.consolide.projets} niveauxHauts={hauts} /></div>}
 
       {/* Ventilation par entité */}
-      <div className="card overflow-x-auto">
+      <div role="region" aria-label={`${p.colOrg} : ${p.colPosture}, ${p.colPlan}`} tabIndex={0} className="card overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="text-left text-xs uppercase text-gray-500 dark:text-gray-400 border-b border-gray-200 dark:border-gray-700">
-              <th className="px-4 py-3">{p.colOrg}</th>
+            <tr className="text-left text-xs text-gray-600 dark:text-gray-300 border-b border-gray-200 dark:border-gray-700">
+              <th className="sticky left-0 z-10 bg-white dark:bg-gray-800 px-4 py-3">{p.colOrg}</th>
               <th className="px-4 py-3">{p.colPosture}</th>
               <th className="px-4 py-3 text-right">{p.colTotal}</th>
-              <th className="px-4 py-3 text-right">{p.colEleves}</th>
+              <th className="px-4 py-3 text-right">{hauts}</th>
               <th className="px-4 py-3">{p.colPlan}</th>
               {mod.incidents && <th className="px-4 py-3 text-right">{p.colIncidents}</th>}
               {mod.controles && <th className="px-4 py-3 text-right">{p.colConformite}</th>}
@@ -343,58 +345,58 @@ export default function PilotageGrc({ canCreateAnalyse = false, projets360 = fal
             </tr>
           </thead>
           <tbody>
-            {data.parOrg.length === 0 ? <tr><td colSpan={nbCols} className="px-4 py-6 text-center text-gray-400 italic">{p.empty}</td></tr>
+            {data.parOrg.length === 0 ? <tr><td colSpan={nbCols} className="px-4 py-6 text-center text-gray-600 dark:text-gray-300 italic">{p.empty}</td></tr>
               : data.parOrg.map(o => (
                 <tr key={o.orgId} className="border-b border-gray-100 dark:border-gray-800">
-                  <td className="px-4 py-3 font-medium text-gray-800 dark:text-gray-100">{o.orgNom}</td>
-                  <td className="px-4 py-3"><PostureBar t={o.risques} /></td>
+                  <td className="sticky left-0 z-10 bg-white dark:bg-gray-800 px-4 py-3 font-medium text-gray-800 dark:text-gray-100">{o.orgNom}</td>
+                  <td className="px-4 py-3"><PostureBar t={o.risques} nonCotes={t.cartographie.nonCotes} trad={t.niveauxRisque} /></td>
                   <td className="px-4 py-3 text-right text-gray-600 dark:text-gray-300">{o.risques.total}</td>
-                  <td className="px-4 py-3 text-right">{o.risques.eleve > 0 ? <span className="text-red-600 dark:text-red-400 font-semibold">{o.risques.eleve}</span> : <span className="text-gray-400">0</span>}</td>
+                  <td className="px-4 py-3 text-right">{o.risques.eleve > 0 ? <span className="text-red-700 dark:text-red-300 font-semibold">{o.risques.eleve}</span> : <span className="text-gray-600 dark:text-gray-300">0</span>}</td>
                   <td className={`px-4 py-3 ${progressColor(o.actions)}`}>
-                    {o.actions.total === 0 ? <span className="text-gray-400">—</span> : (
+                    {o.actions.total === 0 ? <span className="text-gray-600 dark:text-gray-300">—</span> : (
                       <span>{o.actions.tauxAvancement}% · {o.actions.faits}/{o.actions.total}{o.actions.enRetard > 0 && <span className="ml-1"><AlertTriangle size={15} className="inline align-[-0.15em] mr-1 text-amber-600" aria-hidden="true" /> {o.actions.enRetard}</span>}</span>
                     )}
                   </td>
                   {mod.incidents && (
                     <td className="px-4 py-3 text-right">
                       {o.incidents && o.incidents.total > 0
-                        ? <span className={o.incidents.ouverts > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-gray-600 dark:text-gray-300'}>{o.incidents.ouverts}/{o.incidents.total}</span>
-                        : <span className="text-gray-400">—</span>}
+                        ? <span className={o.incidents.ouverts > 0 ? 'text-amber-700 dark:text-amber-300' : 'text-gray-600 dark:text-gray-300'}>{o.incidents.ouverts}/{o.incidents.total}</span>
+                        : <span className="text-gray-600 dark:text-gray-300">—</span>}
                     </td>
                   )}
                   {mod.controles && (
                     <td className="px-4 py-3 text-right">
                       {o.controles && o.controles.tauxConformite != null
-                        ? <span className={o.controles.tauxConformite < 80 ? 'text-red-600 dark:text-red-400 font-semibold' : 'text-gray-600 dark:text-gray-300'}>{o.controles.tauxConformite}%</span>
-                        : <span className="text-gray-400">—</span>}
+                        ? <span className={o.controles.tauxConformite < 80 ? 'text-red-700 dark:text-red-300 font-semibold' : 'text-gray-600 dark:text-gray-300'}>{o.controles.tauxConformite}%</span>
+                        : <span className="text-gray-600 dark:text-gray-300">—</span>}
                     </td>
                   )}
                   {mod.audit && (
                     <td className="px-4 py-3 text-right">
                       {o.audit && o.audit.critiques > 0
-                        ? <span className="text-red-600 dark:text-red-400 font-semibold">{o.audit.critiques}</span>
-                        : <span className="text-gray-400">{o.audit && o.audit.constats > 0 ? '0' : '—'}</span>}
+                        ? <span className="text-red-700 dark:text-red-300 font-semibold">{o.audit.critiques}</span>
+                        : <span className="text-gray-600 dark:text-gray-300">{o.audit && o.audit.constats > 0 ? '0' : '—'}</span>}
                     </td>
                   )}
                   {mod.appetit && (
                     <td className="px-4 py-3 text-right">
                       {o.horsAppetit && o.horsAppetit > 0
-                        ? <span className="text-red-600 dark:text-red-400 font-semibold">{o.horsAppetit}</span>
-                        : <span className="text-gray-400">0</span>}
+                        ? <span className="text-red-700 dark:text-red-300 font-semibold">{o.horsAppetit}</span>
+                        : <span className="text-gray-600 dark:text-gray-300">0</span>}
                     </td>
                   )}
                   {mod.kri && (
                     <td className="px-4 py-3 text-right">
                       {o.kriEnAlerte && o.kriEnAlerte > 0
-                        ? <span className="text-amber-600 dark:text-amber-400 font-semibold">{o.kriEnAlerte}</span>
-                        : <span className="text-gray-400">0</span>}
+                        ? <span className="text-amber-700 dark:text-amber-300 font-semibold">{o.kriEnAlerte}</span>
+                        : <span className="text-gray-600 dark:text-gray-300">0</span>}
                     </td>
                   )}
                   {mod.reglementaire && (
                     <td className="px-4 py-3 text-right">
                       {o.doraMajeurs && o.doraMajeurs > 0
-                        ? <span className="text-red-600 dark:text-red-400 font-semibold">{o.doraMajeurs}</span>
-                        : <span className="text-gray-400">0</span>}
+                        ? <span className="text-red-700 dark:text-red-300 font-semibold">{o.doraMajeurs}</span>
+                        : <span className="text-gray-600 dark:text-gray-300">0</span>}
                     </td>
                   )}
                 </tr>
@@ -405,17 +407,17 @@ export default function PilotageGrc({ canCreateAnalyse = false, projets360 = fal
 
       {/* Par entité du référentiel (sous-entités cumulées) : risques retenus, actions en retard, incidents. */}
       {data.consolide.parEntite && (
-        <section aria-labelledby="pilotage-par-entite" className="card overflow-x-auto mt-5">
+        <section aria-labelledby="pilotage-par-entite" tabIndex={0} className="card overflow-x-auto mt-5">
           <div className="px-4 pt-4">
-            <h2 id="pilotage-par-entite" className="text-sm font-semibold text-gray-700 dark:text-gray-200">{p.parEntite.titre}</h2>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{p.parEntite.aide}</p>
+            <h2 id="pilotage-par-entite" className="text-xl font-semibold text-gray-900 dark:text-gray-100">{p.parEntite.titre}</h2>
+            <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-300">{p.parEntite.aide}</p>
           </div>
           <table className="w-full text-sm mt-2">
             <thead>
-              <tr className="text-left text-xs uppercase text-gray-500 dark:text-gray-400 border-b border-gray-200 dark:border-gray-700">
-                <th className="px-4 py-2">{p.parEntite.entite}</th>
+              <tr className="text-left text-xs text-gray-600 dark:text-gray-300 border-b border-gray-200 dark:border-gray-700">
+                <th className="sticky left-0 z-10 bg-white dark:bg-gray-800 px-4 py-2">{p.parEntite.entite}</th>
                 <th className="px-4 py-2 text-right">{p.parEntite.risques}</th>
-                <th className="px-4 py-2 text-right">{p.parEntite.eleves}</th>
+                <th className="px-4 py-2 text-right">{hauts}</th>
                 <th className="px-4 py-2 text-right">{p.parEntite.actionsEnRetard}</th>
                 {mod.incidents && <th className="px-4 py-2 text-right">{p.parEntite.incidentsOuverts}</th>}
                 {mod.incidents && <th className="px-4 py-2 text-right">{p.parEntite.perteNette}</th>}
@@ -423,11 +425,11 @@ export default function PilotageGrc({ canCreateAnalyse = false, projets360 = fal
             </thead>
             <tbody>
               {[...data.consolide.parEntite.lignes, { id: '', nom: p.parEntite.nonRattache, niveau: 0, ...data.consolide.parEntite.nonRattache }].map(l => (
-                <tr key={l.id || 'aucune'} className={`border-b border-gray-100 dark:border-gray-700 ${l.id ? '' : 'italic text-gray-500'}`}>
-                  <td className="px-4 py-2" style={{ paddingLeft: `${1 + l.niveau * 1.25}rem` }}>{l.nom}</td>
+                <tr key={l.id || 'aucune'} className={`border-b border-gray-100 dark:border-gray-700 ${l.id ? '' : 'italic text-gray-600 dark:text-gray-300'}`}>
+                  <td className="sticky left-0 z-10 bg-white dark:bg-gray-800 px-4 py-2" style={{ paddingLeft: `${1 + l.niveau * 1.25}rem` }}>{l.nom}</td>
                   <td className="px-4 py-2 text-right tabular-nums">{l.risques.total}</td>
-                  <td className={`px-4 py-2 text-right tabular-nums ${l.risques.eleve > 0 ? 'text-red-600 dark:text-red-400 font-semibold' : ''}`}>{l.risques.eleve}</td>
-                  <td className={`px-4 py-2 text-right tabular-nums ${l.actionsEnRetard > 0 ? 'text-red-600 dark:text-red-400 font-semibold' : ''}`}>{l.actionsEnRetard}</td>
+                  <td className={`px-4 py-2 text-right tabular-nums ${l.risques.eleve > 0 ? 'text-red-700 dark:text-red-300 font-semibold' : ''}`}>{l.risques.eleve}</td>
+                  <td className={`px-4 py-2 text-right tabular-nums ${l.actionsEnRetard > 0 ? 'text-red-700 dark:text-red-300 font-semibold' : ''}`}>{l.actionsEnRetard}</td>
                   {mod.incidents && <td className="px-4 py-2 text-right tabular-nums">{l.incidents?.ouverts ?? 0}</td>}
                   {mod.incidents && <td className="px-4 py-2 text-right tabular-nums">{euros(l.incidents?.perteNette ?? 0)}</td>}
                 </tr>
@@ -437,7 +439,7 @@ export default function PilotageGrc({ canCreateAnalyse = false, projets360 = fal
         </section>
       )}
 
-      <p className="text-xs text-gray-400 mt-4">
+      <p className="mt-4 text-sm text-gray-600 dark:text-gray-300">
         {p.links}{' '}
         <Link href="/cartographie" className="text-ebios-600 hover:underline">{t.nav.cartographie}</Link>
         {lireConformite && <>
@@ -449,16 +451,30 @@ export default function PilotageGrc({ canCreateAnalyse = false, projets360 = fal
   )
 }
 
-function Tile({ label, value, tone, href }: { label: string; value: number | string; tone?: 'red' | 'amber' | 'green'; href?: string }) {
-  const color = tone === 'red' ? 'text-red-600 dark:text-red-400' : tone === 'amber' ? 'text-amber-600 dark:text-amber-400' : tone === 'green' ? 'text-green-600 dark:text-green-400' : 'text-gray-800 dark:text-gray-100'
+/** Un domaine : son nom et ses indicateurs, un par ligne. */
+function Groupe({ titre, children }: { titre: string; children: ReactNode }) {
+  const id = useId()
+  return (
+    <section aria-labelledby={id} className="card p-4 sm:p-5">
+      <h2 id={id} className="mb-1 text-xl font-semibold text-gray-900 dark:text-gray-100">{titre}</h2>
+      <ul>{children}</ul>
+    </section>
+  )
+}
+
+/** Libellé à gauche, valeur à droite ; couleur seulement si la valeur appelle une action. Cliquable : mène à la vue filtrée correspondante. */
+function Indicateur({ label, value, tone, href, niveau }: { label: string; value: number | string; tone?: 'red' | 'amber'; href?: string; niveau?: NiveauDeRisque }) {
+  const color = tone === 'red' ? 'text-red-700 dark:text-red-300' : tone === 'amber' ? 'text-amber-700 dark:text-amber-300' : 'text-gray-900 dark:text-gray-100'
+  const cls = 'flex min-h-10 items-center justify-between gap-3 px-1 py-1 pointer-coarse:min-h-11'
   const inner = (
     <>
-      <p className="text-xs text-gray-500 dark:text-gray-400">{label}</p>
-      <p className={`text-2xl font-bold ${color}`}>{value}</p>
+      <span className="inline-flex items-center gap-1.5 text-sm text-gray-700 dark:text-gray-200">{niveau && <PointNiveau niveau={niveau} />}{label}</span>{' '}
+      <span className={`shrink-0 text-xl font-bold tabular-nums ${color}`}>{value}</span>
     </>
   )
-  // Tuile cliquable : mène à la vue filtrée correspondante.
-  return href
-    ? <Link href={href} className="card p-3 block transition hover:ring-2 hover:ring-ebios-300 dark:hover:ring-ebios-500/40 hover:shadow-xs">{inner}</Link>
-    : <div className="card p-3">{inner}</div>
+  return (
+    <li className="border-b border-gray-200 last:border-b-0 dark:border-gray-700">
+      {href ? <Link href={href} className={`${cls} rounded-lg hover:bg-gray-50 [&>span:first-child]:text-ebios-700`}>{inner}</Link> : <div className={cls}>{inner}</div>}
+    </li>
+  )
 }

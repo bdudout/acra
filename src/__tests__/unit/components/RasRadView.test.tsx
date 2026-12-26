@@ -29,7 +29,7 @@ describe('RasRadView', () => {
     const rad = screen.getByRole('region', { name: 'Tableau de bord d’appétence (RAD)' })
     expect(within(rad).getByText('3/4 dans l’appétit · 1 au-dessus')).toBeTruthy()
     expect(within(rad).getByText('Rançongiciel')).toBeTruthy()
-    expect(within(rad).getByText('actuelle 2.4 / visée 3 · 5 point(s) sous la cible')).toBeTruthy()
+    expect(within(rad).getByText('actuelle 2,4 / visée 3 · 5 point(s) sous la cible')).toBeTruthy()
     // KRI désactivé : signalé, sans voyant.
     expect(within(rad).getByText('Module non activé')).toBeTruthy()
     expect(screen.getByText(/Statut global/).parentElement?.textContent).toContain('Limite franchie')

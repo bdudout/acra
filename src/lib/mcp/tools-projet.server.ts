@@ -3,6 +3,8 @@
 // `read_projet` : contexte d'un projet 360 (secteur, sous-secteurs, patterns, mise en service, échelle), risques avec
 // leur référence R1, R2… et cotations, plans d'action rattachés — pour proposer seulement ce qui manque.
 // Lecture seule, STRICTEMENT bornée à l'organisation de la clé (hors périmètre = introuvable, sans divulgation).
+import { SELECT_LIENS_PLAN } from '@/lib/plan-action-ajustement'
+import { plansDeLAnalyse } from '@/lib/plan-action-fiche.server'
 import { prisma } from '@/lib/prisma'
 import { toolText, type McpTool, type McpToolResult } from './protocol'
 import type { McpContext } from './tools.server'
@@ -89,7 +91,7 @@ export const readProjetTool: McpTool<McpContext> = {
       getEffectiveScaleConfig(ctx.organizationId),
       prisma.planAction.findMany({
         where: { organizationId: ctx.organizationId, liens: { some: { type: 'RISQUE_ANALYSE', ref: a.id } } },
-        select: { titre: true, statut: true, priorite: true, echeance: true, porteur: true, liens: { where: { type: 'RISQUE_ANALYSE', ref: a.id }, select: { targetId: true } } },
+        select: { id: true, titre: true, statut: true, priorite: true, echeance: true, porteur: true, ...SELECT_LIENS_PLAN },
         take: 500,
       }),
     ])
@@ -105,7 +107,7 @@ export const readProjetTool: McpTool<McpContext> = {
         const c = cotations(r)
         return { ref: refs.get(r.id), nom: r.nom, domaine: r.domaine, strategie: r.strategie, brut: niveau(c.brut), actuel: niveau(c.actuel), residuel: niveau(c.residuel) }
       }).sort((x, y) => Number(x.ref?.slice(1)) - Number(y.ref?.slice(1))),
-      plans: plans.map(p => ({ titre: p.titre, statut: p.statut, priorite: p.priorite, echeance: jour(p.echeance), porteur: p.porteur, risques: p.liens.map(l => refs.get(l.targetId)).filter(Boolean) })),
+      plans: (await plansDeLAnalyse(ctx.organizationId, plans, a.id, { id: ctx.acteur.userId, role: ctx.acteur.role })).map(p => ({ titre: p.titre, statut: p.statut, priorite: p.priorite, echeance: jour(p.echeance), porteur: p.porteur, risques: p.liens.map(l => refs.get(l.targetId)).filter(Boolean) })),
     })
   },
 }

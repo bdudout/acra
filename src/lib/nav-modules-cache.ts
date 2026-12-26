@@ -13,6 +13,7 @@
 // (navigations SPA) et, via localStorage, les rechargements complets (effect).
 
 import type { NavModules } from './navigation'
+import { ROLE_COLORS, type UserRole } from './permissions'
 
 export const NAV_MODULES_STORAGE_KEY = 'acra:navModules'
 
@@ -41,6 +42,7 @@ export function parseNavModules(raw: unknown): NavModules | null {
     projets: Boolean(o.projets),
   }
   for (const k of MODULE_KEYS_FACULTATIFS) if (typeof o[k] === 'boolean') (m as unknown as Record<string, boolean>)[k] = o[k] as boolean
+  if (typeof o.role === 'string' && Object.hasOwn(ROLE_COLORS, o.role)) m.role = o.role as UserRole
   return m
 }
 

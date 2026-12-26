@@ -26,6 +26,7 @@ const h = vi.hoisted(() => {
   }
 })
 
+vi.mock('@/lib/configuration-server', () => import('../../helpers/echelles-livrees'))
 vi.mock('@/lib/prisma', () => ({ prisma: h.prisma }))
 vi.mock('@/lib/org-config.server', () => ({ getOrgConfig: vi.fn(async () => h.cfg) }))
 vi.mock('@/lib/mcp/acteur.server', () => ({ acteurMcp: vi.fn(async () => h.acteur.value) }))

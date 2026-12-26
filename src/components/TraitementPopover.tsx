@@ -6,7 +6,8 @@
 // le placeholder de recherche et les libellés s'adaptent au type (cf. #3) :
 //
 // • PLAN_ACTION — plan d'action à mener. Le champ de recherche/intitulé propose
-//   en autocomplétion :
+//   en autocomplétion (dès 4 caractères, les actions ouvertes proches passent
+//   sous le champ — `ActionsProches` — et « Compléter » y ajoute un ajustement) :
 //     – les ACTIONS réelles existantes (PlanAction) → « Rattacher » : ajoute un
 //       lien CONFORMITE à l'action (PATCH plans-actions, addLien) ;
 //     – les actions PROMOTABLES (mesures d'analyse, incidents — pas encore des
@@ -33,6 +34,8 @@ import { useTranslation } from '@/lib/i18n/context'
 import { entryTagForType, type TraitementType } from '@/lib/conformite-traitement'
 import { ACTION_PRIORITES } from '@/lib/risk-action'
 import type { ConformiteTraitement as EntryTag } from '@/lib/conformite'
+import { isApiErrorCode } from '@/lib/api-error'
+import ActionsProches, { type ActionProche } from '@/components/ActionsProches'
 
 export interface ExistingTraitement {
   id: string
@@ -117,9 +120,13 @@ export default function TraitementPopover({ orgId, referentiel, entite, controlR
   // Actions promotables (mesures/incidents) + celle sélectionnée pour promotion.
   const [promotable, setPromotable] = useState<PromotableItem[]>([])
   const [selectedPromote, setSelectedPromote] = useState<PromotableItem | null>(null)
+  // Action ouverte proche à compléter (ajustement) au lieu d'en créer une.
+  const [aCompleter, setACompleter] = useState<ActionProche | null>(null)
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Demande envoyée au responsable de l'action, en attente de son accord : l'exigence n'est pas encore couverte.
+  const [attente, setAttente] = useState(false)
 
   const base = `/api/organizations/${orgId}/conformite/traitements`
   const plansBase = `/api/organizations/${orgId}/plans-actions`
@@ -155,7 +162,8 @@ export default function TraitementPopover({ orgId, referentiel, entite, controlR
     // Plan d'action : on ne suggère QUE des actions réelles (les nouveaux plans sont
     // des PlanAction, plus des ConformiteTraitement). Acceptation : ses traitements.
     const tr = type === 'ACCEPTATION_RISQUE' ? sameType.filter(x => !q || x.intitule.toLowerCase().includes(q)).slice(0, 6) : []
-    const ac = type !== 'PLAN_ACTION' ? [] :
+    // Dès 4 caractères, les actions sont proposées sous le champ (ActionsProches) : pas deux listes à la fois.
+    const ac = type !== 'PLAN_ACTION' || q.length >= 4 ? [] :
       actions.filter(a => !dejaLie(a) && (!q || a.titre.toLowerCase().includes(q))).slice(0, 20)
     const pr = type !== 'PLAN_ACTION' ? [] :
       promotable.filter(p => !q || p.titre.toLowerCase().includes(q)).slice(0, 20)
@@ -203,9 +211,18 @@ export default function TraitementPopover({ orgId, referentiel, entite, controlR
   // Repasse en création d'un nouveau traitement (réinitialise les champs).
   function resetToNew() {
     setSelectedId(null); setSelectedActionId(null); setSelectedPromote(null)
-    setIntitule('')
+    setACompleter(null); setIntitule('')
     setResponsable(''); setEcheance(''); setDescription(''); setMaintien(false); setNiveau('')
     setError(null)
+  }
+
+  /** Suite d'une écriture sur le plan d'action : refus traduit, attente de l'accord du responsable, sinon exigence traitée. */
+  async function conclure(res: Response | null) {
+    const d = (await res?.json().catch(() => null)) as { error?: string; ajustement?: { statut?: string } } | null
+    setBusy(false)
+    if (!res?.ok) setError(isApiErrorCode(d?.error) ? t.apiErrors[d.error] : u.error)
+    else if (d?.ajustement?.statut === 'PROPOSE') setAttente(true)
+    else onApplied(entryTagForType(type))
   }
 
   // Aiguillage selon l'état sélectionné puis le type (ordre important) :
@@ -213,6 +230,20 @@ export default function TraitementPopover({ orgId, referentiel, entite, controlR
   // PlanAction (plan d'action) → mise à jour d'un traitement existant →
   // création d'un ConformiteTraitement (acceptation neuve).
   async function submit() {
+    if (aCompleter) {
+      // Compléter une action ouverte : ajustement portant le lien vers ce contrôle.
+      setBusy(true); setError(null)
+      const res = await fetch(`${plansBase}/${aCompleter.id}/ajustements`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          intitule: intitule.trim() || defaultTitle,
+          ...(description.trim() ? { motif: description.trim() } : {}), ...(echeance ? { echeanceSouhaitee: echeance } : {}),
+          lien: { type: 'CONFORMITE', targetId: referentiel, ref: controlRef, label: controlNom },
+        }),
+      }).catch(() => null)
+      await conclure(res)
+      return
+    }
     if (isLinkAction) {
       // Rattache une action réelle au contrôle : ajoute un lien CONFORMITE (pas de
       // modification du libellé de l'action).
@@ -220,10 +251,8 @@ export default function TraitementPopover({ orgId, referentiel, entite, controlR
       const res = await fetch(`${plansBase}/${selectedActionId}`, {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ addLien: { type: 'CONFORMITE', targetId: referentiel, ref: controlRef, label: controlNom } }),
-      })
-      setBusy(false)
-      if (!res.ok) { setError(u.error); return }
-      onApplied(entryTagForType(type))
+      }).catch(() => null)
+      await conclure(res)
       return
     }
     if (isDerog) {
@@ -257,10 +286,8 @@ export default function TraitementPopover({ orgId, referentiel, entite, controlR
             selectedPromote.originLien,
           ],
         }),
-      })
-      setBusy(false)
-      if (!res.ok) { setError(u.error); return }
-      onApplied(entryTagForType(type))
+      }).catch(() => null)
+      await conclure(res)
       return
     }
     if (type === 'PLAN_ACTION') {
@@ -273,10 +300,8 @@ export default function TraitementPopover({ orgId, referentiel, entite, controlR
           titre: intitule.trim() || defaultTitle, description, porteur: responsable, echeance, priorite,
           liens: [{ type: 'CONFORMITE', targetId: referentiel, ref: controlRef, label: controlNom }],
         }),
-      })
-      setBusy(false)
-      if (!res.ok) { setError(u.error); return }
-      onApplied(entryTagForType(type))
+      }).catch(() => null)
+      await conclure(res)
       return
     }
     if (isUpdate) {
@@ -317,9 +342,14 @@ export default function TraitementPopover({ orgId, referentiel, entite, controlR
         <button type="button" onClick={onClose} className="text-xs text-gray-400 hover:text-gray-600">✕</button>
       </div>
 
-      {error && <p className="text-[11px] text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p role="alert" className="text-[11px] text-red-600 dark:text-red-400">{error}</p>}
 
-      <div className="space-y-1.5">
+      {attente ? (
+        <div className="space-y-2">
+          <p role="status" className="text-sm text-gray-700">{t.plansActions.proches.attente}</p>
+          <button type="button" onClick={onClose} className="btn-secondary min-h-11 text-sm">{t.close}</button>
+        </div>
+      ) : <div className="space-y-1.5">
         {/* Recherche/intitulé : en création, tape le libellé OU choisis un existant ;
             en mise à jour, le libellé est verrouillé (non modifiable ici). */}
         <div className="relative">
@@ -366,6 +396,7 @@ export default function TraitementPopover({ orgId, referentiel, entite, controlR
           )}
         </div>
 
+        {type === 'PLAN_ACTION' && !locked && <ActionsProches orgId={orgId} titre={intitule} selection={aCompleter} onSelection={a => { setACompleter(a); setOpen(false) }} />}
         {locked && (
           <div className="flex items-center justify-between text-[11px] text-ebios-700 dark:text-ebios-300">
             <span className="truncate">{isPromote ? u.promoteHint : isLinkAction ? u.linkActionHint : u.lockedHint}</span>
@@ -378,9 +409,9 @@ export default function TraitementPopover({ orgId, referentiel, entite, controlR
         )}
         {!isDerog && (
           <div className="flex gap-1.5">
-            <input value={responsable} onChange={e => setResponsable(e.target.value)} readOnly={isLinkAction} placeholder={porteurLabel} className={`${inputCls} ${isLinkAction ? 'bg-gray-100 dark:bg-gray-900' : ''}`} />
-            <input type="date" value={echeance} onChange={e => setEcheance(e.target.value)} readOnly={isLinkAction} title={u.echeance} className={`${inputCls} ${isLinkAction ? 'bg-gray-100 dark:bg-gray-900' : ''}`} />
-            {type === 'PLAN_ACTION' && !isLinkAction && (
+            {!aCompleter && <input value={responsable} onChange={e => setResponsable(e.target.value)} readOnly={isLinkAction} placeholder={porteurLabel} className={`${inputCls} ${isLinkAction ? 'bg-gray-100 dark:bg-gray-900' : ''}`} />}
+            <input type="date" value={echeance} onChange={e => setEcheance(e.target.value)} readOnly={isLinkAction} title={aCompleter ? t.plansActions.fiche.dateSouhaitee : u.echeance} aria-label={aCompleter ? t.plansActions.fiche.dateSouhaitee : u.echeance} className={`${inputCls} ${isLinkAction ? 'bg-gray-100 dark:bg-gray-900' : ''}`} />
+            {type === 'PLAN_ACTION' && !isLinkAction && !aCompleter && (
               <select value={priorite} onChange={e => setPriorite(e.target.value)} title={t.riskActions.priorite} className={inputCls}>
                 {ACTION_PRIORITES.map(p => <option key={p} value={p}>{(t.riskActions.priorites as Record<string, string>)[p] ?? p}</option>)}
               </select>
@@ -408,11 +439,11 @@ export default function TraitementPopover({ orgId, referentiel, entite, controlR
         <div className="flex gap-2 pt-0.5">
           <button type="button" disabled={busy} onClick={submit}
             className="text-xs px-3 py-1 rounded-sm bg-ebios-600 text-white font-medium disabled:opacity-50">
-            {busy ? u.creating : isPromote ? u.promote : isLinkAction ? u.attachBtn : isUpdate ? u.update : u.create}
+            {busy ? u.creating : aCompleter ? t.plansActions.proches.bouton : isPromote ? u.promote : isLinkAction ? u.attachBtn : isUpdate ? u.update : u.create}
           </button>
           <button type="button" onClick={onClose} className="text-xs px-2.5 py-1 rounded-sm text-gray-500 hover:text-gray-700">{u.cancel}</button>
         </div>
-      </div>
+      </div>}
       <p className="text-[10px] text-gray-400 truncate">{controlNom}</p>
     </div>
   )

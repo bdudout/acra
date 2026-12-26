@@ -5,7 +5,7 @@
  * (posture risque, appétit, efficacité des contrôles, synthèse des constats, KRI, DORA, dérogations) :
  * aucune règle métier dupliquée. Le cron `tableau-bord-mensuel` assemble un e-mail par personne.
  */
-import { postureBucket } from './grc-rollup'
+import { cotationRetenue, creerClasseur, estNiveauHaut, niveauxDeRisque, type RisqueDeuxCotations, type ScaleConfig } from './risk-scale'
 import { estHorsAppetit, type AppetitConfig } from './appetit'
 import { evaluerEfficacite } from './controle'
 import { synthetiserConstats } from './audit'
@@ -20,19 +20,24 @@ export type IndicateurCle =
   | 'risquesEleves' | 'horsAppetit' | 'plansEnRetard' | 'incidentsMois' | 'incidentsMajeurs' | 'perteNetteMois'
   | 'tauxConformite' | 'anomaliesMois' | 'recosEnRetard' | 'constatsCritiques' | 'preconisationsEnRetard'
   | 'kriEnAlerte' | 'derogationsAExpirer' | 'derogationsExpirees' | 'decisionsEnAttente'
-export interface Indicateur { cle: IndicateurCle; valeur: number; unite?: '%' | '€'; ton: Ton }
+export interface Indicateur { cle: IndicateurCle; valeur: number; unite?: '%' | '€'; ton: Ton
+  /** Paliers de l'échelle de risque nommés dans le libellé. */
+  paliers?: string[] }
 
 export type AttentionType =
   | 'RISQUE_ELEVE' | 'RISQUE_HORS_APPETIT' | 'INCIDENT_MAJEUR' | 'PLAN_EN_RETARD' | 'CONSTAT_CRITIQUE'
   | 'RECO_EN_RETARD' | 'KRI_CRITIQUE' | 'DEROGATION_EXPIREE' | 'DEROGATION_A_EXPIRER'
 /** Point d'attention : `date` = échéance ou date de fin (AAAA-MM-JJ), `niveau` = cotation résiduelle. */
-export interface PointAttention { type: AttentionType; intitule: string; date?: string | null; niveau?: number; ton: Ton }
+export interface PointAttention { type: AttentionType; intitule: string; date?: string | null; niveau?: number; ton: Ton; palier?: string }
 
 export interface DonneesTableauBord {
   modules: { registre: boolean; incidents: boolean; dora: boolean; controles: boolean; audit: boolean; kri: boolean; derogations: boolean }
   appetit: AppetitConfig | null
-  risques: { intitule: string; taxonomieCode: string | null; niveauInherent: number | null; niveauResiduel: number | null }[]
-  plans: { titre: string; statut: string; echeance: Date | null }[]
+  /** Échelle de risque de l'organisation (défaut livré si absente). */
+  echelle?: Partial<ScaleConfig> | null
+  risques: (RisqueDeuxCotations & { intitule: string; taxonomieCode: string | null })[]
+  /** `titre` null : action comptée, mais que le destinataire ne lit pas — jamais nommée. */
+  plans: { titre: string | null; statut: string; echeance: Date | null }[]
   /** Incidents déclarés pendant le mois. */
   incidents: { intitule: string; statut: string; montantBrut: number | null; recuperations: number | null; doraCriteres: unknown }[]
   /** Exécutions de contrôles réalisées pendant le mois. */
@@ -62,15 +67,17 @@ export function construireTableauBord(d: DonneesTableauBord, now: Date): Tableau
   const m = d.modules
 
   if (m.registre) {
-    const eleves = d.risques.filter(r => postureBucket({ organizationId: '', niveauInherent: r.niveauInherent, niveauResiduel: r.niveauResiduel }) === 'eleve')
-      .sort((a, b) => (b.niveauResiduel ?? b.niveauInherent ?? 0) - (a.niveauResiduel ?? a.niveauInherent ?? 0))
-    indicateurs.push({ cle: 'risquesEleves', valeur: eleves.length, ton: ton(eleves.length) })
-    for (const r of eleves.slice(0, MAX_PAR_TYPE)) attention.push({ type: 'RISQUE_ELEVE', intitule: r.intitule, niveau: r.niveauResiduel ?? r.niveauInherent ?? undefined, ton: 'danger' })
+    const classer = creerClasseur(d.echelle)
+    const eleves = d.risques.map(r => ({ ...r, source: r, palier: classer(cotationRetenue(r)) })).filter(r => estNiveauHaut(r.palier))
+      .sort((a, b) => b.palier!.rang - a.palier!.rang || (b.niveauResiduel ?? b.niveauInherent ?? 0) - (a.niveauResiduel ?? a.niveauInherent ?? 0))
+    indicateurs.push({ cle: 'risquesEleves', valeur: eleves.length, ton: ton(eleves.length), paliers: niveauxDeRisque(d.echelle).filter(estNiveauHaut).map(n => n.label) })
+    const nommes = new Set(eleves.slice(0, MAX_PAR_TYPE).map(r => r.source))
+    for (const r of eleves.slice(0, MAX_PAR_TYPE)) attention.push({ type: 'RISQUE_ELEVE', intitule: r.intitule, niveau: r.niveauResiduel ?? r.niveauInherent ?? undefined, ton: 'danger', palier: r.palier!.label })
     if (d.appetit) {
       const appetit = d.appetit
       const hors = d.risques.filter(r => estHorsAppetit({ taxonomieCode: r.taxonomieCode, niveauResiduel: r.niveauResiduel }, appetit))
       indicateurs.push({ cle: 'horsAppetit', valeur: hors.length, ton: ton(hors.length) })
-      for (const r of hors.filter(h => !eleves.slice(0, MAX_PAR_TYPE).includes(h)).slice(0, MAX_PAR_TYPE)) {
+      for (const r of hors.filter(h => !nommes.has(h)).slice(0, MAX_PAR_TYPE)) {
         attention.push({ type: 'RISQUE_HORS_APPETIT', intitule: r.intitule, niveau: r.niveauResiduel ?? undefined, ton: 'danger' })
       }
     }
@@ -78,7 +85,7 @@ export function construireTableauBord(d: DonneesTableauBord, now: Date): Tableau
 
   const plansRetard = d.plans.filter(p => enRetard(p, now)).sort(parEcheance)
   indicateurs.push({ cle: 'plansEnRetard', valeur: plansRetard.length, ton: ton(plansRetard.length, false) })
-  for (const p of plansRetard.slice(0, MAX_PAR_TYPE)) attention.push({ type: 'PLAN_EN_RETARD', intitule: p.titre, date: jour(p.echeance), ton: 'warning' })
+  for (const p of plansRetard.filter((x): x is typeof x & { titre: string } => x.titre !== null).slice(0, MAX_PAR_TYPE)) attention.push({ type: 'PLAN_EN_RETARD', intitule: p.titre, date: jour(p.echeance), ton: 'warning' })
 
   if (m.incidents) {
     const retenus = d.incidents.filter(i => i.statut !== 'REJETE')

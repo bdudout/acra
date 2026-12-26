@@ -85,39 +85,41 @@ export default function ConformiteTrackingCard({ rows, locale }: { rows: Conform
   }
 
   return (
-    <div className="card p-5">
-      <h2 className="font-semibold text-gray-800 mb-1"><ShieldCheck size={22} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {t.dashboard.conformiteTitle}</h2>
-      <p className="text-xs text-gray-500 mb-4">{t.dashboard.conformiteSubtitle}</p>
-      <div className="space-y-4">
+    <div className="card min-w-0 p-4 sm:p-5">
+      <h2 className="mb-1 text-xl font-semibold text-gray-900"><ShieldCheck size={22} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {t.dashboard.conformiteTitle}</h2>
+      <p className="mb-2 text-sm text-gray-600">{t.dashboard.conformiteSubtitle}</p>
+      <div className="divide-y divide-gray-200">
         {rows.map(r => {
           const st = state[r.key]?.stats ?? r.stats
           const ctrls = state[r.key]?.ctrls ?? r.nonConformites
           const isOpen = !!open[r.key]
           return (
-            <div key={r.key} className="border border-gray-100 rounded-lg p-3">
+            <div key={r.key} className="py-3">
               <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
                 <div className="flex items-center gap-2 min-w-0">
                   {r.source === 'org'
                     ? <span className="text-xs px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700 font-medium shrink-0" title={t.dashboard.conformiteOrgBadge}><Building2 size={18} aria-hidden="true" /></span>
                     : r.isSocle && <span className="text-xs px-1.5 py-0.5 rounded-full bg-purple-100 text-purple-700 font-medium shrink-0" title={t.a11y.baselineAnalysis}><Landmark size={18} aria-hidden="true" /></span>}
-                  <span className="text-sm font-medium text-gray-800 truncate">{r.nom}</span>
-                  <span className="text-xs text-gray-500 shrink-0">· {r.frameworkNom}</span>
+                  <span className="min-w-0 wrap-break-word">
+                    <span className="font-medium text-gray-900">{r.frameworkNom}</span>
+                    <span className="text-sm text-gray-600"> · {r.nom}</span>
+                  </span>
                 </div>
                 {r.source === 'analyse' && (
-                  <Link href={`/analyses/${r.analyseId}/atelier/1#socle-conformite`} className="text-xs text-ebios-600 hover:text-ebios-800 hover:underline shrink-0">
+                  <Link href={`/analyses/${r.analyseId}/atelier/1#socle-conformite`} className="text-sm text-ebios-600 hover:text-ebios-800 hover:underline shrink-0">
                     {t.dashboard.conformiteModify} →
                   </Link>
                 )}
               </div>
 
               {/* Barre de répartition */}
-              <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-gray-100 mb-1.5">
+              <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-gray-200 mb-1.5">
                 {SEG.map(seg => {
                   const n = st[seg.key] as number
                   return n > 0 ? <div key={seg.key} className={seg.cls} style={{ width: `${(n / Math.max(st.evalues, 1)) * 100}%` }} /> : null
                 })}
               </div>
-              <div className="flex items-center justify-between text-xs flex-wrap gap-x-3 gap-y-1">
+              <div className="flex items-center justify-between text-sm flex-wrap gap-x-3 gap-y-1">
                 <span className="font-semibold text-gray-700">{st.tauxConformite}% {t.dashboard.conformiteRate}</span>
                 <span className="text-gray-500">
                   <span className="text-green-700">{st.conforme} {statutLabels.conforme}</span>
@@ -129,18 +131,19 @@ export default function ConformiteTrackingCard({ rows, locale }: { rows: Conform
 
               {/* Non-conformités éditables inline */}
               {ctrls.length > 0 && (
-                <div className="mt-2 border-t border-gray-100 pt-2">
+                <div className="mt-1">
                   <button
                     type="button"
                     onClick={() => setOpen(o => ({ ...o, [r.key]: !isOpen }))}
-                    className="text-xs text-gray-600 hover:text-gray-900 font-medium"
+                    aria-expanded={isOpen}
+                    className="min-h-6 text-sm text-gray-700 hover:text-gray-900 font-medium pointer-coarse:min-h-11"
                   >
                     {isOpen ? '▾' : '▸'} {ctrls.length} {r.canEdit ? t.dashboard.conformiteNonConfLabel : t.dashboard.conformiteNonConfLecture}
                   </button>
                   {isOpen && (
                     <ul className="mt-2 space-y-1.5">
                       {ctrls.map(c => (
-                        <li key={c.ref} className="flex items-start gap-2 text-xs">
+                        <li key={c.ref} className="flex items-start gap-2 text-sm">
                           <span className={`mt-1 h-2 w-2 rounded-full shrink-0 ${DOT[c.statut]}`} />
                           <span className="flex-1 min-w-0">
                             <span className="text-gray-500 mr-1">{c.ref}</span>
@@ -151,7 +154,7 @@ export default function ConformiteTrackingCard({ rows, locale }: { rows: Conform
                               value={c.statut}
                               disabled={busy === `${r.key}:${c.ref}`}
                               onChange={e => changeStatut(r, c.ref, e.target.value as ConformiteStatut)}
-                              className="rounded-sm border border-gray-200 bg-white px-1.5 py-0.5 text-[11px] text-gray-700 shrink-0 disabled:opacity-50"
+                              className="rounded-sm border border-gray-200 bg-white px-1.5 py-0.5 text-sm text-gray-700 shrink-0 disabled:opacity-50"
                               aria-label={`${c.ref} — ${t.dashboard.conformiteModify}`}
                             >
                               {CONFORMITE_STATUTS.map(s => (
@@ -159,7 +162,7 @@ export default function ConformiteTrackingCard({ rows, locale }: { rows: Conform
                               ))}
                             </select>
                           ) : (
-                            <span className="text-[11px] text-gray-500 shrink-0">{statutLabels[c.statut]}</span>
+                            <span className="text-sm text-gray-500 shrink-0">{statutLabels[c.statut]}</span>
                           )}
                         </li>
                       ))}

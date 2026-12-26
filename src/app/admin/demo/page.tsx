@@ -150,7 +150,7 @@ export default function DemoAdminPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <Navbar />
-      <main id="main-content" className="max-w-6xl mx-auto px-4 py-8">
+      <main id="main-content" className="cadre py-8">
         <AdminNav active="demo" />
 
         <h1 className="text-2xl font-bold text-gray-900 mb-1">{d.title}</h1>

@@ -73,38 +73,38 @@ export default function EvaluationUsagePanel({ usageId, usageNom, onChange }: { 
   const niveauTexte = (n: { menace: number; zone: string } | null) => (n ? `${n.menace.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} — ${zoneLabel[n.zone]}` : l.nonCote)
   const colonne = (titre: string, valeur: Cotation, set: (c: Cotation) => void, cle: 'actuelle' | 'cible') => (
     <div className="space-y-1.5">
-      <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{titre}</p>
+      <p className="text-sm font-semibold text-gray-700 dark:text-gray-200">{titre}</p>
       {CRITERES_ECOSYSTEME.map(c => (
-        <label key={c} className="block text-[11px] text-gray-600 dark:text-gray-300">{critLabel[c]}
+        <label key={c} className="block text-sm text-gray-600 dark:text-gray-300">{critLabel[c]}
           <select aria-label={`${critLabel[c]} — ${titre.toLowerCase()}`} disabled={lecture} value={valeur[c] ?? ''} onChange={e => set({ ...valeur, [c]: e.target.value ? Number(e.target.value) : null })}
-            className="mt-0.5 block w-full rounded-sm border border-gray-300 bg-white px-2 py-1 text-xs dark:bg-gray-900 dark:border-gray-600">
+            className="mt-0.5 block w-full rounded-sm border border-gray-300 bg-white px-2 py-1 text-sm dark:bg-gray-900 dark:border-gray-600">
             <option value="">—</option>
             {data.echelles[c].niveaux.map(n => <option key={n.valeur} value={n.valeur}>{n.valeur} — {n.nom}</option>)}
           </select>
         </label>
       ))}
-      <p data-testid={`menace-${cle}`} className="text-xs">{l.menace} : {(() => { const n = cote[cle]; return n ? <span className={`rounded-full px-2 py-0.5 ${ZONE_BADGE[n.zone]}`}>{niveauTexte(n)}</span> : <span className="text-gray-400">{l.nonCote}</span> })()}</p>
+      <p data-testid={`menace-${cle}`} className="text-sm">{l.menace} : {(() => { const n = cote[cle]; return n ? <span className={`rounded-full px-2 py-0.5 ${ZONE_BADGE[n.zone]}`}>{niveauTexte(n)}</span> : <span className="text-gray-600">{l.nonCote}</span> })()}</p>
     </div>
   )
 
   return (
     <section className="mt-2 rounded-sm border border-ebios-200 dark:border-ebios-700 bg-ebios-50/40 dark:bg-ebios-500/5 p-3 space-y-3" aria-label={l.titre.replace('{nom}', usageNom)}>
       <div className="flex flex-wrap items-center gap-2">
-        <h5 className="text-sm font-semibold text-gray-800 dark:text-gray-100">{l.titre.replace('{nom}', usageNom)}</h5>
-        {statut && <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] text-gray-700 dark:bg-gray-700 dark:text-gray-200">{l.statuts[statut]}</span>}
-        {data.prochaineEvaluation && <span className="text-[11px] text-gray-500">{l.prochaine.replace('{date}', new Date(data.prochaineEvaluation).toLocaleDateString(locale, { timeZone: 'UTC' }))}</span>}
+        <h4 className="text-sm font-semibold text-gray-800 dark:text-gray-100">{l.titre.replace('{nom}', usageNom)}</h4>
+        {statut && <span className="rounded-full bg-gray-100 px-2 py-0.5 text-sm text-gray-700 dark:bg-gray-700 dark:text-gray-200">{l.statuts[statut]}</span>}
+        {data.prochaineEvaluation && <span className="text-sm text-gray-600">{l.prochaine.replace('{date}', new Date(data.prochaineEvaluation).toLocaleDateString(locale, { timeZone: 'UTC' }))}</span>}
       </div>
       {/* Recette n° 24 : le valideur sait qui a évalué et quand. */}
       {(() => {
         const e = data.evaluation
         const date = (d?: string | null) => (d ? new Date(d).toLocaleDateString(locale, { timeZone: 'UTC' }) : '')
-        if (e?.statut === 'VALIDEE' && e.valideParNom) return <p className="text-xs text-gray-700 dark:text-gray-200">{l.validePar.replace('{nom}', e.valideParNom).replace('{date}', date(e.valideLe))}</p>
-        if (e?.statut === 'SOUMISE' && e.evalueParNom) return <p className="text-xs text-gray-700 dark:text-gray-200">{l.soumisePar.replace('{nom}', e.evalueParNom).replace('{date}', date(e.soumisLe))}</p>
+        if (e?.statut === 'VALIDEE' && e.valideParNom) return <p className="text-sm text-gray-700 dark:text-gray-200">{l.validePar.replace('{nom}', e.valideParNom).replace('{date}', date(e.valideLe))}</p>
+        if (e?.statut === 'SOUMISE' && e.evalueParNom) return <p className="text-sm text-gray-700 dark:text-gray-200">{l.soumisePar.replace('{nom}', e.evalueParNom).replace('{date}', date(e.soumisLe))}</p>
         return null
       })()}
-      <p className="text-[11px] text-gray-500 dark:text-gray-400">{l.aide}</p>
+      <p className="text-sm text-gray-600 dark:text-gray-600">{l.aide}</p>
       {/* Usage exposé à Internet : rappel, sans cotation automatique. */}
-      {data.exposeInternet === true && <p role="note" className="rounded-sm bg-orange-50 px-2 py-1 text-[11px] text-orange-900 dark:bg-orange-900/30 dark:text-orange-100">{l.expositionAide}</p>}
+      {data.exposeInternet === true && <p role="note" className="rounded-sm bg-orange-50 px-2 py-1 text-sm text-orange-900 dark:bg-orange-900/30 dark:text-orange-100">{l.expositionAide}</p>}
       <div className="grid gap-4 sm:grid-cols-2">
         {colonne(l.actuelle, actuelle, setActuelle, 'actuelle')}
         {colonne(l.cible, cible, setCible, 'cible')}
@@ -112,53 +112,53 @@ export default function EvaluationUsagePanel({ usageId, usageNom, onChange }: { 
       {data.cadreDora?.actif ? (
         // Recette n° 20 : tiers au registre d'information TIC → points de DORA art. 30, texte officiel (EUR-Lex) en infobulle.
         <fieldset>
-          <legend className="text-xs font-semibold text-gray-700 dark:text-gray-200">{(TEXTE_DORA_ART30[locale as keyof typeof TEXTE_DORA_ART30] ?? TEXTE_DORA_ART30.fr).titre} — {l.sourceDora}</legend>
-          <p className="text-[11px] text-gray-400">{data.cadreDora.critique ? l.doraCritique : l.doraNonCritique}</p>
+          <legend className="text-sm font-semibold text-gray-700 dark:text-gray-200">{(TEXTE_DORA_ART30[locale as keyof typeof TEXTE_DORA_ART30] ?? TEXTE_DORA_ART30.fr).titre} — {l.sourceDora}</legend>
+          <p className="text-sm text-gray-600">{data.cadreDora.critique ? l.doraCritique : l.doraNonCritique}</p>
           <div className="mt-1 space-y-1">
             {clausesDoraApplicables(data.cadreDora.critique).map(k => { const c = libelleClauseDora(k, locale); const lab = `${c.reference} — ${c.extrait}`; return (
-              <label key={k} title={c.texte} className="flex items-start gap-1.5 text-[11px] text-gray-700 dark:text-gray-200"><input type="checkbox" className="mt-0.5" aria-label={lab} disabled={lecture} checked={clauses.includes(k)} onChange={() => bascule(clauses, setClauses, k)} /><span><span className="font-medium">{c.reference}</span> — {c.extrait}</span></label>
+              <label key={k} title={c.texte} className="flex items-start gap-1.5 text-sm text-gray-700 dark:text-gray-200"><input type="checkbox" className="mt-0.5" aria-label={lab} disabled={lecture} checked={clauses.includes(k)} onChange={() => bascule(clauses, setClauses, k)} /><span><span className="font-medium">{c.reference}</span> — {c.extrait}</span></label>
             ) })}
           </div>
         </fieldset>
       ) : (
         <fieldset>
-          <legend className="text-xs font-semibold text-gray-700 dark:text-gray-200">{l.clauses}</legend>
+          <legend className="text-sm font-semibold text-gray-700 dark:text-gray-200">{l.clauses}</legend>
           <div className="mt-1 grid gap-1 sm:grid-cols-2">
             {CONTRACTUAL_CLAUSE_KEYS.map(k => { const lab = (a3.measClauses as Record<string, string>)[k]; return (
-              <label key={k} className="inline-flex items-center gap-1.5 text-[11px] text-gray-700 dark:text-gray-200"><input type="checkbox" aria-label={lab} disabled={lecture} checked={clauses.includes(k)} onChange={() => bascule(clauses, setClauses, k)} />{lab}</label>
+              <label key={k} className="inline-flex items-center gap-1.5 text-sm text-gray-700 dark:text-gray-200"><input type="checkbox" aria-label={lab} disabled={lecture} checked={clauses.includes(k)} onChange={() => bascule(clauses, setClauses, k)} />{lab}</label>
             ) })}
           </div>
         </fieldset>
       )}
       <div className="grid gap-3 sm:grid-cols-2">
         <fieldset>
-          <legend className="text-xs font-semibold text-gray-700 dark:text-gray-200">{l.traitements}</legend>
-          {data.options.traitements.length === 0 ? <p className="text-[11px] text-gray-400">{l.aucun}</p> : (
+          <legend className="text-sm font-semibold text-gray-700 dark:text-gray-200">{l.traitements}</legend>
+          {data.options.traitements.length === 0 ? <p className="text-sm text-gray-600">{l.aucun}</p> : (
             <div className="mt-1 max-h-32 overflow-y-auto space-y-0.5">{data.options.traitements.map(x => (
-              <label key={x.id} className="flex items-center gap-1.5 text-[11px] text-gray-700 dark:text-gray-200"><input type="checkbox" aria-label={x.nom} disabled={lecture} checked={traitementIds.includes(x.id)} onChange={() => bascule(traitementIds, setTraitementIds, x.id)} />{x.nom}</label>
+              <label key={x.id} className="flex items-center gap-1.5 text-sm text-gray-700 dark:text-gray-200"><input type="checkbox" aria-label={x.nom} disabled={lecture} checked={traitementIds.includes(x.id)} onChange={() => bascule(traitementIds, setTraitementIds, x.id)} />{x.nom}</label>
             ))}</div>
           )}
         </fieldset>
         <fieldset>
-          <legend className="text-xs font-semibold text-gray-700 dark:text-gray-200">{l.risques}</legend>
-          <p className="text-[11px] text-gray-400">{l.risquesAide}</p>
-          {data.options.risques.length === 0 ? <p className="text-[11px] text-gray-400">{l.aucun}</p> : (
+          <legend className="text-sm font-semibold text-gray-700 dark:text-gray-200">{l.risques}</legend>
+          <p className="text-sm text-gray-600">{l.risquesAide}</p>
+          {data.options.risques.length === 0 ? <p className="text-sm text-gray-600">{l.aucun}</p> : (
             <div className="mt-1 max-h-32 overflow-y-auto space-y-0.5">{data.options.risques.map(x => (
-              <label key={x.id} className="flex items-center gap-1.5 text-[11px] text-gray-700 dark:text-gray-200"><input type="checkbox" aria-label={x.intitule} disabled={lecture} checked={risqueIds.includes(x.id)} onChange={() => bascule(risqueIds, setRisqueIds, x.id)} />{x.intitule}</label>
+              <label key={x.id} className="flex items-center gap-1.5 text-sm text-gray-700 dark:text-gray-200"><input type="checkbox" aria-label={x.intitule} disabled={lecture} checked={risqueIds.includes(x.id)} onChange={() => bascule(risqueIds, setRisqueIds, x.id)} />{x.intitule}</label>
             ))}</div>
           )}
         </fieldset>
       </div>
-      <label className="block text-xs text-gray-600 dark:text-gray-300">{l.justification}
-        <textarea aria-label={l.justification} disabled={lecture} rows={2} maxLength={4000} value={justification} onChange={e => setJustification(e.target.value)} className="mt-1 block w-full rounded-sm border border-gray-300 bg-white px-2 py-1 text-xs dark:bg-gray-900 dark:border-gray-600" />
+      <label className="block text-sm text-gray-600 dark:text-gray-300">{l.justification}
+        <textarea aria-label={l.justification} disabled={lecture} rows={2} maxLength={4000} value={justification} onChange={e => setJustification(e.target.value)} className="mt-1 block w-full rounded-sm border border-gray-300 bg-white px-2 py-1 text-sm dark:bg-gray-900 dark:border-gray-600" />
       </label>
-      {msg && <p role={msg.ok ? 'status' : 'alert'} className={`text-xs ${msg.ok ? 'text-green-700 dark:text-green-300' : 'text-red-600'}`}>{msg.texte}</p>}
+      {msg && <p role={msg.ok ? 'status' : 'alert'} className={`text-sm ${msg.ok ? 'text-green-700 dark:text-green-300' : 'text-red-600'}`}>{msg.texte}</p>}
       <div className="flex flex-wrap gap-2">
-        {data.droits.peutEvaluer && <button type="button" className="btn-secondary text-xs" disabled={busy} onClick={() => void enregistrer()}>{l.enregistrer}</button>}
-        {data.droits.peutEvaluer && statut === 'BROUILLON' && <button type="button" className="btn-primary text-xs" disabled={busy} onClick={() => void appel('POST', { action: 'SOUMETTRE' }, l.soumise)}>{l.soumettre}</button>}
+        {data.droits.peutEvaluer && <button type="button" className="btn-secondary text-sm" disabled={busy} onClick={() => void enregistrer()}>{l.enregistrer}</button>}
+        {data.droits.peutEvaluer && statut === 'BROUILLON' && <button type="button" className="btn-primary text-sm" disabled={busy} onClick={() => void appel('POST', { action: 'SOUMETTRE' }, l.soumise)}>{l.soumettre}</button>}
         {data.droits.peutValider && statut === 'SOUMISE' && <>
-          <button type="button" className="btn-primary text-xs" disabled={busy} onClick={() => void appel('POST', { action: 'VALIDER' }, l.validee)}>{l.valider}</button>
-          <button type="button" className="btn-secondary text-xs" disabled={busy} onClick={() => void appel('POST', { action: 'RENVOYER' }, l.renvoyee)}>{l.renvoyer}</button>
+          <button type="button" className="btn-primary text-sm" disabled={busy} onClick={() => void appel('POST', { action: 'VALIDER' }, l.validee)}>{l.valider}</button>
+          <button type="button" className="btn-secondary text-sm" disabled={busy} onClick={() => void appel('POST', { action: 'RENVOYER' }, l.renvoyee)}>{l.renvoyer}</button>
         </>}
       </div>
     </section>

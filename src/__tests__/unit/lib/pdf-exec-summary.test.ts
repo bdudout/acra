@@ -4,18 +4,13 @@ import { execGlobalLevel, execTopRisks, execMeasuresToEngage } from '@/lib/pdf-e
 // Résumé exécutif non technique du PDF (issue #76).
 
 describe('execGlobalLevel', () => {
-  it('none si aucun risque', () => {
-    expect(execGlobalLevel([])).toBe('none')
-    expect(execGlobalLevel(undefined)).toBe('none')
+  const niveau = (...scores: number[]) => execGlobalLevel(scores.map(niveauRisque => ({ niveauRisque })))?.label ?? null
+  it('aucun risque → aucun niveau', () => {
+    expect(niveau()).toBeNull()
+    expect(execGlobalLevel(undefined)).toBeNull()
   })
-  it('high dès qu\'un risque est critique (≥12)', () => {
-    expect(execGlobalLevel([{ niveauRisque: 6 }, { niveauRisque: 16 }])).toBe('high')
-  })
-  it('medium si élevé (8-11) sans critique', () => {
-    expect(execGlobalLevel([{ niveauRisque: 9 }, { niveauRisque: 4 }])).toBe('medium')
-  })
-  it('low si seulement modéré/faible', () => {
-    expect(execGlobalLevel([{ niveauRisque: 4 }, { niveauRisque: 2 }])).toBe('low')
+  it('palier le plus élevé des risques, sur l’échelle unique', () => {
+    expect([niveau(6, 16), niveau(9, 4), niveau(4, 2), niveau(2)]).toEqual(['Critique', 'Majeur', 'Modéré', 'Mineur'])
   })
 })
 

@@ -109,15 +109,15 @@ describe('textes pâles (KO-R6-4)', () => {
     expect(lignesPales(lire(f))).toEqual([])
   })
 
-  it('« Atelier 1/5 » et « Approuvée » du tableau de bord : couleurs -700', () => {
+  it('« Atelier 1/5 » et « Approuvée » du tableau de bord : couleurs lisibles (orange réservé aux risques depuis la refonte)', () => {
     const l = lire('src/components/AnalysesChart.tsx')
-    expect(l).toMatch(/fini \? 'text-green-700' : 'text-orange-700'/)
+    expect(l).toMatch(/fini \? 'text-green-700' : 'text-gray-600'/)
   })
 
   it('libellés text-gray-500 sur fond teinté → text-gray-600 (dashboard, qualification, configuration)', () => {
-    expect(lire('src/app/dashboard/page.tsx')).toMatch(/className="text-xs text-gray-600 mt-1">\{s\.label\}/)
+    expect(lire('src/app/dashboard/page.tsx')).toMatch(/className="text-sm text-gray-600">\{s\.label\}/)
     expect(lire('src/components/QualificationPanel.tsx')).toMatch(/className="text-sm text-gray-600">\{t\.qualification\.noOrientation\}/)
-    expect(lire('src/app/configuration/page.tsx')).toMatch(/className="text-xs text-gray-600">\s*\n\s*\{n === 4 \? t\.config\.level4desc/)
+    expect(lire('src/app/configuration/page.tsx')).toMatch(/className="block text-sm text-gray-600">\s*\n\s*\{n === 4 \? t\.config\.level4desc/)
   })
 
   it('« ⌘K » : pas de text-gray-500 (remappé à 4,06:1 sur le champ sombre)', () => {
@@ -129,7 +129,7 @@ describe('textes pâles (KO-R6-4)', () => {
   // KO-R7-1 : en-têtes de groupe de la palette ⌘K ouverte (texte sur la ligne suivante, invisible pour lignesPales).
   it('⌘K ouvert : en-têtes de groupe (bg-gray-50, uppercase) en text-gray-600, ≥ 4,5:1 en clair et en sombre', () => {
     const entetes = lire('src/components/GlobalSearch.tsx').split('\n').filter(l => l.includes('uppercase') && l.includes('bg-gray-50'))
-    expect(entetes.length).toBe(3)
+    expect(entetes.length).toBe(1) // refonte : un seul en-tête, commun aux trois groupes
     for (const l of entetes) {
       expect(l).not.toMatch(/(?<![\w:/-])text-gray-(?:300|400|500)(?![\w/-])/)
       expect(l).toMatch(/(?<![\w:/-])text-gray-600(?![\w/-])/)

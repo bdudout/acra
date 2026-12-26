@@ -10,8 +10,11 @@ import { sanitizeRelancesConfig } from './relances'
 import { cleanAppetitConfig } from './appetit'
 import { isGrcActive } from './projet360'
 import { niveauRisque } from './risk-item'
+import { getEffectiveScaleConfig } from './configuration-server'
 import { construireTableauBord, moisEcoule, type TableauBord } from './tableau-bord-mensuel'
 import { sendEmail } from './email'
+import { SELECT_LIENS_PLAN } from './plan-action-ajustement'
+import { lecteurDePlans } from './plan-action-fiche.server'
 import { tableauBordEmail } from './email-i18n'
 import { appUrl } from './org-invitation.server'
 
@@ -23,12 +26,13 @@ export type ResultatTableauBord =
   | { dejaEnvoye: true; periode: string }
   | { dejaEnvoye: false; periode: string; organisations: number; emailsSent: number; emailsSkipped: number }
 
-async function donneesOrganisation(orgId: string, cfg: Awaited<ReturnType<typeof getOrgConfig>>, debut: Date, fin: Date, now: Date): Promise<TableauBord> {
+/** Données lues une fois par organisation ; le tableau est construit par destinataire, qui ne voit nommées que les actions qu'il lit. */
+async function donneesOrganisation(orgId: string, cfg: Awaited<ReturnType<typeof getOrgConfig>>, debut: Date, fin: Date, now: Date): Promise<(u: { id: string; role: UserRole }) => Promise<TableauBord>> {
   const org = { organizationId: orgId }
   const appetit = cleanAppetitConfig(cfg.appetitRisque)
   const [risques, plans, incidents, executions, constats, preconisations, kri, derogations, analysesSoumises, derogationsRevue, aVerifier] = await Promise.all([
     cfg.registreRisquesActive ? prisma.riskItem.findMany({ where: org, select: { intitule: true, taxonomieCode: true, graviteInherente: true, vraisemblanceInherente: true, graviteResiduelle: true, vraisemblanceResiduelle: true } }) : [],
-    prisma.planAction.findMany({ where: { ...org, statut: { not: 'FAIT' } }, select: { titre: true, statut: true, echeance: true } }),
+    prisma.planAction.findMany({ where: { ...org, statut: { not: 'FAIT' } }, select: { id: true, titre: true, statut: true, echeance: true, ...SELECT_LIENS_PLAN } }),
     cfg.incidentsActive ? prisma.incident.findMany({ where: { ...org, createdAt: { gte: debut, lt: fin } }, select: { intitule: true, statut: true, montantBrut: true, recuperations: true, doraCriteres: true } }) : [],
     cfg.controlePermanentActive ? prisma.controleExecution.findMany({ where: { ...org, dateRealisation: { gte: debut, lt: fin } }, select: { resultat: true, dateRealisation: true } }) : [],
     cfg.auditInterneActive ? prisma.auditConstat.findMany({ where: org, select: { intitule: true, criticite: true, statut: true, echeance: true } }) : [],
@@ -39,14 +43,17 @@ async function donneesOrganisation(orgId: string, cfg: Awaited<ReturnType<typeof
     cfg.derogationsActive ? prisma.derogation.count({ where: { ...org, statut: { in: ['DEMANDEE', 'DOUBLE_REGARD', 'VALIDATION_METIER'] } } }) : 0,
     cfg.controlePermanentActive ? prisma.preconisation.count({ where: { ...org, statut: 'RESOLU' } }) : 0,
   ])
-  return construireTableauBord({
+  const echelle = cfg.registreRisquesActive ? await getEffectiveScaleConfig(orgId) : null
+  const lecteur = lecteurDePlans(() => plans)
+  return async u => construireTableauBord({
     modules: {
       registre: cfg.registreRisquesActive, incidents: !!cfg.incidentsActive, dora: !!cfg.reglementaireActive, controles: cfg.controlePermanentActive,
       audit: cfg.auditInterneActive, kri: !!cfg.kriActive, derogations: cfg.derogationsActive,
     },
     appetit: appetit.seuilGlobal != null || Object.keys(appetit.parCategorie).length > 0 ? appetit : null,
-    risques: risques.map(r => ({ intitule: r.intitule, taxonomieCode: r.taxonomieCode, niveauInherent: niveauRisque(r.graviteInherente, r.vraisemblanceInherente), niveauResiduel: niveauRisque(r.graviteResiduelle, r.vraisemblanceResiduelle) })),
-    plans,
+    echelle,
+    risques: risques.map(r => ({ ...r, niveauInherent: niveauRisque(r.graviteInherente, r.vraisemblanceInherente), niveauResiduel: niveauRisque(r.graviteResiduelle, r.vraisemblanceResiduelle) })),
+    plans: await Promise.all(plans.map(async p => ({ titre: (await lecteur.lit(orgId, u, p)) ? p.titre : null, statut: p.statut, echeance: p.echeance }))),
     incidents: incidents.map(i => ({ ...i, montantBrut: i.montantBrut == null ? null : Number(i.montantBrut), recuperations: i.recuperations == null ? null : Number(i.recuperations) })),
     executions, constats, preconisations,
     kri: kri.map(k => ({ intitule: k.intitule, sens: k.sens, seuilAlerte: k.seuilAlerte, seuilCritique: k.seuilCritique, derniereValeur: k.mesures[0]?.valeur ?? null })),
@@ -84,18 +91,18 @@ export async function envoyerTableauBordMensuel(now: Date = new Date()): Promise
     const ancetres = (org.path ?? '').split('/').filter(id => id && id !== org.id)
     const membres = await prisma.orgMembership.findMany({
       where: { OR: [{ organizationId: org.id }, ...(ancetres.length ? [{ organizationId: { in: ancetres }, scope: 'SUBTREE' as const }] : [])] },
-      select: { organizationId: true, role: true, user: { select: { email: true, isActive: true, locale: true } } },
+      select: { organizationId: true, role: true, user: { select: { id: true, role: true, email: true, isActive: true, locale: true } } },
     })
     let dests = membres.filter(m => DESTINATAIRES.includes(m.role))
     if (!dests.length) dests = membres.filter(m => REPLI.includes(m.role) && m.organizationId === org.id)
     dests = dests.filter(m => m.user.isActive && m.user.email)
     if (!dests.length) continue
-    const tableau = await donneesOrganisation(org.id, cfg, debut, fin, now)
+    const tableauPour = await donneesOrganisation(org.id, cfg, debut, fin, now)
     couvertes++
     for (const m of dests) {
       const cle = m.user.email.toLowerCase()
       const p = boite.get(cle) ?? { email: m.user.email, locale: m.user.locale, sections: [] }
-      if (!p.sections.some(s => s.organisation === org.nom)) p.sections.push({ organisation: org.nom, ...tableau })
+      if (!p.sections.some(s => s.organisation === org.nom)) p.sections.push({ organisation: org.nom, ...(await tableauPour(m.user)) })
       boite.set(cle, p)
     }
   }

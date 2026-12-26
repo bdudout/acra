@@ -4,6 +4,16 @@ import { estMonAction, filtrerMesActions, doitTraiterDemande, LIEN_VALIDATIONS, 
 
 const jean = { name: 'Jean Dupont', email: 'jean.dupont@exemple.fr' }
 
+describe('estMonAction — « Nom <adresse> »', () => {
+  it('l’adresse entre chevrons désigne la personne, le nom qui la précède jamais seul', () => {
+    const paul = { name: 'Paul', email: 'paul@acme.fr' }
+    for (const mode of ['NOM_OU_EMAIL', 'EMAIL_SEUL'] as const) {
+      expect(estMonAction('Équipe ; P. Durand <PAUL@acme.fr>', paul, mode)).toBe(true)
+      expect(estMonAction('Paul <autre@acme.fr>', paul, mode)).toBe(false)
+    }
+  })
+})
+
 describe('estMonAction', () => {
   it('nom complet : insensible à la casse, aux accents et aux espaces', () => {
     expect(estMonAction('Jean Dupont', jean)).toBe(true)

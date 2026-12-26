@@ -5,6 +5,7 @@
 // préconisations et leur suivi (plans d'action liés, acceptations de risque).
 // 2ᵉ ligne uniquement ; rate limit d'export ; journal EXPORT.
 
+import { plansDesPreconisations } from '@/lib/plan-action-fiche.server'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getServerT, getServerLocale } from '@/lib/i18n'
@@ -59,12 +60,7 @@ export async function GET(req: NextRequest, { params }: Params) {
   ])
   const noms = new Map<string, string>([...ctrlCibles.map(c => [c.id, c.intitule] as const), ...risques.map(c => [c.id, c.intitule] as const), ...processus.map(c => [c.id, c.nom] as const)])
 
-  const liens = preconisations.length ? await prisma.planActionLien.findMany({
-    where: { type: 'PRECONISATION', targetId: { in: preconisations.map(p => p.id) }, planAction: { organizationId: ctx.orgId } },
-    select: { targetId: true, planAction: { select: { titre: true } } },
-  }) : []
-  const plans = new Map<string, string[]>()
-  for (const l of liens) plans.set(l.targetId, [...(plans.get(l.targetId) ?? []), l.planAction.titre])
+  const plans = new Map([...await plansDesPreconisations(ctx.orgId, preconisations.map(p => p.id), { id: ctx.userId, role: ctx.role })].map(([id, l]) => [id, l.map(p => p.titre)]))
 
   const data: MissionControleRapportData = {
     mission: { intitule: campagne.intitule, description: campagne.description, niveau: campagne.niveau, statut: campagne.statut, dateDebut: campagne.dateDebut, dateFin: campagne.dateFin },

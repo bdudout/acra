@@ -131,9 +131,9 @@ export default function SuiviRegulateurManager() {
       )}
 
       {constats.length === 0 ? (
-        <div className="card p-10 text-center text-gray-400 dark:text-gray-500 text-sm">{s.empty}</div>
+        <div className="card p-10 text-center text-sm text-gray-600">{s.empty}</div>
       ) : visibles.length === 0 ? (
-        <div className="card p-10 text-center text-gray-400 dark:text-gray-500 text-sm">{s.filtres.noMatch}</div>
+        <div className="card p-10 text-center text-sm text-gray-600">{s.filtres.noMatch}</div>
       ) : (
         <div className="card overflow-x-auto">
           <table className="w-full text-sm">

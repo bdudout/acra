@@ -2,7 +2,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import TraitementPopover, { type ExistingTraitement } from '@/components/TraitementPopover'
 
-vi.mock('@/lib/i18n/context', () => ({
+vi.mock('@/lib/i18n/context', async () => {
+  const { fr } = await import('@/lib/i18n/fr')
+  return {
   useTranslation: () => ({
     t: {
       conformite: {
@@ -19,10 +21,11 @@ vi.mock('@/lib/i18n/context', () => ({
           searchPlanAction: 'Rechercher un plan d\'action…', searchAcceptation: 'Rechercher une acceptation…', intituleDerog: 'Intitulé dérogation', porteur: 'Porteur',
         },
       },
+      close: fr.close, plansActions: fr.plansActions, apiErrors: fr.apiErrors,
       riskActions: { priorite: 'Priorité', priorites: { CRITIQUE: 'Critique', MAJEUR: 'Majeure', MODERE: 'Modérée' } },
     },
   }),
-}))
+}})
 
 const existing: ExistingTraitement[] = [
   { id: 't1', type: 'PLAN_ACTION', intitule: 'Chiffrer les sauvegardes', refs: ['A.8.1', 'A.8.2'], responsable: 'DSI', echeance: '2026-06-01T00:00:00.000Z', description: 'Plan existant' },
@@ -135,5 +138,37 @@ describe('TraitementPopover — rattacher/mettre à jour', () => {
     expect(post).toBeTruthy()
     const body = JSON.parse(post![1].body!)
     expect(body).toMatchObject({ portee: 'CONTROLE', referentiel: 'ISO27001', ref: 'A.5.1', motif: 'Contrainte technique', mesuresCompensatoires: 'Surveillance renforcée' })
+  })
+})
+
+describe('accord du responsable exigé : rattacher ne couvre pas encore l’exigence', () => {
+  beforeEach(() => { vi.restoreAllMocks() })
+  const avecPatch = (reponse: { ok: boolean; corps: unknown }) => {
+    const base = mockFetch([{ id: 'p1', titre: 'Action existante', liens: [] }])
+    vi.stubGlobal('fetch', vi.fn((url: string, o?: RequestInit) =>
+      o?.method === 'PATCH' ? Promise.resolve({ ok: reponse.ok, json: async () => reponse.corps }) : base(url, o)))
+    const { onApplied } = setup()
+    return { onApplied, rattacher: async () => {
+      fireEvent.focus(screen.getByLabelText('Intitulé'))
+      fireEvent.mouseDown(await screen.findByText('Action existante'))
+      fireEvent.click(screen.getByText('Rattacher'))
+    } }
+  }
+  it('ajustement proposé : message d’attente, exigence non marquée traitée', async () => {
+    const { onApplied, rattacher } = avecPatch({ ok: true, corps: { plan: { id: 'p1' }, ajustement: { id: 'a1', statut: 'PROPOSE' } } })
+    await rattacher()
+    expect(await screen.findByText(/Demande envoyée/)).toBeInTheDocument()
+    expect(onApplied).not.toHaveBeenCalled()
+  })
+  it('ajustement retenu : exigence traitée', async () => {
+    const ok = avecPatch({ ok: true, corps: { ajustement: { id: 'a1', statut: 'RETENU' } } })
+    await ok.rattacher()
+    await waitFor(() => expect(ok.onApplied).toHaveBeenCalledWith('plan_action'))
+  })
+  it('refus du serveur : message traduit', async () => {
+    const ko = avecPatch({ ok: false, corps: { error: 'origine_introuvable' } })
+    await ko.rattacher()
+    expect(await screen.findByText(/introuvable/)).toBeInTheDocument()
+    expect(ko.onApplied).not.toHaveBeenCalled()
   })
 })

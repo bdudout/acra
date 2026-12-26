@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest'
 import {
-  getNiveauRisqueLabel,
   NIVEAUX_GRAVITE,
   NIVEAUX_VRAISEMBLANCE,
   NIVEAUX_DICT,
@@ -9,42 +8,6 @@ import {
   VALEURS_METIER_EXEMPLES,
   SOURCES_RISQUE_EXEMPLES,
 } from '@/lib/ebios-data'
-
-// ─── getNiveauRisqueLabel ──────────────────────────────────────────────────────
-
-describe('getNiveauRisqueLabel', () => {
-  it('retourne Critique pour score >= 12', () => {
-    expect(getNiveauRisqueLabel(12).label).toBe('Critique')
-    expect(getNiveauRisqueLabel(16).label).toBe('Critique')
-    expect(getNiveauRisqueLabel(15).label).toBe('Critique')
-  })
-
-  it('retourne Élevé pour score entre 8 et 11', () => {
-    expect(getNiveauRisqueLabel(8).label).toBe('Élevé')
-    expect(getNiveauRisqueLabel(11).label).toBe('Élevé')
-    expect(getNiveauRisqueLabel(9).label).toBe('Élevé')
-  })
-
-  it('retourne Modéré pour score entre 4 et 7', () => {
-    expect(getNiveauRisqueLabel(4).label).toBe('Modéré')
-    expect(getNiveauRisqueLabel(7).label).toBe('Modéré')
-    expect(getNiveauRisqueLabel(6).label).toBe('Modéré')
-  })
-
-  it('retourne Faible pour score < 4', () => {
-    expect(getNiveauRisqueLabel(1).label).toBe('Faible')
-    expect(getNiveauRisqueLabel(3).label).toBe('Faible')
-    expect(getNiveauRisqueLabel(0).label).toBe('Faible')
-  })
-
-  it('contient toujours color et bg', () => {
-    const result = getNiveauRisqueLabel(6)
-    expect(result).toHaveProperty('color')
-    expect(result).toHaveProperty('bg')
-    expect(result.color).toBeTruthy()
-    expect(result.bg).toBeTruthy()
-  })
-})
 
 // ─── Critères DICT ────────────────────────────────────────────────────────────
 

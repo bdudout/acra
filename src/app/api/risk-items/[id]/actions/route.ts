@@ -7,6 +7,9 @@ import { type SessionUser } from '@/lib/route-guard.server'
 import { validateRiskActionInput, cleanRiskActionInput, effectiveStatut, summarizeActions, defaultEcheanceForPriorite } from '@/lib/risk-action'
 import { toRiskActionShape } from '@/lib/plan-action'
 import { createRiskLinkedPlanAction, findRiskLinkedPlanActions } from '@/lib/plan-action.server'
+import { completer } from '@/lib/plan-action-ajustements.server'
+import { plansLisiblesSurObjet } from '@/lib/plan-action-fiche.server'
+import { champsPorteur } from '@/lib/plan-action-porteur.server'
 import { auditLog, getClientIp } from '@/lib/logger'
 
 export const dynamic = 'force-dynamic'
@@ -19,7 +22,7 @@ async function loadRisk(user: SessionUser, id: string, write: boolean) {
   const orgIds = scope.scope.isSuperAdmin ? null : scope.scope.visibleOrgIds
   const risk = await prisma.riskItem.findFirst({
     where: { id, ...(orgIds ? { organizationId: { in: orgIds } } : {}) },
-    select: { id: true, organizationId: true },
+    select: { id: true, organizationId: true, intitule: true },
   })
   if (!risk) return { error: NextResponse.json({ error: 'Introuvable' }, { status: 404 }) }
   // Rôle EFFECTIF dans l'organisation DE LA RESSOURCE, jamais celui de l'org active (CWE-863).
@@ -27,7 +30,7 @@ async function loadRisk(user: SessionUser, id: string, write: boolean) {
   if (write && userRole === 'LECTEUR') return { error: NextResponse.json({ error: 'Rôle non autorisé' }, { status: 403 }) }
   const orgConfig = await getOrgConfig(risk.organizationId)
   if (!orgConfig.registreRisquesActive) return { error: NextResponse.json({ error: 'Module non activé' }, { status: 403 }) }
-  return { error: null, userId, userRole, orgId: risk.organizationId, orgConfig }
+  return { error: null, userId, userRole, orgId: risk.organizationId, orgConfig, intitule: risk.intitule }
 }
 
 // GET /api/risk-items/[id]/actions — plan d'action du risque (+ statut effectif, synthèse).
@@ -35,13 +38,15 @@ export const GET = withAccess({ org: 'none' }, async (_req, { user, params: { id
   const ctx = await loadRisk(user, id, false)
   if (ctx.error) return ctx.error
 
-  const rows = (await findRiskLinkedPlanActions(prisma, ctx.orgId, id)).map(toRiskActionShape)
+  const plans = await findRiskLinkedPlanActions(prisma, ctx.orgId, id)
+  const rows = (await plansLisiblesSurObjet(ctx.orgId, plans, l => l.type === 'RISQUE' && l.targetId === id, { id: ctx.userId, role: ctx.userRole })).map(toRiskActionShape)
   const now = new Date()
   const actions = rows.map(a => ({ ...a, statutEffectif: effectiveStatut(a, now) }))
   return NextResponse.json({ actions, summary: summarizeActions(rows, now) })
 })
 
-// POST /api/risk-items/[id]/actions — ajouter une action (non-LECTEUR, module actif).
+// POST /api/risk-items/[id]/actions — ajouter une action (non-LECTEUR, module actif). `completer: <planActionId>` :
+// complète l'action existante au lieu d'en créer une (l'intitulé et la description deviennent l'ajustement).
 export const POST = withAccess({ org: 'none', rateLimit: { bucket: 'risk-actions' } }, async (req, { user, params: { id } }) => {
   const ctx = await loadRisk(user, id, true)
   if (ctx.error) return ctx.error
@@ -50,12 +55,19 @@ export const POST = withAccess({ org: 'none', rateLimit: { bucket: 'risk-actions
   const erreur = validateRiskActionInput(body)
   if (erreur) return NextResponse.json({ error: erreur }, { status: 400 })
   const data = cleanRiskActionInput(body)
+  if (body?.completer != null) {
+    const r = await completer(ctx.orgId, body.completer, {
+      intitule: data.intitule, motif: data.description, echeanceSouhaitee: data.echeance, lien: { type: 'RISQUE', targetId: id, label: ctx.intitule?.slice(0, 200) },
+    }, { id: ctx.userId, role: ctx.userRole }, { ip: getClientIp(req), source: 'risque' })
+    if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status })
+    return NextResponse.json({ ...toRiskActionShape(r.plan), ajustementId: r.ajustement.id, ajustementStatut: r.ajustement.statut }, { status: 201 })
+  }
   // Échéance par défaut (si non fournie) selon la priorité + délais configurés de l'org.
   const echeance = data.echeance ?? new Date(defaultEcheanceForPriorite(data.priorite, ctx.orgConfig.actionDelaisMois))
   const created = await createRiskLinkedPlanAction(prisma, {
     organizationId: ctx.orgId, riskItemId: id,
-    titre: data.intitule, description: data.description, porteur: data.responsable,
-    echeance, statut: data.statut, priorite: data.priorite, createdById: ctx.userId,
+    titre: data.intitule, description: data.description, ...(await champsPorteur(ctx.orgId, data.responsable)),
+    echeance, statut: data.statut, priorite: data.priorite, createdById: ctx.userId, riskLabel: ctx.intitule?.slice(0, 200),
   })
   await auditLog('ORGANIZATION_CONFIG_UPDATED', { userId: ctx.userId, userRole: ctx.userRole, ip: getClientIp(req), details: { scope: 'risk-action', action: 'create', riskItemId: id, id: created.id } })
   return NextResponse.json(toRiskActionShape(created), { status: 201 })

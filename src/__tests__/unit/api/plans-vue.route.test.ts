@@ -6,6 +6,7 @@ import { NextRequest } from 'next/server'
 const m = vi.hoisted(() => ({ session: vi.fn(), scope: vi.fn(), config: vi.fn(), plans: vi.fn(), org: vi.fn(), orgs: vi.fn(), tiers: vi.fn(), risques: vi.fn(), processus: vi.fn(), missions: vi.fn(), controles: vi.fn(), entites: vi.fn(), evenements: vi.fn() }))
 vi.mock('next-auth', () => ({ getServerSession: m.session }))
 vi.mock('@/lib/auth', () => ({ authOptions: {} }))
+vi.mock('@/lib/configuration-server', () => import('../../helpers/echelles-livrees'))
 vi.mock('@/lib/org-context.server', () => ({ getAnalyseScope: m.scope }))
 vi.mock('@/lib/org-config.server', () => ({ getOrgConfig: m.config }))
 vi.mock('@/lib/prisma', () => ({ prisma: {

@@ -1,4 +1,3 @@
-import { AlertTriangle } from 'lucide-react'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { redirect } from 'next/navigation'
@@ -8,7 +7,10 @@ import Navbar from '@/components/Navbar'
 import { analyseWhereClause, type UserRole } from '@/lib/permissions'
 import { getAnalyseScope } from '@/lib/org-context.server'
 import { getServerT } from '@/lib/i18n'
-import { getRiskTier } from '@/lib/risk-scale'
+import { getEffectiveScaleConfigs } from '@/lib/configuration-server'
+import { classeurParOrganisation, compterNiveaux, lireFiltreNiveau, niveauxDeRisque, reporterRang, traduirePalier } from '@/lib/risk-scale'
+import { PointNiveau } from '@/components/PastilleNiveau'
+import EnTetePage from '@/components/ui/EnTetePage'
 import RisquesClient, { type RisqueRow } from '@/components/RisquesClient'
 
 // Désactiver le cache Next.js pour toujours afficher les données fraîches
@@ -38,6 +40,7 @@ export default async function RisquesPage({ searchParams }: PageProps) {
       nom: true,
       organisation: true,
       methode: true,
+      organizationId: true,
       organization: { select: { nom: true } },
       risques: {
         select: {
@@ -49,6 +52,8 @@ export default async function RisquesPage({ searchParams }: PageProps) {
           niveauRisque: true,
           strategie: true,
           niveauResiduel: true,
+          graviteResiduelle: true,
+          vraisemblanceResiduelle: true,
         },
         orderBy: { niveauRisque: 'desc' },
       },
@@ -61,6 +66,11 @@ export default async function RisquesPage({ searchParams }: PageProps) {
 
   // Vue consolidée : périmètre couvrant plusieurs organisations → entité d'origine.
   const consolidated = (__org.scope.visibleOrgIds?.length ?? 0) > 1
+
+  // Chaque risque est classé avec l'échelle de SON organisation ; filtres et compteurs sur celle de l'organisation active.
+  const echelleDe = await getEffectiveScaleConfigs([__org.activeOrgId, ...analyses.map(a => a.organizationId)])
+  const classeurDe = classeurParOrganisation(echelleDe)
+  const paliers = niveauxDeRisque(echelleDe(__org.activeOrgId))
 
   // Aplatir tous les risques avec leur contexte d'analyse
   const allRisques: RisqueRow[] = analyses.flatMap(a =>
@@ -76,6 +86,8 @@ export default async function RisquesPage({ searchParams }: PageProps) {
       gravite:       r.gravite,
       vraisemblance: r.vraisemblance,
       niveauRisque:  r.niveauRisque,
+      niveau:        classeurDe(a.organizationId)({ score: r.niveauRisque, gravite: r.gravite, vraisemblance: r.vraisemblance }),
+      niveauApres:   r.niveauResiduel == null ? null : classeurDe(a.organizationId)({ score: r.niveauResiduel, gravite: r.graviteResiduelle, vraisemblance: r.vraisemblanceResiduelle }),
       strategie:     r.strategie,
       niveauResiduel: r.niveauResiduel ?? null,
       mesuresCount:  a.mesures.filter(m => m.risqueId === r.id).length,
@@ -83,67 +95,48 @@ export default async function RisquesPage({ searchParams }: PageProps) {
   )
 
   // Trier par criticité décroissante
-  allRisques.sort((a, b) => b.niveauRisque - a.niveauRisque)
+  allRisques.sort((a, b) => (b.niveau?.rang ?? 0) - (a.niveau?.rang ?? 0) || b.niveauRisque - a.niveauRisque)
 
-  // Appliquer le filtre niveau (URL param) — classification unique via getRiskTier
-  const activeNiveau = niveau || 'all'
-  let filtered = allRisques
-  if (niveau === 'critique' || niveau === 'eleve' || niveau === 'modere' || niveau === 'faible') {
-    filtered = allRisques.filter(r => getRiskTier(r.niveauRisque) === niveau)
-  }
-
-  // Compteurs par niveau
-  const counts = {
-    all:      allRisques.length,
-    critique: allRisques.filter(r => getRiskTier(r.niveauRisque) === 'critique').length,
-    eleve:    allRisques.filter(r => getRiskTier(r.niveauRisque) === 'eleve').length,
-    modere:   allRisques.filter(r => getRiskTier(r.niveauRisque) === 'modere').length,
-    faible:   allRisques.filter(r => getRiskTier(r.niveauRisque) === 'faible').length,
-  }
+  // Filtre ?niveau= : rang du palier. Anciens liens (critique, eleve, modere, faible) : le palier de même teinte, comme avant.
+  const demande = lireFiltreNiveau(niveau, paliers.length)
+  const parTeinte = (tier: string) => String([...paliers].reverse().find(p => p.tier === (tier === 'moyen' ? 'modere' : tier))?.rang ?? '')
+  const activeNiveau = (/^\d+$/.test(demande) ? demande : parTeinte(demande)) || 'all'
+  const filtered = activeNiveau === 'all' ? allRisques : allRisques.filter(r => r.niveau && String(reporterRang(r.niveau, paliers.length)) === activeNiveau)
 
   const FILTERS_NIVEAU = [
-    { key: 'all',      href: '/risques',             label: t.risques.filterAll,      count: counts.all,      active: 'bg-gray-100 text-gray-800' },
-    { key: 'critique', href: '/risques?niveau=critique', label: t.risques.filterCritique, count: counts.critique, active: 'bg-red-100 text-red-800' },
-    { key: 'eleve',    href: '/risques?niveau=eleve',    label: t.risques.filterEleve,    count: counts.eleve,    active: 'bg-orange-100 text-orange-800' },
-    { key: 'modere',   href: '/risques?niveau=modere',   label: t.risques.filterModere,   count: counts.modere,   active: 'bg-yellow-100 text-yellow-800' },
-    { key: 'faible',   href: '/risques?niveau=faible',   label: t.risques.filterFaible,   count: counts.faible,   active: 'bg-green-100 text-green-800' },
+    { key: 'all', href: '/risques', label: t.risques.filterAll, count: allRisques.length, palier: null },
+    ...compterNiveaux(allRisques.map(r => r.niveau), paliers).reverse().map(n => ({
+      key: String(n.rang), href: `/risques?niveau=${n.rang}`, label: traduirePalier(n.label, t.niveauxRisque), count: n.nombre, palier: n,
+    })),
   ]
 
   return (
     <div className="min-h-screen bg-gray-50">
       <Navbar />
-      <main id="main-content" className="max-w-6xl mx-auto px-4 py-8">
+      <main id="main-content" className="cadre py-8">
 
-        {/* En-tête */}
-        <div className="flex items-center gap-4 mb-6 flex-wrap">
-          <div className="flex-1">
-            <h1 className="text-2xl font-bold text-gray-900"><AlertTriangle size={22} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {t.risques.title}</h1>
-            <p className="text-gray-500 text-sm mt-0.5">{t.risques.subtitle}</p>
-          </div>
-        </div>
+        <EnTetePage titre={t.risques.title} sousTitre={t.risques.subtitle} />
 
         {/* Filtres par niveau de risque */}
-        <div className="flex flex-wrap gap-2 mb-6">
-          <span className="text-xs text-gray-500 self-center font-medium uppercase tracking-wide w-full sm:w-auto">{t.risques.levelLabel}</span>
+        <nav aria-label={t.risques.levelLabel} className="flex flex-wrap items-center gap-2 mb-4">
+          <span className="w-full text-sm font-medium text-gray-600 sm:w-auto">{t.risques.levelLabel}</span>
           {FILTERS_NIVEAU.map(f => (
             <Link
               key={f.key}
               href={f.href}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium border transition-colors ${
+              aria-current={activeNiveau === f.key ? 'page' : undefined}
+              className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition-colors pointer-coarse:min-h-11 ${
                 activeNiveau === f.key
-                  ? `${f.active} border-transparent shadow-xs`
-                  : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300'
+                  ? 'border-ebios-600 bg-ebios-100 font-semibold text-ebios-800'
+                  : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
               }`}
             >
+              {f.palier && <PointNiveau niveau={f.palier} />}
               {f.label}
-              <span className={`text-xs rounded-full px-1.5 py-0.5 font-bold ${
-                activeNiveau === f.key ? 'bg-white/60' : 'bg-gray-100'
-              }`}>
-                {f.count}
-              </span>
+              <span className="font-semibold tabular-nums">{f.count}</span>
             </Link>
           ))}
-        </div>
+        </nav>
 
         {/* Table + recherche (client) */}
         <RisquesClient

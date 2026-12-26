@@ -162,7 +162,7 @@ const sheetName = (label: string) => label.replace(/[\\/?*[\]:]/g, ' ').slice(0,
 const code = (map: Record<string, string> | undefined, v: string | null | undefined): string => (v ? (map?.[v] ?? v) : '')
 
 /** Classeur Excel complet d'une analyse, libellé dans `locale` (repli fr). */
-export function buildAnalyseWorkbook(analyse: AnalyseXlsx, localeIn: string): ExcelJS.Workbook {
+export function buildAnalyseWorkbook(analyse: AnalyseXlsx, localeIn: string, nbNiveaux = 4): ExcelJS.Workbook {
   const locale = resolveExportLocale(localeIn, null)
   const L = LABELS[locale]
   const t = getT(locale)
@@ -207,7 +207,7 @@ export function buildAnalyseWorkbook(analyse: AnalyseXlsx, localeIn: string): Ex
   wsResume.getCell('A1').font = { bold: true, size: 13 }
 
   // ── Atelier 1 (KO-C, parité avec le PDF) ──────────────────────────
-  addAtelier1Sheets(wb, analyse.cadrage as CadrageAtelier1 | null, locale)
+  addAtelier1Sheets(wb, analyse.cadrage as CadrageAtelier1 | null, locale, nbNiveaux)
 
   const H = L.h
   // ── Sources de risque ─────────────────────────────────────────────

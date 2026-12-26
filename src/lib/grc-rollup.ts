@@ -1,43 +1,46 @@
 // ─── Socle GRC — M2 : consolidation (roll-up) de la posture risque + action ──
 // Agrège le registre et les plans d'action d'un SOUS-ARBRE d'organisations pour
 // une vue « direction / groupe » : total consolidé + ventilation par entité.
-// Logique PURE (réutilise les seuils cartographie et la synthèse d'action).
+// Logique PURE : chaque risque est classé avec l'échelle de SA propre organisation.
 
-import { niveauBucket } from './cartographie'
+import { classeurParOrganisation, compterNiveaux, cotationRetenue, estNiveauHaut, type Classeur, type CompteNiveau, type NiveauDeRisque, type RisqueDeuxCotations, type ScaleConfig } from './risk-scale'
 import { summarizeActions, type ActionLike, type ActionsSummary } from './risk-action'
 
-/** Palier de posture d'un risque pour la consolidation : élevé, moyen, faible ou non coté. */
-export type PostureBucket = 'eleve' | 'moyen' | 'faible' | 'nonCote'
-
 /** Vue minimale d'un risque pour le roll-up (org + cotation), sans les détails. */
-export interface RiskLite {
+export interface RiskLite extends RisqueDeuxCotations {
   organizationId: string
-  niveauInherent: number | null
-  niveauResiduel: number | null
 }
+
+/** Échelles de la consolidation : classeur par organisation, et échelle d'affichage des compteurs (organisation active). */
+export interface EchellesPosture { classeurDe: (orgId?: string | null) => Classeur; affichage?: Partial<ScaleConfig> | null }
+const ECHELLES_DEFAUT: EchellesPosture = { classeurDe: classeurParOrganisation(() => null) }
 
 // Palier de posture d'un risque : basé sur le RÉSIDUEL s'il est coté, sinon
-// l'inhérent, sinon « non coté ». (Le résiduel reflète l'exposition réelle.)
-export function postureBucket(r: RiskLite): PostureBucket {
-  const niveau = r.niveauResiduel ?? r.niveauInherent
-  if (niveau == null) return 'nonCote'
-  return niveauBucket(niveau)
+// l'inhérent, sinon null (non coté). (Le résiduel reflète l'exposition réelle.)
+export function posture(r: RiskLite, e: EchellesPosture = ECHELLES_DEFAUT): NiveauDeRisque | null {
+  return e.classeurDe(r.organizationId)(cotationRetenue(r))
 }
 
-/** Totaux de posture risque : total + répartition par palier (élevé/moyen/faible/non coté). */
+/**
+ * Totaux de posture : total, un compteur par palier (`niveaux`, échelle d'affichage) et trois regroupements conservés
+ * pour les contrats existants : `eleve` = paliers hauts (Majeur et Critique), `moyen` = intermédiaires, `faible` = le plus bas.
+ */
 export interface RiskTotals {
   total: number
+  niveaux: CompteNiveau[]
   eleve: number
   moyen: number
   faible: number
   nonCote: number
 }
 
-/** Consolide la posture risque : total + répartition par palier (élevé/moyen/faible/non coté). */
-export function rollupRisks(risks: RiskLite[]): RiskTotals {
-  const t: RiskTotals = { total: risks.length, eleve: 0, moyen: 0, faible: 0, nonCote: 0 }
-  for (const r of risks) t[postureBucket(r)]++
-  return t
+/** Consolide la posture risque : total et répartition par palier. */
+export function rollupRisks(risks: RiskLite[], e: EchellesPosture = ECHELLES_DEFAUT): RiskTotals {
+  const classes = risks.map(r => posture(r, e))
+  const cotes = classes.filter(n => n !== null)
+  const eleve = cotes.filter(estNiveauHaut).length
+  const faible = cotes.filter(n => n.tier === 'faible').length
+  return { total: risks.length, niveaux: compterNiveaux(classes, e.affichage), eleve, moyen: cotes.length - eleve - faible, faible, nonCote: risks.length - cotes.length }
 }
 
 /** Vue minimale d'une organisation (id + nom) pour la consolidation. */
@@ -54,9 +57,9 @@ export interface OrgPosture {
 }
 
 // Ventile la posture PAR organisation (chaque entité avec ses propres risques et
-// actions), triée du plus exposé au moins exposé : risques élevés, puis actions
+// actions), triée du plus exposé au moins exposé : risques des paliers hauts, puis actions
 // en retard, puis volume. Une organisation sans risque n'apparaît pas.
-export function rollupByOrg(orgs: OrgLite[], risks: RiskLite[], actions: ScopedAction[], now: Date): OrgPosture[] {
+export function rollupByOrg(orgs: OrgLite[], risks: RiskLite[], actions: ScopedAction[], now: Date, e: EchellesPosture = ECHELLES_DEFAUT): OrgPosture[] {
   const nom = new Map(orgs.map(o => [o.id, o.nom]))
   const risksByOrg = new Map<string, RiskLite[]>()
   for (const r of risks) {
@@ -74,7 +77,7 @@ export function rollupByOrg(orgs: OrgLite[], risks: RiskLite[], actions: ScopedA
     rows.push({
       orgId,
       orgNom: nom.get(orgId) ?? orgId,
-      risques: rollupRisks(orgRisks),
+      risques: rollupRisks(orgRisks, e),
       actions: summarizeActions(actionsByOrg.get(orgId) ?? [], now),
     })
   }

@@ -9,8 +9,8 @@ vi.mock('@/components/EcosystemRadar', () => ({
 vi.mock('@/lib/i18n/context', () => ({
   useTranslation: () => ({
     t: {
-      ecosysteme: { title: 'Écosystème', subtitle: '{shown}/{total}', allEntities: 'Toutes', categories: 'Catégories', empty: 'Vide' },
-      workshop: { a3: { ppTypes: { PRESTATAIRE: 'Prestataire', FOURNISSEUR: 'Fournisseur' } } },
+      ecosysteme: { title: 'Écosystème', subtitle: '{shown}/{total}', allEntities: 'Toutes', categories: 'Catégories', empty: 'Vide', reperes: 'Repères' },
+      workshop: { a3: { ppTypes: { PRESTATAIRE: 'Prestataire', FOURNISSEUR: 'Fournisseur' }, radar: { zoneDanger: 'Danger', zoneControle: 'Contrôle', zoneVeille: 'Veille', menaceLabel: 'Menace', rangLabel: 'Rang', critiqueLegend: 'Critique' } } },
     },
   }),
 }))

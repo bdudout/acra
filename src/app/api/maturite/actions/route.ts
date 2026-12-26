@@ -9,6 +9,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getServerLocale, getServerT } from '@/lib/i18n'
 import { maturityContext, maturityReferentiels, loadMaturityProfile } from '@/lib/maturity.server'
+import { champsPorteur } from '@/lib/plan-action-porteur.server'
+import { actionExistanteLisible } from '@/lib/plan-action-fiche.server'
 import { createConformitePlanAction, findOpenConformiteAction } from '@/lib/plan-action.server'
 import { isMaturityGap, effectiveTarget } from '@/lib/maturity'
 import { auditLog, getClientIp } from '@/lib/logger'
@@ -35,7 +37,8 @@ export async function POST(req: NextRequest) {
   if (!item || !isMaturityGap(entry, profile.maturiteCible)) return NextResponse.json({ error: 'Ce point ne présente pas un écart de maturité', code: 'NOT_A_GAP' }, { status: 400 })
 
   const existing = await findOpenConformiteAction(prisma, ctx.orgId, referentiel, item.ref)
-  if (existing) return NextResponse.json({ ...existing, existing: true }, { status: 200 })
+  // Action que la personne ne lit pas : elle évite le doublon, sans titre ni identifiant.
+  if (existing) return NextResponse.json({ ...(await actionExistanteLisible(ctx.orgId, existing, { id: ctx.userId, role: ctx.role })), existing: true }, { status: 200 })
 
   const t = (await getServerT()).maturite
   const target = effectiveTarget(entry, profile.maturiteCible)
@@ -44,7 +47,7 @@ export async function POST(req: NextRequest) {
   const action = await createConformitePlanAction(prisma, {
     organizationId: ctx.orgId, referentiel, ref: item.ref,
     label: `${meta.nom} — ${item.ref} ${item.nom}`.slice(0, 200),
-    titre, description: entry!.commentaire ?? null, porteur: entry!.responsable ?? null, createdById: ctx.userId,
+    titre, description: entry!.commentaire ?? null, ...(await champsPorteur(ctx.orgId, entry!.responsable)), createdById: ctx.userId,
   })
   await auditLog('MATURITY_UPDATED', {
     userId: ctx.userId, userRole: ctx.role, ip: getClientIp(req), organizationId: ctx.orgId,

@@ -13,6 +13,7 @@ const OPTIONS = [
   ['soaLectureSeuleActive', 'soaLectureSeule'],
   ['plansPrivesSecondeLigneActive', 'plansPrivesSecondeLigne'],
   ['memeValideurDeuxNiveauxActive', 'memeValideurDeuxNiveaux'],
+  ['ajustementsAccordPorteurActive', 'ajustementsAccordPorteur'],
 ] as const
 
 describe('options 1.0.6 : modèle de configuration à 3 niveaux', () => {

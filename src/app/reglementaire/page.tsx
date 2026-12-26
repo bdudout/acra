@@ -27,7 +27,7 @@ export default async function ReglementairePage() {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       <Navbar />
-      <main className="max-w-6xl mx-auto px-4 py-8">
+      <main className="cadre py-8">
         <ReglementaireManager canAssess={canAssess} />
         {/* KO-B3 : rôle EFFECTIF dans l'organisation active, même prédicat que la route (aucun appel sans droit). */}
         <DependancesCritiques peutVoir={!!scope.role && peutLireDependancesCritiques(scope.role)} />

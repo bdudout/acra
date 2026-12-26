@@ -4,7 +4,7 @@
 
 # ACRA — Augmented Cyber (& Business) Risk Analysis
 
-**La plateforme open-source de gestion des risques cyber et métier, et de GRC — EBIOS RM, ISO/IEC 27005, ISO 31000, NIST SP 800-30, projets 360**
+**Risques, conformité, incidents : un seul plan d'action.** La plateforme open-source de gestion des risques cyber et métier, et de GRC — EBIOS RM, ISO/IEC 27005, ISO 31000, NIST SP 800-30, projets 360
 
 [![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)](https://nextjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-blue?logo=typescript)](https://www.typescriptlang.org/)
@@ -32,11 +32,18 @@
 
 Chaque module est activable par organisation : un cabinet peut s'en tenir à l'analyse de risques, une banque activer toute la chaîne de gouvernance.
 
-### Le problème qu'ACRA résout
+### Le but : un seul plan d'action
 
-Une analyse de risques rigoureuse est exigeante (EBIOS RM compte 5 ateliers interconnectés ; ISO/IEC 27005 et NIST SP 800-30 imposent leur propre processus), et elle ne vaut que si ses conclusions sont suivies : conformité, contrôles, dérogations, actions. En pratique, ces informations vivent dans des tableurs séparés, maintenus à la main.
+Risque, exigence de conformité, incident, fournisseur : tout finit par une action à mener. Avec l'IA, les analyses et les contrôles se multiplient, et les constats aussi. Sans précaution, chacun ouvre son propre mini-plan.
 
-ACRA réunit ces maillons : un **assistant méthodologique** qui guide pas à pas avec des exemples cliquables et maintient la cohérence de l'analyse, relié aux **référentiels, contrôles et plans d'action** de l'organisation, avec des exports (PDF, Word, PowerPoint, Excel) prêts pour le comité ou l'auditeur.
+ACRA fait l'inverse : **plus de constats, pas plus de plans**.
+
+- **Compléter avant de créer** : quand une action proche existe déjà, ACRA la propose. Vous y ajoutez un *ajustement*, avec sa raison et son demandeur.
+- **Une action, une ligne** : elle garde toutes ses origines (risque, exigence, constat, incident) et n'est comptée qu'une fois.
+- **Le responsable voit tout** : une seule feuille de route, avec ce qui lui est demandé, pourquoi et pour quand. L'organisation peut exiger son accord avant de retenir un ajustement.
+- **La vision macro seulement** : le détail des tâches reste dans votre outil de projet, le budget dans votre outil comptable. ACRA garde leurs références et exporte la feuille de route vers Excel.
+
+En amont, un **assistant méthodologique** guide l'analyse pas à pas, avec des exemples cliquables. En aval, les exports (PDF, Word, PowerPoint, Excel) sont prêts pour le comité ou l'auditeur. Le besoin détaillé : [Un seul plan d'action](docs/specs/plan-action-unique.md).
 
 ### Pour qui ?
 
@@ -155,7 +162,7 @@ Risque opérationnel complet d'un projet, démarche **ISO 31000:2018** : questio
 - Export **Excel (.xlsx)** avec toutes les données tabulaires par onglet
 - Export **JSON** (sauvegarde complète, réimportable) et **CSV** (données tabulaires)
 - Import d'analyse depuis JSON ou CSV
-- **Packs comités** (PDF) avec **bandeau « niveau de risque global »** (feux tricolores ÉLEVÉ / MODÉRÉ / MAÎTRISÉ) pour saisir le message d'un dossier en un coup d'œil
+- **Packs comités** (PDF) avec **bandeau « niveau de risque global »** (feux tricolores MAJEUR / MODÉRÉ / MINEUR) pour saisir le message d'un dossier en un coup d'œil
 
 ### 🗄️ Protection des données (DPO / RGPD)
 
@@ -219,18 +226,26 @@ démonstration de bout en bout : [`docs/demo/mcp-projet-360.md`](docs/demo/mcp-p
 
 ## 🎬 Démo
 
-![Démo ACRA — parcours complet d'une analyse de risques](docs/screenshots/acra-demo.gif)
+![Démo ACRA — l'accueil, le tableau de bord et les principaux modules](docs/screenshots/acra-demo.gif)
 
 ## 📸 Aperçu de l'interface
 
 | | Thème clair | Thème sombre |
 |---|---|---|
+| **Page d'accueil** | ![](docs/screenshots/accueil-light.png) | ![](docs/screenshots/accueil-dark.png) |
+| **Plans d'action** | ![](docs/screenshots/plans-action-light.png) | ![](docs/screenshots/plans-action-dark.png) |
+| **Fiche d'une action (origines et ajustements)** | ![](docs/screenshots/plan-fiche-light.png) | ![](docs/screenshots/plan-fiche-dark.png) |
+| **Feuille de route** | ![](docs/screenshots/plan-feuille-light.png) | ![](docs/screenshots/plan-feuille-dark.png) |
 | **Tableau de bord** | ![](docs/screenshots/dashboard-light.png) | ![](docs/screenshots/dashboard-dark.png) |
 | **Mes analyses** | ![](docs/screenshots/analyses-light.png) | ![](docs/screenshots/analyses-dark.png) |
 | **Atelier 1 — Cadrage & socle** | ![](docs/screenshots/atelier1-light.png) | ![](docs/screenshots/atelier1-dark.png) |
 | **Atelier 5 — Traitement du risque** | ![](docs/screenshots/atelier5-light.png) | ![](docs/screenshots/atelier5-dark.png) |
 | **Cartographie des risques** | ![](docs/screenshots/risques-light.png) | ![](docs/screenshots/risques-dark.png) |
 | **Atelier 3 — Cartographie de l'écosystème** | ![](docs/screenshots/ecosystem-radar-light.png) | ![](docs/screenshots/ecosystem-radar-dark.png) |
+| **Projet 360** | ![](docs/screenshots/projet-360-light.png) | ![](docs/screenshots/projet-360-dark.png) |
+| **Incidents & pertes** | ![](docs/screenshots/grc-incidents-light.png) | ![](docs/screenshots/grc-incidents-dark.png) |
+| **Conformité** | ![](docs/screenshots/grc-conformite-light.png) | ![](docs/screenshots/grc-conformite-dark.png) |
+| **Maturité** | ![](docs/screenshots/maturite-light.png) | ![](docs/screenshots/maturite-dark.png) |
 | **Configuration (échelles & matrice)** | ![](docs/screenshots/configuration-light.png) | ![](docs/screenshots/configuration-dark.png) |
 | **Administration** | ![](docs/screenshots/admin-light.png) | ![](docs/screenshots/admin-dark.png) |
 | **Journal d'audit** | ![](docs/screenshots/admin-audit-light.png) | ![](docs/screenshots/admin-audit-dark.png) |
@@ -265,9 +280,9 @@ Au-delà de l'analyse de risques (EBIOS RM, ISO/IEC 27005, ISO 31000, NIST SP 80
 modèle des **trois lignes de défense**, pensé pour les entités régulées (banque, assurance,
 santé) et aligné sur **DORA**, **NIS2** et **ISO/IEC 27001/27002**. Chaque module est
 activable par organisation ; la navigation bascule automatiquement en « mode GRC » dès
-qu'un module de 2ᵉ/3ᵉ ligne est actif, avec six menus : **Pilotage**, **Gestion des risques**, **Registres** (risques, campagnes, processus,
-incidents, TIC, RGPD, IA), **Contrôle & audit**, **Conformité** et **Réglementaire** (DORA, suivi régulateur, tests de
-résilience, rapports).
+qu'un module de 2ᵉ/3ᵉ ligne est actif, avec cinq menus : **Pilotage**, **Gestion des risques**, **Registres** (risques, processus,
+incidents, TIC, RGPD, IA), **Conformité** et **Réglementaire** (DORA, suivi régulateur, tests de
+résilience, rapports) — un sixième, **Contrôle & audit**, apparaît si ces modules sont activés.
 
 **Contenu sectoriel** : catalogues de processus, risques, contrôles-types, KRI et missions d'audit par secteur
 (banque, assurance, mutuelle, santé, protection sociale, secteur public, industrie, défense, éducation, agricole,
@@ -304,8 +319,6 @@ La **couverture dérivée** d'un référentiel : le statut de chaque exigence (c
 partiel / anomalie / non couvert) est calculé à partir des **contrôles réels** qui la
 couvrent et des constats d'audit — ici la PSSI StarBank couverte par les contrôles permanents.
 
-<img src="docs/screenshots/grc-couverture-light.png" width="49%"> <img src="docs/screenshots/grc-couverture-dark.png" width="49%">
-
 ### 🚨 Incidents & pertes — reporting DORA (art. 19)
 
 Déclaration en 1ʳᵉ ligne, qualification en 2ᵉ ligne, pertes en logique **LDC** (brut,
@@ -328,7 +341,7 @@ RCSA) et **campagnes de contrôle N1**. En 3ᵉ ligne, l'**audit interne** plani
 missions, formule des **constats** (criticité + recommandation) et suit leur résolution ;
 les recommandations du **régulateur** (ACPR/BCE) sont suivies dans le même flux.
 
-<img src="docs/screenshots/grc-controles-light.png" width="49%"> <img src="docs/screenshots/grc-audit-light.png" width="49%">
+> 🚧 Modules **en cours d'enrichissement**, activables par l'administrateur : à évaluer avant un usage courant.
 
 ### 🛡️ Conformité & 🗂️ Bibliothèque documentaire
 
@@ -336,7 +349,9 @@ Suivi de la **conformité** par référentiel (heatmap multi-organisations, expo
 CSV/PDF) et **bibliothèque documentaire** GRC (PSSI, stratégies, politiques) : dépôt
 versionné, rattaché à un référentiel / risque / organisation, téléchargement authentifié.
 
-<img src="docs/screenshots/grc-conformite-light.png" width="49%"> <img src="docs/screenshots/grc-documents-light.png" width="49%">
+<img src="docs/screenshots/grc-conformite-light.png" width="49%"> <img src="docs/screenshots/grc-conformite-dark.png" width="49%">
+
+<img src="docs/screenshots/grc-documents-light.png" width="49%">
 
 ### 📄 Productions réglementaires prêtes à l'emploi
 
@@ -346,12 +361,6 @@ versionné, rattaché à un référentiel / risque / organisation, téléchargem
 - **Rapport annuel de contrôle interne** — 3 lignes de défense + volet résilience DORA (PDF **et PPTX**)
 - **Registre DORA ITS** des incidents majeurs (art. 19) et **registre d'information des tiers TIC** (art. 28) — CSV
 - **Cartographie des risques** (PDF)
-
-Exemple — **rapport annuel de contrôle interne** (généré depuis les données de démo StarBank) :
-appréciation d'ensemble, points d'attention, puis synthèse par ligne de défense (contrôle
-permanent, gestion des risques & conformité, audit) et volet résilience DORA.
-
-<img src="docs/screenshots/grc-rapport-controle-interne.png" width="60%">
 
 ---
 
@@ -540,7 +549,7 @@ réseau) les endpoints `/api/cron/*`, authentifiés par le jeton **`CRON_SECRET`
 | Alertes DORA — e-mail **urgent** dédié aux RSSI et gestionnaires des risques : notification initiale dès qu'elle est due, rapport intermédiaire 24 h avant, rapport final 7 jours avant, et tout retard (DORA art. 19) ; une alerte par phase et par statut | `alertes-dora` | toutes les heures |
 | Relances — **un seul e-mail de synthèse par personne**, toutes organisations confondues : questionnaires, préconisations et plans d'action (avant échéance, retard, puis mensuelle par défaut), recommandations d'audit, contrôles à exécuter, dérogations arrivant à expiration, contrats TIC (90 jours avant la fin), tests de résilience, KRI sans mesure, documents à revoir, campagnes de contrôle incomplètes, missions d'audit non démarrées, échéances d'analyse, invitations non acceptées, décisions en attente (préconisation ou recommandation à vérifier, analyse / projet 360 à approuver, dérogation en revue, risques résiduels à accepter). Les anciennes tâches `controles-echeances`, `audit-rappels` et `derogations-expiry` restent appelables : elles exécutent ce même passage, sans double envoi | `relances` | quotidien 06:00 |
 | Récapitulatif « Mes actions » — un e-mail par personne, une section par organisation : actions dont elle est porteuse en retard ou à échéance proche, et validations qui l'attendent ; lien vers `/actions?mine=1` (connexion requise, aucun jeton ni pièce jointe). Fréquence du rapport « Mes actions » (hebdomadaire par défaut, réglable par l'ADMIN), horizon et plafond réglables, désactivable par chacun depuis son profil ; rien à signaler → pas d'e-mail | `recap-mes-actions` | quotidien 07:00 (envoi seulement quand il est dû) |
-| Tableau de bord mensuel aux RSSI et gestionnaires des risques — un e-mail par personne, une section par organisation : indicateurs clés (risques élevés et hors appétit, plans d'action en retard, incidents et pertes du mois, contrôles, audit, préconisations, KRI, dérogations, décisions en attente) et points d'attention nommés. Inclut la synthèse des dérogations (`derogations-digest` reste un alias). Un seul envoi par mois | `tableau-bord-mensuel` | mensuel, le 1er à 08:00 |
+| Tableau de bord mensuel aux RSSI et gestionnaires des risques — un e-mail par personne, une section par organisation : indicateurs clés (risques majeurs ou critiques, risques hors appétit, plans d'action en retard, incidents et pertes du mois, contrôles, audit, préconisations, KRI, dérogations, décisions en attente) et points d'attention nommés. Inclut la synthèse des dérogations (`derogations-digest` reste un alias). Un seul envoi par mois | `tableau-bord-mensuel` | mensuel, le 1er à 08:00 |
 
 > Sans `CRON_SECRET`, les endpoints répondent `503` et le `scheduler` reste inactif
 > (aucune boucle de redémarrage). Les traitements sont **idempotents** : un double

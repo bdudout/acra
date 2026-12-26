@@ -98,7 +98,7 @@ export const readStrategieTool = outil({
         : Promise.resolve([]),
     ])
     const nomKri = new Map(kris.map(k => [k.id, k.intitule]))
-    const titres = new Map(items.map(i => [`${i.source}:${i.sourceId}`, i.titre]))
+    const titres = new Map(items.flatMap(i => [`${i.source}:${i.sourceId}`, ...(i.cles ?? [])].map(c => [c, i.titre] as const)))
     const ids = (x: { referenceInterne: string | null; identifiantsExternes: unknown }) => ({ referenceInterne: x.referenceInterne ?? null, identifiantsExternes: lireIdentifiantsExternes(x.identifiantsExternes) })
 
     return toolText({

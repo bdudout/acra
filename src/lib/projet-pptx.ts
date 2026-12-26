@@ -8,7 +8,7 @@
 import PptxGenJS from 'pptxgenjs'
 import type { Locale, Translations } from '@/lib/i18n'
 import { patternLabel } from '@/lib/patterns-archi'
-import { buildRiskMatrixModel, type ScaleConfig } from '@/lib/risk-scale'
+import { buildRiskMatrixModel, traduirePalier, type ScaleConfig } from '@/lib/risk-scale'
 import type { IndicateursProjet } from '@/lib/projet-indicateurs'
 
 const C = {
@@ -319,8 +319,8 @@ export function donneesProjetPptx({ vue, plans, parDomaine, t, locale, now }: {
     risques: {
       total: vue.synthese.total, aTraiter: vue.synthese.aTraiter, acceptables: vue.synthese.acceptables,
       sansPlan: ind.risquesATraiterSansPlan, reductionPct: ind.reductionPct, horsAppetit: ind.residuelsHorsAppetit,
-      paliers: vue.synthese.paliers,
-      principaux: vue.synthese.principaux.map(r => ({ nom: r.nom, niveau: r.niveau, palier: r.palier.label, couleur: r.palier.couleur, domaine: r.domaine ? domaines[r.domaine] ?? r.domaine : null })),
+      paliers: vue.synthese.paliers.map(p => ({ ...p, label: traduirePalier(p.label, t.niveauxRisque) })),
+      principaux: vue.synthese.principaux.map(r => ({ nom: r.nom, niveau: r.niveau, palier: traduirePalier(r.palier.label, t.niveauxRisque), couleur: r.palier.couleur, domaine: r.domaine ? domaines[r.domaine] ?? r.domaine : null })),
       parDomaine: parDomaine.map(x => ({ label: x.domaine ? domaines[x.domaine] ?? x.domaine : '—', total: x.total })),
     },
     plans: {

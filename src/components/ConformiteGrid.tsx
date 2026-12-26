@@ -18,7 +18,7 @@
 
 import { IdCard } from 'lucide-react'
 import { formatDate } from '@/lib/format'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useTranslation } from '@/lib/i18n/context'
 import { apiErrorMessage } from '@/lib/api-error'
@@ -56,6 +56,10 @@ interface Props {
   showVulnCatalog?: boolean
   /** Ce que constatent le contrôle permanent et l'audit, par exigence (page de conformité). */
   constats?: Map<string, ConstatSurExigence>
+  /** Page dédiée (socle) : liste sans défilement interne, textes et boutons plus grands. L'atelier 1 garde la zone défilante. */
+  pleineHauteur?: boolean
+  /** Contenu placé entre les compteurs et la recherche (historique, registre des traitements). */
+  apresStatistiques?: ReactNode
 }
 
 /** État dérogation d'un contrôle, dérivé de la liste des dérogations de l'analyse. */
@@ -73,7 +77,7 @@ const STATUT_STYLE: Record<ConformiteStatut, { on: string; dot: string }> = {
  * est activée (OrganizationConfig.conformiteActive). Les non-conformités dérivées
  * forment le catalogue de vulnérabilités (cf. lib/conformite.ts).
  */
-export default function ConformiteGrid({ controles, entries, onChange, readOnly = false, derogationCtx, traitementCtx, onTraitementsChanged, showVulnCatalog = true, constats }: Props) {
+export default function ConformiteGrid({ controles, entries, onChange, readOnly = false, derogationCtx, traitementCtx, onTraitementsChanged, showVulnCatalog = true, constats, pleineHauteur = false, apresStatistiques }: Props) {
   const { t, locale } = useTranslation()
   const [search, setSearch] = useState('')
 
@@ -116,10 +120,10 @@ export default function ConformiteGrid({ controles, entries, onChange, readOnly 
     if (!traitementCtx) return
     const res = await fetch(`/api/organizations/${traitementCtx.orgId}/plans-actions?type=CONFORMITE&targetId=${encodeURIComponent(traitementCtx.referentiel)}`)
       .then(r => r.ok ? r.json() : null).catch(() => null)
-    const plans: Array<{ id: string; titre: string; porteur: string | null; echeance: string | null; priorite: string; statut: string; liens?: { type: string; targetId: string; ref?: string | null }[] }> = Array.isArray(res?.plans) ? res.plans : []
+    const plans: Array<{ id: string; titre: string; porteur: string | null; echeance: string | null; priorite: string; statut: string; liens?: { type: string; targetId: string; ref?: string | null; enAttente?: boolean }[] }> = Array.isArray(res?.plans) ? res.plans : []
     const m = new Map<string, PlanActionEditValue>()
     for (const p of plans) {
-      const lien = (p.liens ?? []).find(l => l.type === 'CONFORMITE' && l.targetId === traitementCtx.referentiel && l.ref)
+      const lien = (p.liens ?? []).find(l => l.type === 'CONFORMITE' && l.targetId === traitementCtx.referentiel && l.ref && !l.enAttente)
       if (lien?.ref && !m.has(lien.ref)) m.set(lien.ref, { id: p.id, titre: p.titre, porteur: p.porteur, echeance: p.echeance, priorite: p.priorite, statut: p.statut })
     }
     setPaByRef(m)
@@ -196,7 +200,7 @@ export default function ConformiteGrid({ controles, entries, onChange, readOnly 
     const q = search.toLowerCase().trim()
     if (!q) return controles
     return controles.filter(c =>
-      c.ref.toLowerCase().includes(q) || c.nom.toLowerCase().includes(q) || c.description.toLowerCase().includes(q)
+      c.ref.toLowerCase().includes(q) || c.nom.toLowerCase().includes(q) || (c.description ?? '').toLowerCase().includes(q)
     )
   }, [controles, search])
 
@@ -262,47 +266,57 @@ export default function ConformiteGrid({ controles, entries, onChange, readOnly 
     onChange([...entries.filter(e => e.ref !== ref), { ...prev, traitement }])
   }
 
+  const plein = pleineHauteur
+  const Titre = plein ? 'h2' : 'h3'
+  // Pastilles de traitement : taille historique dans l'atelier, texte de 14 px et cible tactile sur la page dédiée.
+  const pastille = plein ? 'inline-flex min-h-8 items-center px-3 py-1 text-sm pointer-coarse:min-h-11' : 'px-2 py-0.5 text-[11px]'
+  const compteur = `rounded-lg border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-gray-800 ${plein ? '' : 'text-center'}`
+  const legende = plein ? 'text-sm text-gray-600' : 'text-xs text-gray-500 dark:text-gray-400'
+
   return (
     <div>
-      <h3 className="font-semibold text-gray-800 mb-1">{t.conformite.gridTitle}</h3>
-      <p className="text-xs text-gray-500 mb-3">{t.conformite.gridIntro}</p>
+      <Titre className={plein ? 'mb-1 text-xl font-semibold text-gray-900' : 'font-semibold text-gray-800 mb-1'}>{t.conformite.gridTitle}</Titre>
+      <p className={`mb-3 ${plein ? 'text-base text-gray-600' : 'text-xs text-gray-500'}`}>{t.conformite.gridIntro}</p>
 
       {/* Statistiques */}
       <div className="grid grid-cols-3 gap-3 mb-4">
-        <div className="rounded-lg border border-gray-200 bg-white p-3 text-center dark:border-gray-700 dark:bg-gray-800">
+        <div className={compteur}>
           <div className="text-2xl font-bold text-ebios-700 dark:text-ebios-300">{stats.tauxConformite}%</div>
-          <div className="text-xs text-gray-500 dark:text-gray-400">{t.conformite.statTaux}</div>
+          <div className={legende}>{t.conformite.statTaux}</div>
         </div>
-        <div className="rounded-lg border border-gray-200 bg-white p-3 text-center dark:border-gray-700 dark:bg-gray-800">
+        <div className={compteur}>
           <div className="text-2xl font-bold text-gray-800 dark:text-gray-100">{stats.evalues}/{stats.total}</div>
-          <div className="text-xs text-gray-500 dark:text-gray-400">{t.conformite.statEvalues}</div>
+          <div className={legende}>{t.conformite.statEvalues}</div>
         </div>
-        <div className="rounded-lg border border-gray-200 bg-white p-3 text-center dark:border-gray-700 dark:bg-gray-800">
+        <div className={compteur}>
           <div className="text-2xl font-bold text-red-600 dark:text-red-400">{nonConformites.length}</div>
-          <div className="text-xs text-gray-500 dark:text-gray-400">{t.conformite.statNonConf}</div>
+          <div className={legende}>{t.conformite.statNonConf}</div>
         </div>
       </div>
+
+      {apresStatistiques && <div className="mb-6 space-y-3">{apresStatistiques}</div>}
 
       <input
         type="text"
         value={search}
         onChange={e => setSearch(e.target.value)}
         placeholder={t.conformite.searchPh}
-        className="input w-full mb-3 text-sm"
+        aria-label={t.conformite.searchPh}
+        className={`input w-full mb-3 ${plein ? 'text-base' : 'text-sm'}`}
       />
 
       {/* Grille */}
-      <div className="space-y-2 max-h-112 overflow-y-auto pr-1">
+      <div className={plein ? 'space-y-2' : 'space-y-2 max-h-112 overflow-y-auto pr-1'}>
         {filtered.map(c => {
           const entry = byRef.get(c.ref)
           const showComment = entry && (entry.statut === 'partiel' || entry.statut === 'non_conforme')
           return (
             <div key={c.ref} id={`ctrl-${c.ref}`}
-              className={`rounded-lg border bg-white p-3 scroll-mt-24 transition-shadow dark:bg-gray-800 ${highlight === c.ref ? 'border-ebios-400 ring-2 ring-ebios-400/60' : 'border-gray-200 dark:border-gray-700'}`}>
+              className={`rounded-lg border bg-white p-3 scroll-mt-28 transition-shadow dark:bg-gray-800 ${highlight === c.ref ? 'border-ebios-400 ring-2 ring-ebios-400/60' : 'border-gray-200 dark:border-gray-700'}`}>
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-gray-800 dark:text-gray-100">
-                    <span className="text-gray-400 dark:text-gray-500 mr-1.5">{c.ref}</span>{c.nom}
+                  <p className={`font-medium text-gray-800 dark:text-gray-100 ${plein ? 'text-base' : 'text-sm'}`}>
+                    <span className={`mr-1.5 ${plein ? 'text-gray-600' : 'text-gray-400 dark:text-gray-500'}`}>{c.ref}</span><span>{c.nom}</span>
                   </p>
                   <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 line-clamp-2">{c.description}</p>
                   {(() => {
@@ -310,7 +324,7 @@ export default function ConformiteGrid({ controles, entries, onChange, readOnly 
                     if (!k) return null
                     const cc = t.conformiteConstats
                     const tone = k.statut === 'ANOMALIE' ? 'bg-red-50 text-red-800 dark:bg-red-500/10 dark:text-red-200' : k.statut === 'CONFORME' ? 'bg-green-50 text-green-800 dark:bg-green-500/10 dark:text-green-200' : 'bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-200'
-                    return <p data-testid="constat-exigence" className={`mt-1 inline-block rounded-sm px-1.5 py-0.5 text-[11px] ${tone}`}>
+                    return <p data-testid="constat-exigence" className={`mt-1 inline-block rounded-sm px-1.5 py-0.5 ${plein ? 'text-sm' : 'text-[11px]'} ${tone}`}>
                       {cc.statuts[k.statut as 'ANOMALIE' | 'CONFORME' | 'PARTIEL']} — {cc.detail.replace('{c}', String(k.nbControles)).replace('{a}', String(k.nbAnomaliesAudit)).replace('{q}', String(k.nbAnomaliesControle ?? 0))}
                       {k.divergent && <strong className="ml-1">· {cc.divergent}</strong>}
                       {k.divergent && !readOnly && <button type="button" className="ml-2 underline" onClick={() => appliquerConstat(c.ref)}>{cc.appliquer}</button>}
@@ -325,9 +339,10 @@ export default function ConformiteGrid({ controles, entries, onChange, readOnly 
                         key={s}
                         type="button"
                         disabled={readOnly}
+                        aria-pressed={active}
                         onClick={() => setStatut(c.ref, s)}
-                        className={`px-2 py-1 rounded text-xs font-medium border transition-colors ${
-                          active ? STATUT_STYLE[s].on : 'bg-white text-gray-500 border-gray-300 hover:border-gray-400 dark:bg-gray-900 dark:text-gray-300 dark:border-gray-600'
+                        className={`${plein ? 'min-h-9 px-3 py-1 text-sm pointer-coarse:min-h-11' : 'px-2 py-1 text-xs'} rounded font-medium border transition-colors ${
+                          active ? STATUT_STYLE[s].on : `bg-white ${plein ? 'text-gray-700' : 'text-gray-500'} border-gray-300 hover:border-gray-400 dark:bg-gray-900 dark:text-gray-300 dark:border-gray-600`
                         }`}
                       >
                         {sLabels[s] ?? s}
@@ -342,14 +357,15 @@ export default function ConformiteGrid({ controles, entries, onChange, readOnly 
                   value={entry?.commentaire ?? ''}
                   onChange={e => setComment(c.ref, e.target.value)}
                   placeholder={t.conformite.commentPh}
+                  aria-label={`${c.ref} — ${t.conformite.commentPh}`}
                   disabled={readOnly}
-                  className="input w-full mt-2 text-xs"
+                  className={`input w-full mt-2 ${plein ? 'text-base' : 'text-xs'}`}
                 />
               )}
               {/* Traitement de l'écart : plan d'action / dérogation / acceptation de risque */}
               {showComment && (
                 <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] text-gray-500 dark:text-gray-400 mr-0.5">{t.conformite.traitementLabel} :</span>
+                  <span className={`mr-0.5 ${plein ? 'text-sm text-gray-600' : 'text-[11px] text-gray-500 dark:text-gray-400'}`}>{t.conformite.traitementLabel} :</span>
                   {CONFORMITE_TRAITEMENTS.map(tr => {
                     const active = entry?.traitement === tr
                     // En contexte socle (traitementCtx) : ouvrir le popover pour créer/rattacher un
@@ -364,11 +380,11 @@ export default function ConformiteGrid({ controles, entries, onChange, readOnly 
                       setPopover({ ref: c.ref, type: typeForEntryTag(tr) })
                     }
                     return (
-                      <button key={tr} type="button" disabled={readOnly} onClick={onClick}
-                        className={`px-2 py-0.5 rounded-full text-[11px] font-medium border transition-colors ${
+                      <button key={tr} type="button" disabled={readOnly} aria-pressed={active} onClick={onClick}
+                        className={`${pastille} rounded-full font-medium border transition-colors ${
                           active
                             ? 'bg-ebios-600 text-white border-ebios-600'
-                            : 'bg-white text-gray-500 border-gray-300 hover:border-gray-400 dark:bg-gray-800 dark:text-gray-400 dark:border-gray-600'
+                            : `bg-white ${plein ? 'text-gray-700' : 'text-gray-500'} border-gray-300 hover:border-gray-400 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600`
                         }`}>
                         {(t.conformite.traitements as Record<string, string>)[tr] ?? tr}
                       </button>
@@ -377,7 +393,7 @@ export default function ConformiteGrid({ controles, entries, onChange, readOnly 
                   {/* Modifier le plan d'action rattaché à ce contrôle (édition en place). */}
                   {entry?.traitement === 'plan_action' && !readOnly && paByRef.has(c.ref) && (
                     <button type="button" onClick={() => setEditingRef(editingRef === c.ref ? null : c.ref)}
-                      className="ml-1 px-2 py-0.5 rounded-full text-[11px] font-medium border border-ebios-300 text-ebios-700 hover:bg-ebios-50 dark:text-ebios-300 dark:border-ebios-500/50 dark:hover:bg-ebios-500/10">
+                      className={`ml-1 ${pastille} rounded-full font-medium border border-ebios-300 text-ebios-700 hover:bg-ebios-50 dark:text-ebios-300 dark:border-ebios-500/50 dark:hover:bg-ebios-500/10`}>
                       ✎ {t.conformite.editerAction}
                     </button>
                   )}
@@ -385,13 +401,13 @@ export default function ConformiteGrid({ controles, entries, onChange, readOnly 
                   {entry?.traitement === 'plan_action' && !readOnly && (
                     <button type="button" onClick={() => setStatut(c.ref, 'conforme')}
                       title={t.conformite.cloreActionHint}
-                      className="ml-1 px-2 py-0.5 rounded-full text-[11px] font-medium border border-green-600 text-green-700 hover:bg-green-50 dark:text-green-300 dark:border-green-500/50 dark:hover:bg-green-500/10">
+                      className={`ml-1 ${pastille} rounded-full font-medium border border-green-600 text-green-700 hover:bg-green-50 dark:text-green-300 dark:border-green-500/50 dark:hover:bg-green-500/10`}>
                       ✓ {t.conformite.cloreAction}
                     </button>
                   )}
                   {/* Dérogation / acceptation soumise à validation (C-5) : pas encore en vigueur. */}
                   {traitementCtx && traitements.some(x => x.statut === 'EN_ATTENTE_VALIDATION' && x.refs.includes(c.ref)) && (
-                    <span className="ml-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
+                    <span className={`ml-1 ${pastille} rounded-full font-medium bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300`}>
                       {(t.conformite.traitementStatuts as Record<string, string>).EN_ATTENTE_VALIDATION}
                     </span>
                   )}

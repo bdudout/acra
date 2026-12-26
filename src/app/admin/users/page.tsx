@@ -9,10 +9,14 @@ import { useTranslation } from '@/lib/i18n/context'
 import { apiErrorMessage } from '@/lib/api-error'
 import { formatDate } from '@/lib/format'
 import ConfirmDialog from '@/components/ConfirmDialog'
-import { AlertTriangle, CheckCircle2, Download, FileText, KeyRound, UserPlus, Users, X, XCircle } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Copy, Download, FileText, Info, KeyRound, PauseCircle, UserPlus, Users, X, XCircle } from 'lucide-react'
 import AdminNav from '@/components/AdminNav'
+import EnTetePage from '@/components/ui/EnTetePage'
+import MenuActions from '@/components/ui/MenuActions'
+import SectionRepliable from '@/components/ui/SectionRepliable'
+import { CARTES } from '@/components/tableau-cartes'
 import ReassignAnalysesDialog from '@/components/ReassignAnalysesDialog'
-import { ROLE_COLORS, ROLES_ATTRIBUABLES, type UserRole } from '@/lib/permissions'
+import { ROLES_ATTRIBUABLES, type UserRole } from '@/lib/permissions'
 import { statistiquesRoles, roleAffiche, apresChangementRole } from '@/lib/admin-users-stats'
 import { useModalA11y } from '@/lib/use-modal-a11y'
 
@@ -189,7 +193,7 @@ export default function AdminUsersPage() {
   function confirmSuspend(user: UserItem) {
     setPendingConfirm(user.isActive
       ? { message: t.admin.suspendConfirm(user.email), action: () => toggleSuspend(user),
-          title: t.admin.suspendTitle, confirmLabel: t.admin.suspendConfirmBtn, icon: '⏸️', variant: 'warning' }
+          title: t.admin.suspendTitle, confirmLabel: t.admin.suspendConfirmBtn, icon: <PauseCircle size={22} className="text-amber-600" aria-hidden="true" />, variant: 'warning' }
       : { message: t.admin.activateConfirm(user.email), action: () => toggleSuspend(user),
           title: t.admin.activateTitle, confirmLabel: t.admin.activateConfirmBtn, icon: <CheckCircle2 size={22} className="text-green-500" aria-hidden="true" />, variant: 'success' })
   }
@@ -326,29 +330,27 @@ export default function AdminUsersPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <Navbar />
-      <main id="main-content" className="max-w-6xl mx-auto px-4 py-8">
+      <main id="main-content" className="cadre py-8">
 
         <AdminNav active="users" />
 
-        {/* En-tête */}
-        <div className="mb-6">
-          <h1 className="text-2xl font-bold text-gray-900">{t.admin.pageTitle}</h1>
-          <p className="text-gray-500 mt-1">{t.admin.pageSubtitle}</p>
-        </div>
-
-        {/* KPI rôles */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-6">
-          {roleStats.map(({ role, count }) => (
-            // La description du rôle est disponible au survol (tooltip), ici même —
-            // pas besoin de descendre jusqu'au guide en bas de page.
-            <div key={role} className="card p-4 text-center cursor-help" title={t.roleDescriptions[role]}>
-              <div className="text-2xl font-bold text-gray-800">{count}</div>
-              <div className={`text-xs mt-1 px-2 py-0.5 rounded-full inline-block font-medium ${ROLE_COLORS[role]}`}>
-                {t.roles[role]}
-              </div>
-            </div>
-          ))}
-        </div>
+        <EnTetePage titre={t.admin.pageTitle} sousTitre={t.admin.pageSubtitle} actions={<>
+          <button
+            type="button"
+            onClick={() => { setShowCreate(v => !v); setCreateError(null) }}
+            className="btn-primary flex items-center gap-2 text-sm"
+          >
+            {showCreate ? <X size={16} aria-hidden="true" /> : <UserPlus size={16} aria-hidden="true" />}
+            {showCreate ? t.admin.createCancel : t.admin.createBtn}
+          </button>
+          <button
+            type="button"
+            onClick={() => { setShowImport(v => !v); setImportError(null) }}
+            className="btn-secondary flex items-center gap-2 text-sm"
+          >
+            <Download size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.admin.bulkImport.btn}
+          </button>
+        </>} />
 
         {/* Messages */}
         {error && (
@@ -368,50 +370,32 @@ export default function AdminUsersPage() {
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="font-semibold text-amber-800 text-sm mb-1"><KeyRound size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.admin.tempPwdTitle}</div>
-                <p className="text-xs text-amber-700 mb-2">{t.admin.tempPwdHint}</p>
+                <p className="text-sm text-amber-800 mb-2">{t.admin.tempPwdHint}</p>
                 <div className="text-sm text-gray-700">
                   <div><span className="text-gray-500">{t.admin.createEmail}:</span> <span className="font-medium">{createdCreds.email}</span></div>
-                  <div className="mt-1 flex items-center gap-2">
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
                     <span className="text-gray-500">{t.admin.tempPwdLabel}:</span>
                     <code className="px-2 py-1 bg-white border border-amber-200 rounded-sm font-mono text-sm select-all">{createdCreds.password}</code>
                     <button
                       type="button"
                       onClick={async () => { await navigator.clipboard?.writeText(createdCreds.password); setCopied(true) }}
-                      className="text-xs px-2 py-1 rounded-sm border border-amber-300 text-amber-700 hover:bg-amber-100"
+                      className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-amber-300 px-2 text-sm text-amber-800 hover:bg-amber-100 pointer-coarse:min-h-11"
                     >
-                      {copied ? t.admin.tempPwdCopied : t.admin.tempPwdCopy}
+                      <Copy size={14} aria-hidden="true" /> {copied ? t.admin.tempPwdCopied : t.admin.tempPwdCopy}
                     </button>
                   </div>
                 </div>
               </div>
-              <button type="button" onClick={() => setCreatedCreds(null)} className="text-amber-500 hover:text-amber-700 text-sm" aria-label={t.close}>✕</button>
+              <button type="button" onClick={() => setCreatedCreds(null)} className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-amber-800 hover:bg-amber-100 pointer-coarse:size-11" aria-label={t.close}><X size={18} aria-hidden="true" /></button>
             </div>
           </div>
         )}
 
-        {/* Créer un compte / Importer */}
-        <div className="mb-6">
-          <div className="flex gap-3 flex-wrap">
-          <button
-            type="button"
-            onClick={() => { setShowCreate(v => !v); setCreateError(null) }}
-            className="btn-primary flex items-center gap-2"
-          >
-            {showCreate ? <X size={16} aria-hidden="true" /> : <UserPlus size={16} aria-hidden="true" />}
-            {showCreate ? t.admin.createCancel : t.admin.createBtn}
-          </button>
-          <button
-            type="button"
-            onClick={() => { setShowImport(v => !v); setImportError(null) }}
-            className="btn-secondary flex items-center gap-2"
-          >
-            <Download size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.admin.bulkImport.btn}
-          </button>
-          </div>
-
+        {/* Créer un compte / Importer : panneaux ouverts par les boutons de l’en-tête */}
+        <div className="mb-6 empty:hidden">
           {showCreate && (
             <div {...createDialogProps} aria-label={t.admin.createTitle} className="mt-4 card p-5">
-              <h2 className="font-semibold text-gray-800 mb-4">{t.admin.createTitle}</h2>
+              <h2 className="text-xl font-semibold text-gray-900 mb-4">{t.admin.createTitle}</h2>
               {createError && (
                 <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
                   <AlertTriangle size={15} className="inline align-[-0.15em] mr-1 text-amber-600" aria-hidden="true" /> {createError}
@@ -457,8 +441,8 @@ export default function AdminUsersPage() {
                     ))}
                   </select>
                 </div>
-                <div className="sm:col-span-2 text-xs text-gray-500 bg-gray-50 border border-gray-200 rounded-lg p-3">
-                  ℹ️ {t.admin.createPwdAutoHint}
+                <div className="sm:col-span-2 text-sm text-gray-600 bg-gray-50 border border-gray-200 rounded-lg p-3">
+                  <Info size={15} className="inline align-[-0.15em] mr-1" aria-hidden="true" /> {t.admin.createPwdAutoHint}
                 </div>
                 <div className="sm:col-span-2 flex gap-3 pt-2">
                   <button type="submit" disabled={creating} className="btn-primary">
@@ -478,12 +462,13 @@ export default function AdminUsersPage() {
 
           {showImport && (
             <div className="mt-4 card p-5">
-              <h2 className="font-semibold text-gray-800 mb-1">{t.admin.bulkImport.title}</h2>
-              <p className="text-xs text-gray-500 mb-3">{t.admin.bulkImport.desc}</p>
+              <h2 className="text-xl font-semibold text-gray-900 mb-1">{t.admin.bulkImport.title}</h2>
+              <p className="text-sm text-gray-600 mb-3">{t.admin.bulkImport.desc}</p>
               {importError && (
                 <div className="mb-3 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700"><AlertTriangle size={15} className="inline align-[-0.15em] mr-1 text-amber-600" aria-hidden="true" /> {importError}</div>
               )}
               <textarea
+                aria-label={t.admin.bulkImport.title}
                 value={csvText}
                 onChange={e => setCsvText(e.target.value)}
                 rows={6}
@@ -491,8 +476,8 @@ export default function AdminUsersPage() {
                 className="input w-full font-mono text-xs"
               />
               <div className="flex items-center gap-3 flex-wrap mt-3">
-                <label className="text-sm text-gray-600 cursor-pointer hover:text-gray-800">
-                  <input type="file" accept=".csv,text/csv" onChange={onCsvFile} className="hidden" />
+                <label className="inline-flex min-h-9 cursor-pointer items-center rounded-lg text-sm text-gray-700 underline-offset-2 hover:underline focus-within:ring-2 focus-within:ring-ebios-500 pointer-coarse:min-h-11">
+                  <input type="file" accept=".csv,text/csv" onChange={onCsvFile} className="sr-only" />
                   <FileText size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {t.admin.bulkImport.file}
                 </label>
                 <button type="button" onClick={importCsv} disabled={importing || !csvText.trim()} className="btn-primary ml-auto disabled:opacity-50">
@@ -507,11 +492,11 @@ export default function AdminUsersPage() {
                     <span className="px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 font-medium">{importResults.summary.exists} {t.admin.bulkImport.exists}</span>
                     <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-medium">{importResults.summary.invalid} {t.admin.bulkImport.invalid}</span>
                     {importResults.summary.created > 0 && (
-                      <button type="button" onClick={downloadImportedCreds} className="ml-auto text-ebios-600 hover:underline text-sm font-medium">⬇️ {t.admin.bulkImport.download}</button>
+                      <button type="button" onClick={downloadImportedCreds} className="ml-auto text-ebios-600 hover:underline text-sm font-medium"><Download size={15} className="inline align-[-0.15em] mr-1" aria-hidden="true" /> {t.admin.bulkImport.download}</button>
                     )}
                   </div>
                   <div className="overflow-x-auto max-h-64 overflow-y-auto">
-                    <table className="w-full text-xs">
+                    <table className="w-full text-sm">
                       <thead>
                         <tr className="text-left text-gray-500 border-b border-gray-200">
                           <th className="py-1 pr-3 font-medium">{t.admin.bulkImport.colEmail}</th>
@@ -525,7 +510,7 @@ export default function AdminUsersPage() {
                           <tr key={i} className="border-b border-gray-50">
                             <td className="py-1 pr-3">{r.email || `(ligne ${r.line})`}</td>
                             <td className="py-1 pr-3">
-                              <span className={`px-1.5 py-0.5 rounded-sm text-[10px] font-medium ${r.status === 'created' ? 'bg-green-100 text-green-700' : r.status === 'exists' ? 'bg-gray-100 text-gray-600' : 'bg-red-100 text-red-700'}`}>
+                              <span className={`px-1.5 py-0.5 rounded-sm text-xs font-medium ${r.status === 'created' ? 'bg-green-100 text-green-700' : r.status === 'exists' ? 'bg-gray-100 text-gray-600' : 'bg-red-100 text-red-700'}`}>
                                 {r.status === 'created' ? t.admin.bulkImport.stCreated : r.status === 'exists' ? t.admin.bulkImport.stExists : t.admin.bulkImport.stInvalid}
                               </span>
                             </td>
@@ -550,7 +535,7 @@ export default function AdminUsersPage() {
               aria-label={t.admin.searchPh}
               value={search}
               onChange={e => setSearch(e.target.value)}
-              className="input flex-1 text-sm min-w-[180px]"
+              className="input flex-1 text-sm min-w-[min(100%,16rem)]"
             />
             {/* Filtre de statut (#13) */}
             <div className="flex items-center gap-1 rounded-lg border border-gray-200 p-0.5 bg-gray-50">
@@ -562,57 +547,58 @@ export default function AdminUsersPage() {
                 <button
                   key={opt.key}
                   type="button"
+                  aria-pressed={statusFilter === opt.key}
                   onClick={() => setStatusFilter(opt.key)}
-                  className={`text-xs px-2.5 py-1 rounded-md font-medium transition-colors ${
-                    statusFilter === opt.key ? 'bg-white text-ebios-700 shadow-xs' : 'text-gray-500 hover:text-gray-700'
+                  className={`min-h-8 rounded-md px-3 text-sm font-medium pointer-coarse:min-h-11 ${
+                    statusFilter === opt.key ? 'bg-white text-ebios-700 shadow-xs' : 'text-gray-600 hover:text-gray-800'
                   }`}
                 >
                   {opt.label}
                   {opt.key === 'inactive' && inactiveCount > 0 && (
-                    <span className="ml-1 text-[10px] text-red-600">({inactiveCount})</span>
+                    <span className="ml-1">({inactiveCount})</span>
                   )}
                 </button>
               ))}
             </div>
-            <span className="text-sm text-gray-500">
+            <span className="text-sm text-gray-600">
               {filteredUsers.length} {filteredUsers.length > 1 ? t.admin.userPlural : t.admin.userSingular}
             </span>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-gray-100 bg-gray-50">
-                  <th scope="col" className="text-left py-3 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wide">{t.admin.colUser}</th>
-                  <th scope="col" className="text-center py-3 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wide">{t.admin.colStatus}</th>
-                  <th scope="col" className="text-center py-3 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wide">{t.admin.colCurrentRole}</th>
-                  <th scope="col" className="text-center py-3 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wide">{t.admin.colAnalyses}</th>
-                  <th scope="col" className="text-center py-3 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wide">{t.admin.colMember}</th>
-                  <th scope="col" className="text-right py-3 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wide">{t.admin.colActions}</th>
+          <div className="lg:overflow-x-auto">
+            <table className={CARTES.table}>
+              <thead className={CARTES.thead(false)}>
+                <tr>
+                  <th scope="col" className="px-3 py-3 font-semibold">{t.admin.colUser}</th>
+                  <th scope="col" className="px-3 py-3 font-semibold">{t.admin.colStatus}</th>
+                  <th scope="col" className="px-3 py-3 font-semibold">{t.admin.colCurrentRole}</th>
+                  <th scope="col" className="px-3 py-3 font-semibold">{t.admin.colAnalyses}</th>
+                  <th scope="col" className="px-3 py-3 font-semibold">{t.admin.colMember}</th>
+                  <th scope="col" className="px-3 py-3 text-right font-semibold">{t.admin.colActions}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-50">
+              <tbody className={CARTES.tbody}>
                 {filteredUsers.map(u => (
-                  <tr key={u.id} className={`hover:bg-gray-50 ${u.id === currentUserId ? 'bg-blue-50/30 dark:bg-ebios-500/10' : ''} ${!u.isActive ? 'opacity-60' : ''}`}>
-                    <td className="py-3 px-4">
-                      <div className="font-medium text-gray-800">
+                  <tr key={u.id} className={`${CARTES.tr} hover:bg-gray-50 ${u.id === currentUserId ? 'bg-ebios-50/50 dark:bg-ebios-500/10' : ''}`}>
+                    <td className={`${CARTES.td} ${CARTES.large}`}>
+                      <div className="font-medium text-gray-900 wrap-anywhere">
                         {u.name || '—'}
-                        {u.id === currentUserId && <span className="ml-2 text-xs text-ebios-600 font-normal">{t.admin.youLabel}</span>}
+                        {u.id === currentUserId && <span className="ml-2 text-sm text-ebios-700 font-normal">{t.admin.youLabel}</span>}
                       </div>
-                      <div className="text-xs text-gray-500">{u.email}</div>
+                      <div className="text-sm text-gray-600 wrap-anywhere">{u.email}</div>
                     </td>
-                    <td className="py-3 px-4 text-center">
-                      <span className={`text-xs px-2 py-1 rounded-full font-medium ${u.isActive ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                    <td className={`${CARTES.td} ${CARTES.libelle}`} data-libelle={t.admin.colStatus}>
+                      <span className={`inline-block text-sm px-2 py-0.5 rounded-full font-medium ${u.isActive ? 'bg-green-100 text-green-800' : 'bg-gray-200 text-gray-800 dark:bg-gray-700 dark:text-gray-100'}`}>
                         {u.isActive ? t.admin.activeLabel : t.admin.suspendedLabel}
                       </span>
                     </td>
-                    <td className="py-3 px-4 text-center">
+                    <td className={`${CARTES.td} ${CARTES.libelle} ${CARTES.large} max-lg:order-last`} data-libelle={t.admin.colCurrentRole}>
                       <select
                         aria-label={t.a11y.roleOf.replace('{name}', u.name || u.email)}
                         value={roleAffiche(u)}
                         onChange={e => changeRole(u.id, e.target.value as UserRole)}
                         disabled={saving === u.id || !u.isActive || (!isSuperAdmin && u.role === 'SUPER_ADMIN')}
-                        className="text-sm border border-gray-300 rounded-lg px-2 py-1.5 bg-white focus:ring-2 focus:ring-ebios-500 focus:border-transparent disabled:opacity-50"
+                        className="min-h-9 max-w-full text-sm border border-gray-300 rounded-lg px-2 py-1.5 bg-white pointer-coarse:min-h-11 max-lg:w-full focus:ring-2 focus:ring-ebios-500 focus:border-transparent disabled:opacity-50"
                       >
                         {(u.role === 'SUPER_ADMIN' && !assignableRoles.includes('SUPER_ADMIN')
                           ? [...assignableRoles, 'SUPER_ADMIN' as UserRole]
@@ -622,53 +608,36 @@ export default function AdminUsersPage() {
                         ))}
                       </select>
                     </td>
-                    <td className="py-3 px-4 text-center text-gray-600">
+                    <td className={`${CARTES.td} ${CARTES.libelle} text-gray-700 tabular-nums`} data-libelle={t.admin.colAnalyses}>
                       {u._count.analyses}
                     </td>
-                    <td className="py-3 px-4 text-center text-gray-500 text-xs">
+                    <td className={`${CARTES.td} ${CARTES.libelle} text-gray-600`} data-libelle={t.admin.colMember}>
                       {formatDate(u.createdAt, locale)}
                     </td>
-                    <td className="py-3 px-4 text-right">
+                    <td className={`${CARTES.td} ${CARTES.large} max-lg:order-last lg:text-right`}>
                       {u.id !== currentUserId && (
-                        <div className="flex items-center justify-end gap-2">
+                        <div className="flex items-center gap-2 lg:justify-end">
                           <button
                             type="button"
                             onClick={() => confirmResetPassword(u)}
                             disabled={saving === u.id}
-                            className="text-xs px-2 py-1 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50 font-medium transition-colors disabled:opacity-50 inline-flex items-center gap-1"
-                            title={t.admin.resetPwdBtn}
+                            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 pointer-coarse:min-h-11"
                           >
                             <KeyRound size={13} aria-hidden="true" /> {t.admin.resetPwdBtn}
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => confirmSuspend(u)}
-                            disabled={saving === u.id}
-                            className={`text-xs px-2 py-1 rounded-lg border font-medium transition-colors disabled:opacity-50 ${
-                              u.isActive
-                                ? 'border-amber-300 text-amber-700 hover:bg-amber-50'
-                                : 'border-green-300 text-green-700 hover:bg-green-50'
-                            }`}
-                          >
-                            {u.isActive ? t.admin.suspendBtn : t.admin.activateBtn}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => confirmDelete(u)}
-                            disabled={saving === u.id}
-                            className="text-xs px-2 py-1 rounded-lg border border-red-300 text-red-700 hover:bg-red-50 font-medium transition-colors disabled:opacity-50"
-                          >
-                            {t.admin.deleteBtn}
-                          </button>
-                          {saving === u.id && <span className="text-xs text-gray-500">⏳</span>}
+                          {/* Suspension et suppression séparées par un filet ; chacune garde sa confirmation. */}
+                          <MenuActions variante="icone" libelle={t.nav.plusActionsDe.replace('{nom}', u.name || u.email)} actions={saving === u.id
+                            ? [{ libelle: u.isActive ? t.admin.suspendBtn : t.admin.activateBtn, disabled: true }, { libelle: t.admin.deleteBtn, danger: true, disabled: true }]
+                            : [{ libelle: u.isActive ? t.admin.suspendBtn : t.admin.activateBtn, onSelect: () => confirmSuspend(u) }, { libelle: t.admin.deleteBtn, danger: true, onSelect: () => confirmDelete(u) }]} />
+                          {saving === u.id && <span role="status" className="text-sm text-gray-600">{t.saving}</span>}
                         </div>
                       )}
                     </td>
                   </tr>
                 ))}
                 {filteredUsers.length === 0 && (
-                  <tr>
-                    <td colSpan={6} className="py-8 text-center text-gray-500 italic text-sm">
+                  <tr className="max-lg:block">
+                    <td colSpan={6} className="py-8 text-center text-gray-600 text-sm max-lg:block">
                       {t.admin.noUsers}
                     </td>
                   </tr>
@@ -679,21 +648,23 @@ export default function AdminUsersPage() {
         </div>
 
         {/* Petite structure : réglage et explications à un seul endroit (Configuration › Entités et rôles) ; ici, un renvoi. */}
-        <p className="mt-6 text-sm text-gray-600 dark:text-gray-300"><Link href="/configuration/entites" className="text-ebios-600 hover:underline">{t.config.petiteStructureLien}</Link></p>
+        <p className="mt-6 text-sm text-gray-600 dark:text-gray-300"><Link href="/configuration/entites" className="text-ebios-700 hover:underline">{t.config.petiteStructureLien}</Link></p>
+
+        {/* Répartition par rôle : la description complète est juste dessous, à la demande. */}
+        <ul aria-label={t.adminDashboard.rolesTitle} className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm text-gray-700">
+          {roleStats.map(({ role, count }) => (
+            <li key={role} title={t.roleDescriptions[role]}>{t.roles[role]} <strong className="tabular-nums text-gray-900">{count}</strong></li>
+          ))}
+        </ul>
 
         {/* Guide des rôles */}
-        <div className="mt-6 card p-5">
-          <h2 className="font-semibold text-gray-800 mb-4">{t.admin.rolesGuideTitle}</h2>
+        <SectionRepliable titre={t.admin.rolesGuideTitle} className="mt-6">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {([...ROLES_ATTRIBUABLES, 'SUPER_ADMIN'] as UserRole[]).map(role => (
               <div key={role} className="p-3 rounded-lg border border-gray-100 bg-gray-50">
-                <div className="flex items-center gap-2 mb-1">
-                  <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${ROLE_COLORS[role]}`}>
-                    {t.roles[role]}
-                  </span>
-                </div>
-                <p className="text-xs text-gray-600">{t.roleDescriptions[role]}</p>
-                <div className="mt-2 space-y-0.5 text-xs text-gray-500">
+                <h3 className="mb-1 font-semibold text-gray-900">{t.roles[role]}</h3>
+                <p className="text-sm text-gray-700">{t.roleDescriptions[role]}</p>
+                <div className="mt-2 space-y-1 text-sm text-gray-600">
                   {role === 'LECTEUR' && <>
                     <div><CheckCircle2 size={15} className="inline align-[-0.15em] mr-1 text-green-600" aria-hidden="true" /> {t.admin.lecteurCan}</div>
                     <div><XCircle size={15} className="inline align-[-0.15em] mr-1 text-red-600" aria-hidden="true" /> {t.admin.lecteurCant}</div>
@@ -726,7 +697,7 @@ export default function AdminUsersPage() {
               </div>
             ))}
           </div>
-        </div>
+        </SectionRepliable>
       </main>
 
       {reassignFor && (

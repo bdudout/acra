@@ -58,6 +58,10 @@ describe('incidents — liste paginée', () => {
     expect(baseIncidents(rows, { ...f, sousEntites: false }).map(i => i.id)).toEqual(['i2'])
     expect(baseIncidents(rows, { ...f, entite: '', statut: 'CLOTURE' }).map(i => i.id)).toEqual(['i3'])
   })
+  it('?statut=OUVERTS : signalés et qualifiés, comme la tuile « Incidents ouverts » du cockpit', () => {
+    expect(lireStatut('ouverts')).toBe('OUVERTS')
+    expect(baseIncidents(rows, { statut: 'OUVERTS', entite: '', sousEntites: true, entites }).map(i => i.id)).toEqual(['i1', 'i2'])
+  })
   it('colonne Risques = intitulés joints ; recherche dans les risques', () => {
     expect(rows[0].risquesTexte).toBe('Fraude · Panne')
     expect(filtrerIncidents(rows, { q: '', colonnes: { risque: new Set(['Fraude · Panne']) } }).map(i => i.id)).toEqual(['i1'])

@@ -95,15 +95,15 @@ export default function ExpressAnalyseButton({ variant = 'button' }: Props) {
       {variant === 'button' ? (
         <button
           onClick={openModal}
-          className="btn-secondary flex items-center gap-2 text-sm text-amber-700 border-amber-300 hover:bg-amber-50"
+          className="btn-secondary flex items-center gap-2 text-sm"
           title={e.expressSubtitle}
         >
-          {e.expressBtn}
+          <Zap size={15} aria-hidden="true" /> {e.expressBtn}
         </button>
       ) : (
         <button
           onClick={openModal}
-          className="flex items-center gap-2 p-2 rounded-lg hover:bg-amber-50 text-sm text-amber-700 w-full text-left"
+          className="flex items-center gap-2 px-2 py-1.5 pointer-coarse:min-h-11 rounded-lg hover:bg-gray-50 text-sm text-gray-700 w-full text-left"
         >
           <Zap size={15} className="inline align-[-0.15em] mr-1" aria-hidden="true" />{quickLabel}
         </button>

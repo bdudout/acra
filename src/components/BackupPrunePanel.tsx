@@ -62,13 +62,13 @@ export default function BackupPrunePanel({ policy, agentAvailable, onChanged }: 
   const count = preview?.toDelete.length ?? 0
   const num = (label: string, value: number, set: (n: number) => void) => (
     <label className="flex items-center gap-1 text-sm">{label}
-      <input type="number" min={1} max={60} className="input w-16" value={value} onChange={e => set(clampKeep(Number.parseInt(e.target.value, 10)))} />
+      <input type="number" min={1} max={60} className="input w-20" value={value} onChange={e => set(clampKeep(Number.parseInt(e.target.value, 10)))} />
     </label>
   )
 
   return (
-    <div className="space-y-2">
-      <div className="flex items-center gap-3">
+    <div className="space-y-2 border-t border-gray-200 pt-4">
+      <div className="flex flex-wrap items-center gap-3">
         <button type="button" className="btn-secondary flex items-center gap-1.5 text-sm disabled:opacity-50" disabled={!agentAvailable} onClick={() => { setMessage(null); setOpen(o => !o) }}>
           <Trash2 size={14} aria-hidden="true" /> {p.open}
         </button>
@@ -76,7 +76,7 @@ export default function BackupPrunePanel({ policy, agentAvailable, onChanged }: 
       </div>
       {open && (
         <div {...dialogProps} aria-label={p.open} className="space-y-3 rounded-md border border-gray-200 p-3">
-          <p className="text-xs text-gray-500">{p.intro}</p>
+          <p className="text-sm text-gray-600">{p.intro}</p>
           <div className="flex flex-wrap gap-4">
             {num(p.keepScheduled, keepScheduled, setKeepScheduled)}
             {num(p.keepPreUpdate, keepPreUpdate, setKeepPreUpdate)}
@@ -87,7 +87,7 @@ export default function BackupPrunePanel({ policy, agentAvailable, onChanged }: 
           {preview && (count === 0 ? <p className="text-sm text-gray-600">{p.nothing}</p> : (
             <div className="space-y-2">
               <p data-testid="prune-summary" className="text-sm font-medium">{fill(p.toDelete, { n: String(count), size: size(preview.reclaimedBytes) })} · {fill(p.kept, { n: String(preview.toKeep.length) })}</p>
-              <ul className="max-h-40 overflow-y-auto text-xs text-gray-600">
+              <ul className="max-h-40 overflow-y-auto text-sm text-gray-600">
                 {preview.toDelete.map(r => (
                   <li key={r.id} data-testid="prune-row">{new Date(r.createdAt).toLocaleDateString(locale)} · {reasons[r.reason] ?? r.reason} · v{r.version} · {size(r.sizeBytes)}</li>
                 ))}

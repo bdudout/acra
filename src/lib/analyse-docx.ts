@@ -9,6 +9,7 @@ import {
   WidthType, AlignmentType, ShadingType, VerticalAlign, HeightRule, type ISectionOptions,
 } from 'docx'
 
+import { libellePalier } from './niveaux-risque-i18n'
 import { buildMatrixGrid, matrixModelFromConfig, type MatrixGrid } from './risk-matrix-grid'
 import { cleLibelleStatut } from '@/lib/analyse-statut-affichage'
 
@@ -293,7 +294,7 @@ export async function renderAnalyseDocx(analyse: Any, config: Any | null, locale
       children.push(matrixTable(grid))
       children.push(new Paragraph({ spacing: { before: 60, after: 60 }, children: [
         new TextRun({ text: `${L.axisV}  ·  ${L.axisG}      ${L.matrixLegend} : `, size: 16, color: MUTED }),
-        ...grid.legend.flatMap(l => [new TextRun({ text: ` ${l.label} `, size: 16, color: INK, shading: { type: ShadingType.CLEAR, fill: l.fill, color: 'auto' } }), new TextRun({ text: '  ', size: 16 })]),
+        ...grid.legend.flatMap(l => [new TextRun({ text: ` ${libellePalier(l.label, locale)} `, size: 16, color: INK, shading: { type: ShadingType.CLEAR, fill: l.fill, color: 'auto' } }), new TextRun({ text: '  ', size: 16 })]),
       ] }))
     }
     children.push(heading(L.matrixTitle))

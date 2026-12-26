@@ -18,12 +18,12 @@ const CAT_HEX: Record<string, string> = {
   TERRORISTE:          '#991b1b',
   AUTRE:               '#6b7280',
 }
-const hexFor = (cat: string) => CAT_HEX[cat] ?? '#6b7280'
+export const hexFor = (cat: string) => CAT_HEX[cat] ?? '#6b7280'
 
 // Marge modérée (les libellés de catégorie ne sont plus dans le SVG → pas de
 // débordement ; l'identification se fait par la liste numérotée à droite).
 const SIZE = 300
-const PAD = 22
+const PAD = 30
 const VB = SIZE + PAD * 2
 const CX = VB / 2
 const CY = VB / 2
@@ -49,7 +49,7 @@ function SrOvRadar({ sources, labels, pertinenceLabel, categoryLabels }: {
   const [active, setActive] = useState<{ c: SrOvCouple; x: number; y: number; num: number } | null>(null)
 
   if (couples.length === 0) {
-    return <p className="text-sm text-gray-400 dark:text-gray-500">{labels.empty}</p>
+    return <p className="text-sm text-gray-600">{labels.empty}</p>
   }
 
   const cats = categoriesInOrder(couples)
@@ -82,9 +82,9 @@ function SrOvRadar({ sources, labels, pertinenceLabel, categoryLabels }: {
   const rInner = coupleRadiusFor(4, RMAX) // limite de la zone prioritaire (pertinence 4)
 
   return (
-    <div className="flex flex-col sm:flex-row gap-4 items-start">
-      <div className="text-gray-300 dark:text-gray-600 w-full max-w-[380px] shrink-0">
-        <svg viewBox={`0 0 ${VB} ${VB}`} className="w-full" role="img" aria-label={pertinenceLabel}>
+    <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+      <div className="mx-auto w-full max-w-[440px] shrink-0 text-gray-400 dark:text-gray-500 lg:mx-0 lg:w-1/2">
+        <svg viewBox={`0 0 ${VB} ${VB}`} className="w-full" role="group" aria-label={`${labels.couplesTitle} — ${pertinenceLabel}`}>
           {/* Zone centrale prioritaire (pertinence forte) */}
           <circle cx={CX} cy={CY} r={rInner} className="fill-ebios-500/10 dark:fill-ebios-400/10" />
           {/* Anneaux de pertinence */}
@@ -101,12 +101,12 @@ function SrOvRadar({ sources, labels, pertinenceLabel, categoryLabels }: {
             )
           })}
 
-          {/* Repère radial de pertinence, le long de l'axe vertical haut */}
-          <text x={CX} y={CY - rInner + 12} textAnchor="middle" className="fill-ebios-600 dark:fill-ebios-300" fontSize={9} fontWeight={600}>
-            {labels.pertinence4}
+          {/* Repères de pertinence hors des anneaux, où se placent les points : au centre et au-dessus du bord. */}
+          <text x={CX} y={CY} textAnchor="middle" className="fill-ebios-700 stroke-white dark:fill-ebios-300 dark:stroke-gray-800" strokeWidth={3} paintOrder="stroke" fontSize={10} fontWeight={700}>
+            <tspan x={CX} dy={-2}>{pertinenceLabel}</tspan><tspan x={CX} dy={12}>{labels.pertinence4}</tspan>
           </text>
-          <text x={CX} y={CY - RMAX + 11} textAnchor="middle" className="fill-gray-400 dark:fill-gray-500" fontSize={9}>
-            {labels.pertinence1}
+          <text x={CX} y={CY - RMAX - 22} textAnchor="middle" className="fill-gray-600 dark:fill-gray-300" fontSize={11}>
+            {`${pertinenceLabel} ${labels.pertinence1}`}
           </text>
 
           {/* Points : un par couple SR/OV, numéroté + infobulle au survol */}
@@ -124,7 +124,7 @@ function SrOvRadar({ sources, labels, pertinenceLabel, categoryLabels }: {
                   stroke={isP1 ? '#111827' : '#ffffff'} strokeWidth={isP1 ? 1.5 : 1}
                   className={`transition-all ${isP1 ? 'dark:stroke-[#f9fafb]' : ''}`} />
                 <text x={x} y={y - (isP1 || isActive ? 9 : 8)} textAnchor="middle"
-                  className="fill-gray-600 dark:fill-gray-300" fontSize={9} fontWeight={700}>{num}</text>
+                  className="fill-gray-600 dark:fill-gray-300" fontSize={11} fontWeight={700}>{num}</text>
               </g>
             )
           })}
@@ -161,25 +161,25 @@ function SrOvRadar({ sources, labels, pertinenceLabel, categoryLabels }: {
 
       {/* Liste numérotée : chaque point = un couple source → objectif visé.
           Lève l'ambiguïté entre deux couples d'une même catégorie (recette). */}
-      <div className="text-xs space-y-2 min-w-0">
+      <div className="text-sm space-y-3 min-w-0">
         <div>
-          <p className="font-semibold text-gray-700 dark:text-gray-200">{labels.couplesTitle} ({couples.length})</p>
-          <p className="text-gray-400 dark:text-gray-500">{labels.hint}</p>
+          <p className="font-semibold text-gray-900">{labels.couplesTitle} ({couples.length})</p>
+          <p className="text-gray-600">{labels.hint}</p>
         </div>
-        <ol className="space-y-1">
+        <ol className="space-y-2">
           {ordered.map(c => (
             <li key={c.id}
               className={`flex items-start gap-2 rounded-sm px-1 -mx-1 cursor-default transition-colors ${active?.c.id === c.id ? 'bg-ebios-50 dark:bg-ebios-500/15' : ''}`}
               onMouseEnter={() => { const p = placedById.get(c.id); if (p) setActive(p) }}
               onMouseLeave={() => setActive(null)}>
-              <span className="w-4 text-right tabular-nums text-gray-400 dark:text-gray-500 shrink-0">{numById.get(c.id)}</span>
-              <span className="w-2.5 h-2.5 rounded-full mt-0.5 shrink-0" style={{ backgroundColor: hexFor(c.categorie) }} aria-hidden />
+              <span className="w-5 text-right font-semibold tabular-nums text-gray-700 shrink-0">{numById.get(c.id)}</span>
+              <span className="w-2.5 h-2.5 rounded-full mt-1.5 shrink-0" style={{ backgroundColor: hexFor(c.categorie) }} aria-hidden />
               <span className="text-gray-700 dark:text-gray-200">
-                <span className="text-gray-500 dark:text-gray-400">{c.sourceNom || (categoryLabels[c.categorie] ?? c.categorie)}</span>
+                <span className="font-medium text-gray-900">{c.sourceNom || (categoryLabels[c.categorie] ?? c.categorie)}</span>
                 {' → '}{c.ovNom}
-                {c.priorite === 'P1' && (
-                  <span className="ml-1.5 text-[10px] px-1 py-0.5 rounded-sm bg-ebios-100 text-ebios-700 dark:bg-ebios-500/20 dark:text-ebios-300 font-medium">{labels.p1}</span>
-                )}
+                <span className="block text-gray-600">
+                  {categoryLabels[c.categorie] ?? c.categorie} · {pertinenceLabel} {c.pertinence}/4 · <span className={c.priorite === 'P1' ? 'font-semibold text-ebios-700' : ''}>{c.priorite === 'P1' ? labels.p1 : c.priorite}</span>
+                </span>
               </span>
             </li>
           ))}

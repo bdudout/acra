@@ -202,7 +202,7 @@ do_rollback() {
     # recopier le secours hôte dans le conteneur app effectivement redémarré.
     if [ -d .acra-update/rescue/documents-rescue ]; then
       "${COMPOSE[@]}" cp .acra-update/rescue/documents-rescue/. app:/app/.data/documents/ >/dev/null 2>&1 || { rollback_failed "$cause"; return 1; }
-      "${COMPOSE[@]}" exec -T -u 0 app chown -R 1001:1001 /app/.data/documents >/dev/null 2>&1 || { rollback_failed "$cause"; return 1; }
+      "${COMPOSE[@]}" exec -T --privileged -u 0 app chown -R 1001:1001 /app/.data/documents >/dev/null 2>&1 || { rollback_failed "$cause"; return 1; }
     fi
   fi
   wait_health "$FROM_SHA" || { rollback_failed "$cause"; return 1; }

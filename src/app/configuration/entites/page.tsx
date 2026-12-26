@@ -3,6 +3,7 @@ import { authOptions } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import Navbar from '@/components/Navbar'
+import EnTetePage from '@/components/ui/EnTetePage'
 import { getServerT } from '@/lib/i18n'
 import { getAnalyseScope, getEffectiveRoleForOrg } from '@/lib/org-context.server'
 import { isAdminRole, type UserRole } from '@/lib/permissions'
@@ -36,15 +37,18 @@ export default async function ConfigurationEntitesPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <Navbar />
-      <main id="main-content" className="max-w-5xl mx-auto px-4 py-8">
-        <Link href="/configuration" className="text-sm text-ebios-600 hover:underline">← {t.config.retourConfiguration}</Link>
-        <div className="mt-3">
-          {/* Cumul des rôles RSSI / RM / analyste : expliqué là où l'on attribue les rôles. */}
-          <div className="mb-6"><PetiteStructureGuide /></div>
-          <EntitesRolesManager orgId={orgId} demo={demo} />
-          <div className="mt-6"><ReferentielEntites /></div>
-          <div className="mt-6"><EntitySyncManager orgId={orgId} demo={demo} /></div>
-        </div>
+      <main id="main-content" className="cadre py-8">
+        <EnTetePage
+          avant={<Link href="/configuration" className="text-ebios-700 hover:underline">← {t.config.retourConfiguration}</Link>}
+          titre={t.entites.title}
+          sousTitre={t.entites.subtitle}
+        />
+        {/* Cumul des rôles RSSI / RM / analyste : expliqué là où l'on attribue les rôles. */}
+        <PetiteStructureGuide />
+        <div className="mt-6"><EntitesRolesManager orgId={orgId} demo={demo} /></div>
+        <div className="mt-6"><ReferentielEntites /></div>
+        {/* Connecteur d'annuaire : réglage rare, replié. */}
+        <div className="mt-6"><EntitySyncManager orgId={orgId} demo={demo} ouvertParDefaut={demo} /></div>
       </main>
     </div>
   )

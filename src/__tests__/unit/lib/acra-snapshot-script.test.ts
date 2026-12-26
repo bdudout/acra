@@ -217,6 +217,91 @@ describe('acra-snapshot restore', () => {
   })
 })
 
+describe('acra-snapshot restore — documents', () => {
+  /** `age` simulé : chiffrement = en-tête + base64 ; déchiffrement seulement avec la bonne identité. */
+  const fauxAge = () => {
+    writeFileSync(path.join(inst.bin, 'age'), `#!/bin/bash
+if [ "$1" = "-r" ]; then { echo AGE-TEST; base64 < "$5"; } > "$4"; exit 0; fi
+[ "$(cat "$3")" = "bonne-identite" ] || { echo "no identity matched" >&2; exit 1; }
+tail -n +2 "$4" | base64 -d
+`, { mode: 0o755 })
+    writeFileSync(path.join(inst.root, 'id-ok'), 'bonne-identite'); writeFileSync(path.join(inst.root, 'id-ko'), 'autre')
+  }
+  const chiffre = () => ({ ACRA_BACKUP_AGE_RECIPIENT: 'age1test' })
+  const identite = (nom = 'id-ok') => ({ ACRA_BACKUP_AGE_IDENTITY: path.join(inst.root, nom) })
+  const volume = () => path.join(inst.fake, 'volume/documents')
+  const remplir = (dir: string, contenu: string) => { rmSync(dir, { recursive: true, force: true }); mkdirSync(path.join(dir, 'org1'), { recursive: true }); writeFileSync(path.join(dir, 'org1/a.pdf'), contenu); writeFileSync(path.join(dir, '.cache'), contenu) }
+  const lire = (dir: string) => readFileSync(path.join(dir, 'org1/a.pdf'), 'utf8')
+  const point = (env: Record<string, string> = {}) => { const r = snap(['create', '--reason', 'manual', '--from-version', '1.0.4'], env); expect(r.status, r.stderr).toBe(0); return r.stdout.trim() }
+  const renommee = (depuis: number) => inst.calls().slice(depuis).some(x => x.includes('RENAME TO'))
+
+  for (const mode of ['volume Docker', 'dossier de l’hôte'] as const) {
+    const cible = () => (mode === 'volume Docker' ? volume() : path.join(inst.root, 'donnees/documents'))
+    const env = (): Record<string, string> => (mode === 'volume Docker' ? {} : { ACRA_DOCUMENTS_DIR: cible() })
+
+    it(`${mode} : point chiffré déchiffré et remis en place, sans résidu ni fichier postérieur`, () => {
+      inst = make(); fauxAge(); remplir(cible(), 'ancien')
+      const id = point({ ...env(), ...chiffre() })
+      expect(existsSync(path.join(backups(), id, 'documents.tar.gz.age'))).toBe(true)
+      remplir(cible(), 'nouveau'); writeFileSync(path.join(cible(), 'posterieur.pdf'), 'x')
+      const r = snap(['restore', id, '--yes'], { ...env(), ...identite() })
+      expect(r.status, r.stderr).toBe(0); expect(r.stdout).toMatch(/Restauré/)
+      expect(lire(cible())).toBe('ancien')
+      expect(readdirSync(cible()).sort()).toEqual(['.cache', 'org1'])
+      expect(readdirSync(path.join(backups(), id))).not.toContain('documents.tar.gz')
+    })
+
+    it(`${mode} : point non chiffré restauré`, () => {
+      inst = make(); remplir(cible(), 'ancien')
+      const id = point(env()); remplir(cible(), 'nouveau')
+      expect(snap(['restore', id, '--yes'], env()).status).toBe(0)
+      expect(lire(cible())).toBe('ancien')
+    })
+
+    it(`${mode} : identité absente (10) ou mauvaise (21) ⇒ ni base ni documents touchés, rien d’annoncé`, () => {
+      inst = make(); fauxAge(); remplir(cible(), 'ancien')
+      const id = point({ ...env(), ...chiffre() }); remplir(cible(), 'nouveau')
+      const n = inst.calls().length
+      for (const [e, code] of [[{ ACRA_BACKUP_AGE_IDENTITY: '' }, 10], [identite('id-ko'), 21]] as [Record<string, string>, number][]) {
+        const r = snap(['restore', id, '--yes'], { ...env(), ...e })
+        expect(r.status, r.stderr).toBe(code); expect(r.stdout).not.toMatch(/Restauré/)
+      }
+      expect(renommee(n)).toBe(false)
+      expect(lire(cible())).toBe('nouveau')
+    })
+
+    it(`${mode} : archive vide de fichiers alors que le manifeste en compte ⇒ 30, documents et base courants gardés`, () => {
+      inst = make(); mkdirSync(cible(), { recursive: true })
+      const id = point(env())
+      const mf = path.join(backups(), id, 'manifest.json'); writeFileSync(mf, readFileSync(mf, 'utf8').replace(/"files": \d+/, '"files": 3'))
+      remplir(cible(), 'nouveau')
+      const r = snap(['restore', id, '--yes'], env())
+      expect(r.status).toBe(30); expect(r.stdout).not.toMatch(/Restauré/)
+      expect(lire(cible())).toBe('nouveau')
+      expect(readdirSync(cible()).sort()).toEqual(['.cache', 'org1'])
+      expect(inst.calls().some(x => x.includes('__failed_') && x.includes('RENAME TO "acra_rm"'))).toBe(true)
+    })
+  }
+
+  it('échec dans le conteneur ⇒ 30, base précédente remise en place, aucun événement RESTORED', () => {
+    inst = make(); remplir(volume(), 'ancien')
+    const id = point(); inst.fakeFile('docs_restore_fail')
+    const r = snap(['restore', id, '--yes'])
+    expect(r.status).toBe(30); expect(r.stdout).not.toMatch(/Restauré/)
+    expect(inst.calls().some(x => x.includes('__failed_') && x.includes('RENAME TO "acra_rm"'))).toBe(true)
+    expect(inst.exists('.acra-update/events.log') && inst.read('.acra-update/events.log').includes('RESTORED')).toBe(false)
+  })
+
+  it('archive annoncée au manifeste mais absente ⇒ 21, base non touchée', () => {
+    inst = make()
+    const id = point(); const n = inst.calls().length
+    rmSync(path.join(backups(), id, 'documents.tar.gz'))
+    const sums = path.join(backups(), id, 'SHA256SUMS'); writeFileSync(sums, readFileSync(sums, 'utf8').split('\n').filter(l => !l.includes('documents')).join('\n'))
+    expect(snap(['restore', id, '--yes']).status).toBe(21)
+    expect(renommee(n)).toBe(false)
+  })
+})
+
 describe('acra-snapshot list / prune', () => {
   it('list --json publie l’index', () => {
     inst = make()

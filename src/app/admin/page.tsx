@@ -1,6 +1,6 @@
 'use client'
 
-import { AlertTriangle, CheckCircle2, ClipboardList, Download, FileText, Home, KeyRound, Lock, LockOpen, Pin, Server, ShieldCheck, Trash2, UserPlus, Users, XCircle, type LucideIcon } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ClipboardList, Download, FileText, KeyRound, Lock, LockOpen, Pin, Server, ShieldCheck, Trash2, UserPlus, Users, XCircle, type LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
@@ -8,9 +8,11 @@ import Link from 'next/link'
 import Navbar from '@/components/Navbar'
 import AdminNav from '@/components/AdminNav'
 import VersionCard from '@/components/VersionCard'
-import { ROLE_COLORS, type UserRole, isAdminRole, ROLES_ATTRIBUABLES } from '@/lib/permissions'
+import EnTetePage from '@/components/ui/EnTetePage'
+import { type UserRole, isAdminRole, ROLES_ATTRIBUABLES } from '@/lib/permissions'
 import { useTranslation } from '@/lib/i18n/context'
 import { formatDateTime } from '@/lib/format'
+import { libelleActionAudit } from '@/lib/audit-libelles'
 
 interface Stats {
   totalUsers:    number
@@ -97,36 +99,32 @@ export default function AdminDashboardPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <Navbar />
-      <main id="main-content" className="max-w-6xl mx-auto px-4 py-8">
+      <main id="main-content" className="cadre py-8">
 
         <AdminNav active="dashboard" />
 
-        {/* Header */}
-        <div className="mb-8">
-          <h1 className="text-2xl font-bold text-gray-900"><Home size={22} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {t.adminDashboard.title}</h1>
-          <p className="text-gray-500 mt-1">{t.adminDashboard.subtitle}</p>
-        </div>
+        <EnTetePage titre={t.adminDashboard.title} sousTitre={t.adminDashboard.subtitle} />
 
         {/* Version & mises à jour (super-admin) */}
         {currentRole === 'SUPER_ADMIN' && <VersionCard />}
 
         {/* KPIs principaux */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
-          <div className="card p-5 text-center">
-            <div className="text-3xl font-bold text-gray-900">{stats?.totalUsers ?? 0}</div>
-            <div className="text-sm text-gray-500 mt-1">{t.adminDashboard.kpiTotalUsers}</div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+          <div className="card p-4">
+            <div className="text-2xl font-bold text-gray-900 tabular-nums">{stats?.totalUsers ?? 0}</div>
+            <div className="text-sm text-gray-600 mt-1">{t.adminDashboard.kpiTotalUsers}</div>
           </div>
-          <div className="card p-5 text-center">
-            <div className="text-3xl font-bold text-green-600">{stats?.activeUsers ?? 0}</div>
-            <div className="text-sm text-gray-500 mt-1">{t.adminDashboard.kpiActiveUsers}</div>
+          <div className="card p-4">
+            <div className="text-2xl font-bold text-gray-900 tabular-nums">{stats?.activeUsers ?? 0}</div>
+            <div className="text-sm text-gray-600 mt-1">{t.adminDashboard.kpiActiveUsers}</div>
           </div>
-          <div className="card p-5 text-center">
-            <div className="text-3xl font-bold text-amber-600">{stats?.suspendedUsers ?? 0}</div>
-            <div className="text-sm text-gray-500 mt-1">{t.adminDashboard.kpiSuspended}</div>
+          <div className="card p-4">
+            <div className="text-2xl font-bold text-gray-900 tabular-nums">{stats?.suspendedUsers ?? 0}</div>
+            <div className="text-sm text-gray-600 mt-1">{t.adminDashboard.kpiSuspended}</div>
           </div>
-          <Link href="/admin/audit" className="card p-5 text-center hover:shadow-md transition-shadow">
-            <div className="text-3xl font-bold text-indigo-600"><ClipboardList size={28} aria-hidden="true" /></div>
-            <div className="text-sm text-gray-500 mt-1">{t.adminDashboard.kpiAudit}</div>
+          <Link href="/admin/audit" className="card p-4 hover:border-ebios-300">
+            <div className="flex h-8 items-center text-ebios-700"><ClipboardList size={24} aria-hidden="true" /></div>
+            <div className="text-sm text-gray-600 mt-1">{t.adminDashboard.kpiAudit}</div>
           </Link>
         </div>
 
@@ -135,8 +133,8 @@ export default function AdminDashboardPage() {
           {/* Répartition par rôle */}
           <div className="card p-5">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="font-semibold text-gray-800">{t.adminDashboard.rolesTitle}</h2>
-              <Link href="/admin/users" className="text-xs text-ebios-600 hover:underline">{t.adminDashboard.manage} →</Link>
+              <h2 className="text-xl font-semibold text-gray-900">{t.adminDashboard.rolesTitle}</h2>
+              <Link href="/admin/users" className="inline-flex min-h-6 items-center text-sm font-medium text-ebios-700 hover:underline pointer-coarse:min-h-11">{t.adminDashboard.manage} →</Link>
             </div>
             <div className="space-y-2">
               {([...ROLES_ATTRIBUABLES] as UserRole[]).map(role => {
@@ -145,16 +143,16 @@ export default function AdminDashboardPage() {
                 const pct   = total > 0 ? Math.round(count / total * 100) : 0
                 return (
                   <div key={role} className="flex items-center gap-3">
-                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium w-28 text-center ${ROLE_COLORS[role]}`}>
+                    <span className="w-40 shrink-0 text-sm text-gray-700">
                       {t.roles[role]}
                     </span>
-                    <div className="flex-1 bg-gray-100 rounded-full h-2">
+                    <div className="flex-1 bg-gray-100 rounded-full h-2" aria-hidden="true">
                       <div
-                        className="bg-ebios-500 h-2 rounded-full transition-all"
+                        className="bg-ebios-500 h-2 rounded-full"
                         style={{ width: `${pct}%` }}
                       />
                     </div>
-                    <span className="text-sm font-semibold text-gray-700 w-6 text-right">{count}</span>
+                    <span className="text-sm font-semibold text-gray-700 min-w-6 text-right tabular-nums">{count}</span>
                   </div>
                 )
               })}
@@ -164,20 +162,20 @@ export default function AdminDashboardPage() {
           {/* Activité récente */}
           <div className="card p-5">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="font-semibold text-gray-800">{t.adminDashboard.recentTitle}</h2>
-              <Link href="/admin/audit" className="text-xs text-ebios-600 hover:underline">{t.adminDashboard.seeAll} →</Link>
+              <h2 className="text-xl font-semibold text-gray-900">{t.adminDashboard.recentTitle}</h2>
+              <Link href="/admin/audit" className="inline-flex min-h-6 items-center text-sm font-medium text-ebios-700 hover:underline pointer-coarse:min-h-11">{t.adminDashboard.seeAll} →</Link>
             </div>
             <div className="space-y-2">
               {(stats?.recentEvents ?? []).length === 0 ? (
                 <p className="text-sm text-gray-500 italic text-center py-4">{t.adminDashboard.noEvents}</p>
               ) : stats?.recentEvents.map(ev => (
-                <div key={ev.id} className="flex items-start gap-3 py-1.5 border-b border-gray-50 last:border-0">
+                <div key={ev.id} className="flex items-start gap-3 py-1.5 border-b border-gray-100 last:border-0">
                   {(() => { const AI = ACTION_ICONS[ev.action] ?? Pin; return <span className="shrink-0 text-gray-500"><AI size={16} aria-hidden="true" /></span> })()}
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-mono font-semibold text-gray-700">{ev.action}</span>
-                    </div>
-                    <div className="text-xs text-gray-500 truncate">
+                    {/* Libellé d'abord ; le code exact reste lisible pour la recherche et l'export. */}
+                    {libelleActionAudit(t, ev.action) && <div className="text-sm font-medium text-gray-800">{libelleActionAudit(t, ev.action)}</div>}
+                    <code className="block font-mono text-xs text-gray-600 break-all">{ev.action}</code>
+                    <div className="text-sm text-gray-600 wrap-anywhere">
                       {ev.userEmail ?? '—'} · {formatDateTime(ev.createdAt, locale)}
                     </div>
                   </div>
@@ -189,33 +187,33 @@ export default function AdminDashboardPage() {
         </div>
 
         {/* Raccourcis */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-6">
-          <Link href="/admin/users" className="card p-4 hover:shadow-md transition-shadow flex items-center gap-3">
-            <span className="text-2xl"><Users size={24} aria-hidden="true" /></span>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-6">
+          <Link href="/admin/users" className="card p-4 hover:border-ebios-300 flex items-start gap-3">
+            <span className="shrink-0 text-ebios-700"><Users size={24} aria-hidden="true" /></span>
             <div>
-              <div className="font-semibold text-gray-800 text-sm">{t.adminDashboard.scUsers}</div>
-              <div className="text-xs text-gray-500">{t.adminDashboard.scUsersDesc}</div>
+              <div className="font-semibold text-gray-900">{t.adminDashboard.scUsers}</div>
+              <div className="text-sm text-gray-600">{t.adminDashboard.scUsersDesc}</div>
             </div>
           </Link>
-          <Link href="/admin/security" className="card p-4 hover:shadow-md transition-shadow flex items-center gap-3">
-            <span className="text-2xl"><ShieldCheck size={24} aria-hidden="true" /></span>
+          <Link href="/admin/security" className="card p-4 hover:border-ebios-300 flex items-start gap-3">
+            <span className="shrink-0 text-ebios-700"><ShieldCheck size={24} aria-hidden="true" /></span>
             <div>
-              <div className="font-semibold text-gray-800 text-sm">{t.adminDashboard.scSecurity}</div>
-              <div className="text-xs text-gray-500">{t.adminDashboard.scSecurityDesc}</div>
+              <div className="font-semibold text-gray-900">{t.adminDashboard.scSecurity}</div>
+              <div className="text-sm text-gray-600">{t.adminDashboard.scSecurityDesc}</div>
             </div>
           </Link>
-          <Link href="/admin/audit" className="card p-4 hover:shadow-md transition-shadow flex items-center gap-3">
-            <span className="text-2xl"><ClipboardList size={24} aria-hidden="true" /></span>
+          <Link href="/admin/audit" className="card p-4 hover:border-ebios-300 flex items-start gap-3">
+            <span className="shrink-0 text-ebios-700"><ClipboardList size={24} aria-hidden="true" /></span>
             <div>
-              <div className="font-semibold text-gray-800 text-sm">{t.adminDashboard.scAudit}</div>
-              <div className="text-xs text-gray-500">{t.adminDashboard.scAuditDesc}</div>
+              <div className="font-semibold text-gray-900">{t.adminDashboard.scAudit}</div>
+              <div className="text-sm text-gray-600">{t.adminDashboard.scAuditDesc}</div>
             </div>
           </Link>
-          <Link href="/admin/instance" className="card p-4 hover:shadow-md transition-shadow flex items-center gap-3">
-            <span className="text-2xl"><Server size={24} aria-hidden="true" /></span>
+          <Link href="/admin/instance" className="card p-4 hover:border-ebios-300 flex items-start gap-3">
+            <span className="shrink-0 text-ebios-700"><Server size={24} aria-hidden="true" /></span>
             <div>
-              <div className="font-semibold text-gray-800 text-sm">{t.adminDashboard.scInstance}</div>
-              <div className="text-xs text-gray-500">{t.adminDashboard.scInstanceDesc}</div>
+              <div className="font-semibold text-gray-900">{t.adminDashboard.scInstance}</div>
+              <div className="text-sm text-gray-600">{t.adminDashboard.scInstanceDesc}</div>
             </div>
           </Link>
         </div>

@@ -1,29 +1,28 @@
 'use client'
 
-import { FlaskConical, Target, VenetianMask, Map as MapIcon, Settings, ShieldCheck, Lightbulb, BarChart3, Download, Lock, Check, Layers, LogIn, UserPlus, type LucideIcon } from 'lucide-react'
+// ─── Page d'accueil publique ──────────────────────────────────────────────────
+// Vitrine : hero + démonstration des 18 modules, avertissements de démonstration, plan d'action unique, catalogue des modules réels, méthodes,
+// usages, installation, FAQ. Toujours claire (tokens --color-acra-* et règles .landing de globals.css).
+// Un utilisateur connecté est renvoyé vers son tableau de bord.
+
+import { ArrowDown, ArrowRight, Check, FlaskConical, GitFork, LogIn, Plus, Server, UserPlus } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useSession } from 'next-auth/react'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useTranslation } from '@/lib/i18n/context'
+import { METHOD_META } from '@/lib/methodes'
+import { LANDING_METHODES, type LandingModuleId } from '@/lib/landing-modules'
 import LanguageSwitcher from '@/components/LanguageSwitcher'
+import CatalogueModules from '@/components/landing/CatalogueModules'
+import DemoModules, { RaccourcisDemo } from '@/components/landing/DemoModules'
+import PlanUnique from '@/components/landing/PlanUnique'
+import IllustrationAuDefilement from '@/components/landing/IllustrationAuDefilement'
+import { useDemoModules } from '@/components/landing/useDemoModules'
 
-const WORKSHOPS: { num: number; Icon: LucideIcon; titleKey: string; descKey: string }[] = [
-  { num: 1, Icon: Target,        titleKey: 'w1', descKey: 'w1d' },
-  { num: 2, Icon: VenetianMask,  titleKey: 'w2', descKey: 'w2d' },
-  { num: 3, Icon: MapIcon,       titleKey: 'w3', descKey: 'w3d' },
-  { num: 4, Icon: Settings,      titleKey: 'w4', descKey: 'w4d' },
-  { num: 5, Icon: ShieldCheck,   titleKey: 'w5', descKey: 'w5d' },
-]
-
-const WS_TITLES: Record<string, Record<string, string>> = {
-  fr: { w1: 'Cadrage', w1d: 'Périmètre, biens supports, événements redoutés, socle de sécurité', w2: 'Sources de risque', w2d: 'Identification des attaquants et de leurs objectifs', w3: 'Scénarios stratégiques', w3d: "Chemins d'attaque via l'écosystème", w4: 'Scénarios opérationnels', w4d: 'Détail technique des attaques', w5: 'Traitement', w5d: "Mesures de sécurité et plan d'action" },
-  en: { w1: 'Scoping', w1d: 'Scope, supporting assets, feared events, security baseline', w2: 'Risk sources', w2d: 'Identifying attackers and their objectives', w3: 'Strategic scenarios', w3d: 'Attack paths through the ecosystem', w4: 'Operational scenarios', w4d: 'Technical detail of attacks', w5: 'Treatment', w5d: 'Security measures and action plan' },
-  it: { w1: 'Scoping', w1d: 'Perimetro, asset di supporto, eventi temuti, baseline di sicurezza', w2: 'Fonti di rischio', w2d: 'Identificazione degli aggressori e dei loro obiettivi', w3: 'Scenari strategici', w3d: "Percorsi di attacco attraverso l'ecosistema", w4: 'Scenari operativi', w4d: 'Dettaglio tecnico degli attacchi', w5: 'Trattamento', w5d: 'Misure di sicurezza e piano d\'azione' },
-  es: { w1: 'Alcance', w1d: 'Perímetro, activos de soporte, eventos temidos, línea base de seguridad', w2: 'Fuentes de riesgo', w2d: 'Identificación de atacantes y sus objetivos', w3: 'Escenarios estratégicos', w3d: 'Rutas de ataque a través del ecosistema', w4: 'Escenarios operativos', w4d: 'Detalle técnico de los ataques', w5: 'Tratamiento', w5d: 'Medidas de seguridad y plan de acción' },
-  de: { w1: 'Scoping', w1d: 'Umfang, unterstützende Assets, befürchtete Ereignisse, Sicherheits-Baseline', w2: 'Risikoquellen', w2d: 'Identifizierung von Angreifern und ihren Zielen', w3: 'Strategische Szenarien', w3d: 'Angriffspfade durch das Ökosystem', w4: 'Operative Szenarien', w4d: 'Technische Details von Angriffen', w5: 'Behandlung', w5d: 'Sicherheitsmaßnahmen und Aktionsplan' },
-}
+const GITHUB_URL = 'https://github.com/bdudout/acra'
+const GUIDE_EBIOS_URL = 'https://cyber.gouv.fr/securisation/analyse-des-risques/methode-ebios-rm/'
 
 const JSON_LD = {
   '@context': 'https://schema.org',
@@ -33,16 +32,23 @@ const JSON_LD = {
   operatingSystem: 'Web',
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' },
   description:
-    "Outil guidé de réalisation d'analyses de risques cybersécurité selon la méthode EBIOS RM (ANSSI). 5 ateliers structurés, gestion RBAC, export PDF, compatible ISO 27005.",
+    'Plateforme GRC cyber open source (licence MIT). Risques, conformité, incidents, tiers : chaque constat rejoint un seul plan d’action. EBIOS RM, ISO/IEC 27005:2022.',
   url: 'https://acra-ebios.app',
   author: { '@type': 'Organization', name: 'ACRA Contributors' },
-  keywords: 'EBIOS RM, ANSSI, analyse de risques, cybersécurité, ISO 27005',
+  keywords: 'GRC, EBIOS RM, ANSSI, analyse de risques, cybersécurité, ISO 27005, open source',
 }
 
+const LARGEUR = 'mx-auto w-full max-w-[1244px] px-4 sm:px-8'
+const BTN = 'inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-6 py-3 text-base font-semibold motion-safe:transition-colors'
+const BTN_PRIMAIRE = `${BTN} bg-acra-primaire text-white hover:bg-acra-primaire-fonce`
+const BTN_SECONDAIRE = `${BTN} border border-acra-primaire bg-acra-surface text-acra-primaire hover:bg-acra-doux`
+const TITRE = 'text-3xl font-bold tracking-tight text-balance text-acra-encre sm:text-4xl'
+
 export default function HomePage() {
-  const { data: session, status } = useSession()
+  const { status } = useSession()
   const router = useRouter()
   const { t, locale } = useTranslation()
+  const l = t.landing
 
   // Mode démo : affiche un encart expliquant les règles (données jetables, etc.).
   const [isDemo, setIsDemo] = useState(false)
@@ -54,218 +60,220 @@ export default function HomePage() {
     if (status === 'authenticated') router.push('/dashboard')
   }, [status, router])
 
-  if (status === 'loading') return null
+  const demo = useDemoModules()
+  const ouvrirExemple = (id: LandingModuleId) => {
+    demo.choisir(id)
+    document.getElementById('demo')?.scrollIntoView({ block: 'center' })
+    document.getElementById('demo-choix')?.focus({ preventScroll: true })
+  }
 
-  const ws = WS_TITLES[locale] ?? WS_TITLES.fr
+  // Rendue aussi pendant la lecture de la session : la page existe ainsi sans JavaScript et pour les moteurs.
+  if (status === 'authenticated') return null
+
+  const sections = [
+    { href: '#plan-action', nom: l.nav.plan },
+    { href: '#modules', nom: l.nav.modules },
+    { href: '#methodes', nom: l.nav.methodes },
+    { href: '#installation', nom: l.nav.openSource },
+  ]
 
   return (
-    <div data-testid="landing-shell" className="min-h-screen bg-[#f7f9fc] bg-[radial-gradient(ellipse_at_top_left,rgba(224,231,255,0.58),transparent_42%),radial-gradient(ellipse_at_92%_18%,rgba(224,242,254,0.5),transparent_34%)] text-slate-900">
-      {/* JSON-LD structured data */}
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD) }}
-      />
-      {/* Header */}
-      <header data-testid="landing-header" className="flex items-center justify-between gap-2 px-3 py-3 sm:px-6 sm:py-4 max-w-6xl mx-auto border-x border-b border-indigo-900/30 bg-linear-to-r from-ebios-900 via-ebios-700 to-[#075985] rounded-b-2xl shadow-lg shadow-indigo-950/15">
-        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-          <Image src="/logo-mark.png" alt="" width={334} height={384} priority className="h-8 w-auto sm:h-10" />
-          <div className="min-w-0">
-            <div className="font-bold text-base leading-tight text-white sm:text-lg">ACRA</div>
-            <div className="hidden text-[10px] leading-tight tracking-wide text-indigo-100 sm:block">
-              Augmented Cyber (& Business) Risk Analysis
-            </div>
+    <div data-testid="landing-shell" className="landing bg-acra-fond text-acra-encre">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD) }} />
+
+      <header data-testid="landing-header" className="border-b border-acra-bordure bg-acra-surface">
+        <div className={`${LARGEUR} flex items-center justify-between gap-2 py-3`}>
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+            <Image src="/logo-head.png" alt="" width={365} height={384} priority className="h-9 w-auto sm:h-10" />
+            <span className="text-xl font-bold tracking-tight sm:text-2xl">ACRA</span>
           </div>
-        </div>
-        <div data-testid="landing-actions" className="flex shrink-0 items-center gap-0.5 sm:gap-3">
-          <LanguageSwitcher onDark />
-          <Link href="/auth/signin" aria-label={t.landing.connect} className="inline-flex items-center justify-center rounded-lg bg-white/15 p-2 text-sm font-semibold text-white hover:bg-white/25 transition-colors sm:px-4">
-            <LogIn size={18} className="sm:hidden" aria-hidden="true" />
-            <span className="hidden sm:inline">{t.landing.connect}</span>
-          </Link>
-          <Link href="/auth/register" aria-label={t.auth.register.submit} className="inline-flex items-center justify-center rounded-lg bg-white p-2 text-sm font-semibold text-indigo-800 shadow-xs hover:bg-indigo-50 transition-colors sm:px-4">
-            <UserPlus size={18} className="sm:hidden" aria-hidden="true" />
-            <span className="hidden sm:inline">{t.auth.register.submit}</span>
-          </Link>
+          <nav aria-label={l.nav.label} className="ml-auto hidden lg:block">
+            <ul className="flex gap-1">
+              {sections.map(s => (
+                <li key={s.href}><a href={s.href} className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-acra-encre hover:bg-acra-doux">{s.nom}</a></li>
+              ))}
+            </ul>
+          </nav>
+          <div data-testid="landing-actions" className="flex shrink-0 items-center gap-1 sm:gap-2">
+            <div className="landing-langue"><LanguageSwitcher /></div>
+            <Link href="/auth/signin" aria-label={l.connect} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-sm font-semibold text-acra-encre hover:bg-acra-doux sm:px-3">
+              <LogIn size={20} className="sm:hidden" aria-hidden="true" />
+              <span className="hidden sm:inline">{l.connect}</span>
+            </Link>
+            <Link href="/auth/register" aria-label={t.auth.register.submit} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg bg-acra-primaire text-sm font-semibold text-white hover:bg-acra-primaire-fonce sm:px-4">
+              <UserPlus size={20} className="sm:hidden" aria-hidden="true" />
+              <span className="hidden sm:inline">{t.auth.register.submit}</span>
+            </Link>
+          </div>
         </div>
       </header>
 
-      {/* Hero */}
-      <main className="max-w-6xl mx-auto px-4 py-12 text-center sm:px-6 sm:py-20">
-
-        <h1 className="text-4xl font-bold mb-6 leading-tight sm:text-5xl">
-          {t.landing.heroLine1}<br />
-          <span className="text-transparent bg-clip-text bg-linear-to-r from-ebios-600 to-sky-600">
-            {t.landing.heroLine2}
-          </span>
-        </h1>
-        <p className="text-lg text-slate-600 mb-10 max-w-2xl mx-auto sm:text-xl">
-          {t.landing.description}
-        </p>
-        <div className="flex gap-4 justify-center flex-wrap">
-          <Link href="/auth/register"
-            className="px-8 py-4 bg-ebios-600 text-white font-bold rounded-xl hover:bg-ebios-700 transition-all shadow-lg shadow-ebios-900/15 text-lg">
-            {t.landing.startFree}
-          </Link>
-          <Link href="/auth/signin"
-            className="px-8 py-4 border border-slate-300 bg-[#ffffff] hover:bg-slate-100 text-slate-700 font-medium rounded-xl transition-all text-lg">
-            {t.landing.connect}
-          </Link>
+      <main id="main-content">
+        <div className="landing-hero">
+          <div aria-hidden="true" className="landing-fond" style={{ animationPlayState: demo.lecture ? 'running' : 'paused' }} />
+          <div className={`${LARGEUR} relative pt-10 pb-6 sm:pt-14 lg:pt-16`}>
+            <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-10">
+              <div>
+                <p className="mb-4 text-xs font-bold tracking-[0.12em] text-acra-primaire uppercase">{l.surtitre}</p>
+                <h1 className="text-[clamp(2.2rem,3.4vw,3.1rem)] leading-[1.08] font-extrabold tracking-[-0.045em]">
+                  {l.heroLine1}{' '}<span className="block text-acra-primaire">{l.heroLine2}</span>
+                </h1>
+                <p className="mt-6 max-w-[45ch] text-lg leading-relaxed text-acra-secondaire sm:text-[1.19rem]">{l.description}</p>
+                <div className="mt-7 flex flex-wrap gap-3">
+                  <a href="#modules" className={BTN_PRIMAIRE}>{l.explore}<ArrowDown size={18} aria-hidden="true" /></a>
+                  <a href="#methodes" className={BTN_SECONDAIRE}>{l.voirAteliers}</a>
+                </div>
+                <ul aria-label={l.qualites.label} className="mt-7 flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold text-acra-secondaire">
+                  {l.qualites.items.map(q => <li key={q}>{q}</li>)}
+                </ul>
+              </div>
+              <DemoModules demo={demo} />
+            </div>
+            <RaccourcisDemo demo={demo} />
+          </div>
         </div>
 
-        {/* Encart mode démonstration : sous le bouton principal, qu'il ne doit pas repousser hors de l'écran. */}
+        {/* Avertissements de démonstration : après le bouton principal, qu'ils ne doivent pas repousser hors de l'écran. */}
         {isDemo && (
-          <section data-testid="demo-notice" className="max-w-4xl mx-auto mt-10 text-left overflow-hidden rounded-2xl border border-indigo-300 bg-[#f8faff] shadow-md shadow-indigo-900/10">
-            <div className="flex items-center gap-3 bg-linear-to-r from-ebios-700 to-[#0369a1] px-5 py-4 text-white sm:px-6">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15" aria-hidden="true"><FlaskConical size={20} /></span>
-              <div className="font-semibold">{t.demo.homeTitle}</div>
-            </div>
-            <ul className="grid gap-x-8 gap-y-3 px-5 py-5 text-sm text-slate-700 sm:px-6 md:grid-cols-2">
-              <li className="flex gap-2"><Check size={16} className="mt-0.5 shrink-0 text-ebios-600" aria-hidden="true" />{t.demo.homeRule1}</li>
-              <li className="flex gap-2"><Check size={16} className="mt-0.5 shrink-0 text-ebios-600" aria-hidden="true" />{t.demo.homeRule2}</li>
-              <li className="flex gap-2"><Check size={16} className="mt-0.5 shrink-0 text-ebios-600" aria-hidden="true" />{t.demo.homeRule3}</li>
-              <li className="flex gap-2"><Check size={16} className="mt-0.5 shrink-0 text-ebios-600" aria-hidden="true" />{t.demo.homeRule4}</li>
-            </ul>
-          </section>
+          <div className={`${LARGEUR} pt-10`}>
+            <section data-testid="demo-notice" aria-labelledby="demo-titre" className="rounded-xl border border-amber-300 bg-[#fff8e6] p-5 text-acra-encre">
+              <h2 id="demo-titre" className="flex items-center gap-2 font-bold"><FlaskConical size={20} className="shrink-0" aria-hidden="true" />{t.demo.homeTitle}</h2>
+              <ul className="mt-3 grid gap-x-8 gap-y-2 text-sm leading-relaxed md:grid-cols-2">
+                {[t.demo.homeRule1, t.demo.homeRule2, t.demo.homeRule3, t.demo.homeRule4].map(r => (
+                  <li key={r} className="flex gap-2"><Check size={16} className="mt-1 shrink-0" aria-hidden="true" />{r}</li>
+                ))}
+              </ul>
+            </section>
+          </div>
         )}
 
-        <div data-testid="method-badge" className="inline-flex items-center gap-2 mt-10 bg-ebios-50 border border-ebios-100 text-ebios-800 rounded-full px-4 py-1.5 text-sm">
-          {locale === 'fr' && (
-            <svg data-testid="fr-method-flag" width="16" height="11" viewBox="0 0 3 2" aria-hidden="true" className="rounded-[1px] shrink-0">
-              <rect width="1" height="2" x="0" fill="#0055A4" />
-              <rect width="1" height="2" x="1" fill="#FFFFFF" />
-              <rect width="1" height="2" x="2" fill="#EF4135" />
-            </svg>
-          )}
-          <span>{t.landing.badge}</span>
-        </div>
+        <PlanUnique className={LARGEUR} classeTitre={TITRE} />
 
-        {/* Features */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mt-24 text-left">
-          {([
-            { Icon: Target,      f: t.landing.features.ateliers   },
-            { Icon: Lightbulb,   f: t.landing.features.guided     },
-            { Icon: BarChart3,   f: t.landing.features.matrix     },
-            { Icon: Download,    f: t.landing.features.export     },
-            { Icon: Lock,        f: t.landing.features.secure     },
-            { Icon: Layers,      f: t.landing.features.grc        },
-          ] as { Icon: LucideIcon; f: { title: string; desc: string } }[]).map(({ Icon, f }, i) => (
-            <div key={i} className="bg-[#ffffff] border border-slate-200 rounded-2xl p-6 shadow-xs">
-              <div className="mb-3 text-ebios-600"><Icon size={28} aria-hidden="true" /></div>
-              <h3 className="font-bold text-lg mb-2">{f.title}</h3>
-              <p className="text-slate-600 text-sm leading-relaxed">{f.desc}</p>
+        <section id="modules" aria-labelledby="modules-titre" className={`${LARGEUR} py-14 sm:py-20`}>
+          <div className="mb-10 max-w-3xl">
+            <h2 id="modules-titre" className={TITRE}>{l.modules.title}</h2>
+            <p className="mt-3 text-lg text-acra-secondaire">{l.modules.intro}</p>
+          </div>
+          <CatalogueModules onExemple={ouvrirExemple} />
+        </section>
+
+        <section id="methodes" data-testid="landing-methodes" aria-labelledby="methodes-titre" className="bg-acra-surface">
+          <div className="landing-inverse bg-acra-encre text-white">
+            <div className={`${LARGEUR} py-14 sm:py-20`}>
+              <p data-testid="method-badge" className="mb-4 inline-flex items-center gap-2 text-sm font-semibold text-slate-200">
+                {locale === 'fr' && (
+                  <svg data-testid="fr-method-flag" width="16" height="11" viewBox="0 0 3 2" aria-hidden="true" className="shrink-0 rounded-[1px]">
+                    <rect width="1" height="2" x="0" fill="#0055A4" />
+                    <rect width="1" height="2" x="1" fill="#FFFFFF" />
+                    <rect width="1" height="2" x="2" fill="#EF4135" />
+                  </svg>
+                )}
+                {l.badge}
+              </p>
+              <h2 id="methodes-titre" className="text-3xl font-bold tracking-tight text-balance text-white sm:text-4xl">{l.methodes.title}</h2>
+              <p className="mt-3 max-w-3xl text-lg text-slate-200">{l.methodes.intro}</p>
+              <ol data-testid="landing-workshops" className="mt-10 grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-5">
+                {t.ateliersMeta.map((a, i) => (
+                  <li key={a.titre} className="border-t-2 border-indigo-300 pt-4">
+                    <IllustrationAuDefilement nom={`A${i + 1}-sombre`} largeur={96} hauteur={72} delai={i * 360} className="mb-3" />
+                    <span className="text-sm font-semibold text-indigo-200">{l.methodes.atelier.replace('{n}', String(i + 1))}</span>
+                    <h3 className="mt-1 text-lg font-semibold text-white">{a.titre}</h3>
+                    <p className="mt-1 text-sm leading-relaxed text-slate-200">{a.sousTitre}</p>
+                    <div className="mt-4 rounded-lg bg-white/10 p-3 text-sm leading-relaxed text-white">
+                      <span className="block font-semibold text-indigo-200">{l.methodes.exemple}</span>
+                      <p>{l.methodes.exemples[i]}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
             </div>
-          ))}
-        </div>
-
-        {/* Ateliers timeline */}
-        <div className="mt-24">
-          <h2 className="text-3xl font-bold mb-12">{t.landing.workshopsTitle}</h2>
-          <div data-testid="landing-workshops" className="flex flex-col items-center gap-6 sm:flex-row sm:items-start sm:gap-4">
-            {WORKSHOPS.map((w, i) => (
-              <div key={i} className="flex w-full flex-col items-center sm:flex-1">
-                <div className="w-12 h-12 rounded-xl bg-ebios-50 border border-ebios-100 text-ebios-700 flex items-center justify-center text-2xl mb-3">
-                  <w.Icon size={24} aria-hidden="true" />
-                </div>
-                <div className="text-xs font-bold text-slate-500 mb-1">ATELIER {w.num}</div>
-                <div className="font-semibold text-sm mb-1">{ws[w.titleKey]}</div>
-                <div className="text-xs text-slate-500 text-center">{ws[w.descKey]}</div>
-              </div>
-            ))}
           </div>
-        </div>
-
-        {/* Exemples concrets */}
-        <div className="mt-24">
-          <h2 className="text-3xl font-bold mb-3">{t.landing.examplesTitle}</h2>
-          <p className="text-slate-600 mb-12 max-w-2xl mx-auto">{t.landing.examplesSubtitle}</p>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-left">
-            {t.landing.examples.map((ex, i) => (
-              <div key={i} className="bg-[#ffffff] border border-slate-200 rounded-2xl p-6 flex flex-col gap-4 shadow-xs">
-                {/* En-tête : secteur + profil type (pas une personne réelle) */}
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold uppercase tracking-widest text-ebios-600">{ex.sector}</span>
-                  <span className="text-xs bg-slate-100 text-slate-700 rounded-full px-3 py-0.5">{t.landing.examplesProfileLabel} : {ex.role}</span>
-                </div>
-                <div className="font-bold text-base">{ex.org}</div>
-
-                {/* Scénario illustratif — description de situation, PAS un témoignage. */}
-                <div className="border-l-2 border-ebios-300 pl-4">
-                  <div className="text-[10px] font-bold uppercase tracking-widest text-ebios-600 mb-1">{t.landing.examplesScenarioTag}</div>
-                  <p className="text-sm text-slate-700 leading-relaxed">{ex.quote}</p>
-                </div>
-
-                {/* Résultat */}
-                <div className="mt-auto flex items-start gap-2 bg-[#ecfdf5] rounded-xl p-3">
-                  <Check size={16} className="text-emerald-600 mt-0.5 shrink-0" aria-hidden="true" />
-                  <p className="text-xs text-slate-700 leading-relaxed">{ex.result}</p>
-                </div>
-              </div>
-            ))}
+          <div className={`${LARGEUR} py-14`}>
+            <h3 className="text-xl font-bold">{l.methodes.autresTitle}</h3>
+            <p className="mt-2 max-w-3xl text-acra-secondaire">{l.methodes.autresIntro}</p>
+            <ul className="mt-5 grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
+              {LANDING_METHODES.map(m => (
+                <li key={m}>
+                  <span className="font-semibold">{m === 'PROJET_360' ? l.modules.items.projets.nom : METHOD_META[m].standard}</span>
+                  <p className="mt-1 text-sm leading-relaxed text-acra-secondaire">{l.methodes.autres[m]}</p>
+                </li>
+              ))}
+            </ul>
           </div>
-        </div>
+        </section>
 
-        {/* Chiffres clés — sources publiques réelles (pas de faux témoignages) */}
-        <div className="mt-24">
-          <h2 className="text-3xl font-bold mb-3">{t.landing.facts.title}</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 mt-8">
-            {t.landing.facts.items.map((fact, i) => (
-              <div key={i} className="bg-[#ffffff] border border-slate-200 rounded-2xl p-6 text-left shadow-xs">
-                <div className="text-4xl font-bold text-transparent bg-clip-text bg-linear-to-r from-ebios-600 to-sky-600 mb-2">{fact.value}</div>
-                <p className="text-sm text-slate-700 leading-relaxed mb-2">{fact.label}</p>
-                <span className="text-[11px] uppercase tracking-wide text-slate-500">{fact.source}</span>
-              </div>
+        <section aria-labelledby="usages-titre" className={`${LARGEUR} py-14 sm:py-20`}>
+          <h2 id="usages-titre" className={TITRE}>{l.usages.title}</h2>
+          <p className="mt-3 text-lg text-acra-secondaire">{l.usages.subtitle}</p>
+          <ul className="mt-8 grid gap-x-10 gap-y-7 sm:grid-cols-2">
+            {l.usages.items.map((u, i) => (
+              <li key={u.titre} className="flex items-start gap-5 max-sm:flex-col max-sm:gap-3">
+                <IllustrationAuDefilement nom={`U${i + 1}`} largeur={128} hauteur={96} />
+                <div>
+                <h3 className="text-lg font-semibold">{u.titre}</h3>
+                <p className="mt-1 leading-relaxed text-acra-secondaire">{u.texte}</p>
+                </div>
+              </li>
             ))}
-          </div>
-          <p className="text-xs text-slate-500 mt-4 max-w-3xl">{t.landing.facts.note}</p>
-        </div>
+          </ul>
+        </section>
 
-        {/* Stats / social proof */}
-        <div className="mt-24 grid grid-cols-2 sm:grid-cols-4 gap-6">
-          {[
-            { value: '5' },
-            { value: '5' },
-            { value: '100%' },
-            { value: 'ISO' },
-          ].map((s, i) => (
-            <div key={i} className="bg-[#ffffff] border border-slate-200 rounded-2xl p-5 text-center shadow-xs">
-              <div className="text-3xl font-bold text-ebios-700 mb-1">{s.value}</div>
-              <div className="text-xs text-slate-500 leading-snug">{t.landing.statLabels[i]}</div>
+        <section id="installation" aria-labelledby="installation-titre" className="border-y border-acra-bordure bg-acra-bande">
+          <div className={`${LARGEUR} grid gap-8 py-14 sm:py-16 lg:grid-cols-2 lg:gap-16`}>
+            <div>
+              <h2 id="installation-titre" className={TITRE}>{l.deploiement.title}</h2>
+              <p className="mt-4 text-lg leading-relaxed text-acra-secondaire">{l.deploiement.desc}</p>
+              <IllustrationAuDefilement nom="D1" largeur={420} hauteur={280} className="mt-6 max-lg:hidden" />
             </div>
-          ))}
-        </div>
+            <div className="lg:pt-2">
+              <ul className="space-y-3">
+                {l.deploiement.points.map(p => (
+                  <li key={p} className="flex gap-2"><Check size={20} className="mt-0.5 shrink-0 text-acra-primaire" aria-hidden="true" />{p}</li>
+                ))}
+              </ul>
+              <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+                <Link href="/deployer" className={BTN_PRIMAIRE}><Server size={18} aria-hidden="true" />{l.deploiement.cta}</Link>
+                <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" className={BTN_SECONDAIRE}><GitFork size={18} aria-hidden="true" />{l.deploiement.code}</a>
+              </div>
+            </div>
+          </div>
+        </section>
 
-        {/* FAQ */}
-        <div className="mt-24 text-left max-w-3xl mx-auto">
-          <h2 className="text-3xl font-bold mb-10 text-center">{t.landing.faq.title}</h2>
-          {t.landing.faq.items.map((item, i) => (
-            <details key={i} className="group border-b border-slate-200 py-5">
-              <summary className="flex items-center justify-between cursor-pointer font-semibold text-slate-800 hover:text-ebios-700 list-none">
-                {item.q}
-                <span className="text-slate-400 group-open:rotate-45 transition-transform text-xl ml-4 shrink-0">+</span>
-              </summary>
-              <p className="mt-3 text-slate-600 text-sm leading-relaxed">{item.a}</p>
-            </details>
-          ))}
-        </div>
+        <section aria-labelledby="faq-titre" className={`${LARGEUR} grid gap-8 py-14 sm:py-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]`}>
+          <h2 id="faq-titre" className={TITRE}>{l.faq.title}</h2>
+          <div className="border-t border-acra-bordure">
+            {l.faq.items.map(item => (
+              <details key={item.q} className="group border-b border-acra-bordure">
+                <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-3 font-semibold hover:text-acra-primaire [&::-webkit-details-marker]:hidden">
+                  {item.q}
+                  <Plus size={20} className="shrink-0 text-acra-primaire group-open:rotate-45 motion-safe:transition-transform" aria-hidden="true" />
+                </summary>
+                <p className="max-w-3xl pb-5 leading-relaxed text-acra-secondaire">{item.a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
 
-        {/* CTA final */}
-        <div className="mt-24 bg-ebios-50 border border-ebios-100 rounded-3xl p-12 text-center">
-          <h2 className="text-3xl font-bold mb-4">{t.landing.heroLine1} {t.landing.heroLine2}</h2>
-          <p className="text-slate-600 mb-8 max-w-lg mx-auto">{t.landing.description}</p>
-          <Link href="/auth/register"
-            className="inline-block px-10 py-4 bg-ebios-600 text-white font-bold rounded-xl hover:bg-ebios-700 transition-all shadow-lg shadow-ebios-900/15 text-lg">
-            {t.landing.startFree}
-          </Link>
+        <div className={`${LARGEUR} pb-14 sm:pb-20`}>
+          <div className="flex flex-col items-start justify-between gap-6 rounded-xl bg-acra-doux p-6 sm:p-10 lg:flex-row lg:items-center">
+            <h2 className="text-2xl font-bold tracking-tight text-balance sm:text-3xl">{l.ctaFinal}</h2>
+            <div className="relative ml-auto shrink-0 max-lg:hidden">
+              <IllustrationAuDefilement nom="D2" largeur={240} hauteur={133} />
+              <Image src="/logo-mark.png" alt="" width={334} height={384} className="absolute top-12 left-2 h-[53px] w-auto" />
+            </div>
+            <Link href="/auth/register" className={`${BTN_PRIMAIRE} shrink-0`}>{l.startFree}<ArrowRight size={18} aria-hidden="true" /></Link>
+          </div>
         </div>
       </main>
 
-      <footer className="text-center py-8 text-slate-500 text-sm border-t border-slate-200 mt-20">
-        <p>
-          ACRA — Augmented Cyber (& Business) Risk Analysis. {t.landing.footerMethod}{' '}
-          <a href="https://cyber.gouv.fr/securisation/analyse-des-risques/methode-ebios-rm/" target="_blank" rel="noopener" className="underline">{t.landing.footerGuideLink}</a>
-        </p>
-        <p className="mt-1">{t.landing.footerDisclaim}</p>
-      </footer>
+      {/* Mentions propres à la vitrine ; copyright et liens légaux suivent dans le pied de page global (Footer). */}
+      <div className="border-t border-acra-bordure">
+        <div className={`${LARGEUR} flex flex-wrap items-center justify-between gap-x-8 gap-y-2 py-5 text-sm text-acra-secondaire`}>
+          <p>{l.footerMethod}</p>
+          <p>{l.footerDisclaim}</p>
+          <a href={GUIDE_EBIOS_URL} target="_blank" rel="noopener noreferrer" className="text-acra-primaire underline underline-offset-2">{l.footerGuideLink}</a>
+        </div>
+      </div>
     </div>
   )
 }

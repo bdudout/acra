@@ -46,9 +46,9 @@ beforeEach(() => {
   m.planFindMany.mockImplementation(async ({ where }: { where: { liens?: { some?: { type?: string; ref?: { in?: string[] } } } } }) => {
     const some = where.liens?.some
     if (some?.type === 'RISQUE_ANALYSE' && some.ref?.in?.includes('a-privee'))
-      return [{ id: 'pa1', titre: 'Plan du risque R1', description: 'secret plan', porteur: 'RCD.Metier@example.test', entite: null, entiteId: null, echeance, statut: 'EN_COURS', priorite: 'MAJEUR', liens: [{ targetId: 'r1', ref: 'a-privee' }] }]
+      return [{ id: 'pa1', titre: 'Plan du risque R1', description: 'secret plan', porteur: 'RCD.Metier@example.test', porteurId: 'u-metier', entite: null, entiteId: null, echeance, statut: 'EN_COURS', priorite: 'MAJEUR', liens: [{ targetId: 'r1', ref: 'a-privee' }] }]
     if (some?.type === 'CONFORMITE')
-      return [{ id: 'pc1', titre: 'Corriger l’écart A.5.1', description: 'secret conf', porteur: 'Remi Metier', echeance, statut: 'A_FAIRE', liens: [{ targetId: 'ISO27001', ref: 'A.5.1' }] }]
+      return [{ id: 'pc1', titre: 'Corriger l’écart A.5.1', description: 'secret conf', porteur: 'Remi Metier', porteurId: 'u-metier', echeance, statut: 'A_FAIRE', liens: [{ targetId: 'ISO27001', ref: 'A.5.1' }] }]
     return []
   })
   m.traitementFindMany.mockResolvedValue([
@@ -74,19 +74,22 @@ describe('gatherActionItems — actions dont la personne est porteuse (analyse n
     const etrangeres = m.analyseFindMany.mock.calls.find(([q]) => (q as { where: Where }).where.id?.notIn)?.[0] as { where: Where }
     expect(etrangeres.where).toMatchObject({ organizationId: 'org', deletedAt: null, id: { notIn: [] } })
     const mesQ = m.mesureFindMany.mock.calls.find(([q]) => q.where.analyseId.in.includes('a-privee'))?.[0]
-    expect(mesQ.where.responsable).toBeUndefined()
-    expect(mesQ.where.OR).toEqual(expect.arrayContaining([{ responsable: { contains: 'rcd.metier@example.test', mode: 'insensitive' } }]))
+    // Mesure d'une analyse fermée : par l'adresse exacte seulement, jamais par le nom.
+    expect(mesQ.where.responsable).toEqual({ contains: 'rcd.metier@example.test', mode: 'insensitive' })
+    expect(mesQ.where.OR).toBeUndefined()
   })
 
-  it('correspondance EMAIL_SEUL : le nom ne suffit pas', async () => {
+  it('EMAIL_SEUL : un plan qui désigne son compte reste le sien, quel que soit le texte ; requête par compte, jamais par nom', async () => {
     const items = await gatherActionItems('org', { ...modules, conformiteActive: true }, { ...metier, correspondance: 'EMAIL_SEUL' })
-    expect(items.map(i => i.id).sort()).toEqual(['CONFORMITE:ct1', 'MESURE:me1', 'PLAN_ACTION:pa1'])
+    expect(items.map(i => i.id).sort()).toEqual(['CONFORMITE:ct1', 'CONFORMITE:pc1', 'MESURE:me1', 'PLAN_ACTION:pa1'])
+    const q = m.planFindMany.mock.calls.map(([x]) => x.where).filter(w => 'porteurId' in w)
+    expect(q.map(w => [w.organizationId, w.porteurId, w.OR])).toEqual([['org', 'u-metier', undefined], ['org', 'u-metier', undefined]])
   })
 
-  it('sans identité connue : aucune requête supplémentaire', async () => {
+  it('sans identité connue : seuls les plans qui désignent son compte', async () => {
     m.userFindUnique.mockResolvedValue({ name: null, email: null })
     const items = await gatherActionItems('org', { ...modules, conformiteActive: true }, metier)
-    expect(items).toEqual([])
+    expect(items.map(i => i.id).sort()).toEqual(['CONFORMITE:pc1', 'PLAN_ACTION:pa1'])
     expect(m.traitementFindMany).not.toHaveBeenCalled()
   })
 

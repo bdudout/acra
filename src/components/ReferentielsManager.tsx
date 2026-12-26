@@ -7,14 +7,17 @@
 // couverture (exigences couvertes par des contrôles) et application par analyse.
 // Contenu réglementaire : terminologie officielle EUR-Lex/ISO (cf. CLAUDE.md).
 
-import { Plus, Trash2, Pencil, AlertTriangle, BookMarked, Lock, Gauge, ShieldCheck, Power } from 'lucide-react'
+import { Plus, Trash2, Pencil, AlertTriangle, Lock, Gauge, ShieldCheck, Power, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from '@/lib/i18n/context'
 import { apiErrorMessage } from '@/lib/api-error'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import FenetreModale from '@/components/FenetreModale'
+import EnTetePage from '@/components/ui/EnTetePage'
+import MenuActions from '@/components/ui/MenuActions'
 import { parseExigences, parseMissions, REFERENTIEL_TYPES } from '@/lib/referentiel'
 import { DOMAINES, DOMAINE_META } from '@/lib/referentiel-domaines'
+import Illustration from '@/components/ui/Illustration'
 
 interface CouvExigence { ref: string; nom: string; statut: string; nbControles: number; nbAnomaliesAudit: number }
 interface CouvSynthese { total: number; couverts: number; conformes: number; anomalies: number; nonCouverts: number; tauxCouverture: number; tauxConformite: number }
@@ -113,7 +116,7 @@ export default function ReferentielsManager({ canManage }: { canManage: boolean 
     reload()
   }
 
-  const inputCls = 'w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-ebios-500'
+  const inputCls = 'w-full min-h-10 px-3 py-2 text-base border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-ebios-500'
 
   if (loading) return <div className="text-center py-12 text-gray-500">{t.loading}</div>
   const byDomaine = (x: Ref) => !filterDomaine || x.domaine === filterDomaine
@@ -127,55 +130,95 @@ export default function ReferentielsManager({ canManage }: { canManage: boolean 
   const dLabel = (d: string) => (r.domaines as Record<string, string> | undefined)?.[d]
     ?? DOMAINE_META[d as keyof typeof DOMAINE_META]?.label ?? d
 
-  const typeBadge = (type: string, source: string) => (
-    <span className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${source === 'BUILTIN' ? 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300' : 'bg-ebios-100 text-ebios-700 dark:bg-ebios-500/15 dark:text-ebios-300'}`}>
-      {source === 'CUSTOM' ? (r.typeOpt[type as keyof typeof r.typeOpt] ?? type) : type}
-    </span>
+  // Nature d'un cadre livré : les codes du catalogue GRC empruntent les libellés des types ; les cadres cyber portent
+  // déjà un texte (public visé).
+  const typeLabel = (type: string) => (type === 'REGLEMENTATION' ? r.typeOpt.REGLEMENTAIRE : r.typeOpt[type as keyof typeof r.typeOpt] ?? type)
+
+  // Même tableau pour les deux listes ; sur téléphone, chaque ligne devient une carte.
+  const cellule = 'px-4 py-3 align-top max-sm:block max-sm:px-0 max-sm:py-0.5'
+  const commande = 'inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-ebios-700 hover:bg-gray-100 disabled:opacity-50 pointer-coarse:min-h-11'
+  const tableau = (liste: Ref[]) => (
+    <div className="card sm:overflow-x-auto">
+      <table className="w-full text-base max-sm:block">
+        <thead className="border-b border-gray-200 text-sm text-gray-600 max-sm:hidden">
+          <tr>
+            <th scope="col" className="px-4 py-3 text-left font-semibold">{r.col.nom}</th>
+            <th scope="col" className="px-4 py-3 text-left font-semibold">{r.champ.domaine}</th>
+            <th scope="col" className="px-4 py-3 text-left font-semibold">{r.col.version}</th>
+            <th scope="col" className="px-4 py-3 text-right font-semibold">{r.col.exigences}</th>
+            <td></td>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-gray-200 max-sm:block">
+          {liste.map(x => (
+            <tr key={x.id ?? x.code} onClick={() => openCouverture(x.code, x.nom)} className="cursor-pointer hover:bg-gray-50 max-sm:block max-sm:px-4 max-sm:py-3">
+              <td className={cellule}>
+                <div className="flex flex-wrap items-center gap-x-2">
+                  <span className="font-semibold text-gray-900">{x.nom}</span>
+                  {!x.actif && <span className="rounded-full bg-gray-200 px-2 py-0.5 text-sm font-medium text-gray-700">{r.inactif}</span>}
+                </div>
+                <div className="flex flex-wrap gap-x-2 text-sm text-gray-600"><span>{typeLabel(x.type)}</span>{x.source === 'CUSTOM' && <span className="font-mono">{x.code}</span>}</div>
+              </td>
+              <td className={`${cellule} text-sm text-gray-700`}>{dLabel(x.domaine ?? 'SECURITE_SI')}</td>
+              <td className={`${cellule} text-sm text-gray-700`}><span className="mr-1 text-gray-600 sm:hidden">{r.col.version} :</span><span>{x.version ?? '—'}</span></td>
+              <td className={`${cellule} tabular-nums text-gray-900 sm:text-right`}><span className="mr-1 text-sm text-gray-600 sm:hidden">{r.col.exigences} :</span><span>{x.nbExigences}</span></td>
+              <td className={`${cellule} cursor-auto max-sm:pt-2`} onClick={e => e.stopPropagation()}>
+                <div className="flex flex-wrap items-center gap-1 max-sm:-ml-2 sm:flex-nowrap sm:justify-end">
+                  <button type="button" onClick={() => openCouverture(x.code, x.nom)} className={commande}><Gauge size={16} aria-hidden="true" /> {r.couverture}</button>
+                  {canManage && x.source === 'BUILTIN' && (
+                    <button type="button" onClick={() => toggleActif(x)} disabled={toggling === x.code} className={commande}><Power size={16} aria-hidden="true" /> {x.actif ? r.desactiver : r.activer}</button>
+                  )}
+                  {canManage && x.source === 'CUSTOM' && <>
+                    <button type="button" onClick={() => x.id && openEdit(x.id)} className={commande}><Pencil size={16} aria-hidden="true" /> {t.edit}</button>
+                    <MenuActions variante="icone" libelle={t.nav.plusActionsDe.replace('{nom}', x.nom)} actions={[
+                      toggling === x.code ? { libelle: x.actif ? r.desactiver : r.activer, Icone: Power, disabled: true } : { libelle: x.actif ? r.desactiver : r.activer, Icone: Power, onSelect: () => { toggleActif(x) } },
+                      { libelle: t.delete, Icone: Trash2, danger: true, onSelect: () => { if (x.id) setConfirmDel(x.id) } },
+                    ]} />
+                  </>}
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100"><BookMarked size={22} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {r.title}</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1 max-w-2xl">{r.subtitle}</p>
-        </div>
-        {canManage && (
-          <button onClick={openCreate} className="inline-flex items-center gap-1.5 bg-ebios-600 hover:bg-ebios-700 text-white text-sm font-medium py-2 px-3 rounded-lg">
-            <Plus size={15} aria-hidden="true" /> {r.add}
-          </button>
-        )}
-      </div>
+      <EnTetePage titre={r.title} sousTitre={<p className="max-w-3xl">{r.subtitle}</p>} actions={canManage && (
+        <button type="button" onClick={openCreate} className="btn-primary inline-flex items-center gap-2 text-sm"><Plus size={16} aria-hidden="true" /> {r.add}</button>
+      )} />
 
       {!canManage && (
-        <div className="bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-3 text-sm text-gray-500 dark:text-gray-400">{r.readOnly}</div>
+        <p className="text-sm text-gray-600">{r.readOnly}</p>
       )}
 
       {/* Filtre par filière (domaine) — cyber, LCB-FT, gel des avoirs, comptable… */}
       {domainesPresents.length > 1 && (
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-gray-500 dark:text-gray-400">{r.champ.domaine}</span>
-          <select className="text-sm px-2.5 py-1.5 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+        <label className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-medium text-gray-700">
+          <span>{r.champ.domaine}</span>
+          <select className="min-h-10 max-w-full px-3 py-2 text-base font-normal pointer-coarse:min-h-11 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
             value={filterDomaine} onChange={e => setFilterDomaine(e.target.value)}>
             <option value="">{r.tousDomaines}</option>
             {domainesPresents.map(d => <option key={d} value={d}>{dLabel(d)}</option>)}
           </select>
-        </div>
+        </label>
       )}
 
       {/* Aucune politique/stratégie : proposer d'initialiser le socle par défaut */}
       {canManage && !hasPolitique && !showForm && (
-        <div className="bg-ebios-50 dark:bg-ebios-500/10 border border-ebios-200 dark:border-ebios-500/30 rounded-xl px-4 py-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="card px-4 py-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-start gap-2.5">
             <ShieldCheck size={18} className="text-ebios-600 dark:text-ebios-300 mt-0.5 shrink-0" aria-hidden="true" />
             <div>
-              <p className="text-sm font-medium text-gray-800 dark:text-gray-100">{r.aucunePolitique}</p>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 max-w-xl">{r.aucunePolitiqueDetail}</p>
+              <p className="text-base font-semibold text-gray-900">{r.aucunePolitique}</p>
+              <p className="mt-0.5 max-w-2xl text-sm text-gray-600">{r.aucunePolitiqueDetail}</p>
             </div>
           </div>
           <button onClick={seedPolitiqueDefaut} disabled={seeding}
-            className="inline-flex items-center gap-1.5 bg-ebios-600 hover:bg-ebios-700 text-white text-sm font-medium py-2 px-3 rounded-lg disabled:opacity-50 shrink-0">
-            <ShieldCheck size={15} aria-hidden="true" /> {seeding ? r.initialisation : r.initialiserPolitique}
+            className="btn-secondary inline-flex shrink-0 items-center gap-2 text-sm disabled:opacity-50">
+            <ShieldCheck size={16} aria-hidden="true" /> {seeding ? r.initialisation : r.initialiserPolitique}
           </button>
         </div>
       )}
@@ -202,146 +245,66 @@ export default function ReferentielsManager({ canManage }: { canManage: boolean 
               <input className={`mt-1 ${inputCls}`} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} /></label>
             <label className="block sm:col-span-2">
               <span className="text-sm text-gray-700 dark:text-gray-300">{r.champ.missions}</span>
-              <span className="block text-xs text-gray-400 mb-1">{r.missionsHint}</span>
-              <textarea className={`mt-1 ${inputCls} text-xs`} rows={4} value={form.missionsText}
+              <span className="mb-1 block text-sm text-gray-600">{r.missionsHint}</span>
+              <textarea className={`mt-1 ${inputCls}`} rows={4} value={form.missionsText}
                 onChange={e => setForm({ ...form, missionsText: e.target.value })}
                 placeholder={'Protéger le DIC des données et services clients | objectif premier\nAssurer la résilience opérationnelle (DORA)'} />
             </label>
             <label className="block sm:col-span-2">
               <span className="text-sm text-gray-700 dark:text-gray-300">{r.champ.exigences}</span>
-              <span className="block text-xs text-gray-400 mb-1">{r.exigencesHint}</span>
-              <textarea className={`mt-1 ${inputCls} font-mono text-xs`} rows={8} value={form.exigencesText}
+              <span className="mb-1 block text-sm text-gray-600">{r.exigencesHint}</span>
+              <textarea className={`mt-1 ${inputCls} font-mono`} rows={8} value={form.exigencesText}
                 onChange={e => setForm({ ...form, exigencesText: e.target.value })}
                 placeholder={'PSSI-1 | Politique validée par la direction | Gouvernance | ORGANISATIONNELLE\nPSSI-2 | Chiffrement des postes | Protection | TECHNOLOGIQUE'} />
-              <span className="block text-xs text-gray-500 dark:text-gray-400 mt-1">{r.exigencesCount.replace('{n}', String(exigencesParsed.length))}</span>
+              <span className="mt-1 block text-sm text-gray-600">{r.exigencesCount.replace('{n}', String(exigencesParsed.length))}</span>
             </label>
           </div>
           <div className="flex gap-2">
-            <button type="submit" className="bg-ebios-600 hover:bg-ebios-700 text-white text-sm font-medium py-2 px-4 rounded-lg">{t.save}</button>
+            <button type="submit" className="btn-primary text-sm">{t.save}</button>
             <button type="button" onClick={() => setShowForm(false)} className="btn-secondary text-sm py-2 px-4">{t.cancel}</button>
           </div>
         </form>
       )}
 
-      {/* Référentiels custom */}
-      <div>
-        <h2 className="text-sm font-semibold text-gray-700 dark:text-gray-200 mb-2">{r.yours}</h2>
-        {customs.length === 0 ? (
-          <div className="card p-8 text-center text-gray-400 dark:text-gray-500 text-sm">{r.empty}</div>
-        ) : (
-          <div className="card overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-gray-50 dark:bg-gray-800 text-gray-500 dark:text-gray-400 text-xs">
-                <tr>
-                  <th className="text-left font-medium px-3 py-2">{r.col.nom}</th>
-                  <th className="text-left font-medium px-3 py-2">{r.col.type}</th>
-                  <th className="text-left font-medium px-3 py-2">{r.col.version}</th>
-                  <th className="text-right font-medium px-3 py-2">{r.col.exigences}</th>
-                  <th className="px-3 py-2"></th>
-                </tr>
-              </thead>
-              <tbody>
-                {customs.map(x => (
-                  <tr key={x.id} onClick={() => openCouverture(x.code, x.nom)}
-                    className={`border-t border-gray-100 dark:border-gray-700 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/60 ${x.actif ? '' : 'opacity-60'}`}>
-                    <td className="px-3 py-2">
-                      <div className="font-medium text-gray-800 dark:text-gray-100 flex items-center gap-1.5">
-                        {x.nom}
-                        {!x.actif && <span className="text-[10px] px-1.5 py-px rounded-full font-medium bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-300">{r.inactif}</span>}
-                      </div>
-                      <div className="text-[11px] text-gray-400 font-mono">{x.code}</div>
-                    </td>
-                    <td className="px-3 py-2">
-                      <div className="flex flex-wrap items-center gap-1">
-                        {typeBadge(x.type, x.source)}
-                        <span className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${domaineBadgeCls(x.domaine)}`}>
-                          {dLabel(x.domaine ?? 'SECURITE_SI')}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="px-3 py-2 text-gray-500 dark:text-gray-400">{x.version ?? '—'}</td>
-                    <td className="px-3 py-2 text-right tabular-nums text-gray-700 dark:text-gray-200">{x.nbExigences}</td>
-                    <td className="px-3 py-2 text-right whitespace-nowrap" onClick={e => e.stopPropagation()}>
-                      <button onClick={() => openCouverture(x.code, x.nom)} className="text-gray-400 hover:text-ebios-600 p-1" aria-label={r.couverture} title={r.couverture}><Gauge size={15} aria-hidden="true" /></button>
-                      {canManage && <>
-                        <button onClick={() => toggleActif(x)} disabled={toggling === x.code} className={`p-1 disabled:opacity-40 ${x.actif ? 'text-gray-400 hover:text-amber-600' : 'text-amber-600 hover:text-green-600'}`} aria-label={x.actif ? r.desactiver : r.activer} title={x.actif ? r.desactiver : r.activer}><Power size={15} aria-hidden="true" /></button>
-                        <button onClick={() => x.id && openEdit(x.id)} className="text-gray-400 hover:text-ebios-600 p-1" aria-label={t.save}><Pencil size={15} aria-hidden="true" /></button>
-                        <button onClick={() => x.id && setConfirmDel(x.id)} className="text-gray-400 hover:text-red-600 p-1" aria-label={t.delete}><Trash2 size={15} aria-hidden="true" /></button>
-                      </>}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+      {/* Référentiels propres à l'organisation */}
+      <section aria-labelledby="refs-propres">
+        <h2 id="refs-propres" className="mb-3 text-xl font-semibold text-gray-900">{r.yours}</h2>
+        {customs.length === 0
+          ? <div className="card p-6 text-center text-base text-gray-600"><Illustration id="V6" />{r.empty}</div>
+          : tableau(customs)}
+      </section>
 
       {/* Cadres livrés (lecture seule) */}
-      <div>
-        <h2 className="text-sm font-semibold text-gray-700 dark:text-gray-200 mb-2 flex items-center gap-1.5"><Lock size={13} aria-hidden="true" /> {r.builtin}</h2>
-        <div className="card overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-gray-50 dark:bg-gray-800 text-gray-500 dark:text-gray-400 text-xs">
-              <tr>
-                <th className="text-left font-medium px-3 py-2">{r.col.nom}</th>
-                <th className="text-left font-medium px-3 py-2">{r.col.version}</th>
-                <th className="text-right font-medium px-3 py-2">{r.col.exigences}</th>
-                <th className="px-3 py-2"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {builtins.map(x => (
-                <tr key={x.code} onClick={() => openCouverture(x.code, x.nom)}
-                  className={`border-t border-gray-100 dark:border-gray-700 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/60 ${x.actif ? '' : 'opacity-60'}`}>
-                  <td className="px-3 py-2">
-                    <div className="flex flex-wrap items-center gap-1">
-                      <span className="font-medium text-gray-800 dark:text-gray-100">{x.nom}</span>
-                      {!x.actif && <span className="text-[10px] px-1.5 py-px rounded-full font-medium bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-300">{r.inactif}</span>}
-                      <span className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${domaineBadgeCls(x.domaine)}`}>
-                        {dLabel(x.domaine ?? 'SECURITE_SI')}
-                      </span>
-                    </div>
-                    <div className="text-[11px] text-gray-400">{x.type}</div>
-                  </td>
-                  <td className="px-3 py-2 text-gray-500 dark:text-gray-400">{x.version ?? '—'}</td>
-                  <td className="px-3 py-2 text-right tabular-nums text-gray-700 dark:text-gray-200">{x.nbExigences}</td>
-                  <td className="px-3 py-2 text-right whitespace-nowrap" onClick={e => e.stopPropagation()}>
-                    {canManage && <button onClick={() => toggleActif(x)} disabled={toggling === x.code} className={`p-1 disabled:opacity-40 ${x.actif ? 'text-gray-400 hover:text-amber-600' : 'text-amber-600 hover:text-green-600'}`} aria-label={x.actif ? r.desactiver : r.activer} title={x.actif ? r.desactiver : r.activer}><Power size={15} aria-hidden="true" /></button>}
-                    <button onClick={() => openCouverture(x.code, x.nom)} className="text-gray-400 hover:text-ebios-600 p-1" aria-label={r.couverture} title={r.couverture}><Gauge size={15} aria-hidden="true" /></button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      <section aria-labelledby="refs-livres">
+        <h2 id="refs-livres" className="mb-3 flex items-center gap-2 text-xl font-semibold text-gray-900"><Lock size={18} aria-hidden="true" /> {r.builtin}</h2>
+        {tableau(builtins)}
+      </section>
 
       {couv && (
         <FenetreModale titre={r.couvertureTitle} onClose={() => setCouv(null)} className="max-w-2xl flex flex-col">
           <div className="flex items-start justify-between gap-3 p-5 pb-3 border-b border-gray-100 dark:border-gray-700">
             <div>
-              <p className="text-sm font-semibold text-gray-800 dark:text-gray-100 flex items-center gap-1.5"><Gauge size={16} aria-hidden="true" /> {r.couvertureTitle}</p>
-              <p className="text-xs text-gray-500 dark:text-gray-400">{couv.nom}</p>
+              <p className="flex items-center gap-2 text-xl font-semibold text-gray-900"><Gauge size={18} aria-hidden="true" /> {r.couvertureTitle}</p>
+              <p className="mt-0.5 text-base text-gray-600">{couv.nom}</p>
             </div>
-            <button onClick={() => setCouv(null)} className="text-gray-400 hover:text-gray-600 text-lg leading-none" aria-label={t.cancel}>×</button>
+            <button onClick={() => setCouv(null)} className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-gray-700 hover:bg-gray-100 pointer-coarse:size-11" aria-label={t.close}><X size={18} aria-hidden="true" /></button>
           </div>
           <div className="p-5 overflow-y-auto" role="region" aria-label={couv.nom} tabIndex={0}>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4">
-              <div className="card p-3"><div className="text-xl font-bold tabular-nums">{couv.synthese.couverts}/{couv.synthese.total}</div><div className="text-[11px] text-gray-500">{r.covKpi.couverts}</div></div>
-              <div className="card p-3"><div className="text-xl font-bold tabular-nums text-green-600 dark:text-green-400">{couv.synthese.conformes}</div><div className="text-[11px] text-gray-500">{r.covKpi.conformes}</div></div>
-              <div className="card p-3"><div className={`text-xl font-bold tabular-nums ${couv.synthese.anomalies > 0 ? 'text-red-600 dark:text-red-400' : ''}`}>{couv.synthese.anomalies}</div><div className="text-[11px] text-gray-500">{r.covKpi.anomalies}</div></div>
-              <div className="card p-3"><div className="text-xl font-bold tabular-nums">{couv.synthese.tauxCouverture}%</div><div className="text-[11px] text-gray-500">{r.covKpi.taux}</div></div>
+              <div className="card p-3"><div className="text-xl font-bold tabular-nums">{couv.synthese.couverts}/{couv.synthese.total}</div><div className="text-sm text-gray-600">{r.covKpi.couverts}</div></div>
+              <div className="card p-3"><div className="text-xl font-bold tabular-nums text-gray-900">{couv.synthese.conformes}</div><div className="text-sm text-gray-600">{r.covKpi.conformes}</div></div>
+              <div className="card p-3"><div className={`text-xl font-bold tabular-nums ${couv.synthese.anomalies > 0 ? 'text-red-600 dark:text-red-400' : ''}`}>{couv.synthese.anomalies}</div><div className="text-sm text-gray-600">{r.covKpi.anomalies}</div></div>
+              <div className="card p-3"><div className="text-xl font-bold tabular-nums">{couv.synthese.tauxCouverture}%</div><div className="text-sm text-gray-600">{r.covKpi.taux}</div></div>
             </div>
             {/* Jointure visible : application du référentiel dans les analyses de risques */}
             {couv.application && !couvLoading && (
               <div className="mb-4 border border-gray-100 dark:border-gray-700 rounded-lg p-3">
-                <p className="text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">{r.covApp.title}</p>
+                <p className="mb-1.5 text-base font-semibold text-gray-900">{r.covApp.title}</p>
                 {couv.application.total === 0 ? (
-                  <p className="text-xs text-gray-400">{r.covApp.none}</p>
+                  <p className="text-sm text-gray-600">{r.covApp.none}</p>
                 ) : (
                   <>
-                    <div className="flex flex-wrap gap-1.5 text-[11px] mb-2">
+                    <div className="flex flex-wrap mb-2 gap-1.5 text-sm">
                       <span className="px-2 py-0.5 rounded-full bg-green-100 text-green-700 dark:bg-green-500/15 dark:text-green-300">{r.covApp.applique} · {couv.application.appliques}</span>
                       <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">{r.covApp.partiel} · {couv.application.partiels}</span>
                       <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300">{r.covApp.nonApplique} · {couv.application.nonAppliques}</span>
@@ -350,7 +313,7 @@ export default function ReferentielsManager({ canManage }: { canManage: boolean 
                       {couv.application.analyses.map(a => (
                         <div key={a.analyseId} className="flex items-center gap-2 text-sm">
                           <span className={`w-2 h-2 rounded-full shrink-0 ${APP_DOT[a.etat] ?? 'bg-gray-300'}`} aria-hidden="true" />
-                          <span className="flex-1 truncate text-gray-700 dark:text-gray-200" title={a.nom}>{a.nom}</span>
+                          <span className="min-w-0 flex-1 text-gray-700 wrap-break-word">{a.nom}</span>
                         </div>
                       ))}
                     </div>
@@ -358,16 +321,16 @@ export default function ReferentielsManager({ canManage }: { canManage: boolean 
                 )}
               </div>
             )}
-            {couvLoading ? <div className="text-center py-6 text-gray-400 text-sm">{t.loading}</div>
-              : couv.parExigence.length === 0 ? <div className="text-center py-6 text-gray-400 text-sm">{r.covEmpty}</div>
+            {couvLoading ? <div className="py-6 text-center text-base text-gray-600">{t.loading}</div>
+              : couv.parExigence.length === 0 ? <div className="py-6 text-center text-base text-gray-600">{r.covEmpty}</div>
               : (
                 <div className="space-y-1">
                   {couv.parExigence.map(e => (
-                    <div key={e.ref} className="flex items-center gap-2 text-sm border border-gray-100 dark:border-gray-700 rounded-lg px-3 py-1.5">
-                      <span className="font-mono text-[11px] text-gray-400 w-16 shrink-0">{e.ref}</span>
-                      <span className="flex-1 text-gray-700 dark:text-gray-200 truncate" title={e.nom}>{e.nom}</span>
-                      {e.nbControles > 0 && <span className="text-[10px] text-gray-400 shrink-0">{r.covControles.replace('{n}', String(e.nbControles))}</span>}
-                      <span className={`text-[11px] px-2 py-0.5 rounded-full font-medium shrink-0 ${COV_BADGE[e.statut] ?? COV_BADGE.NON_COUVERT}`}>{r.covStatut[e.statut as keyof typeof r.covStatut] ?? e.statut}</span>
+                    <div key={e.ref} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-gray-200 py-2 text-sm last:border-b-0">
+                      <span className="w-16 shrink-0 font-mono text-gray-600">{e.ref}</span>
+                      <span className="min-w-0 flex-1 basis-40 text-gray-900 wrap-break-word">{e.nom}</span>
+                      {e.nbControles > 0 && <span className="shrink-0 text-gray-600">{r.covControles.replace('{n}', String(e.nbControles))}</span>}
+                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-sm font-medium ${COV_BADGE[e.statut] ?? COV_BADGE.NON_COUVERT}`}>{r.covStatut[e.statut as keyof typeof r.covStatut] ?? e.statut}</span>
                     </div>
                   ))}
                 </div>
@@ -384,28 +347,11 @@ export default function ReferentielsManager({ canManage }: { canManage: boolean 
 }
 
 const COV_BADGE: Record<string, string> = {
-  NON_COUVERT: 'bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-300',
+  NON_COUVERT: 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300',
   CONFORME: 'bg-green-100 text-green-800 dark:bg-green-500/15 dark:text-green-300',
   PARTIEL: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
   ANOMALIE: 'bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300',
 }
-
-// Couleur distinctive par domaine (filière de contrôle) — pastille lisible au coup
-// d'œil. Statique (pas d'i18n) → hors composant. Défaut gris pour un code inconnu.
-const DOMAINE_BADGE: Record<string, string> = {
-  SECURITE_SI:          'bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300',
-  PROTECTION_DONNEES:   'bg-purple-100 text-purple-700 dark:bg-purple-500/15 dark:text-purple-300',
-  LCB_FT:               'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300',
-  SANCTIONS_GEL:        'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300',
-  PROTECTION_CLIENTELE: 'bg-teal-100 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300',
-  DEONTOLOGIE:          'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300',
-  COMPTABLE_FINANCIER:  'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
-  CREDIT_CONTREPARTIE:  'bg-orange-100 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300',
-  RISQUE_OPERATIONNEL:  'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
-  GOUVERNANCE_CONTROLE: 'bg-slate-200 text-slate-700 dark:bg-slate-500/20 dark:text-slate-300',
-  AUTRE:                'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300',
-}
-const domaineBadgeCls = (d?: string) => (d && DOMAINE_BADGE[d]) || DOMAINE_BADGE.AUTRE
 
 // Pastille d'état d'application d'un référentiel dans une analyse (socle).
 const APP_DOT: Record<string, string> = {

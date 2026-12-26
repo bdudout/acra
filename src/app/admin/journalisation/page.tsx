@@ -76,12 +76,12 @@ export default function JournalisationPage() {
     setTestMsg(res.ok ? { ok: true, text: s.testOk } : { ok: false, text: `${s.testFail}${d.error ? ' — ' + d.error : ''}` })
   }
 
-  if (loading) return <div className="min-h-screen bg-gray-50"><Navbar /><main id="main-content" tabIndex={-1} className="max-w-6xl mx-auto px-4 py-8"><AdminNav active="journalisation" /><p className="text-gray-400">{t.loading}</p></main></div>
+  if (loading) return <div className="min-h-screen bg-gray-50"><Navbar /><main id="main-content" tabIndex={-1} className="cadre py-8"><AdminNav active="journalisation" /><p className="text-gray-400">{t.loading}</p></main></div>
 
   return (
     <div className="min-h-screen bg-gray-50">
       <Navbar />
-      <main id="main-content" tabIndex={-1} className="max-w-6xl mx-auto px-4 py-8">
+      <main id="main-content" tabIndex={-1} className="cadre py-8">
         <AdminNav active="journalisation" />
         <h1 className="text-2xl font-bold text-gray-900 mb-1 flex items-center gap-2"><Share2 size={22} aria-hidden="true" /> {s.title}</h1>
         <p className="text-gray-500 text-sm mb-6 max-w-2xl">{s.subtitle}</p>
@@ -98,13 +98,13 @@ export default function JournalisationPage() {
           <div>
             <label className="block text-sm text-gray-700 mb-1">{s.endpoint}</label>
             <input className={inputCls} value={cfg.endpoint} onChange={e => set('endpoint', e.target.value)} placeholder="https://splunk.example.com:8088/services/collector/raw" />
-            <p className="text-xs text-gray-400 mt-1">{s.endpointHint}</p>
+            <p className="text-xs text-gray-600 mt-1">{s.endpointHint}</p>
           </div>
 
           <div>
             <label className="block text-sm text-gray-700 mb-1">{s.authHeader}</label>
             <input type="password" autoComplete="new-password" className={inputCls} value={cfg.authHeader} onChange={e => set('authHeader', e.target.value)} placeholder="Splunk 12345678-…  /  Bearer …" />
-            <p className="text-xs text-gray-400 mt-1">{s.authHeaderHint}</p>
+            <p className="text-xs text-gray-600 mt-1">{s.authHeaderHint}</p>
           </div>
 
           {/* Journal par journal */}

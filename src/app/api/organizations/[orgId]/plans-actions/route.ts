@@ -9,8 +9,11 @@
  */
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { getAnalyseScope } from '@/lib/org-context.server'
-import { analysesAuxPlansMasques, exclurePlansDesAnalyses } from '@/lib/plans-visibilite.server'
+import { getAnalyseScope, roleSurRessource } from '@/lib/org-context.server'
+import { lecturePlansOrg, liensLus, verifierLien } from '@/lib/plan-action-fiche.server'
+import { SELECT_AJUSTEMENT_LIEN } from '@/lib/plan-action-ajustement'
+import { idsPlansLisibles, lireOrigines } from '@/lib/plan-action-origines.server'
+import { champsPorteur } from '@/lib/plan-action-porteur.server'
 import { canReadOrgResource, peutGererPlansAction } from '@/lib/permissions'
 import { requireSession } from '@/lib/route-guard.server'
 import { withAccess } from '@/lib/with-access.server'
@@ -38,23 +41,37 @@ export async function GET(req: NextRequest, { params }: Params) {
   }
   const sp = new URL(req.url).searchParams
   const type = sp.get('type'); const targetId = sp.get('targetId'); const statut = sp.get('statut')
-  // Arbitrage 1.0.6 : plans des analyses privées masqués comme dans /actions (lib/plans-visibilite, option 2ᵉ ligne).
-  const masquees = await analysesAuxPlansMasques(g.user.id, scope.role ?? g.user.role, orgId, scope.scope)
   const where = {
     organizationId: orgId,
     ...(statut ? { statut } : {}),
     ...(isLienType(type) ? { liens: { some: { type, ...(targetId ? { targetId } : {}) } } } : {}),
-    ...exclurePlansDesAnalyses(masquees),
   }
   const orderBy = [{ echeance: 'asc' as const }, { createdAt: 'desc' as const }]
-  const include = { liens: { select: { id: true, type: true, targetId: true, ref: true, label: true } } }
   const pg = lirePagination(sp, { tris: TRIS_PLANS, triDefaut: 'defaut' })
-  // Sans `page` : réponse complète historique (plans d'UN objet : popovers de traitement, grille de conformité…).
-  if (!pg) return NextResponse.json({ plans: await prisma.planAction.findMany({ where, orderBy, include }) })
 
-  // Lot V1 : requête LÉGÈRE (colonnes de recherche, tri et compteurs), puis détail des seules lignes de la page.
+  // Même visibilité que /actions et la fiche (origines natives lisibles, option 2ᵉ ligne comprise) ; seuls les liens lus sont
+  // livrés, et le filtre par objet ne porte que sur eux (il ne révèle pas une origine fermée). Requête LÉGÈRE (colonnes de
+  // recherche, tri et compteurs), puis détail des seules lignes livrées.
   const now = new Date()
-  const legers = await prisma.planAction.findMany({ where, orderBy, select: { id: true, titre: true, porteur: true, entite: true, statut: true, priorite: true, echeance: true, createdAt: true } })
+  const candidats = await prisma.planAction.findMany({ where, orderBy, select: {
+    id: true, titre: true, porteur: true, entite: true, statut: true, priorite: true, echeance: true, createdAt: true,
+    liens: { select: { id: true, type: true, targetId: true, ref: true, label: true, createdAt: true } }, ajustements: { select: SELECT_AJUSTEMENT_LIEN },
+  } })
+  const { lecture } = await lecturePlansOrg(orgId, { id: g.user.id, role: await roleSurRessource(g.user.id, g.user.role, orgId) })
+  const origines = await lireOrigines(lecture, candidats.flatMap(p => p.liens))
+  const lus = new Map(candidats.map(p => [p.id, liensLus(p, origines)]))
+  const lisibles = await idsPlansLisibles(lecture, candidats, origines)
+  const legers = candidats.filter(p => lisibles.has(p.id)
+    && (!isLienType(type) || lus.get(p.id)!.some(l => l.type === type && (!targetId || l.targetId === targetId))))
+  const detail = async (ids: string[]) => {
+    const rang = new Map(ids.map((id, i) => [id, i]))
+    return (await prisma.planAction.findMany({ where: { organizationId: orgId, id: { in: ids } } }))
+      .sort((a, b) => (rang.get(a.id) ?? 0) - (rang.get(b.id) ?? 0))
+      .map(({ porteurId: _p, ...p }) => ({ ...p, liens: lus.get(p.id) ?? [] }))
+  }
+  // Sans `page` : réponse complète historique (plans d'UN objet : popovers de traitement, grille de conformité…).
+  if (!pg) return NextResponse.json({ plans: await detail(legers.map(p => p.id)) })
+
   const filtres = legers.filter(p => correspond(pg.q, p.titre, p.porteur, p.entite))
   const cle: Record<(typeof TRIS_PLANS)[number], ((p: (typeof legers)[number]) => unknown) | null> = {
     defaut: null, titre: p => p.titre, porteur: p => p.porteur, priorite: p => PRIORITE_RANG[p.priorite] ?? null,
@@ -62,9 +79,7 @@ export async function GET(req: NextRequest, { params }: Params) {
   }
   const k = cle[pg.tri]
   const page = paginer(k ? trier(filtres, k, pg.ordre) : filtres, pg)
-  const rang = new Map(page.items.map((p, i) => [p.id, i]))
-  const plans = (await prisma.planAction.findMany({ where: { id: { in: page.items.map(p => p.id) } }, include }))
-    .sort((a, b) => (rang.get(a.id) ?? 0) - (rang.get(b.id) ?? 0))
+  const plans = await detail(page.items.map(p => p.id))
   // Compteurs sur TOUT le résultat filtré (statut effectif : le retard se dérive de l'échéance).
   return NextResponse.json({ plans, pagination: page.pagination, synthese: summarizeActions(filtres, now) })
 }
@@ -77,12 +92,18 @@ export const POST = withAccess(
     const err = validatePlanActionInput(body)
     if (err) return NextResponse.json({ error: err }, { status: 400 })
     const clean = cleanPlanActionInput(body)
-    const liens = sanitizeLiens(body?.liens)
+    // Chaque origine doit exister, être lisible par la personne et ne pas être gelée.
+    const liens = []
+    for (const l of sanitizeLiens(body?.liens)) {
+      const v = await verifierLien(orgId, l, { id: user.id, role })
+      if (!v.ok) return NextResponse.json({ error: v.error }, { status: v.status })
+      liens.push(v.lien)
+    }
 
     const created = await prisma.planAction.create({
       data: {
         organizationId: orgId,
-        titre: clean.titre, description: clean.description, porteur: clean.porteur, entite: clean.entite,
+        titre: clean.titre, description: clean.description, ...(await champsPorteur(orgId, clean.porteur)), entite: clean.entite,
         entiteId: await entiteIdPourTexte(orgId, clean.entite), // lien au référentiel si texte identique (lot E5)
         echeance: clean.echeance ? new Date(clean.echeance) : null,
         priorite: clean.priorite, statut: clean.statut, createdById: user.id,
@@ -91,6 +112,7 @@ export const POST = withAccess(
       include: { liens: true },
     })
     await auditLog('PLAN_ACTION_UPDATED', { userId: user.id, userRole: role, organizationId: orgId, ip: getClientIp(req), targetType: 'plan_action', targetId: created.id, details: { action: 'create', liens: liens.length } })
-    return NextResponse.json({ plan: created }, { status: 201 })
+    const { porteurId: _p, ...plan } = created
+    return NextResponse.json({ plan }, { status: 201 })
   },
 )
