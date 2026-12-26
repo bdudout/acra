@@ -60,7 +60,7 @@ describe('tableau de bord mensuel (vraie base)', () => {
       expect(m).toHaveLength(1)
       expect(m[0].subject).toBe('[ACRA] Tableau de bord — novembre 2026')
       expect(m[0].text).toContain('■ Banque TB')
-      expect(m[0].text).toContain('Risques élevés : 1')
+      expect(m[0].text).toContain('Risques de niveau Majeur / Critique : 1')
       expect(m[0].text).toContain('Incidents du mois : 1')
       expect(m[0].text).toContain('Anomalies de contrôle : 1')
       expect(m[0].text).toContain('Dérogations à expirer : 1')
