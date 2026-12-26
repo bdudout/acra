@@ -29,9 +29,9 @@ export default function SecteursMasquesEditor({ initial }: { initial: readonly s
 
   return (
     <fieldset className="min-w-0">
-      <legend className="text-sm font-medium text-gray-700 dark:text-gray-300">{l.title}</legend>
-      <p className="mt-1 text-xs text-gray-500">{l.help}</p>
-      {erreur && <p role="alert" className="mt-1 text-xs text-red-600">{l.erreur}</p>}
+      <legend className="sr-only">{l.title}</legend>
+      <p className="max-w-prose text-sm text-gray-600">{l.help}</p>
+      {erreur && <p role="alert" className="mt-1 text-sm text-red-700">{l.erreur}</p>}
       <div className="mt-2 grid gap-1 sm:grid-cols-2">
         {SECTEURS_ACTIVITE.map((canonique, i) => (
           <label key={canonique} className="flex min-w-0 items-center gap-2 text-sm text-gray-700 dark:text-gray-300">

@@ -156,7 +156,7 @@ describe('E-K8 — noms accessibles', () => {
 
 describe('E-K7 — mobile 375 px (structure ; mesure réelle en navigateur)', () => {
   it('/mcp-activite : le main occupe la largeur et peut rétrécir (enfant d’un flex colonne)', () => {
-    expect(src('src/app/mcp-activite/page.tsx')).toMatch(/<main id="main-content" tabIndex=\{-1\} className="[^"]*\bw-full\b[^"]*\bmin-w-0\b/)
+    expect(src('src/app/mcp-activite/page.tsx')).toMatch(/<main id="main-content" tabIndex=\{-1\} className="[^"]*\bcadre\b[^"]*\bmin-w-0\b/)
   })
   it('/dashboard : colonnes de la grille principale en min-w-0, en-tête qui passe à la ligne', () => {
     const s = src('src/app/dashboard/page.tsx')
@@ -165,8 +165,10 @@ describe('E-K7 — mobile 375 px (structure ; mesure réelle en navigateur)', ()
     expect(s).toMatch(/mb-6 flex flex-wrap items-center justify-between gap-3/)
   })
   it('/configuration : en-tête et barre de boutons qui passent à la ligne', () => {
-    const s = src('src/app/configuration/page.tsx')
-    expect(s).toMatch(/flex flex-wrap items-center justify-between gap-3 mb-6/)
-    expect(s).toMatch(/flex flex-wrap gap-2/)
+    // Refonte 2026-12 : l'en-tête commun porte le retour à la ligne du titre et des boutons.
+    expect(src('src/app/configuration/page.tsx')).toMatch(/<EnTetePage\b[\s\S]*?actions=/)
+    const s = src('src/components/ui/EnTetePage.tsx')
+    expect(s).toMatch(/flex flex-col gap-4 sm:flex-row/)
+    expect(s).toMatch(/flex flex-wrap items-center gap-2/)
   })
 })

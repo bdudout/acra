@@ -20,14 +20,14 @@ export default function HistoriqueEntites() {
   if (!evenements) return null
   return (
     <section aria-labelledby="historique-entites-titre" className="pt-2">
-      <h3 id="historique-entites-titre" className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 flex items-center gap-1.5"><History size={13} aria-hidden="true" />{r.historique}</h3>
-      {evenements.length === 0 ? <p className="text-sm italic text-gray-600 mt-1">{r.aucunHistorique}</p> : (
+      <h3 id="historique-entites-titre" className="text-base font-semibold text-gray-900 flex items-center gap-1.5"><History size={16} aria-hidden="true" />{r.historique}</h3>
+      {evenements.length === 0 ? <p className="text-sm text-gray-600 mt-1">{r.aucunHistorique}</p> : (
         <ul className="mt-1 space-y-1">
           {evenements.map(e => (
             <li key={e.id} className="text-sm text-gray-700 dark:text-gray-200">
               {r.evenement.replace('{d}', new Date(e.dateEffet).toLocaleDateString(locale, { timeZone: 'UTC' })).replace('{t}', r.types[e.type] ?? e.type)
                 .replace('{s}', e.sources.map(s => s.nom).join(', ')).replace('{c}', e.cibles.map(c => c.nom).join(', '))}
-              {e.nbObjets > 0 && <span className="ml-2 text-xs text-gray-500">{r.objets.replace('{n}', String(e.nbObjets))}</span>}
+              {e.nbObjets > 0 && <span className="ml-2 text-gray-600">{r.objets.replace('{n}', String(e.nbObjets))}</span>}
             </li>
           ))}
         </ul>

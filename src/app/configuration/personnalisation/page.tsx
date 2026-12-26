@@ -23,7 +23,7 @@ export default async function PersonnalisationPage() {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       <Navbar />
-      <main id="main-content" className="max-w-4xl mx-auto px-4 py-8"><PersonnalisationManager /></main>
+      <main id="main-content" className="cadre py-8"><PersonnalisationManager /></main>
     </div>
   )
 }

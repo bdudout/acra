@@ -9,6 +9,7 @@
  * Charge/sauve via /api/admin/organization-config (champ echellesEcosysteme).
  */
 import { useEffect, useState } from 'react'
+import { X } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n/context'
 import {
   CRITERES_ECOSYSTEME,
@@ -84,18 +85,18 @@ export default function EchellesEcosystemeEditor({ isAdmin }: { isAdmin: boolean
   if (loading) return <p className="text-sm text-gray-500">…</p>
 
   return (
-    <section className="card p-6">
-      <h2 className="font-semibold text-gray-800 mb-1">{c.ecoScalesTitle}</h2>
-      <p className="text-sm text-gray-500 mb-5">{c.ecoScalesDesc}</p>
+    <section className="card p-4 sm:p-6">
+      <h2 className="text-xl font-semibold text-gray-900 mb-1">{c.ecoScalesTitle}</h2>
+      <p className="max-w-prose text-sm text-gray-600 mb-5">{c.ecoScalesDesc}</p>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {CRITERES_ECOSYSTEME.map(crit => (
           <div key={crit} className="border border-gray-200 rounded-lg p-4">
-            <h3 className="font-semibold text-gray-800 text-sm mb-3">{critereLabel[crit]}</h3>
+            <h3 className="text-base font-semibold text-gray-900 mb-3">{critereLabel[crit]}</h3>
             <div className="space-y-2">
               {echelles[crit].niveaux.map((n, idx) => (
                 <div key={idx} className="flex gap-2 items-start">
-                  <span className="mt-2 w-6 shrink-0 text-center text-xs font-bold text-gray-400">{n.valeur}</span>
+                  <span className="mt-2 w-6 shrink-0 text-center text-sm font-bold text-gray-700">{n.valeur}</span>
                   <div className="flex-1 space-y-1">
                     <input
                       value={n.nom}
@@ -103,7 +104,7 @@ export default function EchellesEcosystemeEditor({ isAdmin }: { isAdmin: boolean
                       disabled={!isAdmin}
                       placeholder={c.ecoLevelName}
                       aria-label={`${critereLabel[crit]} — ${c.ecoLevelName} ${n.valeur}`}
-                      className="input text-sm w-full"
+                      className="input w-full font-medium"
                     />
                     <input
                       value={n.description ?? ''}
@@ -111,18 +112,18 @@ export default function EchellesEcosystemeEditor({ isAdmin }: { isAdmin: boolean
                       disabled={!isAdmin}
                       placeholder={c.ecoLevelDesc}
                       aria-label={`${critereLabel[crit]} — ${c.ecoLevelDesc} ${n.valeur}`}
-                      className="input text-xs w-full text-gray-600"
+                      className="input w-full"
                     />
                   </div>
                   {isAdmin && echelles[crit].niveaux.length > 2 && (
                     <button aria-label={c.ecoRemoveLevel} onClick={() => removeNiveau(crit, idx)}
-                      className="mt-1.5 text-gray-400 hover:text-red-500"><span aria-hidden="true">✕</span></button>
+                      className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-gray-600 hover:bg-red-50 hover:text-red-700 pointer-coarse:size-11"><X size={16} aria-hidden="true" /></button>
                   )}
                 </div>
               ))}
             </div>
             {isAdmin && echelles[crit].niveaux.length < 10 && (
-              <button onClick={() => addNiveau(crit)} className="mt-3 text-xs text-blue-600 hover:text-blue-800 underline">
+              <button onClick={() => addNiveau(crit)} className="btn-secondary mt-3 text-sm">
                 {c.ecoAddLevel}
               </button>
             )}
@@ -135,10 +136,10 @@ export default function EchellesEcosystemeEditor({ isAdmin }: { isAdmin: boolean
           <button onClick={save} disabled={saving} className="btn-primary text-sm">
             {saving ? t.saving : t.save}
           </button>
-          <button onClick={reset} disabled={saving} className="text-xs text-gray-500 hover:text-gray-700 underline">
+          <button onClick={reset} disabled={saving} className="btn-secondary text-sm">
             {c.ecoResetDefaults}
           </button>
-          {saved && <span className="text-sm text-green-600">{c.savedMsg}</span>}
+          {saved && <span className="text-sm text-green-700">{c.savedMsg}</span>}
         </div>
       )}
     </section>

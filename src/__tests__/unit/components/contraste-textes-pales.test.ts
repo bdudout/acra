@@ -117,7 +117,7 @@ describe('textes pâles (KO-R6-4)', () => {
   it('libellés text-gray-500 sur fond teinté → text-gray-600 (dashboard, qualification, configuration)', () => {
     expect(lire('src/app/dashboard/page.tsx')).toMatch(/className="text-sm text-gray-600">\{s\.label\}/)
     expect(lire('src/components/QualificationPanel.tsx')).toMatch(/className="text-sm text-gray-600">\{t\.qualification\.noOrientation\}/)
-    expect(lire('src/app/configuration/page.tsx')).toMatch(/className="text-xs text-gray-600">\s*\n\s*\{n === 4 \? t\.config\.level4desc/)
+    expect(lire('src/app/configuration/page.tsx')).toMatch(/className="block text-sm text-gray-600">\s*\n\s*\{n === 4 \? t\.config\.level4desc/)
   })
 
   it('« ⌘K » : pas de text-gray-500 (remappé à 4,06:1 sur le champ sombre)', () => {

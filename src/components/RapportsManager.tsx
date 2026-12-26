@@ -212,7 +212,7 @@ export default function RapportsManager() {
                           <td data-libelle={cv.pro} className={`${CARTES.td} ${CARTES.libelle} tabular-nums`}>{l.prochaineEcheance ? new Date(l.prochaineEcheance).toLocaleDateString(locale, { timeZone: 'UTC' }) : cv.aucuneEcheance}</td>
                           <td className={`${CARTES.td} ${CARTES.large}`}>
                             {l.arretable
-                              ? (canWrite && <button type="button" disabled={busy} onClick={() => arreter(l)} aria-label={`${cv.arreter} — ${libelle}`} className="btn-secondary px-3! text-sm disabled:opacity-50 pointer-coarse:min-h-11">{cv.arreter}</button>)
+                              ? (canWrite && <button type="button" disabled={busy} onClick={() => arreter(l)} aria-label={`${cv.arreter} — ${libelle}`} className="btn-secondary whitespace-nowrap px-3! text-sm disabled:opacity-50 pointer-coarse:min-h-11">{cv.arreter}</button>)
                               : (PAGE_EXPORT[l.code] && <Link href={PAGE_EXPORT[l.code]} className="text-ebios-700 hover:underline">{cv.exporter}</Link>)}
                           </td>
                         </tr>
