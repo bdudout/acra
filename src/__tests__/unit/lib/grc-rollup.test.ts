@@ -6,7 +6,8 @@ describe('postureBucket', () => {
     expect(postureBucket({ organizationId: 'o', niveauInherent: 20, niveauResiduel: 4 })).toBe('faible') // résiduel 4
     expect(postureBucket({ organizationId: 'o', niveauInherent: 20, niveauResiduel: null })).toBe('eleve') // inhérent 20
     expect(postureBucket({ organizationId: 'o', niveauInherent: null, niveauResiduel: null })).toBe('nonCote')
-    expect(postureBucket({ organizationId: 'o', niveauInherent: null, niveauResiduel: 9 })).toBe('moyen') // résiduel 9
+    expect(postureBucket({ organizationId: 'o', niveauInherent: null, niveauResiduel: 9 })).toBe('eleve') // résiduel 9 : « Élevé » dès 8, comme la matrice
+    expect(postureBucket({ organizationId: 'o', niveauInherent: null, niveauResiduel: 7 })).toBe('moyen')
   })
 })
 
@@ -14,7 +15,7 @@ describe('rollupRisks', () => {
   it('consolide les paliers', () => {
     const risks: RiskLite[] = [
       { organizationId: 'a', niveauInherent: 20, niveauResiduel: 16 }, // eleve
-      { organizationId: 'a', niveauInherent: 9, niveauResiduel: null }, // moyen (inhérent 9)
+      { organizationId: 'a', niveauInherent: 7, niveauResiduel: null }, // moyen (inhérent 7)
       { organizationId: 'b', niveauInherent: 4, niveauResiduel: 2 },   // faible
       { organizationId: 'b', niveauInherent: null, niveauResiduel: null }, // nonCote
     ]

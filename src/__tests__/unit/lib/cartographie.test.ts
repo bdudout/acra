@@ -60,7 +60,9 @@ describe('niveauBucket', () => {
   it('seuils alignés sur le registre', () => {
     expect(niveauBucket(20)).toBe('eleve')
     expect(niveauBucket(12)).toBe('eleve')
-    expect(niveauBucket(11)).toBe('moyen')
+    expect(niveauBucket(11)).toBe('eleve')
+    expect(niveauBucket(8)).toBe('eleve') // même frontière que la matrice (RISK_TIER_THRESHOLDS.eleve)
+    expect(niveauBucket(7)).toBe('moyen')
     expect(niveauBucket(6)).toBe('moyen')
     expect(niveauBucket(5)).toBe('faible')
     expect(niveauBucket(1)).toBe('faible')

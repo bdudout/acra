@@ -53,7 +53,7 @@ import { useAutoSave } from '@/lib/useAutoSave'
 import { getNiveauRisqueLabel, riskTierLabels } from '@/lib/ebios-data'
 import { useEbiosData } from '@/lib/i18n/use-ebios-data'
 import RiskMatrix from '@/components/RiskMatrix'
-import { getRiskTier, type ScaleConfig } from '@/lib/risk-scale'
+import { getRiskTier, niveauxAffiches, scoreMaximal, type ScaleConfig } from '@/lib/risk-scale'
 import ExportButtons from '@/components/ExportButtons'
 import FrameworkControlsPanel from '@/components/FrameworkControlsPanel'
 import { FRAMEWORK_META, recommendedFrameworksForSector, type FrameworkControl, type FrameworkId } from '@/lib/frameworks-data'
@@ -137,7 +137,7 @@ function LectureNiveaux({ brut, scoreBrut, residuel, scoreResiduel, titreBrut, t
 }
 
 /** Curseur de cotation : le niveau et son libellé restent écrits à côté du curseur. */
-function CurseurCotation({ libelle, valeur, onChange }: { libelle: string; valeur: { code: string; niveau: number; texte?: string }; onChange: (n: number) => void }) {
+function CurseurCotation({ libelle, valeur, max, onChange }: { libelle: string; max: number; valeur: { code: string; niveau: number; texte?: string }; onChange: (n: number) => void }) {
   const lisible = `${valeur.code}${valeur.niveau}${valeur.texte ? ` — ${valeur.texte}` : ''}`
   return (
     <div className="flex min-w-0 flex-col justify-end">
@@ -145,7 +145,7 @@ function CurseurCotation({ libelle, valeur, onChange }: { libelle: string; valeu
         <span className="text-gray-600">{libelle}</span>
         <span className="font-medium text-gray-900">{lisible}</span>
       </div>
-      <input type="range" min={1} max={4} value={valeur.niveau} aria-label={libelle} aria-valuetext={lisible}
+      <input type="range" min={1} max={max} value={valeur.niveau} aria-label={libelle} aria-valuetext={lisible}
         onChange={e => onChange(parseInt(e.target.value))} className="mt-1 h-6 w-full accent-ebios-600" />
     </div>
   )
@@ -167,7 +167,11 @@ function statutMesureFromConf(confStatut: string | undefined): 'A_FAIRE' | 'EN_C
 export default function Atelier5({ analyseId, initialData, analyse, initialTab, flashMode, editable = true, scaleConfig, nonConformites = [], conformiteByRef = {} }: Props) {
   const router = useRouter()
   const { t, locale } = useTranslation()
-  const { STRATEGIES_TRAITEMENT, NIVEAUX_GRAVITE, NIVEAUX_VRAISEMBLANCE } = useEbiosData()
+  const { STRATEGIES_TRAITEMENT, NIVEAUX_GRAVITE: NIVEAUX_GRAVITE_LIVRES, NIVEAUX_VRAISEMBLANCE: NIVEAUX_VRAISEMBLANCE_LIVRES } = useEbiosData()
+  const trNiveau = (l: string) => (t.scaleDefaults as Record<string, string>)[l] ?? l
+  const scoreMax = scoreMaximal(scaleConfig)
+  const NIVEAUX_GRAVITE = niveauxAffiches(NIVEAUX_GRAVITE_LIVRES, scaleConfig, 'echelleGravite', trNiveau)
+  const NIVEAUX_VRAISEMBLANCE = niveauxAffiches(NIVEAUX_VRAISEMBLANCE_LIVRES, scaleConfig, 'echelleVraisemblance', trNiveau)
 
   const TYPES_MESURE = [
     { value: 'PREVENTIVE',        label: t.workshop.a5.measureTypes.PREVENTIVE },
@@ -623,18 +627,18 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
                         <div className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border border-gray-200 bg-white p-4 sm:gap-x-8">
                           <h3 className="text-base font-semibold text-gray-900">{t.workshop.a5.initialRiskTitle}</h3>
                           <h3 className="text-base font-semibold text-gray-900">{t.workshop.a5.residualRiskTitle}</h3>
-                          <CurseurCotation libelle={t.workshop.a5.graviteLabel} onChange={n => updateRisque(r.id, 'gravite', n)}
+                          <CurseurCotation max={NIVEAUX_GRAVITE.length} libelle={t.workshop.a5.graviteLabel} onChange={n => updateRisque(r.id, 'gravite', n)}
                             valeur={{ code: 'G', niveau: r.gravite, texte: NIVEAUX_GRAVITE[r.gravite - 1]?.label }} />
-                          <CurseurCotation libelle={t.workshop.a5.graviteResLabel} onChange={n => updateRisque(r.id, 'graviteResiduelle', n)}
+                          <CurseurCotation max={NIVEAUX_GRAVITE.length} libelle={t.workshop.a5.graviteResLabel} onChange={n => updateRisque(r.id, 'graviteResiduelle', n)}
                             valeur={{ code: 'G', niveau: r.graviteResiduelle || 2, texte: NIVEAUX_GRAVITE[(r.graviteResiduelle || 2) - 1]?.label }} />
-                          <CurseurCotation libelle={t.workshop.a5.vraisLabel} onChange={n => updateRisque(r.id, 'vraisemblance', n)}
+                          <CurseurCotation max={NIVEAUX_GRAVITE.length} libelle={t.workshop.a5.vraisLabel} onChange={n => updateRisque(r.id, 'vraisemblance', n)}
                             valeur={{ code: 'V', niveau: r.vraisemblance, texte: NIVEAUX_VRAISEMBLANCE[r.vraisemblance - 1]?.label }} />
-                          <CurseurCotation libelle={t.workshop.a5.vraisResLabel} onChange={n => updateRisque(r.id, 'vraisemblanceResiduelle', n)}
+                          <CurseurCotation max={NIVEAUX_GRAVITE.length} libelle={t.workshop.a5.vraisResLabel} onChange={n => updateRisque(r.id, 'vraisemblanceResiduelle', n)}
                             valeur={{ code: 'V', niveau: r.vraisemblanceResiduelle || 1, texte: NIVEAUX_VRAISEMBLANCE[(r.vraisemblanceResiduelle || 1) - 1]?.label }} />
-                          <p className={`text-base font-semibold ${niveau.color}`}>{r.niveauRisque}/16 — {niveau.label}</p>
+                          <p className={`text-base font-semibold ${niveau.color}`}>{r.niveauRisque}/{scoreMax} — {niveau.label}</p>
                           {niveauResiduel ? (
                             <p className={`text-base font-semibold ${niveauResiduel.color}`}>
-                              {r.niveauResiduel}/16 — {niveauResiduel.label}
+                              {r.niveauResiduel}/{scoreMax} — {niveauResiduel.label}
                               {reduction > 0 && <span className="ml-2 text-sm text-gray-700">(-{reduction}%)</span>}
                             </p>
                           ) : <p className="text-sm text-gray-600">{t.workshop.a5.notEvaluated}</p>}
@@ -721,7 +725,7 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
                 {scenariosOp.map((so: any) => (
                   <li key={so.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5">
                     <span className="min-w-48 flex-1 text-base text-gray-800">{so.nom}</span>
-                    <span className="text-sm text-gray-600">{(so.vraisemblance || 2) * (so.gravite || 3)}/16</span>
+                    <span className="text-sm text-gray-600">{(so.vraisemblance || 2) * (so.gravite || 3)}/{scoreMax}</span>
                     {risques.some(r => r.scenarioOpId === so.id) ? (
                       <span className="inline-flex items-center gap-1 text-sm text-gray-700"><Check size={16} className="text-green-700" aria-hidden="true" />{t.workshop.a5.soImported}</span>
                     ) : (

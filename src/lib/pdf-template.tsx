@@ -35,7 +35,7 @@ import {
   Line,
   Path,
 } from '@react-pdf/renderer'
-import { getRiskTier } from '@/lib/risk-scale'
+import { getRiskTier, scoreMaximal } from '@/lib/risk-scale'
 import { execGlobalLevel, execTopRisks, execMeasuresToEngage } from '@/lib/pdf-exec-summary'
 import { recommendedFrameworksForSector } from '@/lib/frameworks-data'
 import { reportUsageNotes } from '@/lib/regulatory-guidance'
@@ -561,10 +561,10 @@ function SummaryPage({ analyse, date, config, tp }: { analyse: any; date: string
             colFlex={[3, 1.2, 1.2, 1.5, 1.5]}
             rows={top5.map((r: any) => [
               r.nom,
-              `${r.niveauRisque}/16`,
+              `${r.niveauRisque}/${scoreMaximal(config)}`,
               { text: riskLabel(r.niveauRisque, tp), color: riskColor(r.niveauRisque), bold: true },
               r.strategie.replace(/_/g, ' '),
-              r.niveauResiduel != null ? `${r.niveauResiduel}/16 (${riskLabel(r.niveauResiduel, tp)})` : '—',
+              r.niveauResiduel != null ? `${r.niveauResiduel}/${scoreMaximal(config)} (${riskLabel(r.niveauResiduel, tp)})` : '—',
             ])}
           />
         </View>
@@ -610,7 +610,7 @@ function SummaryPage({ analyse, date, config, tp }: { analyse: any; date: string
 
 // ─── Atelier 1 — Cadrage ───────────────────────────────────────────────────────
 
-function Atelier1Page({ analyse, date, tp }: { analyse: any; date: string; tp: PdfStrings }) {
+function Atelier1Page({ analyse, date, config, tp }: { analyse: any; date: string; config?: any; tp: PdfStrings }) {
   const cadrage = analyse.cadrage
   if (!cadrage) return null
 
@@ -696,7 +696,7 @@ function Atelier1Page({ analyse, date, tp }: { analyse: any; date: string; tp: P
               e.description || '—',
               Array.isArray(e.impacts) ? e.impacts.join(', ') : (e.impacts || '—'),
               {
-                text: e.gravite ? `${e.gravite}/4` : '—',
+                text: e.gravite ? `${e.gravite}/${config?.nbNiveaux === 5 ? 5 : 4}` : '—',
                 color: e.gravite ? riskColor(e.gravite * 3) : C.gray800,
                 bold: !!e.gravite,
               },
@@ -960,7 +960,7 @@ function EcosystemRadarPdf({ parties, withList = false, tp }: { parties: any[]; 
 
 // ─── Atelier 3 — Scénarios stratégiques ───────────────────────────────────────
 
-function Atelier3Page({ analyse, date, tp }: { analyse: any; date: string; tp: PdfStrings }) {
+function Atelier3Page({ analyse, date, config, tp }: { analyse: any; date: string; config?: any; tp: PdfStrings }) {
   const scenarios = analyse.scenariosStrategiques || []
   const retained  = scenarios.filter((s: any) => s.retenu)
   const excluded  = scenarios.filter((s: any) => !s.retenu)
@@ -987,9 +987,9 @@ function Atelier3Page({ analyse, date, tp }: { analyse: any; date: string; tp: P
                   return [
                     ss.nom,
                     sr?.nom || ss.sourceRisqueId || '—',
-                    `${ss.vraisemblance}/4`,
-                    `${ss.gravite}/4`,
-                    `${ss.niveauRisque}/16`,
+                    `${ss.vraisemblance}/${config?.nbNiveaux === 5 ? 5 : 4}`,
+                    `${ss.gravite}/${config?.nbNiveaux === 5 ? 5 : 4}`,
+                    `${ss.niveauRisque}/${scoreMaximal(config)}`,
                     { text: riskLabel(ss.niveauRisque, tp), color: riskColor(ss.niveauRisque), bold: true },
                   ]
                 })}
@@ -1006,9 +1006,9 @@ function Atelier3Page({ analyse, date, tp }: { analyse: any; date: string; tp: P
                 colFlex={[4, 1.2, 1, 1]}
                 rows={excluded.map((ss: any) => [
                   ss.nom,
-                  `${ss.vraisemblance}/4`,
-                  `${ss.gravite}/4`,
-                  `${ss.niveauRisque}/16`,
+                  `${ss.vraisemblance}/${config?.nbNiveaux === 5 ? 5 : 4}`,
+                  `${ss.gravite}/${config?.nbNiveaux === 5 ? 5 : 4}`,
+                  `${ss.niveauRisque}/${scoreMaximal(config)}`,
                 ])}
               />
             </View>
@@ -1058,7 +1058,7 @@ function Atelier3Page({ analyse, date, tp }: { analyse: any; date: string; tp: P
 
 // ─── Atelier 4 — Scénarios opérationnels ──────────────────────────────────────
 
-function Atelier4Page({ analyse, date, tp }: { analyse: any; date: string; tp: PdfStrings }) {
+function Atelier4Page({ analyse, date, config, tp }: { analyse: any; date: string; config?: any; tp: PdfStrings }) {
   const scenarios = analyse.scenariosOperationnels || []
   // Page omise si aucun scénario opérationnel (issue #63)
   if (scenarios.length === 0) return null
@@ -1085,9 +1085,9 @@ function Atelier4Page({ analyse, date, tp }: { analyse: any; date: string; tp: P
               return [
                 so.nom,
                 ss?.nom || '—',
-                `${so.vraisemblance}/4`,
-                `${so.gravite}/4`,
-                { text: `${score}/16`, color: riskColor(score), bold: true },
+                `${so.vraisemblance}/${config?.nbNiveaux === 5 ? 5 : 4}`,
+                `${so.gravite}/${config?.nbNiveaux === 5 ? 5 : 4}`,
+                { text: `${score}/${scoreMaximal(config)}`, color: riskColor(score), bold: true },
               ]
             })}
           />
@@ -1124,7 +1124,7 @@ function Atelier4Page({ analyse, date, tp }: { analyse: any; date: string; tp: P
 
 // ─── Atelier 5 — Traitement du risque ─────────────────────────────────────────
 
-function Atelier5Page({ analyse, date, tp }: { analyse: any; date: string; tp: PdfStrings }) {
+function Atelier5Page({ analyse, date, config, tp }: { analyse: any; date: string; config?: any; tp: PdfStrings }) {
   const risques  = analyse.risques  || []
   const mesures  = analyse.mesures  || []
   const sorted   = [...risques].sort((a: any, b: any) => b.niveauRisque - a.niveauRisque)
@@ -1149,11 +1149,11 @@ function Atelier5Page({ analyse, date, tp }: { analyse: any; date: string; tp: P
               r.nom,
               String(r.gravite),
               String(r.vraisemblance),
-              { text: `${r.niveauRisque}/16`, bold: true },
+              { text: `${r.niveauRisque}/${scoreMaximal(config)}`, bold: true },
               { text: riskLabel(r.niveauRisque, tp), color: riskColor(r.niveauRisque), bold: true },
               r.strategie.replace(/_/g, ' '),
               r.niveauResiduel != null
-                ? `${r.niveauResiduel}/16 (${riskLabel(r.niveauResiduel, tp)})`
+                ? `${r.niveauResiduel}/${scoreMaximal(config)} (${riskLabel(r.niveauResiduel, tp)})`
                 : '—',
             ])}
           />
@@ -1318,11 +1318,11 @@ export function AnalysePDF({ analyse, config, locale }: AnalysePDFProps) {
       <CoverPage   analyse={analyse} date={date} tp={tp} />
       <ExecutiveSummaryPage analyse={analyse} date={date} tp={tp} />
       <SummaryPage analyse={analyse} date={date} config={config} tp={tp} />
-      {analyse.cadrage && <Atelier1Page analyse={analyse} date={date} tp={tp} />}
+      {analyse.cadrage && <Atelier1Page analyse={analyse} date={date} config={config} tp={tp} />}
       <Atelier2Page analyse={analyse} date={date} tp={tp} />
-      <Atelier3Page analyse={analyse} date={date} tp={tp} />
-      <Atelier4Page analyse={analyse} date={date} tp={tp} />
-      <Atelier5Page analyse={analyse} date={date} tp={tp} />
+      <Atelier3Page analyse={analyse} date={date} config={config} tp={tp} />
+      <Atelier4Page analyse={analyse} date={date} config={config} tp={tp} />
+      <Atelier5Page analyse={analyse} date={date} config={config} tp={tp} />
       <AnnexePage   analyse={analyse} date={date} config={config} tp={tp} />
     </Document>
   )

@@ -35,6 +35,7 @@ import { CHOIX_ACTIF, CHOIX_INACTIF, classeExemple, FicheRepliable, OngletsAteli
 import AutoSaveBadge from '@/components/AutoSaveBadge'
 import { enregistrerAtelier } from '@/lib/atelier-save'
 import { useAutoSave } from '@/lib/useAutoSave'
+import { niveauxAffiches, type ScaleConfig } from '@/lib/risk-scale'
 import { useEbiosData } from '@/lib/i18n/use-ebios-data'
 import { resolveExemples } from '@/lib/exemples-ateliers'
 import { defaultExemplesFor, type ExemplesTranslations } from '@/lib/exemples-defaults'
@@ -82,11 +83,13 @@ interface Props {
   orgConformiteOrgScoped?: boolean
   /** Codes de référentiels désactivés pour l'org → exclus du choix de référentiel. */
   referentielsDesactives?: string[]
+  /** Échelle configurée (4 ou 5 niveaux) : curseurs, libellés et score maximal. */
+  scaleConfig?: ScaleConfig | null
 }
 
 // uid() centralisé dans @/lib/uid (audit R05)
 
-export default function Atelier1({ analyseId, initialData, analyse, flashMode, editable = true, conformiteInherited = false, conformiteLevel = 'ANALYSE', conformiteSourceId = null, conformiteSourceNom = null, conformitePortee = '', orgConformiteOrgScoped = false, referentielsDesactives = [] }: Props) {
+export default function Atelier1({ analyseId, initialData, analyse, flashMode, editable = true, conformiteInherited = false, conformiteLevel = 'ANALYSE', conformiteSourceId = null, conformiteSourceNom = null, conformitePortee = '', orgConformiteOrgScoped = false, referentielsDesactives = [], scaleConfig }: Props) {
   const router = useRouter()
   const { t, locale } = useTranslation()
   // Choix de portée de conformité propre à l'analyse (reprendre le socle org vs propre).
@@ -101,9 +104,11 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
     router.refresh()
   }
   const {
-    CATEGORIES_BIENS_SUPPORTS, NIVEAUX_GRAVITE, REFERENTIELS_SECURITE,
+    CATEGORIES_BIENS_SUPPORTS, NIVEAUX_GRAVITE: NIVEAUX_GRAVITE_LIVRES, REFERENTIELS_SECURITE,
     TYPES_BIEN_SUPPORT, NIVEAUX_DICT, SOUS_SECTEURS,
   } = useEbiosData()
+  const trNiveau = (l: string) => (t.scaleDefaults as Record<string, string>)[l] ?? l
+  const NIVEAUX_GRAVITE = niveauxAffiches(NIVEAUX_GRAVITE_LIVRES, scaleConfig, 'echelleGravite', trNiveau)
   // Libellé localisé du sous-secteur (issue #25) — alimente la guidance contextuelle.
   const sousSecteurLabel = SOUS_SECTEURS.find((s: { id: string }) => s.id === analyse?.sousSecteur)?.label ?? null
 

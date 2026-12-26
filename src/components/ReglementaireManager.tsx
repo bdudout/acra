@@ -48,6 +48,7 @@ export default function ReglementaireManager({ canAssess }: { canAssess: boolean
   const [data, setData] = useState<Data | null>(null)
   const [loading, setLoading] = useState(true)
   const [editing, setEditing] = useState<string | null>(null)
+  const [erreur, setErreur] = useState(false)
   const [form, setForm] = useState<Record<string, string | boolean>>({})
 
   async function reload() {
@@ -72,7 +73,7 @@ export default function ReglementaireManager({ canAssess }: { canAssess: boolean
   const euros = (n: number) => new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(n)
 
   function openEdit(row: IncidentRow) {
-    setEditing(row.id)
+    setEditing(row.id); setErreur(false)
     const f: Record<string, string | boolean> = {}
     for (const k of NUM_FIELDS) f[k] = row.criteres[k] == null ? '' : String(row.criteres[k])
     for (const k of BOOL_FIELDS) f[k] = row.criteres[k] === true
@@ -82,8 +83,9 @@ export default function ReglementaireManager({ canAssess }: { canAssess: boolean
     const body: Record<string, unknown> = {}
     for (const k of NUM_FIELDS) body[k] = form[k] === '' ? null : Number(form[k])
     for (const k of BOOL_FIELDS) body[k] = form[k] === true
-    const res = await fetch(`/api/reglementaire/dora/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-    if (res.ok) { setEditing(null); reload() }
+    setErreur(false)
+    const res = await fetch(`/api/reglementaire/dora/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null)
+    if (res?.ok) { setEditing(null); reload() } else setErreur(true)
   }
 
   if (loading) return <p role="status" className="text-gray-600">{t.loading}</p>
@@ -176,6 +178,7 @@ export default function ReglementaireManager({ canAssess }: { canAssess: boolean
                             </label>
                           ))}
                         </div>
+                        {erreur && <p role="alert" className="mb-3 text-sm text-red-700 dark:text-red-300">{r.saveError}</p>}
                         <div className="flex gap-2">
                           <button onClick={() => save(row.id)} className="btn-primary text-sm">{r.save}</button>
                           <button onClick={() => setEditing(null)} className="btn-secondary text-sm">{r.cancel}</button>

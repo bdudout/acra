@@ -360,6 +360,8 @@ export default async function AtelierPage({
   }
   const showCatalogue = conformiteActive && (atelierNum === 3 || atelierNum === 4)
 
+  const scaleConfig = await getEffectiveScaleConfig((analyse as any).organizationId)
+
   return (
     <div className="min-h-screen bg-gray-50">
       <Navbar />
@@ -460,6 +462,7 @@ export default async function AtelierPage({
             {atelierNum === 1 && (
               <Atelier1
                 analyseId={analyse.id}
+                scaleConfig={scaleConfig}
                 editable={workshopsEditable}
                 initialData={initialData}
                 analyse={analyse}
@@ -485,6 +488,7 @@ export default async function AtelierPage({
             {atelierNum === 3 && (
               <Atelier3
                 analyseId={analyse.id}
+                scaleConfig={scaleConfig}
                 editable={workshopsEditable}
                 initialData={initialData}
                 analyse={analyse}
@@ -494,6 +498,7 @@ export default async function AtelierPage({
             {atelierNum === 4 && (
               <Atelier4
                 analyseId={analyse.id}
+                scaleConfig={scaleConfig}
                 editable={workshopsEditable}
                 initialData={initialData}
                 analyse={analyse}
@@ -508,7 +513,7 @@ export default async function AtelierPage({
                 analyse={analyse}
                 initialTab={resolvedSearchParams.tab}
                 flashMode={flashMode}
-                scaleConfig={await getEffectiveScaleConfig((analyse as any).organizationId)}
+                scaleConfig={scaleConfig}
                 nonConformites={nonConfItems}
                 conformiteByRef={conformiteByRef}
               />

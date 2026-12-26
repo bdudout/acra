@@ -12,6 +12,7 @@ import { useState } from 'react'
 import RiskMatrix from '@/components/RiskMatrix'
 import { useTranslation } from '@/lib/i18n/context'
 import { risqueADate, type RiskLike, type MeasureLike } from '@/lib/risk-current'
+import { refsRisques } from '@/lib/risque-refs'
 import type { ScaleConfig } from '@/lib/risk-scale'
 
 interface RiskRow extends RiskLike {
@@ -33,14 +34,16 @@ export default function RiskMatrixTabs({
   const tabs = t.analysis.riskTabs
   const [tab, setTab] = useState<TabKey>('gross')
 
-  const gross = risks.map(r => ({ nom: r.nom, gravite: r.gravite, vraisemblance: r.vraisemblance }))
+  // Un code (R1, R2…) désigne le même risque dans les trois onglets : numérotation sur la cotation initiale.
+  const refs = refsRisques(risks.map(r => ({ id: r.id, g: r.gravite, v: r.vraisemblance })))
+  const gross = risks.map(r => ({ ref: refs.get(r.id), nom: r.nom, gravite: r.gravite, vraisemblance: r.vraisemblance }))
   const current = risks.map(r => {
     const c = risqueADate(r, mesures, config?.nbNiveaux)
-    return { nom: r.nom, gravite: c.gravite, vraisemblance: c.vraisemblance }
+    return { ref: refs.get(r.id), nom: r.nom, gravite: c.gravite, vraisemblance: c.vraisemblance }
   })
   const residual = risks
     .filter(r => r.graviteResiduelle != null && r.vraisemblanceResiduelle != null)
-    .map(r => ({ nom: r.nom, gravite: r.graviteResiduelle as number, vraisemblance: r.vraisemblanceResiduelle as number }))
+    .map(r => ({ ref: refs.get(r.id), nom: r.nom, gravite: r.graviteResiduelle as number, vraisemblance: r.vraisemblanceResiduelle as number }))
 
   const active = tab === 'gross' ? gross : tab === 'current' ? current : residual
   const TAB_DEFS: [TabKey, string][] = [['gross', tabs.gross], ['current', tabs.current], ['residual', tabs.residual]]

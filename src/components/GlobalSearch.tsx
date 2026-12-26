@@ -19,7 +19,7 @@ interface SearchResult {
   actions:  { id: string; nom: string; priorite: number; statut: string; analyseId: string; analyse: { nom: string } }[]
 }
 
-// Couleur du badge de score (le libellé du palier n'est pas affiché ici : seul le score n/16 l'est).
+// Couleur du badge de score (le libellé du palier n'est pas affiché ici : seul le score l'est).
 function niveauLabel(n: number) {
   if (n >= 12) return { cls: 'bg-red-100 text-red-700' }
   if (n >= 8)  return { cls: 'bg-orange-100 text-orange-700' }
@@ -112,7 +112,7 @@ export default function GlobalSearch({ enLigne = false, onNavigue }: { enLigne?:
       cls: estCloturee(a.statut) ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-700',
     })) },
     { cle: 'risques', titre: t.a11y.globalSearchGroupRisks, Icone: AlertTriangle, lignes: results.risques.map(r => ({
-      cle: r.id, href: `/analyses/${r.analyseId}/atelier/5`, titre: r.nom, detail: r.analyse.nom, etiquette: `${r.niveauRisque}/16`, cls: niveauLabel(r.niveauRisque).cls,
+      cle: r.id, href: `/analyses/${r.analyseId}/atelier/5`, titre: r.nom, detail: r.analyse.nom, etiquette: String(r.niveauRisque), cls: niveauLabel(r.niveauRisque).cls,
     })) },
     { cle: 'actions', titre: t.a11y.globalSearchGroupActions, Icone: Shield, lignes: results.actions.map(m => ({
       cle: m.id, href: `/actions#${m.id}`, titre: m.nom, detail: m.analyse.nom, etiquette: prioriteLabel(m.priorite).label, cls: prioriteLabel(m.priorite).cls,

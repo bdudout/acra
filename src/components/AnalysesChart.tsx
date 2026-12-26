@@ -12,7 +12,7 @@ import { useRouter } from 'next/navigation'
 import { useTranslation } from '@/lib/i18n/context'
 import { getRiskTier } from '@/lib/risk-scale'
 import { cleLibelleMethode, estFinalisee, parcoursEnAteliers } from '@/lib/dashboard-statut'
-import { cleLibelleStatut } from '@/lib/analyse-statut-affichage'
+import { avancementAnalyse, cleLibelleStatut } from '@/lib/analyse-statut-affichage'
 
 interface Analyse {
   id: string
@@ -82,7 +82,7 @@ export default function AnalysesChart({ analyses }: Props) {
             {shown.map(a => {
               const fini = estFinalisee(a.statut)
               const enAteliers = parcoursEnAteliers(a.methode)
-              const pct = fini ? 100 : Math.round(((a.atelierCourant - 1) / 5) * 100)
+              const pct = avancementAnalyse(a.statut, a.atelierCourant)
               const critiques = a.risques.filter(r => getRiskTier(r.niveauRisque) === 'critique').length
               const moyens = a.risques.filter(r => getRiskTier(r.niveauRisque) === 'eleve').length
               const moderes = a.risques.filter(r => getRiskTier(r.niveauRisque) === 'modere').length

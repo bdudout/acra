@@ -6,6 +6,8 @@
 
 // Le registre cote sur 1-5 (cf. cleanRiskItem/clamp). La cartographie partage les
 // MÊMES seuils que les pastilles du tableau (produit G×V) → cohérence visuelle.
+import { RISK_TIER_THRESHOLDS } from './risk-scale'
+
 export const CARTO_MAX = 5
 
 /** Mode de cotation affiché : risque inhérent ou résiduel. */
@@ -44,9 +46,9 @@ export function coupleFor(r: CartoRisk, mode: CartoMode): { g: number; v: number
   return { g: r.graviteInherente, v: r.vraisemblanceInherente }
 }
 
-// Palier de niveau (produit G×V) — aligné sur les pastilles du registre.
+// Palier de niveau (produit G×V) en trois classes : « élevé » regroupe Élevé et Critique de la matrice, même frontière (8).
 export function niveauBucket(niveau: number): NiveauBucket {
-  if (niveau >= 12) return 'eleve'
+  if (niveau >= RISK_TIER_THRESHOLDS.eleve) return 'eleve'
   if (niveau >= 6) return 'moyen'
   return 'faible'
 }

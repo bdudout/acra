@@ -882,8 +882,8 @@ export const it: Translations = {
     createFirst:    'Crea la mia prima analisi',
     newAnalysis:    'Nuova analisi',
     criticalTitle:  'Rischi critici da affrontare con priorità',
-    criticalScore:  'rischi critici (punteggio ≥ 12/16)',
-    criticalScoreSg:'rischio critico (punteggio ≥ 12/16)',
+    criticalScore:  'rischi critici (punteggio ≥ 12)',
+    criticalScoreSg:'rischio critico (punteggio ≥ 12)',
     treat:          'Tratta →',
     progressTitle:  'Avanzamento per workshop',
     quickTitle:     'Accesso rapido',
@@ -3584,6 +3584,7 @@ export const it: Translations = {
     },
   },
   reglementaire: {
+    saveError: 'Salvataggio non riuscito. I dati inseriti sono conservati: riprovare.',
     title: 'Reporting normativo',
     subtitle: 'Registro degli incidenti connessi alle TIC (DORA) e dati di perdita (LDC ACPR), derivati dagli incidenti dichiarati.',
     disclaimer: 'Classificazione fornita come supporto alle decisioni — non costituisce qualificazione normativa ufficiale.',

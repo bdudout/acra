@@ -13,7 +13,8 @@ import { useModalA11y } from '@/lib/use-modal-a11y'
 import { formatDate } from '@/lib/format'
 import { AlertCircle, AlertTriangle, ArrowDown, Ban, CheckCircle2, Circle, ClipboardList, Clock, Download, FileJson, FileSpreadsheet, FileText, FolderOpen, Landmark, Link2, ListFilter, Presentation, Search, Settings, ShieldCheck, Sparkles, Trash2, Trophy, Upload, VenetianMask } from 'lucide-react'
 import { statutDepuisParam, type FiltreStatutAnalyse } from '@/lib/analyses-liste'
-import { cleLibelleStatut, clotureeApresApprobation, estCloturee, statutAffiche } from '@/lib/analyse-statut-affichage'
+import { avancementAnalyse, cleLibelleStatut, clotureeApresApprobation, estCloturee, statutAffiche } from '@/lib/analyse-statut-affichage'
+import { cleLibelleMethode, parcoursEnAteliers } from '@/lib/dashboard-statut'
 import { useListePaginee } from '@/lib/use-liste-paginee'
 import type { MetaPagination } from '@/lib/pagination'
 import Pagination from '@/components/Pagination'
@@ -356,7 +357,7 @@ export default function AnalysesClient({ demo = false, projets360 = false, canCr
                       <span className="block text-xs font-normal text-gray-600 sm:hidden">{t.analyses.modified} {formatDate(a.updatedAt, locale)}</span></td>
                     <td className="px-3 py-2 text-sm">{(t.statusLabels as Record<string, string>)[cleLibelleStatut(a.statut, !!a.approuveLe)] ?? a.statut}</td>
                     <td className="hidden px-3 py-2 text-sm text-gray-600 md:table-cell">{[a.organisation, a.secteur].filter(Boolean).join(' · ') || '—'}</td>
-                    <td className="px-3 py-2 text-sm tabular-nums">{a.atelierCourant}/5</td>
+                    <td className="px-3 py-2 text-sm tabular-nums">{parcoursEnAteliers(a.methode) ? `${a.atelierCourant}/5` : '—'}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{a._count?.risques ?? 0}</td>
                     <td className="hidden px-3 py-2 text-sm text-gray-600 sm:table-cell">{formatDate(a.updatedAt, locale)}</td>
                   </tr>
@@ -370,7 +371,7 @@ export default function AnalysesClient({ demo = false, projets360 = false, canCr
               const _ai = Math.min(a.atelierCourant - 1, 4)
               const atelier = { ...ATELIERS_META[_ai], ...((t.ateliersMeta as any)[_ai] ?? {}) }
               const fermee = estCloturee(a.statut)
-              const pct = fermee ? 100 : Math.round((a.atelierCourant / 5) * 100)
+              const pct = avancementAnalyse(a.statut, a.atelierCourant)
               // Indicateurs calculés en base (lib/analyses-summary.server.ts, T13).
               const maxRisk = a.riskSummary?.maxRisk ?? 0
               const critiques = a.riskSummary?.critiques ?? 0
@@ -445,14 +446,14 @@ export default function AnalysesClient({ demo = false, projets360 = false, canCr
 
                     {/* Avancement, contenu et points d'attention */}
                     <div className="min-w-0 space-y-1.5 lg:w-80 lg:shrink-0">
-                      <div className="flex items-center gap-2">
+                      {!fermee && !parcoursEnAteliers(a.methode) ? <p className="text-sm text-gray-600">{(t.methodes as Record<string, string>)[cleLibelleMethode(a.methode)]}</p> : <div className="flex items-center gap-2">
                         <div className="h-2 min-w-0 flex-1 rounded-full bg-gray-200">
                           <div className="bg-ebios-500 h-2 rounded-full" style={{ width: `${pct}%` }} />
                         </div>
                         <span className="shrink-0 text-sm text-gray-600">
                           {fermee ? null : <>{(() => { const AtIcon = ATELIER_ICONS[_ai]; return AtIcon ? <AtIcon size={13} className="inline align-[-0.15em] mr-1" aria-hidden="true" /> : null })()}{t.analyses.workshop} {a.atelierCourant}/5</>}
                         </span>
-                      </div>
+                      </div>}
                       <div className="flex flex-wrap gap-x-3 text-sm text-gray-600">
                         <span><VenetianMask size={14} className="inline align-[-0.15em] mr-1" aria-hidden="true" />{a._count.sourcesRisque} {a._count.sourcesRisque === 1 ? t.analyses.sourcesSg : t.analyses.sources}</span>
                         <span><ClipboardList size={14} className="inline align-[-0.15em] mr-1" aria-hidden="true" />{a._count.scenariosStrategiques} {a._count.scenariosStrategiques === 1 ? t.analyses.scenarioSg : t.analyses.scenarios}</span>

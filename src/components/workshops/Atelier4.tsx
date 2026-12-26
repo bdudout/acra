@@ -34,6 +34,7 @@ import { BlocRepliable, BoutonSupprimer, ChampLong, VerbeDepliage } from '@/comp
 import AutoSaveBadge from '@/components/AutoSaveBadge'
 import { enregistrerAtelier } from '@/lib/atelier-save'
 import { useAutoSave } from '@/lib/useAutoSave'
+import { niveauxAffiches, scoreMaximal, type ScaleConfig } from '@/lib/risk-scale'
 import { useEbiosData } from '@/lib/i18n/use-ebios-data'
 import { resolveExemples } from '@/lib/exemples-ateliers'
 import { sousSecteursOf } from '@/lib/sous-secteurs'
@@ -53,6 +54,8 @@ interface Props {
   flashMode?: boolean
   /** Édition autorisée (faux = analyse gelée/validée → lecture seule, pas d'auto-save). */
   editable?: boolean
+  /** Échelle configurée (4 ou 5 niveaux) : curseurs, libellés et score maximal. */
+  scaleConfig?: ScaleConfig | null
 }
 
 // uid() centralisé dans @/lib/uid (audit R05)
@@ -64,10 +67,14 @@ function getNiveauRisqueColor(score: number) {
   return 'bg-green-100 text-green-700 border-green-200'
 }
 
-export default function Atelier4({ analyseId, initialData, analyse, flashMode, editable = true }: Props) {
+export default function Atelier4({ analyseId, initialData, analyse, flashMode, editable = true, scaleConfig }: Props) {
   const router = useRouter()
   const { t, locale } = useTranslation()
-  const { TYPES_ACTION_ELEMENTAIRE, NIVEAUX_VRAISEMBLANCE, NIVEAUX_GRAVITE } = useEbiosData()
+  const { TYPES_ACTION_ELEMENTAIRE, NIVEAUX_VRAISEMBLANCE: NIVEAUX_VRAISEMBLANCE_LIVRES, NIVEAUX_GRAVITE: NIVEAUX_GRAVITE_LIVRES } = useEbiosData()
+  const trNiveau = (l: string) => (t.scaleDefaults as Record<string, string>)[l] ?? l
+  const scoreMax = scoreMaximal(scaleConfig)
+  const NIVEAUX_GRAVITE = niveauxAffiches(NIVEAUX_GRAVITE_LIVRES, scaleConfig, 'echelleGravite', trNiveau)
+  const NIVEAUX_VRAISEMBLANCE = niveauxAffiches(NIVEAUX_VRAISEMBLANCE_LIVRES, scaleConfig, 'echelleVraisemblance', trNiveau)
   // Exemples : override organisation si présent, sinon défauts (ebios-data)
   const [exOverride, setExOverride] = useState<Record<string, any[]>>({})
   useEffect(() => {
@@ -273,7 +280,7 @@ export default function Atelier4({ analyseId, initialData, analyse, flashMode, e
                   {ss.coupleLabel && <p className="text-sm text-gray-600 wrap-break-word">{ss.coupleLabel}</p>}
                   <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-600">
                     <span className={`rounded-full border px-2.5 py-0.5 font-medium ${getNiveauRisqueColor(ss.niveauRisque)}`}>
-                      {t.workshop.a4.stratRiskLabel} {ss.niveauRisque}/16 — {niveauLabel(ss.niveauRisque)}
+                      {t.workshop.a4.stratRiskLabel} {ss.niveauRisque}/{scoreMax} — {niveauLabel(ss.niveauRisque)}
                     </span>
                     <span>{ops.length} {t.workshop.a4.stratLinkedLabel}</span>
                   </p>
@@ -326,7 +333,7 @@ export default function Atelier4({ analyseId, initialData, analyse, flashMode, e
                     <span className="mt-0.5 block text-sm text-gray-600">{(s.actionsElementaires || []).length} {t.workshop.a4.scenAE}</span>
                   </span>
                   <span className={`shrink-0 rounded-full border px-2.5 py-0.5 text-sm font-medium ${getNiveauRisqueColor(s.vraisemblance * s.gravite)}`}>
-                    {s.vraisemblance * s.gravite}/16 — {niveauLabel(s.vraisemblance * s.gravite)}
+                    {s.vraisemblance * s.gravite}/{scoreMax} — {niveauLabel(s.vraisemblance * s.gravite)}
                   </span>
                   <VerbeDepliage ouvert={expanded === s.id} />
                 </BoutonConsultation>
@@ -491,14 +498,14 @@ export default function Atelier4({ analyseId, initialData, analyse, flashMode, e
                           <span className="ml-2 text-sm font-normal text-ebios-700 dark:text-ebios-300">{t.workshop.a4.vraisComputed}</span>
                         )}
                       </label>
-                      <input type="range" min={1} max={4} value={s.vraisemblance} aria-label={t.workshop.a4.vraisLabel}
+                      <input type="range" min={1} max={NIVEAUX_GRAVITE.length} value={s.vraisemblance} aria-label={t.workshop.a4.vraisLabel}
                         onChange={e => updateScenario(s.id, 'vraisemblance', parseInt(e.target.value))}
                         className="w-full accent-ebios-600" />
                       <p className="mt-1 text-sm text-gray-600">{NIVEAUX_VRAISEMBLANCE[s.vraisemblance - 1]?.description}</p>
                     </div>
                     <div>
                       <label className="label">{t.workshop.a4.scenGLabel} G{s.gravite} — {NIVEAUX_GRAVITE[s.gravite - 1]?.label}</label>
-                      <input type="range" min={1} max={4} value={s.gravite} aria-label={t.workshop.a4.scenGLabel}
+                      <input type="range" min={1} max={NIVEAUX_GRAVITE.length} value={s.gravite} aria-label={t.workshop.a4.scenGLabel}
                         onChange={e => updateScenario(s.id, 'gravite', parseInt(e.target.value))}
                         className="w-full accent-ebios-600" />
                       <p className="mt-1 text-sm text-gray-600">
@@ -507,7 +514,7 @@ export default function Atelier4({ analyseId, initialData, analyse, flashMode, e
                     </div>
                     <div className="sm:col-span-2">
                       <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium border ${getNiveauRisqueColor(s.vraisemblance * s.gravite)}`}>
-                        {t.workshop.a4.riskOpLabel} {s.vraisemblance * s.gravite}/16 — {niveauLabel(s.vraisemblance * s.gravite)}
+                        {t.workshop.a4.riskOpLabel} {s.vraisemblance * s.gravite}/{scoreMax} — {niveauLabel(s.vraisemblance * s.gravite)}
                       </div>
                     </div>
                   </div>

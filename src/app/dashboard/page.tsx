@@ -7,6 +7,7 @@ import Link from 'next/link'
 import Navbar from '@/components/Navbar'
 import { ATELIERS_META } from '@/lib/ebios-data'
 import { getRiskTier } from '@/lib/risk-scale'
+import { avancementAnalyse } from '@/lib/analyse-statut-affichage'
 import AnalysesChart from '@/components/AnalysesChart'
 import EcosystemRadar from '@/components/EcosystemRadar'
 import { rankEcosystemTiers } from '@/lib/ecosystem-rank'
@@ -383,7 +384,7 @@ export default async function DashboardPage() {
                             {!estFinalisee(a.statut) && !parcoursEnAteliers(a.methode) ? <span className="flex-1 text-sm text-gray-600">{(t.methodes as Record<string, string>)[cleLibelleMethode(a.methode)]}</span> : <>
                             <div className="flex-1 bg-gray-200 rounded-full h-1.5">
                               <div className="bg-ebios-500 h-1.5 rounded-full transition-all"
-                                style={{ width: estFinalisee(a.statut) ? '100%' : `${Math.round(((a.atelierCourant - 1) / 5) * 100)}%` }} />
+                                style={{ width: `${avancementAnalyse(a.statut, a.atelierCourant)}%` }} />
                             </div>
                             <span className="text-sm text-gray-600 shrink-0">
                               {estFinalisee(a.statut) ? <><CheckCircle2 size={13} className="inline align-[-0.15em] mr-1 text-green-600" aria-hidden="true" />5/5</> : <>{(() => { const AtIcon = ATELIER_ICONS[_ai]; return AtIcon ? <AtIcon size={13} className="inline align-[-0.15em] mr-1" aria-hidden="true" /> : null })()}A{a.atelierCourant}/5</>}

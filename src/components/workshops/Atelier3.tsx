@@ -46,7 +46,7 @@ import PertinenceBadge from '@/components/workshops/PertinenceBadge'
 import { PRIORITES_MESURE, comparePriorite, measuresApplyingTo } from '@/lib/ecosystem-measures'
 import { CONTRACTUAL_CLAUSE_KEYS, contractualClauseMeasure, isContractualMeasure, groupMeasuresByPartiePrenante } from '@/lib/ecosystem-contractual-clauses'
 import { defaultExemplesFor, type ExemplesTranslations } from '@/lib/exemples-defaults'
-import { getRiskTier, type RiskTier } from '@/lib/risk-scale'
+import { getRiskTier, niveauxAffiches, scoreMaximal, type RiskTier, type ScaleConfig } from '@/lib/risk-scale'
 import FrameworkControlsPanel from '@/components/FrameworkControlsPanel'
 import EcosystemRadar from '@/components/EcosystemRadar'
 import { menace as menaceOf, zoneOf, type EcosystemZone } from '@/lib/ecosystem-radar'
@@ -62,6 +62,8 @@ interface Props {
   flashMode?: boolean
   /** Édition autorisée (faux = analyse gelée/validée → lecture seule, pas d'auto-save). */
   editable?: boolean
+  /** Échelle configurée (4 ou 5 niveaux) : curseurs, libellés et score maximal. */
+  scaleConfig?: ScaleConfig | null
 }
 
 // uid() centralisé dans @/lib/uid (audit R05)
@@ -117,10 +119,14 @@ function getNiveauRisqueColor(score: number) {
   return NIVEAU_RISQUE_COLOR[getRiskTier(score)]
 }
 
-export default function Atelier3({ analyseId, initialData, analyse, flashMode, editable = true }: Props) {
+export default function Atelier3({ analyseId, initialData, analyse, flashMode, editable = true, scaleConfig }: Props) {
   const router = useRouter()
   const { t, locale } = useTranslation()
-  const { NIVEAUX_VRAISEMBLANCE, NIVEAUX_GRAVITE, SOUS_SECTEURS } = useEbiosData()
+  const { NIVEAUX_VRAISEMBLANCE: NIVEAUX_VRAISEMBLANCE_LIVRES, NIVEAUX_GRAVITE: NIVEAUX_GRAVITE_LIVRES, SOUS_SECTEURS } = useEbiosData()
+  const trNiveau = (l: string) => (t.scaleDefaults as Record<string, string>)[l] ?? l
+  const scoreMax = scoreMaximal(scaleConfig)
+  const NIVEAUX_GRAVITE = niveauxAffiches(NIVEAUX_GRAVITE_LIVRES, scaleConfig, 'echelleGravite', trNiveau)
+  const NIVEAUX_VRAISEMBLANCE = niveauxAffiches(NIVEAUX_VRAISEMBLANCE_LIVRES, scaleConfig, 'echelleVraisemblance', trNiveau)
   const sousSecteurLabel = SOUS_SECTEURS.find((s: { id: string }) => s.id === analyse?.sousSecteur)?.label ?? null
 
   const nombre = (v: number, d: number) => v.toLocaleString(locale, { minimumFractionDigits: d, maximumFractionDigits: d })
@@ -371,7 +377,7 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
         const ids: string[] = Array.isArray(value) ? value : []
         up.evenementRedouteRef = ids[0] || '' // garde l'ancien champ synchronisé (ER primaire)
         if (ids.length > 0) {
-          up.gravite = graviteHeritee(ids, evenementsRedoutes, up.gravite)
+          up.gravite = graviteHeritee(ids, evenementsRedoutes, up.gravite, NIVEAUX_GRAVITE.length)
           up.niveauRisque = up.vraisemblance * up.gravite
         }
       }
@@ -410,7 +416,7 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
     }
     if (byVm.size < 2) return
     const fragments = [...byVm.entries()].map(([vmId, erIds]) => {
-      const g = graviteHeritee(erIds, evenementsRedoutes, sc.gravite)
+      const g = graviteHeritee(erIds, evenementsRedoutes, sc.gravite, NIVEAUX_GRAVITE.length)
       return {
         ...sc, id: uid(),
         nom: `${sc.nom} — ${vmLabel(vmId)}`,
@@ -818,7 +824,7 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
                         {s.coupleLabel && <span className="mt-0.5 block text-sm text-gray-600 wrap-break-word">{s.coupleLabel}</span>}
                       </span>
                       <span className={`rounded-full border px-2.5 py-0.5 text-sm font-medium ${getNiveauRisqueColor(s.niveauRisque)}`}>
-                        {t.workshop.a3.scenRiskBadge} {s.niveauRisque}/16 — {NIVEAU_LABEL[getRiskTier(s.niveauRisque)]}
+                        {t.workshop.a3.scenRiskBadge} {s.niveauRisque}/{scoreMax} — {NIVEAU_LABEL[getRiskTier(s.niveauRisque)]}
                       </span>
                       <VerbeDepliage ouvert={expanded === s.id} />
                     </BoutonConsultation>
@@ -904,7 +910,7 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
                       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
                           <label className="label" htmlFor={`ss-vrais-${s.id}`}>{t.workshop.a3.vraisLabel} V{s.vraisemblance} — {NIVEAUX_VRAISEMBLANCE[s.vraisemblance - 1]?.label}</label>
-                          <input type="range" min={1} max={4} value={s.vraisemblance}
+                          <input type="range" min={1} max={NIVEAUX_GRAVITE.length} value={s.vraisemblance}
                           id={`ss-vrais-${s.id}`}
                             onChange={e => updateScenario(s.id, 'vraisemblance', parseInt(e.target.value))}
                             className="w-full accent-ebios-600" />
@@ -912,7 +918,7 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
                         </div>
                         <div>
                           <label className="label" htmlFor={`ss-grav-${s.id}`}>{t.workshop.a3.scenGLabel} G{s.gravite} — {NIVEAUX_GRAVITE[s.gravite - 1]?.label}{erIdsOf(s).length > 0 && <span className="ml-1 text-sm text-ebios-700 dark:text-ebios-300">({t.workshop.a3.graviteHeriteeBadge})</span>}</label>
-                          <input type="range" min={1} max={4} value={s.gravite}
+                          <input type="range" min={1} max={NIVEAUX_GRAVITE.length} value={s.gravite}
                           id={`ss-grav-${s.id}`}
                             onChange={e => updateScenario(s.id, 'gravite', parseInt(e.target.value))}
                             className="w-full accent-ebios-600" />
@@ -920,7 +926,7 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
                         </div>
                       </div>
                       <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium border ${getNiveauRisqueColor(s.niveauRisque)}`}>
-                        {t.workshop.a3.riskNiveauLabel} {s.niveauRisque}/16 — {NIVEAU_LABEL[getRiskTier(s.niveauRisque)]}
+                        {t.workshop.a3.riskNiveauLabel} {s.niveauRisque}/{scoreMax} — {NIVEAU_LABEL[getRiskTier(s.niveauRisque)]}
                       </div>
 
                       {/* Mesures écosystème du scénario : la saisie d'abord, les propositions ensuite */}
@@ -1078,7 +1084,7 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
                             <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-gray-600">
                               <span>{t.workshop.a3.vraisLabel} V{ex.vraisemblanceDefaut}</span>
                               <span>{t.workshop.a3.scenGLabel} G{ex.graviteDefaut}</span>
-                              <span className={`rounded-full border px-2 py-0.5 font-medium ${getNiveauRisqueColor(score)}`}>{score}/16 — {NIVEAU_LABEL[getRiskTier(score)]}</span>
+                              <span className={`rounded-full border px-2 py-0.5 font-medium ${getNiveauRisqueColor(score)}`}>{score}/{scoreMax} — {NIVEAU_LABEL[getRiskTier(score)]}</span>
                             </span>
                           </button>
                         )

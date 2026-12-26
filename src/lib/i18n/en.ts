@@ -882,8 +882,8 @@ export const en: Translations = {
     createFirst:    'Create my first analysis',
     newAnalysis:    'New analysis',
     criticalTitle:  'Critical risks to address as a priority',
-    criticalScore:  'critical risks (score ≥ 12/16)',
-    criticalScoreSg:'critical risk (score ≥ 12/16)',
+    criticalScore:  'critical risks (score ≥ 12)',
+    criticalScoreSg:'critical risk (score ≥ 12)',
     treat:          'Treat →',
     progressTitle:  'Progress by workshop',
     quickTitle:     'Quick access',
@@ -3584,6 +3584,7 @@ export const en: Translations = {
     },
   },
   reglementaire: {
+    saveError: 'Could not save. Your entries are kept: please try again.',
     title: 'Regulatory reporting',
     subtitle: 'ICT incident register (DORA) and loss data (ACPR LDC), derived from declared incidents.',
     disclaimer: 'Classification provided as decision support — not an official regulatory qualification.',

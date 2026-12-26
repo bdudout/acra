@@ -45,7 +45,7 @@ function addSheet(wb: ExcelJS.Workbook, title: string, headers: string[], widths
 }
 
 /** Ajoute les feuilles non vides de l'atelier 1 au classeur, libellées dans `locale`. */
-export function addAtelier1Sheets(wb: ExcelJS.Workbook, cadrage: CadrageAtelier1 | null | undefined, locale: string): void {
+export function addAtelier1Sheets(wb: ExcelJS.Workbook, cadrage: CadrageAtelier1 | null | undefined, locale: string, nbNiveaux = 4): void {
   const a1 = getPdfStrings(locale).a1
   const valeursMetier = asArray<ValeurMetier>(cadrage?.valeursMetier)
   const biensSupports = asArray<BienSupport>(cadrage?.biensSupports)
@@ -73,7 +73,7 @@ export function addAtelier1Sheets(wb: ExcelJS.Workbook, cadrage: CadrageAtelier1
     addSheet(wb, a1.er, a1.erHeaders, [62, 40, 12], evenementsRedoutes.map(e => [
       S(e.description ?? ''),
       S(Array.isArray(e.impacts) ? e.impacts.join(', ') : (e.impacts ?? '')),
-      e.gravite ? `${e.gravite}/4` : '',
+      e.gravite ? `${e.gravite}/${nbNiveaux}` : '',
     ]))
   }
 }

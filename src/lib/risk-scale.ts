@@ -195,3 +195,22 @@ export function buildRiskMatrixModel(config?: Partial<ScaleConfig> | null): Matr
 
   return { nbNiveaux: cfg.nbNiveaux, graviteLevels, vraisemblanceLevels, cells }
 }
+
+/** Score maximal affiché derrière une note : 16 (4 niveaux) ou 25 (5 niveaux). */
+export function scoreMaximal(config?: Partial<ScaleConfig> | null): number {
+  return config?.nbNiveaux === 5 ? 25 : 16
+}
+
+/**
+ * Niveaux proposés dans les ateliers : ceux livrés pour une échelle à 4 niveaux,
+ * ceux de l'organisation quand son échelle en compte 5 (libellés par défaut traduits par `trad`).
+ */
+export function niveauxAffiches<N extends { value: number; label: string; description: string; color: string; bg: string }>(
+  livres: N[], config: Partial<ScaleConfig> | null | undefined, echelle: 'echelleGravite' | 'echelleVraisemblance', trad: (l: string) => string = l => l,
+): (N | { value: number; label: string; description: string; color: string; bg: string })[] {
+  if (config?.nbNiveaux !== 5) return livres
+  return resolveScaleConfig(config)[echelle].slice(0, 5).map(n => ({
+    value: n.niveau, label: trad(n.label), description: n.description ?? '',
+    color: livres[Math.min(n.niveau, livres.length) - 1]?.color ?? '', bg: livres[Math.min(n.niveau, livres.length) - 1]?.bg ?? '',
+  }))
+}

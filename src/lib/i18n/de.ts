@@ -882,8 +882,8 @@ export const de: Translations = {
     createFirst:    'Meine erste Analyse erstellen',
     newAnalysis:    'Neue Analyse',
     criticalTitle:  'Kritische Risiken vorrangig behandeln',
-    criticalScore:  'kritische Risiken (Score ≥ 12/16)',
-    criticalScoreSg:'kritisches Risiko (Score ≥ 12/16)',
+    criticalScore:  'kritische Risiken (Score ≥ 12)',
+    criticalScoreSg:'kritisches Risiko (Score ≥ 12)',
     treat:          'Behandeln →',
     progressTitle:  'Fortschritt nach Workshop',
     quickTitle:     'Schnellzugriff',
@@ -3583,6 +3583,7 @@ export const de: Translations = {
     },
   },
   reglementaire: {
+    saveError: 'Speichern nicht möglich. Ihre Eingaben bleiben erhalten: Bitte erneut versuchen.',
     title: 'Regulatorisches Reporting',
     subtitle: 'IKT-Vorfallregister (DORA) und Verlustdaten (ACPR LDC), abgeleitet aus gemeldeten Vorfällen.',
     disclaimer: 'Klassifizierung als Entscheidungshilfe — keine offizielle regulatorische Einstufung.',

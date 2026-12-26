@@ -22,7 +22,7 @@ export interface ErLike {
   valeurMetierId?: string
 }
 
-const clamp14 = (v: number) => Math.max(1, Math.min(4, v))
+const borner = (v: number, max: number) => Math.max(1, Math.min(max, v))
 
 function graviteOf(er: ErLike): number {
   return er.graviteDefaut ?? er.gravite ?? 0
@@ -36,13 +36,13 @@ function linkedErs(erIds: string[], ers: ErLike[]): ErLike[] {
 
 /**
  * Gravité héritée = max des gravités des ER liés. Si aucun ER lié (ou inconnus),
- * retourne `fallback` (la valeur manuelle/défaut courante du scénario).
+ * retourne `fallback` (la valeur manuelle/défaut courante du scénario). `max` = nombre de niveaux de l'échelle.
  */
-export function graviteHeritee(erIds: string[], ers: ErLike[], fallback = 2): number {
+export function graviteHeritee(erIds: string[], ers: ErLike[], fallback = 2, max = 4): number {
   const linked = linkedErs(erIds, ers)
-  if (linked.length === 0) return clamp14(fallback)
-  const max = Math.max(...linked.map(graviteOf))
-  return max > 0 ? clamp14(max) : clamp14(fallback)
+  if (linked.length === 0) return borner(fallback, max)
+  const pire = Math.max(...linked.map(graviteOf))
+  return borner(pire > 0 ? pire : fallback, max)
 }
 
 /** Valeurs métier distinctes concernées par les ER liés. */

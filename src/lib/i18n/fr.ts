@@ -892,8 +892,8 @@ export const fr = {
     createFirst:    'Créer ma première analyse',
     newAnalysis:    'Nouvelle analyse',
     criticalTitle:  'Risques critiques à traiter en priorité',
-    criticalScore:  'risques critiques (score ≥ 12/16)',
-    criticalScoreSg:'risque critique (score ≥ 12/16)',
+    criticalScore:  'risques critiques (score ≥ 12)',
+    criticalScoreSg:'risque critique (score ≥ 12)',
     treat:          'Traiter →',
     progressTitle:  'Avancement par atelier',
     quickTitle:     'Accès rapide',
@@ -3627,6 +3627,7 @@ export const fr = {
     },
   },
   reglementaire: {
+    saveError: 'Enregistrement impossible. Votre saisie est conservée : réessayez.',
     title: 'Reporting réglementaire',
     subtitle: 'Registre d\'incidents TIC (DORA) et données de pertes (LDC ACPR), dérivés des incidents déclarés.',
     disclaimer: 'Classification fournie à titre d\'aide à la décision — ne vaut pas qualification réglementaire officielle.',

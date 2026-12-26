@@ -69,7 +69,7 @@ export default function RisquesClient({
   // Note et palier écrits ensemble : la couleur n'est jamais seule à porter le niveau.
   const niveau = (score: number) => {
     const n = niveauColor(score)
-    return <span className="inline-flex items-center gap-x-2 whitespace-nowrap"><span className={`rounded-full border px-2 py-0.5 text-sm font-semibold tabular-nums ${n.bg} ${n.text} ${n.border}`}>{score}/16</span><span className="text-sm text-gray-700">{trL(n.label)}</span></span>
+    return <span className="inline-flex items-center gap-x-2 whitespace-nowrap"><span className={`rounded-full border px-2 py-0.5 text-sm font-semibold tabular-nums ${n.bg} ${n.text} ${n.border}`}>{score}</span><span className="text-sm text-gray-700">{trL(n.label)}</span></span>
   }
 
   const searched = search.trim()

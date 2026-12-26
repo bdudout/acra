@@ -121,7 +121,7 @@ describe('GlobalSearch — modèle ARIA combobox', () => {
     await saisir('al')
     expect(screen.getByRole('listbox').innerHTML).not.toMatch(/truncate/)
     expect(within(screen.getByRole('group', { name: de.a11y.globalSearchGroupRisks })).getByText('Risque Beta')).toBeInTheDocument()
-    expect(screen.getByText('9/16')).toBeInTheDocument()
+    expect(screen.getByText('9')).toBeInTheDocument()
   })
 
   it('effacer : vide le champ, ferme la liste, garde le focus dans le champ', async () => {
