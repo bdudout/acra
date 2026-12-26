@@ -246,7 +246,7 @@ rescue_documents() {
   RESCUED=1
 }
 INSTANCE_UP=0
-"${COMPOSE[@]}" ps --status running --services 2>/dev/null | grep -qx db && INSTANCE_UP=1
+"${COMPOSE[@]}" ps --status running --services 2>/dev/null | grep -x db >/dev/null && INSTANCE_UP=1
 
 if [ "$INSTANCE_UP" -eq 1 ]; then
   rescue_documents || fail documents_rescue_failed "Sauvegarde des documents impossible : mise à jour annulée avant toute modification."

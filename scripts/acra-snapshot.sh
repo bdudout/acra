@@ -373,7 +373,7 @@ cmd_create() {
   if [ "$DB_MODE" = "url" ]; then init_db
   else
     "${COMPOSE[@]}" ps >/dev/null 2>&1 || die 10 "docker compose ne répond pas."
-    "${COMPOSE[@]}" ps --status running --services 2>/dev/null | grep -qx db || die 10 "Le service db n'est pas démarré."
+    "${COMPOSE[@]}" ps --status running --services 2>/dev/null | grep -x db >/dev/null || die 10 "Le service db n'est pas démarré."
   fi
   take_lock
   trap 'release_lock' EXIT
