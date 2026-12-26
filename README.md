@@ -219,18 +219,24 @@ démonstration de bout en bout : [`docs/demo/mcp-projet-360.md`](docs/demo/mcp-p
 
 ## 🎬 Démo
 
-![Démo ACRA — parcours complet d'une analyse de risques](docs/screenshots/acra-demo.gif)
+![Démo ACRA — l'accueil, le tableau de bord et les principaux modules](docs/screenshots/acra-demo.gif)
 
 ## 📸 Aperçu de l'interface
 
 | | Thème clair | Thème sombre |
 |---|---|---|
+| **Page d'accueil** | ![](docs/screenshots/accueil-light.png) | ![](docs/screenshots/accueil-dark.png) |
 | **Tableau de bord** | ![](docs/screenshots/dashboard-light.png) | ![](docs/screenshots/dashboard-dark.png) |
 | **Mes analyses** | ![](docs/screenshots/analyses-light.png) | ![](docs/screenshots/analyses-dark.png) |
 | **Atelier 1 — Cadrage & socle** | ![](docs/screenshots/atelier1-light.png) | ![](docs/screenshots/atelier1-dark.png) |
 | **Atelier 5 — Traitement du risque** | ![](docs/screenshots/atelier5-light.png) | ![](docs/screenshots/atelier5-dark.png) |
 | **Cartographie des risques** | ![](docs/screenshots/risques-light.png) | ![](docs/screenshots/risques-dark.png) |
 | **Atelier 3 — Cartographie de l'écosystème** | ![](docs/screenshots/ecosystem-radar-light.png) | ![](docs/screenshots/ecosystem-radar-dark.png) |
+| **Projet 360** | ![](docs/screenshots/projet-360-light.png) | ![](docs/screenshots/projet-360-dark.png) |
+| **Plans d'action** | ![](docs/screenshots/plans-action-light.png) | ![](docs/screenshots/plans-action-dark.png) |
+| **Incidents & pertes** | ![](docs/screenshots/grc-incidents-light.png) | ![](docs/screenshots/grc-incidents-dark.png) |
+| **Conformité** | ![](docs/screenshots/grc-conformite-light.png) | ![](docs/screenshots/grc-conformite-dark.png) |
+| **Maturité** | ![](docs/screenshots/maturite-light.png) | ![](docs/screenshots/maturite-dark.png) |
 | **Configuration (échelles & matrice)** | ![](docs/screenshots/configuration-light.png) | ![](docs/screenshots/configuration-dark.png) |
 | **Administration** | ![](docs/screenshots/admin-light.png) | ![](docs/screenshots/admin-dark.png) |
 | **Journal d'audit** | ![](docs/screenshots/admin-audit-light.png) | ![](docs/screenshots/admin-audit-dark.png) |
@@ -265,9 +271,9 @@ Au-delà de l'analyse de risques (EBIOS RM, ISO/IEC 27005, ISO 31000, NIST SP 80
 modèle des **trois lignes de défense**, pensé pour les entités régulées (banque, assurance,
 santé) et aligné sur **DORA**, **NIS2** et **ISO/IEC 27001/27002**. Chaque module est
 activable par organisation ; la navigation bascule automatiquement en « mode GRC » dès
-qu'un module de 2ᵉ/3ᵉ ligne est actif, avec six menus : **Pilotage**, **Gestion des risques**, **Registres** (risques, campagnes, processus,
-incidents, TIC, RGPD, IA), **Contrôle & audit**, **Conformité** et **Réglementaire** (DORA, suivi régulateur, tests de
-résilience, rapports).
+qu'un module de 2ᵉ/3ᵉ ligne est actif, avec cinq menus : **Pilotage**, **Gestion des risques**, **Registres** (risques, processus,
+incidents, TIC, RGPD, IA), **Conformité** et **Réglementaire** (DORA, suivi régulateur, tests de
+résilience, rapports) — un sixième, **Contrôle & audit**, apparaît si ces modules sont activés.
 
 **Contenu sectoriel** : catalogues de processus, risques, contrôles-types, KRI et missions d'audit par secteur
 (banque, assurance, mutuelle, santé, protection sociale, secteur public, industrie, défense, éducation, agricole,
@@ -304,8 +310,6 @@ La **couverture dérivée** d'un référentiel : le statut de chaque exigence (c
 partiel / anomalie / non couvert) est calculé à partir des **contrôles réels** qui la
 couvrent et des constats d'audit — ici la PSSI StarBank couverte par les contrôles permanents.
 
-<img src="docs/screenshots/grc-couverture-light.png" width="49%"> <img src="docs/screenshots/grc-couverture-dark.png" width="49%">
-
 ### 🚨 Incidents & pertes — reporting DORA (art. 19)
 
 Déclaration en 1ʳᵉ ligne, qualification en 2ᵉ ligne, pertes en logique **LDC** (brut,
@@ -328,7 +332,7 @@ RCSA) et **campagnes de contrôle N1**. En 3ᵉ ligne, l'**audit interne** plani
 missions, formule des **constats** (criticité + recommandation) et suit leur résolution ;
 les recommandations du **régulateur** (ACPR/BCE) sont suivies dans le même flux.
 
-<img src="docs/screenshots/grc-controles-light.png" width="49%"> <img src="docs/screenshots/grc-audit-light.png" width="49%">
+> 🚧 Modules **en cours d'enrichissement**, activables par l'administrateur : à évaluer avant un usage courant.
 
 ### 🛡️ Conformité & 🗂️ Bibliothèque documentaire
 
@@ -336,7 +340,9 @@ Suivi de la **conformité** par référentiel (heatmap multi-organisations, expo
 CSV/PDF) et **bibliothèque documentaire** GRC (PSSI, stratégies, politiques) : dépôt
 versionné, rattaché à un référentiel / risque / organisation, téléchargement authentifié.
 
-<img src="docs/screenshots/grc-conformite-light.png" width="49%"> <img src="docs/screenshots/grc-documents-light.png" width="49%">
+<img src="docs/screenshots/grc-conformite-light.png" width="49%"> <img src="docs/screenshots/grc-conformite-dark.png" width="49%">
+
+<img src="docs/screenshots/grc-documents-light.png" width="49%">
 
 ### 📄 Productions réglementaires prêtes à l'emploi
 
@@ -346,12 +352,6 @@ versionné, rattaché à un référentiel / risque / organisation, téléchargem
 - **Rapport annuel de contrôle interne** — 3 lignes de défense + volet résilience DORA (PDF **et PPTX**)
 - **Registre DORA ITS** des incidents majeurs (art. 19) et **registre d'information des tiers TIC** (art. 28) — CSV
 - **Cartographie des risques** (PDF)
-
-Exemple — **rapport annuel de contrôle interne** (généré depuis les données de démo StarBank) :
-appréciation d'ensemble, points d'attention, puis synthèse par ligne de défense (contrôle
-permanent, gestion des risques & conformité, audit) et volet résilience DORA.
-
-<img src="docs/screenshots/grc-rapport-controle-interne.png" width="60%">
 
 ---
 

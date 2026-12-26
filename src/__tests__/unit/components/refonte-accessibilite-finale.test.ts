@@ -19,4 +19,9 @@ describe('refonte : défauts trouvés au test complet', () => {
   it.each(['src/components/SuiviRegulateurManager.tsx', 'src/app/admin/journalisation/page.tsx'])('%s : pas de texte utile en gris pâle', f => {
     expect(src(f)).not.toMatch(/p-10 text-center text-gray-400|text-xs text-gray-400 mt-1/)
   })
+
+  it('fournisseurs et entités : tableau à partir de 1280 px, cartes en dessous (débordait à 768 et 1024 px)', () => {
+    expect(src('src/components/TierIdentityPanel.tsx')).toContain('xl:table"')
+    expect(src('src/components/TierIdentityPanel.tsx')).not.toMatch(/\bmd:/)
+  })
 })

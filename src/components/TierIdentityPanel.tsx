@@ -177,8 +177,8 @@ export default function TierIdentityPanel({ sansTitre = false, ouvrir }: { sansT
   const basculer = (id: string) => { if (open === id) fermerFiche(); else setOpen(id) }
   const enTete = 'px-3 py-2 font-medium'
   // Sous 768 px, chaque ligne devient une carte : les rôles ARIA gardent la structure de tableau.
-  const cellule = 'block px-3 py-1 md:table-cell md:py-3 md:align-top'
-  const intitule = (texte: string) => <span className="mr-1 text-gray-600 md:hidden dark:text-gray-300">{texte} :</span>
+  const cellule = 'block px-3 py-1 xl:table-cell xl:py-3 xl:align-top'
+  const intitule = (texte: string) => <span className="mr-1 text-gray-600 xl:hidden dark:text-gray-300">{texte} :</span>
 
   return (
     <>
@@ -253,17 +253,17 @@ export default function TierIdentityPanel({ sansTitre = false, ouvrir }: { sansT
               <label className="inline-flex min-h-6 items-center gap-1.5 text-sm text-gray-700 pointer-coarse:min-h-11 dark:text-gray-200"><input type="checkbox" checked={seulsPci} onChange={e => setSeulsPci(e.target.checked)} />{c.filtrePci}</label>
               <a href={`/api/tier-registry/export?lang=${locale}`} download className="btn-secondary text-sm sm:ml-auto">{t.tierEval.exporter}</a>
             </div>
-            <table role="table" aria-label={c.title} className="block w-full text-sm md:table">
-              <thead role="rowgroup" className="hidden text-left text-sm text-gray-600 md:table-header-group dark:text-gray-300"><tr role="row">{[c.colName, c.colCoverage, c.colArrangements, c.colAnalyses, t.tierEval.colNiveau, t.tierEval.colConcentration].map(x => <th key={x} role="columnheader" scope="col" className={enTete}>{x}</th>)}<th role="columnheader" scope="col" className={enTete}><span className="sr-only">{c.offersAndUsages}</span></th></tr></thead>
-              <tbody role="rowgroup" className="block md:table-row-group">{data.tiers.filter(tier => (!seulsExposes || tier.exposeInternet) && (!seulsPci || tier.perimetrePci)).map(tier => (
+            <table role="table" aria-label={c.title} className="block w-full text-sm xl:table">
+              <thead role="rowgroup" className="hidden text-left text-sm text-gray-600 xl:table-header-group dark:text-gray-300"><tr role="row">{[c.colName, c.colCoverage, c.colArrangements, c.colAnalyses, t.tierEval.colNiveau, t.tierEval.colConcentration].map(x => <th key={x} role="columnheader" scope="col" className={enTete}>{x}</th>)}<th role="columnheader" scope="col" className={enTete}><span className="sr-only">{c.offersAndUsages}</span></th></tr></thead>
+              <tbody role="rowgroup" className="block xl:table-row-group">{data.tiers.filter(tier => (!seulsExposes || tier.exposeInternet) && (!seulsPci || tier.perimetrePci)).map(tier => (
                 <Fragment key={tier.id}>
-                  <tr role="row" className="block border-t border-gray-200 py-3 md:table-row md:py-0 dark:border-gray-800">
+                  <tr role="row" className="block border-t border-gray-200 py-3 xl:table-row xl:py-0 dark:border-gray-800">
                     <td role="cell" className={`${cellule} font-medium text-gray-900 dark:text-gray-100`}>
                       <button type="button" id={`entite-${tier.id}`} className="min-h-6 text-left text-base text-ebios-700 wrap-break-word hover:underline pointer-coarse:min-h-11 dark:text-ebios-300" aria-haspopup="dialog" aria-expanded={open === tier.id} aria-label={c.ouvrir.replace('{name}', tier.nom)} onClick={() => basculer(tier.id)}>{tier.nom}</button>
                       {tier.pays && <span className="block text-sm font-normal text-gray-600 dark:text-gray-300">{tier.pays}</span>}
                       {tier.lei && <span className="block text-sm font-normal text-gray-600 dark:text-gray-300">{c.colLei} <span className="font-mono break-all">{tier.lei}</span></span>}
                     </td>
-                    <td role="cell" className={cellule}>{intitule(c.colCoverage)}<span className="inline-block rounded-full bg-gray-100 px-2 py-0.5 text-sm text-gray-800 md:whitespace-nowrap dark:bg-gray-800 dark:text-gray-100">{c.coverage[tier.coverage]}</span></td>
+                    <td role="cell" className={cellule}>{intitule(c.colCoverage)}<span className="inline-block rounded-full bg-gray-100 px-2 py-0.5 text-sm text-gray-800 xl:whitespace-nowrap dark:bg-gray-800 dark:text-gray-100">{c.coverage[tier.coverage]}</span></td>
                     <td role="cell" className={`${cellule} text-gray-700 dark:text-gray-200`}>{intitule(c.colArrangements)}{tier.arrangements.map(a => a.reference).join(', ') || '—'}</td>
                     <td role="cell" className={`${cellule} text-gray-700 dark:text-gray-200`}>{intitule(c.colAnalyses)}{tier.analysesCount}</td>
                     <td role="cell" className={cellule}>
@@ -281,15 +281,15 @@ export default function TierIdentityPanel({ sansTitre = false, ouvrir }: { sansT
                       )}
                     </td>
                     <td role="cell" className={`${cellule} text-gray-700 dark:text-gray-200`}>{intitule(t.tierEval.colConcentration)}<span>{tier.evaluation ? t.tierEval.concentration.replace('{u}', String(tier.evaluation.concentration.usagesCritiques)).replace('{p}', String(tier.evaluation.concentration.processusCritiques)) + ((tier.evaluation.concentration.exposesCritiques ?? 0) > 0 ? t.tierEval.concentrationExposes.replace('{e}', String(tier.evaluation.concentration.exposesCritiques)) : '') : '—'}</span></td>
-                    <td role="cell" className={`${cellule} md:text-right`}>
-                      <div className="flex flex-wrap gap-2 md:justify-end lg:flex-nowrap">
+                    <td role="cell" className={`${cellule} xl:text-right`}>
+                      <div className="flex flex-wrap gap-2 xl:justify-end xl:flex-nowrap">
                         {canManage && data.tiers.length > 1 && <button type="button" className="btn-secondary text-sm whitespace-nowrap" aria-expanded={mergeFrom === tier.id} aria-label={`${c.merge} — ${tier.nom}`} onClick={() => ouvrirFusion(tier)}>{c.merge}</button>}
                         <button type="button" className="btn-secondary text-sm whitespace-nowrap" aria-haspopup="dialog" aria-expanded={open === tier.id} aria-label={`${c.offersAndUsages} — ${tier.nom}`} onClick={() => basculer(tier.id)}>{c.offersAndUsages}</button>
                       </div>
                     </td>
                   </tr>
                   {mergeFrom === tier.id && (
-                    <tr role="row" className="block md:table-row"><td role="cell" colSpan={7} className="block px-2 pb-3 md:table-cell">
+                    <tr role="row" className="block xl:table-row"><td role="cell" colSpan={7} className="block px-2 pb-3 xl:table-cell">
                       <div className="rounded-sm border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
                         <p>{c.mergeHint.replace('{name}', tier.nom)}</p>
                         <label className="mt-2 block text-sm font-medium">{c.mergeInto}
