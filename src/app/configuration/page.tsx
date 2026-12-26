@@ -18,7 +18,7 @@ import SectionRepliable from '@/components/ui/SectionRepliable'
 import { useTranslation } from '@/lib/i18n/context'
 import { readableTextColor } from '@/lib/contrast-color'
 import { traduirePalier,
-  getRiskLevel,
+  ajouterPalier, getRiskLevel,
   buildDefaultQualitativeMatrix,
   type MatriceMode,
   type QualitativeCell,
@@ -720,10 +720,7 @@ export default function ConfigurationPage() {
   function addSeuil() {
     setConfig(prev => ({
       ...prev,
-      seuilsMatrice: [
-        ...prev.seuilsMatrice,
-        { scoreMin: 0, scoreMax: 0, label: t.config.newThreshold, couleur: '#94a3b8' },
-      ],
+      seuilsMatrice: ajouterPalier(prev.seuilsMatrice, prev.nbNiveaux ** 2, `${t.config.newThreshold} ${prev.seuilsMatrice.length + 1}`),
     }))
   }
 

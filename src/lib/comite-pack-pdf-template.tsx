@@ -15,8 +15,8 @@ import { isNonEmptyText } from '@/lib/pdf-guards'
 
 // Libellé d'axe de la heatmap (compacte) — évite d'alourdir le type Strings.
 const HEATMAP_AXIS: Record<string, string> = {
-  fr: 'Vraisemblance × Gravité (1-5)', en: 'Likelihood × Severity (1-5)', de: 'Wahrscheinlichkeit × Schwere (1-5)',
-  es: 'Probabilidad × Gravedad (1-5)', it: 'Probabilità × Gravità (1-5)',
+  fr: 'Vraisemblance × Gravité', en: 'Likelihood × Severity', de: 'Wahrscheinlichkeit × Schwere',
+  es: 'Probabilidad × Gravedad', it: 'Probabilità × Gravità',
 }
 
 const COLORS = {

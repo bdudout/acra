@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   computeRiskScore,
-  getRiskLevel,
+  getRiskLevel, ajouterPalier, classerRisque,
   resolveScaleConfig,
   buildRiskMatrixModel,
   buildDefaultQualitativeMatrix,
@@ -136,5 +136,25 @@ describe('risk-scale — calcul du niveau de risque (source unique)', () => {
       expect(m.cells[0][0].vraisemblance).toBe(4)
       expect(m.cells[3][0].vraisemblance).toBe(1)
     })
+  })
+})
+
+describe('ajouterPalier — cinquième niveau de risque sur demande', () => {
+  it('4 niveaux par défaut, dans les deux tailles d’échelle', () => {
+    expect(buildDefaultConfig(4).seuilsMatrice.map(s => s.label)).toEqual(['Mineur', 'Modéré', 'Majeur', 'Critique'])
+    expect(buildDefaultConfig(5).seuilsMatrice).toHaveLength(4)
+  })
+  it.each([[4, 14, 15, 16], [5, 18, 19, 25]])('échelle à %i : le palier haut est partagé, sans trou ni recouvrement', (nb, finCritique, debutNouveau, scoreMax) => {
+    const l = ajouterPalier(buildDefaultConfig(nb).seuilsMatrice, scoreMax, 'Niveau 5')
+    expect(l).toHaveLength(5)
+    expect(l[3]).toMatchObject({ label: 'Critique', scoreMin: 12, scoreMax: finCritique })
+    expect(l[4]).toMatchObject({ label: 'Niveau 5', scoreMin: debutNouveau, scoreMax: 25 })
+    const cfg = { nbNiveaux: nb, seuilsMatrice: l }
+    expect(classerRisque({ score: scoreMax }, cfg)).toMatchObject({ rang: 5, total: 5, tier: 'critique' })
+    expect(classerRisque({ score: 12 }, cfg)).toMatchObject({ rang: 4, label: 'Critique' })
+  })
+  it('un palier d’un seul score n’est pas vidé', () => {
+    const l = ajouterPalier([{ scoreMin: 1, scoreMax: 15, label: 'A', couleur: '#22c55e' }, { scoreMin: 16, scoreMax: 16, label: 'B', couleur: '#ef4444' }], 16, 'C')
+    expect(l.map(s => [s.scoreMin, s.scoreMax])).toEqual([[1, 15], [16, 16], [17, 17]])
   })
 })
