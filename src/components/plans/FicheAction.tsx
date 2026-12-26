@@ -222,12 +222,14 @@ function FormRefus({ envoi, onRefus, onAnnuler }: { envoi: boolean; onRefus: (mo
 function FormAjout({ envoi, onAjout, onAnnuler }: { envoi: boolean; onAjout: (corps: { intitule: string; motif?: string; echeanceSouhaitee?: string }) => void; onAnnuler: () => void }) {
   const { t } = useTranslation()
   const f = t.plansActions.fiche
+  const aideId = useId()
   const [intitule, setIntitule] = useState('')
   const [motif, setMotif] = useState('')
   const [echeance, setEcheance] = useState('')
   return (
     <form className="mt-3 space-y-3" onSubmit={soumettre(() => onAjout({ intitule: intitule.trim(), ...(motif.trim() ? { motif: motif.trim() } : {}), ...(echeance ? { echeanceSouhaitee: echeance } : {}) }))}>
-      <label className={ETIQUETTE}>{f.intitule}<input autoFocus required maxLength={200} value={intitule} onChange={e => setIntitule(e.target.value)} className={CHAMP} /></label>
+      <label className={ETIQUETTE}>{f.intitule}<input autoFocus required maxLength={200} value={intitule} onChange={e => setIntitule(e.target.value)} aria-describedby={aideId} className={CHAMP} /></label>
+      <p id={aideId} className="text-sm text-gray-600">{t.plansActions.proches.intituleVisible}</p>
       <label className={ETIQUETTE}>{f.raison}<textarea rows={2} maxLength={2000} value={motif} onChange={e => setMotif(e.target.value)} className={CHAMP} /></label>
       <label className={`${ETIQUETTE} sm:max-w-56`}>{f.dateSouhaitee}<input type="date" value={echeance} onChange={e => setEcheance(e.target.value)} className={CHAMP} /></label>
       <Boutons libelle={f.ajouterBouton} inactif={envoi || !intitule.trim()} onAnnuler={onAnnuler} />

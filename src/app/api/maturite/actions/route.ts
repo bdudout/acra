@@ -9,6 +9,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getServerLocale, getServerT } from '@/lib/i18n'
 import { maturityContext, maturityReferentiels, loadMaturityProfile } from '@/lib/maturity.server'
+import { champsPorteur } from '@/lib/plan-action-porteur.server'
 import { createConformitePlanAction, findOpenConformiteAction } from '@/lib/plan-action.server'
 import { isMaturityGap, effectiveTarget } from '@/lib/maturity'
 import { auditLog, getClientIp } from '@/lib/logger'
@@ -44,7 +45,7 @@ export async function POST(req: NextRequest) {
   const action = await createConformitePlanAction(prisma, {
     organizationId: ctx.orgId, referentiel, ref: item.ref,
     label: `${meta.nom} — ${item.ref} ${item.nom}`.slice(0, 200),
-    titre, description: entry!.commentaire ?? null, porteur: entry!.responsable ?? null, createdById: ctx.userId,
+    titre, description: entry!.commentaire ?? null, ...(await champsPorteur(ctx.orgId, entry!.responsable)), createdById: ctx.userId,
   })
   await auditLog('MATURITY_UPDATED', {
     userId: ctx.userId, userRole: ctx.role, ip: getClientIp(req), organizationId: ctx.orgId,

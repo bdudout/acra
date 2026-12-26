@@ -77,6 +77,27 @@ export function lienEnAttente(l: LienDate, ajustements: readonly AjustementLie[]
   return surObjet.some(a => a.statut === 'PROPOSE' && lienApportePar(l, a)) && !surObjet.some(a => a.statut === 'RETENU' || a.statut === 'FAIT')
 }
 
+/**
+ * Origines NATIVES : liens qu'aucun ajustement n'a apportés. La visibilité et la suppression d'une action en dépendent ;
+ * compléter une action ne la cache à personne et ne l'ouvre à personne.
+ */
+export function liensNatifs<L extends LienDate>(liens: readonly L[] | null | undefined, ajustements: readonly AjustementLie[] | null | undefined): L[] {
+  return (liens ?? []).filter(l => !(ajustements ?? []).some(a => lienApportePar(l, a)))
+}
+
+/** Action lisible en entier : née sans origine, ou dont une origine native est lisible. */
+export function planLisible<L extends LienDate>(p: { liens?: readonly L[] | null; ajustements?: readonly AjustementLie[] | null }, lisible: (l: L) => boolean): boolean {
+  const natifs = liensNatifs(p.liens, p.ajustements)
+  return !natifs.length || natifs.some(lisible)
+}
+
+/** Objets réellement couverts : sans les liens qui attendent l'accord du responsable. */
+export const liensActifs = <L extends LienDate>(liens: readonly L[] | null | undefined, ajustements: readonly AjustementLie[] | null | undefined): L[] =>
+  (liens ?? []).filter(l => !lienEnAttente(l, ajustements))
+
+/** Colonnes d'ajustement nécessaires à ces règles (sélection Prisma). */
+export const SELECT_AJUSTEMENT_LIEN = { statut: true, createdAt: true, lienType: true, lienTargetId: true, lienRef: true } as const
+
 export const LIEN_EXTERNE_MAX = 500
 
 /** Lien vers l'outil de projet : https seulement, sans identifiants dans l'adresse ; vide = effacer. */

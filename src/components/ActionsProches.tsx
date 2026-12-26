@@ -69,7 +69,7 @@ export default function ActionsProches({ orgId, titre, selection, onSelection, r
       </p>
       {selection ? (
         <>
-          <p className="text-gray-600">{p.choisieAide}</p>
+          <p className="text-gray-600">{p.choisieAide} {p.intituleVisible}</p>
           <button type="button" onClick={() => onSelection(null)} className={lien}>{recherche ? p.changer : p.creer}</button>
         </>
       ) : actions.length > 0 && (

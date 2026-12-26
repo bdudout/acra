@@ -16,6 +16,7 @@ import { withAccess } from '@/lib/with-access.server'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { getOrgConfig, optionsStructure } from '@/lib/org-config.server'
 import { getEffectiveScaleConfig } from '@/lib/configuration-server'
+import { champsPorteur } from '@/lib/plan-action-porteur.server'
 import { createAnalyseRiskPlanAction } from '@/lib/plan-action.server'
 import { completerPlan, journaliserComplement, planACompleter } from '@/lib/plan-action-ajustements.server'
 import type { PlanActionLienType } from '@/lib/plan-action'
@@ -361,6 +362,7 @@ async function applyAnalyseChild(proposal: ProposalRow, analyseId: string, gelAc
     const { nbNiveaux } = await getEffectiveScaleConfig(proposal.organizationId)
     const payload = sanitizeRiskProposal(proposal.payload, nbNiveaux)
     if (!isRiskProposalValid(payload)) return { ok: false, error: 'Proposition invalide' }
+    const responsables = await Promise.all((payload.plans ?? []).map(pl => champsPorteur(proposal.organizationId, pl.porteur)))
     const appliedId = await appliquerEnTransaction(proposal, userId, note, async tx => {
       await avancerRevisionHorsGel(tx, analyseId, gelActive)
       const r = await tx.risque.create({ data: riskProposalToCreate(payload, analyseId), select: { id: true, nom: true } })
@@ -368,9 +370,9 @@ async function applyAnalyseChild(proposal: ProposalRow, analyseId: string, gelAc
       if (payload.mesures?.length) {
         await tx.mesure.createMany({ data: payload.mesures.map(m => ({ analyseId, risqueId: r.id, nom: m.nom, type: m.type, statut: 'A_FAIRE' as const })) })
       }
-      for (const pl of payload.plans ?? []) {
+      for (const [i, pl] of (payload.plans ?? []).entries()) {
         await createAnalyseRiskPlanAction(tx, {
-          organizationId: proposal.organizationId, risqueId: r.id, analyseId, titre: pl.titre, porteur: pl.porteur ?? null,
+          organizationId: proposal.organizationId, risqueId: r.id, analyseId, titre: pl.titre, ...responsables[i],
           echeance: pl.echeance ? new Date(pl.echeance) : null, priorite: pl.priorite, createdById: userId, riskLabel: r.nom,
         })
       }
@@ -407,9 +409,10 @@ async function applyPlanAction(proposal: ProposalRow, acteur: { id: string; role
     if (fait) await journaliserComplement(proposal.organizationId, charge.plan.id, fait, acteur, { source: 'proposition-ia' })
     return { ok: true, appliedId }
   }
+  const responsable = await champsPorteur(proposal.organizationId, payload.porteur)
   const appliedId = await appliquerEnTransaction(proposal, userId, note, async tx => {
     const p = await tx.planAction.create({
-      data: planActionProposalToCreate(payload, proposal.organizationId, proposal.targetType, proposal.targetId, userId),
+      data: { ...planActionProposalToCreate(payload, proposal.organizationId, proposal.targetType, proposal.targetId, userId), ...responsable },
       select: { id: true },
     })
     return p.id

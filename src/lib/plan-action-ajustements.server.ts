@@ -5,20 +5,22 @@ import type { Prisma } from '@prisma/client'
 import { prisma } from './prisma'
 import { auditLog } from './logger'
 import { lockPlanAction } from './row-lock.server'
-import { estMonAction } from './mes-actions'
 import type { PlanActionLien } from './plan-action'
-import { decisionAjustement, lienApportePar, statutInitialAjustement } from './plan-action-ajustement'
-import { cleLien, lireOrigines } from './plan-action-origines.server'
-import { chargerPlan, lecturePlansOrg, vueAjustement, type Acteur, type PlanCharge } from './plan-action-fiche.server'
+import { decisionAjustement, lienApportePar, liensActifs, liensNatifs, statutInitialAjustement } from './plan-action-ajustement'
+import { chargerPlan, verifierLien, vueAjustement, type Acteur, type PlanCharge } from './plan-action-fiche.server'
 
 type Tx = Prisma.TransactionClient
 /** Provenance de l'écriture, pour le journal d'audit. */
 export interface Trace { ip?: string; source: string }
 
-export interface DemandeAjustement { intitule: string; motif: string | null; echeanceSouhaitee: Date | null; lien: PlanActionLien | null }
+export interface DemandeAjustement {
+  intitule: string; motif: string | null; echeanceSouhaitee: Date | null; lien: PlanActionLien | null
+  /** Simple rattachement d'un objet, sans travail demandé : tracé, mais ne rouvre pas une action terminée. */
+  rattachement?: boolean
+}
 
 /** Ajoute le lien s'il manque (sous verrou du plan : pas de doublon). `createdAt` : date commune avec l'ajustement qui l'apporte. */
-export async function ajouterLienSiAbsent(tx: Tx, planActionId: string, lien: PlanActionLien, createdAt = new Date()): Promise<boolean> {
+async function ajouterLienSiAbsent(tx: Tx, planActionId: string, lien: PlanActionLien, createdAt = new Date()): Promise<boolean> {
   const { type, targetId } = lien, ref = lien.ref ?? null
   if (await tx.planActionLien.findFirst({ where: { planActionId, type, targetId, ref }, select: { id: true } })) return false
   await tx.planActionLien.create({ data: { planActionId, type, targetId, ref, label: lien.label ?? null, createdAt } })
@@ -33,11 +35,12 @@ export async function ajouterLienSiAbsent(tx: Tx, planActionId: string, lien: Pl
 export async function completerPlan(tx: Tx, charge: PlanCharge, d: DemandeAjustement, acteur: Acteur) {
   const id = charge.plan.id
   await lockPlanAction(tx, id)
-  const plan = await tx.planAction.findUnique({ where: { id }, select: { statut: true, porteur: true } })
+  const plan = await tx.planAction.findUnique({ where: { id }, select: { statut: true, porteur: true, porteurId: true } })
   if (!plan) return null
   const maintenant = new Date()
-  const demandeurEstResponsable = estMonAction(plan.porteur, charge.moi, charge.lecture.access.correspondance)
-  const statut = statutInitialAjustement({ accord: charge.cfg.ajustementsAccordPorteurActive, porteur: plan.porteur, demandeurEstResponsable })
+  const demandeurEstResponsable = plan.porteurId === acteur.id
+  const initial = statutInitialAjustement({ accord: charge.cfg.ajustementsAccordPorteurActive, porteur: plan.porteur, demandeurEstResponsable })
+  const statut = d.rattachement && initial === 'RETENU' && plan.statut === 'FAIT' ? 'FAIT' : initial
   if (d.lien) await ajouterLienSiAbsent(tx, id, d.lien, maintenant)
   const ajustement = await tx.planActionAjustement.create({
     data: {
@@ -86,13 +89,9 @@ export async function completer(orgId: string, planId: unknown, d: DemandeAjuste
 export async function ajouterAjustement(orgId: string, planId: string, d: DemandeAjustement, acteur: Acteur, trace: Trace) {
   let lien = d.lien
   if (lien) {
-    const { lecture } = await lecturePlansOrg(orgId, acteur, true)
-    const o = (await lireOrigines(lecture, [lien])).get(cleLien(lien))
-    const enOrg = { where: { id: lien.targetId, organizationId: orgId } }
-    const existe = lien.type === 'TEST_RESILIENCE' ? (await prisma.testResilience.count(enOrg)) > 0
-      : lien.type === 'PRECONISATION' ? (await prisma.preconisation.count(enOrg)) > 0 : o?.existe
-    if (!o?.nommee || !existe) return { ok: false as const, status: 404, error: 'origine_introuvable' }
-    lien = { ...lien, label: (o.libelle || lien.label || '').slice(0, 200) || undefined }
+    const v = await verifierLien(orgId, lien, acteur)
+    if (!v.ok) return v
+    lien = v.lien
   }
   const r = await completer(orgId, planId, { ...d, lien }, acteur, trace)
   if (!r.ok) return r
@@ -112,8 +111,8 @@ export async function changerStatutAjustement(orgId: string, planId: string, ajI
   const fait = await prisma.$transaction(async tx => {
     await lockPlanAction(tx, planId)
     // Le droit de répondre dépend du responsable : relu sous verrou.
-    const plan = await tx.planAction.findUnique({ where: { id: planId }, select: { porteur: true, statut: true } })
-    if (!plan || plan.porteur !== charge.plan.porteur) return false
+    const plan = await tx.planAction.findUnique({ where: { id: planId }, select: { porteurId: true, statut: true } })
+    if (!plan || plan.porteurId !== charge.plan.porteurId) return false
     const maintenant = new Date()
     const reponse = avant.statut === 'PROPOSE'
     const { count } = await tx.planActionAjustement.updateMany({
@@ -171,18 +170,50 @@ export async function marquerVus(orgId: string, planId: string, acteur: Acteur, 
 }
 
 /**
- * « Supprimer » une action depuis UN risque : si elle répond aussi à d'autres origines, seul le lien vers ce risque est
- * retiré (les autres équipes gardent leur action) ; sinon l'action est supprimée, comme avant.
+ * Rattache un objet DÉJÀ contrôlé (verifierLien) à une action : toujours par un ajustement, soumis comme les autres à
+ * l'accord du responsable. null : déjà rattaché, rien à tracer.
+ */
+export async function rattacher(tx: Tx, charge: PlanCharge, lien: PlanActionLien, acteur: Acteur) {
+  await lockPlanAction(tx, charge.plan.id)
+  const { type, targetId } = lien
+  if (await tx.planActionLien.findFirst({ where: { planActionId: charge.plan.id, type, targetId, ref: lien.ref ?? null }, select: { id: true } })) return null
+  return completerPlan(tx, charge, { intitule: lien.label || charge.plan.titre, motif: null, echeanceSouhaitee: null, lien, rattachement: true }, acteur)
+}
+
+/**
+ * Retire des liens (sous verrou du plan). Si la dernière origine native part alors que d'autres restent, la plus ancienne
+ * encore active devient native : l'action, née dans un périmètre peut-être fermé, ne s'ouvre pas à toute l'organisation.
+ */
+export async function retirerLiens(tx: Tx, planActionId: string, aRetirer: (l: { id: string; type: string; targetId: string }) => boolean): Promise<void> {
+  const [liens, ajustements] = await Promise.all([
+    tx.planActionLien.findMany({ where: { planActionId }, orderBy: { createdAt: 'asc' } }), tx.planActionAjustement.findMany({ where: { planActionId } }),
+  ])
+  const restants = liens.filter(l => !aRetirer(l))
+  if (restants.length === liens.length) return
+  await tx.planActionLien.deleteMany({ where: { id: { in: liens.filter(aRetirer).map(l => l.id) } } })
+  const releve = liensActifs(restants, ajustements)[0]
+  if (releve && liensNatifs(liens, ajustements).length > 0 && liensNatifs(restants, ajustements).length === 0) {
+    // Une date propre au lien le détache de l'ajustement qui l'a apporté (lienApportePar).
+    await tx.planActionLien.update({ where: { id: releve.id }, data: { createdAt: new Date(releve.createdAt.getTime() + 1) } })
+  }
+}
+
+/**
+ * « Supprimer » une action depuis UN risque. Elle n'est supprimée que si elle est née sur ce risque, n'a pas d'autre
+ * origine et ne porte aucun autre ajustement ; sinon seul le lien vers ce risque est retiré, les autres équipes la gardent.
  */
 export async function detacherOuSupprimer(planActionId: string, lien: { type: string; targetId: string }): Promise<'detachee' | 'supprimee'> {
   return prisma.$transaction(async tx => {
     await lockPlanAction(tx, planActionId)
-    const autres = await tx.planActionLien.count({ where: { planActionId, NOT: { type: lien.type, targetId: lien.targetId } } })
-    if (autres > 0) {
-      await tx.planActionLien.deleteMany({ where: { planActionId, type: lien.type, targetId: lien.targetId } })
-      return 'detachee'
+    const [liens, ajustements] = await Promise.all([
+      tx.planActionLien.findMany({ where: { planActionId } }), tx.planActionAjustement.findMany({ where: { planActionId } }),
+    ])
+    const surObjet = (l: { type: string | null; targetId: string | null }) => l.type === lien.type && l.targetId === lien.targetId
+    if (liens.every(surObjet) && liensNatifs(liens, ajustements).length > 0 && ajustements.every(a => surObjet({ type: a.lienType, targetId: a.lienTargetId }))) {
+      await tx.planAction.deleteMany({ where: { id: planActionId } })
+      return 'supprimee'
     }
-    await tx.planAction.deleteMany({ where: { id: planActionId } })
-    return 'supprimee'
+    await retirerLiens(tx, planActionId, surObjet)
+    return 'detachee'
   })
 }

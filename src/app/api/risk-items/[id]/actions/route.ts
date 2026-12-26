@@ -8,6 +8,8 @@ import { validateRiskActionInput, cleanRiskActionInput, effectiveStatut, summari
 import { toRiskActionShape } from '@/lib/plan-action'
 import { createRiskLinkedPlanAction, findRiskLinkedPlanActions } from '@/lib/plan-action.server'
 import { completer } from '@/lib/plan-action-ajustements.server'
+import { plansLisiblesSurObjet } from '@/lib/plan-action-fiche.server'
+import { champsPorteur } from '@/lib/plan-action-porteur.server'
 import { auditLog, getClientIp } from '@/lib/logger'
 
 export const dynamic = 'force-dynamic'
@@ -36,7 +38,8 @@ export const GET = withAccess({ org: 'none' }, async (_req, { user, params: { id
   const ctx = await loadRisk(user, id, false)
   if (ctx.error) return ctx.error
 
-  const rows = (await findRiskLinkedPlanActions(prisma, ctx.orgId, id)).map(toRiskActionShape)
+  const plans = await findRiskLinkedPlanActions(prisma, ctx.orgId, id)
+  const rows = (await plansLisiblesSurObjet(ctx.orgId, plans, { type: 'RISQUE', targetId: id }, { id: ctx.userId, role: ctx.userRole })).map(toRiskActionShape)
   const now = new Date()
   const actions = rows.map(a => ({ ...a, statutEffectif: effectiveStatut(a, now) }))
   return NextResponse.json({ actions, summary: summarizeActions(rows, now) })
@@ -63,7 +66,7 @@ export const POST = withAccess({ org: 'none', rateLimit: { bucket: 'risk-actions
   const echeance = data.echeance ?? new Date(defaultEcheanceForPriorite(data.priorite, ctx.orgConfig.actionDelaisMois))
   const created = await createRiskLinkedPlanAction(prisma, {
     organizationId: ctx.orgId, riskItemId: id,
-    titre: data.intitule, description: data.description, porteur: data.responsable,
+    titre: data.intitule, description: data.description, ...(await champsPorteur(ctx.orgId, data.responsable)),
     echeance, statut: data.statut, priorite: data.priorite, createdById: ctx.userId, riskLabel: ctx.intitule?.slice(0, 200),
   })
   await auditLog('ORGANIZATION_CONFIG_UPDATED', { userId: ctx.userId, userRole: ctx.userRole, ip: getClientIp(req), details: { scope: 'risk-action', action: 'create', riskItemId: id, id: created.id } })

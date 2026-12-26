@@ -11,15 +11,18 @@ import { auditLog, getClientIp } from '@/lib/logger'
 import { guardDirectRisk, HORS_CONTENU } from '@/lib/analyse-direct-risk.server'
 import { cleanPriorite, RISK_ACTION_STATUTS } from '@/lib/risk-action'
 import { detacherOuSupprimer } from '@/lib/plan-action-ajustements.server'
+import { refusModifierDepuis } from '@/lib/plan-action-fiche.server'
+import { majPorteurId } from '@/lib/plan-action-porteur.server'
+import { getEffectiveRoleForOrg } from '@/lib/org-context.server'
 
 export const dynamic = 'force-dynamic'
 
-/** Vrai si le risque appartient à l'analyse éditée ET le plan (de l'org) porte un lien RISQUE_ANALYSE vers lui. */
-async function planOfRisk(planId: string, riskId: string, analyseId: string, organizationId: string): Promise<boolean> {
-  if ((await prisma.risque.count({ where: { id: riskId, analyseId } })) === 0) return false
-  return (await prisma.planAction.count({
-    where: { id: planId, organizationId, liens: { some: { type: 'RISQUE_ANALYSE', targetId: riskId } } },
-  })) > 0
+/** Plan de l'organisation portant un lien RISQUE_ANALYSE vers ce risque de l'analyse éditée ; null sinon. */
+async function planOfRisk(planId: string, riskId: string, analyseId: string, organizationId: string): Promise<{ porteur: string | null } | null> {
+  if ((await prisma.risque.count({ where: { id: riskId, analyseId } })) === 0) return null
+  return prisma.planAction.findFirst({
+    where: { id: planId, organizationId, liens: { some: { type: 'RISQUE_ANALYSE', targetId: riskId } } }, select: { porteur: true },
+  })
 }
 
 /** Champs assainis d'une mise à jour partielle d'un plan d'action de risque. */
@@ -42,10 +45,16 @@ export const PATCH = withAccess({ org: 'none', rateLimit: { bucket: 'analyse-ris
   if (!g.ok) return NextResponse.json({ error: g.error }, { status: g.status })
   const organizationId = g.analyse.organizationId
   if (!organizationId) return NextResponse.json({ error: 'org_requise' }, { status: 400 })
-  if (!(await planOfRisk(planId, riskId, g.analyse.id, organizationId))) return NextResponse.json({ error: 'Plan introuvable' }, { status: 404 })
+  const avant = await planOfRisk(planId, riskId, g.analyse.id, organizationId)
+  if (!avant) return NextResponse.json({ error: 'Plan introuvable' }, { status: 404 })
 
   const data = sanitizePlanPatch(await req.json().catch(() => ({})))
   if (Object.keys(data).length === 0) return NextResponse.json({ error: 'aucun_champ' }, { status: 400 })
+  // Action commune à d'autres origines : la compléter ne donne pas le droit de la modifier.
+  const role = await getEffectiveRoleForOrg(user.id, user.role, organizationId)
+  const refus = await refusModifierDepuis(organizationId, planId, { type: 'RISQUE_ANALYSE', targetId: riskId }, { id: user.id, role })
+  if (refus) return NextResponse.json({ error: refus.error }, { status: refus.status })
+  if ('porteur' in data) Object.assign(data, await majPorteurId(organizationId, avant.porteur, data.porteur as string | null))
   const p = await prisma.planAction.update({
     where: { id: planId }, data,
     select: { id: true, titre: true, statut: true, priorite: true, echeance: true, porteur: true },

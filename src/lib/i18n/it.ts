@@ -300,6 +300,9 @@ export const it: Translations = {
     DEMO_LIMITE_SOUS_ORGS: 'Limite del sito dimostrativo raggiunto: al massimo 5 sotto-organizzazioni per organizzazione.',
     SOA_LECTURE_SEULE: "Il download della SoA non è aperto al suo ruolo. L'amministratore può consentirlo ai ruoli in sola lettura.",
     valideur_deja_compte: "Ha già convalidato il livello 1: un'altra persona deve convalidare il livello 2.",
+    action_partagee: 'Questa azione risponde anche ad altre richieste: solo chi gestisce i piani d’azione può modificarla. Potete completarla.',
+    origine_non_lisible: 'Un’origine di questa azione non vi è accessibile: non potete rimuoverla né eliminare l’azione.',
+    origine_introuvable: 'L’elemento da collegare non esiste o non vi è accessibile.',
   },
   // Garde-fous sortants du site de démonstration (lib/demo-garde-fous) : écrans concernés.
   demoGardes: {
@@ -1041,6 +1044,8 @@ export const it: Translations = {
       completer: 'Completa questa azione',
       choisie: 'State completando «{titre}»',
       choisieAide: 'La vostra richiesta vi sarà aggiunta. Titolo, responsabile e scadenza non cambiano.',
+      intituleVisible: 'Il titolo è visibile a chiunque legga questa azione.',
+      attente: 'Richiesta inviata al responsabile dell’azione. Questo requisito sarà coperto quando l’avrà accettata.',
       creer: 'Crea una nuova azione',
       changer: 'Scegli un’altra azione',
       bouton: 'Completa',
@@ -1091,6 +1096,7 @@ export const it: Translations = {
       exporterAide: 'Esporta in Excel l’elenco filtrato',
       rattacher: 'Collega a un’azione',
       rattacherAide: 'Scegliete l’azione che tratta già questo tema. Questa riga vi sarà raggruppata.',
+      traiteePar: 'Trattato da «{titre}»',
       rechercher: 'Cerca un’azione',
       rattacherBouton: 'Collega',
       sujet: 'Tema',
@@ -1116,7 +1122,7 @@ export const it: Translations = {
     // Un seul plan d'action — fin
     mesActions: { vue: "Azioni visualizzate", toutes: "Tutte", miennes: "Le mie azioni", validations: "Convalide da fare ({n})", traiter: "Gestisci", retard: "{n} g di ritardo", aucuneAttribuee: "Nessuna azione le è assegnata (responsabile = il suo nome o il suo indirizzo e-mail)." }, aucuneAction: "Ancora nessuna azione.",
     title:        'Piani d\'azione',
-    subtitle:     'Vista consolidata di tutte le azioni da svolgere — rischio, conformità, controllo, audit, regolatore e incidenti — filtrabile per origine, priorità, stato e responsabile.',
+    subtitle:     'Tutto ciò che c’è da fare, in un solo posto: chi se ne occupa, entro quando e perché.',
     kpiTotal:     'Azioni',
     kpiRetard:    'In ritardo',
     kpiAvancement:'Avanzamento',

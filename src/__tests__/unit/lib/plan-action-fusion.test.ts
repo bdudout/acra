@@ -31,6 +31,10 @@ describe('fusionnerPlans', () => {
     expect(r[0].origines).toEqual([o('risque', 'Vol de comptes', '/registre?item=r1'), o('conformite', 'ISO A.5', '/conformite/socle?ref=ISO')])
     expect(summarizeActionItems(r, NOW).total).toBe(1)
   })
+  it('titre, priorité, entité, responsable, échéance et statut viennent de l’action, jamais de la première ligne', () => {
+    const d = new Map([['p1', { id: 'p1', liens: [lien('CONFORMITE', 'ISO', 'A.5')], ajustements: [], titre: 'Titre de l’action', description: 'D', porteur: 'Zoé', entite: 'DSI', entiteId: 'e1', echeance: NOW, statut: 'A_FAIRE', priorite: 'CRITIQUE' }]])
+    expect(fusionnerPlans([conf], d, origines, rien)[0]).toMatchObject({ id: 'CONFORMITE:p1', titre: 'Titre de l’action', description: 'D', porteur: 'Zoé', entite: 'DSI', entiteId: 'e1', echeance: NOW, statut: 'A_FAIRE', priorite: 'CRITIQUE' })
+  })
   it('origine illisible : non nommée', () => {
     const r = fusionnerPlans([risque], detail([lien('RISQUE', 'r1'), lien('RISQUE_ANALYSE', 'secret', 'a-privee')]), origines, rien)
     expect(r[0].origines).toHaveLength(1)

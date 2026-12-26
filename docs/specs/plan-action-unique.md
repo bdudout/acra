@@ -44,17 +44,24 @@ il ne fusionne jamais seul.
 
 **R2 — Ajustement.** Compléter une action y ajoute un ajustement : intitulé, raison, origine, demandeur, date souhaitée.
 Le titre, le responsable et l'échéance de l'action ne changent pas tout seuls. Une action terminée que l'on complète
-repasse « En cours ».
+repasse « En cours ». Compléter donne le droit d'ajuster, pas celui de modifier : depuis un risque, on ne modifie une
+action que si ce risque est sa seule origine ; sinon il faut gérer les plans d'action. « Supprimer » depuis un risque ne
+supprime que l'action née là, sans autre origine ni autre ajustement ; dans les autres cas, elle est seulement détachée.
 
 **R3 — Une action, une ligne.** Quel que soit le nombre d'origines, une action occupe une ligne et compte pour une. Le
 filtre par origine la trouve par chacune de ses origines. Un constat, une anomalie, un incident ou une mesure rattaché à
 une action n'a plus de ligne à lui : il devient une origine de l'action. L'objet source, son statut et sa vérification
-ne changent pas.
+ne changent pas. Le titre, la priorité, l'entité, le responsable, l'échéance et le statut affichés sont ceux de l'action.
+Exception, dans « Mes actions » et le récapitulatif : un constat confié à une autre personne que le responsable de
+l'action garde sa ligne chez elle, avec un renvoi vers l'action.
 
 **R4 — Le responsable sait.** Un ajustement est signalé « nouveau » dans « Mes actions » et dans le récapitulatif.
 Option de l'organisation, éteinte par défaut : *le responsable doit accepter l'ajustement*. Allumée, l'ajustement est
 « proposé » jusqu'à sa réponse ; un refus demande un motif. Sans responsable désigné, l'ajustement est retenu
-directement.
+directement. Rattacher un objet sans rien demander d'autre suit la même règle : rien n'est couvert avant l'accord.
+Répondre est réservé au compte désigné comme responsable au moment où l'action a été écrite. Changer son nom dans son
+profil ne donne aucun droit. Si le responsable ne désigne aucun compte (équipe, départ, action antérieure), la réponse
+revient à ceux qui gèrent les plans d'action.
 
 **R5 — Macro et référencée.** Une action peut porter une référence interne, des identifiants externes (comptabilité,
 budget, ticket) et un lien vers l'outil de projet.
@@ -62,9 +69,13 @@ budget, ticket) et un lien vers l'outil de projet.
 **R6 — Feuille de route.** Vue par trimestre de toutes les actions visibles, avec les mêmes filtres que la liste. Export
 Excel de la liste filtrée : actions, ajustements, références.
 
-**R7 — Droits.** Rien ne s'élargit. Une origine que la personne ne peut pas lire n'est pas nommée ; si l'action qui
+**R7 — Droits.** Rien ne s'élargit. La visibilité d'une action dépend de ses origines **natives**, celles qu'aucun
+ajustement n'a apportées : une action née sans origine, ou dont une origine native est lisible, reste visible partout ;
+la compléter ne la cache ni ne l'ouvre à personne. Une origine que la personne ne peut pas lire n'est pas nommée ; si l'action qui
 couvre un constat ne lui est pas visible, le constat garde sa ligne. Les actions d'analyses privées restent masquées,
-y compris dans les suggestions.
+y compris dans les suggestions. D'un ajustement dont l'origine est masquée, on lit l'intitulé (l'écran de saisie prévient),
+jamais la raison ni le motif de refus. On ne modifie ni ne supprime une action qu'on ne lit pas en entier, et on ne retire
+pas une origine qu'on ne peut pas lire. Une analyse gelée ne reçoit aucun nouveau lien depuis le plan d'action.
 
 ## 6. Critères d'acceptation
 
@@ -80,6 +91,8 @@ y compris dans les suggestions.
 
 ### Données (migration additive)
 - `PlanAction` : `referenceInterne String?`, `identifiantsExternes Json?`, `lienExterne String?`.
+- `PlanAction.porteurId String?` (migration `20261226190000`) : compte désigné par `porteur`, résolu à l'écriture (adresse
+  e-mail, ou nom unique parmi les membres actifs) ; effacé si le texte change et ne désigne plus personne ; jamais livré.
 - `PlanActionAjustement` : `id`, `planActionId` (cascade), `intitule`, `motif?`, `lienType?`, `lienTargetId?`,
   `lienRef?`, `lienLabel?`, `echeanceSouhaitee?`, `statut` (`PROPOSE | RETENU | FAIT | REFUSE`), `demandeurId?`,
   `demandeurNom?`, `vuLe?`, `decideLe?`, `decideParId?`, `motifRefus?`, `createdAt`.
@@ -89,21 +102,30 @@ y compris dans les suggestions.
 ### Liens exacts vers l'objet couvert
 `AUDIT` : `targetId` = constat. `INCIDENT` : `targetId` = incident. `CONTROLE` : `targetId` = contrôle, `ref` =
 exécution en anomalie. `ANALYSE` : `targetId` = analyse, `ref` = mesure. Un lien sans `ref` (ancien) ne couvre aucune
-ligne précise : la ligne source reste.
+ligne précise : la ligne source reste. Un lien apporté par un ajustement porte la même date de création que lui : c'est ce
+qui le distingue d'une origine native (aucune colonne de plus). Si la dernière origine native est retirée alors que
+d'autres restent, la plus ancienne encore active devient native.
 
 ### API (`/api/organizations/[orgId]/plans-actions`)
 - `GET /proches?titre=…` → `{ actions: [{ id, titre, porteur, echeance, statut, score }] }`, 5 au plus, non terminées.
 - `GET /[id]` → `{ plan: { …champs, liens: [{ id, type, label, href }], ajustements: […] }, droits: { modifier, repondre } }`.
 - `POST /[id]/ajustements` `{ intitule, motif?, echeanceSouhaitee?, lien? }` → 201 `{ ajustement }`. Ajoute aussi le lien
-  s'il manque.
+  s'il manque. L'objet doit exister et être lisible (404 `origine_introuvable`), l'analyse ne pas être gelée (403
+  `ANALYSE_GELEE`) ; mêmes contrôles pour `POST /` (`liens`) et `addLien`.
 - `PATCH /[id]/ajustements/[ajId]` `{ statut, motifRefus? }` → `{ ajustement }`.
 - `POST /[id]/vu` → `{ ok: true }`, sans effet si la personne n'est pas le responsable.
 - `PATCH /[id]` accepte en plus `referenceInterne`, `identifiantsExternes`, `lienExterne` (https).
+  `addLien` crée un ajustement : la réponse gagne `ajustement: { id, statut }`. `removeLienId` vers une origine fermée :
+  403 `origine_non_lisible`. 404 si l'action n'est pas lue en entier ; `plan.liens` limité aux origines lues.
+- `DELETE /[id]` → 409 `origine_non_lisible` si une origine existante est fermée à la personne.
+- `GET /` : même visibilité que la fiche ; liens lus seulement, `enAttente: true` s'ils attendent l'accord.
+- `estResponsable` (fiche) : la personne est le compte désigné, pas seulement son homonyme.
 - `GET /api/actions` : chaque item gagne `origines: [{ origine, libelle, lien }]`, `planActionId: string | null`,
-  `ajustements: { total, nouveaux, proposes }`. `origine` et `lien` restent ceux de l'origine principale.
+  `ajustements: { total, nouveaux, proposes }`, et avec `mine=1` `couvertePar?: { planActionId, titre }`. `origine` et `lien` restent ceux de l'origine principale.
 - `GET /api/actions/export` : mêmes filtres que la liste → `.xlsx`.
 - `POST /api/risk-items/[id]/actions` et `POST /api/analyses/[id]/risques/[riskId]/plans` acceptent `completer: <planActionId>`
   (l'intitulé et la description deviennent l'ajustement) : même droit que créer, plus lecture de l'action complétée.
+- `PATCH` de ces mêmes actions depuis un risque : 403 `action_partagee` si l'action a une autre origine.
 - Acceptation d'une proposition IA `plan_action` : accepte `completer: <planActionId>`.
 
 ## 8. Feuille de route

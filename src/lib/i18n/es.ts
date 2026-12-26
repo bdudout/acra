@@ -300,6 +300,9 @@ export const es: Translations = {
     DEMO_LIMITE_SOUS_ORGS: 'Límite del sitio de demostración alcanzado: como máximo 5 suborganizaciones por organización.',
     SOA_LECTURE_SEULE: "La descarga de la SoA no está abierta a su rol. Su administrador puede permitirla para los roles de solo lectura.",
     valideur_deja_compte: "Ya ha validado el nivel 1: otra persona debe validar el nivel 2.",
+    action_partagee: 'Esta acción responde también a otras solicitudes: solo quien gestiona los planes de acción puede modificarla. Usted puede completarla.',
+    origine_non_lisible: 'Un origen de esta acción no le es accesible: no puede retirarlo ni eliminar la acción.',
+    origine_introuvable: 'El elemento que desea vincular no existe o no le es accesible.',
   },
   // Garde-fous sortants du site de démonstration (lib/demo-garde-fous) : écrans concernés.
   demoGardes: {
@@ -1041,6 +1044,8 @@ export const es: Translations = {
       completer: 'Completar esta acción',
       choisie: 'Está completando «{titre}»',
       choisieAide: 'Su solicitud se añadirá a ella. El título, el responsable y el vencimiento no cambian.',
+      intituleVisible: 'El título es visible para cualquier persona que lea esta acción.',
+      attente: 'Solicitud enviada al responsable de la acción. Este requisito quedará cubierto cuando la acepte.',
       creer: 'Crear una acción nueva',
       changer: 'Elegir otra acción',
       bouton: 'Completar',
@@ -1091,6 +1096,7 @@ export const es: Translations = {
       exporterAide: 'Exportar la lista filtrada a Excel',
       rattacher: 'Vincular a una acción',
       rattacherAide: 'Elija la acción que ya trata este tema. Esta línea se agrupará en ella.',
+      traiteePar: 'Tratado por «{titre}»',
       rechercher: 'Buscar una acción',
       rattacherBouton: 'Vincular',
       sujet: 'Tema',
@@ -1116,7 +1122,7 @@ export const es: Translations = {
     // Un seul plan d'action — fin
     mesActions: { vue: "Acciones mostradas", toutes: "Todas", miennes: "Mis acciones", validations: "Validaciones pendientes ({n})", traiter: "Tratar", retard: "{n} d de retraso", aucuneAttribuee: "No tiene ninguna acción asignada (responsable = su nombre o su correo electrónico)." }, aucuneAction: "Aún no hay acciones.",
     title:        'Planes de acción',
-    subtitle:     'Vista consolidada de todas las acciones a realizar — riesgo, cumplimiento, control, auditoría, regulador e incidentes — filtrable por origen, prioridad, estado y responsable.',
+    subtitle:     'Todo lo que hay que hacer, en un solo lugar: quién se encarga, para cuándo y por qué.',
     kpiTotal:     'Acciones',
     kpiRetard:    'Vencidas',
     kpiAvancement:'Avance',

@@ -1477,6 +1477,8 @@ model PlanAction {
   titre          String
   description    String?      @db.Text
   porteur        String?
+  // Compte désigné par `porteur`, résolu à l'écriture (lib/plan-action-porteur.server) ; null : texte sans compte unique.
+  porteurId      String?
   entite         String?
   // Lien vers le référentiel des entités (consolidation, lot E1) ; le texte libre `entite` est conservé.
   entiteId       String?

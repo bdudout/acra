@@ -16,6 +16,25 @@ const MOTS_VIDES = new Set((
   'el los las unos unas y del al con para por il lo gli i e di da della dello delle dei degli per nel nella'
 ).split(' '))
 
+// Mots qui disent « faire » sans dire quoi : ignorés dès qu'il reste un objet (« Mettre en place le MFA » ≈ « Déployer le MFA »).
+const PASSE_PARTOUT = new Set((
+  'mettre mise place oeuvre deployer deploiement installer installation implementer implementation activer activation ' +
+  'introduire introduction realiser realisation tous toutes ' +
+  'set up roll out deploy deployment install implement enable introduce rollout setup all ' +
+  'einfuhren einfuhrung umsetzen umsetzung aktivieren aktivierung bereitstellen bereitstellung alle ' +
+  'implantar implantacion desplegar despliegue instalar instalacion implementar implementacion activar activacion poner marcha todos todas ' +
+  'introdurre introduzione attivare attivazione installare installazione implementare implementazione mettere atto tutti tutte'
+).split(' '))
+
+// Façons courantes de nommer la même solution, ramenées à un sigle. Sur un texte sans accent, en minuscules.
+const SOLUTIONS: [RegExp, string][] = [
+  [/\b(?:(?:authentification|autenticacion|autenticazione|authentication)[\s-]+)?(?:(?:a|de|en|with|con)[\s-]+)?(?:multi[\s-]?fact(?:eurs?|ors?)|(?:deux|double|dos|doble|due|doppio|piu|plusieurs|two|varios)[\s-]+(?:facteurs?|factor(?:es|s)?|fattor[ei]))(?:[\s-]+(?:authentification|authentication))?\b/g, ' mfa '],
+  [/\bdouble[\s-]+authentification\b|\b(?:zwei|multi|mehr)[\s-]?faktor(?:en)?[\s-]?authentifizierung\b|\b(?:2fa|a2f|mfa)\b/g, ' mfa '],
+  [/\bsingle[\s-]+sign[\s-]+on\b|\bauthentification[\s-]+unique\b|\bsso\b/g, ' sso '],
+]
+/** Sigles assez précis pour suffire à eux seuls à rapprocher deux intitulés. */
+const SIGLES = new Set(['mfa', 'sso', 'siem', 'edr', 'xdr', 'vpn'])
+
 // Terminaisons retirées, de la plus longue à la plus courte (verbe à l'infinitif, nom d'action, pluriel).
 const SUFFIXES = [
   'issements', 'issement', 'amientos', 'amiento', 'amenti', 'amento', 'ements', 'ement', 'aciones', 'acion', 'azioni', 'azione',
@@ -35,8 +54,11 @@ function radical(mot: string): string {
 }
 
 function radicaux(titre: string): Set<string> {
-  const norme = String(titre ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-  return new Set(norme.split(/[^a-z0-9]+/).filter(m => (m.length >= 2 || /\d/.test(m)) && !MOTS_VIDES.has(m)).map(radical))
+  let norme = String(titre ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/œ/g, 'oe')
+  for (const [motif, sigle] of SOLUTIONS) norme = norme.replace(motif, sigle)
+  const mots = norme.split(/[^a-z0-9]+/).filter(m => (m.length >= 2 || /\d/.test(m)) && !MOTS_VIDES.has(m))
+  const objet = mots.filter(m => !PASSE_PARTOUT.has(m))
+  return new Set((objet.length ? objet : mots).map(radical))
 }
 
 function score(a: Set<string>, b: Set<string>): number {
@@ -44,9 +66,10 @@ function score(a: Set<string>, b: Set<string>): number {
   let communs = 0
   for (const m of a) if (b.has(m)) communs++
   const jaccard = communs / (a.size + b.size - communs)
-  // Un intitulé entièrement repris dans un plus long reste proche, s'il porte au moins deux mots.
+  // Un intitulé entièrement repris dans un plus long reste proche, s'il porte au moins deux mots ou un sigle précis.
   const petit = Math.min(a.size, b.size)
-  const inclusion = petit >= 2 && communs === petit ? 0.6 : 0
+  const [seul] = a.size <= b.size ? a : b
+  const inclusion = communs === petit && (petit >= 2 || SIGLES.has(seul)) ? 0.6 : 0
   return Math.max(jaccard, inclusion)
 }
 

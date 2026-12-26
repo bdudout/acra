@@ -7,7 +7,8 @@ import { withAccess } from '@/lib/with-access.server'
 import { peutEcrireRegistreRisques } from '@/lib/permissions'
 import { validateRiskItemInput, cleanRiskItem, niveauRisque } from '@/lib/risk-item'
 import { summarizeActions } from '@/lib/risk-action'
-import { riskActionsByRiskItem } from '@/lib/plan-action.server'
+import { riskActionsByRiskItem, risquesTraites } from '@/lib/plan-action.server'
+import { SELECT_AJUSTEMENT_LIEN } from '@/lib/plan-action-ajustement'
 import { suggestCalibration, type IncidentLite } from '@/lib/incident'
 import { evaluerEfficacite } from '@/lib/controle'
 import { auditLog, getClientIp } from '@/lib/logger'
@@ -135,10 +136,10 @@ async function actionsDesRisques(orgId: string, ids: string[]): Promise<Map<stri
   const page = new Set(ids)
   const rows = await prisma.planAction.findMany({
     where: { organizationId: orgId, liens: { some: { type: 'RISQUE', targetId: { in: ids } } } },
-    select: { statut: true, echeance: true, liens: { where: { type: 'RISQUE' }, select: { targetId: true } } },
+    select: { statut: true, echeance: true, liens: { select: { type: true, targetId: true, ref: true, createdAt: true } }, ajustements: { select: SELECT_AJUSTEMENT_LIEN } },
   })
   // Même rattachement que riskActionsByRiskItem : chacun des risques que l'action traite.
-  for (const r of rows) for (const id of new Set(r.liens.map(l => l.targetId))) {
+  for (const r of rows) for (const id of risquesTraites(r)) {
     if (!page.has(id)) continue
     const arr = map.get(id) ?? []
     arr.push({ statut: r.statut, echeance: r.echeance })

@@ -17,13 +17,17 @@ vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => (session.act
 import { GET as liste } from '@/app/api/actions/route'
 import { GET as exporter } from '@/app/api/actions/export/route'
 import { GET as proches } from '@/app/api/organizations/[orgId]/plans-actions/proches/route'
-import { GET as fiche, PATCH as modifier } from '@/app/api/organizations/[orgId]/plans-actions/[id]/route'
+import { GET as fiche, PATCH as modifier, DELETE as supprimerPlan } from '@/app/api/organizations/[orgId]/plans-actions/[id]/route'
 import { POST as ajuster } from '@/app/api/organizations/[orgId]/plans-actions/[id]/ajustements/route'
 import { PATCH as repondre } from '@/app/api/organizations/[orgId]/plans-actions/[id]/ajustements/[ajId]/route'
 import { POST as vu } from '@/app/api/organizations/[orgId]/plans-actions/[id]/vu/route'
-import { POST as actionRisque } from '@/app/api/risk-items/[id]/actions/route'
-import { DELETE as supprimerAction } from '@/app/api/risk-items/[id]/actions/[actionId]/route'
+import { GET as actionsDuRisque, POST as actionRisque } from '@/app/api/risk-items/[id]/actions/route'
+import { DELETE as supprimerAction, PATCH as modifierActionRisque } from '@/app/api/risk-items/[id]/actions/[actionId]/route'
 import { PATCH as deciderMcp } from '@/app/api/mcp-proposals/[id]/route'
+import { GET as brute, POST as creer } from '@/app/api/organizations/[orgId]/plans-actions/route'
+import { GET as plansRisqueAnalyse, POST as planRisqueAnalyse } from '@/app/api/analyses/[id]/risques/[riskId]/plans/route'
+import { PATCH as modifierPlanAnalyse, DELETE as supprimerPlanAnalyse } from '@/app/api/analyses/[id]/risques/[riskId]/plans/[planId]/route'
+import { PATCH as profil } from '@/app/api/user/profile/route'
 import { GET as promotable } from '@/app/api/organizations/[orgId]/action-items/promotable/route'
 import { riskActionsByRiskItem } from '@/lib/plan-action.server'
 
@@ -39,7 +43,7 @@ const req = (method: string, body?: unknown, url = 'http://test.local/api') => n
 }) as never
 const accord = (actif: boolean) => prisma.organizationConfig.update({ where: { id: org.id }, data: { ajustementsAccordPorteurActive: actif } })
 const plan = (titre: string, o: Record<string, unknown> = {}, liens: { type: string; targetId: string; ref?: string }[] = []) =>
-  prisma.planAction.create({ data: { organizationId: org.id, titre, porteur: porteur.name, statut: 'A_FAIRE', ...o, liens: { create: liens } } })
+  prisma.planAction.create({ data: { organizationId: org.id, titre, porteur: porteur.name, ...('porteur' in o ? {} : { porteurId: porteur.id }), statut: 'A_FAIRE', ...o, liens: { create: liens } } })
 const constat = (intitule: string) => prisma.auditConstat.create({ data: { organizationId: org.id, missionId: mission.id, intitule, recommandation: intitule } })
 const risque = (intitule: string) => prisma.riskItem.create({ data: { organizationId: org.id, intitule } })
 interface Item { id: string; titre: string; source: string; sourceId: string; planActionId: string | null; lien: string | null; lienObjet: unknown; origines: { origine: string; libelle: string }[]; ajustements: { total: number; nouveaux: number; proposes: number } }
@@ -268,5 +272,244 @@ describe('références externes et suggestions', () => {
     en(rm)
     const j = await (await proches(req('GET', undefined, 'http://test.local/api?titre=Deploiement%20supervision%20reseau'), ctx({ orgId: org.id }))).json()
     expect(j.actions.map((a: { titre: string }) => a.titre)).toEqual(['Déployer la supervision réseau'])
+  })
+})
+
+// ─── Relecture adversariale du 2026-12-26 : un scénario par constat ───
+describe('relecture adversariale', () => {
+  const ctxPlan = (id: string) => ctx({ orgId: org.id, id })
+  const patch = (id: string, b: unknown) => modifier(req('PATCH', b), ctxPlan(id))
+  const listeBrute = async (u: U, q = '') => { en(u); return (await (await brute(req('GET', undefined, `http://test.local/api${q}`), ctx({ orgId: org.id }))).json()).plans as { id: string; titre: string; liens: { type: string; targetId: string; label: string | null; enAttente?: boolean }[] }[] }
+  const analyseDirecte = async (nom: string, o: Record<string, unknown> = {}) => {
+    const a = await prisma.analyse.create({ data: { userId: auteur.id, nom, organizationId: org.id, statut: 'EN_COURS', methode: 'ISO_27005', ...o } as never })
+    const k = await prisma.risque.create({ data: { analyseId: a.id, nom: `Risque de ${nom}`, gravite: 3, vraisemblance: 3, niveauRisque: 9 } as never })
+    return { a, k }
+  }
+  const relire = (id: string) => prisma.planAction.findUnique({ where: { id }, include: { liens: true, ajustements: true } })
+
+  it('1. compléter depuis un risque du registre ne donne pas le droit de modifier l’action', async () => {
+    const r1 = await risque('Élévation'), r2 = await risque('Origine')
+    const p = await plan('Action d’autrui', { porteur: 'Direction' }, [{ type: 'RISQUE', targetId: r2.id }])
+    const o = await plan('Née sans origine', { porteur: 'Direction' })
+    for (const x of [p, o]) {
+      en(porteur)
+      expect((await actionRisque(req('POST', { intitule: 'y', completer: x.id }), ctx({ id: r1.id }))).status).toBe(201)
+      const m = await modifierActionRisque(req('PATCH', { intitule: 'Détournée', responsable: porteur.name, statut: 'FAIT' }), ctx({ id: r1.id, actionId: x.id }))
+      expect([m.status, (await m.json()).error]).toEqual([403, 'action_partagee'])
+      // Même par le risque d'origine : l'action a désormais une autre origine.
+      if (x === p) expect((await modifierActionRisque(req('PATCH', { intitule: 'Détournée' }), ctx({ id: r2.id, actionId: x.id }))).status).toBe(403)
+      expect((await relire(x.id))!.titre).toBe(x.titre)
+      en(rm)
+      expect((await modifierActionRisque(req('PATCH', { intitule: x.titre, responsable: 'Direction' }), ctx({ id: r1.id, actionId: x.id }))).status).toBe(200)
+    }
+    const seule = await plan('Seule', {}, [{ type: 'RISQUE', targetId: r1.id }])
+    en(porteur)
+    expect((await modifierActionRisque(req('PATCH', { intitule: 'Renommée' }), ctx({ id: r1.id, actionId: seule.id }))).status).toBe(200)
+  })
+
+  it('1 et 2. depuis un risque d’analyse : complète, ne modifie pas, détache sans supprimer', async () => {
+    const { a, k } = await analyseDirecte('Directe'), p = await plan('Cible analyse', { porteur: 'Direction' })
+    en(auteur)
+    const c = await planRisqueAnalyse(req('POST', { titre: 'Ajouter', description: 'Pourquoi', completer: p.id }), ctx({ id: a.id, riskId: k.id }))
+    expect(c.status).toBe(201)
+    expect(await c.json()).toMatchObject({ plan: { id: p.id, titre: 'Cible analyse' }, ajustementStatut: 'RETENU' })
+    expect((await relire(p.id))!.liens).toMatchObject([{ type: 'RISQUE_ANALYSE', targetId: k.id, ref: a.id }])
+    const cp = ctx({ id: a.id, riskId: k.id, planId: p.id })
+    const m = await modifierPlanAnalyse(req('PATCH', { titre: 'Détournée' }), cp)
+    expect([m.status, (await m.json()).error]).toEqual([403, 'action_partagee'])
+    expect(await (await supprimerPlanAnalyse(req('DELETE'), cp)).json()).toEqual({ ok: true, effet: 'detachee' })
+    expect(await relire(p.id)).toMatchObject({ titre: 'Cible analyse', liens: [] })
+    expect((await planRisqueAnalyse(req('POST', { titre: 'x', completer: 'inconnu' }), ctx({ id: a.id, riskId: k.id }))).status).toBe(404)
+  })
+
+  it('2. une action née ailleurs, ou qui porte un autre ajustement, n’est jamais supprimée depuis un risque', async () => {
+    const r = await risque('Suppression')
+    const nee = await plan('Née sans origine 2')
+    en(porteur); await actionRisque(req('POST', { intitule: 'y', completer: nee.id }), ctx({ id: r.id }))
+    expect((await (await supprimerAction(req('DELETE'), ctx({ id: r.id, actionId: nee.id }))).json()).effet).toBe('detachee')
+    const native = await plan('Native ajustée', {}, [{ type: 'RISQUE', targetId: r.id }])
+    en(rm); await ajout(native.id, { intitule: 'Sans origine' })
+    expect((await (await supprimerAction(req('DELETE'), ctx({ id: r.id, actionId: native.id }))).json()).effet).toBe('detachee')
+    expect(await prisma.planAction.count({ where: { id: { in: [nee.id, native.id] } } })).toBe(2)
+  })
+
+  it('2. retirer la dernière origine native, privée, n’ouvre pas l’action à toute l’organisation', async () => {
+    const { a, k } = await analyseDirecte('Privée 2'), b = await analyseDirecte('Privée 2 bis')
+    const p = await plan('Titre réservé 2', { porteur: 'Direction' }, [{ type: 'RISQUE_ANALYSE', targetId: k.id, ref: a.id }])
+    en(auteur)
+    expect((await planRisqueAnalyse(req('POST', { titre: 'x', completer: p.id }), ctx({ id: b.a.id, riskId: b.k.id }))).status).toBe(201)
+    expect(await (await supprimerPlanAnalyse(req('DELETE'), ctx({ id: a.id, riskId: k.id, planId: p.id }))).json()).toEqual({ ok: true, effet: 'detachee' })
+    en(rm); expect((await lireFiche(p.id)).status).toBe(404)
+    expect((await items(rm)).some(i => i.planActionId === p.id)).toBe(false)
+    en(auteur); expect((await lireFiche(p.id)).status).toBe(200)
+  })
+
+  it('3. gouvernance sans accès à l’analyse : ni modifier, ni ouvrir par un lien, ni supprimer', async () => {
+    const p = await plan('Privée', { description: 'Détail secret' }, [{ type: 'ANALYSE', targetId: privee.id }])
+    en(rm)
+    for (const b of [{ priorite: 'MODERE' }, { addLien: { type: 'RISQUE', targetId: (await risque('Ouvreur')).id } }]) expect((await patch(p.id, b)).status).toBe(404)
+    expect((await supprimerPlan(req('DELETE'), ctxPlan(p.id))).status).toBe(404)
+    expect((await relire(p.id))!.liens).toHaveLength(1)
+  })
+  it('3. action partagée : réponse sans l’origine privée, lien privé intouchable, suppression refusée', async () => {
+    const p = await plan('Partagée 3', {}, [{ type: 'RISQUE', targetId: (await risque('Public 3')).id }])
+    const prive = await prisma.planActionLien.create({ data: { planActionId: p.id, type: 'ANALYSE', targetId: privee.id, label: 'Fusion secrète' } })
+    en(rm)
+    const m = await patch(p.id, { priorite: 'MODERE' })
+    expect(m.status).toBe(200)
+    const corps = JSON.stringify(await m.json())
+    expect(corps).toContain('Public 3')
+    expect(corps).not.toMatch(/secrète/); expect(corps).not.toContain(privee.id)
+    const rr = await patch(p.id, { removeLienId: prive.id })
+    expect([rr.status, (await rr.json()).error]).toEqual([403, 'origine_non_lisible'])
+    const d = await supprimerPlan(req('DELETE'), ctxPlan(p.id))
+    expect([d.status, (await d.json()).error]).toEqual([409, 'origine_non_lisible'])
+    expect((await relire(p.id))!.liens).toHaveLength(2)
+    for (const addLien of [{ type: 'ANALYSE', targetId: privee.id, ref: mesure.id }, { type: 'AUDIT', targetId: 'x' }, { type: 'RISQUE', targetId: 'x' }]) expect((await patch(p.id, { addLien })).status).toBe(404)
+    const libre = await plan('Libre 3')
+    expect((await supprimerPlan(req('DELETE'), ctxPlan(libre.id))).status).toBe(200)
+  })
+
+  it('4. compléter depuis une analyse privée ne masque pas l’action aux autres, et ne montre pas l’origine', async () => {
+    const { a, k } = await analyseDirecte('Privée 4')
+    const o = await plan('Supervision des journaux applicatifs'), r = await plan('Registre 4', {}, [{ type: 'RISQUE', targetId: (await risque('R4')).id }])
+    en(auteur)
+    for (const x of [o, r]) expect((await planRisqueAnalyse(req('POST', { titre: 'Ajout discret', completer: x.id }), ctx({ id: a.id, riskId: k.id }))).status).toBe(201)
+    const vus = (await items(rm)).filter(i => i.planActionId === o.id || i.planActionId === r.id)
+    expect(vus.map(i => i.titre).sort()).toEqual(['Registre 4', 'Supervision des journaux applicatifs'])
+    const b = (await listeBrute(rm)).filter(p => p.id === o.id || p.id === r.id)
+    expect(b).toHaveLength(2)
+    expect(JSON.stringify([vus, b])).not.toMatch(/Privée 4/); expect(JSON.stringify([vus, b])).not.toContain(k.id)
+    expect((await lireFiche(o.id)).status).toBe(200)
+    const pr = await (await proches(req('GET', undefined, 'http://test.local/api?titre=Supervision%20des%20journaux%20applicatifs'), ctx({ orgId: org.id }))).json()
+    expect(pr.actions.map((x: { id: string }) => x.id)).toContain(o.id)
+    // Le filtre de la liste brute ne sert pas à deviner une origine masquée.
+    expect(await listeBrute(rm, `?type=RISQUE_ANALYSE&targetId=${k.id}`)).toEqual([])
+  })
+  it('4. une action née dans une analyse privée reste privée, même complétée depuis un risque public', async () => {
+    const { a, k } = await analyseDirecte('Privée 4b'), pub = await risque('Public 4b')
+    const p = await plan('Titre réservé 4b', { porteur: 'Direction' }, [{ type: 'RISQUE_ANALYSE', targetId: k.id, ref: a.id }])
+    en(auteur)
+    expect((await actionRisque(req('POST', { intitule: 'x', completer: p.id }), ctx({ id: pub.id }))).status).toBe(201)
+    expect((await items(rm)).some(i => i.planActionId === p.id)).toBe(false)
+    expect((await listeBrute(rm)).some(i => i.id === p.id)).toBe(false)
+    expect((await lireFiche(p.id)).status).toBe(404)
+    const vues = async (u: U) => { en(u); return JSON.stringify(await (await actionsDuRisque(req('GET'), ctx({ id: pub.id }))).json()) }
+    expect(await vues(rm)).not.toContain('Titre réservé')
+    expect(await vues(auteur)).toContain('Titre réservé')
+    en(auteur)
+    expect(JSON.stringify(await (await plansRisqueAnalyse(req('GET'), ctx({ id: a.id, riskId: k.id }))).json())).toContain('Titre réservé')
+    en(rm)
+    expect((await modifierActionRisque(req('PATCH', { intitule: 'x' }), ctx({ id: pub.id, actionId: p.id }))).status).toBe(404)
+  })
+
+  it('5. prendre le nom du responsable dans son profil ne permet ni de répondre, ni de marquer « vu »', async () => {
+    await accord(true)
+    const p = await plan('Usurpation')
+    en(rm); const a = (await (await ajout(p.id, { intitule: 'aj' })).json()).ajustement
+    en(lecteur)
+    try {
+      expect((await profil(req('PATCH', { name: porteur.name }), ctx({}))).status).toBe(200)
+      expect((await reponse(p.id, a.id, { statut: 'RETENU' })).status).toBe(403)
+      expect((await (await lireFiche(p.id)).json())).toMatchObject({ estResponsable: false, droits: { repondre: false } })
+      await vu(req('POST'), ctxPlan(p.id))
+      expect((await relire(p.id))!.ajustements[0].vuLe).toBeNull()
+      // Une modification sans rapport ne réattribue pas l'action.
+      en(rm); await patch(p.id, { porteur: porteur.name, priorite: 'CRITIQUE' })
+      expect((await relire(p.id))!.porteurId).toBe(porteur.id)
+    } finally { await prisma.user.update({ where: { id: lecteur.id }, data: { name: lecteur.name } }) }
+  })
+  it('5. responsable résolu à l’écriture : nom unique ou e-mail d’un membre actif ; effacé sinon', async () => {
+    en(rm)
+    const cree = async (b: Record<string, unknown>) => (await (await creer(req('POST', { titre: 'Résolu', ...b }), ctx({ orgId: org.id }))).json()).plan as { id: string }
+    const id = async (x: { id: string }) => (await relire(x.id))!.porteurId
+    const p = await cree({ porteur: porteur.name.toUpperCase() })
+    expect(await id(p)).toBe(porteur.id)
+    const email = (await prisma.user.findUniqueOrThrow({ where: { id: lecteur.id } })).email
+    await patch(p.id, { porteur: email }); expect(await id(p)).toBe(lecteur.id)
+    for (const inconnu of ['Équipe réseau', `${porteur.name}; ${lecteur.name}`, etranger.name, '']) { await patch(p.id, { porteur: email }); await patch(p.id, { porteur: inconnu }); expect(await id(p), inconnu).toBeNull() }
+    const r = await risque('Résolu')
+    const j = await (await actionRisque(req('POST', { intitule: 'x', responsable: porteur.name }), ctx({ id: r.id }))).json()
+    expect(await id(j)).toBe(porteur.id)
+    await modifierActionRisque(req('PATCH', { intitule: 'x', responsable: 'Personne' }), ctx({ id: r.id, actionId: j.id }))
+    expect(await id(j)).toBeNull()
+    // Homonymes : personne n'est désigné.
+    const h = await makeUser('ANALYSTE', [{ id: org.id, role: 'METIER' }]); await prisma.user.update({ where: { id: h.id }, data: { name: porteur.name } })
+    expect(await id(await cree({ porteur: porteur.name }))).toBeNull()
+    await prisma.user.delete({ where: { id: h.id } })
+  })
+  it('5. action antérieure sans identifiant de responsable : la gouvernance répond, pas l’homonyme', async () => {
+    await accord(true)
+    const p = await plan('Ancienne', { porteur: porteur.name })
+    en(rm); const a = (await (await ajout(p.id, { intitule: 'x' })).json()).ajustement
+    en(porteur); expect((await reponse(p.id, a.id, { statut: 'RETENU' })).status).toBe(403)
+    expect((await items(porteur, '?mine=1')).some(i => i.planActionId === p.id)).toBe(true)
+    en(rm); expect((await reponse(p.id, a.id, { statut: 'RETENU' })).status).toBe(200)
+  })
+
+  it('6. liste brute : le libellé d’un constat non lisible n’est pas livré', async () => {
+    const c = await constat('Constat réservé 6')
+    const p = await plan('Sans origine 6')
+    en(rm); expect((await ajout(p.id, { intitule: 'x', lien: { type: 'AUDIT', targetId: c.id } })).status).toBe(201)
+    expect((await listeBrute(porteur)).find(x => x.id === p.id)?.liens).toEqual([])
+    expect((await listeBrute(rm)).find(x => x.id === p.id)?.liens).toMatchObject([{ type: 'AUDIT', targetId: c.id, label: 'Constat réservé 6' }])
+  })
+  it('7. origine illisible : motif et motif de refus masqués, intitulé visible', async () => {
+    const p = await plan('Action 7', {}, [{ type: 'RISQUE', targetId: (await risque('R7')).id }])
+    await prisma.planActionAjustement.create({ data: { planActionId: p.id, intitule: 'Demande', motif: 'M privé', motifRefus: 'Refus privé', statut: 'REFUSE', lienType: 'ANALYSE', lienTargetId: privee.id } })
+    en(rm)
+    expect((await (await lireFiche(p.id)).json()).plan.ajustements[0]).toMatchObject({ intitule: 'Demande', motif: null, motifRefus: null, origineMasquee: true })
+    const x = await exporter(req('GET', undefined, 'http://test.local/api/actions/export?q=Action%207'), ctx({}))
+    const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await x.arrayBuffer())
+    const ligne = JSON.stringify(wb.worksheets[1].getRow(2).values)
+    expect(ligne).toMatch(/Demande/); expect(ligne).not.toMatch(/privé/)
+  })
+  it('8. la ligne reprend les champs de l’action, quelle que soit l’origine qui l’affiche', async () => {
+    await prisma.organizationConfig.update({ where: { id: org.id }, data: { conformiteActive: true } })
+    const p = await plan('Titre 8', { priorite: 'CRITIQUE', entite: 'DSI', statut: 'EN_COURS' }, [{ type: 'CONFORMITE', targetId: 'ISO27001', ref: 'A.5.1' }])
+    expect((await items(rm)).find(i => i.planActionId === p.id)).toMatchObject({ titre: 'Titre 8', priorite: 'CRITIQUE', entite: 'DSI', porteur: porteur.name, statut: 'EN_COURS' })
+  })
+  it('9. le responsable d’un constat garde sa ligne dans « Mes actions », avec un renvoi vers l’action', async () => {
+    const c = await prisma.auditConstat.create({ data: { organizationId: org.id, missionId: mission.id, intitule: 'Constat 9', recommandation: 'Constat 9', responsableAction: lecteur.name } })
+    const p = await plan('Action 9', {}, [{ type: 'AUDIT', targetId: c.id }])
+    expect((await items(lecteur, '?mine=1')).filter(i => i.sourceId === c.id)).toMatchObject([{ titre: 'Constat 9', couvertePar: { planActionId: p.id, titre: 'Action 9' } }])
+    expect((await items(lecteur)).filter(i => i.sourceId === c.id)).toEqual([])
+    expect((await items(porteur, '?mine=1')).filter(i => i.sourceId === c.id || i.planActionId === p.id)).toHaveLength(1)
+  })
+  it('10. analyse gelée : aucun nouveau lien vers elle', async () => {
+    await prisma.organizationConfig.update({ where: { id: org.id }, data: { gelApresAcceptationActive: true } })
+    const { a, k } = await analyseDirecte('Gelée', { risquesResiduelsStatut: 'ACCEPTES', userId: rm.id })
+    const p = await plan('Action 10'); en(rm)
+    for (const lien of [{ type: 'ANALYSE', targetId: a.id }, { type: 'RISQUE_ANALYSE', targetId: k.id, ref: a.id }]) {
+      for (const r of [await ajout(p.id, { intitule: 'x', lien }), await patch(p.id, { addLien: lien }), await creer(req('POST', { titre: 'x', liens: [lien] }), ctx({ orgId: org.id }))]) expect([r.status, (await r.json()).error]).toEqual([403, 'ANALYSE_GELEE'])
+    }
+    expect((await relire(p.id))!.liens).toEqual([])
+  })
+  it('11. accord exigé : un rattachement direct attend aussi la réponse, et ne couvre rien d’ici là', async () => {
+    await accord(true)
+    const c = await constat('Constat 11'), p = await plan('Action 11'), k = await risque('Risque 11'); en(rm)
+    const r = await patch(p.id, { addLien: { type: 'AUDIT', targetId: c.id } })
+    expect((await r.json()).ajustement).toMatchObject({ statut: 'PROPOSE' })
+    await patch(p.id, { addLien: { type: 'RISQUE', targetId: k.id } })
+    expect((await items(rm)).some(i => i.sourceId === c.id && !i.planActionId)).toBe(true)
+    expect((await riskActionsByRiskItem(prisma, org.id)).get(k.id)).toBeUndefined()
+    expect((await listeBrute(rm)).find(x => x.id === p.id)!.liens.map(l => l.enAttente)).toEqual([true, true])
+    en(porteur)
+    for (const a of (await relire(p.id))!.ajustements) expect((await reponse(p.id, a.id, { statut: 'RETENU' })).status).toBe(200)
+    expect((await items(rm)).some(i => i.sourceId === c.id && !i.planActionId)).toBe(false)
+    expect((await riskActionsByRiskItem(prisma, org.id)).get(k.id)).toHaveLength(1)
+  })
+  it('11. sans accord : rattachement immédiat, tracé, sans rouvrir une action terminée ; rejouer n’ajoute rien', async () => {
+    const c = await constat('Constat 11b'), p = await plan('Action 11b', { statut: 'FAIT' }); en(rm)
+    for (let i = 0; i < 2; i++) expect((await patch(p.id, { addLien: { type: 'AUDIT', targetId: c.id } })).status).toBe(200)
+    expect(await relire(p.id)).toMatchObject({ statut: 'FAIT', liens: [{ targetId: c.id }], ajustements: [{ statut: 'FAIT', intitule: 'Constat 11b' }] })
+  })
+  it('13. actions proches : équivalence trouvée même derrière plus de 5000 actions plus récentes', async () => {
+    const p = await plan('Authentification multifacteur des prestataires', { updatedAt: new Date('2020-01-01') })
+    const lot = await prisma.planAction.createManyAndReturn({ data: Array.from({ length: 5100 }, (_, i) => ({ organizationId: org.id, titre: `Sujet sans rapport ${i}` })), select: { id: true } })
+    en(rm)
+    const j = await (await proches(req('GET', undefined, 'http://test.local/api?titre=MFA%20des%20prestataires'), ctx({ orgId: org.id }))).json()
+    expect(j.actions.map((a: { id: string }) => a.id)).toContain(p.id)
+    await prisma.planAction.deleteMany({ where: { id: { in: lot.map(x => x.id) } } })
   })
 })

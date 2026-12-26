@@ -205,6 +205,10 @@ export default function PlansActionsView({ orgId, peutGerer = false }: Props) {
     const texte = nouveaux === 1 ? l.nouveau : nouveaux > 1 ? l.nouveaux.replace('{n}', String(nouveaux)) : proposes > 0 ? l.aAccepter.replace('{n}', String(proposes)) : null
     return texte && <span className="inline-block whitespace-nowrap rounded-full bg-blue-100 px-2 py-0.5 text-sm text-blue-800">{texte}</span>
   }
+  /** « Mes actions » : objet qui m'est confié, déjà traité par l'action d'une autre personne. */
+  const renvoi = ({ couvertePar: c }: ActionItem) => c && (
+    <button type="button" onClick={() => setFicheId(c.planActionId)} className={`${LIEN} text-left`}>{l.traiteePar.replace('{titre}', c.titre)}</button>
+  )
   /** Ouvrir la fiche (action), ou la source et le rattachement (constat, incident…). */
   const acces = (it: ActionItem) => {
     const planId = orgId ? it.planActionId : null
@@ -396,7 +400,7 @@ export default function PlansActionsView({ orgId, peutGerer = false }: Props) {
               <span className="text-gray-700">{it.porteur ?? t.plansActions.sansPorteur}</span>
               <span className="text-gray-700">{fmtDate(it.echeance)}</span>
               <BadgeRetard it={it} />
-              {badgeAjustements(it)}
+              {badgeAjustements(it)}{orgId && renvoi(it)}
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1">
               {acces(it)}
@@ -440,7 +444,7 @@ export default function PlansActionsView({ orgId, peutGerer = false }: Props) {
                     <div className="font-semibold">{it.titre}</div>
                     {it.description && <div className="text-sm text-gray-600 line-clamp-2">{it.description}</div>}
                     <AxesChips axes={it.axes} libelle={libelleAxe} />
-                    <div className="mt-1 empty:hidden">{badgeAjustements(it)}</div>
+                    <div className="mt-1 empty:hidden">{badgeAjustements(it)}{orgId && renvoi(it)}</div>
                   </td>
                   <td className="px-3 py-3">
                     <OriginesAction origine={it.origine} origines={it.origines} />

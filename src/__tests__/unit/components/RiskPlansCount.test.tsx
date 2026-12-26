@@ -31,6 +31,16 @@ describe('RiskPlans — onCount', () => {
     fireEvent.click(screen.getByRole('button', { name: /Ajouter/ }))
     await waitFor(() => expect(onCount).toHaveBeenLastCalledWith(1))
   })
+  it('statut refusé (action commune) : message traduit, état enregistré rétabli', async () => {
+    fetchMock.mockImplementation((_url: string, init?: RequestInit) => init?.method === 'PATCH'
+      ? Promise.resolve({ ok: false, status: 403, json: async () => ({ error: 'action_partagee' }) })
+      : json({ plans: [{ id: 'p1', titre: 'Chiffrer', statut: 'A_FAIRE', priorite: 'MAJEUR' }] }))
+    render(<RiskPlans analyseId="a1" riskId="r1" editable />)
+    await screen.findByText('Chiffrer')
+    fireEvent.change(screen.getAllByRole('combobox')[0], { target: { value: 'FAIT' } })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Cette action répond aussi à d’autres demandes')
+    await waitFor(() => expect(screen.getAllByRole('combobox')[0]).toHaveValue('A_FAIRE'))
+  })
   it('aucun signalement avant la fin du chargement (pas de 0 transitoire)', () => {
     fetchMock.mockImplementation(() => new Promise(() => {}))
     const onCount = vi.fn()

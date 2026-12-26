@@ -125,6 +125,8 @@ export default function TraitementPopover({ orgId, referentiel, entite, controlR
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Demande envoyée au responsable de l'action, en attente de son accord : l'exigence n'est pas encore couverte.
+  const [attente, setAttente] = useState(false)
 
   const base = `/api/organizations/${orgId}/conformite/traitements`
   const plansBase = `/api/organizations/${orgId}/plans-actions`
@@ -214,6 +216,15 @@ export default function TraitementPopover({ orgId, referentiel, entite, controlR
     setError(null)
   }
 
+  /** Suite d'une écriture sur le plan d'action : refus traduit, attente de l'accord du responsable, sinon exigence traitée. */
+  async function conclure(res: Response | null) {
+    const d = (await res?.json().catch(() => null)) as { error?: string; ajustement?: { statut?: string } } | null
+    setBusy(false)
+    if (!res?.ok) setError(isApiErrorCode(d?.error) ? t.apiErrors[d.error] : u.error)
+    else if (d?.ajustement?.statut === 'PROPOSE') setAttente(true)
+    else onApplied(entryTagForType(type))
+  }
+
   // Aiguillage selon l'état sélectionné puis le type (ordre important) :
   // rattachement d'action → promotion → dérogation formelle → création d'un
   // PlanAction (plan d'action) → mise à jour d'un traitement existant →
@@ -230,12 +241,7 @@ export default function TraitementPopover({ orgId, referentiel, entite, controlR
           lien: { type: 'CONFORMITE', targetId: referentiel, ref: controlRef, label: controlNom },
         }),
       }).catch(() => null)
-      setBusy(false)
-      if (!res?.ok) {
-        const d = (await res?.json().catch(() => null)) as { error?: string } | null
-        setError(isApiErrorCode(d?.error) ? t.apiErrors[d.error] : u.error); return
-      }
-      onApplied(entryTagForType(type))
+      await conclure(res)
       return
     }
     if (isLinkAction) {
@@ -245,10 +251,8 @@ export default function TraitementPopover({ orgId, referentiel, entite, controlR
       const res = await fetch(`${plansBase}/${selectedActionId}`, {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ addLien: { type: 'CONFORMITE', targetId: referentiel, ref: controlRef, label: controlNom } }),
-      })
-      setBusy(false)
-      if (!res.ok) { setError(u.error); return }
-      onApplied(entryTagForType(type))
+      }).catch(() => null)
+      await conclure(res)
       return
     }
     if (isDerog) {
@@ -282,10 +286,8 @@ export default function TraitementPopover({ orgId, referentiel, entite, controlR
             selectedPromote.originLien,
           ],
         }),
-      })
-      setBusy(false)
-      if (!res.ok) { setError(u.error); return }
-      onApplied(entryTagForType(type))
+      }).catch(() => null)
+      await conclure(res)
       return
     }
     if (type === 'PLAN_ACTION') {
@@ -298,10 +300,8 @@ export default function TraitementPopover({ orgId, referentiel, entite, controlR
           titre: intitule.trim() || defaultTitle, description, porteur: responsable, echeance, priorite,
           liens: [{ type: 'CONFORMITE', targetId: referentiel, ref: controlRef, label: controlNom }],
         }),
-      })
-      setBusy(false)
-      if (!res.ok) { setError(u.error); return }
-      onApplied(entryTagForType(type))
+      }).catch(() => null)
+      await conclure(res)
       return
     }
     if (isUpdate) {
@@ -342,9 +342,14 @@ export default function TraitementPopover({ orgId, referentiel, entite, controlR
         <button type="button" onClick={onClose} className="text-xs text-gray-400 hover:text-gray-600">✕</button>
       </div>
 
-      {error && <p className="text-[11px] text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p role="alert" className="text-[11px] text-red-600 dark:text-red-400">{error}</p>}
 
-      <div className="space-y-1.5">
+      {attente ? (
+        <div className="space-y-2">
+          <p role="status" className="text-sm text-gray-700">{t.plansActions.proches.attente}</p>
+          <button type="button" onClick={onClose} className="btn-secondary min-h-11 text-sm">{t.close}</button>
+        </div>
+      ) : <div className="space-y-1.5">
         {/* Recherche/intitulé : en création, tape le libellé OU choisis un existant ;
             en mise à jour, le libellé est verrouillé (non modifiable ici). */}
         <div className="relative">
@@ -438,7 +443,7 @@ export default function TraitementPopover({ orgId, referentiel, entite, controlR
           </button>
           <button type="button" onClick={onClose} className="text-xs px-2.5 py-1 rounded-sm text-gray-500 hover:text-gray-700">{u.cancel}</button>
         </div>
-      </div>
+      </div>}
       <p className="text-[10px] text-gray-400 truncate">{controlNom}</p>
     </div>
   )

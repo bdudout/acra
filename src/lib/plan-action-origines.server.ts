@@ -6,7 +6,7 @@
 // contrôle (acces-resultats), registre et incidents (module actif). Objets lus par identifiant ET organisation, sans N+1.
 import { prisma } from './prisma'
 import type { ActionOrigine } from './action-items'
-import type { CorrespondanceMesActions } from './mes-actions'
+import type { CorrespondanceMesActions, IdentiteUtilisateur } from './mes-actions'
 import { analysePlansWhereClause, voitPlansAnalysesPrivees } from './plans-visibilite'
 import { analyseWhereClause, hasGlobalReadDispositif, peutLireConformite, type OrgScopeContext, type UserRole } from './permissions'
 import { accesResultats } from './acces-resultats.server'
@@ -31,6 +31,11 @@ export interface AccesPlans {
   userId: string; role: UserRole; scope: OrgScopeContext
   /** Rapprochement du porteur (option golden `mesActions.correspondance` de l'organisation) ; défaut NOM_OU_EMAIL. */
   correspondance?: CorrespondanceMesActions
+  /**
+   * « Mes actions » : un constat (incident, anomalie, mesure) couvert par l'action d'une AUTRE personne garde sa ligne
+   * pour cette identité, avec un renvoi vers l'action (`couvertePar`). Absent : une action, une ligne.
+   */
+  mien?: IdentiteUtilisateur
 }
 
 /** Ce que l'utilisateur lit dans l'organisation, chargé une fois. */
@@ -171,4 +176,29 @@ export async function lireOrigines(ctx: LecturePlans, liens: readonly LienPlan[]
     }
   }
   return out
+}
+
+/**
+ * Parmi ces liens, ceux dont l'objet EXISTE mais n'est pas ouvert à cette personne (un lien vers un objet supprimé, ou
+ * dont le module est éteint pour tous, n'est réservé à personne). Bloque le retrait du lien et la suppression de l'action.
+ */
+export async function liensReserves<L extends LienPlan>(ctx: LecturePlans, liens: readonly L[], origines: ReadonlyMap<string, OrigineLue>): Promise<L[]> {
+  const fermes = liens.filter(l => !origines.get(cleLien(l))?.nommee)
+  if (!fermes.length) return []
+  const analyseDe = (l: L) => (l.type === 'RISQUE_ANALYSE' ? l.ref : l.type === 'ANALYSE' ? l.targetId : null)
+  const analyses = new Set((await prisma.analyse.findMany({
+    where: { organizationId: ctx.orgId, deletedAt: null, id: { in: fermes.map(analyseDe).filter((x): x is string => !!x) } }, select: { id: true },
+  })).map(a => a.id))
+  const enOrg = (l: L) => ({ where: { organizationId: ctx.orgId, id: l.targetId } })
+  const reserves: L[] = []
+  for (const l of fermes) {
+    const a = analyseDe(l)
+    if (a ? analyses.has(a)
+      : l.type === 'CONFORMITE' ? ctx.mod.conformiteActive
+      : l.type === 'AUDIT' ? ctx.mod.auditInterneActive && ((await prisma.auditConstat.count(enOrg(l))) > 0 || (await prisma.auditMission.count(enOrg(l))) > 0)
+      : l.type === 'CONTROLE' ? ctx.mod.controlePermanentActive && (await prisma.controle.count(enOrg(l))) > 0
+      : l.type === 'TEST_RESILIENCE' ? (await prisma.testResilience.count(enOrg(l))) > 0
+      : l.type === 'PRECONISATION' && (await prisma.preconisation.count(enOrg(l))) > 0) reserves.push(l)
+  }
+  return reserves
 }

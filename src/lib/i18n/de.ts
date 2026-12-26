@@ -300,6 +300,9 @@ export const de: Translations = {
     DEMO_LIMITE_SOUS_ORGS: 'Grenze der Demo-Website erreicht: höchstens 5 Unterorganisationen pro Organisation.',
     SOA_LECTURE_SEULE: "Das Herunterladen der SoA ist für Ihre Rolle nicht freigegeben. Ihr Administrator kann es für Rollen mit Lesezugriff erlauben.",
     valideur_deja_compte: "Sie haben Stufe 1 bereits freigegeben: Eine andere Person muss Stufe 2 freigeben.",
+    action_partagee: 'Diese Maßnahme beantwortet auch andere Anfragen: Nur wer Maßnahmenpläne verwaltet, kann sie ändern. Sie können sie ergänzen.',
+    origine_non_lisible: 'Ein Ursprung dieser Maßnahme ist für Sie nicht zugänglich: Sie können ihn nicht entfernen und die Maßnahme nicht löschen.',
+    origine_introuvable: 'Das zuzuordnende Element wurde nicht gefunden oder ist für Sie nicht zugänglich.',
   },
   // Garde-fous sortants du site de démonstration (lib/demo-garde-fous) : écrans concernés.
   demoGardes: {
@@ -1041,6 +1044,8 @@ export const de: Translations = {
       completer: 'Diese Maßnahme ergänzen',
       choisie: 'Sie ergänzen „{titre}“',
       choisieAide: 'Ihre Anfrage wird hinzugefügt. Titel, Verantwortlicher und Fälligkeit ändern sich nicht.',
+      intituleVisible: 'Der Titel ist für alle sichtbar, die diese Maßnahme lesen können.',
+      attente: 'Anfrage an den Verantwortlichen der Maßnahme gesendet. Diese Anforderung gilt als abgedeckt, sobald er sie annimmt.',
       creer: 'Neue Maßnahme anlegen',
       changer: 'Andere Maßnahme wählen',
       bouton: 'Ergänzen',
@@ -1091,6 +1096,7 @@ export const de: Translations = {
       exporterAide: 'Gefilterte Liste nach Excel exportieren',
       rattacher: 'Einer Maßnahme zuordnen',
       rattacherAide: 'Wählen Sie die Maßnahme, die dieses Thema bereits abdeckt. Diese Zeile wird dort zusammengeführt.',
+      traiteePar: 'Behandelt durch „{titre}“',
       rechercher: 'Maßnahme suchen',
       rattacherBouton: 'Zuordnen',
       sujet: 'Thema',
@@ -1116,7 +1122,7 @@ export const de: Translations = {
     // Un seul plan d'action — fin
     mesActions: { vue: "Angezeigte Aktionen", toutes: "Alle", miennes: "Meine Aktionen", validations: "Ausstehende Freigaben ({n})", traiter: "Bearbeiten", retard: "{n} T überfällig", aucuneAttribuee: "Ihnen ist keine Aktion zugewiesen (Verantwortlicher = Ihr Name oder Ihre E-Mail-Adresse)." }, aucuneAction: "Noch keine Aktionen.",
     title:        'Aktionspläne',
-    subtitle:     'Konsolidierte Ansicht aller umzusetzenden Aktionen — Risiko, Compliance, Kontrolle, Audit, Aufsichtsbehörde und Vorfälle — filterbar nach Herkunft, Priorität, Status und Verantwortlichem.',
+    subtitle:     'Alles, was zu tun ist, an einem Ort: wer es übernimmt, bis wann und warum.',
     kpiTotal:     'Aktionen',
     kpiRetard:    'Überfällig',
     kpiAvancement:'Fortschritt',

@@ -300,6 +300,9 @@ export const en: Translations = {
     DEMO_LIMITE_SOUS_ORGS: 'Demo site limit reached: at most 5 sub-organisations per organisation.',
     SOA_LECTURE_SEULE: "Downloading the SoA is not open to your role. Your administrator can allow it for read-only roles.",
     valideur_deja_compte: "You have already validated level 1: another person must validate level 2.",
+    action_partagee: 'This action also answers other requests: only someone who manages action plans can edit it. You can add to it.',
+    origine_non_lisible: 'One origin of this action is not open to you: you can neither remove it nor delete the action.',
+    origine_introuvable: 'The item to link cannot be found or is not open to you.',
   },
   // Garde-fous sortants du site de démonstration (lib/demo-garde-fous) : écrans concernés.
   demoGardes: {
@@ -1041,6 +1044,8 @@ export const en: Translations = {
       completer: 'Add to this action',
       choisie: 'You are adding to “{titre}”',
       choisieAide: 'Your request will be added to it. The title, owner and due date do not change.',
+      intituleVisible: 'The title is visible to anyone who can read this action.',
+      attente: 'Request sent to the action owner. This requirement will be covered once they accept it.',
       creer: 'Create a new action',
       changer: 'Choose another action',
       bouton: 'Add to action',
@@ -1091,6 +1096,7 @@ export const en: Translations = {
       exporterAide: 'Export the filtered list to Excel',
       rattacher: 'Link to an action',
       rattacherAide: 'Choose the action that already covers this topic. This row will be grouped into it.',
+      traiteePar: 'Handled by “{titre}”',
       rechercher: 'Search for an action',
       rattacherBouton: 'Link',
       sujet: 'Topic',
@@ -1116,7 +1122,7 @@ export const en: Translations = {
     // Un seul plan d'action — fin
     mesActions: { vue: "Actions shown", toutes: "All", miennes: "My actions", validations: "Approvals to do ({n})", traiter: "Review", retard: "{n} d overdue", aucuneAttribuee: "No action is assigned to you (owner = your name or your email)." }, aucuneAction: "No actions yet.",
     title:        'Action plans',
-    subtitle:     'Consolidated view of every action to carry out — risk, compliance, control, audit, regulator and incidents — filterable by origin, priority, status and owner.',
+    subtitle:     'Everything that needs doing, in one place: who does it, by when and why.',
     kpiTotal:     'Actions',
     kpiRetard:    'Overdue',
     kpiAvancement:'Progress',

@@ -120,10 +120,10 @@ export default function ConformiteGrid({ controles, entries, onChange, readOnly 
     if (!traitementCtx) return
     const res = await fetch(`/api/organizations/${traitementCtx.orgId}/plans-actions?type=CONFORMITE&targetId=${encodeURIComponent(traitementCtx.referentiel)}`)
       .then(r => r.ok ? r.json() : null).catch(() => null)
-    const plans: Array<{ id: string; titre: string; porteur: string | null; echeance: string | null; priorite: string; statut: string; liens?: { type: string; targetId: string; ref?: string | null }[] }> = Array.isArray(res?.plans) ? res.plans : []
+    const plans: Array<{ id: string; titre: string; porteur: string | null; echeance: string | null; priorite: string; statut: string; liens?: { type: string; targetId: string; ref?: string | null; enAttente?: boolean }[] }> = Array.isArray(res?.plans) ? res.plans : []
     const m = new Map<string, PlanActionEditValue>()
     for (const p of plans) {
-      const lien = (p.liens ?? []).find(l => l.type === 'CONFORMITE' && l.targetId === traitementCtx.referentiel && l.ref)
+      const lien = (p.liens ?? []).find(l => l.type === 'CONFORMITE' && l.targetId === traitementCtx.referentiel && l.ref && !l.enAttente)
       if (lien?.ref && !m.has(lien.ref)) m.set(lien.ref, { id: p.id, titre: p.titre, porteur: p.porteur, echeance: p.echeance, priorite: p.priorite, statut: p.statut })
     }
     setPaByRef(m)

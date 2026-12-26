@@ -13,6 +13,8 @@ import { guardDirectRisk, HORS_CONTENU } from '@/lib/analyse-direct-risk.server'
 import { validatePlanActionInput, cleanPlanActionInput } from '@/lib/plan-action'
 import { createAnalyseRiskPlanAction, findAnalyseRiskPlanActions } from '@/lib/plan-action.server'
 import { completer } from '@/lib/plan-action-ajustements.server'
+import { plansLisiblesSurObjet } from '@/lib/plan-action-fiche.server'
+import { champsPorteur } from '@/lib/plan-action-porteur.server'
 import { getEffectiveRoleForOrg } from '@/lib/org-context.server'
 
 export const dynamic = 'force-dynamic'
@@ -35,7 +37,10 @@ export const GET = withAccess({ org: 'none' }, async (_req, { user, params: { id
   if (!organizationId) return NextResponse.json({ error: 'org_requise' }, { status: 400 })
   if (!(await riskOfAnalyse(riskId, g.analyse.id))) return NextResponse.json({ error: 'Risque introuvable' }, { status: 404 })
 
-  const plans = await findAnalyseRiskPlanActions(prisma, organizationId, riskId)
+  const tous = await findAnalyseRiskPlanActions(prisma, organizationId, riskId)
+  // Personne extérieure à l'organisation (analyse partagée) : lue comme un LECTEUR sans accès propre.
+  const role = (await getEffectiveRoleForOrg(user.id, user.role, organizationId)) ?? 'LECTEUR'
+  const plans = await plansLisiblesSurObjet(organizationId, tous, { type: 'RISQUE_ANALYSE', targetId: riskId }, { id: user.id, role })
   return NextResponse.json({ plans: plans.map(toPlanRow) })
 })
 
@@ -73,7 +78,7 @@ export const POST = withAccess({ org: 'none', rateLimit: { bucket: 'analyse-risq
     analyseId: g.analyse.id,
     titre: clean.titre,
     description: clean.description,
-    porteur: clean.porteur,
+    ...(await champsPorteur(organizationId, clean.porteur)),
     entite: clean.entite,
     echeance: clean.echeance ? new Date(clean.echeance) : null,
     statut: clean.statut,

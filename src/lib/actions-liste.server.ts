@@ -36,7 +36,7 @@ export async function chargerActions(user: { id: string; role: UserRole; name?: 
       plansPrivesSecondeLigneActive: c.plansPrivesSecondeLigneActive,
     }
     const correspondance = c.optionsGolden?.mesActions?.correspondance
-    const access: AccesPlans = { userId: user.id, role: scope.role, scope: scope.scope, correspondance }
+    const access: AccesPlans = { userId: user.id, role: scope.role, scope: scope.scope, correspondance, ...(moi ? { mien: moi } : {}) }
     const tous = await gatherActionItems(orgId, mod, access)
     return { orgId, mod, access, items: moi ? filtrerMesActions(tous, moi, correspondance) : tous }
   }))

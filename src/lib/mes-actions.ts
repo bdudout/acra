@@ -38,6 +38,17 @@ export function estMonAction(porteur: string | null | undefined, user: IdentiteU
 }
 
 /**
+ * Compte désigné par ce texte, s'il n'y en a qu'UN : adresse e-mail complète, sinon nom complet. Un texte en forme
+ * d'adresse n'est jamais rapproché d'un nom (le nom se modifie dans le profil). Plusieurs personnes ou homonymes : null.
+ */
+export function membreDesigne<T extends IdentiteUtilisateur>(porteur: string | null | undefined, membres: readonly T[]): T | null {
+  const texte = normaliser(porteur)
+  if (!texte) return null
+  const trouves = membres.filter(m => normaliser(texte.includes('@') ? m.email : m.name) === texte)
+  return trouves.length === 1 ? trouves[0] : null
+}
+
+/**
  * Fragments à rechercher (« contient », casse ignorée) pour PRÉFILTRER en base les actions susceptibles de désigner
  * l'utilisateur ; le rapprochement exact reste estMonAction. Mêmes clés que estMonAction, en texte saisi.
  */

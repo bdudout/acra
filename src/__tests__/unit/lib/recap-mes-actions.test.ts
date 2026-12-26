@@ -131,4 +131,13 @@ describe('nouveaux ajustements (plan-action-unique.md, R4)', () => {
     expect(textes[0].text).toContain('2 nouveaux ajustements, dont 1 à accepter')
     for (const m of textes) { expect(m.html).not.toContain('<b>MFA'); expect(m.text).toContain('MFA') }
   })
+  it('une action en retard ET complétée compte une fois', () => {
+    const c = contenuRecap([avec('MFA', new Date('2026-01-01'), 1)], [], 10, 7, NOW)!
+    expect(c).toMatchObject({ total: 1, autres: 0 })
+    expect([c.actions.length, c.ajustements.length]).toEqual([1, 1])
+  })
+  it('constat traité par l’action d’une autre personne : le renvoi est écrit', () => {
+    const c = contenuRecap([{ ...action('Constat', new Date('2026-01-01')), couvertePar: { planActionId: 'p', titre: 'Action commune' } }], [], 10, 7, NOW)!
+    for (const l of ['fr', 'en', 'de', 'es', 'it']) expect(recapEmail(l, { sections: [{ organisation: 'Org', contenu: c }], url: null }).text).toContain('Action commune')
+  })
 })

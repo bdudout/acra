@@ -72,6 +72,15 @@ describe('liste', () => {
     expect(bouton).toHaveFocus()
   })
 
+  it('constat qui m’est confié, traité par l’action d’une autre personne : renvoi vers sa fiche, pas de rattachement', async () => {
+    items = [{ ...CONSTAT, lienObjet: null, couvertePar: { planActionId: 'p1', titre: 'Déploiement du MFA' } }]
+    render(<PlansActionsView orgId="o1" peutGerer />)
+    await screen.findAllByText(CONSTAT.titre)
+    expect(table().queryByRole('button', { name: `${l.rattacher} : ${CONSTAT.titre}` })).toBeNull()
+    fireEvent.click(table().getByRole('button', { name: l.traiteePar.replace('{titre}', 'Déploiement du MFA') }))
+    expect(await screen.findByRole('heading', { level: 2, name: 'Déploiement du MFA' })).toBeInTheDocument()
+  })
+
   it('exporter reprend les filtres de l’URL, sans la page ni la présentation', async () => {
     nav.q = 'origine=risque&statut=EN_RETARD&page=3&taille=25&vue=liste&q=mfa'
     await rendre()

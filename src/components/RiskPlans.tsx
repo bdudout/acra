@@ -55,9 +55,15 @@ export default function RiskPlans({ analyseId, orgId, riskId, editable, onCount 
 
   async function majStatut(planId: string, s: string) {
     setRows(prev => prev.map(r => r.id === planId ? { ...r, statut: s } : r))
-    await fetch(`${base}/${planId}`, {
+    setErreur(null)
+    const res = await fetch(`${base}/${planId}`, {
       method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ statut: s }),
     }).catch(() => null)
+    if (res?.ok) return
+    // Refus (action commune à d'autres origines…) : l'écran reprend l'état enregistré.
+    const d = (await res?.json().catch(() => null)) as { error?: string } | null
+    setErreur(isApiErrorCode(d?.error) ? t.apiErrors[d.error] : t.plansActions.fiche.erreur)
+    void reload()
   }
 
   async function supprimer(planId: string) {

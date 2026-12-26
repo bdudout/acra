@@ -1,17 +1,20 @@
 // ─── Fiche d'un plan d'action, droits et actions proches — accès serveur ─────
 // docs/specs/plan-action-unique.md, R1, R4, R7. Même règle de lecture que la liste (lib/plan-action-origines.server) :
-// un plan est visible si l'une de ses origines est lisible, ou s'il n'en a aucune ; sinon seul son responsable le voit,
+// un plan est visible si l'une de ses origines NATIVES est lisible, ou s'il est né sans origine (les liens apportés par un
+// ajustement ne le cachent ni ne l'ouvrent à personne) ; sinon seul son responsable le voit,
 // réduit à l'action (comme actionPorteurSeul). Rôle EFFECTIF dans l'organisation de la ressource, fourni par la route.
 import { prisma } from './prisma'
 import { getOrgConfig } from './org-config.server'
-import { getEffectiveRoleForOrg } from './org-context.server'
 import { lienSelonRole } from './action-items'
 import { estMonAction, type IdentiteUtilisateur } from './mes-actions'
 import { peutGererPlansAction, type UserRole } from './permissions'
 import { lireIdentifiantsExternes } from './strategie'
-import { estNouveau, type DroitsPlan } from './plan-action-ajustement'
+import { estNouveau, lienEnAttente, liensNatifs, planLisible, SELECT_AJUSTEMENT_LIEN, type DroitsPlan } from './plan-action-ajustement'
 import { ACTIONS_PROCHES_MAX, actionsProches } from './plan-action-similarite'
-import type { PlanActionLienType } from './plan-action'
+import type { PlanActionLien, PlanActionLienType } from './plan-action'
+import { porteurActif } from './plan-action-porteur.server'
+import { analyseGelee } from './gel-analyse'
+import { getExigencesFor } from './referentiel.server'
 import { chargerLecturePlans, cleLien, lireOrigines, type LecturePlans, type LienPlan, type OrigineLue } from './plan-action-origines.server'
 
 export type Acteur = { id: string; role: UserRole }
@@ -31,20 +34,6 @@ export async function lecturePlansOrg(orgId: string, acteur: Acteur, ecriture = 
   return { cfg, lecture, moi: moi ?? { name: null, email: null } }
 }
 
-/** Le porteur (texte libre) désigne-t-il une personne active ayant accès à l'organisation ? */
-async function responsableIdentifiable(orgId: string, porteur: string | null, correspondance: LecturePlans['access']['correspondance']): Promise<boolean> {
-  if (!porteur?.trim()) return false
-  const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { path: true } })
-  const arbre = [...new Set([orgId, ...(org?.path ?? '').split('/').filter(Boolean)])]
-  const membres = await prisma.user.findMany({
-    where: { isActive: true, memberships: { some: { organizationId: { in: arbre } } } }, select: { id: true, name: true, email: true, role: true },
-  })
-  for (const m of membres) {
-    if (estMonAction(porteur, m, correspondance) && (await getEffectiveRoleForOrg(m.id, m.role as UserRole, orgId))) return true
-  }
-  return false
-}
-
 export async function chargerPlan(orgId: string, id: string, acteur: Acteur, ecriture = false) {
   const plan = await prisma.planAction.findFirst({
     where: { id, organizationId: orgId },
@@ -54,21 +43,22 @@ export async function chargerPlan(orgId: string, id: string, acteur: Acteur, ecr
   const { cfg, lecture, moi } = await lecturePlansOrg(orgId, acteur, ecriture)
   const liensAjustements = plan.ajustements.flatMap((a): LienPlan[] => (a.lienType && a.lienTargetId ? [{ type: a.lienType, targetId: a.lienTargetId, ref: a.lienRef, label: a.lienLabel }] : []))
   const origines = await lireOrigines(lecture, [...plan.liens, ...liensAjustements])
-  const complet = plan.liens.length === 0 || plan.liens.some(l => origines.has(cleLien(l)))
-  const correspondance = lecture.access.correspondance
-  const responsable = estMonAction(plan.porteur, moi, correspondance)
-  if (!complet && !responsable) return null
+  const complet = planLisible(plan, l => origines.has(cleLien(l)))
+  // Lire son action : rapprochement du texte, comme « Mes actions ». Répondre à un ajustement : compte enregistré seulement.
+  const responsable = plan.porteurId === acteur.id
+  if (!complet && !responsable && !estMonAction(plan.porteur, moi, lecture.access.correspondance)) return null
 
   const modifier = complet && peutGererPlansAction(acteur.role)
-  // La réponse revient au responsable. S'il ne désigne personne de l'organisation (équipe, départ), elle ne doit pas
+  // La réponse revient au responsable. S'il ne désigne aucun compte (équipe, départ, action antérieure), elle ne doit pas
   // rester bloquée : la gouvernance tranche.
   const repondre = responsable
-    || (modifier && plan.ajustements.some(a => a.statut === 'PROPOSE') && !(await responsableIdentifiable(orgId, plan.porteur, correspondance)))
+    || (modifier && plan.ajustements.some(a => a.statut === 'PROPOSE') && !(await porteurActif(orgId, plan.porteurId)))
   return { plan, cfg, lecture, moi, origines, complet, responsable, droits: { modifier, repondre } satisfies DroitsPlan }
 }
 export type PlanCharge = NonNullable<Awaited<ReturnType<typeof chargerPlan>>>
 
-/** Ajustement livré à l'écran : origine illisible non nommée, motif retiré avec elle (il peut la décrire). */
+/** Ajustement livré à l'écran : origine illisible non nommée, motif et motif de refus retirés avec elle (ils
+ *  peuvent la décrire). L'intitulé reste : c'est la demande faite au responsable, l'écran de saisie le dit. */
 export function vueAjustement(a: PlanCharge['plan']['ajustements'][number], origines: ReadonlyMap<string, OrigineLue>, role: UserRole) {
   const lien = a.lienType && a.lienTargetId ? { type: a.lienType, targetId: a.lienTargetId, ref: a.lienRef } : null
   const lue = lien ? origines.get(cleLien(lien)) : undefined
@@ -79,7 +69,7 @@ export function vueAjustement(a: PlanCharge['plan']['ajustements'][number], orig
     lienLabel: nommee ? lue!.libelle || a.lienLabel : null, lienHref: nommee ? lienSelonRole(lue!.lien, role).lien : null,
     origineMasquee: !!lien && !nommee,
     echeanceSouhaitee: a.echeanceSouhaitee, statut: a.statut, nouveau: estNouveau(a), demandeurNom: a.demandeurNom,
-    vuLe: a.vuLe, decideLe: a.decideLe, motifRefus: a.motifRefus, createdAt: a.createdAt,
+    vuLe: a.vuLe, decideLe: a.decideLe, motifRefus: lien && !nommee ? null : a.motifRefus, createdAt: a.createdAt,
   }
 }
 
@@ -87,7 +77,7 @@ export function vueAjustement(a: PlanCharge['plan']['ajustements'][number], orig
 export async function lireFichePlan(orgId: string, id: string, acteur: Acteur) {
   const c = await chargerPlan(orgId, id, acteur)
   if (!c) return null
-  const { liens, ajustements, organizationId: _o, createdById: _c, rappelLe: _r, identifiantsExternes, ...champs } = c.plan
+  const { liens, ajustements, organizationId: _o, createdById: _c, rappelLe: _r, porteurId: _p, identifiantsExternes, ...champs } = c.plan
   const nommes = c.complet ? liens.flatMap(l => {
     const o = c.origines.get(cleLien(l))
     return o?.nommee ? [{ id: l.id, type: l.type as PlanActionLienType, label: o.libelle, href: lienSelonRole(o.lien, acteur.role).lien }] : []
@@ -101,26 +91,87 @@ export async function lireFichePlan(orgId: string, id: string, acteur: Acteur) {
   }
 }
 
-const CANDIDATS_MAX = 5000
-
 /** Actions OUVERTES proches d'un intitulé, parmi celles que l'utilisateur lit en entier (jamais une action réduite). */
 export async function chercherActionsProches(orgId: string, titre: string, acteur: Acteur) {
   const { lecture } = await lecturePlansOrg(orgId, acteur, true)
   const candidats = await prisma.planAction.findMany({
-    where: { organizationId: orgId, statut: { not: 'FAIT' } }, orderBy: { updatedAt: 'desc' }, take: CANDIDATS_MAX,
+    where: { organizationId: orgId, statut: { not: 'FAIT' } }, orderBy: { updatedAt: 'desc' },
     select: { id: true, titre: true },
   })
-  // Rapprochement d'abord (pur), puis droits sur les seules proches : une action non lisible ne prend pas de place.
-  const proches = actionsProches(titre, candidats, CANDIDATS_MAX)
+  // Toutes les actions ouvertes, identifiant et titre seulement : aucune limite muette. Rapprochement d'abord (pur), puis droits sur les seules proches : une action non lisible ne prend pas de place.
+  const proches = actionsProches(titre, candidats, candidats.length)
   if (!proches.length) return []
   const details = await prisma.planAction.findMany({
     where: { organizationId: orgId, id: { in: proches.map(p => p.id) } },
-    select: { id: true, porteur: true, echeance: true, statut: true, liens: { select: { type: true, targetId: true, ref: true, label: true } } },
+    select: {
+      id: true, porteur: true, echeance: true, statut: true,
+      liens: { select: { type: true, targetId: true, ref: true, label: true, createdAt: true } }, ajustements: { select: SELECT_AJUSTEMENT_LIEN },
+    },
   })
   const origines = await lireOrigines(lecture, details.flatMap(d => d.liens))
-  const parId = new Map(details.filter(d => !d.liens.length || d.liens.some(l => origines.has(cleLien(l)))).map(d => [d.id, d]))
+  const parId = new Map(details.filter(d => planLisible(d, l => origines.has(cleLien(l)))).map(d => [d.id, d]))
   return proches.flatMap(p => {
     const d = parId.get(p.id)
     return d ? [{ id: p.id, titre: p.titre, porteur: d.porteur, echeance: d.echeance, statut: d.statut, score: p.score }] : []
   }).slice(0, ACTIONS_PROCHES_MAX)
+}
+
+/** Liens tels que cette personne peut les lire : objet nommé, libellé à jour ; les autres sont omis. */
+export function liensLus<L extends LienPlan & { id: string; createdAt?: Date }>(p: { liens: readonly L[]; ajustements: Parameters<typeof lienEnAttente>[1] }, origines: ReadonlyMap<string, OrigineLue>) {
+  return p.liens.flatMap(l => {
+    const o = origines.get(cleLien(l))
+    return o?.nommee ? [{ id: l.id, type: l.type, targetId: l.targetId, ref: l.ref ?? null, label: o.libelle || null, ...(lienEnAttente(l, p.ajustements) ? { enAttente: true } : {}) }] : []
+  })
+}
+
+/**
+ * Actions d'un objet (risque du registre, risque d'analyse) que la personne lit : celles nées sur cet objet, et celles
+ * qu'elle lirait dans la liste. Une action née dans une analyse privée puis complétée ici n'est pas montrée aux autres.
+ */
+export async function plansLisiblesSurObjet<P extends { liens?: (LienPlan & { createdAt?: Date })[]; ajustements?: Parameters<typeof lienEnAttente>[1] & object }>(
+  orgId: string, plans: P[], objet: { type: string; targetId: string }, acteur: Acteur,
+): Promise<P[]> {
+  const surObjet = (l: LienPlan) => l.type === objet.type && l.targetId === objet.targetId
+  if (plans.every(p => planLisible(p, surObjet))) return plans
+  const { lecture } = await lecturePlansOrg(orgId, acteur)
+  const origines = await lireOrigines(lecture, plans.flatMap(p => p.liens ?? []))
+  return plans.filter(p => planLisible(p, l => surObjet(l) || origines.has(cleLien(l))))
+}
+
+/**
+ * Objet que la personne veut rattacher à une action : il doit exister dans l'organisation, lui être lisible (404 sinon,
+ * sans divulgation) et ne pas appartenir à une analyse gelée. Le libellé renvoyé est celui de l'objet.
+ */
+export async function verifierLien(orgId: string, lien: PlanActionLien, acteur: Acteur): Promise<{ ok: true; lien: PlanActionLien } | { ok: false; status: number; error: string }> {
+  const { cfg, lecture } = await lecturePlansOrg(orgId, acteur, true)
+  const o = (await lireOrigines(lecture, [lien])).get(cleLien(lien))
+  const enOrg = { where: { id: lien.targetId, organizationId: orgId } }
+  const existe = lien.type === 'TEST_RESILIENCE' ? (await prisma.testResilience.count(enOrg)) > 0
+    : lien.type === 'PRECONISATION' ? (await prisma.preconisation.count(enOrg)) > 0
+    : lien.type === 'CONFORMITE' ? !!o && (await getExigencesFor(lien.targetId, orgId, 'fr')).length > 0
+    : o?.existe
+  if (!o?.nommee || !existe) return { ok: false, status: 404, error: 'origine_introuvable' }
+  const analyseId = lien.type === 'ANALYSE' ? lien.targetId : lien.type === 'RISQUE_ANALYSE' ? lien.ref : null
+  if (analyseId) {
+    const a = await prisma.analyse.findUnique({ where: { id: analyseId }, select: { risquesResiduelsStatut: true } })
+    if (analyseGelee(a?.risquesResiduelsStatut, cfg.gelApresAcceptationActive)) return { ok: false, status: 403, error: 'ANALYSE_GELEE' }
+  }
+  return { ok: true, lien: { ...lien, label: (o.libelle || lien.label || '').slice(0, 200) || undefined } }
+}
+
+/**
+ * Modifier une action depuis UN risque : libre si ce risque est sa seule origine, native. Sinon l'action est commune à
+ * d'autres équipes : il faut la lire en entier et gérer les plans d'action (compléter ne donne que le droit d'ajuster).
+ * null : permis. `role` null : personne extérieure à l'organisation (analyse partagée).
+ */
+export async function refusModifierDepuis(orgId: string, planId: string, objet: { type: string; targetId: string }, acteur: { id: string; role: UserRole | null }): Promise<{ status: number; error: string } | null> {
+  const p = await prisma.planAction.findFirst({
+    where: { id: planId, organizationId: orgId },
+    select: { liens: { select: { type: true, targetId: true, ref: true, createdAt: true } }, ajustements: { select: SELECT_AJUSTEMENT_LIEN } },
+  })
+  const surObjet = (l: { type: string; targetId: string }) => l.type === objet.type && l.targetId === objet.targetId
+  if (p && p.liens.every(surObjet) && liensNatifs(p.liens, p.ajustements).length > 0) return null
+  const { id, role } = acteur
+  if (!p || (role && !(await chargerPlan(orgId, planId, { id, role }, true))?.complet)) return { status: 404, error: 'Introuvable' }
+  return role && peutGererPlansAction(role) ? null : { status: 403, error: 'action_partagee' }
 }

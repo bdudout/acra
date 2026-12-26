@@ -9,6 +9,8 @@ import { getOrgConfig } from '@/lib/org-config.server'
 import { type UserRole } from '@/lib/permissions'
 import { niveauRisque } from '@/lib/risk-item'
 import { summarizeActions } from '@/lib/risk-action'
+import { risquesTraites } from '@/lib/plan-action.server'
+import { SELECT_AJUSTEMENT_LIEN } from '@/lib/plan-action-ajustement'
 import { rollupRisks, rollupByOrg, type RiskLite, type ScopedAction } from '@/lib/grc-rollup'
 import { buildHeatGrid } from '@/lib/carto-export'
 import { getEffectiveScaleConfig } from '@/lib/configuration-server'
@@ -79,9 +81,9 @@ export async function GET(req: NextRequest) {
       where: { ...orgFilter, liens: { some: { type: 'RISQUE' } } },
       select: {
         id: true, organizationId: true, statut: true, echeance: true,
-        liens: { where: { type: 'RISQUE' }, select: { targetId: true } },
+        liens: { select: { type: true, targetId: true, ref: true, createdAt: true } }, ajustements: { select: SELECT_AJUSTEMENT_LIEN },
       },
-    }),
+    }).then(rows => rows.map(({ ajustements: _a, ...a }) => ({ ...a, liens: [...risquesTraites({ liens: a.liens, ajustements: _a })].map(targetId => ({ targetId })) }))),
     withIncidents
       ? prisma.incident.findMany({ where: orgFilter, select: { organizationId: true, statut: true, montantBrut: true, recuperations: true, entite: true, entiteId: true } })
       : Promise.resolve([]),

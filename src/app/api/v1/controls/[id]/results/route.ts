@@ -4,6 +4,7 @@ import { authenticateApiRequest } from '@/lib/api-auth.server'
 import { getOrgConfig } from '@/lib/org-config.server'
 import { validateExecutionInput, cleanExecutionInput, libelleActionAnomalie } from '@/lib/controle'
 import { createRiskLinkedPlanAction } from '@/lib/plan-action.server'
+import { champsPorteur } from '@/lib/plan-action-porteur.server'
 import { rateLimit, LIMIT_API_WRITE } from '@/lib/rate-limit'
 import { auditLog, getClientIp } from '@/lib/logger'
 
@@ -35,6 +36,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (erreur) return NextResponse.json({ error: erreur }, { status: 400 })
   const data = cleanExecutionInput(body)
 
+  const responsable = data.resultat === 'ANOMALIE' ? await champsPorteur(controle.organizationId, controle.responsable) : {}
   const { execution, actionCreee } = await prisma.$transaction(async tx => {
     const execution = await tx.controleExecution.create({
       data: { ...data, controleId: id, organizationId: controle.organizationId, executantId: `api:${auth.keyId}`, source: 'API' },
@@ -44,7 +46,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (data.resultat === 'ANOMALIE' && controle.riskItemId && cfg.registreRisquesActive) {
       const action = await createRiskLinkedPlanAction(tx, {
         organizationId: controle.organizationId, riskItemId: controle.riskItemId, titre: libelleActionAnomalie(controle.intitule),
-        description: data.constat, porteur: controle.responsable, statut: 'A_FAIRE',
+        description: data.constat, ...responsable, statut: 'A_FAIRE',
       })
       actionCreee = action.id
     }

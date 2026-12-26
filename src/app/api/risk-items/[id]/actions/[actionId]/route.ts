@@ -6,6 +6,8 @@ import { type SessionUser } from '@/lib/route-guard.server'
 import { validateRiskActionInput, cleanRiskActionInput } from '@/lib/risk-action'
 import { toRiskActionShape } from '@/lib/plan-action'
 import { detacherOuSupprimer } from '@/lib/plan-action-ajustements.server'
+import { refusModifierDepuis } from '@/lib/plan-action-fiche.server'
+import { majPorteurId } from '@/lib/plan-action-porteur.server'
 import { auditLog, getClientIp } from '@/lib/logger'
 
 export const dynamic = 'force-dynamic'
@@ -25,16 +27,16 @@ async function loadAction(user: SessionUser, riskItemId: string, actionId: strin
       ...(orgIds ? { organizationId: { in: orgIds } } : {}),
       liens: { some: { type: 'RISQUE', targetId: riskItemId } },
     },
-    select: { id: true, organizationId: true },
+    select: { id: true, organizationId: true, porteur: true },
   })
   if (!action) return { error: NextResponse.json({ error: 'Introuvable' }, { status: 404 }) }
   // Rôle EFFECTIF dans l'organisation DE LA RESSOURCE, jamais celui de l'org active (CWE-863).
   const userRole = await roleSurRessource(userId, user.role, action.organizationId)
   if (userRole === 'LECTEUR') return { error: NextResponse.json({ error: 'Rôle non autorisé' }, { status: 403 }) }
-  return { error: null, userId, userRole }
+  return { error: null, userId, userRole, action }
 }
 
-// PATCH /api/risk-items/[id]/actions/[actionId] — mettre à jour une action.
+// PATCH /api/risk-items/[id]/actions/[actionId] — mettre à jour une action (action commune à d'autres origines : gouvernance seulement, 403 `action_partagee`).
 export const PATCH = withAccess(access, async (req, { user, params: { id, actionId } }) => {
   const ctx = await loadAction(user, id, actionId)
   if (ctx.error) return ctx.error
@@ -43,9 +45,12 @@ export const PATCH = withAccess(access, async (req, { user, params: { id, action
   const erreur = validateRiskActionInput(body)
   if (erreur) return NextResponse.json({ error: erreur }, { status: 400 })
   const data = cleanRiskActionInput(body)
+  const orgId = ctx.action.organizationId
+  const refus = await refusModifierDepuis(orgId, actionId, { type: 'RISQUE', targetId: id }, { id: ctx.userId, role: ctx.userRole })
+  if (refus) return NextResponse.json({ error: refus.error }, { status: refus.status })
   const updated = await prisma.planAction.update({
     where: { id: actionId },
-    data: { titre: data.intitule, description: data.description, porteur: data.responsable, echeance: data.echeance, statut: data.statut, priorite: data.priorite },
+    data: { ...(await majPorteurId(orgId, ctx.action.porteur, data.responsable)), titre: data.intitule, description: data.description, porteur: data.responsable, echeance: data.echeance, statut: data.statut, priorite: data.priorite },
   })
   await auditLog('ORGANIZATION_CONFIG_UPDATED', { userId: ctx.userId, userRole: ctx.userRole, ip: getClientIp(req), details: { scope: 'risk-action', action: 'update', riskItemId: id, id: actionId } })
   return NextResponse.json(toRiskActionShape(updated))

@@ -25,6 +25,22 @@ describe('similariteTitres', () => {
     expect(proche('Former les administrateurs', 'Former les développeurs')).toBe(false)
     expect(proche('Plan de reprise lot 1', 'Achat de licences')).toBe(false)
   })
+  it.each([
+    ['Mettre en place une authentification multifacteur', 'Déployer l’authentification multifacteur'],
+    ['Activer la double authentification sur la messagerie', 'Déployer le MFA'],
+    ['Authentification multi-facteurs pour tous', 'Déployer l’authentification multifacteur'],
+    ['Set up two-factor authentication', 'Roll out MFA'],
+    ['Zwei-Faktor-Authentifizierung einführen', 'MFA einführen'],
+    ['Implantar el doble factor', 'Desplegar la autenticación multifactor'],
+    ['Introdurre l’autenticazione a due fattori', 'Attivare l’autenticazione a più fattori'],
+    ['Mettre en œuvre le chiffrement des sauvegardes', 'Chiffrer les sauvegardes'],
+  ])('même travail dit autrement : « %s » ≈ « %s »', (x, y) => { expect(proche(x, y)).toBe(true) })
+  it.each([
+    ['Mettre en place une cellule de crise', 'Mettre en place un SIEM'],
+    ['Mettre à jour la PSSI', 'Mettre à jour les serveurs'],
+    ['Tester les sauvegardes', 'Chiffrer les sauvegardes'],
+    ['Déployer le MFA', 'Authentification des documents'],
+  ])('verbe commun, travail différent : « %s » ≠ « %s »', (x, y) => { expect(proche(x, y)).toBe(false) })
   it('intitulé vide ou réduit à des mots vides : 0', () => {
     expect(similariteTitres('', 'Déployer le MFA')).toBe(0)
     expect(similariteTitres('le la de', 'de la')).toBe(0)

@@ -66,6 +66,8 @@ export interface ActionItem {
   planActionId?: string | null
   ajustements?: CompteAjustements
   cles?: string[]
+  /** « Mes actions » : objet dont je suis responsable, déjà traité par l'action d'une autre personne. */
+  couvertePar?: { planActionId: string; titre: string }
   /** Ligne sans plan (constat, incident, anomalie, mesure) : lien exact à poser pour la rattacher à une action ; null sinon. */
   lienObjet?: { type: 'AUDIT' | 'INCIDENT' | 'CONTROLE' | 'ANALYSE'; targetId: string; ref?: string } | null
 }
@@ -139,14 +141,22 @@ export function enrichirActions(items: ActionItem[], familles: Map<string, strin
 }
 
 // ─── Une action, une ligne (docs/specs/plan-action-unique.md, R3) ───
-export interface DetailPlan {
+/** `titre` et la suite : champs du PlanAction, qui font foi sur ceux de la ligne (lue par une de ses origines). */
+export interface DetailPlan extends Partial<OrphanPlanActionRow> {
   id: string
   liens: { type: string; targetId: string; ref?: string | null; createdAt?: Date }[]
   ajustements: { statut: string; vuLe?: Date | null; createdAt?: Date; lienType?: string | null; lienTargetId?: string | null; lienRef?: string | null }[]
 }
+/** Champs repris de l'action elle-même : une ligne lue par la conformité ou le registre n'en connaît qu'une partie. */
+function champsDuPlan(d: DetailPlan | undefined): Partial<ActionItem> {
+  if (!d?.titre) return {}
+  const { titre, description, porteur, entite, entiteId, echeance, statut, priorite } = normalizeOrphanPlanAction({ ...d, titre: d.titre })
+  return { titre, description, porteur, entite, entiteId, echeance, statut, priorite }
+}
 /** Sources sous lesquelles un même PlanAction peut apparaître (l'ordre des lignes désigne l'origine principale). */
 const SOURCES_PLAN: readonly ActionSource[] = ['RISK_ACTION', 'PLAN_ACTION', 'CONFORMITE']
-const planDe = (it: ActionItem): string | null => it.planActionId ?? (it.source === 'RISK_ACTION' || it.source === 'PLAN_ACTION' ? it.sourceId : null)
+/** Plan d'action porteur de la ligne ; null : mesure, constat, incident, anomalie ou traitement sans plan. */
+export const planDe = (it: ActionItem): string | null => it.planActionId ?? (it.source === 'RISK_ACTION' || it.source === 'PLAN_ACTION' ? it.sourceId : null)
 
 /** Lien exact qui couvrirait cette ligne ; null si l'objet n'est pas ouvert à l'utilisateur (ligne sans lien profond). */
 function lienObjetDe(it: ActionItem, parent: string | undefined): ActionItem['lienObjet'] {
@@ -162,10 +172,11 @@ function lienObjetDe(it: ActionItem, parent: string | undefined): ActionItem['li
  * CONTROLE / ANALYSE : `ref`, vérifiée avec le parent `parents` = contrôle de l'exécution, analyse de la mesure). Un lien
  * sans `ref`, ou apporté par un ajustement encore proposé, ne couvre rien. `origines` : origines LISIBLES, par clé
  * `type|targetId|ref` ; une origine absente n'est pas nommée. `porteurSeul` : actions réduites, sans aucune origine nommée.
+ * `mien` (« Mes actions ») : un objet qui m'est confié, couvert par l'action d'une autre personne, garde sa ligne.
  */
 export function fusionnerPlans(
   items: ActionItem[], details: ReadonlyMap<string, DetailPlan>, origines: ReadonlyMap<string, OrigineAction>,
-  o: { porteurSeul: ReadonlySet<string>; parents: ReadonlyMap<string, string> },
+  o: { porteurSeul: ReadonlySet<string>; parents: ReadonlyMap<string, string>; mien?: (porteur: string | null) => boolean },
 ): ActionItem[] {
   // Objets couverts par les plans présents dans la liste → plan qui les couvre.
   const couverts = new Map<string, string>()
@@ -190,8 +201,12 @@ export function fusionnerPlans(
   for (const it of items) {
     const planId = planDe(it)
     if (!planId) {
-      if (couverts.has(it.id)) continue
-      out.push({ ...it, planActionId: null, origines: [{ origine: it.origine, libelle: it.titre, lien: it.lien }], ajustements: compterAjustements([]), lienObjet: lienObjetDe(it, o.parents.get(it.id)) })
+      const par = details.get(couverts.get(it.id) ?? '')
+      if (par && !(o.mien?.(it.porteur) && !o.mien(str(par.porteur)))) continue
+      out.push({
+        ...it, planActionId: null, origines: [{ origine: it.origine, libelle: it.titre, lien: it.lien }], ajustements: compterAjustements([]),
+        lienObjet: par ? null : lienObjetDe(it, o.parents.get(it.id)), ...(par ? { couvertePar: { planActionId: par.id, titre: par.titre ?? '' } } : {}),
+      })
       continue
     }
     if (vus.has(planId)) continue
@@ -209,7 +224,7 @@ export function fusionnerPlans(
     if (i < 0) i = lues.findIndex(x => x.origine === it.origine)
     const principale = i >= 0 ? lues.splice(i, 1)[0] : { origine: it.origine, libelle: '', lien: it.lien }
     out.push({
-      ...it, origine: principale.origine, planActionId: planId, origines: [principale, ...lues], ajustements: compterAjustements(d?.ajustements),
+      ...it, ...champsDuPlan(d), origine: principale.origine, planActionId: planId, origines: [principale, ...lues], ajustements: compterAjustements(d?.ajustements),
       cles: [...SOURCES_PLAN.map(s => `${s}:${planId}`).filter(c => c !== it.id), ...(absorbes.get(planId) ?? [])],
     })
   }
