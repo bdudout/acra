@@ -74,7 +74,7 @@ describe('addAtelier1Sheets', () => {
     const xlsx = src.slice(src.indexOf("if (format === 'xlsx')"))
     expect(xlsx).toContain("searchParams.get('lang')")
     // Le classeur est construit par lib/analyse-xlsx, qui branche l'atelier 1 dans la même langue.
-    expect(xlsx).toMatch(/buildAnalyseWorkbook\([^)]*xlsxLocale\)/)
+    expect(xlsx).toMatch(/buildAnalyseWorkbook\([^)]*xlsxLocale, echelle\?\.nbNiveaux\)/)
     const lib = readFileSync(resolve(__dirname, '../../../lib/analyse-xlsx.ts'), 'utf8')
     expect(lib).toMatch(/addAtelier1Sheets\(wb, analyse\.cadrage[^)]*, locale\)/)
   })
