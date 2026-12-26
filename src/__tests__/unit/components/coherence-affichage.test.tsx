@@ -8,8 +8,8 @@ import Atelier3 from '@/components/workshops/Atelier3'
 import Atelier4 from '@/components/workshops/Atelier4'
 import Atelier5 from '@/components/workshops/Atelier5'
 import { buildDefaultConfig } from '@/lib/configuration-defaults'
-import { getRiskTier, niveauxAffiches, scoreMaximal, type ScaleConfig } from '@/lib/risk-scale'
-import { niveauBucket } from '@/lib/cartographie'
+import { classerRisque, niveauxAffiches, scoreMaximal, type ScaleConfig } from '@/lib/risk-scale'
+import { buildHeatmap } from '@/lib/cartographie'
 import { graviteHeritee } from '@/lib/ebios-gravite'
 import { fr } from '@/lib/i18n/fr'
 
@@ -22,9 +22,13 @@ afterEach(() => { vi.unstubAllGlobals() })
 const cinq = buildDefaultConfig(5) as ScaleConfig
 const src = (f: string) => readFileSync(f, 'utf8')
 
-describe('« Élevé » : une seule frontière', () => {
-  it('registre, cartographie et ateliers classent pareil à partir de 8', () => {
-    for (let n = 1; n <= 25; n++) expect(niveauBucket(n) === 'eleve').toBe(['eleve', 'critique'].includes(getRiskTier(n)))
+describe('Niveau de risque : une seule échelle', () => {
+  it('registre, cartographie et classement général donnent le même palier de 1 à 25', () => {
+    for (const g of [1, 2, 3, 4, 5]) for (const v of [1, 2, 3, 4, 5]) {
+      const r = { id: 'r', intitule: 'R', taxonomieCode: null, processusId: null, processusNom: null, entite: null, graviteInherente: g, vraisemblanceInherente: v, graviteResiduelle: null, vraisemblanceResiduelle: null }
+      const attendu = classerRisque({ score: g * v, gravite: g, vraisemblance: v }, cinq)
+      expect(buildHeatmap([r], 'inherent', cinq).cells[0].palier.label).toBe(attendu?.label)
+    }
   })
 })
 

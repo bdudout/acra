@@ -24,7 +24,7 @@ import VueAnalyseProjet from '@/components/VueAnalyseProjet'
 import MatriceProjet, { type RisqueMatrice } from '@/components/projet360/MatriceProjet'
 import type { PalierSynthese } from '@/lib/projet-synthese'
 import type { IndicateursProjet } from '@/lib/projet-indicateurs'
-import type { ScaleConfig } from '@/lib/risk-scale'
+import { traduirePalier, type ScaleConfig } from '@/lib/risk-scale'
 
 export interface ProjetVue {
   id: string; nom: string; statut: string; secteur: string | null; patterns: string[]
@@ -53,6 +53,7 @@ export interface ValidationProjet { access: ComponentProps<typeof AccessPanel>; 
 
 export default function ProjetPresentation({ projet: p, canEdit, canCreateCyber, validation }: { projet: ProjetVue; canEdit: boolean; canCreateCyber: boolean; validation?: ValidationProjet }) {
   const { t, locale } = useTranslation()
+  const nomPalier = (label: string) => traduirePalier(label, t.niveauxRisque)
   const l = t.projet360.presentation
   const domaines = t.projet360.domaines as Record<string, string>
   const statuts = t.statusLabels as Record<string, string>
@@ -190,7 +191,7 @@ export default function ProjetPresentation({ projet: p, canEdit, canCreateCyber,
                     <span aria-hidden="true" className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: r.palier.couleur }} />
                     <span className="min-w-[60%] flex-1 text-gray-900 wrap-break-word dark:text-gray-100">{r.nom}</span>
                     {r.domaine && <span className="text-sm text-gray-600">{domaines[r.domaine] ?? r.domaine}</span>}
-                    <span className="text-sm tabular-nums text-gray-700">{r.palier.label} · {r.niveau}</span>
+                    <span className="text-sm tabular-nums text-gray-700">{nomPalier(r.palier.label)} · {r.niveau}</span>
                   </li>
                 ))}
               </ul>
@@ -215,11 +216,11 @@ export default function ProjetPresentation({ projet: p, canEdit, canCreateCyber,
             <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
               {[...p.synthese.paliers].reverse().map(pal => (
                 <div key={pal.label}>
-                  <p className="mb-1 text-sm font-semibold text-gray-800 dark:text-gray-200">{pal.label}</p>
+                  <p className="mb-1 text-sm font-semibold text-gray-800 dark:text-gray-200">{nomPalier(pal.label)}</p>
                   {etapes.map(([k, lib, op]) => (
                     <div key={k} className="grid grid-cols-[5rem_minmax(0,1fr)_2.5rem] items-center gap-2 text-sm">
                       <span className="text-gray-600 dark:text-gray-300">{lib}</span>
-                      <span role="img" aria-label={`${pal.label} — ${lib} : ${pal[k]}`} className="h-3 rounded-sm" style={{ width: `${(pal[k] / max) * 100}%`, minWidth: pal[k] ? '0.5rem' : 0, backgroundColor: pal.couleur, opacity: op }} />
+                      <span role="img" aria-label={`${nomPalier(pal.label)} — ${lib} : ${pal[k]}`} className="h-3 rounded-sm" style={{ width: `${(pal[k] / max) * 100}%`, minWidth: pal[k] ? '0.5rem' : 0, backgroundColor: pal.couleur, opacity: op }} />
                       <span className="tabular-nums text-gray-600 dark:text-gray-300">{pal[k]}</span>
                     </div>
                   ))}

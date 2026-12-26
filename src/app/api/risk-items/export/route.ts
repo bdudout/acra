@@ -10,6 +10,8 @@ import { summarizeActions } from '@/lib/risk-action'
 import { riskActionsByRiskItem } from '@/lib/plan-action.server'
 import { applyFilters, parseFilters } from '@/lib/risk-filters'
 import { buildCartoExport, type CartoExportRisk } from '@/lib/carto-export'
+import { getEffectiveScaleConfig } from '@/lib/configuration-server'
+import { libellePalier } from '@/lib/niveaux-risque-i18n'
 import { resolveTaxonomie, taxonomieLabel } from '@/lib/taxonomie'
 import { getT } from '@/lib/i18n'
 import { toCsvCell, sanitizeForSpreadsheet } from '@/lib/spreadsheet-safe'
@@ -69,7 +71,8 @@ export async function GET(req: NextRequest) {
     ? (await prisma.entite.findMany({ where: { organizationId: orgId }, select: { id: true, nom: true, type: true, alias: true, codeExterne: true, parentId: true, source: true, valideAu: true } }))
         .map(e => ({ ...e, alias: Array.isArray(e.alias) ? (e.alias as string[]) : [] }))
     : []
-  const filtered = applyFilters(enriched, filters, { entites })
+  const echelle = await getEffectiveScaleConfig(orgId)
+  const filtered = applyFilters(enriched, filters, { entites, echelle })
 
   const format = (searchParams.get('format') ?? 'csv').toLowerCase()
   if (!['csv', 'xlsx', 'pdf'].includes(format)) {
@@ -124,15 +127,13 @@ export async function GET(req: NextRequest) {
     styleHeader(wsReg)
 
     // Feuille cartographie : heat map (grille) + ventilations.
-    const carto = buildCartoExport(filtered as unknown as CartoExportRisk[], mode, categorieLabel)
+    const carto = buildCartoExport(filtered as unknown as CartoExportRisk[], mode, categorieLabel, echelle)
     const wsCarto = wb.addWorksheet('Cartographie')
     wsCarto.columns = [{ width: 28 }, { width: 12 }, { width: 12 }, { width: 12 }, { width: 12 }, { width: 12 }]
     wsCarto.addRow(['Cartographie des risques', `mode: ${mode}`])
     wsCarto.addRow([])
     wsCarto.addRow(['Total', carto.total])
-    wsCarto.addRow(['Élevés', carto.parBucket.eleve])
-    wsCarto.addRow(['Moyens', carto.parBucket.moyen])
-    wsCarto.addRow(['Faibles', carto.parBucket.faible])
+    for (const n of [...carto.niveaux].reverse()) wsCarto.addRow([S(libellePalier(n.label, locale)), n.nombre])
     wsCarto.addRow(['Non cotés', carto.nonCotes])
     wsCarto.addRow([])
     wsCarto.addRow(['Heat map (gravité ↓ × vraisemblance →)', ...carto.grid.vraisemblances.map(v => `V${v}`)])
@@ -168,7 +169,7 @@ export async function GET(req: NextRequest) {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const { renderCartographiePDF } = loadPdfRuntime('carto-pdf-template')
       const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { nom: true } })
-      const carto = buildCartoExport(filtered as unknown as CartoExportRisk[], mode, categorieLabel)
+      const carto = buildCartoExport(filtered as unknown as CartoExportRisk[], mode, categorieLabel, echelle)
       const buffer = await renderCartographiePDF(carto, locale, org?.nom ?? '', stamp)
       return new NextResponse(buffer as unknown as ArrayBuffer, {
         headers: {

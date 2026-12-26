@@ -4,27 +4,21 @@
 //
 // Champ de recherche transverse (analyses, risques, actions) monté dans la
 // Navbar : debounce, appel /api/search, résultats groupés et navigables au
-// clavier. Niveaux de risque colorés par seuils. Le panneau de résultats se place par rapport au parent positionné de la
+// clavier. Niveau de risque selon l'échelle de l'organisation. Le panneau de résultats se place par rapport au parent positionné de la
 // Navbar (plus large que le champ) ; `enLigne` (menu mobile) : champ pleine largeur, résultats dans le flux, sans raccourci.
 
 import { useState, useRef, useEffect, useCallback, useId } from 'react'
 import { useRouter } from 'next/navigation'
 import { useTranslation } from '@/lib/i18n/context'
 import { Search, FolderKanban, AlertTriangle, Shield, X, type LucideIcon } from 'lucide-react'
+import PastilleNiveau from '@/components/PastilleNiveau'
+import type { NiveauDeRisque } from '@/lib/risk-scale'
 import { cleLibelleStatut, estCloturee } from '@/lib/analyse-statut-affichage'
 
 interface SearchResult {
   analyses: { id: string; nom: string; statut: string; approuveLe?: string | null; organisation: string | null }[]
-  risques:  { id: string; nom: string; niveauRisque: number; analyseId: string; analyse: { nom: string } }[]
+  risques:  { id: string; nom: string; niveauRisque: number; niveau?: NiveauDeRisque | null; analyseId: string; analyse: { nom: string } }[]
   actions:  { id: string; nom: string; priorite: number; statut: string; analyseId: string; analyse: { nom: string } }[]
-}
-
-// Couleur du badge de score (le libellé du palier n'est pas affiché ici : seul le score l'est).
-function niveauLabel(n: number) {
-  if (n >= 12) return { cls: 'bg-red-100 text-red-700' }
-  if (n >= 8)  return { cls: 'bg-orange-100 text-orange-700' }
-  if (n >= 4)  return { cls: 'bg-yellow-100 text-yellow-700' }
-  return              { cls: 'bg-green-100 text-green-700' }
 }
 
 function prioriteLabel(p: number) {
@@ -35,7 +29,7 @@ function prioriteLabel(p: number) {
 }
 
 /** Ligne de résultat, commune aux trois groupes. */
-interface Ligne { cle: string; href: string; titre: string; detail: string | null; etiquette: string; cls: string }
+interface Ligne { cle: string; href: string; titre: string; detail: string | null; etiquette: string; cls: string; niveau?: NiveauDeRisque | null }
 
 export default function GlobalSearch({ enLigne = false, onNavigue }: { enLigne?: boolean; onNavigue?: () => void }) {
   const { t } = useTranslation()
@@ -112,7 +106,7 @@ export default function GlobalSearch({ enLigne = false, onNavigue }: { enLigne?:
       cls: estCloturee(a.statut) ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-700',
     })) },
     { cle: 'risques', titre: t.a11y.globalSearchGroupRisks, Icone: AlertTriangle, lignes: results.risques.map(r => ({
-      cle: r.id, href: `/analyses/${r.analyseId}/atelier/5`, titre: r.nom, detail: r.analyse.nom, etiquette: String(r.niveauRisque), cls: niveauLabel(r.niveauRisque).cls,
+      cle: r.id, href: `/analyses/${r.analyseId}/atelier/5`, titre: r.nom, detail: r.analyse.nom, etiquette: String(r.niveauRisque), cls: 'bg-gray-100 text-gray-700', niveau: r.niveau,
     })) },
     { cle: 'actions', titre: t.a11y.globalSearchGroupActions, Icone: Shield, lignes: results.actions.map(m => ({
       cle: m.id, href: `/actions#${m.id}`, titre: m.nom, detail: m.analyse.nom, etiquette: prioriteLabel(m.priorite).label, cls: prioriteLabel(m.priorite).cls,
@@ -244,7 +238,7 @@ export default function GlobalSearch({ enLigne = false, onNavigue }: { enLigne?:
                         <span className="block text-sm font-medium text-gray-900">{l.titre}</span>
                         {l.detail && <span className="block text-xs text-gray-600">{l.detail}</span>}
                       </span>
-                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${l.cls}`}>{l.etiquette}</span>
+                      {l.niveau ? <span className="shrink-0"><PastilleNiveau niveau={l.niveau} score={l.etiquette} trad={t.niveauxRisque} /></span> : <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${l.cls}`}>{l.etiquette}</span>}
                     </button>
                   )
                 })}

@@ -3,18 +3,15 @@
  * (issue #76). Extraite du template pour être testable (le template est compilé
  * à part par esbuild). Pur.
  */
-import { getRiskTier } from '@/lib/risk-scale'
+import { creerClasseur, type NiveauDeRisque, type ScaleConfig } from '@/lib/risk-scale'
 
-/** Niveau d'un indicateur dans la synthèse exécutive PDF : élevé, moyen, faible ou nul. */
-export type ExecLevel = 'high' | 'medium' | 'low' | 'none'
-
-/** Niveau de risque global non technique : pire cas des risques évalués. */
-export function execGlobalLevel(risques?: { niveauRisque: number }[]): ExecLevel {
-  const list = risques ?? []
-  if (list.length === 0) return 'none'
-  if (list.some(r => getRiskTier(r.niveauRisque) === 'critique')) return 'high'
-  if (list.some(r => getRiskTier(r.niveauRisque) === 'eleve')) return 'medium'
-  return 'low'
+/** Niveau de risque global non technique : palier le plus élevé des risques, sur l'échelle de l'organisation (null sans risque). */
+export function execGlobalLevel(risques?: { niveauRisque: number; gravite?: number; vraisemblance?: number }[], echelle?: Partial<ScaleConfig> | null): NiveauDeRisque | null {
+  const classer = creerClasseur(echelle)
+  return (risques ?? []).reduce<NiveauDeRisque | null>((pire, r) => {
+    const n = classer({ score: r.niveauRisque, gravite: r.gravite, vraisemblance: r.vraisemblance })
+    return n && n.rang > (pire?.rang ?? 0) ? n : pire
+  }, null)
 }
 
 /** Les N risques les plus élevés (score brut décroissant). */

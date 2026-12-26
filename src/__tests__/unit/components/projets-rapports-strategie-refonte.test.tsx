@@ -1,4 +1,5 @@
 // Refonte 2026-12, lot G (vues 30-34, 41-43) : actions conservées (keep) avec leurs droits, zones repliées toujours montées, libellés.
+import { resumeRisquesResiduels } from '@/lib/acceptation-residuels'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -71,7 +72,7 @@ describe('32 — nouveau projet', () => {
 })
 
 const acces = { analyseId: 'p1', statut: 'EN_COURS', ownerId: 'u', ownerName: 'Camille', ownerEmail: 'c@x.fr', currentUserId: 'u', currentUserRole: 'ANALYSTE' as const, canManage: true, canSubmit: true, canApprove: false }
-const residuels = { analyseId: 'p1', statut: 'EN_ATTENTE', le: null, commentaire: null, canAct: true, locale: 'fr', statutAnalyse: 'EN_COURS', risquesHref: '/r', resume: { total: 1, nonCotes: 0, parNiveau: { critique: 0, eleve: 1, modere: 0, faible: 0 } } }
+const residuels = { analyseId: 'p1', statut: 'EN_ATTENTE', le: null, commentaire: null, canAct: true, locale: 'fr', statutAnalyse: 'EN_COURS', risquesHref: '/r', resume: resumeRisquesResiduels([{ niveauResiduel: 9 }]) }
 const projet = {
   id: 'p1', nom: 'Migration', statut: 'EN_COURS', secteur: 'Banque / Finance', patterns: [], perimetre: null, objectifs: null, analyses: [],
   synthese: { total: 1, aTraiter: 1, acceptables: 0, paliers: [{ label: 'Critique', couleur: '#ef4444', brut: 1, actuel: 1, residuel: 0 }], principaux: [{ id: 'r1', nom: 'Fuite', niveau: 12, domaine: null, palier: { label: 'Critique', couleur: '#ef4444' } }] },

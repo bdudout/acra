@@ -1,4 +1,5 @@
 // Audit d'utilité 2026-12-23 (n° 1, 6, 7, 8) et menu selon le rôle EFFECTIF dans l'organisation active (M1).
+import { totauxRisques } from '../../helpers/totaux-risques'
 import { readFileSync } from 'node:fs'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -106,7 +107,7 @@ describe('Menu — rôle effectif dans l’organisation active', () => {
 
 describe('n° 6 — cockpit : destinations cohérentes avec les chiffres', () => {
   it('contrôles sous 80 % → /controles ; incidents ouverts → signalés et qualifiés', async () => {
-    const vide = { total: 0, eleve: 0, moyen: 0, faible: 0, nonCote: 0 }
+    const vide = totauxRisques({ total: 0, eleve: 0, moyen: 0, faible: 0, nonCote: 0 })
     reponses['/api/grc/rollup'] = {
       active: true, orgCount: 1, modules: { incidents: true, controles: true, audit: false, appetit: false, kri: false, reglementaire: false }, parOrg: [],
       consolide: {

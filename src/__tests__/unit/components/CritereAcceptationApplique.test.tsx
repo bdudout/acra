@@ -24,7 +24,7 @@ describe('CritereAcceptationApplique', () => {
   })
   it('sans appétit : paliers à traiter de l\'échelle de l\'organisation', () => {
     render(<CritereAcceptationApplique scale={S4} appetit={null} peutModifier={false} />)
-    expect(screen.getByText(/Élevé, Critique/)).toBeTruthy()
+    expect(screen.getByText(/Majeur, Critique/)).toBeTruthy()
   })
   it('rôle de gouvernance : lien vers le réglage de l\'appétit', () => {
     render(<CritereAcceptationApplique scale={S4} appetit={null} peutModifier />)

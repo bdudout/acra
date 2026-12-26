@@ -9,15 +9,9 @@ import { BoutonTris, CARTES } from '@/components/tableau-cartes'
 import { nextSort, sortRows, type SortState, type SortDir } from '@/lib/table-sort'
 import { riskTreatmentHref } from '@/lib/methodes'
 import { distinctValues, applyColumnFilters, toggleColumnValue, onlyColumnValue, clearColumnFilter, type ColumnFilters } from '@/lib/table-filter'
+import PastilleNiveau from '@/components/PastilleNiveau'
+import type { NiveauDeRisque } from '@/lib/risk-scale'
 import Illustration from '@/components/ui/Illustration'
-
-// Couleur badge selon score de risque
-function niveauColor(score: number) {
-  if (score >= 12) return { bg: 'bg-red-100', text: 'text-red-800', border: 'border-red-200', label: 'Critique' }
-  if (score >= 8)  return { bg: 'bg-orange-100', text: 'text-orange-800', border: 'border-orange-200', label: 'Élevé' }
-  if (score >= 4)  return { bg: 'bg-yellow-100', text: 'text-yellow-800', border: 'border-yellow-200', label: 'Modéré' }
-  return { bg: 'bg-green-100', text: 'text-green-800', border: 'border-green-200', label: 'Faible' }
-}
 
 export interface RisqueRow {
   analyseId:    string
@@ -31,6 +25,9 @@ export interface RisqueRow {
   gravite:      number
   vraisemblance:number
   niveauRisque: number
+  /** Paliers classés par le serveur selon l'échelle de l'organisation de l'analyse. */
+  niveau: NiveauDeRisque | null
+  niveauApres: NiveauDeRisque | null
   strategie:    string
   niveauResiduel: number | null
   mesuresCount: number
@@ -58,7 +55,6 @@ export default function RisquesClient({
   goToAtelier, noRisks, searchPh, countShown, countShownFor,
 }: Props) {
   const { t } = useTranslation()
-  const trL = (l: string) => (t.scaleDefaults as Record<string, string>)[l] ?? l
   const stratLabel = (s: string) => (t.strategyLabels as Record<string, string>)[s] ?? s
   const [search, setSearch] = useState('')
   const [sort, setSort] = useState<SortState | null>(null)
@@ -68,10 +64,7 @@ export default function RisquesClient({
   const [trisOuverts, setTrisOuverts] = useState(false)
   const enTeteId = useId()
   // Note et palier écrits ensemble : la couleur n'est jamais seule à porter le niveau.
-  const niveau = (score: number) => {
-    const n = niveauColor(score)
-    return <span className="inline-flex items-center gap-x-2 whitespace-nowrap"><span className={`rounded-full border px-2 py-0.5 text-sm font-semibold tabular-nums ${n.bg} ${n.text} ${n.border}`}>{score}</span><span className="text-sm text-gray-700">{trL(n.label)}</span></span>
-  }
+  const niveau = (score: number, n: NiveauDeRisque | null) => (n ? <PastilleNiveau niveau={n} score={score} trad={t.niveauxRisque} /> : <span className="tabular-nums">{score}</span>)
 
   const searched = search.trim()
     ? risques.filter(r =>
@@ -175,9 +168,9 @@ export default function RisquesClient({
                     <span className="block text-base font-medium text-gray-900 wrap-break-word">{r.nom}</span>
                     {r.description && <span className="mt-0.5 line-clamp-2 text-gray-600" title={r.description}>{r.description}</span>}
                   </td>
-                  <td data-libelle={colScore} className={`${CARTES.td} ${CARTES.libelle} max-lg:order-1`}>{niveau(r.niveauRisque)}</td>
+                  <td data-libelle={colScore} className={`${CARTES.td} ${CARTES.libelle} max-lg:order-1`}>{niveau(r.niveauRisque, r.niveau)}</td>
                   <td data-libelle={colStrategie} className={`${CARTES.td} ${CARTES.libelle} text-gray-700 max-lg:order-2`}>{stratLabel(r.strategie)}</td>
-                  <td data-libelle={colResiduel} className={`${CARTES.td} ${CARTES.libelle} max-lg:order-1`}>{r.niveauResiduel !== null ? niveau(r.niveauResiduel) : <span className="text-gray-600">—</span>}</td>
+                  <td data-libelle={colResiduel} className={`${CARTES.td} ${CARTES.libelle} max-lg:order-1`}>{r.niveauResiduel !== null ? niveau(r.niveauResiduel, r.niveauApres) : <span className="text-gray-600">—</span>}</td>
                   <td data-libelle={colMesures} className={`${CARTES.td} ${CARTES.libelle} text-gray-700 tabular-nums max-lg:order-2`}>{r.mesuresCount}</td>
                   <td className={`${CARTES.td} ${CARTES.large} max-lg:order-3 lg:text-right`}>
                     <Link href={riskTreatmentHref(r.analyseId, r.methode ?? 'EBIOS_RM')} className="inline-flex min-h-6 items-center whitespace-nowrap text-sm font-medium text-ebios-700 hover:underline pointer-coarse:min-h-11">{goToAtelier}</Link>

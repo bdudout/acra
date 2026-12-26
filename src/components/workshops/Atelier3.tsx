@@ -46,7 +46,8 @@ import PertinenceBadge from '@/components/workshops/PertinenceBadge'
 import { PRIORITES_MESURE, comparePriorite, measuresApplyingTo } from '@/lib/ecosystem-measures'
 import { CONTRACTUAL_CLAUSE_KEYS, contractualClauseMeasure, isContractualMeasure, groupMeasuresByPartiePrenante } from '@/lib/ecosystem-contractual-clauses'
 import { defaultExemplesFor, type ExemplesTranslations } from '@/lib/exemples-defaults'
-import { getRiskTier, niveauxAffiches, scoreMaximal, type RiskTier, type ScaleConfig } from '@/lib/risk-scale'
+import PastilleNiveau from '@/components/PastilleNiveau'
+import { creerClasseur, niveauxAffiches, scoreMaximal, traduirePalier, type ScaleConfig } from '@/lib/risk-scale'
 import FrameworkControlsPanel from '@/components/FrameworkControlsPanel'
 import EcosystemRadar from '@/components/EcosystemRadar'
 import { menace as menaceOf, zoneOf, type EcosystemZone } from '@/lib/ecosystem-radar'
@@ -109,16 +110,6 @@ function CritereSlider({ label, value, max, levelName, accent, onChange }: {
   )
 }
 
-const NIVEAU_RISQUE_COLOR: Record<RiskTier, string> = {
-  critique: 'bg-red-100 text-red-700 border-red-200',
-  eleve:    'bg-orange-100 text-orange-700 border-orange-200',
-  modere:   'bg-yellow-100 text-yellow-700 border-yellow-200',
-  faible:   'bg-green-100 text-green-700 border-green-200',
-}
-function getNiveauRisqueColor(score: number) {
-  return NIVEAU_RISQUE_COLOR[getRiskTier(score)]
-}
-
 export default function Atelier3({ analyseId, initialData, analyse, flashMode, editable = true, scaleConfig }: Props) {
   const router = useRouter()
   const { t, locale } = useTranslation()
@@ -130,8 +121,11 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
   const sousSecteurLabel = SOUS_SECTEURS.find((s: { id: string }) => s.id === analyse?.sousSecteur)?.label ?? null
 
   const nombre = (v: number, d: number) => v.toLocaleString(locale, { minimumFractionDigits: d, maximumFractionDigits: d })
-  const NIVEAU_LABEL: Record<RiskTier, string> = {
-    critique: t.workshop.a3.riskCritique, eleve: t.workshop.a3.riskEleve, modere: t.workshop.a3.riskModere, faible: t.workshop.a3.riskFaible,
+  // Niveau de risque selon l'échelle de l'organisation : score, score maximal et palier écrits ensemble.
+  const classer = creerClasseur(scaleConfig)
+  const pastille = (gravite: number, vraisemblance: number, score: number, titre?: string) => {
+    const n = classer({ score, gravite, vraisemblance })
+    return n && <PastilleNiveau niveau={n} trad={t.niveauxRisque}>{`${titre ? `${titre} ` : ''}${score}/${scoreMax} — ${traduirePalier(n.label, t.niveauxRisque)}`}</PastilleNiveau>
   }
 
   // Translated arrays (re-derived on locale change)
@@ -823,9 +817,7 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
                         <span className="block font-medium text-gray-900 wrap-break-word">{s.nom || <em className="text-gray-600">{t.workshop.a3.scenNoTitle}</em>}</span>
                         {s.coupleLabel && <span className="mt-0.5 block text-sm text-gray-600 wrap-break-word">{s.coupleLabel}</span>}
                       </span>
-                      <span className={`rounded-full border px-2.5 py-0.5 text-sm font-medium ${getNiveauRisqueColor(s.niveauRisque)}`}>
-                        {t.workshop.a3.scenRiskBadge} {s.niveauRisque}/{scoreMax} — {NIVEAU_LABEL[getRiskTier(s.niveauRisque)]}
-                      </span>
+                      {pastille(s.gravite, s.vraisemblance, s.niveauRisque, t.workshop.a3.scenRiskBadge)}
                       <VerbeDepliage ouvert={expanded === s.id} />
                     </BoutonConsultation>
                     <BoutonSupprimer objet={s.nom || t.workshop.a3.scenNoTitle} onClick={() => setPendingDelete({ msg: t.deleteDialog.scenStrat, action: () => setScenarios(prev => prev.filter(x => x.id !== s.id)) })} />
@@ -925,9 +917,7 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
                           <p className="text-sm text-gray-600 mt-1">{NIVEAUX_GRAVITE[s.gravite - 1]?.description}</p>
                         </div>
                       </div>
-                      <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium border ${getNiveauRisqueColor(s.niveauRisque)}`}>
-                        {t.workshop.a3.riskNiveauLabel} {s.niveauRisque}/{scoreMax} — {NIVEAU_LABEL[getRiskTier(s.niveauRisque)]}
-                      </div>
+                      {pastille(s.gravite, s.vraisemblance, s.niveauRisque, t.workshop.a3.riskNiveauLabel)}
 
                       {/* Mesures écosystème du scénario : la saisie d'abord, les propositions ensuite */}
                       <div className="space-y-3">
@@ -1084,7 +1074,7 @@ export default function Atelier3({ analyseId, initialData, analyse, flashMode, e
                             <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-gray-600">
                               <span>{t.workshop.a3.vraisLabel} V{ex.vraisemblanceDefaut}</span>
                               <span>{t.workshop.a3.scenGLabel} G{ex.graviteDefaut}</span>
-                              <span className={`rounded-full border px-2 py-0.5 font-medium ${getNiveauRisqueColor(score)}`}>{score}/{scoreMax} — {NIVEAU_LABEL[getRiskTier(score)]}</span>
+                              {pastille(ex.graviteDefaut, ex.vraisemblanceDefaut, score)}
                             </span>
                           </button>
                         )

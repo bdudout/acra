@@ -13,6 +13,7 @@ const db = vi.hoisted(() => ({
 }))
 vi.mock('next-auth', () => ({ getServerSession: vi.fn(async () => ({ user: { id: 'u', role: 'ANALYSTE' } })) }))
 vi.mock('@/lib/auth', () => ({ authOptions: {} }))
+vi.mock('@/lib/configuration-server', () => import('../../helpers/echelles-livrees'))
 vi.mock('@/lib/prisma', () => ({ prisma: db }))
 vi.mock('@/lib/org-context.server', () => ({
   getAnalyseScope: vi.fn(async () => ({ role: 'ANALYSTE', activeOrgId: 'o', scope: { isSuperAdmin: false, visibleOrgIds: ['o'] }, memberships: [] })),
@@ -46,15 +47,16 @@ beforeEach(() => {
     if (args.where.AND) return [...args.where.AND[1].id.in].reverse().map(id => ({ ...LEGERES.find(x => x.id === id)!, description: 'détail', secteur: null }))
     return LEGERES
   })
-  db.risque.groupBy.mockImplementation(async (args: { _max?: unknown; where: { analyseId?: { in: string[] } } }) =>
-    args._max ? Object.entries(MAX).filter(([id]) => !args.where.analyseId || args.where.analyseId.in.includes(id)).map(([analyseId, n]) => ({ analyseId, _max: { niveauRisque: n } })) : [])
+  db.risque.groupBy.mockImplementation(async (args: { by: string[]; _max?: unknown; where: { analyseId?: { in: string[] } } }) =>
+    args._max ? Object.entries(MAX).filter(([id]) => !args.where.analyseId || args.where.analyseId.in.includes(id)).map(([analyseId, n]) => ({ analyseId, _max: { niveauRisque: n } }))
+      : args.by.includes('gravite') ? Object.entries(MAX).filter(([id]) => args.where.analyseId!.in.includes(id)).map(([analyseId, n]) => ({ analyseId, niveauRisque: n, gravite: 4, vraisemblance: n / 4, _count: { _all: 1 } })) : [])
 })
 
 describe('GET /api/analyses', () => {
   it('sans `page` : forme historique (toutes les analyses + riskSummary, sans pagination)', async () => {
     const d = await (await get()).json()
     expect(d.analyses).toHaveLength(6)
-    expect(d.analyses[0].riskSummary).toEqual({ maxRisk: 12, critiques: 0, reduire: 0, p1AFaire: 0 })
+    expect(d.analyses[0].riskSummary).toMatchObject({ maxRisk: 12, critiques: 1, reduire: 0, p1AFaire: 0, pire: { label: 'Critique', rang: 4 } })
     expect(d.pagination).toBeUndefined()
     expect(d.synthese).toBeUndefined()
     expect(db.analyse.findMany.mock.calls[0][0].where).toEqual(WHERE)

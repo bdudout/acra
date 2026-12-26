@@ -17,12 +17,13 @@ import EnTetePage from '@/components/ui/EnTetePage'
 import SectionRepliable from '@/components/ui/SectionRepliable'
 import { useTranslation } from '@/lib/i18n/context'
 import { readableTextColor } from '@/lib/contrast-color'
-import {
+import { traduirePalier,
   getRiskLevel,
   buildDefaultQualitativeMatrix,
   type MatriceMode,
   type QualitativeCell,
 } from '@/lib/risk-scale'
+import { buildDefaultConfig } from '@/lib/configuration-defaults'
 import type { TypeImpact, ReferentielActif, StrategieTraitement } from '@/lib/org-config-defaults'
 import { EXEMPLES_CATEGORIES, getCategoryDef, type CategoryDef, type FieldSchema } from '@/lib/exemples-ateliers'
 import { defaultExemplesFor, type ExemplesTranslations } from '@/lib/exemples-defaults'
@@ -66,55 +67,8 @@ interface Config {
 
 // ─── Défauts ─────────────────────────────────────────────────────────────────
 
-const DEFAUT_4: Config = {
-  nbNiveaux: 4,
-  echelleGravite: [
-    { niveau: 1, label: 'Mineure',    description: 'Conséquences négligeables. Aucun impact opérationnel.',                couleur: '#22c55e' },
-    { niveau: 2, label: 'Limitée',    description: 'Conséquences significatives mais limitées. Mode dégradé.',             couleur: '#f59e0b' },
-    { niveau: 3, label: 'Importante', description: 'Conséquences importantes. Forte dégradation, mode très dégradé.',      couleur: '#f97316' },
-    { niveau: 4, label: 'Critique',   description: 'Conséquences désastreuses, survie de l\'organisation menacée.',         couleur: '#ef4444' },
-  ],
-  echelleVraisemblance: [
-    { niveau: 1, label: 'Minime',       description: 'L\'événement ne devrait pas se produire. Précédents rares.',         couleur: '#22c55e' },
-    { niveau: 2, label: 'Significative',description: 'L\'événement pourrait se produire. Quelques précédents.',            couleur: '#f59e0b' },
-    { niveau: 3, label: 'Forte',        description: 'L\'événement devrait se produire. Précédents fréquents.',            couleur: '#f97316' },
-    { niveau: 4, label: 'Maximale',     description: 'L\'événement se produira certainement. Attaques en cours.',          couleur: '#ef4444' },
-  ],
-  seuilsMatrice: [
-    { scoreMin: 1,  scoreMax: 4,  label: 'Faible',   couleur: '#22c55e' },
-    { scoreMin: 5,  scoreMax: 8,  label: 'Modéré',   couleur: '#f59e0b' },
-    { scoreMin: 9,  scoreMax: 12, label: 'Élevé',    couleur: '#f97316' },
-    { scoreMin: 13, scoreMax: 25, label: 'Critique',  couleur: '#ef4444' },
-  ],
-  matriceMode: 'QUANTITATIVE',
-  matriceQualitative: null,
-}
-
-const DEFAUT_5: Config = {
-  nbNiveaux: 5,
-  echelleGravite: [
-    { niveau: 1, label: 'Mineure',         description: 'Conséquences négligeables. Aucun impact opérationnel.',                        couleur: '#22c55e' },
-    { niveau: 2, label: 'Significative',   description: 'Conséquences significatives mais limitées. Mode dégradé.',                    couleur: '#84cc16' },
-    { niveau: 3, label: 'Grave',           description: 'Conséquences importantes. Forte dégradation, mode très dégradé.',              couleur: '#f59e0b' },
-    { niveau: 4, label: 'Critique',        description: 'Conséquences désastreuses, survie de l\'organisation menacée.',                 couleur: '#ef4444' },
-    { niveau: 5, label: 'Catastrophique',  description: 'Conséquences sectorielles ou régaliennes au-delà de l\'organisation.',         couleur: '#7f1d1d' },
-  ],
-  echelleVraisemblance: [
-    { niveau: 1, label: 'Très improbable', description: 'L\'événement ne devrait pas se produire. Aucun précédent.',                   couleur: '#22c55e' },
-    { niveau: 2, label: 'Minime',          description: 'L\'événement ne devrait pas se produire. Précédents rares.',                  couleur: '#84cc16' },
-    { niveau: 3, label: 'Significative',   description: 'L\'événement pourrait se produire. Quelques précédents.',                     couleur: '#f59e0b' },
-    { niveau: 4, label: 'Forte',           description: 'L\'événement devrait se produire. Précédents fréquents.',                     couleur: '#ef4444' },
-    { niveau: 5, label: 'Maximale',        description: 'L\'événement se produira certainement. Attaques en cours.',                   couleur: '#7f1d1d' },
-  ],
-  seuilsMatrice: [
-    { scoreMin: 1,  scoreMax: 4,  label: 'Faible',    couleur: '#22c55e' },
-    { scoreMin: 5,  scoreMax: 9,  label: 'Modéré',    couleur: '#f59e0b' },
-    { scoreMin: 10, scoreMax: 16, label: 'Élevé',     couleur: '#f97316' },
-    { scoreMin: 17, scoreMax: 25, label: 'Critique',  couleur: '#ef4444' },
-  ],
-  matriceMode: 'QUANTITATIVE',
-  matriceQualitative: null,
-}
+/** Échelles livrées (source unique : lib/configuration-defaults). */
+const configParDefaut = (nbNiveaux: number): Config => ({ ...buildDefaultConfig(nbNiveaux), matriceMode: 'QUANTITATIVE', matriceQualitative: null })
 
 // ─── Éléments d'affichage ─────────────────────────────────────────────────────
 
@@ -162,6 +116,8 @@ export default function ConfigurationPage() {
   // Libellés d'échelle par défaut (« Limitée »…) et codes de traitement (REDUIRE…)
   // traduits dans les noms accessibles ; un libellé personnalisé reste tel quel.
   const trL = (l: string) => (t.scaleDefaults as Record<string, string>)[l] ?? l
+  // Paliers de risque : libellés livrés traduits, libellés personnalisés inchangés.
+  const trP = (l: string) => traduirePalier(l, t.niveauxRisque)
   const trStrat = (code: string) => (t.strategyLabels as Record<string, string>)[code] ?? code
   const { CATEGORIES_BIENS_SUPPORTS, TYPES_ACTION_ELEMENTAIRE } = useEbiosData()
   const { data: session } = useSession()
@@ -187,7 +143,7 @@ export default function ConfigurationPage() {
   // Lien direct vers un onglet (ex. /configuration?section=tiers depuis la page Tiers), lu après le montage.
   useEffect(() => { { const sec = new URLSearchParams(window.location.search).get('section'); const cible = SECTIONS_CONFIG.find(s => s === sec); if (cible) setSection(cible) } }, [])
 
-  const [config, setConfig] = useState<Config>(DEFAUT_4)
+  const [config, setConfig] = useState<Config>(() => configParDefaut(4))
   // Échelle commune à l'instance : seul le SUPER_ADMIN la modifie dès qu'il y a plusieurs organisations (`modifiable`, renvoyé par l'API).
   const [echellesModifiables, setEchellesModifiables] = useState(true)
   const peutEditerEchelles = isAdmin && echellesModifiables
@@ -294,7 +250,7 @@ export default function ConfigurationPage() {
             nbNiveaux: data.nbNiveaux ?? 4,
             echelleGravite: data.echelleGravite,
             echelleVraisemblance: data.echelleVraisemblance,
-            seuilsMatrice: data.seuilsMatrice ?? DEFAUT_4.seuilsMatrice,
+            seuilsMatrice: data.seuilsMatrice ?? configParDefaut(4).seuilsMatrice,
             matriceMode: data.matriceMode === 'QUALITATIVE' ? 'QUALITATIVE' : 'QUANTITATIVE',
             matriceQualitative: data.matriceQualitative ?? null,
           })
@@ -731,7 +687,7 @@ export default function ConfigurationPage() {
   }
 
   function switchNiveaux(n: 4 | 5) {
-    setConfig(n === 5 ? { ...DEFAUT_5 } : { ...DEFAUT_4 })
+    setConfig(configParDefaut(n))
   }
 
   function updateGravite(idx: number, field: keyof NiveauEchelle, value: string) {
@@ -795,7 +751,7 @@ export default function ConfigurationPage() {
     const res = await fetch('/api/configuration', { method: 'DELETE' })
     setEchellesErreur(!res.ok)
     if (!res.ok) return
-    setConfig({ ...DEFAUT_4 })
+    setConfig(configParDefaut(4))
     setSaved(true)
   }
   // Confirmation accessible (#1) au lieu de confirm() natif
@@ -1284,7 +1240,7 @@ export default function ConfigurationPage() {
                                 aria-label={`${trL(v.label)} / ${trL(g.label)}`}
                               >
                                 {config.seuilsMatrice.map((s, si) => (
-                                  <option key={si} value={s.label}>{trL(s.label)}</option>
+                                  <option key={si} value={s.label}>{trP(s.label)}</option>
                                 ))}
                               </select>
                             </td>
@@ -1347,7 +1303,7 @@ export default function ConfigurationPage() {
                             <td key={v.niveau} className="h-16 rounded-lg border-2 px-0.5 py-1 text-center align-middle" style={{ backgroundColor: `${color}22`, borderColor: color }}>
                               <span className="block text-lg font-bold text-gray-900">{g.niveau * v.niveau}</span>
                               <span className="inline-block max-w-full rounded-sm px-1 py-0.5 text-xs font-medium wrap-break-word sm:px-1.5"
-                                style={{ backgroundColor: color, color: readableTextColor(color) }}>{trL(getLabelForScore(g.niveau, v.niveau))}</span>
+                                style={{ backgroundColor: color, color: readableTextColor(color) }}>{trP(getLabelForScore(g.niveau, v.niveau))}</span>
                             </td>
                           )
                         })}
@@ -1366,7 +1322,7 @@ export default function ConfigurationPage() {
                       <span className="inline-flex h-9 min-w-16 shrink-0 items-center justify-center rounded-lg px-2 font-bold whitespace-nowrap"
                         style={{ backgroundColor: s.couleur, color: readableTextColor(s.couleur) }}>{s.scoreMin}–{s.scoreMax}</span>
                       <span className="min-w-0">
-                        <span className="block font-semibold text-gray-900 wrap-break-word">{trL(s.label)}</span>
+                        <span className="block font-semibold text-gray-900 wrap-break-word">{trP(s.label)}</span>
                         <span className="block text-sm text-gray-600">{t.config.scoreRangeLabel} {s.scoreMin} → {s.scoreMax}</span>
                       </span>
                     </li>

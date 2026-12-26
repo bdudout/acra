@@ -28,8 +28,8 @@ import RiskActionsPanel, { type ActionsSummary } from '@/components/RiskActionsP
 import RiskTiersPanel from '@/components/RiskTiersPanel'
 import PropositionsRisquesTic from '@/components/PropositionsRisquesTic'
 import AutocompleteInput from '@/components/AutocompleteInput'
-import { resolveScaleConfig, getRiskLevelFromSeuils, type ScaleConfig, type EchelleNiveau, type Seuil } from '@/lib/risk-scale'
-import { readableTextColor } from '@/lib/contrast-color'
+import { creerClasseur, libelleFiltreNiveau, resolveScaleConfig, type ScaleConfig, type EchelleNiveau } from '@/lib/risk-scale'
+import PastilleNiveau from '@/components/PastilleNiveau'
 import ColumnMenu from '@/components/ColumnMenu'
 import { nextSort, type SortState, type SortDir } from '@/lib/table-sort'
 import { toggleColumnValue, onlyColumnValue, clearColumnFilter, type ColumnFilters } from '@/lib/table-filter'
@@ -40,14 +40,6 @@ import { PREFIXE_COLONNE, lireFiltreColonne, ecrireFiltreColonne, libellesColonn
 import { COLONNES_RISQUES, lireNiveau, type SyntheseRisques } from '@/lib/risk-items-liste'
 import SectorSuggestionsPanel from '@/components/SectorSuggestionsPanel'
 import Illustration from '@/components/ui/Illustration'
-
-/** Couleur (#) et libellé d'un niveau selon les seuils CONFIGURÉS (repli gris si la couleur est invalide). */
-function palier(n: number | null, seuils: Seuil[]): { hex: string; label: string } | null {
-  if (n == null) return null
-  const seuil = getRiskLevelFromSeuils(n, seuils)
-  const h = (seuil?.couleur ?? '').replace('#', '')
-  return { hex: /^[0-9a-fA-F]{6}$/.test(h) ? `#${h}` : '#9ca3af', label: seuil?.label ?? '' }
-}
 
 interface Risk {
   id: string; intitule: string; taxonomieCode: string | null; familleRisqueTic?: string | null; processusId: string | null
@@ -82,8 +74,8 @@ export default function RegistreRisques({ canEdit, canCreateProcesses = false, s
   const risks = useMemo(() => liste.data?.risks ?? [], [liste.data])
   const synthese = liste.data?.synthese ?? null
   const loading = liste.loading && !liste.data
-  // Deep-link pilotage : ?niveau=eleve|moyen|faible → pré-filtre par palier du niveau résiduel (appliqué par le serveur).
-  const filtreNiveau = lireNiveau(liste.param('niveau'))
+  // Deep-link pilotage : ?niveau=<rang> (anciens mots-clés eleve|moyen|faible acceptés) → pré-filtre par palier du niveau résiduel (appliqué par le serveur).
+  const filtreNiveau = lireNiveau(liste.param('niveau'), scaleConfig)
   const [taxo, setTaxo] = useState<TaxonomieNode[]>([])
   const [procs, setProcs] = useState<Proc[]>([])
   const [form, setForm] = useState<Form>(EMPTY)
@@ -208,11 +200,11 @@ export default function RegistreRisques({ canEdit, canCreateProcesses = false, s
   const enTeteId = useId()
   const [nbPropositions, setNbPropositions] = useState(0)
   // Note et palier écrits ensemble : la couleur n'est jamais seule à porter le niveau.
-  const niveau = (n: number | null) => {
-    const p = palier(n, scale.seuilsMatrice)
+  const classer = creerClasseur(scale)
+  const niveau = (n: number | null, gravite?: number | null, vraisemblance?: number | null) => {
+    const p = n == null ? null : classer({ score: n, gravite, vraisemblance })
     if (!p) return <span className="text-gray-600">—</span>
-    const label = (t.scaleDefaults as Record<string, string>)[p.label] ?? p.label
-    return <span className="inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-sm font-medium" style={{ backgroundColor: p.hex, color: readableTextColor(p.hex) }}>{label ? `${n} · ${label}` : n}</span>
+    return <PastilleNiveau niveau={p} score={n} trad={t.niveauxRisque} />
   }
 
   // Filtres de colonnes « façon tableur » : le serveur fournit les clés distinctes (code, nom, statut), l'écran
@@ -320,7 +312,7 @@ export default function RegistreRisques({ canEdit, canCreateProcesses = false, s
       {filtreNiveau && (
         <div className="mb-3 flex items-center gap-2 text-sm">
           <span className="px-2 py-0.5 rounded-full bg-ebios-100 text-ebios-800 dark:bg-ebios-500/15 dark:text-ebios-300 font-medium">
-            {filtreNiveau === 'eleve' ? t.pilotage.eleves : filtreNiveau === 'moyen' ? t.pilotage.moyens : t.pilotage.faibles}
+            {filtreNiveau === 'nonCote' ? t.cartographie.nonCotes : libelleFiltreNiveau(filtreNiveau, scale, t.niveauxRisque)}
           </span>
           <button onClick={() => liste.definir({ niveau: null })} className="inline-flex min-h-6 items-center gap-1 text-gray-600 underline hover:text-gray-900 pointer-coarse:min-h-11"><X size={14} aria-hidden="true" /> {t.actions.clearFilters}</button>
         </div>

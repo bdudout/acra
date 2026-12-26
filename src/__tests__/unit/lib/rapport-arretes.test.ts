@@ -1,4 +1,5 @@
 // Lot G3b — éditions arrêtées : RAD / RAS (R-RAD), registre d'informations TIC (R-TIC), dossier de comité (R-COM).
+import { totauxRisques } from '../../helpers/totaux-risques'
 import { describe, expect, it } from 'vitest'
 import {
   CODES_ARRETES, estEditionReglementaire, bloquantsRegistreTic, qualiteDe, buildRapportAppetence, buildRapportRegistreTic,
@@ -141,13 +142,13 @@ describe('constructeurs', () => {
     expect(t.lignes[0]).toEqual(['C-1', 'Hébergeur', 'LEI1', 'FR', { k: 'registreTic.typeOpt.CLOUD' }, 'Paiements', { k: 'registreTic.criticiteOpt.CRITIQUE' }, '2025-01-01', '', 'FR', { k: 'rapports.colsArr.non' }, { k: 'registreTic.complet' }])
   })
   it('R-COM : sections du dossier, valeurs « % » converties, points d\'attention', () => {
-    const pack = buildComitePack('RISQUES', { risques: { total: 10, eleve: 2, moyen: 3, faible: 5, nonCote: 0 }, actions: { total: 4, faits: 1, enRetard: 1, tauxAvancement: 25 }, appetit: { horsAppetit: 1, dansAppetit: 9, evalues: 10 } },
+    const pack = buildComitePack('RISQUES', { risques: totauxRisques({ total: 10, eleve: 2, moyen: 3, faible: 5, nonCote: 0 }), actions: { total: 4, faits: 1, enRetard: 1, tauxAvancement: 25 }, appetit: { horsAppetit: 1, dansAppetit: 9, evalues: 10 } },
       { risques: true, appetit: true, incidents: false, controles: false, audit: false, regulateur: false, kri: false, dora: false })
     const c = buildRapportComite(pack, periode, now, undefined, 'EUR')
     expect(c.code).toBe('R-COM')
     expect(c.sections.map(s => s.id)).toEqual(['com_risques', 'com_appetit', 'com_points'])
     expect(kpi(c, 'com_risques', 'com.avancement')).toEqual({ cle: 'com.avancement', valeur: 25, unite: 'pct' })
-    expect(kpi(c, 'com_risques', 'com.eleve')).toMatchObject({ valeur: 2, alerte: true })
+    expect(kpi(c, 'com_risques', 'com.niveau3')).toMatchObject({ valeur: 2, alerte: true, paliers: ['Majeur'] })
     const pts = c.sections.find(s => s.id === 'com_points')!.blocs[0]
     expect(pts.type === 'tableau' && pts.lignes).toEqual([[{ k: 'rapports.kpisArr.comPoints.horsAppetit' }, 1], [{ k: 'rapports.kpisArr.comPoints.actionsEnRetard' }, 1]])
   })
@@ -170,7 +171,7 @@ describe('comparerKpis (N vs N-1)', () => {
 
 describe('i18n ×5 : sections, KPI et colonnes des éditions arrêtées', () => {
   const pack = buildComitePack('RISQUES', {
-    risques: { total: 1, eleve: 1, moyen: 0, faible: 0, nonCote: 0 }, actions: { total: 1, faits: 0, enRetard: 1, tauxAvancement: 0 }, appetit: { horsAppetit: 1, dansAppetit: 0, evalues: 1 },
+    risques: totauxRisques({ total: 1, eleve: 1, moyen: 0, faible: 0, nonCote: 0 }), actions: { total: 1, faits: 0, enRetard: 1, tauxAvancement: 0 }, appetit: { horsAppetit: 1, dansAppetit: 0, evalues: 1 },
     incidents: { total: 1, ouverts: 1, perteNette: 10, aQualifier: 1 }, controles: { tauxConformite: 50, anomalies: 1 }, audit: { critiques: 1, recosEnRetard: 1 },
     regulateur: { echues: 1, sous30j: 1 }, kri: { enAlerte: 1, critique: 1 }, dora: { majeurs: 1, evalues: 1 },
   }, { risques: true, appetit: true, incidents: true, controles: true, audit: true, regulateur: true, kri: true, dora: true })
@@ -187,7 +188,7 @@ describe('i18n ×5 : sections, KPI et colonnes des éditions arrêtées', () => 
       for (const c of contenus) for (const s of c.sections) {
         expect(titreSection(s.id, tr), s.id).not.toBe(s.id)
         for (const b of s.blocs) {
-          if (b.type === 'kpis') for (const k of b.items) expect(libelleKpi(k.cle, tr), k.cle).not.toBe(k.cle)
+          if (b.type === 'kpis') for (const k of b.items) expect(libelleKpi(k.cle, tr, k.paliers), k.cle).not.toBe(k.cle)
           if (b.type === 'texte') expect(tr(b.cle), b.cle).toBeTruthy()
           if (b.type === 'tableau') {
             for (const col of b.colonnes) expect(libelleColonne(col, tr), col).not.toBe(col)

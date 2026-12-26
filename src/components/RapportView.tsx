@@ -135,7 +135,7 @@ export default function RapportView({ id }: { id: string }) {
               {b.items.map(k => {
                 const d = e.deltas?.[`${s.id}.${k.cle}`]
                 return (
-                  <div key={k.cle}><dt className="text-sm text-gray-600 dark:text-gray-300">{libelleKpi(k.cle, tr)}</dt>
+                  <div key={k.cle}><dt className="text-sm text-gray-600 dark:text-gray-300">{libelleKpi(k.cle, tr, k.paliers)}</dt>
                     <dd className={`text-2xl font-bold tabular-nums ${k.alerte ? 'text-red-700 dark:text-red-300' : 'text-gray-800 dark:text-gray-100'}`}>{formaterKpi(k, c.deviseReference, locale, tr)}
                       {d && <span className="ml-1.5 text-sm font-normal text-gray-600 dark:text-gray-300" title={r.deltaArr}>{signe(d.delta, locale)}</span>}</dd></div>
                 )

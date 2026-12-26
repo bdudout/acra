@@ -160,7 +160,7 @@ Gesamtes operationelles Risiko eines Projekts, Vorgehen nach **ISO 31000:2018**:
 - **Excel (.xlsx)**-Export mit allen tabellarischen Daten pro Blatt
 - **JSON**-Export (vollständiges, re-importierbares Backup) und **CSV** (tabellarische Daten)
 - Analyse-Import aus JSON oder CSV
-- **Gremien-Pakete** (PDF) mit einem **Banner „Gesamtrisikoniveau"** (Ampel HOCH / MITTEL / BEHERRSCHT) sowie einer **Risiko-Heatmap** (Schwere × Eintrittswahrscheinlichkeit) — die Kernaussage einer Vorstandsvorlage auf einen Blick
+- **Gremien-Pakete** (PDF) mit einem **Banner „Gesamtrisikoniveau"** (Ampel SCHWERWIEGEND / MÄSSIG / GERING) sowie einer **Risiko-Heatmap** (Schwere × Eintrittswahrscheinlichkeit) — die Kernaussage einer Vorstandsvorlage auf einen Blick
 
 ### 🗄️ Datenschutz (DSB / DSGVO)
 

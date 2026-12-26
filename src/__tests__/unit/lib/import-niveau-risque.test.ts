@@ -21,6 +21,20 @@ describe('divergencesNiveauRisque', () => {
     expect(divergencesNiveauRisque([risque({ externalId: 'R1', gravity: 3, likelihood: 2, riskLevel: 'modere' })])).toEqual([])
     expect(divergencesNiveauRisque([risque({ externalId: 'R2', gravity: 3, likelihood: 2, riskLevel: 'Critique' })])).toEqual(['risk_level_differs:R2:Critique:Modéré'])
   })
+  it('anciens et nouveaux libellés livrés, dans les cinq langues : même palier', () => {
+    const avertis = (gravity: number, likelihood: number, ...libelles: string[]) => libelles.filter(riskLevel => divergencesNiveauRisque([risque({ externalId: 'R', gravity, likelihood, riskLevel })]).length > 0)
+    expect(avertis(1, 2, 'Mineur', 'Faible', 'Minor', 'Low', 'Gering', 'Niedrig', 'Menor', 'Bajo', 'Minore', 'Basso')).toEqual([])
+    expect(avertis(3, 2, 'Modéré', 'Moyen', 'Moderate', 'Medium', 'Mäßig', 'Mittel', 'Moderado', 'Medio', 'Moderato')).toEqual([])
+    expect(avertis(3, 3, 'Majeur', 'Élevé', 'Major', 'High', 'Schwerwiegend', 'Hoch', 'Mayor', 'Alto', 'Maggiore', 'Elevato')).toEqual([])
+    expect(avertis(4, 4, 'Critique', 'Critical', 'Kritisch', 'Crítico', 'Critico')).toEqual([])
+    // Une vraie divergence reste signalée, avec le libellé de l'organisation.
+    expect(divergencesNiveauRisque([risque({ externalId: 'R', gravity: 4, likelihood: 4, riskLevel: 'Élevé' })])).toEqual(['risk_level_differs:R:Élevé:Critique'])
+  })
+  it('échelle personnalisée aux libellés d’avant : les nouveaux libellés restent reconnus', () => {
+    const seuilsMatrice = [{ scoreMin: 1, scoreMax: 5, label: 'Faible', couleur: '#0f0' }, { scoreMin: 6, scoreMax: 25, label: 'Élevé', couleur: '#f00' }]
+    expect(divergencesNiveauRisque([risque({ externalId: 'R', gravity: 3, likelihood: 2, riskLevel: 'Majeur' })], { seuilsMatrice })).toEqual([])
+    expect(divergencesNiveauRisque([risque({ externalId: 'R', gravity: 3, likelihood: 2, riskLevel: 'Mineur' })], { seuilsMatrice })).toEqual(['risk_level_differs:R:Mineur:Élevé'])
+  })
   it('libellé inconnu de la matrice (autre vocabulaire) : pas de faux avertissement', () => {
     expect(divergencesNiveauRisque([risque({ externalId: 'R1', gravity: 3, likelihood: 2, riskLevel: 'Rouge' })])).toEqual([])
   })

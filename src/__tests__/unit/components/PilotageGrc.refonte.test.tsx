@@ -1,4 +1,5 @@
 // Refonte 2026-12 (vue 03) : mêmes indicateurs, exports, filtres et liens (keep) ; niveau global avec libellé ; indicateurs par domaine.
+import { totauxRisques } from '../../helpers/totaux-risques'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -19,7 +20,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), usePat
 
 const p = fr.pilotage
 const grid = { gravites: [4, 3, 2, 1], vraisemblances: [1, 2, 3, 4], counts: { 4: { 2: 2 }, 3: { 3: 1 } }, buckets: { 4: { 2: 'moyen' }, 3: { 3: 'faible' } }, couleurs: { 4: { 2: '#facc15' } } } as never
-const risques = { total: 14, eleve: 0, moyen: 8, faible: 6, nonCote: 0, grid }
+const risques = totauxRisques({ total: 14, eleve: 0, moyen: 8, faible: 6, nonCote: 0, grid })
 const actions = { total: 4, faits: 0, enCours: 1, aFaire: 3, enRetard: 1, tauxAvancement: 0 }
 const rollup = (ras: boolean) => ({
   active: true, orgCount: 1, modules: { incidents: true, controles: true, audit: true, appetit: true, ras, kri: true, reglementaire: true },
@@ -70,7 +71,7 @@ describe('pilotage — contenu conservé', () => {
     render(<PilotageGrc />)
     await screen.findByText(p.heatmapTitle)
     const attendus: [string, string, string][] = [
-      [p.total, '14', '/registre'], [p.eleves, '0', '/registre?niveau=eleve'], [p.moyens, '8', '/registre?niveau=moyen'], [p.faibles, '6', '/registre?niveau=faible'],
+      [p.total, '14', '/registre'], ['Critique', '0', '/registre?niveau=4'], ['Majeur', '0', '/registre?niveau=3'], ['Modéré', '8', '/registre?niveau=2'], ['Mineur', '6', '/registre?niveau=1'],
       [p.incidentsOuverts, '5', '/incidents?statut=OUVERTS'], [p.tauxConformite, '50%', '/controles'], [p.anomalies, '1', '/controles?vue=anomalies'],
       [p.constatsCritiques, '1', '/audit?constat=critique'], [p.recosEnRetard, '2', '/audit?reco=retard'], [p.horsAppetit, '6', '/cartographie'], [p.dansAppetit, '8.14', '/cartographie'],
       [p.kriCritiques, '1', '/kri?statut=CRITIQUE'], [p.kriEnAlerte, '3', '/kri?statut=ALERTE'],

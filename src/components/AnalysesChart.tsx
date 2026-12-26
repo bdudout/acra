@@ -4,13 +4,14 @@
 //
 // Carte récapitulative d'une analyse EBIOS : statut, atelier courant, compteurs
 // (sources de risque, scénarios, risques, mesures) et niveaux de risque
-// inhérent/résiduel via getRiskTier. Cliquable → ouvre l'analyse.
+// classés selon l'échelle de leur organisation. Cliquable → ouvre l'analyse.
 
 import { CheckCircle2, Landmark, Settings } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useTranslation } from '@/lib/i18n/context'
-import { getRiskTier } from '@/lib/risk-scale'
+import { compterNiveaux, traduirePalier, type NiveauDeRisque } from '@/lib/risk-scale'
+import { couleurPalier } from '@/components/PastilleNiveau'
 import { cleLibelleMethode, estFinalisee, parcoursEnAteliers } from '@/lib/dashboard-statut'
 import { avancementAnalyse, cleLibelleStatut } from '@/lib/analyse-statut-affichage'
 
@@ -25,13 +26,15 @@ interface Analyse {
   methode?: string | null
   updatedAt: Date | string
   isSocle?: boolean
-  risques: { niveauRisque: number; niveauResiduel: number | null; strategie: string }[]
+  risques: { niveauRisque: number; niveauResiduel: number | null; strategie: string; niveau: NiveauDeRisque | null }[]
   mesures: { statut: string; priorite: number }[]
   _count: { sourcesRisque: number; scenariosStrategiques: number; risques: number; mesures: number }
 }
 
 interface Props {
   analyses: Analyse[]
+  /** Paliers de l'échelle affichée, du plus bas au plus haut. */
+  niveaux: NiveauDeRisque[]
 }
 
 const STRAT_COLORS: Record<string, string> = {
@@ -42,17 +45,11 @@ const STRAT_COLORS: Record<string, string> = {
   SURVEILLER: '#8b5cf6',
 }
 
-function getNiveauColor(n: number) {
-  if (n >= 12) return '#ef4444'
-  if (n >= 8)  return '#f97316'
-  if (n >= 4)  return '#f59e0b'
-  return '#22c55e'
-}
-
-export default function AnalysesChart({ analyses }: Props) {
+export default function AnalysesChart({ analyses, niveaux }: Props) {
   const { t } = useTranslation()
   const router = useRouter()
   const c = t.dashboard.chart
+  const nom = (n: NiveauDeRisque) => traduirePalier(n.label, t.niveauxRisque)
 
   if (analyses.length === 0) return null
 
@@ -62,7 +59,7 @@ export default function AnalysesChart({ analyses }: Props) {
 
   const colonnes: [string, string][] = [
     [c.colAnalyse, 'text-left pr-3'], [c.colProgress, 'text-left px-2'], [c.colSR, 'text-right px-2'], [c.colScenarios, 'text-right px-2'],
-    [c.colRisks, 'text-left px-2'], [c.colCritical, 'text-right px-2'], [c.colProfile, 'text-left pl-3'],
+    [c.colRisks, 'text-left px-2'], [nom(niveaux[niveaux.length - 1]), 'text-right px-2'], [c.colProfile, 'text-left pl-3'],
   ]
   // Téléphone : chaque ligne devient une carte, chaque valeur porte le nom de sa colonne (rôles ARIA explicites : `display` les efface).
   const cellule = 'max-sm:flex max-sm:min-h-6 max-sm:items-center max-sm:justify-between max-sm:gap-3 sm:py-3 sm:px-2'
@@ -83,10 +80,8 @@ export default function AnalysesChart({ analyses }: Props) {
               const fini = estFinalisee(a.statut)
               const enAteliers = parcoursEnAteliers(a.methode)
               const pct = avancementAnalyse(a.statut, a.atelierCourant)
-              const critiques = a.risques.filter(r => getRiskTier(r.niveauRisque) === 'critique').length
-              const moyens = a.risques.filter(r => getRiskTier(r.niveauRisque) === 'eleve').length
-              const moderes = a.risques.filter(r => getRiskTier(r.niveauRisque) === 'modere').length
-              const faibles = a.risques.filter(r => getRiskTier(r.niveauRisque) === 'faible').length
+              const profil = compterNiveaux(a.risques.map(r => r.niveau), niveaux).reverse()
+              const critiques = profil[0].nombre
 
               return (
                 <tr
@@ -143,7 +138,7 @@ export default function AnalysesChart({ analyses }: Props) {
                     </div>
                   </td>
                   <td role="cell" className={`${cellule} sm:text-right`}>
-                    {intitule(c.colCritical)}
+                    {intitule(nom(niveaux[niveaux.length - 1]))}
                     {critiques > 0 ? (
                       <span className="inline-block text-sm font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700">
                         {critiques}
@@ -156,23 +151,14 @@ export default function AnalysesChart({ analyses }: Props) {
                     {intitule(c.colProfile)}
                     {a.risques.length > 0 ? (
                       <div className="flex gap-0.5 items-center" role="img"
-                        aria-label={([[critiques, c.labelCritique], [moyens, c.labelEleve], [moderes, c.labelModere], [faibles, c.labelFaible]] as const).filter(([n]) => n > 0).map(([n, l]) => `${l} : ${n}`).join(', ')}>
+                        aria-label={profil.filter(n => n.nombre > 0).map(n => `${nom(n)} : ${n.nombre}`).join(', ')}>
                         {/* Stacked mini-bar */}
-                        {[
-                          { count: critiques, color: '#ef4444', label: c.labelCritique },
-                          { count: moyens,    color: '#f97316', label: c.labelEleve },
-                          { count: moderes,   color: '#f59e0b', label: c.labelModere },
-                          { count: faibles,   color: '#22c55e', label: c.labelFaible },
-                        ].filter(s => s.count > 0).map((s, i) => (
+                        {profil.filter(n => n.nombre > 0).map(n => (
                           <div
-                            key={i}
-                            title={`${s.count} ${s.label}`}
+                            key={n.rang}
+                            title={`${n.nombre} ${nom(n)}`}
                             className="h-4 rounded-xs shrink-0"
-                            style={{
-                              width: `${(s.count / a.risques.length) * 64}px`,
-                              backgroundColor: s.color,
-                              minWidth: s.count > 0 ? '6px' : 0,
-                            }}
+                            style={{ width: `${(n.nombre / a.risques.length) * 64}px`, backgroundColor: couleurPalier(n), minWidth: '6px' }}
                           />
                         ))}
                       </div>
@@ -189,22 +175,12 @@ export default function AnalysesChart({ analyses }: Props) {
 
       {/* Légende */}
       <div className="flex flex-wrap gap-x-4 gap-y-1 pt-3 border-t border-gray-200 text-sm text-gray-600">
-        <div className="flex items-center gap-1.5">
-          <div className="w-3 h-3 rounded-xs" style={{ backgroundColor: '#ef4444' }} />
-          <span>{c.legendCritical}</span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <div className="w-3 h-3 rounded-xs" style={{ backgroundColor: '#f97316' }} />
-          <span>{c.legendHigh}</span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <div className="w-3 h-3 rounded-xs" style={{ backgroundColor: '#f59e0b' }} />
-          <span>{c.legendMedium}</span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <div className="w-3 h-3 rounded-xs" style={{ backgroundColor: '#22c55e' }} />
-          <span>{c.legendLow}</span>
-        </div>
+        {[...niveaux].reverse().map(n => (
+          <div key={n.rang} className="flex items-center gap-1.5">
+            <div className="w-3 h-3 rounded-xs" style={{ backgroundColor: couleurPalier(n) }} />
+            <span>{nom(n)}</span>
+          </div>
+        ))}
         <div className="sm:ml-auto">{c.srLegend}</div>
       </div>
     </div>

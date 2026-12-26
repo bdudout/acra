@@ -15,7 +15,7 @@ const VALIDATION_STYLE = {
   AUCUNE: 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200',
 } as const
 
-export default function ProjetsSuivi({ synthese }: { synthese: ProjetsSynthese }) {
+export default function ProjetsSuivi({ synthese, niveauxHauts }: { synthese: ProjetsSynthese; niveauxHauts: string }) {
   const { t, locale } = useTranslation()
   const p = t.pilotage.projets
   const kpis: [string, number, string][] = [
@@ -40,7 +40,7 @@ export default function ProjetsSuivi({ synthese }: { synthese: ProjetsSynthese }
           <table className="w-full text-sm">
             <thead><tr className="text-left text-xs text-gray-600 border-b border-gray-200 dark:border-gray-700">
               <th className="py-2 pr-3">{p.colProjet}</th><th className="py-2 pr-3">{p.colStatut}</th><th className="py-2 pr-3">{p.colRisques}</th>
-              <th className="py-2 pr-3">{p.colEleves}</th><th className="py-2 pr-3">{p.colValidation}</th><th className="py-2">{p.colEcheance}</th>
+              <th className="py-2 pr-3">{niveauxHauts}</th><th className="py-2 pr-3">{p.colValidation}</th><th className="py-2">{p.colEcheance}</th>
             </tr></thead>
             <tbody>
               {synthese.projets.slice(0, 12).map(pr => (

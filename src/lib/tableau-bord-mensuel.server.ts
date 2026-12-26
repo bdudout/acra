@@ -10,6 +10,7 @@ import { sanitizeRelancesConfig } from './relances'
 import { cleanAppetitConfig } from './appetit'
 import { isGrcActive } from './projet360'
 import { niveauRisque } from './risk-item'
+import { getEffectiveScaleConfig } from './configuration-server'
 import { construireTableauBord, moisEcoule, type TableauBord } from './tableau-bord-mensuel'
 import { sendEmail } from './email'
 import { SELECT_LIENS_PLAN } from './plan-action-ajustement'
@@ -42,6 +43,7 @@ async function donneesOrganisation(orgId: string, cfg: Awaited<ReturnType<typeof
     cfg.derogationsActive ? prisma.derogation.count({ where: { ...org, statut: { in: ['DEMANDEE', 'DOUBLE_REGARD', 'VALIDATION_METIER'] } } }) : 0,
     cfg.controlePermanentActive ? prisma.preconisation.count({ where: { ...org, statut: 'RESOLU' } }) : 0,
   ])
+  const echelle = cfg.registreRisquesActive ? await getEffectiveScaleConfig(orgId) : null
   const lecteur = lecteurDePlans(() => plans)
   return async u => construireTableauBord({
     modules: {
@@ -49,7 +51,8 @@ async function donneesOrganisation(orgId: string, cfg: Awaited<ReturnType<typeof
       audit: cfg.auditInterneActive, kri: !!cfg.kriActive, derogations: cfg.derogationsActive,
     },
     appetit: appetit.seuilGlobal != null || Object.keys(appetit.parCategorie).length > 0 ? appetit : null,
-    risques: risques.map(r => ({ intitule: r.intitule, taxonomieCode: r.taxonomieCode, niveauInherent: niveauRisque(r.graviteInherente, r.vraisemblanceInherente), niveauResiduel: niveauRisque(r.graviteResiduelle, r.vraisemblanceResiduelle) })),
+    echelle,
+    risques: risques.map(r => ({ ...r, niveauInherent: niveauRisque(r.graviteInherente, r.vraisemblanceInherente), niveauResiduel: niveauRisque(r.graviteResiduelle, r.vraisemblanceResiduelle) })),
     plans: await Promise.all(plans.map(async p => ({ titre: (await lecteur.lit(orgId, u, p)) ? p.titre : null, statut: p.statut, echeance: p.echeance }))),
     incidents: incidents.map(i => ({ ...i, montantBrut: i.montantBrut == null ? null : Number(i.montantBrut), recuperations: i.recuperations == null ? null : Number(i.recuperations) })),
     executions, constats, preconisations,

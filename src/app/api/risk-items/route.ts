@@ -18,6 +18,7 @@ import { lirePagination, paginer, trier } from '@/lib/pagination'
 import { lireFiltresColonnes } from '@/lib/liste-colonnes'
 import { chargerRisquesLegers } from '@/lib/risk-items-liste.server'
 import { TRIS_RISQUES, COLONNES_RISQUES, baseRisques, filtrerRisques, lireNiveau, syntheseRisques, valeurTriRisque, type RisqueLeger } from '@/lib/risk-items-liste'
+import { getEffectiveScaleConfig } from '@/lib/configuration-server'
 import { cleanAppetitConfig } from '@/lib/appetit'
 import { statutCreationRegistre } from '@/lib/double-validation'
 import { demanderAcceptationRegistre } from '@/lib/double-validation.server'
@@ -51,7 +52,8 @@ export const GET = withAccess({ org: 'none' }, async (req, { user }) => {
   if (pg) {
     // Lot V1 : requête LÉGÈRE sur tout le registre (filtres, tri, compteurs), détail de la seule page.
     const legers: RisqueLeger[] = await chargerRisquesLegers(orgId)
-    const base = baseRisques(legers, lireNiveau(sp.get('niveau')))
+    const echelle = sp.get('niveau') ? await getEffectiveScaleConfig(orgId) : null
+    const base = baseRisques(legers, lireNiveau(sp.get('niveau'), echelle), echelle)
     synthese = syntheseRisques(legers, base)
     const filtres = filtrerRisques(base, { q: pg.q, colonnes: lireFiltresColonnes(sp, COLONNES_RISQUES) })
     // Tri par avancement du plan d'action : seul cas où les actions de tout le registre sont lues (statut + échéance).

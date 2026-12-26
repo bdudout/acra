@@ -58,3 +58,16 @@ export function contrastRatio(hexFg: string, hexBg: string, opacite = 1): number
   const L2 = relativeLuminance(bg)
   return (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05)
 }
+
+/**
+ * Encre lisible sur fond blanc (4,5:1) dérivée d'une couleur configurée : la couleur elle-même si elle contraste assez,
+ * sinon la même teinte assombrie. Pour les exports où le niveau est écrit en couleur. Couleur invalide → `DARK_TEXT`.
+ */
+export function encreSurBlanc(hex: string): string {
+  const rgb = hexToRgb(hex)
+  if (!rgb) return DARK_TEXT
+  const enHex = (f: number) => '#' + [rgb.r, rgb.g, rgb.b].map(c => Math.round(c * f).toString(16).padStart(2, '0')).join('')
+  let f = 1
+  while (f > 0.1 && contrastRatio(enHex(f), LIGHT_TEXT) < 4.5) f -= 0.05
+  return enHex(f)
+}

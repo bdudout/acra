@@ -3,6 +3,7 @@
 // Synthèse, Registre, Vulnérabilités, Mesures, Plans d'action. Tous les textes
 // saisis passent par `sanitizeForSpreadsheet` (injection de formule neutralisée).
 
+import { libellePalier } from '@/lib/niveaux-risque-i18n'
 import ExcelJS from 'exceljs'
 import { sanitizeForSpreadsheet } from '@/lib/spreadsheet-safe'
 import { reportStrings, criterionText, type DirectReport } from '@/lib/rapport-methode-directe'
@@ -34,7 +35,7 @@ export async function buildDirectReportWorkbook(report: DirectReport, locale: st
     ['', ''],
     [S.total, sy.total], [S.toTreat, sy.aTraiter], [S.acceptable, sy.acceptables], [S.noOwner, sy.sansProprietaire],
     [S.measures, sy.mesures], [S.plans, sy.plans], ['', ''], [S.byBand, ''],
-    ...sy.parPalier.map(p => [p.label, p.count] as [string, unknown]),
+    ...sy.parPalier.map(p => [libellePalier(p.label, locale), p.count] as [string, unknown]),
     ['', ''], [S.evalNote, ''],
   ]
   for (const [k, v] of lines) syn.addRow([cell(k), cell(v)])
@@ -47,7 +48,7 @@ export async function buildDirectReportWorkbook(report: DirectReport, locale: st
     report.registre.map(r => [
       r.ref, r.nom, ...(report.synthese.parDomaine.length ? [r.domaine ? (S.domainLabels[r.domaine] ?? r.domaine) : S.unclassified] : []), r.proprietaire ?? '', r.brut.gravite, r.brut.vraisemblance, r.brut.niveau,
       r.actuel.gravite, r.actuel.vraisemblance, r.actuel.niveau, r.residuel.gravite, r.residuel.vraisemblance, r.residuel.niveau,
-      r.palier.label, r.decision === 'treat' ? S.decisionTreat : S.decisionAccept, criterionText(r, S), S.strategies[r.strategie] ?? r.strategie,
+      libellePalier(r.palier.label, locale), r.decision === 'treat' ? S.decisionTreat : S.decisionAccept, criterionText(r, S, locale), S.strategies[r.strategie] ?? r.strategie,
       r.nbMesures, r.nbPlans,
     ]),
     [6, 44, ...(report.synthese.parDomaine.length ? [20] : []), 20, 7, 7, 8, 7, 7, 8, 7, 7, 8, 12, 12, 20, 12, 9, 9])

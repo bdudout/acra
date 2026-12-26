@@ -160,7 +160,7 @@ Rischio operativo completo di un progetto, approccio **ISO 31000:2018**: questio
 - Esportazione **Excel (.xlsx)** con tutti i dati tabellari per foglio
 - Esportazione **JSON** (backup completo, reimportabile) e **CSV** (dati tabellari)
 - Importazione di analisi da JSON o CSV
-- **Pacchetti per i comitati** (PDF) con un **banner «livello di rischio complessivo»** (semaforo ALTO / MODERATO / SOTTO CONTROLLO) e una **heatmap** di rischio (gravità × probabilità) — il messaggio di un dossier a colpo d'occhio
+- **Pacchetti per i comitati** (PDF) con un **banner «livello di rischio complessivo»** (semaforo MAGGIORE / MODERATO / MINORE) e una **heatmap** di rischio (gravità × probabilità) — il messaggio di un dossier a colpo d'occhio
 
 ### 🗄️ Protezione dei dati (DPO / GDPR)
 

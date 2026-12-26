@@ -62,7 +62,7 @@ describe('11/82 — risques', () => {
   it('brut → résiduel, réduction et stratégie sur chaque risque ; ajout manuel et suppression', () => {
     monter()
     const ligne = screen.getByRole('button', { name: /Risque Alpha/, expanded: false })
-    expect(ligne).toHaveTextContent(/Critique \(12\).*Faible \(3\).*-75%.*Réduire/)
+    expect(ligne).toHaveTextContent(/12 · Critique.*3 · Mineur.*-75%.*Réduire/)
     fireEvent.click(screen.getByRole('button', { name: `${fr.delete} — Risque Alpha` }))
     expect(screen.getByText(fr.deleteDialog.risque)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: a5.riskAddBtn }))
@@ -95,7 +95,7 @@ describe('64 — fiche risque', () => {
     expect(curseurs.map(c => c.getAttribute('aria-label'))).toEqual([a5.graviteLabel, a5.graviteResLabel, a5.vraisLabel, a5.vraisResLabel])
     for (const c of curseurs) expect(c.getAttribute('aria-valuetext')).toMatch(/^[GV]\d — \S+/)
     fireEvent.change(curseurs[3], { target: { value: '2' } })
-    expect(screen.getByRole('button', { name: /Risque Alpha/, expanded: true })).toHaveTextContent('Modéré (6)')
+    expect(screen.getByRole('button', { name: /Risque Alpha/, expanded: true })).toHaveTextContent('6 · Modéré')
     fireEvent.click(screen.getByRole('button', { name: `${a5.addBtn} — ${a5.vulnResTitle}` }))
     fireEvent.click(screen.getByRole('button', { name: `${a5.addBtn} — ${a5.facteurTitle}` }))
     expect(screen.getByLabelText(a5.vulnResPh)).toBeInTheDocument()
@@ -173,7 +173,7 @@ describe('66 — plan de traitement', () => {
   })
   it('compteurs, stratégies, plan prioritaire daté, exports et fin d’atelier', () => {
     monter({ initialTab: 'synthese' })
-    for (const l of [a5.synthStatRisks, a5.synthStatCritical, a5.synthStatMeas, a5.synthStatP1]) expect(screen.getByText(l)).toBeInTheDocument()
+    for (const l of [a5.synthStatRisks, a5.synthStatCritical.replace('{niveau}', 'Critique'), a5.synthStatMeas, a5.synthStatP1]) expect(screen.getByText(l)).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: a5.stratRepartTitle })).toBeInTheDocument()
     expect(screen.getByText('12/04/2027')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: fr.exportButtons.pdf })).toHaveAttribute('href', '/api/export/an1?format=pdf&lang=fr')

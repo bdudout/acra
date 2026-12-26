@@ -35,13 +35,12 @@ export const DEFAULT_ECHELLE_VRAISEMBLANCE_5 = [
   { niveau: 5, label: 'Maximale',        description: "L'événement se produira certainement.", couleur: '#7f1d1d' },
 ]
 
-// Seuils alignés sur getNiveauRisqueLabel (source historique utilisée par les
-// listes, le dashboard et la page risques) pour garantir la cohérence
-// matrice ↔ listes : Faible 1-3, Modéré 4-7, Élevé 8-11, Critique 12+.
+// Échelle de NIVEAU DE RISQUE par défaut : la seule livrée (score = gravité × vraisemblance), pour 4 comme pour 5
+// niveaux de cotation. Lue partout via lib/risk-scale (`classerRisque`) ; aucune copie ailleurs.
 export const DEFAULT_SEUILS_MATRICE = [
-  { scoreMin: 1,  scoreMax: 3,  label: 'Faible',   couleur: '#22c55e' },
+  { scoreMin: 1,  scoreMax: 3,  label: 'Mineur',   couleur: '#22c55e' },
   { scoreMin: 4,  scoreMax: 7,  label: 'Modéré',   couleur: '#f59e0b' },
-  { scoreMin: 8,  scoreMax: 11, label: 'Élevé',    couleur: '#f97316' },
+  { scoreMin: 8,  scoreMax: 11, label: 'Majeur',   couleur: '#f97316' },
   { scoreMin: 12, scoreMax: 25, label: 'Critique',  couleur: '#ef4444' },
 ]
 

@@ -7,7 +7,8 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import NouvelleVersionRendue from '@/components/NouvelleVersionRendue'
 import Link from 'next/link'
 import { ATELIERS_META } from '@/lib/ebios-data'
-import { getRiskTier } from '@/lib/risk-scale'
+import { traduirePalier } from '@/lib/risk-scale'
+import { PointNiveau } from '@/components/PastilleNiveau'
 import { useTranslation } from '@/lib/i18n/context'
 import { useModalA11y } from '@/lib/use-modal-a11y'
 import { formatDate } from '@/lib/format'
@@ -377,14 +378,14 @@ export default function AnalysesClient({ demo = false, projets360 = false, canCr
               const maxRisk = a.riskSummary?.maxRisk ?? 0
               const critiques = a.riskSummary?.critiques ?? 0
 
-              const maxTier = getRiskTier(maxRisk)
-              const riskBadge = maxTier === 'critique'
-                ? { label: <><AlertCircle size={12} className="inline align-[-0.15em] mr-1" aria-hidden="true" />{`${critiques} ${critiques === 1 ? t.dashboard.critBadgeSg : t.dashboard.critBadge}`}</>, cls: 'bg-red-100 text-red-700',    href: '/risques?niveau=critique' }
-                : maxTier === 'eleve'
-                  ? { label: <><Circle size={10} className="inline align-[-0.1em] mr-1 fill-current" aria-hidden="true" />{`${t.dashboard.chart.labelEleve} (${maxRisk})`}</>,    cls: 'bg-orange-100 text-orange-700', href: '/risques?niveau=eleve' }
-                  : maxTier === 'modere'
-                    ? { label: <><Circle size={10} className="inline align-[-0.1em] mr-1 fill-current" aria-hidden="true" />{`${t.dashboard.chart.labelModere} (${maxRisk})`}</>, cls: 'bg-yellow-100 text-yellow-700', href: '/risques?niveau=modere' }
-                    : null
+              // Palier le plus élevé de l'analyse (échelle de son organisation) ; rien pour le palier le plus bas.
+              const pire = a.riskSummary?.pire ?? null
+              const nomPire = pire ? traduirePalier(pire.label, t.niveauxRisque) : ''
+              const riskBadge = !pire || pire.tier === 'faible' ? null : {
+                label: <span className="inline-flex items-center gap-1.5"><PointNiveau niveau={pire} />{pire.tier === 'critique' ? `${critiques} ${(critiques === 1 ? t.dashboard.criticalScoreSg : t.dashboard.criticalScore).replace('{niveau}', nomPire)}` : `${nomPire} (${maxRisk})`}</span>,
+                cls: { critique: 'bg-red-100 text-red-700', eleve: 'bg-orange-100 text-orange-700', modere: 'bg-yellow-100 text-yellow-700' }[pire.tier as 'critique' | 'eleve' | 'modere'],
+                href: `/risques?niveau=${pire.tier}`,
+              }
 
               // Mesures P1 à faire
               const mesuresP1AFaire = a.riskSummary?.p1AFaire ?? 0

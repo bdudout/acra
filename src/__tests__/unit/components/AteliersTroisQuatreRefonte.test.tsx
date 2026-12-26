@@ -106,7 +106,7 @@ describe('61 — scénarios stratégiques', () => {
     monter3({ scenarios: [SS] }); onglet(a3.tabScen)
     expect(screen.getByRole('checkbox', { name: esc(fr.workshop.retained) })).toBeChecked()
     expect(screen.getByRole('button', { name: esc(SS.nom), expanded: false })).toHaveTextContent('12/16')
-    expect(screen.getByRole('button', { name: esc(SS.nom), expanded: false })).toHaveTextContent(a3.riskCritique)
+    expect(screen.getByRole('button', { name: esc(SS.nom), expanded: false })).toHaveTextContent('— Critique')
     expect(screen.getByText(SS.coupleLabel).className).not.toMatch(/truncate|hidden/)
     expect(bouton(a3.scenAddBtn)).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: `${fr.delete} : ${SS.nom}` }))
@@ -167,7 +167,7 @@ describe('10 et 63 — scénarios opérationnels', () => {
     expect(screen.getByLabelText(a4.methodeLabel)).toBeVisible()
     const s = screen.getByRole('button', { name: /Hameçonnage/, expanded: false })
     expect(s).toHaveTextContent(fr.open)
-    expect(s).toHaveTextContent(`12/16 — ${a4.riskCritique}`)
+    expect(s).toHaveTextContent(`12/16 — Critique`)
     expect(screen.getByRole('button', { name: `${fr.delete} : Hameçonnage` })).toHaveTextContent(fr.delete)
   })
   it('détail : traçabilité, champs, séquence sans code brut ni défilement, curseurs et niveau', () => {

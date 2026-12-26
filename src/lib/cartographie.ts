@@ -4,9 +4,9 @@
 //   • une ventilation par dimension de la maille (taxonomie / processus / entité).
 // Logique PURE et testable — l'UI ne fait que rendre le modèle produit ici.
 
-// Le registre cote sur 1-5 (cf. cleanRiskItem/clamp). La cartographie partage les
-// MÊMES seuils que les pastilles du tableau (produit G×V) → cohérence visuelle.
-import { RISK_TIER_THRESHOLDS } from './risk-scale'
+// Le registre cote sur 1-5 (cf. cleanRiskItem/clamp). Le niveau de chaque risque vient du classement unique
+// (lib/risk-scale), avec l'échelle de l'organisation.
+import { compterNiveaux, creerClasseur, type CompteNiveau, type NiveauDeRisque, type ScaleConfig } from './risk-scale'
 
 export const CARTO_MAX = 5
 
@@ -14,8 +14,6 @@ export const CARTO_MAX = 5
 export type CartoMode = 'inherent' | 'residual'
 /** Dimension d'agrégation de la cartographie : taxonomie, processus ou entité. */
 export type CartoDimension = 'taxonomie' | 'processus' | 'entite'
-/** Palier de niveau de risque (bucket de couleur) : faible / moyen / élevé. */
-export type NiveauBucket = 'faible' | 'moyen' | 'eleve'
 
 /** Risque en entrée de la cartographie (cotations inhérentes/résiduelles + dimensions d'agrégation). */
 export interface CartoRisk {
@@ -34,7 +32,7 @@ export interface CartoRisk {
 // Couple (gravité, vraisemblance) selon le mode ; null si la cotation est incomplète.
 // En mode RÉSIDUEL, si le couple résiduel est incomplet, on ancre le risque sur son
 // couple INHÉRENT complet (miroir du repli `niveauResiduel ?? niveauInherent` de
-// riskNiveauBucket/postureBucket) : un risque identifié mais non traité reste placé
+// risk-scale `cotationRetenue`) : un risque identifié mais non traité reste placé
 // sur la carte à son exposition inhérente au lieu d'être compté « non coté » — la
 // heat map, les filtres, le pilotage et l'export s'accordent alors (source unique, #123).
 export function coupleFor(r: CartoRisk, mode: CartoMode): { g: number; v: number } | null {
@@ -46,19 +44,12 @@ export function coupleFor(r: CartoRisk, mode: CartoMode): { g: number; v: number
   return { g: r.graviteInherente, v: r.vraisemblanceInherente }
 }
 
-// Palier de niveau (produit G×V) en trois classes : « élevé » regroupe Élevé et Critique de la matrice, même frontière (8).
-export function niveauBucket(niveau: number): NiveauBucket {
-  if (niveau >= RISK_TIER_THRESHOLDS.eleve) return 'eleve'
-  if (niveau >= 6) return 'moyen'
-  return 'faible'
-}
-
 /** Cellule de la heatmap : couple (gravité, vraisemblance) et les risques qui l'occupent. */
 export interface HeatCell {
   gravite: number
   vraisemblance: number
   niveau: number
-  bucket: NiveauBucket
+  palier: NiveauDeRisque
   risqueIds: string[]
 }
 /** Heatmap complète : cellules non vides (triées) + total coté. */
@@ -66,15 +57,17 @@ export interface Heatmap {
   cells: HeatCell[] // uniquement les cellules non vides, triées g asc puis v asc
   totalCote: number
   totalNonCote: number
-  parBucket: Record<NiveauBucket, number>
+  /** Un compteur par palier de l'échelle, du plus bas au plus haut. */
+  niveaux: CompteNiveau[]
 }
 
 // Place chaque risque coté dans sa cellule (gravité × vraisemblance).
-export function buildHeatmap(risks: CartoRisk[], mode: CartoMode): Heatmap {
+export function buildHeatmap(risks: CartoRisk[], mode: CartoMode, config?: Partial<ScaleConfig> | null): Heatmap {
+  const classer = creerClasseur(config)
   const map = new Map<string, HeatCell>()
   let totalCote = 0
   let totalNonCote = 0
-  const parBucket: Record<NiveauBucket, number> = { faible: 0, moyen: 0, eleve: 0 }
+  const classes: NiveauDeRisque[] = []
 
   for (const r of risks) {
     const c = coupleFor(r, mode)
@@ -84,15 +77,15 @@ export function buildHeatmap(risks: CartoRisk[], mode: CartoMode): Heatmap {
     let cell = map.get(key)
     if (!cell) {
       const niveau = c.g * c.v
-      cell = { gravite: c.g, vraisemblance: c.v, niveau, bucket: niveauBucket(niveau), risqueIds: [] }
+      cell = { gravite: c.g, vraisemblance: c.v, niveau, palier: classer({ score: niveau, gravite: c.g, vraisemblance: c.v })!, risqueIds: [] }
       map.set(key, cell)
     }
     cell.risqueIds.push(r.id)
-    parBucket[cell.bucket]++
+    classes.push(cell.palier)
   }
 
   const cells = [...map.values()].sort((a, b) => a.gravite - b.gravite || a.vraisemblance - b.vraisemblance)
-  return { cells, totalCote, totalNonCote, parBucket }
+  return { cells, totalCote, totalNonCote, niveaux: compterNiveaux(classes, config) }
 }
 
 /** Agrégat par dimension : un « seau » (taxonomie/processus/entité) avec ses compteurs de risques. */
@@ -102,14 +95,16 @@ export interface CartoBucket {
   count: number
   cote: number // risques cotés dans le mode courant
   maxNiveau: number | null // niveau max (produit) parmi les risques cotés
-  pireBucket: NiveauBucket | null
+  /** Palier le plus élevé parmi les risques cotés. */
+  pire: NiveauDeRisque | null
   risqueIds: string[]
 }
 
 // Ventile les risques selon une dimension de la maille, triés du plus critique
-// (maxNiveau décroissant) au moins critique ; le bucket « non renseigné » (key '')
+// (palier, puis maxNiveau décroissants) au moins critique ; le bucket « non renseigné » (key '')
 // est toujours renvoyé en dernier.
-export function aggregateByDimension(risks: CartoRisk[], dimension: CartoDimension, mode: CartoMode): CartoBucket[] {
+export function aggregateByDimension(risks: CartoRisk[], dimension: CartoDimension, mode: CartoMode, config?: Partial<ScaleConfig> | null): CartoBucket[] {
+  const classer = creerClasseur(config)
   const map = new Map<string, CartoBucket>()
 
   for (const r of risks) {
@@ -120,20 +115,22 @@ export function aggregateByDimension(risks: CartoRisk[], dimension: CartoDimensi
       : dimension === 'entite' ? (r.entite || null)
       : null
     let b = map.get(key)
-    if (!b) { b = { key, label, count: 0, cote: 0, maxNiveau: null, pireBucket: null, risqueIds: [] }; map.set(key, b) }
+    if (!b) { b = { key, label, count: 0, cote: 0, maxNiveau: null, pire: null, risqueIds: [] }; map.set(key, b) }
     b.count++
     b.risqueIds.push(r.id)
     const c = coupleFor(r, mode)
     if (c) {
       b.cote++
       const niveau = c.g * c.v
-      if (b.maxNiveau == null || niveau > b.maxNiveau) { b.maxNiveau = niveau; b.pireBucket = niveauBucket(niveau) }
+      const palier = classer({ score: niveau, gravite: c.g, vraisemblance: c.v })
+      if (b.maxNiveau == null || niveau > b.maxNiveau) b.maxNiveau = niveau
+      if (palier && palier.rang > (b.pire?.rang ?? 0)) b.pire = palier
     }
   }
 
   return [...map.values()].sort((a, b) => {
     if (a.key === '' && b.key !== '') return 1
     if (b.key === '' && a.key !== '') return -1
-    return (b.maxNiveau ?? -1) - (a.maxNiveau ?? -1) || b.count - a.count
+    return (b.pire?.rang ?? 0) - (a.pire?.rang ?? 0) || (b.maxNiveau ?? -1) - (a.maxNiveau ?? -1) || b.count - a.count
   })
 }

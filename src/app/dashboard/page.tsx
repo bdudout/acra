@@ -6,7 +6,8 @@ import { prisma } from '@/lib/prisma'
 import Link from 'next/link'
 import Navbar from '@/components/Navbar'
 import { ATELIERS_META } from '@/lib/ebios-data'
-import { getRiskTier } from '@/lib/risk-scale'
+import { classeurParOrganisation, niveauxDeRisque, traduirePalier } from '@/lib/risk-scale'
+import { getEffectiveScaleConfigs } from '@/lib/configuration-server'
 import { avancementAnalyse } from '@/lib/analyse-statut-affichage'
 import AnalysesChart from '@/components/AnalysesChart'
 import EcosystemRadar from '@/components/EcosystemRadar'
@@ -62,12 +63,12 @@ export default async function DashboardPage() {
   // Rôle EFFECTIF dans l'organisation active (et cumul des rôles en petite structure).
   const peutCreerAnalyse = canCreateAnalyse({ id: userId, role: roleEffectif }, { petiteStructure: __cfg?.petiteStructure ?? false })
 
-  const analyses = await prisma.analyse.findMany({
+  const lignes = await prisma.analyse.findMany({
     where: analyseWhereClause(userId, __org.role, __org.scope),
     orderBy: { updatedAt: 'desc' },
     include: {
       _count: { select: { sourcesRisque: true, scenariosStrategiques: true, risques: true, mesures: true } },
-      risques: { select: { niveauRisque: true, niveauResiduel: true, strategie: true } },
+      risques: { select: { niveauRisque: true, niveauResiduel: true, strategie: true, gravite: true, vraisemblance: true } },
       mesures: { select: { statut: true, priorite: true } },
       organization: { select: { nom: true } },
       cadrage: { select: { socleSecurite: true, customControles: true } },
@@ -75,6 +76,14 @@ export default async function DashboardPage() {
       partiesPrenantes: { select: { id: true, nom: true, nomCourt: true, type: true, exposition: true, fiabilite: true, dependance: true, penetration: true, maturite: true, confiance: true, critique: true, rang: true, cle: true, parentCle: true } },
     },
   })
+  // Chaque risque est classé avec l'échelle de l'organisation de son analyse ; affichage sur celle de l'organisation active.
+  const echelleDe = await getEffectiveScaleConfigs([__org.activeOrgId, ...lignes.map(a => a.organizationId)])
+  const classeurDe = classeurParOrganisation(echelleDe)
+  const paliers = niveauxDeRisque(echelleDe(__org.activeOrgId))
+  const analyses = lignes.map(a => ({ ...a, risques: a.risques.map(r => ({ ...r, niveau: classeurDe(a.organizationId)({ score: r.niveauRisque, gravite: r.gravite, vraisemblance: r.vraisemblance }) })) }))
+  const plusHaut = traduirePalier(paliers[paliers.length - 1].label, t.niveauxRisque)
+  const nommer = (texte: string) => texte.replace('{niveau}', plusHaut)
+  const nbPlusHauts = (a: typeof analyses[number]) => a.risques.filter(r => r.niveau?.tier === 'critique').length
   // Recette n° 32 : accueil selon le rôle (Métier, Contrôleur, Auditeur, Direction métier sans analyse).
   // Rôle EFFECTIF dans l'entité active (recette n° 32, option a : un rôle par entité, pas de cumul).
   const accueil = accueilRole(roleEffectif, analyses.length, {
@@ -92,15 +101,11 @@ export default async function DashboardPage() {
   // Liste des analyses récentes (par date) — limitée à 3
   const recent = analyses.slice(0, 3)
 
-  // Vue d'ensemble : max 6 analyses, classées par criticité (critiques, puis majeurs…)
-  const tierCount = (a: typeof analyses[number], tier: string) =>
-    a.risques.filter(r => getRiskTier(r.niveauRisque) === tier).length
+  // Vue d'ensemble : max 6 analyses, classées par nombre de risques au palier le plus haut, puis au suivant…
+  const tierCount = (a: typeof analyses[number], tier: string) => a.risques.filter(r => r.niveau?.tier === tier).length
   const overviewAnalyses = [...analyses].sort((a, b) =>
-    tierCount(b, 'critique') - tierCount(a, 'critique') ||
-    tierCount(b, 'eleve')    - tierCount(a, 'eleve') ||
-    tierCount(b, 'modere')   - tierCount(a, 'modere') ||
-    tierCount(b, 'faible')   - tierCount(a, 'faible') ||
-    b._count.risques         - a._count.risques
+    (['critique', 'eleve', 'modere', 'faible'] as const).reduce((d, tier) => d || tierCount(b, tier) - tierCount(a, tier), 0) ||
+    b._count.risques - a._count.risques
   ).slice(0, 6)
 
   // Tous les tiers de toutes les analyses, pour le radar global de l'écosystème
@@ -114,14 +119,13 @@ export default async function DashboardPage() {
 
   const stats = {
     ...compterStatutsAnalyses(analyses),
-    risquesCritiques: analyses.reduce((acc, a) =>
-      acc + a.risques.filter(r => getRiskTier(r.niveauRisque) === 'critique').length, 0),
+    risquesCritiques: analyses.reduce((acc, a) => acc + nbPlusHauts(a), 0),
     mesuresEnRetard: analyses.reduce((acc, a) =>
       acc + a.mesures.filter(m => m.statut === 'A_FAIRE' && m.priorite === 1).length, 0),
   }
 
   const analysesAvecCritiques = analyses
-    .filter(a => a.risques.some(r => getRiskTier(r.niveauRisque) === 'critique'))
+    .filter(a => nbPlusHauts(a) > 0)
     .slice(0, 3)
 
   // Suivi de conformité du socle de sécurité (fiche Club EBIOS) : analyses ayant un
@@ -261,7 +265,7 @@ export default async function DashboardPage() {
                 : [{ label: t.dashboard.kpi.inProgress, value: stats.enCours,       Icon: Settings, ton: '', href: '/analyses?filter=en_cours' }]
               ),
               { label: t.dashboard.kpi.completed,  value: stats.finalisees,        Icon: CheckCircle2,  ton: '',  href: stats.terminees === 0 && stats.approuvees > 0 ? '/analyses?filter=approuve' : stats.approuvees === 0 ? '/analyses?filter=termine' : '/analyses' },
-              { label: t.dashboard.kpi.critical,   value: stats.risquesCritiques,  Icon: AlertCircle,   ton: 'text-red-700',   href: '/risques?niveau=critique' },
+              { label: nommer(t.dashboard.kpi.critical),   value: stats.risquesCritiques,  Icon: AlertCircle,   ton: 'text-red-700',   href: `/risques?niveau=${paliers.length}` },
               { label: t.dashboard.kpi.pending,    value: stats.mesuresEnRetard,   Icon: AlertTriangle, ton: 'text-amber-700', href: '/actions?priorite=1' },
             ].map((s, i) => (
               <li key={i} className="min-w-0">
@@ -290,23 +294,23 @@ export default async function DashboardPage() {
                     </Link>
                   )}
                 </div>
-                <AnalysesChart analyses={overviewAnalyses} />
+                <AnalysesChart analyses={overviewAnalyses} niveaux={paliers} />
               </div>
             )}
 
             {analysesAvecCritiques.length > 0 && (
               <div className="card p-5">
-                <h2 className="mb-3 text-xl font-semibold text-gray-900"><AlertCircle size={20} className="inline align-[-0.15em] mr-2 text-red-600" aria-hidden="true" /> {t.dashboard.criticalTitle}</h2>
+                <h2 className="mb-3 text-xl font-semibold text-gray-900"><AlertCircle size={20} className="inline align-[-0.15em] mr-2 text-red-600" aria-hidden="true" /> {nommer(t.dashboard.criticalTitle)}</h2>
                 <div className="divide-y divide-gray-200">
                   {analysesAvecCritiques.map(a => {
-                    const critiques = a.risques.filter((r: any) => getRiskTier(r.niveauRisque) === 'critique')
+                    const critiques = nbPlusHauts(a)
                     return (
                       <Link key={a.id} href={`/analyses/${a.id}/atelier/5`}
                         className="flex min-h-11 items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-gray-50">
                         <div className="min-w-0 flex-1">
                           <span className="font-medium text-gray-900 wrap-break-word">{a.nom}</span>
                           <div className="text-sm text-red-700 mt-0.5">
-                            {critiques.length} {critiques.length === 1 ? t.dashboard.criticalScoreSg : t.dashboard.criticalScore}
+                            {critiques} {nommer(critiques === 1 ? t.dashboard.criticalScoreSg : t.dashboard.criticalScore)}
                           </div>
                         </div>
                         <span className="shrink-0 text-sm font-medium text-red-700">{t.dashboard.treat}</span>
@@ -346,7 +350,7 @@ export default async function DashboardPage() {
                   {recent.map(a => {
                     const _ai = a.atelierCourant - 1
                     const atelier = { ...ATELIERS_META[_ai], ...((t.ateliersMeta as any)[_ai] ?? {}) }
-                    const critiques = a.risques.filter((r: any) => getRiskTier(r.niveauRisque) === 'critique').length
+                    const critiques = nbPlusHauts(a)
                     const mesuresP1 = a.mesures.filter((m: any) => m.priorite === 1 && m.statut !== 'REALISE').length
                     const statutAff = statutAnalyseAffiche(a.statut, !!a.approuveLe)
                     return (
@@ -368,7 +372,7 @@ export default async function DashboardPage() {
                             </span>
                             {critiques > 0 && (
                               <span className="text-xs px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-medium shrink-0">
-                                <AlertCircle size={15} className="inline align-[-0.15em] mr-1 text-red-600" aria-hidden="true" /> {critiques} {critiques === 1 ? t.dashboard.critBadgeSg : t.dashboard.critBadge}
+                                <AlertCircle size={15} className="inline align-[-0.15em] mr-1 text-red-600" aria-hidden="true" /> {critiques} {nommer(critiques === 1 ? t.dashboard.criticalScoreSg : t.dashboard.criticalScore)}
                               </span>
                             )}
                             {mesuresP1 > 0 && (

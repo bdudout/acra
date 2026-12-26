@@ -20,7 +20,7 @@ describe('buildHeatGrid', () => {
     expect(g.vraisemblances).toEqual([1, 2, 3, 4, 5]) // gauche → droite
     expect(g.counts[5][4]).toBe(1)
     expect(g.counts[1][1]).toBe(0)
-    expect(g.buckets[5][4]).toBe('eleve')            // 20
+    expect(g.couleurs[5][4]).toBe('#ef4444')         // 20 : Critique
   })
   it('cumule les risques d\'une même cellule', () => {
     const g = buildHeatGrid([
@@ -28,7 +28,7 @@ describe('buildHeatGrid', () => {
       mk({ graviteResiduelle: 2, vraisemblanceResiduelle: 3 }),
     ], 'residual')
     expect(g.counts[2][3]).toBe(2)
-    expect(g.buckets[2][3]).toBe('moyen')            // 6
+    expect(g.couleurs[2][3]).toBe('#f59e0b')         // 6 : Modéré
   })
   it('grille FIDÈLE à l’échelle configurée : nbNiveaux=4 → 4×4 (cohérence registre/carto)', () => {
     const g = buildHeatGrid([mk({ graviteResiduelle: 4, vraisemblanceResiduelle: 3 })], 'residual', { nbNiveaux: 4 })
@@ -56,7 +56,7 @@ describe('buildCartoExport', () => {
     const d = buildCartoExport(risks, 'residual')
     expect(d.mode).toBe('residual')
     expect(d.total).toBe(3)
-    expect(d.parBucket).toEqual({ faible: 0, moyen: 1, eleve: 1 })
+    expect(d.niveaux.map(n => n.nombre)).toEqual([0, 1, 0, 1])
     expect(d.nonCotes).toBe(1)
     expect(d.grid.counts[5][4]).toBe(1)
     // Catégories : BALE_2 (2 risques) puis « non renseigné » en dernier
@@ -72,7 +72,7 @@ describe('buildCartoExport', () => {
   it('mode inhérent utilise les cotes inhérentes', () => {
     const d = buildCartoExport([mk({ graviteInherente: 5, vraisemblanceInherente: 5, graviteResiduelle: 1, vraisemblanceResiduelle: 1 })], 'inherent')
     expect(d.grid.counts[5][5]).toBe(1)
-    expect(d.parBucket.eleve).toBe(1)
+    expect(d.niveaux.at(-1)?.nombre).toBe(1)
   })
   it('périmètre vide', () => {
     const d = buildCartoExport([], 'residual')

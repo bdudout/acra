@@ -6,6 +6,7 @@
  */
 
 import { verdictDispositif, baseEvaluation, verdictSignauxActifs, type VerdictSignaux, type ComiteConsolide, type ComiteModules } from './comite-pack'
+import { estNiveauHaut } from './risk-scale'
 import type { Periode, RapportContenu, Cellule } from './rapport-model'
 
 export interface DirectionInput {
@@ -41,8 +42,8 @@ export function buildRapportDirection(i: DirectionInput): RapportContenu {
   const actifs = new Set<string>([...verdictSignauxActifs(signaux), ...((i.incidents?.notifsEnRetard ?? 0) > 0 ? ['notifsEnRetard'] : []), ...((i.incidents?.grandesPertes ?? 0) > 0 ? ['grandesPertes'] : [])])
   const decisions: Cellule[][] = ORDRE_DECISIONS.filter(k => actifs.has(k)).slice(0, 3).map(k => [{ k: `rapports.decisions.${k}` }, valeurs[k]])
 
-  const chiffres: { cle: string; valeur: number | string; alerte?: boolean; unite?: 'devise' | 'pct' }[] = []
-  if (c.risques) chiffres.push({ cle: 'risquesEleves', valeur: c.risques.eleve, alerte: c.risques.eleve > 0 })
+  const chiffres: { cle: string; valeur: number | string; alerte?: boolean; unite?: 'devise' | 'pct'; paliers?: string[] }[] = []
+  if (c.risques) chiffres.push({ cle: 'risquesEleves', valeur: c.risques.eleve, alerte: c.risques.eleve > 0, paliers: c.risques.niveaux.filter(estNiveauHaut).map(n => n.label) })
   if (c.actions) chiffres.push({ cle: 'actionsEnRetard', valeur: c.actions.enRetard, alerte: c.actions.enRetard > 0 })
   if (i.modules.incidents && i.incidents) {
     chiffres.push({ cle: 'incidentsOuverts', valeur: i.incidents.ouverts })

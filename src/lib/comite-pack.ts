@@ -5,6 +5,7 @@
 // Les libellés restent au template (i18n) : ce module ne produit que des CLÉS.
 
 import type { HeatGrid } from '@/lib/carto-export'
+import { estNiveauHaut, type CompteNiveau } from '@/lib/risk-scale'
 import { sanitizeConformite, conformiteStats } from '@/lib/conformite'
 
 export const COMITE_TYPES = ['RISQUES', 'CONFORMITE', 'INCIDENTS'] as const
@@ -13,7 +14,8 @@ export type ComiteType = (typeof COMITE_TYPES)[number]
 
 /** Données GRC consolidées en entrée d'un pack comité (risques, actions, incidents, contrôles, audit…). */
 export interface ComiteConsolide {
-  risques?: { total: number; eleve: number; moyen: number; faible: number; nonCote: number; grid?: HeatGrid }
+  /** `niveaux` : un compteur par palier de l'échelle de l'organisation ; `eleve` : paliers hauts réunis. */
+  risques?: { total: number; niveaux: CompteNiveau[]; eleve: number; moyen: number; faible: number; nonCote: number; grid?: HeatGrid }
   actions?: { total: number; faits: number; enRetard: number; tauxAvancement: number }
   appetit?: { horsAppetit: number; dansAppetit: number; evalues: number }
   incidents?: { total: number; ouverts: number; perteNette: number; aQualifier?: number }
@@ -46,7 +48,9 @@ export type SectionComite = (typeof SECTIONS_COMITE)[number]
 
 /** Une métrique d'un pack comité (clé i18n + valeur, avec drapeaux alerte/positif). */
 /** `cible` : valeur visée affichée à côté de l'indicateur (« 80% », « 0 ») ; `cibleMinimum` : la cible est un plancher. Absente sans cible. */
-export interface ComiteMetric { key: string; value: number | string; alerte?: boolean; positif?: boolean; cible?: string; cibleMinimum?: boolean
+export interface ComiteMetric { key: string; value: number | string;
+  /** Palier de l'échelle de risque : libellé configuré, traduit au rendu à la place de la clé (`niveau1`, `niveau2`…). */
+  palier?: string; alerte?: boolean; positif?: boolean; cible?: string; cibleMinimum?: boolean
   /** Tendance par rapport à la photo du 1er du mois (état de fin du mois précédent) ; absente sans photo. */
   tendance?: TendanceMetric }
 /** Écart à la photo précédente ; `favorable` : null quand l'indicateur n'a pas de sens favorable défini, ou s'il est stable. */
@@ -109,9 +113,8 @@ export function buildComitePack(type: ComiteType, c: ComiteConsolide, m0: Comite
   if (m.risques && c.risques) {
     const metrics: ComiteMetric[] = [
       { key: 'total', value: c.risques.total },
-      { key: 'eleve', value: c.risques.eleve, alerte: c.risques.eleve > 0 },
-      { key: 'moyen', value: c.risques.moyen },
-      { key: 'faible', value: c.risques.faible },
+      // Du palier le plus haut au plus bas ; alerte sur les paliers hauts.
+      ...[...c.risques.niveaux].reverse().map(n => ({ key: `niveau${n.rang}`, palier: n.label, value: n.nombre, ...(estNiveauHaut(n) ? { alerte: n.nombre > 0 } : {}) })),
       { key: 'nonCote', value: c.risques.nonCote },
     ]
     if (c.actions) {
@@ -215,7 +218,7 @@ const HIGHLIGHTS_CRITIQUES = new Set(['doraMajeurs', 'kriCritique', 'constatsCri
 export type VerdictNiveau = 'ELEVE' | 'MODERE' | 'MAITRISE' | 'NON_EVALUABLE'
 
 // ─── Base d'évaluation du verdict (recette n° 48) ───
-// Pas de « MAÎTRISÉ » sans base : sans aucun risque coté, le verdict est « non évaluable » (motifs listés) ; les alertes
+// Pas de « MINEUR » sans base : sans aucun risque coté, le verdict est « non évaluable » (motifs listés) ; les alertes
 // l'emportent toujours ; risques cotés mais conformité ou KRI non évalués → « maîtrisé, base partielle ».
 export interface BaseEvaluation {
   risquesTotal: number; risquesNonCotes: number
@@ -253,9 +256,9 @@ function appliquerBase(niveau: Exclude<VerdictNiveau, 'NON_EVALUABLE'>, base?: B
 
 /**
  * Verdict global du dossier de comité (bandeau RAG en tête, pour que le décideur
- * saisisse le message en < 10 s, #134). ÉLEVÉ si ≥1 signal de crise (constat critique,
+ * saisisse le message en < 10 s, #134). MAJEUR si ≥1 signal de crise (constat critique,
  * incident DORA majeur, KRI critique, recommandation régulateur échue) OU ≥4 alertes ;
- * MODÉRÉ si ≥1 alerte ; MAÎTRISÉ sinon. Pur → testable.
+ * MODÉRÉ si ≥1 alerte ; MINEUR sinon. Pur → testable.
  */
 export function verdictGlobal(pack: ComitePack): { niveau: VerdictNiveau; alertes: number; manques: ManqueEvaluation[]; partiel: boolean } {
   const alertes = pack.highlights.filter(h => h.niveau === 'alerte')
@@ -275,8 +278,8 @@ export interface VerdictSignaux {
 /**
  * Verdict global du DISPOSITIF pour le cockpit `/pilotage` (#136) — même logique que
  * `verdictGlobal` mais à partir des signaux consolidés bruts (pas d'un ComitePack) :
- * ÉLEVÉ si ≥1 signal de crise (constat critique, DORA majeur, KRI critique, régulateur
- * échu) OU ≥4 alertes ; MODÉRÉ si ≥1 ; MAÎTRISÉ sinon. Pur → testable.
+ * MAJEUR si ≥1 signal de crise (constat critique, DORA majeur, KRI critique, régulateur
+ * échu) OU ≥4 alertes ; MODÉRÉ si ≥1 ; MINEUR sinon. Pur → testable.
  */
 export function verdictDispositif(s: VerdictSignaux, base?: BaseEvaluation): { niveau: VerdictNiveau; alertes: number; manques: ManqueEvaluation[]; partiel: boolean } {
   const critique = (s.constatsCritiques ?? 0) > 0 || (s.doraMajeurs ?? 0) > 0 || (s.kriCritique ?? 0) > 0 || (s.regulateurEchues ?? 0) > 0

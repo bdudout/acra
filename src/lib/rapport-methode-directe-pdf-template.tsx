@@ -11,6 +11,7 @@
  * RUNTIME par la route d'export (SWC casse le rendu react-pdf).
  */
 
+import { libellePalier } from '@/lib/niveaux-risque-i18n'
 import { Document, Page, Text, View, StyleSheet, renderToBuffer } from '@react-pdf/renderer'
 import { reportStrings, criterionText, type DirectReport } from '@/lib/rapport-methode-directe'
 import { isNonEmptyText } from '@/lib/pdf-guards'
@@ -88,7 +89,7 @@ function DirectReportPDF({ report, locale, dateStr }: { report: DirectReport; lo
           {sy.parPalier.map((p, i) => (
             <View key={`p${i}`} style={{ flexDirection: 'row', marginRight: 12 }}>
               <View style={[s.dot, { backgroundColor: hex(p.couleur) }]} />
-              <Text style={s.td}>{`${p.label} : ${p.count}`}</Text>
+              <Text style={s.td}>{`${libellePalier(p.label, locale)} : ${p.count}`}</Text>
             </View>
           ))}
         </View>
@@ -118,7 +119,7 @@ function DirectReportPDF({ report, locale, dateStr }: { report: DirectReport; lo
             ]}
             rows={report.registre.map(r => [
               r.ref, r.nom, ...(sy.parDomaine.length ? [r.domaine ? (S.domainLabels[r.domaine] ?? r.domaine) : S.unclassified] : []), r.proprietaire ?? S.noOwner, lvl(r.brut), lvl(r.actuel), lvl(r.residuel),
-              r.palier.label, r.decision === 'treat' ? S.decisionTreat : S.decisionAccept, criterionText(r, S), S.strategies[r.strategie] ?? r.strategie,
+              libellePalier(r.palier.label, locale), r.decision === 'treat' ? S.decisionTreat : S.decisionAccept, criterionText(r, S, locale), S.strategies[r.strategie] ?? r.strategie,
             ])}
           />
         )}

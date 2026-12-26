@@ -7,7 +7,8 @@ import { useTranslation } from '@/lib/i18n/context'
 import { useFormatDate } from '@/lib/useFormatDate'
 import { apiErrorMessage } from '@/lib/api-error'
 import { motifBlocageAcceptation, type ResumeRisquesResiduels } from '@/lib/acceptation-residuels'
-import type { RiskTier } from '@/lib/risk-scale'
+import { traduirePalier } from '@/lib/risk-scale'
+import { PointNiveau } from '@/components/PastilleNiveau'
 import { destinationApresNouvelleVersion } from '@/lib/version-analyse'
 
 type Statut = 'EN_ATTENTE' | 'ACCEPTES' | 'REFUSES' | string
@@ -57,12 +58,6 @@ export default function ResidualRisksPanel({
   const frozen = statut === 'ACCEPTES' && gelActive
   const motif = motifBlocageAcceptation(statutAnalyse, resume)
   const neutre = verrouNeutre && motif ? 'btn-secondary text-sm disabled:cursor-not-allowed disabled:opacity-60' : null
-  const NIVEAUX: { tier: RiskTier; label: string; cls: string }[] = [
-    { tier: 'critique', label: t.risquesDirects.tier_critique, cls: 'bg-red-500' },
-    { tier: 'eleve', label: t.risquesDirects.tier_eleve, cls: 'bg-orange-500' },
-    { tier: 'modere', label: t.risquesDirects.tier_modere, cls: 'bg-yellow-400' },
-    { tier: 'faible', label: t.risquesDirects.tier_faible, cls: 'bg-green-500' },
-  ]
 
   async function reopen() {
     setBusy(true); setError(null)
@@ -133,10 +128,10 @@ export default function ResidualRisksPanel({
         </div>
         {resume.total === 0 ? <p className="text-xs italic text-gray-500 dark:text-gray-400">{r.noRisks}</p> : (
           <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-700 dark:text-gray-200">
-            {NIVEAUX.map(n => (
-              <li key={n.tier} className="inline-flex items-center gap-1.5">
-                <span className={`inline-block w-2 h-2 rounded-full ${n.cls}`} aria-hidden="true" />
-                <span>{n.label}</span> <strong>{resume.parNiveau[n.tier]}</strong>
+            {[...resume.parNiveau].reverse().map(n => (
+              <li key={n.rang} className="inline-flex items-center gap-1.5">
+                <PointNiveau niveau={n} />
+                <span>{traduirePalier(n.label, t.niveauxRisque)}</span> <strong>{n.nombre}</strong>
               </li>
             ))}
             <li className={`inline-flex items-center gap-1.5 ${resume.nonCotes > 0 ? 'text-amber-700 dark:text-amber-300 font-medium' : ''}`}>

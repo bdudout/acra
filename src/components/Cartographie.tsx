@@ -18,9 +18,10 @@ import { useTranslation } from '@/lib/i18n/context'
 import { taxonomieLabel, type TaxonomieNode } from '@/lib/taxonomie'
 import {
   buildHeatmap, aggregateByDimension,
-  type CartoRisk, type CartoMode, type CartoDimension, type NiveauBucket,
+  type CartoRisk, type CartoMode, type CartoDimension,
 } from '@/lib/cartographie'
-import { buildRiskMatrixModel, type ScaleConfig } from '@/lib/risk-scale'
+import { niveauxDeRisque, traduirePalier, type NiveauDeRisque, buildRiskMatrixModel, type ScaleConfig } from '@/lib/risk-scale'
+import PastilleNiveau, { PointNiveau } from '@/components/PastilleNiveau'
 import { readableTextColor } from '@/lib/contrast-color'
 import { applyFilters, distinctEntites, filtersToQuery } from '@/lib/risk-filters'
 import { useReferentielEntites } from '@/lib/use-referentiel-entites'
@@ -40,11 +41,7 @@ type FilterableCartoRisk = CartoRisk & {
   provenance?: string | null
 }
 
-const BUCKET_BG: Record<NiveauBucket, string> = {
-  faible: 'bg-green-100 text-green-800 dark:bg-green-500/15 dark:text-green-300',
-  moyen: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
-  eleve: 'bg-red-100 text-red-800 dark:bg-red-500/20 dark:text-red-300',
-}
+
 /** Message de fin de publication : créés / mis à jour, et demandes de double validation transmises (réponse de /api/risk-items/publish). */
 export function messagePublication(c: { publishOk: string; publishValidations: string }, data: { crees?: number; maj?: number; demandesValidation?: number }): string {
   const base = c.publishOk.replace('{crees}', String(data.crees ?? 0)).replace('{maj}', String(data.maj ?? 0))
@@ -60,8 +57,9 @@ export default function Cartographie({ canPublish, scaleConfig }: { canPublish: 
   const cellAt = useMemo(() => new Map(matrix.cells.flat().map(cl => [`${cl.gravite}:${cl.vraisemblance}`, cl])), [matrix])
   // Un libellé d'échelle par défaut est traduit ; un libellé personnalisé reste inchangé.
   const trL = (l: string) => (t.scaleDefaults as Record<string, string>)[l] ?? l
-  // Paliers de la matrice, du plus faible au plus fort (légende).
-  const paliers = useMemo(() => [...new Map(matrix.cells.flat().sort((a, b) => a.score - b.score).map(cl => [cl.label, cl.couleur]))], [matrix])
+  // Paliers de l'échelle de risque, du plus bas au plus haut (légende, compteurs, filtre).
+  const paliers = useMemo(() => niveauxDeRisque(scaleConfig), [scaleConfig])
+  const trN = (l: string) => traduirePalier(l, t.niveauxRisque)
   const [risks, setRisks] = useState<FilterableCartoRisk[]>([])
   const [taxo, setTaxo] = useState<TaxonomieNode[]>([])
   const [procs, setProcs] = useState<{ id: string; nom: string }[]>([])
@@ -121,16 +119,16 @@ export default function Cartographie({ canPublish, scaleConfig }: { canPublish: 
   // Le mode (inhérent/résiduel) pilote aussi l'évaluation du filtre de niveau.
   // Référentiel des entités (consolidation) : filtre par entité liée, sous-entités incluses.
   const referentiel = useReferentielEntites()
-  const shown = useMemo(() => applyFilters(risks, { ...filters, mode }, { entites: referentiel }), [risks, filters, mode, referentiel])
+  const shown = useMemo(() => applyFilters(risks, { ...filters, mode }, { entites: referentiel, echelle: scaleConfig }), [risks, filters, mode, referentiel, scaleConfig])
   const entites = useMemo(() => distinctEntites(risks), [risks])
 
-  const heat = useMemo(() => buildHeatmap(shown, mode), [shown, mode])
+  const heat = useMemo(() => buildHeatmap(shown, mode, scaleConfig), [shown, mode, scaleConfig])
   const cellIndex = useMemo(() => {
     const m = new Map<string, typeof heat.cells[number]>()
     heat.cells.forEach(cell => m.set(`${cell.gravite}:${cell.vraisemblance}`, cell))
     return m
   }, [heat])
-  const buckets = useMemo(() => aggregateByDimension(shown, dimension, mode), [shown, dimension, mode])
+  const buckets = useMemo(() => aggregateByDimension(shown, dimension, mode, scaleConfig), [shown, dimension, mode, scaleConfig])
   const shownById = useMemo(() => new Map(shown.map(r => [r.id, r])), [shown])
   // Dépassements d'appétit sur le périmètre affiché (l'appétit porte sur le RÉSIDUEL).
   const appetitSynthese = useMemo(
@@ -186,16 +184,15 @@ export default function Cartographie({ canPublish, scaleConfig }: { canPublish: 
         <>
           <RiskFiltersBar
             filters={filters} onChange={setFilters} taxo={taxo} tr={tr}
-            processus={procs} entites={entites} referentiel={referentiel} onExport={exportAs}
+            processus={procs} entites={entites} referentiel={referentiel} niveaux={paliers} onExport={exportAs}
           />
 
           {/* Bandeau de synthèse (sur le périmètre filtré) */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+          <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(8rem,1fr))]">
             <Stat label={c.total} value={shown.length} />
-            <Stat label={c.eleves} value={heat.parBucket.eleve} tone="eleve" />
-            <Stat label={c.moyens} value={heat.parBucket.moyen} tone="moyen" />
+            {[...heat.niveaux].reverse().map(n => <Stat key={n.rang} label={trN(n.label)} value={n.nombre} niveau={n} />)}
             {appetitDefini && appetitSynthese
-              ? <Stat label={c.appetitHorsTile} value={appetitSynthese.horsAppetit} tone="eleve" />
+              ? <Stat label={c.appetitHorsTile} value={appetitSynthese.horsAppetit} alerte />
               : <Stat label={c.nonCotes} value={heat.totalNonCote} />}
           </div>
 
@@ -226,7 +223,7 @@ export default function Cartographie({ canPublish, scaleConfig }: { canPublish: 
                           className={`flex min-h-14 flex-col items-center justify-center rounded-md p-1 text-center sm:min-h-18 ${n === 0 ? 'bg-gray-100' : ''} ${horsAppetit ? contourAppetit : ''}`}>
                           {n > 0 && <>
                             <span className="text-lg font-bold leading-tight">{n}</span>
-                            <span className="max-w-full text-xs leading-tight wrap-anywhere sm:text-sm">{trL(palier?.label ?? '')}</span>
+                            <span className="max-w-full text-xs leading-tight wrap-anywhere sm:text-sm">{trN(palier?.label ?? '')}</span>
                           </>}
                         </div>
                       )
@@ -242,7 +239,7 @@ export default function Cartographie({ canPublish, scaleConfig }: { canPublish: 
               </div>
               <p aria-hidden="true" className="mt-1 text-right text-sm font-semibold text-gray-700">{c.axisVraisemblance} →</p>
               <ul className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-gray-200 pt-3 text-sm text-gray-600">
-                {paliers.map(([label, couleur]) => <li key={label} className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="size-3.5 rounded-sm" style={{ backgroundColor: couleur }} />{trL(label)}</li>)}
+                {paliers.map(n => <li key={n.rang} className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="size-3.5 rounded-sm" style={{ backgroundColor: n.couleur }} />{trN(n.label)}</li>)}
                 {appetitDefini && <li className="inline-flex items-center gap-2"><span aria-hidden="true" className={`size-3 rounded-sm ${contourAppetit}`} />{c.legendeAppetit}</li>}
                 <li>{c.legendeNombre}</li>
               </ul>
@@ -274,7 +271,7 @@ export default function Cartographie({ canPublish, scaleConfig }: { canPublish: 
                       <tr key={b.key || '__none'}>
                         <td className="py-2 text-gray-800 wrap-break-word">{dimLabel(b.key, b.label)}</td>
                         <td className="px-2 py-2 text-right text-gray-700 tabular-nums">{b.count}</td>
-                        <td className="py-2 text-right"><span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 font-medium ${b.pireBucket ? BUCKET_BG[b.pireBucket] : 'bg-gray-100 text-gray-600'}`}>{b.maxNiveau ?? '—'}{b.pireBucket && ` · ${t.filtres.levels[b.pireBucket]}`}</span></td>
+                        <td className="py-2 text-right">{b.pire ? <PastilleNiveau niveau={b.pire} score={b.maxNiveau} trad={t.niveauxRisque} /> : <span className="text-gray-600">—</span>}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -344,12 +341,11 @@ export default function Cartographie({ canPublish, scaleConfig }: { canPublish: 
 }
 
 // La couleur de niveau n'apparaît que s'il y a quelque chose à signaler (un « 0 » reste neutre).
-function Stat({ label, value, tone }: { label: string; value: number; tone?: NiveauBucket }) {
-  const color = value > 0 && tone === 'eleve' ? 'text-red-700' : value > 0 && tone === 'moyen' ? 'text-amber-700' : 'text-gray-900'
+function Stat({ label, value, niveau, alerte }: { label: string; value: number; niveau?: NiveauDeRisque; alerte?: boolean }) {
   return (
     <div className="card p-3">
-      <p className="text-sm text-gray-600">{label}</p>
-      <p className={`text-2xl font-bold tabular-nums ${color}`}>{value}</p>
+      <p className="flex items-center gap-1.5 text-sm text-gray-600">{niveau && <PointNiveau niveau={niveau} />}{label}</p>
+      <p className={`text-2xl font-bold tabular-nums ${alerte && value > 0 ? 'text-red-700' : 'text-gray-900'}`}>{value}</p>
     </div>
   )
 }

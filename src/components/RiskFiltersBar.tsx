@@ -9,10 +9,11 @@ import { FAMILLES_RISQUE_TIC } from '@/lib/famille-risque-tic'
 import { activeFilterCount, FAMILLE_TIC_NON_RENSEIGNEE, type RiskFilters } from '@/lib/risk-filters'
 import FiltreEntite from '@/components/FiltreEntite'
 import type { EntiteRef } from '@/lib/entites'
+import { libelleFiltreNiveau, niveauxDeRisque, traduirePalier, type NiveauDeRisque } from '@/lib/risk-scale'
 
 // Barre de filtres partagée (cartographie / pilotage) — pilotée par le parent.
 export default function RiskFiltersBar({
-  filters, onChange, taxo, tr, processus, entites, referentiel = [], onExport,
+  filters, onChange, taxo, tr, processus, entites, referentiel = [], niveaux = niveauxDeRisque(null), onExport,
 }: {
   filters: RiskFilters
   onChange: (f: RiskFilters) => void
@@ -22,6 +23,8 @@ export default function RiskFiltersBar({
   entites: string[]
   /** Référentiel des entités : s'il n'est pas vide, le filtre porte sur l'entité liée (sous-entités incluses). */
   referentiel?: EntiteRef[]
+  /** Paliers de l'échelle de risque affichée, du plus bas au plus haut (défaut : échelle livrée). */
+  niveaux?: NiveauDeRisque[]
   /** Déclenche le téléchargement dans le format demandé. */
   onExport?: (format: 'csv' | 'xlsx' | 'pdf') => void
 }) {
@@ -79,9 +82,9 @@ export default function RiskFiltersBar({
 
         <select value={filters.niveau ?? ''} onChange={e => set({ niveau: e.target.value || null })} className={sel} aria-label={f.allLevels}>
           <option value="">{f.allLevels}</option>
-          <option value="eleve">{f.levels.eleve}</option>
-          <option value="moyen">{f.levels.moyen}</option>
-          <option value="faible">{f.levels.faible}</option>
+          {[...niveaux].reverse().map(x => <option key={x.rang} value={String(x.rang)}>{traduirePalier(x.label, t.niveauxRisque)}</option>)}
+          {/* Ancien lien (?niveau=eleve…) : le filtre reçu reste visible. */}
+          {filters.niveau && !/^(\d+|nonCote)$/.test(filters.niveau) && <option value={filters.niveau}>{libelleFiltreNiveau(filters.niveau, niveaux, t.niveauxRisque)}</option>}
           <option value="nonCote">{f.levels.nonCote}</option>
         </select>
 

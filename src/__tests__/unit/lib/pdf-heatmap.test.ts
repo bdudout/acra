@@ -1,12 +1,11 @@
 import { describe, it, expect } from 'vitest'
-import { heatCellColor } from '@/lib/pdf-heatmap'
+import { contrastRatio, encreSurBlanc } from '@/lib/contrast-color'
+import { DEFAULT_SEUILS_MATRICE } from '@/lib/configuration-defaults'
 
-describe('heatCellColor (#134 — couleur RAG d\'une cellule de heatmap)', () => {
-  it('mappe chaque palier vers sa couleur, vide pour l\'inconnu', () => {
-    expect(heatCellColor('eleve')).toBe('#DC2626')
-    expect(heatCellColor('moyen')).toBe('#D97706')
-    expect(heatCellColor('faible')).toBe('#16A34A')
-    expect(heatCellColor(undefined)).toBe('#F3F4F6')
-    expect(heatCellColor('autre')).toBe('#F3F4F6')
+describe('exports — niveau écrit en couleur sur fond blanc', () => {
+  it('chaque couleur livrée reste lisible (4,5:1), une couleur déjà lisible est inchangée', () => {
+    for (const s of DEFAULT_SEUILS_MATRICE) expect(contrastRatio(encreSurBlanc(s.couleur), '#ffffff')).toBeGreaterThanOrEqual(4.5)
+    expect(encreSurBlanc('#7f1d1d')).toBe('#7f1d1d')
+    expect(encreSurBlanc('invalide')).toBe('#111827')
   })
 })

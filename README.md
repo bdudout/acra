@@ -162,7 +162,7 @@ Risque opérationnel complet d'un projet, démarche **ISO 31000:2018** : questio
 - Export **Excel (.xlsx)** avec toutes les données tabulaires par onglet
 - Export **JSON** (sauvegarde complète, réimportable) et **CSV** (données tabulaires)
 - Import d'analyse depuis JSON ou CSV
-- **Packs comités** (PDF) avec **bandeau « niveau de risque global »** (feux tricolores ÉLEVÉ / MODÉRÉ / MAÎTRISÉ) pour saisir le message d'un dossier en un coup d'œil
+- **Packs comités** (PDF) avec **bandeau « niveau de risque global »** (feux tricolores MAJEUR / MODÉRÉ / MINEUR) pour saisir le message d'un dossier en un coup d'œil
 
 ### 🗄️ Protection des données (DPO / RGPD)
 
@@ -549,7 +549,7 @@ réseau) les endpoints `/api/cron/*`, authentifiés par le jeton **`CRON_SECRET`
 | Alertes DORA — e-mail **urgent** dédié aux RSSI et gestionnaires des risques : notification initiale dès qu'elle est due, rapport intermédiaire 24 h avant, rapport final 7 jours avant, et tout retard (DORA art. 19) ; une alerte par phase et par statut | `alertes-dora` | toutes les heures |
 | Relances — **un seul e-mail de synthèse par personne**, toutes organisations confondues : questionnaires, préconisations et plans d'action (avant échéance, retard, puis mensuelle par défaut), recommandations d'audit, contrôles à exécuter, dérogations arrivant à expiration, contrats TIC (90 jours avant la fin), tests de résilience, KRI sans mesure, documents à revoir, campagnes de contrôle incomplètes, missions d'audit non démarrées, échéances d'analyse, invitations non acceptées, décisions en attente (préconisation ou recommandation à vérifier, analyse / projet 360 à approuver, dérogation en revue, risques résiduels à accepter). Les anciennes tâches `controles-echeances`, `audit-rappels` et `derogations-expiry` restent appelables : elles exécutent ce même passage, sans double envoi | `relances` | quotidien 06:00 |
 | Récapitulatif « Mes actions » — un e-mail par personne, une section par organisation : actions dont elle est porteuse en retard ou à échéance proche, et validations qui l'attendent ; lien vers `/actions?mine=1` (connexion requise, aucun jeton ni pièce jointe). Fréquence du rapport « Mes actions » (hebdomadaire par défaut, réglable par l'ADMIN), horizon et plafond réglables, désactivable par chacun depuis son profil ; rien à signaler → pas d'e-mail | `recap-mes-actions` | quotidien 07:00 (envoi seulement quand il est dû) |
-| Tableau de bord mensuel aux RSSI et gestionnaires des risques — un e-mail par personne, une section par organisation : indicateurs clés (risques élevés et hors appétit, plans d'action en retard, incidents et pertes du mois, contrôles, audit, préconisations, KRI, dérogations, décisions en attente) et points d'attention nommés. Inclut la synthèse des dérogations (`derogations-digest` reste un alias). Un seul envoi par mois | `tableau-bord-mensuel` | mensuel, le 1er à 08:00 |
+| Tableau de bord mensuel aux RSSI et gestionnaires des risques — un e-mail par personne, une section par organisation : indicateurs clés (risques majeurs ou critiques, risques hors appétit, plans d'action en retard, incidents et pertes du mois, contrôles, audit, préconisations, KRI, dérogations, décisions en attente) et points d'attention nommés. Inclut la synthèse des dérogations (`derogations-digest` reste un alias). Un seul envoi par mois | `tableau-bord-mensuel` | mensuel, le 1er à 08:00 |
 
 > Sans `CRON_SECRET`, les endpoints répondent `503` et le `scheduler` reste inactif
 > (aucune boucle de redémarrage). Les traitements sont **idempotents** : un double

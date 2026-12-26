@@ -1,6 +1,6 @@
 'use client'
 
-import { buildRiskMatrixModel, resolveScaleConfig, type ScaleConfig } from '@/lib/risk-scale'
+import { traduirePalier, buildRiskMatrixModel, resolveScaleConfig, type ScaleConfig } from '@/lib/risk-scale'
 import { readableTextColor } from '@/lib/contrast-color'
 import { useTranslation } from '@/lib/i18n/context'
 
@@ -72,7 +72,7 @@ export default function RiskMatrix({
   // Légende : seuils distincts, ordonnés du moins grave au plus grave
   const legend = [...resolveScaleConfig(config).seuilsMatrice]
     .sort((a, b) => a.scoreMin - b.scoreMin)
-    .map(s => ({ label: s.label, couleur: s.couleur }))
+    .map(s => ({ label: traduirePalier(s.label, t.niveauxRisque), couleur: s.couleur }))
 
   return (
     <div role="region" aria-label={t.a11y.riskMatrix} tabIndex={0} className="overflow-x-auto max-w-full min-w-0">

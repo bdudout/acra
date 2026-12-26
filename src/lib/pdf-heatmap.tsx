@@ -1,20 +1,11 @@
 // ─── Heatmap gravité × vraisemblance — composant PDF RÉUTILISABLE (#134 M5) ──
-// Matrice colorée (vert/orange/rouge) partagée par le PDF cartographie ET le pack
+// Matrice colorée (échelle de l'organisation) partagée par le PDF cartographie ET le pack
 // comité, pour que le décideur voie la carte des risques, pas seulement des chiffres.
 // Compilé dans chaque template par esbuild (compile-pdf-template.mjs).
 
 import { View, Text, StyleSheet } from '@react-pdf/renderer'
 import type { HeatGrid } from '@/lib/carto-export'
-
-const HEAT = { eleve: '#DC2626', moyen: '#D97706', faible: '#16A34A', empty: '#F3F4F6' }
-
-/** Couleur d'une cellule de heatmap selon son palier de risque. Pur → testable. */
-export function heatCellColor(bucket: string | undefined): string {
-  if (bucket === 'eleve') return HEAT.eleve
-  if (bucket === 'moyen') return HEAT.moyen
-  if (bucket === 'faible') return HEAT.faible
-  return HEAT.empty
-}
+import { readableTextColor } from '@/lib/contrast-color'
 
 /**
  * Rend la matrice gravité (lignes, forte→faible) × vraisemblance (colonnes, 1→N),
@@ -35,9 +26,10 @@ export function HeatmapGrid({ grid, axisLabel, cellWidth = 46, cellHeight = 26 }
           </View>
           {grid.vraisemblances.map(v => {
             const n = grid.counts[g]?.[v] ?? 0
+            const fond = grid.couleurs?.[g]?.[v] ?? '#F3F4F6'
             return (
-              <View key={`c${g}-${v}`} style={{ width: cellWidth, height: cellHeight, borderWidth: 1, borderColor: '#FFFFFF', backgroundColor: grid.couleurs?.[g]?.[v] ?? heatCellColor(grid.buckets[g]?.[v]), alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ fontSize: fs, fontWeight: 'bold', color: '#FFFFFF' }}>{n > 0 ? String(n) : ' '}</Text>
+              <View key={`c${g}-${v}`} style={{ width: cellWidth, height: cellHeight, borderWidth: 1, borderColor: '#FFFFFF', backgroundColor: fond, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ fontSize: fs, fontWeight: 'bold', color: readableTextColor(fond) }}>{n > 0 ? String(n) : ' '}</Text>
               </View>
             )
           })}

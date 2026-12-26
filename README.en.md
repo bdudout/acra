@@ -159,7 +159,7 @@ Full operational risk of a project, **ISO 31000:2018** approach: a qualification
 - **Excel (.xlsx)** export with all tabular data per sheet
 - **JSON** export (full, re-importable backup) and **CSV** (tabular data)
 - Analysis import from JSON or CSV
-- **Committee packs** (PDF) with an **"overall risk level" banner** (traffic-light HIGH / MODERATE / UNDER CONTROL) plus a gravity × likelihood **risk heatmap** — the message of a board file at a glance
+- **Committee packs** (PDF) with an **"overall risk level" banner** (traffic-light MAJOR / MODERATE / MINOR) plus a gravity × likelihood **risk heatmap** — the message of a board file at a glance
 
 ### 🗄️ Data protection (DPO / GDPR)
 

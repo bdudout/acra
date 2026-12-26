@@ -58,7 +58,7 @@ describe('RisquesDirects', () => {
     expect(await screen.findByText('Rançongiciel')).toBeInTheDocument()
     expect(screen.getByRole('status', { name: 'Brut (sans mesure) : Critique (12)' })).toBeInTheDocument()
     expect(screen.getByRole('status', { name: 'Actuel (mesures existantes) : Modéré (6)' })).toBeInTheDocument()
-    expect(screen.getByRole('status', { name: 'Résiduel (cible) : Faible (3)' })).toBeInTheDocument()
+    expect(screen.getByRole('status', { name: 'Résiduel (cible) : Mineur (3)' })).toBeInTheDocument()
   })
 
   it('éditeur « Actuel » (avec mesures) : modifier G met à jour graviteActuelle (PATCH)', async () => {
@@ -255,7 +255,7 @@ describe('RisquesDirects', () => {
     render(<RisquesDirects analyseId="an1" editable={false} mode="review" />)
     expect(await screen.findByText('Rançongiciel')).toBeInTheDocument()
     expect(screen.getByText(M.decisionAccept)).toBeInTheDocument()
-    expect(screen.getByText(/Échelle : palier « Faible »/)).toBeInTheDocument()
+    expect(screen.getByText(/Échelle : palier « Mineur »/)).toBeInTheDocument()
   })
 
   it('P2 — l’appétit de l’organisation prime sur l’échelle et est cité comme critère', async () => {

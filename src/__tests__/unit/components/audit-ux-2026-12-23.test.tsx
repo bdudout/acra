@@ -16,6 +16,7 @@ vi.mock('next/navigation', () => ({
 }))
 vi.mock('next-auth', () => ({ getServerSession: vi.fn(async () => ({ user: { id: 'u1', role: 'ANALYSTE', name: 'Ana' } })) }))
 vi.mock('@/lib/auth', () => ({ authOptions: {} }))
+vi.mock('@/lib/configuration-server', () => import('../../helpers/echelles-livrees'))
 vi.mock('@/lib/prisma', () => ({ prisma: { analyse: { findMany: vi.fn(async () => m.analyses) }, conformite: { findMany: vi.fn(async () => []) } } }))
 vi.mock('@/components/Navbar', () => ({ default: () => null }))
 vi.mock('@/components/ATraiterClient', () => ({ default: () => null }))

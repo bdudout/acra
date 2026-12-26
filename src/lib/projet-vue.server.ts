@@ -113,7 +113,7 @@ export async function chargerVueProjet(id: string, userId: string, instanceRole:
       analyseId: analyse.id, statut: analyse.risquesResiduelsStatut ?? 'EN_ATTENTE',
       le: analyse.risquesResiduelsLe ? analyse.risquesResiduelsLe.toISOString() : null,
       commentaire: analyse.risquesResiduelsCommentaire ?? null,
-      statutAnalyse: analyse.statut, resume: resumeRisquesResiduels(analyse.risques), risquesHref: riskTreatmentHref(analyse.id, analyse.methode),
+      statutAnalyse: analyse.statut, resume: resumeRisquesResiduels(analyse.risques, scale), risquesHref: riskTreatmentHref(analyse.id, analyse.methode),
       canAct: canAcceptResidualRisks(userWorkflow, orgConfig.acceptationRisquesActive),
       gelActive: orgConfig.gelApresAcceptationActive, canReopen: canEdit, locale,
     } : undefined,

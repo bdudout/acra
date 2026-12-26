@@ -34,7 +34,8 @@ import { BlocRepliable, BoutonSupprimer, ChampLong, VerbeDepliage } from '@/comp
 import AutoSaveBadge from '@/components/AutoSaveBadge'
 import { enregistrerAtelier } from '@/lib/atelier-save'
 import { useAutoSave } from '@/lib/useAutoSave'
-import { niveauxAffiches, scoreMaximal, type ScaleConfig } from '@/lib/risk-scale'
+import PastilleNiveau from '@/components/PastilleNiveau'
+import { creerClasseur, niveauxAffiches, scoreMaximal, traduirePalier, type ScaleConfig } from '@/lib/risk-scale'
 import { useEbiosData } from '@/lib/i18n/use-ebios-data'
 import { resolveExemples } from '@/lib/exemples-ateliers'
 import { sousSecteursOf } from '@/lib/sous-secteurs'
@@ -59,13 +60,6 @@ interface Props {
 }
 
 // uid() centralisé dans @/lib/uid (audit R05)
-
-function getNiveauRisqueColor(score: number) {
-  if (score >= 12) return 'bg-red-100 text-red-700 border-red-200'
-  if (score >= 8)  return 'bg-orange-100 text-orange-700 border-orange-200'
-  if (score >= 4)  return 'bg-yellow-100 text-yellow-700 border-yellow-200'
-  return 'bg-green-100 text-green-700 border-green-200'
-}
 
 export default function Atelier4({ analyseId, initialData, analyse, flashMode, editable = true, scaleConfig }: Props) {
   const router = useRouter()
@@ -245,8 +239,12 @@ export default function Atelier4({ analyseId, initialData, analyse, flashMode, e
   }))
   const orphelins = scenarios.filter(s => !s.scenarioStrategiqueId || !scenariosStrat.find((ss: any) => ss.id === s.scenarioStrategiqueId))
 
-  const niveauLabel = (score: number) =>
-    score >= 12 ? t.workshop.a4.riskCritique : score >= 8 ? t.workshop.a4.riskEleve : score >= 4 ? t.workshop.a4.riskModere : t.workshop.a4.riskFaible
+  // Niveau de risque selon l'échelle de l'organisation : score, score maximal et palier écrits ensemble.
+  const classer = creerClasseur(scaleConfig)
+  const pastille = (gravite: number, vraisemblance: number, score: number, titre?: string) => {
+    const n = classer({ score, gravite, vraisemblance })
+    return n && <PastilleNiveau niveau={n} trad={t.niveauxRisque}>{`${titre ? `${titre} ` : ''}${score}/${scoreMax} — ${traduirePalier(n.label, t.niveauxRisque)}`}</PastilleNiveau>
+  }
   const operateurLabel = (v: unknown) => t.workshop.a4.operateurs[normalizeOperateur(v)]
   // « — Bien support ciblé — » (invite de liste) → « Bien support ciblé » (libellé de champ)
   const libelleBien = t.workshop.a4.aeBienSelectPh.replace(/^[—\s]+|[—\s]+$/g, '')
@@ -279,9 +277,7 @@ export default function Atelier4({ analyseId, initialData, analyse, flashMode, e
                   <p className="text-base font-medium text-gray-900 wrap-break-word">{ss.nom}</p>
                   {ss.coupleLabel && <p className="text-sm text-gray-600 wrap-break-word">{ss.coupleLabel}</p>}
                   <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-600">
-                    <span className={`rounded-full border px-2.5 py-0.5 font-medium ${getNiveauRisqueColor(ss.niveauRisque)}`}>
-                      {t.workshop.a4.stratRiskLabel} {ss.niveauRisque}/{scoreMax} — {niveauLabel(ss.niveauRisque)}
-                    </span>
+                    {pastille(ss.gravite, ss.vraisemblance, ss.niveauRisque, t.workshop.a4.stratRiskLabel)}
                     <span>{ops.length} {t.workshop.a4.stratLinkedLabel}</span>
                   </p>
                 </div>
@@ -332,9 +328,7 @@ export default function Atelier4({ analyseId, initialData, analyse, flashMode, e
                     )}
                     <span className="mt-0.5 block text-sm text-gray-600">{(s.actionsElementaires || []).length} {t.workshop.a4.scenAE}</span>
                   </span>
-                  <span className={`shrink-0 rounded-full border px-2.5 py-0.5 text-sm font-medium ${getNiveauRisqueColor(s.vraisemblance * s.gravite)}`}>
-                    {s.vraisemblance * s.gravite}/{scoreMax} — {niveauLabel(s.vraisemblance * s.gravite)}
-                  </span>
+                  {pastille(s.gravite, s.vraisemblance, s.vraisemblance * s.gravite)}
                   <VerbeDepliage ouvert={expanded === s.id} />
                 </BoutonConsultation>
                 <BoutonSupprimer objet={s.nom || t.workshop.a4.scenNoTitle} onClick={() => setPendingDelete({ msg: t.deleteDialog.scenOp, action: () => setScenarios(prev => prev.filter(x => x.id !== s.id)) })} />
@@ -513,9 +507,7 @@ export default function Atelier4({ analyseId, initialData, analyse, flashMode, e
                       </p>
                     </div>
                     <div className="sm:col-span-2">
-                      <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium border ${getNiveauRisqueColor(s.vraisemblance * s.gravite)}`}>
-                        {t.workshop.a4.riskOpLabel} {s.vraisemblance * s.gravite}/{scoreMax} — {niveauLabel(s.vraisemblance * s.gravite)}
-                      </div>
+                      {pastille(s.gravite, s.vraisemblance, s.vraisemblance * s.gravite, t.workshop.a4.riskOpLabel)}
                     </div>
                   </div>
                 </div>

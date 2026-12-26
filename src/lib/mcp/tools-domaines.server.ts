@@ -17,7 +17,8 @@ import { ACTION_ORIGINES, filterActionItems, sortActionItems, summarizeActionIte
 import { ACTION_PRIORITES, RISK_ACTION_STATUTS, effectiveStatut, type ActionPriorite, type RiskActionStatut } from '@/lib/risk-action'
 import { FAMILLES_RISQUE_TIC } from '@/lib/famille-risque-tic'
 import { RISK_STATUTS, RISK_PROVENANCES } from '@/lib/risk-item'
-import { NIVEAUX_FILTRE, baseRisques, filtrerRisques, syntheseRisques } from '@/lib/risk-items-liste'
+import { getEffectiveScaleConfig } from '@/lib/configuration-server'
+import { baseRisques, filtrerRisques, lireNiveau, syntheseRisques } from '@/lib/risk-items-liste'
 import { chargerRisquesLegers } from '@/lib/risk-items-liste.server'
 import { listReferentiels, getExigencesFor } from '@/lib/referentiel.server'
 import { conformiteStats, sanitizeConformite } from '@/lib/conformite'
@@ -176,14 +177,15 @@ export const readRiskRegisterTool = outil({
   description:
     "Registre des risques de l'organisation (risques canoniques, hors analyses) : intitulé, catégorie de taxonomie, " +
     "famille de risque TIC, provenance, processus, entité, propriétaire, statut, niveaux inhérent et résiduel (gravité × " +
-    "vraisemblance). Filtres : famille TIC, statut, palier du niveau résiduel (eleve, moyen, faible), provenance, " +
+    "vraisemblance). Filtres : famille TIC, statut, palier du niveau résiduel (rang dans l'échelle de l'organisation : 1 = Mineur … 4 = Critique par défaut ; ou faible, " +
+    "moyen, eleve = les paliers hauts, critique), provenance, " +
     "recherche. Synthèse sur tout le registre. Module registre des risques requis. Lecture seule.",
   inputSchema: {
     type: 'object',
     properties: {
       familleTic: { type: 'string', enum: [...FAMILLES_RISQUE_TIC], description: 'Famille de risque TIC.' },
       statut: { type: 'string', enum: [...RISK_STATUTS] },
-      niveau: { type: 'string', enum: [...NIVEAUX_FILTRE], description: 'Palier du niveau résiduel.' },
+      niveau: { type: 'string', description: "Palier du niveau résiduel : rang (« 1 » = le plus bas) ou faible, moyen, eleve, critique." },
       provenance: { type: 'string', enum: [...RISK_PROVENANCES], description: 'Origine du risque (saisie, analyse ACRA, incident, contrôle, audit).' },
       recherche: { type: 'string', description: 'Texte recherché (intitulé, entité, propriétaire, processus).' },
       ...PAGINATION,
@@ -192,8 +194,8 @@ export const readRiskRegisterTool = outil({
   },
   garde: GARDES_ANCRES.RISQUE,
   async lire(args, ctx) {
-    const legers = await chargerRisquesLegers(ctx.organizationId)
-    const base = baseRisques(legers, choix(args.niveau, NIVEAUX_FILTRE) ?? '')
+    const [legers, echelle] = await Promise.all([chargerRisquesLegers(ctx.organizationId), getEffectiveScaleConfig(ctx.organizationId)])
+    const base = baseRisques(legers, lireNiveau(args.niveau == null ? null : String(args.niveau), echelle), echelle)
     const famille = choix(args.familleTic, FAMILLES_RISQUE_TIC)
     const statut = choix(args.statut, RISK_STATUTS)
     const provenance = choix(args.provenance, RISK_PROVENANCES)

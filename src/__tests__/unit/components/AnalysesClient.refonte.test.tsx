@@ -12,12 +12,13 @@ vi.mock('@/lib/i18n/context', async () => {
 const routeur = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }))
 const params = vi.hoisted(() => ({ courant: new URLSearchParams() }))
 vi.mock('next/navigation', () => ({ useRouter: () => routeur, useSearchParams: () => params.courant, usePathname: () => '/analyses' }))
+import { classerRisque } from '@/lib/risk-scale'
 import AnalysesClient from '@/components/AnalysesClient'
 
 const analyse = (o: Record<string, unknown> = {}) => ({
   id: 'a1', nom: 'Banque en ligne', statut: 'EN_COURS', approuveLe: null, organisation: 'StarBank', secteur: 'Banque', tags: ['prioritaire'], atelierCourant: 2, isSocle: false, socle: null,
   createdAt: '2026-10-01', updatedAt: '2026-10-02', _count: { sourcesRisque: 4, scenariosStrategiques: 3, risques: 5, mesures: 0 },
-  riskSummary: { maxRisk: 12, critiques: 1, reduire: 4, p1AFaire: 2 }, ...o,
+  riskSummary: { maxRisk: 12, pire: classerRisque({ score: 12 }), critiques: 1, reduire: 4, p1AFaire: 2 }, ...o,
 })
 const fetchMock = vi.fn()
 const servir = (...analyses: unknown[]) => fetchMock.mockResolvedValue({ ok: true, json: async () => ({ analyses, pagination: { page: 1, taille: 50, total: analyses.length, pages: 1 }, synthese: { total: analyses.length, tags: ['prioritaire'], termineesSansApprobation: 0 } }) })
@@ -60,7 +61,7 @@ describe('liste des analyses — actions conservées', () => {
     servir(analyse()); render(<AnalysesClient />)
     const c = await carte()
     expect(within(c).getByRole('link', { name: fr.analyses.openBtn })).toHaveAttribute('href', '/analyses/a1')
-    expect(within(c).getByRole('link', { name: `1 ${fr.dashboard.critBadgeSg}` })).toHaveAttribute('href', '/risques?niveau=critique')
+    expect(within(c).getByRole('link', { name: '1 risque de niveau Critique' })).toHaveAttribute('href', '/risques?niveau=critique')
     expect(within(c).getByRole('link', { name: `4 ${fr.analyses.risks} ${fr.analyses.toReduce}` })).toHaveAttribute('href', '/risques')
     expect(within(c).getByRole('link', { name: `2 ${fr.analyses.p1ToDo}` })).toHaveAttribute('href', '/actions?priorite=1')
     await userEvent.click(within(c).getByRole('button', { name: 'prioritaire' }))
@@ -78,13 +79,13 @@ describe('liste des analyses — libellés', () => {
     expect(within(await carte('Ancienne')).getByText(fr.statusLabels.ARCHIVE)).toBeInTheDocument()
     expect(screen.queryByText(/REJETE|ARCHIVE/)).toBeNull()
   })
-  it('niveau élevé / modéré et analyse socle : libellés traduits', async () => {
-    servir(analyse({ isSocle: true, riskSummary: { maxRisk: 9, critiques: 0, reduire: 0, p1AFaire: 0 } }), analyse({ id: 'a2', nom: 'Autre', riskSummary: { maxRisk: 5, critiques: 0, reduire: 0, p1AFaire: 0 } }))
+  it('niveau majeur / modéré et analyse socle : libellés traduits', async () => {
+    servir(analyse({ isSocle: true, riskSummary: { maxRisk: 9, pire: classerRisque({ score: 9 }), critiques: 0, reduire: 0, p1AFaire: 0 } }), analyse({ id: 'a2', nom: 'Autre', riskSummary: { maxRisk: 5, pire: classerRisque({ score: 5 }), critiques: 0, reduire: 0, p1AFaire: 0 } }))
     render(<AnalysesClient />)
     const c = await carte()
-    expect(within(c).getByRole('link', { name: `${fr.dashboard.chart.labelEleve} (9)` })).toHaveAttribute('href', '/risques?niveau=eleve')
+    expect(within(c).getByRole('link', { name: 'Majeur (9)' })).toHaveAttribute('href', '/risques?niveau=eleve')
     expect(within(c).getByText(fr.a11y.baselineAnalysis)).toBeInTheDocument()
-    expect(within(await carte('Autre')).getByRole('link', { name: `${fr.dashboard.chart.labelModere} (5)` })).toHaveAttribute('href', '/risques?niveau=modere')
+    expect(within(await carte('Autre')).getByRole('link', { name: 'Modéré (5)' })).toHaveAttribute('href', '/risques?niveau=modere')
   })
 })
 

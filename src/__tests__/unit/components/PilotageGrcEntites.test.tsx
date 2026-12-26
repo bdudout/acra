@@ -1,5 +1,6 @@
 // Cockpit de pilotage GRC — consolidation des entités : tableau « Par entité » (sous-entités cumulées, non rattaché),
 // filtre par entité du référentiel transmis à la consolidation, avec la portée du filtre expliquée.
+import { totauxRisques } from '../../helpers/totaux-risques'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import PilotageGrc from '@/components/PilotageGrc'
@@ -17,7 +18,7 @@ vi.mock('@/components/NouvelleAnalyseMenu', () => ({ default: () => null }))
 vi.mock('@/components/ProjetsSuivi', () => ({ default: () => null }))
 vi.mock('@/components/HeatmapGridHtml', () => ({ default: () => null }))
 
-const vide = { total: 0, eleve: 0, moyen: 0, faible: 0, nonCote: 0 }
+const vide = totauxRisques({ total: 0, eleve: 0, moyen: 0, faible: 0, nonCote: 0 })
 const actions = { total: 0, faits: 0, enCours: 0, aFaire: 0, enRetard: 0, tauxAvancement: 0 }
 const ROLLUP = {
   active: true, orgCount: 1, modules: { incidents: true, controles: false, audit: false, appetit: false, kri: false, reglementaire: false },

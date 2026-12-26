@@ -4,6 +4,7 @@
 // surveillance, comité des risques). pptxgenjs est du JS pur (pas de compilation
 // autonome nécessaire, contrairement aux gabarits react-pdf).
 
+import { libellePalier } from '@/lib/niveaux-risque-i18n'
 import PptxGenJS from 'pptxgenjs'
 import type { RapportControleInterne, LigneDefense } from './rapport-controle-interne'
 
@@ -20,11 +21,11 @@ type Strings = {
 }
 
 const SECTION_FR = { risques: 'Cartographie des risques', appetit: 'Appétit au risque', incidents: 'Incidents & pertes', controles: 'Contrôle permanent', audit: 'Audit interne', regulateur: 'Suivi régulateur', kri: 'Indicateurs clés (KRI)', dora: 'Résilience opérationnelle TIC (DORA)' }
-const METRIC_FR = { total: 'Total', eleve: 'Élevés', moyen: 'Moyens', faible: 'Faibles', nonCote: 'Non cotés', actionsTotal: 'Actions', avancement: 'Avancement', actionsEnRetard: 'Actions en retard', horsAppetit: 'Hors appétit', dansAppetit: 'Dans l\'appétit', evalues: 'Évalués', ouverts: 'Ouverts', perteNette: 'Perte nette (€)', tauxConformite: 'Conformité', anomalies: 'Anomalies', tauxConformiteN1: 'Conformité N1', anomaliesN1: 'Anomalies N1', tauxConformiteN2: 'Conformité N2', anomaliesN2: 'Anomalies N2', critiques: 'Constats critiques', recosEnRetard: 'Recos en retard', echues: 'Échéances dépassées', sous30j: 'Sous 30 j', enAlerte: 'En alerte', critique: 'Critiques', majeurs: 'Incidents majeurs' }
+const METRIC_FR = { total: 'Total', nonCote: 'Non cotés', actionsTotal: 'Actions', avancement: 'Avancement', actionsEnRetard: 'Actions en retard', horsAppetit: 'Hors appétit', dansAppetit: 'Dans l\'appétit', evalues: 'Évalués', ouverts: 'Ouverts', perteNette: 'Perte nette (€)', tauxConformite: 'Conformité', anomalies: 'Anomalies', tauxConformiteN1: 'Conformité N1', anomaliesN1: 'Anomalies N1', tauxConformiteN2: 'Conformité N2', anomaliesN2: 'Anomalies N2', critiques: 'Constats critiques', recosEnRetard: 'Recos en retard', echues: 'Échéances dépassées', sous30j: 'Sous 30 j', enAlerte: 'En alerte', critique: 'Critiques', majeurs: 'Incidents majeurs' }
 const HL_FR = { horsAppetit: 'risque(s) hors appétit', actionsEnRetard: 'action(s) de traitement en retard', conformiteFaible: '% de conformité du contrôle permanent (sous le seuil)', constatsCritiques: 'constat(s) d\'audit critiques ouverts', regulateurEchu: 'recommandation(s) régulateur échue(s)', kriCritique: 'KRI en zone critique', doraMajeurs: 'incident(s) majeur(s) lié(s) aux TIC (DORA)', incidentsOuverts: 'incident(s) opérationnel(s) ouvert(s)' }
 
 const SECTION_EN = { risques: 'Risk map', appetit: 'Risk appetite', incidents: 'Incidents & losses', controles: 'Permanent control', audit: 'Internal audit', regulateur: 'Regulator tracking', kri: 'Key risk indicators (KRI)', dora: 'ICT operational resilience (DORA)' }
-const METRIC_EN = { total: 'Total', eleve: 'High', moyen: 'Medium', faible: 'Low', nonCote: 'Unrated', actionsTotal: 'Actions', avancement: 'Progress', actionsEnRetard: 'Overdue actions', horsAppetit: 'Outside appetite', dansAppetit: 'Within appetite', evalues: 'Evaluated', ouverts: 'Open', perteNette: 'Net loss (€)', tauxConformite: 'Compliance', anomalies: 'Anomalies', tauxConformiteN1: 'N1 compliance', anomaliesN1: 'N1 anomalies', tauxConformiteN2: 'N2 compliance', anomaliesN2: 'N2 anomalies', critiques: 'Critical findings', recosEnRetard: 'Overdue recs', echues: 'Overdue', sous30j: 'Within 30d', enAlerte: 'In alert', critique: 'Critical', majeurs: 'Major incidents' }
+const METRIC_EN = { total: 'Total', nonCote: 'Unrated', actionsTotal: 'Actions', avancement: 'Progress', actionsEnRetard: 'Overdue actions', horsAppetit: 'Outside appetite', dansAppetit: 'Within appetite', evalues: 'Evaluated', ouverts: 'Open', perteNette: 'Net loss (€)', tauxConformite: 'Compliance', anomalies: 'Anomalies', tauxConformiteN1: 'N1 compliance', anomaliesN1: 'N1 anomalies', tauxConformiteN2: 'N2 compliance', anomaliesN2: 'N2 anomalies', critiques: 'Critical findings', recosEnRetard: 'Overdue recs', echues: 'Overdue', sous30j: 'Within 30d', enAlerte: 'In alert', critique: 'Critical', majeurs: 'Major incidents' }
 const HL_EN = { horsAppetit: 'risk(s) outside appetite', actionsEnRetard: 'overdue treatment action(s)', conformiteFaible: '% permanent-control compliance (below threshold)', constatsCritiques: 'open critical audit finding(s)', regulateurEchu: 'overdue regulator recommendation(s)', kriCritique: 'KRI in critical zone', doraMajeurs: 'major ICT-related incident(s) (DORA)', incidentsOuverts: 'open operational incident(s)' }
 
 const STRINGS: Record<string, Strings> = {
@@ -86,7 +87,7 @@ export async function renderRapportControleInternePptx(
     const rows: PptxGenJS.TableRow[] = []
     for (const sec of g.sections) {
       const runs = sec.metrics.flatMap((m, i) => {
-        const label = S.metric[m.key] ?? m.key
+        const label = m.palier ? libellePalier(m.palier, locale) : S.metric[m.key] ?? m.key
         const chunk = [{ text: `${label} : `, options: { fontSize: 11, color: COLORS.muted } },
           { text: String(m.value), options: { fontSize: 11, bold: true, color: m.alerte ? COLORS.danger : COLORS.ink } }]
         if (i < sec.metrics.length - 1) chunk.push({ text: '    ', options: { fontSize: 11, color: COLORS.muted } })

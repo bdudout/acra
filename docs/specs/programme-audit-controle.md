@@ -101,7 +101,7 @@ interrupteurs existants (audit interne, contrôle permanent) ; pas d'interrupteu
 
 ## 8 bis. Définitions retenues pour les indicateurs (lot P5)
 
-- **Risque critique ou majeur** : palier « élevé » ou « critique » (gravité × vraisemblance ≥ 8, `getRiskTier`) de la
+- **Risque critique ou majeur** : palier « Majeur » ou « Critique » de l'échelle de l'organisation (`lib/risk-scale`) de la
   cotation inhérente du registre, à défaut de la cotation résiduelle.
 - **Processus critique ou important** : criticité 3 ou 4, ou fonction critique / importante au sens de DORA.
 - **Dernière couverture** : fin (à défaut début) d'une mission d'audit qui couvre le processus ; dernière exécution d'un

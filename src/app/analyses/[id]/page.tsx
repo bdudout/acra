@@ -14,7 +14,7 @@ import { analyseAccessWhere, getEffectiveRoleForOrg } from '@/lib/org-context.se
 import Link from 'next/link'
 import Navbar from '@/components/Navbar'
 import AccesAnalyseRefuse from '@/components/AccesAnalyseRefuse'
-import { ATELIERS_META, getNiveauRisqueLabel, riskTierLabels } from '@/lib/ebios-data'
+import { ATELIERS_META } from '@/lib/ebios-data'
 
 // Désactiver le cache Next.js pour toujours afficher les données fraîches
 export const dynamic = 'force-dynamic'
@@ -54,6 +54,8 @@ import {
   type UserRole,
 } from '@/lib/permissions'
 import ResidualRisksPanel from '@/components/ResidualRisksPanel'
+import PastilleNiveau from '@/components/PastilleNiveau'
+import { classerRisque } from '@/lib/risk-scale'
 import { resumeRisquesResiduels } from '@/lib/acceptation-residuels'
 import { riskTreatmentHref } from '@/lib/methodes'
 import DerogationsPanel from '@/components/DerogationsPanel'
@@ -432,11 +434,11 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
               <div className="card p-5">
                 <h2 className="mb-4 text-xl font-semibold text-gray-900">{t.analysis.topRisks}</h2>
                 <div className="space-y-2">
-                  {([...analyse.risques] as Array<{ id: string; nom: string; niveauRisque: number; strategie: string }>)
+                  {([...analyse.risques] as Array<{ id: string; nom: string; niveauRisque: number; gravite: number; vraisemblance: number; strategie: string }>)
                     .sort((a, b) => b.niveauRisque - a.niveauRisque)
                     .slice(0, 5)
                     .map(r => {
-                      const niveau = getNiveauRisqueLabel(r.niveauRisque, riskTierLabels(t))
+                      const niveau = classerRisque({ score: r.niveauRisque, gravite: r.gravite, vraisemblance: r.vraisemblance }, scaleConfig)
                       return (
                         <Link
                           key={r.id}
@@ -444,9 +446,7 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
                           className="flex flex-wrap items-center gap-x-3 gap-y-1 p-3 rounded-lg bg-gray-50 hover:bg-gray-100 transition-colors cursor-pointer"
                           title={t.analysis.editRiskTreatment}
                         >
-                          <span className={`text-sm px-2 py-0.5 rounded-full font-medium shrink-0 ${niveau.bg} ${niveau.color}`}>
-                            {niveau.label} ({r.niveauRisque})
-                          </span>
+                          {niveau && <PastilleNiveau niveau={niveau} score={r.niveauRisque} trad={t.niveauxRisque} />}
                           <span className="min-w-[12rem] flex-1 text-base text-gray-800">{r.nom}</span>
                           <span className={`text-sm px-2 py-0.5 rounded-full font-medium ${
                             r.strategie === 'REDUIRE' ? 'bg-blue-100 text-blue-700' :
@@ -570,7 +570,7 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
                 le={(analyse as any).risquesResiduelsLe ? (analyse as any).risquesResiduelsLe.toISOString() : null}
                 commentaire={(analyse as any).risquesResiduelsCommentaire ?? null}
                 statutAnalyse={analyse.statut}
-                resume={resumeRisquesResiduels(analyse.risques)}
+                resume={resumeRisquesResiduels(analyse.risques, scaleConfig)}
                 risquesHref={riskTreatmentHref(analyse.id, analyse.methode)}
                 canAct={canAcceptResidualRisks(userWorkflow, orgConfig.acceptationRisquesActive)}
                 gelActive={orgConfig.gelApresAcceptationActive}

@@ -19,8 +19,8 @@ describe('ResidualRisksPanel — résumé et préconditions (n° 56)', () => {
   it('affiche les risques par niveau et les non cotés avec un lien vers la liste', () => {
     const resume = resumeRisquesResiduels([{ niveauResiduel: 16 }, { niveauResiduel: 2 }, { niveauResiduel: 1 }, { niveauResiduel: null }])
     render(<ResidualRisksPanel {...base} statutAnalyse="SOUMIS" resume={resume} risquesHref="/analyses/a1/atelier/5" />)
-    expect(screen.getByText(fr.risquesDirects.tier_critique).closest('li')).toHaveTextContent('1')
-    expect(screen.getByText(fr.risquesDirects.tier_faible).closest('li')).toHaveTextContent('2')
+    expect(screen.getByText(fr.niveauxRisque.Critique).closest('li')).toHaveTextContent('1')
+    expect(screen.getByText(fr.niveauxRisque.Mineur).closest('li')).toHaveTextContent('2')
     expect(screen.getByText(r.unrated).closest('li')).toHaveTextContent('1')
     expect(screen.getByRole('link', { name: r.seeRisks })).toHaveAttribute('href', '/analyses/a1/atelier/5')
   })

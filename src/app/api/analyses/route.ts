@@ -52,7 +52,7 @@ const createSchema = z.object({
 const SELECT_LISTE = {
   id: true, nom: true, description: true, organisation: true,
   secteur: true, statut: true, approuveLe: true, atelierCourant: true, methode: true, tags: true,
-  isSocle: true, socleId: true,
+  isSocle: true, socleId: true, organizationId: true,
   socle: { select: { id: true, nom: true } },
   createdAt: true, updatedAt: true,
   _count: { select: { sourcesRisque: true, scenariosStrategiques: true, risques: true, mesures: true } },

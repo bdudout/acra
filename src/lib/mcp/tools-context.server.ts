@@ -16,7 +16,8 @@ import { SECTOR_FAMILIES, sectorExemplesFor, type SectorExempleCategory } from '
 import { selectableSousSecteurIds } from '@/lib/sous-secteurs'
 import { ARCHI_PATTERNS, normalizePatterns, patternHelp, patternLabel } from '@/lib/patterns-archi'
 import { ASSISTANT_GUIDANCE } from '@/lib/mcp/assistant-guidance'
-import { getRiskTier, type RiskTier } from '@/lib/risk-scale'
+import { compterNiveaux, creerClasseur, type Classeur, type NiveauDeRisque, type RisqueCote, type RiskTier } from '@/lib/risk-scale'
+import { getEffectiveScaleConfig } from '@/lib/configuration-server'
 import type { Locale } from '@/lib/i18n/index'
 import { toolText, type McpTool, type McpToolResult } from './protocol'
 import type { McpContext } from './tools.server'
@@ -106,12 +107,14 @@ export const readSectorExamplesTool: McpTool<McpContext> = {
   },
 }
 
-/** Compte des risques par palier (faible/modéré/élevé/critique) via `getRiskTier`. */
-function bucketByTier(scores: (number | null | undefined)[]): Record<RiskTier, number> {
+/** Compte par teinte de palier (clés stables : faible = le plus bas, critique = le plus haut de l'échelle). */
+function bucketByTier(classes: (NiveauDeRisque | null)[]): Record<RiskTier, number> {
   const acc: Record<RiskTier, number> = { faible: 0, modere: 0, eleve: 0, critique: 0 }
-  for (const s of scores) if (typeof s === 'number' && s > 0) acc[getRiskTier(s)]++
+  for (const n of classes) if (n) acc[n.tier]++
   return acc
 }
+/** Un risque de score nul ou absent n'est pas coté. */
+const classe = (classer: Classeur, r: RisqueCote) => (r.score ? classer(r) : null)
 
 /** Additionne les `_count` d'un groupBy Prisma dans un dictionnaire clé→total. */
 function tally(rows: { _count: number }[], keyOf: (r: never) => string): Record<string, number> {
@@ -155,12 +158,17 @@ export const readRiskPostureTool: McpTool<McpContext> = {
       prisma.analyse.groupBy({ by: ['risquesResiduelsStatut'], where: whereAnalyses, _count: true }),
       prisma.risque.findMany({
         where: { analyse: whereAnalyses },
-        select: { niveauRisque: true, niveauResiduel: true },
+        select: { niveauRisque: true, niveauResiduel: true, gravite: true, vraisemblance: true, graviteResiduelle: true, vraisemblanceResiduelle: true },
       }),
       plansParStatut(),
       prisma.analyse.count({ where: whereAnalyses }),
     ])
 
+    const echelle = await getEffectiveScaleConfig(orgId)
+    const classer = creerClasseur(echelle)
+    const initiaux = risques.map(r => classe(classer, { score: r.niveauRisque, gravite: r.gravite, vraisemblance: r.vraisemblance }))
+    const residuels = risques.map(r => classe(classer, { score: r.niveauResiduel, gravite: r.graviteResiduelle, vraisemblance: r.vraisemblanceResiduelle }))
+    const compteResiduel = compterNiveaux(residuels, echelle)
     return toolText({
       analyses: {
         total: analysesTotal,
@@ -169,8 +177,10 @@ export const readRiskPostureTool: McpTool<McpContext> = {
       },
       risques: {
         total: risques.length,
-        parNiveauInitial: bucketByTier(risques.map(r => r.niveauRisque)),
-        parNiveauResiduel: bucketByTier(risques.map(r => r.niveauResiduel)),
+        parNiveauInitial: bucketByTier(initiaux),
+        parNiveauResiduel: bucketByTier(residuels),
+        // Paliers réglés par l'organisation (libellés de sa configuration), du plus bas au plus haut.
+        niveaux: compterNiveaux(initiaux, echelle).map((n, i) => ({ rang: n.rang, libelle: n.label, initial: n.nombre, residuel: compteResiduel[i].nombre })),
       },
       plansAction: {
         total: plansByStatut.reduce((n, r) => n + (r as { _count: number })._count, 0),

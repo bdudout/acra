@@ -12,13 +12,11 @@
 import { Document, Page, Text, View, StyleSheet, renderToBuffer } from '@react-pdf/renderer'
 import type { CartoExportData } from '@/lib/carto-export'
 import { HeatmapGrid } from '@/lib/pdf-heatmap'
+import { libellePalier } from '@/lib/niveaux-risque-i18n'
 import { isNonEmptyText } from '@/lib/pdf-guards'
 
 const COLORS = {
   primary: '#4338CA',
-  eleve: '#DC2626',
-  moyen: '#D97706',
-  faible: '#16A34A',
   nonCote: '#9CA3AF',
   border: '#E5E7EB',
   muted: '#6B7280',
@@ -50,18 +48,18 @@ const s = StyleSheet.create({
 
 type Strings = {
   title: string; subtitle: string; mode: string; inherent: string; residual: string
-  total: string; eleve: string; moyen: string; faible: string; nonCote: string
+  total: string; nonCote: string
   heatmap: string; gravite: string; vraisemblance: string
   byCategory: string; byProcess: string; byEntity: string
   colLabel: string; colCount: string; colMax: string; notSet: string; generatedOn: string
 }
 
 const STRINGS: Record<string, Strings> = {
-  fr: { title: 'Cartographie des risques', subtitle: 'Synthèse du registre : heat map gravité × vraisemblance et ventilations', mode: 'Mode', inherent: 'Inhérent', residual: 'Résiduel', total: 'Risques', eleve: 'Élevés', moyen: 'Moyens', faible: 'Faibles', nonCote: 'Non cotés', heatmap: 'Heat map gravité × vraisemblance', gravite: 'Gravité', vraisemblance: 'Vraisemblance', byCategory: 'Ventilation par catégorie', byProcess: 'Ventilation par processus', byEntity: 'Ventilation par entité', colLabel: 'Libellé', colCount: 'Nombre', colMax: 'Niveau max', notSet: 'Non renseigné', generatedOn: 'Généré le' },
-  en: { title: 'Risk map', subtitle: 'Register summary: severity × likelihood heat map and breakdowns', mode: 'Mode', inherent: 'Inherent', residual: 'Residual', total: 'Risks', eleve: 'High', moyen: 'Medium', faible: 'Low', nonCote: 'Unrated', heatmap: 'Severity × likelihood heat map', gravite: 'Severity', vraisemblance: 'Likelihood', byCategory: 'Breakdown by category', byProcess: 'Breakdown by process', byEntity: 'Breakdown by entity', colLabel: 'Label', colCount: 'Count', colMax: 'Max level', notSet: 'Not set', generatedOn: 'Generated on' },
-  de: { title: 'Risikokarte', subtitle: 'Register-Übersicht: Heatmap Schwere × Wahrscheinlichkeit und Aufschlüsselungen', mode: 'Modus', inherent: 'Inhärent', residual: 'Residual', total: 'Risiken', eleve: 'Hoch', moyen: 'Mittel', faible: 'Niedrig', nonCote: 'Unbewertet', heatmap: 'Heatmap Schwere × Wahrscheinlichkeit', gravite: 'Schwere', vraisemblance: 'Wahrscheinlichkeit', byCategory: 'Aufschlüsselung nach Kategorie', byProcess: 'Aufschlüsselung nach Prozess', byEntity: 'Aufschlüsselung nach Einheit', colLabel: 'Bezeichnung', colCount: 'Anzahl', colMax: 'Max. Stufe', notSet: 'Nicht gesetzt', generatedOn: 'Erstellt am' },
-  es: { title: 'Mapa de riesgos', subtitle: 'Resumen del registro: mapa de calor gravedad × probabilidad y desgloses', mode: 'Modo', inherent: 'Inherente', residual: 'Residual', total: 'Riesgos', eleve: 'Altos', moyen: 'Medios', faible: 'Bajos', nonCote: 'Sin valorar', heatmap: 'Mapa de calor gravedad × probabilidad', gravite: 'Gravedad', vraisemblance: 'Probabilidad', byCategory: 'Desglose por categoría', byProcess: 'Desglose por proceso', byEntity: 'Desglose por entidad', colLabel: 'Etiqueta', colCount: 'Cantidad', colMax: 'Nivel máx.', notSet: 'Sin indicar', generatedOn: 'Generado el' },
-  it: { title: 'Mappatura dei rischi', subtitle: 'Sintesi del registro: heat map gravità × probabilità e ripartizioni', mode: 'Modalità', inherent: 'Inerente', residual: 'Residuo', total: 'Rischi', eleve: 'Alti', moyen: 'Medi', faible: 'Bassi', nonCote: 'Non valutati', heatmap: 'Heat map gravità × probabilità', gravite: 'Gravità', vraisemblance: 'Probabilità', byCategory: 'Ripartizione per categoria', byProcess: 'Ripartizione per processo', byEntity: 'Ripartizione per entità', colLabel: 'Etichetta', colCount: 'Numero', colMax: 'Livello max', notSet: 'Non indicato', generatedOn: 'Generato il' },
+  fr: { title: 'Cartographie des risques', subtitle: 'Synthèse du registre : heat map gravité × vraisemblance et ventilations', mode: 'Mode', inherent: 'Inhérent', residual: 'Résiduel', total: 'Risques', nonCote: 'Non cotés', heatmap: 'Heat map gravité × vraisemblance', gravite: 'Gravité', vraisemblance: 'Vraisemblance', byCategory: 'Ventilation par catégorie', byProcess: 'Ventilation par processus', byEntity: 'Ventilation par entité', colLabel: 'Libellé', colCount: 'Nombre', colMax: 'Niveau max', notSet: 'Non renseigné', generatedOn: 'Généré le' },
+  en: { title: 'Risk map', subtitle: 'Register summary: severity × likelihood heat map and breakdowns', mode: 'Mode', inherent: 'Inherent', residual: 'Residual', total: 'Risks', nonCote: 'Unrated', heatmap: 'Severity × likelihood heat map', gravite: 'Severity', vraisemblance: 'Likelihood', byCategory: 'Breakdown by category', byProcess: 'Breakdown by process', byEntity: 'Breakdown by entity', colLabel: 'Label', colCount: 'Count', colMax: 'Max level', notSet: 'Not set', generatedOn: 'Generated on' },
+  de: { title: 'Risikokarte', subtitle: 'Register-Übersicht: Heatmap Schwere × Wahrscheinlichkeit und Aufschlüsselungen', mode: 'Modus', inherent: 'Inhärent', residual: 'Residual', total: 'Risiken', nonCote: 'Unbewertet', heatmap: 'Heatmap Schwere × Wahrscheinlichkeit', gravite: 'Schwere', vraisemblance: 'Wahrscheinlichkeit', byCategory: 'Aufschlüsselung nach Kategorie', byProcess: 'Aufschlüsselung nach Prozess', byEntity: 'Aufschlüsselung nach Einheit', colLabel: 'Bezeichnung', colCount: 'Anzahl', colMax: 'Max. Stufe', notSet: 'Nicht gesetzt', generatedOn: 'Erstellt am' },
+  es: { title: 'Mapa de riesgos', subtitle: 'Resumen del registro: mapa de calor gravedad × probabilidad y desgloses', mode: 'Modo', inherent: 'Inherente', residual: 'Residual', total: 'Riesgos', nonCote: 'Sin valorar', heatmap: 'Mapa de calor gravedad × probabilidad', gravite: 'Gravedad', vraisemblance: 'Probabilidad', byCategory: 'Desglose por categoría', byProcess: 'Desglose por proceso', byEntity: 'Desglose por entidad', colLabel: 'Etiqueta', colCount: 'Cantidad', colMax: 'Nivel máx.', notSet: 'Sin indicar', generatedOn: 'Generado el' },
+  it: { title: 'Mappatura dei rischi', subtitle: 'Sintesi del registro: heat map gravità × probabilità e ripartizioni', mode: 'Modalità', inherent: 'Inerente', residual: 'Residuo', total: 'Rischi', nonCote: 'Non valutati', heatmap: 'Heat map gravità × probabilità', gravite: 'Gravità', vraisemblance: 'Probabilità', byCategory: 'Ripartizione per categoria', byProcess: 'Ripartizione per processo', byEntity: 'Ripartizione per entità', colLabel: 'Etichetta', colCount: 'Numero', colMax: 'Livello max', notSet: 'Non indicato', generatedOn: 'Generato il' },
 }
 
 function Breakdown({ titre, rows, S }: { titre: string; rows: { key: string; label?: string | null; count: number; maxNiveau: number | null }[]; S: Strings }) {
@@ -104,16 +102,16 @@ function CartographiePDF({ data, locale, orgNom, dateStr }: { data: CartoExportD
         {/* Synthèse */}
         <View style={s.kpiRow}>
           <View style={s.kpi}><Text style={s.kpiLabel}>{S.total}</Text><Text style={s.kpiValue}>{String(data.total)}</Text></View>
-          <View style={s.kpi}><Text style={s.kpiLabel}>{S.eleve}</Text><Text style={[s.kpiValue, { color: COLORS.eleve }]}>{String(data.parBucket.eleve)}</Text></View>
-          <View style={s.kpi}><Text style={s.kpiLabel}>{S.moyen}</Text><Text style={[s.kpiValue, { color: COLORS.moyen }]}>{String(data.parBucket.moyen)}</Text></View>
-          <View style={s.kpi}><Text style={s.kpiLabel}>{S.faible}</Text><Text style={[s.kpiValue, { color: COLORS.faible }]}>{String(data.parBucket.faible)}</Text></View>
+          {[...data.niveaux].reverse().map(n => (
+            <View key={`n${n.rang}`} style={[s.kpi, { borderLeftWidth: 4, borderLeftColor: n.couleur }]}><Text style={s.kpiLabel}>{libellePalier(n.label, locale)}</Text><Text style={s.kpiValue}>{String(n.nombre)}</Text></View>
+          ))}
           <View style={s.kpi}><Text style={s.kpiLabel}>{S.nonCote}</Text><Text style={[s.kpiValue, { color: COLORS.nonCote }]}>{String(data.nonCotes)}</Text></View>
         </View>
 
         {/* Heat map */}
         <View wrap={false}>
           <Text style={s.h2}>{S.heatmap}</Text>
-          <HeatmapGrid grid={data.grid} axisLabel={`${S.vraisemblance} (1-5) - ${S.gravite} (1-5)`} />
+          <HeatmapGrid grid={data.grid} axisLabel={`${S.vraisemblance} (1-${data.grid.vraisemblances.length}) - ${S.gravite} (1-${data.grid.gravites.length})`} />
         </View>
 
         <Breakdown titre={S.byCategory} rows={data.parCategorie} S={S} />

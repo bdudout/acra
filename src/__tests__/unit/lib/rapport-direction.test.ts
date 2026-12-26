@@ -1,4 +1,5 @@
 /** R-GRC-3 : rapport « une page » direction (voyant, chiffres clés, décisions à prendre). */
+import { totauxRisques } from '../../helpers/totaux-risques'
 import { describe, expect, it } from 'vitest'
 import { buildRapportDirection } from '@/lib/rapport-direction'
 import type { Bloc } from '@/lib/rapport-model'
@@ -9,7 +10,7 @@ const kpis = (r: ReturnType<typeof buildRapportDirection>, id: string) => Object
 const decisions = (r: ReturnType<typeof buildRapportDirection>) => (r.sections.find(s => s.id === 'decisions')!.blocs[0] as Extract<Bloc, { type: 'tableau' }>).lignes
 
 const base = {
-  consolide: { risques: { total: 40, eleve: 5, moyen: 20, faible: 10, nonCote: 5 }, actions: { total: 30, faits: 10, enRetard: 4, tauxAvancement: 33 }, controles: { tauxConformite: 91, anomalies: 2 } },
+  consolide: { risques: totauxRisques({ total: 40, eleve: 5, moyen: 20, faible: 10, nonCote: 5 }), actions: { total: 30, faits: 10, enRetard: 4, tauxAvancement: 33 }, controles: { tauxConformite: 91, anomalies: 2 } },
   modules: { risques: true, appetit: false, incidents: true, controles: true, audit: true, regulateur: false, kri: false, dora: false },
   incidents: { ouverts: 3, perteNettePeriode: 12000, notifsEnRetard: 2, grandesPertes: 1 },
   deviseReference: 'EUR', periode, now,

@@ -11,6 +11,7 @@ import { niveauRisque } from './risk-item'
 import { summarizeActions } from './risk-action'
 import { rollupRisks, type RiskLite } from './grc-rollup'
 import { buildHeatGrid } from './carto-export'
+import { classeurParOrganisation } from './risk-scale'
 import { getEffectiveScaleConfig } from './configuration-server'
 import type { CartoRisk } from './cartographie'
 import { rollupIncidents, rollupControles, rollupControlesParNiveau, rollupAudit, type CockpitIncident, type CockpitExecution, type CockpitConstat } from './grc-cockpit'
@@ -60,7 +61,7 @@ export async function gatherGrcConsolide(
   ])
 
   const risks: RiskLite[] = riskRows.map(r => ({
-    organizationId: r.organizationId,
+    ...r,
     niveauInherent: niveauRisque(r.graviteInherente, r.vraisemblanceInherente),
     niveauResiduel: niveauRisque(r.graviteResiduelle, r.vraisemblanceResiduelle),
   }))
@@ -78,7 +79,7 @@ export async function gatherGrcConsolide(
   const scaleConfig = await getEffectiveScaleConfig(orgId)
   const grid = buildHeatGrid(cartoRisks, 'residual', scaleConfig)
 
-  const consolide: ComiteConsolide = { risques: { ...rollupRisks(risks), grid } }
+  const consolide: ComiteConsolide = { risques: { ...rollupRisks(risks, { classeurDe: classeurParOrganisation(() => scaleConfig), affichage: scaleConfig }), grid } }
   const act = summarizeActions(actionRows, now)
   consolide.actions = { total: act.total, faits: act.faits, enRetard: act.enRetard, tauxAvancement: act.tauxAvancement }
 

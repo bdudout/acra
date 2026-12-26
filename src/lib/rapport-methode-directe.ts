@@ -8,6 +8,7 @@
 // Libellés PDF : pas de symboles hors WinAnsi (police Helvetica standard) — « ≤ »
 // s'affichait « d » ; on écrit « jusqu'à ».
 
+import { libellePalier } from '@/lib/niveaux-risque-i18n'
 import { METHOD_META, isRiskMethod } from '@/lib/methodes'
 import { evaluateRisk, evaluatedLevel, type EvaluableRisk, type EvaluationContext, type Decision, type DecisionBasis } from '@/lib/risque-priorisation'
 import { DOMAINES_360, isDomaine360 } from '@/lib/projet360'
@@ -221,8 +222,8 @@ export function reportStrings(locale: string): ReportStrings {
 }
 
 /** Texte du critère de décision d'une ligne (appétit cité, sinon palier de l'échelle). */
-export function criterionText(row: DirectReportRow, S: ReportStrings): string {
+export function criterionText(row: DirectReportRow, S: ReportStrings, locale = 'fr'): string {
   return row.basis === 'APPETIT' && row.seuilAppetit != null
     ? S.criterionAppetite.replace('{seuil}', String(row.seuilAppetit))
-    : `${S.criterionScale} : ${row.palier.label}`
+    : `${S.criterionScale} : ${libellePalier(row.palier.label, locale)}`
 }

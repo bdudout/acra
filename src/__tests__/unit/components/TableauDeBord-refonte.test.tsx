@@ -16,6 +16,7 @@ vi.mock('next/navigation', () => ({
 }))
 vi.mock('next-auth', () => ({ getServerSession: vi.fn(async () => ({ user: { id: 'u1', role: m.compte, name: 'Camille B' } })) }))
 vi.mock('@/lib/auth', () => ({ authOptions: {} }))
+vi.mock('@/lib/configuration-server', () => import('../../helpers/echelles-livrees'))
 vi.mock('@/lib/prisma', () => ({ prisma: {
   analyse: { findMany: vi.fn(async () => m.analyses) },
   conformite: { findMany: vi.fn(async () => [{ id: 'c1', organizationId: 'o1', referentiel: 'ISO27001', entries: [{ ref: 'A.5.1', statut: 'non_conforme' }], organization: { nom: 'StarBank' } }]) },
@@ -35,7 +36,7 @@ import DashboardPage from '@/app/dashboard/page'
 const NOM_LONG = 'Migration du cœur bancaire et reprise des virements instantanés'
 const analyse = (id: string, nom: string, o: Record<string, unknown> = {}) => ({
   id, nom, statut: 'EN_COURS', approuveLe: null, methode: 'EBIOS_RM', atelierCourant: 2, organizationId: 'o1', userId: 'u1', organisation: 'StarBank', secteur: 'Banque',
-  updatedAt: '2026-12-23', isSocle: false, risques: [{ niveauRisque: 12, niveauResiduel: null, strategie: 'REDUIRE' }], mesures: [{ statut: 'A_FAIRE', priorite: 1 }],
+  updatedAt: '2026-12-23', isSocle: false, risques: [{ niveauRisque: 12, gravite: 4, vraisemblance: 3, niveauResiduel: null, strategie: 'REDUIRE' }], mesures: [{ statut: 'A_FAIRE', priorite: 1 }],
   _count: { sourcesRisque: 4, scenariosStrategiques: 3, risques: 1, mesures: 6 }, organization: { nom: 'StarBank' }, cadrage: null, accesUtilisateurs: [],
   partiesPrenantes: [{ id: `pp-${id}`, nom: 'Éditeur', nomCourt: null, type: 'FOURNISSEUR', exposition: 2, fiabilite: 2, dependance: 2, penetration: 2, maturite: 2, confiance: 2, critique: true, rang: 1, cle: null, parentCle: null }],
   ...o,
@@ -45,6 +46,7 @@ beforeEach(() => {
   m.analyses = [analyse('a1', NOM_LONG), analyse('a2', 'Agence sans guichet', { methode: 'PROJET_360', atelierCourant: 1, risques: [], statut: 'EN_COURS' }), analyse('a3', 'Octroi', { statut: 'SOUMIS' })]
   vi.stubGlobal('fetch', vi.fn(async () => new Response('{}')))
 })
+const nommer = (s: string) => s.replace('{niveau}', 'Critique')
 const lien = (nom: string | RegExp) => screen.queryAllByRole('link', { name: nom })
 const rang = (texte: string) => {
   const titres = screen.getAllByRole('heading').map(h => h.textContent?.trim() ?? '')
@@ -56,7 +58,7 @@ describe('tableau de bord — contenu conservé (keep 01)', () => {
     render(await DashboardPage())
     const k = fr.dashboard.kpi
     const liste = within(screen.getByRole('list', { name: fr.dashboard.overview }))
-    const attendus: [string, string, string][] = [[k.total, '3', '/analyses'], [k.toApprove, '1', '/analyses?filter=soumis'], [k.completed, '0', '/analyses?filter=termine'], [k.critical, '2', '/risques?niveau=critique'], [k.pending, '3', '/actions?priorite=1']]
+    const attendus: [string, string, string][] = [[k.total, '3', '/analyses'], [k.toApprove, '1', '/analyses?filter=soumis'], [k.completed, '0', '/analyses?filter=termine'], [nommer(k.critical), '2', '/risques?niveau=4'], [k.pending, '3', '/actions?priorite=1']]
     expect(liste.getAllByRole('link')).toHaveLength(5)
     for (const [label, n, href] of attendus) {
       const l = liste.getByRole('link', { name: new RegExp(label.replace(/[/]/g, '.')) })
@@ -65,7 +67,7 @@ describe('tableau de bord — contenu conservé (keep 01)', () => {
   })
   it('administrateur : tableau, radar et exports, récentes, critiques, conformité, ateliers, accès rapide, guide, Admin', async () => {
     render(await DashboardPage())
-    for (const c of [fr.dashboard.overview, fr.dashboard.criticalTitle, fr.dashboard.recent, fr.dashboard.progressTitle, fr.dashboard.quickTitle, fr.dashboard.guideTitle, fr.dashboard.ecosystemTitle, fr.dashboard.conformiteTitle, fr.dashboard.anssiTitle]) rang(c)
+    for (const c of [fr.dashboard.overview, nommer(fr.dashboard.criticalTitle), fr.dashboard.recent, fr.dashboard.progressTitle, fr.dashboard.quickTitle, fr.dashboard.guideTitle, fr.dashboard.ecosystemTitle, fr.dashboard.conformiteTitle, fr.dashboard.anssiTitle]) rang(c)
     const r = fr.workshop.a3.radar as unknown as Record<string, string>
     expect(screen.getByRole('button', { name: r.exportPng })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: r.exportSvg })).toBeInTheDocument()
@@ -91,7 +93,7 @@ describe('tableau de bord — contenu conservé (keep 01)', () => {
   })
   it('risques critiques avant le radar ; radar et conformité après les deux colonnes', async () => {
     render(await DashboardPage())
-    expect(rang(fr.dashboard.criticalTitle)).toBeLessThan(rang(fr.dashboard.ecosystemTitle))
+    expect(rang(nommer(fr.dashboard.criticalTitle))).toBeLessThan(rang(fr.dashboard.ecosystemTitle))
     expect(rang(fr.dashboard.guideTitle)).toBeLessThan(rang(fr.dashboard.ecosystemTitle))
   })
 })

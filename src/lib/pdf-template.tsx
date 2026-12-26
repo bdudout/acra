@@ -35,7 +35,8 @@ import {
   Line,
   Path,
 } from '@react-pdf/renderer'
-import { getRiskTier, scoreMaximal } from '@/lib/risk-scale'
+import { compterNiveaux, creerClasseur, estNiveauHaut, getRiskLevel, libelleNiveauxHauts, niveauxDeRisque, resolveScaleConfig, scoreMaximal, traduirePalier, type RisqueCote } from '@/lib/risk-scale'
+import { encreSurBlanc, readableTextColor } from '@/lib/contrast-color'
 import { execGlobalLevel, execTopRisks, execMeasuresToEngage } from '@/lib/pdf-exec-summary'
 import { recommendedFrameworksForSector } from '@/lib/frameworks-data'
 import { reportUsageNotes } from '@/lib/regulatory-guidance'
@@ -80,18 +81,18 @@ const C = {
   white:    '#FFFFFF',
 }
 
-function riskColor(score: number): string {
-  if (score >= 12) return C.red
-  if (score >= 8)  return C.orange
-  if (score >= 4)  return C.yellow
-  return C.green
+/** Encre et libellé du palier d'un risque, selon l'échelle de l'organisation (lib/risk-scale). */
+function lireNiveau(config: any, tp: PdfStrings) {
+  const classer = creerClasseur(config)
+  const nom = (label: string) => traduirePalier(label, tp.risk)
+  return {
+    classer, nom,
+    couleur: (r: RisqueCote) => encreSurBlanc(classer(r)?.couleur ?? C.gray800),
+    label: (r: RisqueCote) => { const n = classer(r); return n ? nom(n.label) : '—' },
+  }
 }
-function riskLabel(score: number, tp: PdfStrings): string {
-  if (score >= 12) return tp.risk.critique
-  if (score >= 8)  return tp.risk.eleve
-  if (score >= 4)  return tp.risk.modere
-  return tp.risk.faible
-}
+const brut = (r: any): RisqueCote => ({ score: r.niveauRisque, gravite: r.gravite, vraisemblance: r.vraisemblance })
+const residuel = (r: any): RisqueCote => ({ score: r.niveauResiduel, gravite: r.graviteResiduelle, vraisemblance: r.vraisemblanceResiduelle })
 // ─── Échelles : valeurs par défaut (repli si la config n'est pas fournie) ───────
 const DEFAULT_GRAVITE = [
   { niveau: 1, label: 'Négligeable', description: "Impact minimal, ne remet pas en cause les activités essentielles de l'organisation." },
@@ -105,19 +106,6 @@ const DEFAULT_VRAIS = [
   { niveau: 3, label: 'Fort',         description: "Scénario probable : l'attaquant dispose des capacités et motivations suffisantes." },
   { niveau: 4, label: 'Maximal',      description: "Scénario très probable ou quasiment certain : toutes conditions d'attaque réunies." },
 ]
-const DEFAULT_SEUILS = [
-  { scoreMin: 1,  scoreMax: 3,  label: 'Faible',   couleur: C.green },
-  { scoreMin: 4,  scoreMax: 7,  label: 'Modéré',   couleur: C.yellow },
-  { scoreMin: 8,  scoreMax: 11, label: 'Élevé',    couleur: C.orange },
-  { scoreMin: 12, scoreMax: 25, label: 'Critique', couleur: C.red },
-]
-
-/** Couleur d'une cellule de matrice selon les seuils configurés (repli : riskColor). */
-function matrixColor(score: number, seuils: any[]): string {
-  for (const s of seuils) if (score >= s.scoreMin && score <= s.scoreMax) return s.couleur || riskColor(score)
-  return riskColor(score)
-}
-
 // ─── Styles ────────────────────────────────────────────────────────────────────
 const s = StyleSheet.create({
   page: {
@@ -345,7 +333,6 @@ function CoverPage({ analyse, date, tp }: { analyse: any; date: string; tp: PdfS
 function RiskMatrixPdf({ points, config, title, color }: { points: { ref: string; g: number; v: number }[]; config?: any; title: string; color: string }) {
   const gravite: any[] = config?.echelleGravite?.length ? config.echelleGravite : DEFAULT_GRAVITE
   const vrais: any[]   = config?.echelleVraisemblance?.length ? config.echelleVraisemblance : DEFAULT_VRAIS
-  const seuils: any[]  = config?.seuilsMatrice?.length ? config.seuilsMatrice : DEFAULT_SEUILS
   const gravValues  = [...gravite].map((g: any) => g.niveau).sort((a, b) => b - a)
   const vraisValues = [...vrais].map((v: any) => v.niveau).sort((a, b) => a - b)
   return (
@@ -364,9 +351,9 @@ function RiskMatrixPdf({ points, config, title, color }: { points: { ref: string
           {vraisValues.map(v => {
             const inCell = points.filter(p => p.g === g && p.v === v)
             return (
-              <View key={v} style={{ flex: 1, minHeight: 19, backgroundColor: matrixColor(g * v, seuils), marginHorizontal: 1, borderRadius: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', padding: 1 }}>
+              <View key={v} style={{ flex: 1, minHeight: 19, backgroundColor: getRiskLevel(g, v, config).couleur, marginHorizontal: 1, borderRadius: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', padding: 1 }}>
                 {inCell.map(p => (
-                  <Text key={p.ref} style={{ fontSize: 6, color: C.white, fontFamily: 'Helvetica-Bold', marginHorizontal: 1 }}>{p.ref}</Text>
+                  <Text key={p.ref} style={{ fontSize: 6, color: readableTextColor(getRiskLevel(g, v, config).couleur), fontFamily: 'Helvetica-Bold', marginHorizontal: 1 }}>{p.ref}</Text>
                 ))}
               </View>
             )
@@ -378,13 +365,16 @@ function RiskMatrixPdf({ points, config, title, color }: { points: { ref: string
 }
 
 // ─── Résumé exécutif non technique (issue #76) ──────────────────────────────────
-function ExecutiveSummaryPage({ analyse, date, tp }: { analyse: any; date: string; tp: PdfStrings }) {
+function ExecutiveSummaryPage({ analyse, date, config, tp }: { analyse: any; date: string; config?: any; tp: PdfStrings }) {
+  const niv = lireNiveau(config, tp)
   const risques = analyse.risques || []
   const mesures = analyse.mesures || []
 
   // Niveau de risque global (couleur + libellé non technique)
-  const levelKey = execGlobalLevel(risques)
-  const levelColor = levelKey === 'high' ? C.red : levelKey === 'medium' ? C.orange : levelKey === 'low' ? C.green : C.gray500
+  const global = execGlobalLevel(risques, config)
+  const levelColor = global?.couleur ?? C.gray500
+  const levelInk = readableTextColor(levelColor)
+  const levelKey = !global ? 'none' : estNiveauHaut(global) ? 'high' : global.tier === 'faible' ? 'low' : 'medium'
   const top3 = execTopRisks(risques)
   const topMeasures = execMeasuresToEngage(mesures)
 
@@ -395,18 +385,18 @@ function ExecutiveSummaryPage({ analyse, date, tp }: { analyse: any; date: strin
 
       {/* Niveau de risque global */}
       <View style={{ backgroundColor: levelColor, borderRadius: 3, padding: 12, marginBottom: 12 }}>
-        <Text style={{ fontSize: 8, color: C.white }}>{tp.execSummary.globalLabel}</Text>
-        <Text style={{ fontSize: 20, fontFamily: 'Helvetica-Bold', color: C.white, marginVertical: 2 }}>{tp.execSummary.levels[levelKey]}</Text>
-        <Text style={{ fontSize: 9, color: C.white, lineHeight: 1.4 }}>{tp.execSummary.levelTexts[levelKey]}</Text>
+        <Text style={{ fontSize: 8, color: levelInk }}>{tp.execSummary.globalLabel}</Text>
+        <Text style={{ fontSize: 20, fontFamily: 'Helvetica-Bold', color: levelInk, marginVertical: 2 }}>{global ? niv.nom(global.label) : tp.execSummary.nonEvalue}</Text>
+        <Text style={{ fontSize: 9, color: levelInk, lineHeight: 1.4 }}>{tp.execSummary.levelTexts[levelKey]}</Text>
       </View>
 
       {/* 3 principaux risques (langage clair) */}
       <Text style={s.h2}>{tp.execSummary.topRisksTitle}</Text>
       {top3.length > 0 ? top3.map((r: any, i: number) => (
         <View key={i} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 5 }}>
-          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: riskColor(r.niveauRisque), marginRight: 6 }} />
+          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: niv.couleur(brut(r)), marginRight: 6 }} />
           <Text style={{ fontSize: 9, color: C.gray800, flex: 1 }}>{r.nom}</Text>
-          <Text style={{ fontSize: 8, fontFamily: 'Helvetica-Bold', color: riskColor(r.niveauRisque) }}>{riskLabel(r.niveauRisque, tp)}</Text>
+          <Text style={{ fontSize: 8, fontFamily: 'Helvetica-Bold', color: niv.couleur(brut(r)) }}>{niv.label(brut(r))}</Text>
         </View>
       )) : <Text style={s.italic}>{tp.execSummary.noRisk}</Text>}
 
@@ -425,26 +415,29 @@ function ExecutiveSummaryPage({ analyse, date, tp }: { analyse: any; date: strin
 }
 
 function SummaryPage({ analyse, date, config, tp }: { analyse: any; date: string; config?: any; tp: PdfStrings }) {
+  const niv = lireNiveau(config, tp)
   const risques          = analyse.risques       || []
   const mesures          = analyse.mesures        || []
-  const critiques        = risques.filter((r: any) => getRiskTier(r.niveauRisque) === 'critique')
+  const niveaux          = compterNiveaux(risques.map((r: any) => niv.classer(brut(r))), config)
+  const plusHaut         = niveaux[niveaux.length - 1]
+  const suivant          = niveaux[niveaux.length - 2]
+  const elevees          = suivant?.tier === 'eleve' ? suivant.nombre : 0
   const residuelsReduits = risques.filter((r: any) =>
     r.niveauResiduel != null && r.niveauResiduel < r.niveauRisque,
   )
   const mesuresRealisees = mesures.filter((m: any) => m.statut === 'REALISE')
   const mesuresEnCours   = mesures.filter((m: any) => m.statut === 'EN_COURS')
   const mesuresP1        = mesures.filter((m: any) => m.priorite === 1)
-  const elevees          = risques.filter((r: any) => getRiskTier(r.niveauRisque) === 'eleve')
 
   let conclusion = ''
   if (risques.length === 0) {
     conclusion = tp.summary.conclNone
-  } else if (critiques.length > 0) {
-    conclusion = tp.summary.conclCritiques(risques.length, critiques.length, mesuresP1.length)
-  } else if (elevees.length > 0) {
-    conclusion = tp.summary.conclEleves(risques.length, elevees.length, mesures.length)
+  } else if (plusHaut.nombre > 0) {
+    conclusion = tp.summary.conclCritiques(risques.length, plusHaut.nombre, mesuresP1.length, niv.nom(plusHaut.label))
+  } else if (elevees > 0) {
+    conclusion = tp.summary.conclEleves(risques.length, elevees, mesures.length, niv.nom(suivant.label))
   } else {
-    conclusion = tp.summary.conclModeres(risques.length, mesures.length)
+    conclusion = tp.summary.conclModeres(risques.length, mesures.length, libelleNiveauxHauts(config, tp.risk))
   }
 
   const top5 = [...risques].sort((a: any, b: any) => b.niveauRisque - a.niveauRisque).slice(0, 5)
@@ -491,8 +484,8 @@ function SummaryPage({ analyse, date, config, tp }: { analyse: any; date: string
           <Text style={s.kpiLbl}>{tp.summary.kpiRisques(risques.length)}</Text>
         </View>
         <View style={[s.kpiCard, { backgroundColor: C.red }]}>
-          <Text style={s.kpiVal}>{critiques.length}</Text>
-          <Text style={s.kpiLbl}>{tp.summary.kpiCritiques(critiques.length)}</Text>
+          <Text style={s.kpiVal}>{plusHaut.nombre}</Text>
+          <Text style={s.kpiLbl}>{tp.summary.kpiCritiques(plusHaut.nombre, niv.nom(plusHaut.label))}</Text>
         </View>
         <View style={[s.kpiCard, { backgroundColor: C.green }]}>
           <Text style={s.kpiVal}>{residuelsReduits.length}</Text>
@@ -528,20 +521,14 @@ function SummaryPage({ analyse, date, config, tp }: { analyse: any; date: string
       {risques.length > 0 && (
         <View>
           <Text style={s.h2}>{tp.summary.distribTitle}</Text>
-          {[
-            { label: tp.summary.distribCritique, count: critiques.length },
-            { label: tp.summary.distribEleve,    count: elevees.length },
-            { label: tp.summary.distribModere,   count: risques.filter((r: any) => getRiskTier(r.niveauRisque) === 'modere').length },
-            { label: tp.summary.distribFaible,   count: risques.filter((r: any) => getRiskTier(r.niveauRisque) === 'faible').length },
-          ].map((n, i) => {
-            const colors_ = [C.red, C.orange, C.yellow, C.green]
+          {[...niveaux].reverse().map(x => ({ label: niv.nom(x.label), count: x.nombre, couleur: x.couleur })).map((n, i) => {
             const pct = risques.length > 0 ? n.count / risques.length : 0
             return (
               <View key={i} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
                 <Text style={{ fontSize: 7.5, width: 70, color: C.gray800 }}>{n.label}</Text>
                 <View style={{ flex: 1, height: 6, backgroundColor: C.gray100, borderRadius: 1, marginHorizontal: 4 }}>
                   {pct > 0 && (
-                    <View style={{ width: `${Math.round(pct * 100)}%`, height: 6, backgroundColor: colors_[i], borderRadius: 1 }} />
+                    <View style={{ width: `${Math.round(pct * 100)}%`, height: 6, backgroundColor: n.couleur, borderRadius: 1 }} />
                   )}
                 </View>
                 <Text style={{ fontSize: 7, color: C.gray500, width: 14, textAlign: 'right' }}>{n.count}</Text>
@@ -562,9 +549,9 @@ function SummaryPage({ analyse, date, config, tp }: { analyse: any; date: string
             rows={top5.map((r: any) => [
               r.nom,
               `${r.niveauRisque}/${scoreMaximal(config)}`,
-              { text: riskLabel(r.niveauRisque, tp), color: riskColor(r.niveauRisque), bold: true },
+              { text: niv.label(brut(r)), color: niv.couleur(brut(r)), bold: true },
               r.strategie.replace(/_/g, ' '),
-              r.niveauResiduel != null ? `${r.niveauResiduel}/${scoreMaximal(config)} (${riskLabel(r.niveauResiduel, tp)})` : '—',
+              r.niveauResiduel != null ? `${r.niveauResiduel}/${scoreMaximal(config)} (${niv.label(residuel(r))})` : '—',
             ])}
           />
         </View>
@@ -697,7 +684,7 @@ function Atelier1Page({ analyse, date, config, tp }: { analyse: any; date: strin
               Array.isArray(e.impacts) ? e.impacts.join(', ') : (e.impacts || '—'),
               {
                 text: e.gravite ? `${e.gravite}/${config?.nbNiveaux === 5 ? 5 : 4}` : '—',
-                color: e.gravite ? riskColor(e.gravite * 3) : C.gray800,
+                color: encreSurBlanc(resolveScaleConfig(config).echelleGravite.find(g => g.niveau === e.gravite)?.couleur ?? C.gray800),
                 bold: !!e.gravite,
               },
             ])}
@@ -961,6 +948,7 @@ function EcosystemRadarPdf({ parties, withList = false, tp }: { parties: any[]; 
 // ─── Atelier 3 — Scénarios stratégiques ───────────────────────────────────────
 
 function Atelier3Page({ analyse, date, config, tp }: { analyse: any; date: string; config?: any; tp: PdfStrings }) {
+  const niv = lireNiveau(config, tp)
   const scenarios = analyse.scenariosStrategiques || []
   const retained  = scenarios.filter((s: any) => s.retenu)
   const excluded  = scenarios.filter((s: any) => !s.retenu)
@@ -990,7 +978,7 @@ function Atelier3Page({ analyse, date, config, tp }: { analyse: any; date: strin
                     `${ss.vraisemblance}/${config?.nbNiveaux === 5 ? 5 : 4}`,
                     `${ss.gravite}/${config?.nbNiveaux === 5 ? 5 : 4}`,
                     `${ss.niveauRisque}/${scoreMaximal(config)}`,
-                    { text: riskLabel(ss.niveauRisque, tp), color: riskColor(ss.niveauRisque), bold: true },
+                    { text: niv.label(brut(ss)), color: niv.couleur(brut(ss)), bold: true },
                   ]
                 })}
               />
@@ -1059,6 +1047,7 @@ function Atelier3Page({ analyse, date, config, tp }: { analyse: any; date: strin
 // ─── Atelier 4 — Scénarios opérationnels ──────────────────────────────────────
 
 function Atelier4Page({ analyse, date, config, tp }: { analyse: any; date: string; config?: any; tp: PdfStrings }) {
+  const niv = lireNiveau(config, tp)
   const scenarios = analyse.scenariosOperationnels || []
   // Page omise si aucun scénario opérationnel (issue #63)
   if (scenarios.length === 0) return null
@@ -1087,7 +1076,7 @@ function Atelier4Page({ analyse, date, config, tp }: { analyse: any; date: strin
                 ss?.nom || '—',
                 `${so.vraisemblance}/${config?.nbNiveaux === 5 ? 5 : 4}`,
                 `${so.gravite}/${config?.nbNiveaux === 5 ? 5 : 4}`,
-                { text: `${score}/${scoreMaximal(config)}`, color: riskColor(score), bold: true },
+                { text: `${score}/${scoreMaximal(config)}`, color: niv.couleur({ score, gravite: so.gravite, vraisemblance: so.vraisemblance }), bold: true },
               ]
             })}
           />
@@ -1125,6 +1114,7 @@ function Atelier4Page({ analyse, date, config, tp }: { analyse: any; date: strin
 // ─── Atelier 5 — Traitement du risque ─────────────────────────────────────────
 
 function Atelier5Page({ analyse, date, config, tp }: { analyse: any; date: string; config?: any; tp: PdfStrings }) {
+  const niv = lireNiveau(config, tp)
   const risques  = analyse.risques  || []
   const mesures  = analyse.mesures  || []
   const sorted   = [...risques].sort((a: any, b: any) => b.niveauRisque - a.niveauRisque)
@@ -1150,10 +1140,10 @@ function Atelier5Page({ analyse, date, config, tp }: { analyse: any; date: strin
               String(r.gravite),
               String(r.vraisemblance),
               { text: `${r.niveauRisque}/${scoreMaximal(config)}`, bold: true },
-              { text: riskLabel(r.niveauRisque, tp), color: riskColor(r.niveauRisque), bold: true },
+              { text: niv.label(brut(r)), color: niv.couleur(brut(r)), bold: true },
               r.strategie.replace(/_/g, ' '),
               r.niveauResiduel != null
-                ? `${r.niveauResiduel}/${scoreMaximal(config)} (${riskLabel(r.niveauResiduel, tp)})`
+                ? `${r.niveauResiduel}/${scoreMaximal(config)} (${niv.label(residuel(r))})`
                 : '—',
             ])}
           />
@@ -1201,12 +1191,12 @@ function AnnexePage({ analyse, date, config, tp }: { analyse: any; date: string;
     : tp.annexe.defaultGravite.map((g, i) => ({ niveau: i + 1, label: g.label, description: g.description }))
   const vrais: any[]   = config?.echelleVraisemblance?.length ? config.echelleVraisemblance
     : tp.annexe.defaultVrais.map((v, i) => ({ niveau: i + 1, label: v.label, description: v.description }))
-  const seuils: any[]  = config?.seuilsMatrice?.length ? config.seuilsMatrice : [
-    { scoreMin: 1, scoreMax: 3, label: tp.risk.faible, couleur: C.green },
-    { scoreMin: 4, scoreMax: 7, label: tp.risk.modere, couleur: C.yellow },
-    { scoreMin: 8, scoreMax: 11, label: tp.risk.eleve, couleur: C.orange },
-    { scoreMin: 12, scoreMax: 25, label: tp.risk.critique, couleur: C.red },
-  ]
+  // Légende : bornes de score en matrice quantitative ; paliers seuls en matrice qualitative (fixés case par case).
+  const echelle = resolveScaleConfig(config)
+  const legende = niveauxDeRisque(config).map(n => {
+    const borne = echelle.matriceMode === 'QUALITATIVE' ? null : echelle.seuilsMatrice.find(x => x.label === n.label)
+    return { couleur: n.couleur, texte: `${borne ? `${borne.scoreMin}-${borne.scoreMax} ` : ''}${traduirePalier(n.label, tp.risk)}` }
+  })
   // Matrice : lignes = gravité décroissante, colonnes = vraisemblance croissante
   const gravValues  = [...gravite].map(g => g.niveau).sort((a, b) => b - a)
   const vraisValues = [...vrais].map(v => v.niveau).sort((a, b) => a - b)
@@ -1261,8 +1251,8 @@ function AnnexePage({ analyse, date, config, tp }: { analyse: any; date: string;
             {vraisValues.map(v => {
               const score = g * v
               return (
-                <View key={v} style={{ flex: 1, height: 18, backgroundColor: matrixColor(score, seuils), marginHorizontal: 1, borderRadius: 1, alignItems: 'center', justifyContent: 'center' }}>
-                  <Text style={{ fontSize: 9, color: C.white, fontFamily: 'Helvetica-Bold' }}>{score}</Text>
+                <View key={v} style={{ flex: 1, height: 18, backgroundColor: getRiskLevel(g, v, config).couleur, marginHorizontal: 1, borderRadius: 1, alignItems: 'center', justifyContent: 'center' }}>
+                  <Text style={{ fontSize: 9, color: readableTextColor(getRiskLevel(g, v, config).couleur), fontFamily: 'Helvetica-Bold' }}>{score}</Text>
                 </View>
               )
             })}
@@ -1270,10 +1260,10 @@ function AnnexePage({ analyse, date, config, tp }: { analyse: any; date: string;
         ))}
         {/* Legend */}
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 6, marginLeft: 60, flexWrap: 'wrap' }}>
-          {seuils.map((sObj: any, i: number) => (
+          {legende.map((l, i) => (
             <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-              <View style={{ width: 8, height: 8, backgroundColor: sObj.couleur || riskColor(sObj.scoreMin), borderRadius: 1 }} />
-              <Text style={{ fontSize: 7, color: C.gray800 }}>{`${sObj.scoreMin}-${sObj.scoreMax} ${(sObj.label || '').toUpperCase()}`}</Text>
+              <View style={{ width: 8, height: 8, backgroundColor: l.couleur, borderRadius: 1 }} />
+              <Text style={{ fontSize: 7, color: C.gray800 }}>{l.texte}</Text>
             </View>
           ))}
         </View>
@@ -1316,7 +1306,7 @@ export function AnalysePDF({ analyse, config, locale }: AnalysePDFProps) {
       producer="@react-pdf/renderer"
     >
       <CoverPage   analyse={analyse} date={date} tp={tp} />
-      <ExecutiveSummaryPage analyse={analyse} date={date} tp={tp} />
+      <ExecutiveSummaryPage analyse={analyse} date={date} config={config} tp={tp} />
       <SummaryPage analyse={analyse} date={date} config={config} tp={tp} />
       {analyse.cadrage && <Atelier1Page analyse={analyse} date={date} config={config} tp={tp} />}
       <Atelier2Page analyse={analyse} date={date} tp={tp} />

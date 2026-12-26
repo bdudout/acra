@@ -50,10 +50,10 @@ import { refsRisques } from '@/lib/risque-refs'
 import { enregistrerAtelier } from '@/lib/atelier-save'
 import { nouveauRisqueA5 } from '@/lib/atelier5-nouveau-risque'
 import { useAutoSave } from '@/lib/useAutoSave'
-import { getNiveauRisqueLabel, riskTierLabels } from '@/lib/ebios-data'
 import { useEbiosData } from '@/lib/i18n/use-ebios-data'
 import RiskMatrix from '@/components/RiskMatrix'
-import { getRiskTier, niveauxAffiches, scoreMaximal, type ScaleConfig } from '@/lib/risk-scale'
+import { creerClasseur, niveauxAffiches, niveauxDeRisque, scoreMaximal, traduirePalier, type NiveauDeRisque, type ScaleConfig } from '@/lib/risk-scale'
+import PastilleNiveau, { PointNiveau } from '@/components/PastilleNiveau'
 import ExportButtons from '@/components/ExportButtons'
 import FrameworkControlsPanel from '@/components/FrameworkControlsPanel'
 import { FRAMEWORK_META, recommendedFrameworksForSector, type FrameworkControl, type FrameworkId } from '@/lib/frameworks-data'
@@ -117,19 +117,17 @@ function TexteGras({ texte }: { texte: string }) {
   return <>{texte.split('**').map((s, i) => i % 2 ? <strong key={i}>{s}</strong> : s)}</>
 }
 
-type NiveauAffiche = { label: string; color: string; bg: string }
-
 /** Lecture brut → résiduel d'un risque, la même dans la liste et dans la synthèse. Tout reste sur une ligne. */
-function LectureNiveaux({ brut, scoreBrut, residuel, scoreResiduel, titreBrut, titreResiduel, children }: {
-  brut: NiveauAffiche; scoreBrut: number; residuel: NiveauAffiche | null; scoreResiduel?: number
+function LectureNiveaux({ brut, scoreBrut, residuel, scoreResiduel, titreBrut, titreResiduel, trad, children }: {
+  brut: NiveauDeRisque | null; scoreBrut: number; residuel: NiveauDeRisque | null; scoreResiduel?: number; trad: Record<string, string>
   titreBrut: string; titreResiduel: string; children?: ReactNode
 }) {
   return (
     <span className="flex flex-wrap items-center gap-2">
-      <span className={`${PASTILLE} ${brut.bg} ${brut.color}`} title={titreBrut}>{brut.label} ({scoreBrut})</span>
+      {brut && <PastilleNiveau niveau={brut} score={scoreBrut} trad={trad} title={titreBrut} />}
       {residuel && <>
         <span className="text-sm text-gray-600" aria-hidden="true">→</span>
-        <span className={`${PASTILLE} ${residuel.bg} ${residuel.color}`} title={titreResiduel}>{residuel.label} ({scoreResiduel})</span>
+        <PastilleNiveau niveau={residuel} score={scoreResiduel} trad={trad} title={titreResiduel} />
       </>}
       {children}
     </span>
@@ -466,8 +464,11 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
     if (redirect) router.push(`/analyses/${analyseId}`)
   }
 
-  const niveauxTraduits = riskTierLabels(t)
-  const niveauDe = (score: number) => getNiveauRisqueLabel(score, niveauxTraduits)
+  // Paliers selon l'échelle de l'organisation (matrice qualitative comprise).
+  const classer = creerClasseur(scaleConfig)
+  const nomPalier = (n: NiveauDeRisque) => traduirePalier(n.label, t.niveauxRisque)
+  const niveauBrut = (r: any) => classer({ score: r.niveauRisque, gravite: r.gravite, vraisemblance: r.vraisemblance })
+  const niveauApres = (r: any) => (r.niveauResiduel ? classer({ score: r.niveauResiduel, gravite: r.graviteResiduelle, vraisemblance: r.vraisemblanceResiduelle }) : null)
   // Libellé traduit, sinon celui configuré par l'organisation ; jamais le code.
   const libelleStrategie = (v: string) =>
     (t.workshop.a5.stratLabels as Record<string, string>)[v] ?? strategies.find(s => s.value === v)?.label ?? ''
@@ -515,8 +516,8 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
 
             <div className="space-y-3">
               {risques.map(r => {
-                const niveau = niveauDe(r.niveauRisque)
-                const niveauResiduel = r.niveauResiduel ? niveauDe(r.niveauResiduel) : null
+                const niveau = niveauBrut(r)
+                const niveauResiduel = niveauApres(r)
                 const reduction = r.niveauResiduel ? Math.round(((r.niveauRisque - r.niveauResiduel) / r.niveauRisque) * 100) : 0
 
                 return (
@@ -533,7 +534,7 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
                           <span className="min-w-0 flex-1 text-base font-medium text-gray-900 wrap-break-word">
                             {r.nom || <em className="text-gray-600">{t.workshop.a5.riskNoTitle}</em>}
                           </span>
-                          <LectureNiveaux brut={niveau} scoreBrut={r.niveauRisque} residuel={niveauResiduel} scoreResiduel={r.niveauResiduel}
+                          <LectureNiveaux trad={t.niveauxRisque} brut={niveau} scoreBrut={r.niveauRisque} residuel={niveauResiduel} scoreResiduel={r.niveauResiduel}
                             titreBrut={t.workshop.a5.initialRiskTitle} titreResiduel={t.workshop.a5.residualRiskTitle}>
                             {reduction > 0 && <span className="text-sm font-medium text-gray-700">-{reduction}%</span>}
                             <span className={`${PASTILLE} border border-gray-300 text-gray-700`}>{libelleStrategie(r.strategie)}</span>
@@ -635,10 +636,10 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
                             valeur={{ code: 'V', niveau: r.vraisemblance, texte: NIVEAUX_VRAISEMBLANCE[r.vraisemblance - 1]?.label }} />
                           <CurseurCotation max={NIVEAUX_GRAVITE.length} libelle={t.workshop.a5.vraisResLabel} onChange={n => updateRisque(r.id, 'vraisemblanceResiduelle', n)}
                             valeur={{ code: 'V', niveau: r.vraisemblanceResiduelle || 1, texte: NIVEAUX_VRAISEMBLANCE[(r.vraisemblanceResiduelle || 1) - 1]?.label }} />
-                          <p className={`text-base font-semibold ${niveau.color}`}>{r.niveauRisque}/{scoreMax} — {niveau.label}</p>
+                          {niveau && <p className="flex items-center gap-2 text-base font-semibold text-gray-900"><PointNiveau niveau={niveau} />{r.niveauRisque}/{scoreMax} — {nomPalier(niveau)}</p>}
                           {niveauResiduel ? (
-                            <p className={`text-base font-semibold ${niveauResiduel.color}`}>
-                              {r.niveauResiduel}/{scoreMax} — {niveauResiduel.label}
+                            <p className="flex items-center gap-2 text-base font-semibold text-gray-900">
+                              <PointNiveau niveau={niveauResiduel} />{r.niveauResiduel}/{scoreMax} — {nomPalier(niveauResiduel)}
                               {reduction > 0 && <span className="ml-2 text-sm text-gray-700">(-{reduction}%)</span>}
                             </p>
                           ) : <p className="text-sm text-gray-600">{t.workshop.a5.notEvaluated}</p>}
@@ -1020,7 +1021,7 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
           <dl className="card grid grid-cols-2 gap-4 p-4 sm:grid-cols-4 sm:p-5">
             {[
               { label: t.workshop.a5.synthStatRisks,    value: risques.length },
-              { label: t.workshop.a5.synthStatCritical, value: risques.filter(r => getRiskTier(r.niveauRisque) === 'critique').length, critique: true },
+              { label: t.workshop.a5.synthStatCritical.replace('{niveau}', nomPalier(niveauxDeRisque(scaleConfig).at(-1)!)), value: risques.filter(r => niveauBrut(r)?.tier === 'critique').length, critique: true },
               { label: t.workshop.a5.synthStatMeas,     value: mesures.length },
               { label: t.workshop.a5.synthStatP1,       value: mesures.filter(m => m.priorite === 1).length },
             ].map(s => (
@@ -1044,8 +1045,8 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
                         <span className="font-semibold text-gray-600">{refs.get(r.id)}</span>{' '}
                         <span className="min-w-0 wrap-break-word">{r.nom}</span>
                       </span>
-                      <LectureNiveaux brut={niveauDe(r.niveauRisque)} scoreBrut={r.niveauRisque}
-                        residuel={r.niveauResiduel ? niveauDe(r.niveauResiduel) : null} scoreResiduel={r.niveauResiduel}
+                      <LectureNiveaux trad={t.niveauxRisque} brut={niveauBrut(r)} scoreBrut={r.niveauRisque}
+                        residuel={niveauApres(r)} scoreResiduel={r.niveauResiduel}
                         titreBrut={t.workshop.a5.initialRiskTitle} titreResiduel={t.workshop.a5.residualRiskTitle}>
                         {r.niveauResiduel
                           ? <span className="text-sm font-semibold text-gray-700">{reduction > 0 ? `-${reduction}%` : '±0%'}</span>

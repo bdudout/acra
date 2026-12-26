@@ -9,6 +9,7 @@ const count = vi.fn()
 const planGroupBy = vi.fn()
 const planFindMany = vi.fn()
 const analyseIds = vi.fn(async (..._a: unknown[]) => [{ id: 'a-visible' }])
+vi.mock('@/lib/configuration-server', () => import('../../helpers/echelles-livrees'))
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     analyse: { groupBy: (...a: unknown[]) => groupBy(...a), count: (...a: unknown[]) => count(...a), findMany: (...a: unknown[]) => analyseIds(...a) },

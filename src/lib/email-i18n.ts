@@ -4,6 +4,7 @@
 // pur (hors bundle client) : chaque fonction renvoie { subject, text } selon la
 // langue du destinataire (User.locale), avec repli sur le français. Testé.
 
+import { libellePalier } from './niveaux-risque-i18n'
 import { emailLayout } from './email-html'
 import { getT } from './i18n'
 import type { Indicateur, IndicateurCle, PointAttention, AttentionType } from './tableau-bord-mensuel'
@@ -230,13 +231,13 @@ const tableauBordLabels: Record<EmailLocale, {
     intro: 'L’essentiel du mois écoulé : indicateurs clés et points d’attention.', attentionTitre: 'Points d’attention', rienASignaler: 'Aucun point d’attention ce mois-ci.', action: 'Ouvrir le pilotage',
     niveau: n => `niveau ${n}`, date: { echeance: d => `échéance le ${d}`, fin: d => `fin le ${d}` },
     indicateurs: {
-      risquesEleves: 'Risques élevés', horsAppetit: 'Hors appétit', plansEnRetard: 'Plans d’action en retard', incidentsMois: 'Incidents du mois', incidentsMajeurs: 'Incidents majeurs (DORA)',
+      risquesEleves: 'Risques de niveau {niveaux}', horsAppetit: 'Hors appétit', plansEnRetard: 'Plans d’action en retard', incidentsMois: 'Incidents du mois', incidentsMajeurs: 'Incidents majeurs (DORA)',
       perteNetteMois: 'Perte nette du mois', tauxConformite: 'Contrôles conformes', anomaliesMois: 'Anomalies de contrôle', recosEnRetard: 'Recommandations d’audit en retard',
       constatsCritiques: 'Constats d’audit critiques', preconisationsEnRetard: 'Préconisations en retard', kriEnAlerte: 'KRI en alerte', derogationsAExpirer: 'Dérogations à expirer',
       derogationsExpirees: 'Dérogations expirées', decisionsEnAttente: 'Décisions en attente',
     },
     attention: {
-      RISQUE_ELEVE: 'Risque élevé', RISQUE_HORS_APPETIT: 'Risque hors appétit', INCIDENT_MAJEUR: 'Incident majeur', PLAN_EN_RETARD: 'Plan d’action en retard', CONSTAT_CRITIQUE: 'Constat d’audit critique',
+      RISQUE_ELEVE: 'Risque de niveau {niveaux}', RISQUE_HORS_APPETIT: 'Risque hors appétit', INCIDENT_MAJEUR: 'Incident majeur', PLAN_EN_RETARD: 'Plan d’action en retard', CONSTAT_CRITIQUE: 'Constat d’audit critique',
       RECO_EN_RETARD: 'Recommandation d’audit en retard', KRI_CRITIQUE: 'KRI critique', DEROGATION_EXPIREE: 'Dérogation expirée', DEROGATION_A_EXPIRER: 'Dérogation à expirer',
     },
   },
@@ -245,13 +246,13 @@ const tableauBordLabels: Record<EmailLocale, {
     intro: 'The essentials of last month: key indicators and points of attention.', attentionTitre: 'Points of attention', rienASignaler: 'No point of attention this month.', action: 'Open the cockpit',
     niveau: n => `level ${n}`, date: { echeance: d => `due on ${d}`, fin: d => `ends on ${d}` },
     indicateurs: {
-      risquesEleves: 'High risks', horsAppetit: 'Outside appetite', plansEnRetard: 'Overdue action plans', incidentsMois: 'Incidents this month', incidentsMajeurs: 'Major incidents (DORA)',
+      risquesEleves: '{niveaux} risks', horsAppetit: 'Outside appetite', plansEnRetard: 'Overdue action plans', incidentsMois: 'Incidents this month', incidentsMajeurs: 'Major incidents (DORA)',
       perteNetteMois: 'Net loss this month', tauxConformite: 'Compliant controls', anomaliesMois: 'Control anomalies', recosEnRetard: 'Overdue audit recommendations',
       constatsCritiques: 'Critical audit findings', preconisationsEnRetard: 'Overdue recommendations', kriEnAlerte: 'KRIs in alert', derogationsAExpirer: 'Waivers expiring',
       derogationsExpirees: 'Expired waivers', decisionsEnAttente: 'Pending decisions',
     },
     attention: {
-      RISQUE_ELEVE: 'High risk', RISQUE_HORS_APPETIT: 'Risk outside appetite', INCIDENT_MAJEUR: 'Major incident', PLAN_EN_RETARD: 'Overdue action plan', CONSTAT_CRITIQUE: 'Critical audit finding',
+      RISQUE_ELEVE: '{niveaux} risk', RISQUE_HORS_APPETIT: 'Risk outside appetite', INCIDENT_MAJEUR: 'Major incident', PLAN_EN_RETARD: 'Overdue action plan', CONSTAT_CRITIQUE: 'Critical audit finding',
       RECO_EN_RETARD: 'Overdue audit recommendation', KRI_CRITIQUE: 'Critical KRI', DEROGATION_EXPIREE: 'Expired waiver', DEROGATION_A_EXPIRER: 'Waiver expiring',
     },
   },
@@ -260,13 +261,13 @@ const tableauBordLabels: Record<EmailLocale, {
     intro: 'Das Wichtigste des vergangenen Monats: Kennzahlen und Hinweise.', attentionTitre: 'Hinweise', rienASignaler: 'Keine Hinweise in diesem Monat.', action: 'Steuerung öffnen',
     niveau: n => `Stufe ${n}`, date: { echeance: d => `fällig am ${d}`, fin: d => `endet am ${d}` },
     indicateurs: {
-      risquesEleves: 'Hohe Risiken', horsAppetit: 'Außerhalb des Risikoappetits', plansEnRetard: 'Überfällige Maßnahmenpläne', incidentsMois: 'Vorfälle im Monat', incidentsMajeurs: 'Schwerwiegende Vorfälle (DORA)',
+      risquesEleves: 'Risiken der Stufe {niveaux}', horsAppetit: 'Außerhalb des Risikoappetits', plansEnRetard: 'Überfällige Maßnahmenpläne', incidentsMois: 'Vorfälle im Monat', incidentsMajeurs: 'Schwerwiegende Vorfälle (DORA)',
       perteNetteMois: 'Nettoverlust im Monat', tauxConformite: 'Konforme Kontrollen', anomaliesMois: 'Kontrollanomalien', recosEnRetard: 'Überfällige Prüfungsempfehlungen',
       constatsCritiques: 'Kritische Prüfungsfeststellungen', preconisationsEnRetard: 'Überfällige Empfehlungen', kriEnAlerte: 'KRI im Alarm', derogationsAExpirer: 'Bald ablaufende Ausnahmen',
       derogationsExpirees: 'Abgelaufene Ausnahmen', decisionsEnAttente: 'Ausstehende Entscheidungen',
     },
     attention: {
-      RISQUE_ELEVE: 'Hohes Risiko', RISQUE_HORS_APPETIT: 'Risiko außerhalb des Appetits', INCIDENT_MAJEUR: 'Schwerwiegender Vorfall', PLAN_EN_RETARD: 'Überfälliger Maßnahmenplan', CONSTAT_CRITIQUE: 'Kritische Prüfungsfeststellung',
+      RISQUE_ELEVE: 'Risiko der Stufe {niveaux}', RISQUE_HORS_APPETIT: 'Risiko außerhalb des Appetits', INCIDENT_MAJEUR: 'Schwerwiegender Vorfall', PLAN_EN_RETARD: 'Überfälliger Maßnahmenplan', CONSTAT_CRITIQUE: 'Kritische Prüfungsfeststellung',
       RECO_EN_RETARD: 'Überfällige Prüfungsempfehlung', KRI_CRITIQUE: 'Kritischer KRI', DEROGATION_EXPIREE: 'Abgelaufene Ausnahme', DEROGATION_A_EXPIRER: 'Bald ablaufende Ausnahme',
     },
   },
@@ -275,13 +276,13 @@ const tableauBordLabels: Record<EmailLocale, {
     intro: 'Lo esencial del mes pasado: indicadores clave y puntos de atención.', attentionTitre: 'Puntos de atención', rienASignaler: 'Ningún punto de atención este mes.', action: 'Abrir el pilotaje',
     niveau: n => `nivel ${n}`, date: { echeance: d => `vence el ${d}`, fin: d => `finaliza el ${d}` },
     indicateurs: {
-      risquesEleves: 'Riesgos altos', horsAppetit: 'Fuera del apetito', plansEnRetard: 'Planes de acción con retraso', incidentsMois: 'Incidentes del mes', incidentsMajeurs: 'Incidentes graves (DORA)',
+      risquesEleves: 'Riesgos de nivel {niveaux}', horsAppetit: 'Fuera del apetito', plansEnRetard: 'Planes de acción con retraso', incidentsMois: 'Incidentes del mes', incidentsMajeurs: 'Incidentes graves (DORA)',
       perteNetteMois: 'Pérdida neta del mes', tauxConformite: 'Controles conformes', anomaliesMois: 'Anomalías de control', recosEnRetard: 'Recomendaciones de auditoría con retraso',
       constatsCritiques: 'Hallazgos de auditoría críticos', preconisationsEnRetard: 'Recomendaciones con retraso', kriEnAlerte: 'KRI en alerta', derogationsAExpirer: 'Excepciones por caducar',
       derogationsExpirees: 'Excepciones caducadas', decisionsEnAttente: 'Decisiones pendientes',
     },
     attention: {
-      RISQUE_ELEVE: 'Riesgo alto', RISQUE_HORS_APPETIT: 'Riesgo fuera del apetito', INCIDENT_MAJEUR: 'Incidente grave', PLAN_EN_RETARD: 'Plan de acción con retraso', CONSTAT_CRITIQUE: 'Hallazgo de auditoría crítico',
+      RISQUE_ELEVE: 'Riesgo de nivel {niveaux}', RISQUE_HORS_APPETIT: 'Riesgo fuera del apetito', INCIDENT_MAJEUR: 'Incidente grave', PLAN_EN_RETARD: 'Plan de acción con retraso', CONSTAT_CRITIQUE: 'Hallazgo de auditoría crítico',
       RECO_EN_RETARD: 'Recomendación de auditoría con retraso', KRI_CRITIQUE: 'KRI crítico', DEROGATION_EXPIREE: 'Excepción caducada', DEROGATION_A_EXPIRER: 'Excepción por caducar',
     },
   },
@@ -290,13 +291,13 @@ const tableauBordLabels: Record<EmailLocale, {
     intro: 'L’essenziale del mese trascorso: indicatori chiave e punti di attenzione.', attentionTitre: 'Punti di attenzione', rienASignaler: 'Nessun punto di attenzione questo mese.', action: 'Apri il pilotaggio',
     niveau: n => `livello ${n}`, date: { echeance: d => `scadenza il ${d}`, fin: d => `termina il ${d}` },
     indicateurs: {
-      risquesEleves: 'Rischi elevati', horsAppetit: 'Fuori propensione', plansEnRetard: 'Piani d’azione in ritardo', incidentsMois: 'Incidenti del mese', incidentsMajeurs: 'Incidenti gravi (DORA)',
+      risquesEleves: 'Rischi di livello {niveaux}', horsAppetit: 'Fuori propensione', plansEnRetard: 'Piani d’azione in ritardo', incidentsMois: 'Incidenti del mese', incidentsMajeurs: 'Incidenti gravi (DORA)',
       perteNetteMois: 'Perdita netta del mese', tauxConformite: 'Controlli conformi', anomaliesMois: 'Anomalie di controllo', recosEnRetard: 'Raccomandazioni di audit in ritardo',
       constatsCritiques: 'Rilievi di audit critici', preconisationsEnRetard: 'Raccomandazioni in ritardo', kriEnAlerte: 'KRI in allerta', derogationsAExpirer: 'Deroghe in scadenza',
       derogationsExpirees: 'Deroghe scadute', decisionsEnAttente: 'Decisioni in attesa',
     },
     attention: {
-      RISQUE_ELEVE: 'Rischio elevato', RISQUE_HORS_APPETIT: 'Rischio fuori propensione', INCIDENT_MAJEUR: 'Incidente grave', PLAN_EN_RETARD: 'Piano d’azione in ritardo', CONSTAT_CRITIQUE: 'Rilievo di audit critico',
+      RISQUE_ELEVE: 'Rischio di livello {niveaux}', RISQUE_HORS_APPETIT: 'Rischio fuori propensione', INCIDENT_MAJEUR: 'Incidente grave', PLAN_EN_RETARD: 'Piano d’azione in ritardo', CONSTAT_CRITIQUE: 'Rilievo di audit critico',
       RECO_EN_RETARD: 'Raccomandazione di audit in ritardo', KRI_CRITIQUE: 'KRI critico', DEROGATION_EXPIREE: 'Deroga scaduta', DEROGATION_A_EXPIRER: 'Deroga in scadenza',
     },
   },
@@ -314,18 +315,20 @@ export function tableauBordEmail(locale: string | null | undefined, p: TableauBo
   const valeur = (i: Indicateur) => `${nombre.format(i.valeur)}${i.unite ? ` ${i.unite}` : ''}`
   const detail = (a: PointAttention) => (a.niveau != null ? L.niveau(a.niveau)
     : a.date ? L.date[a.type.startsWith('DEROGATION') ? 'fin' : 'echeance'](a.date) : undefined)
+  // Libellés de l'échelle de risque de l'organisation, traduits (libellé personnalisé inchangé).
+  const nommer = (texte: string, paliers?: string[]) => texte.replace('{niveaux}', (paliers ?? []).map(x => libellePalier(x, loc)).join(' / '))
   const sections = p.sections.map(s => ({
     heading: s.organisation,
-    stats: s.indicateurs.map(i => ({ label: L.indicateurs[i.cle], value: valeur(i), tone: i.ton })),
+    stats: s.indicateurs.map(i => ({ label: nommer(L.indicateurs[i.cle], i.paliers), value: valeur(i), tone: i.ton })),
     itemsTitle: L.attentionTitre,
-    items: s.attention.map(a => ({ label: `${L.attention[a.type]} — ${a.intitule}`, detail: detail(a), tone: a.ton })),
+    items: s.attention.map(a => ({ label: `${nommer(L.attention[a.type], a.palier ? [a.palier] : [])} — ${a.intitule}`, detail: detail(a), tone: a.ton })),
     empty: L.rienASignaler,
   }))
   const text = [
     L.heading(mois), '', L.intro,
     ...p.sections.flatMap(s => ['', `■ ${s.organisation}`,
-      ...s.indicateurs.map(i => `  ${L.indicateurs[i.cle]} : ${valeur(i)}`),
-      ...(s.attention.length ? [`  ${L.attentionTitre} :`, ...s.attention.map(a => `  • ${L.attention[a.type]} — ${a.intitule}${detail(a) ? ` (${detail(a)})` : ''}`)] : [`  ${L.rienASignaler}`])]),
+      ...s.indicateurs.map(i => `  ${nommer(L.indicateurs[i.cle], i.paliers)} : ${valeur(i)}`),
+      ...(s.attention.length ? [`  ${L.attentionTitre} :`, ...s.attention.map(a => `  • ${nommer(L.attention[a.type], a.palier ? [a.palier] : [])} — ${a.intitule}${detail(a) ? ` (${detail(a)})` : ''}`)] : [`  ${L.rienASignaler}`])]),
     ...(p.url ? ['', `${L.action} : ${p.url}`] : []),
   ].join('\n') + '\n'
   const html = emailLayout({

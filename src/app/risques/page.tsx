@@ -7,7 +7,9 @@ import Navbar from '@/components/Navbar'
 import { analyseWhereClause, type UserRole } from '@/lib/permissions'
 import { getAnalyseScope } from '@/lib/org-context.server'
 import { getServerT } from '@/lib/i18n'
-import { getRiskTier } from '@/lib/risk-scale'
+import { getEffectiveScaleConfigs } from '@/lib/configuration-server'
+import { classeurParOrganisation, compterNiveaux, lireFiltreNiveau, niveauxDeRisque, reporterRang, traduirePalier } from '@/lib/risk-scale'
+import { PointNiveau } from '@/components/PastilleNiveau'
 import EnTetePage from '@/components/ui/EnTetePage'
 import RisquesClient, { type RisqueRow } from '@/components/RisquesClient'
 
@@ -38,6 +40,7 @@ export default async function RisquesPage({ searchParams }: PageProps) {
       nom: true,
       organisation: true,
       methode: true,
+      organizationId: true,
       organization: { select: { nom: true } },
       risques: {
         select: {
@@ -49,6 +52,8 @@ export default async function RisquesPage({ searchParams }: PageProps) {
           niveauRisque: true,
           strategie: true,
           niveauResiduel: true,
+          graviteResiduelle: true,
+          vraisemblanceResiduelle: true,
         },
         orderBy: { niveauRisque: 'desc' },
       },
@@ -61,6 +66,11 @@ export default async function RisquesPage({ searchParams }: PageProps) {
 
   // Vue consolidée : périmètre couvrant plusieurs organisations → entité d'origine.
   const consolidated = (__org.scope.visibleOrgIds?.length ?? 0) > 1
+
+  // Chaque risque est classé avec l'échelle de SON organisation ; filtres et compteurs sur celle de l'organisation active.
+  const echelleDe = await getEffectiveScaleConfigs([__org.activeOrgId, ...analyses.map(a => a.organizationId)])
+  const classeurDe = classeurParOrganisation(echelleDe)
+  const paliers = niveauxDeRisque(echelleDe(__org.activeOrgId))
 
   // Aplatir tous les risques avec leur contexte d'analyse
   const allRisques: RisqueRow[] = analyses.flatMap(a =>
@@ -76,6 +86,8 @@ export default async function RisquesPage({ searchParams }: PageProps) {
       gravite:       r.gravite,
       vraisemblance: r.vraisemblance,
       niveauRisque:  r.niveauRisque,
+      niveau:        classeurDe(a.organizationId)({ score: r.niveauRisque, gravite: r.gravite, vraisemblance: r.vraisemblance }),
+      niveauApres:   r.niveauResiduel == null ? null : classeurDe(a.organizationId)({ score: r.niveauResiduel, gravite: r.graviteResiduelle, vraisemblance: r.vraisemblanceResiduelle }),
       strategie:     r.strategie,
       niveauResiduel: r.niveauResiduel ?? null,
       mesuresCount:  a.mesures.filter(m => m.risqueId === r.id).length,
@@ -83,30 +95,19 @@ export default async function RisquesPage({ searchParams }: PageProps) {
   )
 
   // Trier par criticité décroissante
-  allRisques.sort((a, b) => b.niveauRisque - a.niveauRisque)
+  allRisques.sort((a, b) => (b.niveau?.rang ?? 0) - (a.niveau?.rang ?? 0) || b.niveauRisque - a.niveauRisque)
 
-  // Appliquer le filtre niveau (URL param) — classification unique via getRiskTier
-  const activeNiveau = niveau || 'all'
-  let filtered = allRisques
-  if (niveau === 'critique' || niveau === 'eleve' || niveau === 'modere' || niveau === 'faible') {
-    filtered = allRisques.filter(r => getRiskTier(r.niveauRisque) === niveau)
-  }
-
-  // Compteurs par niveau
-  const counts = {
-    all:      allRisques.length,
-    critique: allRisques.filter(r => getRiskTier(r.niveauRisque) === 'critique').length,
-    eleve:    allRisques.filter(r => getRiskTier(r.niveauRisque) === 'eleve').length,
-    modere:   allRisques.filter(r => getRiskTier(r.niveauRisque) === 'modere').length,
-    faible:   allRisques.filter(r => getRiskTier(r.niveauRisque) === 'faible').length,
-  }
+  // Filtre ?niveau= : rang du palier. Anciens liens (critique, eleve, modere, faible) : le palier de même teinte, comme avant.
+  const demande = lireFiltreNiveau(niveau, paliers.length)
+  const parTeinte = (tier: string) => String([...paliers].reverse().find(p => p.tier === (tier === 'moyen' ? 'modere' : tier))?.rang ?? '')
+  const activeNiveau = (/^\d+$/.test(demande) ? demande : parTeinte(demande)) || 'all'
+  const filtered = activeNiveau === 'all' ? allRisques : allRisques.filter(r => r.niveau && String(reporterRang(r.niveau, paliers.length)) === activeNiveau)
 
   const FILTERS_NIVEAU = [
-    { key: 'all',      href: '/risques',             label: t.risques.filterAll,      count: counts.all, pastille: '' },
-    { key: 'critique', href: '/risques?niveau=critique', label: t.risques.filterCritique, count: counts.critique, pastille: 'bg-red-600' },
-    { key: 'eleve',    href: '/risques?niveau=eleve',    label: t.risques.filterEleve,    count: counts.eleve, pastille: 'bg-orange-500' },
-    { key: 'modere',   href: '/risques?niveau=modere',   label: t.risques.filterModere,   count: counts.modere, pastille: 'bg-yellow-400' },
-    { key: 'faible',   href: '/risques?niveau=faible',   label: t.risques.filterFaible,   count: counts.faible, pastille: 'bg-green-600' },
+    { key: 'all', href: '/risques', label: t.risques.filterAll, count: allRisques.length, palier: null },
+    ...compterNiveaux(allRisques.map(r => r.niveau), paliers).reverse().map(n => ({
+      key: String(n.rang), href: `/risques?niveau=${n.rang}`, label: traduirePalier(n.label, t.niveauxRisque), count: n.nombre, palier: n,
+    })),
   ]
 
   return (
@@ -130,7 +131,7 @@ export default async function RisquesPage({ searchParams }: PageProps) {
                   : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
               }`}
             >
-              {f.pastille && <span aria-hidden="true" className={`size-2.5 rounded-full ${f.pastille}`} />}
+              {f.palier && <PointNiveau niveau={f.palier} />}
               {f.label}
               <span className="font-semibold tabular-nums">{f.count}</span>
             </Link>

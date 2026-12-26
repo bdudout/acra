@@ -1,3 +1,4 @@
+import { totauxRisques } from '../../helpers/totaux-risques'
 import { describe, it, expect } from 'vitest'
 import { buildRapportControleInterne, APPRECIATIONS } from '../../../lib/rapport-controle-interne'
 import { type ComiteConsolide, type ComiteModules } from '../../../lib/comite-pack'
@@ -5,7 +6,7 @@ import { type ComiteConsolide, type ComiteModules } from '../../../lib/comite-pa
 const ALL: ComiteModules = { risques: true, appetit: true, incidents: true, controles: true, audit: true, regulateur: true, kri: true, dora: true }
 
 const sain: ComiteConsolide = {
-  risques: { total: 10, eleve: 0, moyen: 2, faible: 8, nonCote: 0 },
+  risques: totauxRisques({ total: 10, eleve: 0, moyen: 2, faible: 8, nonCote: 0 }),
   actions: { total: 5, faits: 5, enRetard: 0, tauxAvancement: 100 },
   appetit: { horsAppetit: 0, dansAppetit: 10, evalues: 10 },
   incidents: { total: 3, ouverts: 0, perteNette: 0 },

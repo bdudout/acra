@@ -1,4 +1,5 @@
 // Refonte visuelle, vues 12 (risques des analyses), 15 (processus) et 69 (processus de cartographie).
+import { classerRisque } from '@/lib/risk-scale'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import ProcessusManager from '@/components/ProcessusManager'
@@ -82,7 +83,7 @@ describe('Processus (15)', () => {
 describe('Risques des analyses (12)', () => {
   const ligne = (o: Partial<RisqueRow> = {}): RisqueRow => ({
     analyseId: 'a1', analyseNom: 'Banque en ligne', analyseOrg: 'StarBank', methode: 'EBIOS_RM', entite: null, risqueId: 'r1', nom: 'Rançongiciel', description: 'Description entière',
-    gravite: 4, vraisemblance: 3, niveauRisque: 12, strategie: 'REDUIRE', niveauResiduel: 6, mesuresCount: 3, ...o,
+    gravite: 4, vraisemblance: 3, niveauRisque: 12, strategie: 'REDUIRE', niveauResiduel: 6, niveau: classerRisque({ score: 12 }), niveauApres: classerRisque({ score: 6 }), mesuresCount: 3, ...o,
   })
   const r = fr.risques
   const props = { total: 2, colAnalyse: r.colAnalyse, colRisque: r.colRisque, colScore: r.colScore, colStrategie: r.colStrategie, colResiduel: r.colResiduel, colMesures: r.colMesures, goToAtelier: r.goToAtelier, noRisks: r.noRisks, searchPh: r.searchPh, countShown: r.countShown, countShownFor: r.countShownFor }
@@ -90,8 +91,8 @@ describe('Risques des analyses (12)', () => {
     render(<RisquesClient risques={[ligne()]} {...props} />)
     const strategie = screen.getByText('Réduire')
     expect(strategie.closest('td')!.querySelector('svg')).toBeNull()
-    expect(screen.getByText('Critique')).toBeInTheDocument()
-    expect(screen.getByText('Modéré')).toBeInTheDocument()
+    expect(screen.getByText('12 · Critique')).toBeInTheDocument()
+    expect(screen.getByText('6 · Modéré')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: r.goToAtelier })).toHaveAttribute('href', expect.stringContaining('/analyses/a1'))
     expect(screen.getAllByRole('button', { name: /^Trier et filtrer : / })).toHaveLength(6)
     expect(screen.getByRole('button', { name: fr.table.menu })).toHaveAttribute('aria-expanded', 'false')
@@ -105,7 +106,7 @@ describe('Risques des analyses (12)', () => {
     expect(screen.getByText(/1 risque\(s\) affiché\(s\)/)).toBeInTheDocument()
   })
   it('filtres de niveau : plus d’emoji dans les cinq langues', () => {
-    for (const t of [fr, en, de, es, italien]) for (const c of ['filterCritique', 'filterEleve', 'filterModere', 'filterFaible'] as const) expect(t.risques[c]).not.toMatch(/\p{Extended_Pictographic}/u)
+    for (const t of [fr, en, de, es, italien]) for (const c of Object.values(t.niveauxRisque)) expect(c).not.toMatch(/\p{Extended_Pictographic}/u)
   })
 })
 

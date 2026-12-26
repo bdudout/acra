@@ -3,7 +3,7 @@
 // cartographie, le pilotage et les exports CSV — garantit que ce qui est affiché
 // est exactement ce qui est exporté.
 
-import { niveauBucket } from './cartographie'
+import { classeurParOrganisation, correspondNiveau, cotationRetenue, creerClasseur, niveauxDeRisque, type Classeur, type RisqueDeuxCotations, type ScaleConfig } from './risk-scale'
 import { perimetreEntite, resoudreEntite } from './entites-filtre'
 import type { EntiteRef } from './entites'
 import { isFamilleRisqueTic } from './famille-risque-tic'
@@ -13,15 +13,15 @@ import { RISK_PROVENANCES } from './risk-item'
 export const FAMILLE_TIC_NON_RENSEIGNEE = 'NONE'
 
 /** Forme minimale d'un risque exposant les champs filtrables (taxonomie, entité, cotation…). */
-export interface FilterableRisk {
+export interface FilterableRisk extends RisqueDeuxCotations {
+  /** Organisation du risque (vues consolidées : son échelle s'applique). */
+  organizationId?: string | null
   taxonomieCode: string | null
   processusId: string | null
   entite: string | null
   /** Lien au référentiel des entités (consolidation des entités), s'il existe. */
   entiteId?: string | null
   statut: string
-  niveauInherent: number | null
-  niveauResiduel: number | null
   /** Famille de risque TIC (RiskItem.familleRisqueTic) ; absente/null = non renseignée. */
   familleRisqueTic?: string | null
   /** Origine du risque (RiskItem.provenance : MANUEL, ACRA, INCIDENT, CONTROLE, AUDIT). */
@@ -37,7 +37,7 @@ export interface RiskFilters {
   entiteId?: string | null
   sousEntites?: boolean
   statut?: string | null
-  /** Palier de niveau : 'eleve' | 'moyen' | 'faible' | 'nonCote' */
+  /** Palier de niveau : rang (« 1 » = le plus bas) ou « nonCote » ; anciens mots-clés acceptés (cf. `correspondNiveau`). */
   niveau?: string | null
   /** Famille de risque TIC : code, ou 'NONE' pour « non renseignée ». */
   familleTic?: string | null
@@ -49,17 +49,9 @@ export interface RiskFilters {
 
 export const EMPTY_FILTERS: RiskFilters = {}
 
-/** Palier d'un risque selon le mode (résiduel prioritaire, repli inhérent). */
-export function riskNiveauBucket(r: FilterableRisk, mode: 'inherent' | 'residual' = 'residual'): string {
-  const niveau = mode === 'inherent'
-    ? r.niveauInherent
-    : (r.niveauResiduel ?? r.niveauInherent)
-  if (niveau == null) return 'nonCote'
-  return niveauBucket(niveau)
-}
-
-/** Référentiel des entités, nécessaire pour résoudre un texte libre et inclure les sous-entités. */
-export interface FilterContext { entites?: EntiteRef[] }
+/** Référentiel des entités (texte libre, sous-entités) ; échelle affichée (filtre de niveau) et, en vue consolidée,
+ *  classeur de l'organisation de chaque risque. */
+export interface FilterContext { entites?: EntiteRef[]; echelle?: Partial<ScaleConfig> | null; classeurDe?: (orgId?: string | null) => Classeur }
 
 /** Vrai si l'entité du risque est dans le périmètre demandé ; sans référentiel : égalité stricte du lien. */
 function dansEntite(r: FilterableRisk, f: RiskFilters, ctx: FilterContext | undefined, perimetre?: Set<string>): boolean {
@@ -80,7 +72,10 @@ export function matchesFilters(r: FilterableRisk, f: RiskFilters, ctx?: FilterCo
     else if ((r.familleRisqueTic ?? '') !== f.familleTic) return false
   }
   if (f.provenance) { if ((r.provenance ?? '') !== f.provenance) return false }
-  if (f.niveau) { if (riskNiveauBucket(r, f.mode ?? 'residual') !== f.niveau) return false }
+  if (f.niveau) {
+    const classer = ctx?.classeurDe?.(r.organizationId) ?? creerClasseur(ctx?.echelle)
+    if (!correspondNiveau(classer(cotationRetenue(r, f.mode)), f.niveau, niveauxDeRisque(ctx?.echelle).length)) return false
+  }
   return true
 }
 
@@ -88,7 +83,9 @@ export function matchesFilters(r: FilterableRisk, f: RiskFilters, ctx?: FilterCo
 export function applyFilters<T extends FilterableRisk>(risks: T[], f: RiskFilters, ctx?: FilterContext): T[] {
   // Périmètre de l'entité calculé une fois pour toute la liste.
   const perimetre = f.entiteId && ctx?.entites?.length ? perimetreEntite(ctx.entites, f.entiteId, f.sousEntites !== false) : undefined
-  return risks.filter(r => matchesFilters(r, f, ctx, perimetre))
+  // Échelle préparée une fois pour toute la liste.
+  const contexte = f.niveau && !ctx?.classeurDe ? { ...ctx, classeurDe: classeurParOrganisation(() => ctx?.echelle) } : ctx
+  return risks.filter(r => matchesFilters(r, f, contexte, perimetre))
 }
 
 /** Nombre de critères actifs (pour afficher un badge « n filtres »). */

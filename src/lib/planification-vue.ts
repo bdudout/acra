@@ -2,11 +2,11 @@
 // Indicateurs de la vue commune à tous les plans (docs/specs/programme-audit-controle.md §5) :
 //  • sollicitations multiples : entité, filiale ou tiers visé par au moins deux lignes de l'année (tous plans confondus),
 //    « simultanée » si deux périodes se chevauchent ; lignes annulées ou reportées écartées ;
-//  • angles morts : risques critiques ou majeurs (palier « élevé » ou « critique », cotation inhérente à défaut résiduelle)
+//  • angles morts : risques critiques ou majeurs (paliers hauts de l'échelle, cotation inhérente à défaut résiduelle)
 //    et processus critiques ou importants (criticité 3-4 ou DORA critique / important) non audités ni contrôlés depuis le
 //    seuil (défaut 3 ans) ou jamais ; ceux qui figurent dans un plan à venir sont signalés « prévus ».
 // Testé : planification-vue.test.ts.
-import { getRiskTier } from './risk-scale'
+import { classerRisque, estNiveauHaut, type ScaleConfig } from './risk-scale'
 import { niveauRisque } from './risk-item'
 
 export interface Periode { debut: string | null; fin: string | null }
@@ -83,12 +83,14 @@ export interface ProcessusSource { id: string; nom?: string; criticite: number |
 
 const niveauDe = (r: Omit<RisqueSource, 'id'>): number | null => niveauRisque(r.graviteInherente, r.vraisemblanceInherente) ?? niveauRisque(r.graviteResiduelle, r.vraisemblanceResiduelle)
 
-/** Risque critique ou majeur : palier « élevé » ou « critique » (cotation inhérente, à défaut résiduelle). */
-export function risqueCritiqueOuMajeur(r: Omit<RisqueSource, 'id'>): boolean {
-  const n = niveauDe(r)
-  if (n == null) return false
-  const palier = getRiskTier(n)
-  return palier === 'critique' || palier === 'eleve'
+/** Risque critique ou majeur : paliers hauts de l'échelle de l'organisation (cotation inhérente, à défaut résiduelle). */
+export function risqueCritiqueOuMajeur(r: Omit<RisqueSource, 'id'>, echelle?: Partial<ScaleConfig> | null): boolean {
+  const inherente = niveauRisque(r.graviteInherente, r.vraisemblanceInherente) != null
+  return estNiveauHaut(classerRisque({
+    score: niveauDe(r),
+    gravite: inherente ? r.graviteInherente : r.graviteResiduelle,
+    vraisemblance: inherente ? r.vraisemblanceInherente : r.vraisemblanceResiduelle,
+  }, echelle))
 }
 
 /** Processus critique ou important : criticité 3-4 ou fonction critique / importante au sens de DORA. */
@@ -104,6 +106,7 @@ export function anglesMorts(input: {
   maintenant: Date; seuilAns: number; risques: RisqueSource[]; processus: ProcessusSource[]
   dernieresCouvertures: { risques: Record<string, string>; processus: Record<string, string> }
   prevus: { risques: string[]; processus: string[] }
+  echelle?: Partial<ScaleConfig> | null
 }): { risques: AngleMortRisque[]; processus: AngleMortProcessus[] } {
   const limite = new Date(input.maintenant)
   limite.setUTCFullYear(limite.getUTCFullYear() - input.seuilAns)
@@ -114,7 +117,7 @@ export function anglesMorts(input: {
   const prevusR = new Set(input.prevus.risques), prevusP = new Set(input.prevus.processus)
   return {
     risques: input.risques
-      .filter(r => risqueCritiqueOuMajeur(r) && nonCouvert(input.dernieresCouvertures.risques[r.id]))
+      .filter(r => risqueCritiqueOuMajeur(r, input.echelle) && nonCouvert(input.dernieresCouvertures.risques[r.id]))
       .map(r => ({ id: r.id, nom: r.intitule ?? r.id, niveau: niveauDe(r) as number, derniere: input.dernieresCouvertures.risques[r.id] ?? null, prevu: prevusR.has(r.id) }))
       .sort(tri),
     processus: input.processus

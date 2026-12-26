@@ -20,13 +20,16 @@ import { verdictDispositif, verdictSignauxActifs, type VerdictSignalKey } from '
 import HeatmapGridHtml from '@/components/HeatmapGridHtml'
 import type { HeatGrid } from '@/lib/carto-export'
 import { useFiltresUrl } from '@/lib/use-filtres-url'
+import { couleurPalier, PointNiveau } from '@/components/PastilleNiveau'
+import { libelleNiveauxHauts, traduirePalier, type NiveauDeRisque } from '@/lib/risk-scale'
+import type { RiskTotals as Totaux } from '@/lib/grc-rollup'
 import RiskFiltersBar from '@/components/RiskFiltersBar'
 import { useReferentielEntites } from '@/lib/use-referentiel-entites'
 import ProjetsSuivi from '@/components/ProjetsSuivi'
 import type { ProjetsSynthese } from '@/lib/projet360'
 import type { SyntheseUsagesTic } from '@/lib/tier-offers'
 
-interface RiskTotals { total: number; eleve: number; moyen: number; faible: number; nonCote: number; grid?: HeatGrid }
+type RiskTotals = Totaux & { grid?: HeatGrid }
 interface ActionsSummary { total: number; faits: number; enCours: number; aFaire: number; enRetard: number; tauxAvancement: number }
 interface IncidentTotals { total: number; ouverts: number; perteNette: number; aQualifier?: number }
 interface ControleTotals { controles: number; evaluees: number; conformes: number; anomalies: number; tauxConformite: number | null }
@@ -48,18 +51,16 @@ interface Rollup {
   parOrg: OrgPosture[]
 }
 
-// Barre de répartition des paliers (élevé / moyen / faible / non coté).
-function PostureBar({ t: totals }: { t: RiskTotals }) {
+// Barre de répartition des paliers (du plus haut au plus bas, puis non coté) ; chaque part est décrite en texte.
+function PostureBar({ t: totals, nonCotes, trad }: { t: RiskTotals; nonCotes: string; trad: Record<string, string> }) {
   const segs = [
-    { n: totals.eleve, c: 'bg-red-500' },
-    { n: totals.moyen, c: 'bg-amber-500' },
-    { n: totals.faible, c: 'bg-green-500' },
-    { n: totals.nonCote, c: 'bg-gray-300 dark:bg-gray-600' },
-  ]
+    ...[...totals.niveaux].reverse().map(n => ({ n: n.nombre, fond: couleurPalier(n), nom: traduirePalier(n.label, trad) })),
+    { n: totals.nonCote, fond: '#9ca3af', nom: nonCotes },
+  ].filter(x => x.n > 0)
   const tot = totals.total || 1
   return (
-    <div className="flex h-2 w-28 rounded-full overflow-hidden bg-gray-100 dark:bg-gray-700">
-      {segs.map((s, i) => s.n > 0 && <div key={i} className={s.c} style={{ width: `${(s.n / tot) * 100}%` }} title={String(s.n)} />)}
+    <div role="img" aria-label={segs.map(x => `${x.nom} : ${x.n}`).join(', ')} className="flex h-2 w-28 rounded-full overflow-hidden bg-gray-100 dark:bg-gray-700">
+      {segs.map((x, i) => <div key={i} style={{ width: `${(x.n / tot) * 100}%`, backgroundColor: x.fond }} title={`${x.nom} : ${x.n}`} />)}
     </div>
   )
 }
@@ -115,6 +116,8 @@ export default function PilotageGrc({ canCreateAnalyse = false, projets360 = fal
   if (!data?.active) return <p className="text-gray-600 dark:text-gray-300">{p.inactive}</p>
 
   const cr = data.consolide.risques
+  // Paliers hauts réunis (« Majeur / Critique » par défaut) : colonnes de comparaison entre organisations, entités et projets.
+  const hauts = libelleNiveauxHauts(cr.niveaux, t.niveauxRisque)
   const ca = data.consolide.actions
   const ci = data.consolide.incidents
   const cc = data.consolide.controles
@@ -215,7 +218,7 @@ export default function PilotageGrc({ canCreateAnalyse = false, projets360 = fal
 
       <RiskFiltersBar
         filters={filters} onChange={setFilters} taxo={taxo} tr={tr}
-        processus={procs} entites={entites} referentiel={referentiel} onExport={exportAs}
+        processus={procs} entites={entites} referentiel={referentiel} niveaux={cr.niveaux} onExport={exportAs}
       />
       {filters.entiteId && <p className="-mt-2 mb-5 text-sm text-gray-600 dark:text-gray-300">{p.parEntite.noteFiltre}</p>}
 
@@ -229,9 +232,7 @@ export default function PilotageGrc({ canCreateAnalyse = false, projets360 = fal
         )}
         <Groupe titre={p.total}>
           <Indicateur label={p.total} value={cr.total} href="/registre" />
-          <Indicateur label={p.eleves} value={cr.eleve} tone={cr.eleve > 0 ? 'red' : undefined} href="/registre?niveau=eleve" />
-          <Indicateur label={p.moyens} value={cr.moyen} tone={cr.moyen > 0 ? 'amber' : undefined} href="/registre?niveau=moyen" />
-          <Indicateur label={p.faibles} value={cr.faible} href="/registre?niveau=faible" />
+          {[...cr.niveaux].reverse().map(n => <Indicateur key={n.rang} label={traduirePalier(n.label, t.niveauxRisque)} niveau={n} value={n.nombre} href={`/registre?niveau=${n.rang}`} />)}
           <Indicateur label={p.avancement} value={`${ca.tauxAvancement}%`} />
           <Indicateur label={p.enRetard} value={ca.enRetard} tone={ca.enRetard > 0 ? 'red' : undefined} />
         </Groupe>
@@ -323,7 +324,7 @@ export default function PilotageGrc({ canCreateAnalyse = false, projets360 = fal
       })()}
 
       {/* Suivi des projets 360 (module Projets 360) */}
-      {data.consolide.projets && <div className="mb-6"><ProjetsSuivi synthese={data.consolide.projets} /></div>}
+      {data.consolide.projets && <div className="mb-6"><ProjetsSuivi synthese={data.consolide.projets} niveauxHauts={hauts} /></div>}
 
       {/* Ventilation par entité */}
       <div role="region" aria-label={`${p.colOrg} : ${p.colPosture}, ${p.colPlan}`} tabIndex={0} className="card overflow-x-auto">
@@ -333,7 +334,7 @@ export default function PilotageGrc({ canCreateAnalyse = false, projets360 = fal
               <th className="sticky left-0 z-10 bg-white dark:bg-gray-800 px-4 py-3">{p.colOrg}</th>
               <th className="px-4 py-3">{p.colPosture}</th>
               <th className="px-4 py-3 text-right">{p.colTotal}</th>
-              <th className="px-4 py-3 text-right">{p.colEleves}</th>
+              <th className="px-4 py-3 text-right">{hauts}</th>
               <th className="px-4 py-3">{p.colPlan}</th>
               {mod.incidents && <th className="px-4 py-3 text-right">{p.colIncidents}</th>}
               {mod.controles && <th className="px-4 py-3 text-right">{p.colConformite}</th>}
@@ -348,7 +349,7 @@ export default function PilotageGrc({ canCreateAnalyse = false, projets360 = fal
               : data.parOrg.map(o => (
                 <tr key={o.orgId} className="border-b border-gray-100 dark:border-gray-800">
                   <td className="sticky left-0 z-10 bg-white dark:bg-gray-800 px-4 py-3 font-medium text-gray-800 dark:text-gray-100">{o.orgNom}</td>
-                  <td className="px-4 py-3"><PostureBar t={o.risques} /></td>
+                  <td className="px-4 py-3"><PostureBar t={o.risques} nonCotes={t.cartographie.nonCotes} trad={t.niveauxRisque} /></td>
                   <td className="px-4 py-3 text-right text-gray-600 dark:text-gray-300">{o.risques.total}</td>
                   <td className="px-4 py-3 text-right">{o.risques.eleve > 0 ? <span className="text-red-700 dark:text-red-300 font-semibold">{o.risques.eleve}</span> : <span className="text-gray-600 dark:text-gray-300">0</span>}</td>
                   <td className={`px-4 py-3 ${progressColor(o.actions)}`}>
@@ -416,7 +417,7 @@ export default function PilotageGrc({ canCreateAnalyse = false, projets360 = fal
               <tr className="text-left text-xs text-gray-600 dark:text-gray-300 border-b border-gray-200 dark:border-gray-700">
                 <th className="sticky left-0 z-10 bg-white dark:bg-gray-800 px-4 py-2">{p.parEntite.entite}</th>
                 <th className="px-4 py-2 text-right">{p.parEntite.risques}</th>
-                <th className="px-4 py-2 text-right">{p.parEntite.eleves}</th>
+                <th className="px-4 py-2 text-right">{hauts}</th>
                 <th className="px-4 py-2 text-right">{p.parEntite.actionsEnRetard}</th>
                 {mod.incidents && <th className="px-4 py-2 text-right">{p.parEntite.incidentsOuverts}</th>}
                 {mod.incidents && <th className="px-4 py-2 text-right">{p.parEntite.perteNette}</th>}
@@ -462,12 +463,12 @@ function Groupe({ titre, children }: { titre: string; children: ReactNode }) {
 }
 
 /** Libellé à gauche, valeur à droite ; couleur seulement si la valeur appelle une action. Cliquable : mène à la vue filtrée correspondante. */
-function Indicateur({ label, value, tone, href }: { label: string; value: number | string; tone?: 'red' | 'amber'; href?: string }) {
+function Indicateur({ label, value, tone, href, niveau }: { label: string; value: number | string; tone?: 'red' | 'amber'; href?: string; niveau?: NiveauDeRisque }) {
   const color = tone === 'red' ? 'text-red-700 dark:text-red-300' : tone === 'amber' ? 'text-amber-700 dark:text-amber-300' : 'text-gray-900 dark:text-gray-100'
   const cls = 'flex min-h-10 items-center justify-between gap-3 px-1 py-1 pointer-coarse:min-h-11'
   const inner = (
     <>
-      <span className="text-sm text-gray-700 dark:text-gray-200">{label}</span>{' '}
+      <span className="inline-flex items-center gap-1.5 text-sm text-gray-700 dark:text-gray-200">{niveau && <PointNiveau niveau={niveau} />}{label}</span>{' '}
       <span className={`shrink-0 text-xl font-bold tabular-nums ${color}`}>{value}</span>
     </>
   )

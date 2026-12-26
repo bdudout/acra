@@ -16,7 +16,7 @@ describe('critereAcceptation', () => {
       .toEqual({ basis: 'APPETIT', seuil: 9, nbCategories: 2 })
   })
   it('sans appétit : paliers de la moitié haute de l\'échelle (à traiter), dans l\'ordre croissant', () => {
-    expect(critereAcceptation({ scale: S4, appetit: APPETIT_DEFAULT })).toEqual({ basis: 'ECHELLE', aTraiter: ['Élevé', 'Critique'] })
+    expect(critereAcceptation({ scale: S4, appetit: APPETIT_DEFAULT })).toEqual({ basis: 'ECHELLE', aTraiter: ['Majeur', 'Critique'] })
     const c5 = critereAcceptation({ scale: S5, appetit: APPETIT_DEFAULT })
     expect(c5.basis).toBe('ECHELLE')
     if (c5.basis === 'ECHELLE') expect(c5.aTraiter.length).toBe(Math.floor(S5.seuilsMatrice.length / 2))

@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import {
-  coupleFor, niveauBucket, buildHeatmap, aggregateByDimension, type CartoRisk,
+  coupleFor, buildHeatmap, aggregateByDimension, type CartoRisk,
 } from '@/lib/cartographie'
-import { riskNiveauBucket } from '@/lib/risk-filters'
+import { matchesFilters } from '@/lib/risk-filters'
 
 function mk(p: Partial<CartoRisk>): CartoRisk {
   return {
@@ -38,34 +38,21 @@ describe('coupleFor', () => {
   })
 })
 
-// #123 — la carte (buildHeatmap/coupleFor) et les filtres/pilotage (riskNiveauBucket)
+// #123 — la carte (buildHeatmap/coupleFor) et les filtres/pilotage (risk-filters)
 // doivent classer un même risque de façon IDENTIQUE en mode résiduel (source unique).
 describe('#123 cohérence carte ↔ filtres (mode résiduel)', () => {
-  it('un risque non traité est coté « élevé » des deux côtés, pas « non coté »', () => {
+  it('un risque non traité est coté « Critique » des deux côtés, pas « non coté »', () => {
     const nonTraite = mk({ id: 'nt', graviteInherente: 4, vraisemblanceInherente: 4 })
     // carte
     const heat = buildHeatmap([nonTraite], 'residual')
     expect(heat.totalNonCote).toBe(0)
     expect(heat.totalCote).toBe(1)
-    expect(heat.parBucket.eleve).toBe(1)
+    expect(heat.niveaux.at(-1)).toMatchObject({ label: 'Critique', nombre: 1 })
     // filtres/pilotage : même verdict
-    expect(riskNiveauBucket(
+    expect(matchesFilters(
       { taxonomieCode: null, processusId: null, entite: null, statut: 'EN_COURS', niveauInherent: 16, niveauResiduel: null },
-      'residual',
-    )).toBe('eleve')
-  })
-})
-
-describe('niveauBucket', () => {
-  it('seuils alignés sur le registre', () => {
-    expect(niveauBucket(20)).toBe('eleve')
-    expect(niveauBucket(12)).toBe('eleve')
-    expect(niveauBucket(11)).toBe('eleve')
-    expect(niveauBucket(8)).toBe('eleve') // même frontière que la matrice (RISK_TIER_THRESHOLDS.eleve)
-    expect(niveauBucket(7)).toBe('moyen')
-    expect(niveauBucket(6)).toBe('moyen')
-    expect(niveauBucket(5)).toBe('faible')
-    expect(niveauBucket(1)).toBe('faible')
+      { niveau: '4', mode: 'residual' },
+    )).toBe(true)
   })
 })
 
@@ -81,11 +68,11 @@ describe('buildHeatmap', () => {
     const h = buildHeatmap(risks, 'inherent')
     expect(h.totalCote).toBe(4)
     expect(h.totalNonCote).toBe(1)
-    expect(h.parBucket).toEqual({ faible: 1, moyen: 1, eleve: 2 })
+    expect(h.niveaux.map(n => `${n.label} ${n.nombre}`)).toEqual(['Mineur 1', 'Modéré 1', 'Majeur 0', 'Critique 2'])
     const top = h.cells.find(c => c.gravite === 5 && c.vraisemblance === 4)!
     expect(top.risqueIds).toEqual(['a', 'b'])
     expect(top.niveau).toBe(20)
-    expect(top.bucket).toBe('eleve')
+    expect(top.palier.label).toBe('Critique')
     // triées g asc puis v asc
     expect(h.cells.map(c => `${c.gravite}:${c.vraisemblance}`)).toEqual(['1:2', '2:3', '5:4'])
   })
@@ -105,7 +92,7 @@ describe('aggregateByDimension', () => {
     expect(bale2.count).toBe(2)
     expect(bale2.cote).toBe(2)
     expect(bale2.maxNiveau).toBe(20)
-    expect(bale2.pireBucket).toBe('eleve')
+    expect(bale2.pire?.label).toBe('Critique')
     const nonRenseigne = agg[2]
     expect(nonRenseigne.count).toBe(1)
     expect(nonRenseigne.cote).toBe(0)

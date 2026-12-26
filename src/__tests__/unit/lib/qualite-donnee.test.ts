@@ -77,9 +77,9 @@ describe('validation par étapes', () => {
 })
 
 describe('niveau supérieur (N3 sur l\'échelle de l\'org)', () => {
-  it('échelle par défaut (4 paliers) : Élevé et Critique', () => {
+  it('échelle par défaut (4 paliers) : Majeur et Critique', () => {
     expect(estNiveauSuperieur(4, 4, null)).toBe(true)   // 16 Critique
-    expect(estNiveauSuperieur(2, 4, null)).toBe(true)   // 8 Élevé
+    expect(estNiveauSuperieur(2, 4, null)).toBe(true)   // 8 Majeur
     expect(estNiveauSuperieur(2, 3, null)).toBe(false)  // 6 Modéré
     expect(estNiveauSuperieur(1, 1, undefined)).toBe(false)
   })
@@ -89,23 +89,23 @@ describe('niveau supérieur (N3 sur l\'échelle de l\'org)', () => {
     expect(estNiveauSuperieur(3, 3, scale5)).toBe(false) // 9 Modéré
   })
   it('paliersN3 hors bornes ramenés dans [2, nb paliers]', () => {
-    expect(estNiveauSuperieur(2, 4, null, 1)).toBe(true)    // ramené à 2 : Élevé compte
+    expect(estNiveauSuperieur(2, 4, null, 1)).toBe(true)    // ramené à 2 : Majeur compte
     expect(estNiveauSuperieur(2, 4, null, 0)).toBe(true)
     expect(estNiveauSuperieur(2, 4, null, -3)).toBe(true)
     expect(estNiveauSuperieur(1, 1, null, 99)).toBe(true)   // ramené à 4 : tout compte
     expect(estNiveauSuperieur(2, 2, null, 3)).toBe(true)    // 4 Modéré compte avec 3 paliers
-    expect(estNiveauSuperieur(1, 2, null, 3)).toBe(false)   // 2 Faible non
+    expect(estNiveauSuperieur(1, 2, null, 3)).toBe(false)   // 2 Mineur non
     expect(estNiveauSuperieur(2, 4, null, Number.NaN)).toBe(true)
     expect(estNiveauSuperieur(2, 3, null, Number.NaN)).toBe(false)
   })
   it('mode qualitatif : le niveau saisi par case prime', () => {
     const quali: Partial<ScaleConfig> = {
       matriceMode: 'QUALITATIVE',
-      matriceQualitative: [{ gravite: 1, vraisemblance: 1, seuilLabel: 'Critique' }, { gravite: 4, vraisemblance: 4, seuilLabel: 'Faible' }],
+      matriceQualitative: [{ gravite: 1, vraisemblance: 1, seuilLabel: 'Critique' }, { gravite: 4, vraisemblance: 4, seuilLabel: 'Mineur' }],
     }
     expect(estNiveauSuperieur(1, 1, quali)).toBe(true)
     expect(estNiveauSuperieur(4, 4, quali)).toBe(false)
-    expect(estNiveauSuperieur(3, 3, quali)).toBe(true) // case non définie → repli quantitatif (9 Élevé)
+    expect(estNiveauSuperieur(3, 3, quali)).toBe(true) // case non définie → repli quantitatif (9 Majeur)
   })
   it('gravité ou vraisemblance absente → false', () => {
     expect(estNiveauSuperieur(null, 4, null)).toBe(false)
