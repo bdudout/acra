@@ -28,6 +28,8 @@ describe('Atelier 1 — description longue (#297)', () => {
     fireEvent.click(screen.getByRole('button', { name: new RegExp(`3\\. ${fr.workshop.a1.tabBS}`) }))
     const champ = screen.getByRole('textbox', { name: fr.workshop.descLabel })
     expect(champ.tagName).toBe('TEXTAREA')
-    expect(champ.className).toContain('sm:col-span-3')
+    // Grille à deux colonnes : col-span-2 occupe toute la largeur.
+    expect(champ.className).toContain('sm:col-span-2')
+    expect(champ.parentElement!.className).toContain('sm:grid-cols-[2fr_1fr]')
   })
 })

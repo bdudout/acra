@@ -326,7 +326,7 @@ export default function PilotageGrc({ canCreateAnalyse = false, projets360 = fal
       {data.consolide.projets && <div className="mb-6"><ProjetsSuivi synthese={data.consolide.projets} /></div>}
 
       {/* Ventilation par entité */}
-      <div role="region" aria-label={p.colOrg} tabIndex={0} className="card overflow-x-auto">
+      <div role="region" aria-label={`${p.colOrg} : ${p.colPosture}, ${p.colPlan}`} tabIndex={0} className="card overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-xs text-gray-600 dark:text-gray-300 border-b border-gray-200 dark:border-gray-700">

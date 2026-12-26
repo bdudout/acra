@@ -171,7 +171,7 @@ describe('KO-R5-2 — axe color-contrast : sous-titre du logo et « ⌘K » ≥ 
 
 describe('KO-R5-4 — mobile 375 px : la matrice des risques défile au lieu d’élargir /analyses/[id]', () => {
   it('RiskMatrix : la table est dans un conteneur à défilement horizontal borné', () => {
-    const m = source('components/RiskMatrix.tsx').match(/<div className="([^"]*)">\s*<table[^>]*aria-label=\{t\.a11y\.riskMatrix\}/)
+    const m = source('components/RiskMatrix.tsx').match(/<div [^>]*className="([^"]*)">\s*<table[^>]*aria-label=\{t\.a11y\.riskMatrix\}/)
     expect(m).not.toBeNull()
     for (const c of ['overflow-x-auto', 'max-w-full', 'min-w-0']) expect(m![1].split(/\s+/)).toContain(c)
   })
