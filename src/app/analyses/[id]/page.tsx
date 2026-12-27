@@ -40,6 +40,7 @@ import { sanitizeConformite, conformiteStats, marquerDerogations } from '@/lib/c
 import { getConformiteContext } from '@/lib/conformite.server'
 import { derogRefsActives } from '@/lib/derogation.server'
 import { getFrameworkControles, FRAMEWORK_META, type FrameworkId } from '@/lib/frameworks-data'
+import { avecAnciennesExigences } from '@/lib/anciennes-exigences'
 import { getServerT, getServerLocale } from '@/lib/i18n'
 import { normalizeMentionProtection, isProtectedMention } from '@/lib/mention-protection'
 import { formatVersion } from '@/lib/version-analyse'
@@ -149,7 +150,7 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
     const custom = (confCtxDetail.level === 'ANALYSE'
       ? (analyse.cadrage as any)?.customControles
       : confCtxDetail.level === 'SOCLE' ? socleForConf?.cadrage?.customControles : undefined) as any[]
-    const controles = getFrameworkControles(confCtxDetail.referentiel as FrameworkId, custom, locale)
+    const controles = avecAnciennesExigences(confCtxDetail.referentiel, getFrameworkControles(confCtxDetail.referentiel as FrameworkId, custom, locale), confCtxDetail.entries.map(e => e.ref), locale)
     const note = confCtxDetail.level === 'ORGANISATION'
       ? t.analysis.conformiteOrgNote.replace('{org}', confCtxDetail.sourceNom ?? '—')
       : confCtxDetail.level === 'SOCLE'

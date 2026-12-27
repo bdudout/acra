@@ -11,6 +11,7 @@ import { prisma } from '@/lib/prisma'
 import { getAnalyseScope, roleSurRessource } from '@/lib/org-context.server'
 import { getServerLocale } from '@/lib/i18n'
 import { getExigencesFor } from '@/lib/referentiel.server'
+import { avecAnciennesExigences } from '@/lib/anciennes-exigences'
 import { sanitizeConformite, conformiteStats } from '@/lib/conformite'
 
 export const dynamic = 'force-dynamic'
@@ -36,14 +37,16 @@ export async function GET(req: NextRequest, { params }: Params) {
   if (!referentiel || referentiel === 'CUSTOM') return NextResponse.json({ suivis: [] })
 
   const locale = await getServerLocale()
-  const total = (await getExigencesFor(referentiel, orgId, locale)).length
+  const exigences = await getExigencesFor(referentiel, orgId, locale)
+  const total = exigences.length
   const rows = await prisma.conformite.findMany({
     where: { organizationId: orgId, referentiel },
     select: { entite: true, nom: true, entries: true, updatedAt: true },
     orderBy: [{ entite: 'asc' }],
   })
   const suivis = rows.map(r => {
-    const s = conformiteStats(sanitizeConformite(r.entries), total)
+    const entries = sanitizeConformite(r.entries)
+    const s = conformiteStats(entries, avecAnciennesExigences(referentiel, exigences, entries.map(e => e.ref), locale).length)
     return { entite: r.entite, nom: r.nom, taux: s.tauxConformite, evalues: s.evalues, total: s.total, updatedAt: r.updatedAt }
   })
   return NextResponse.json({ suivis, total })

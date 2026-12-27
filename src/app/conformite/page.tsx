@@ -7,8 +7,10 @@ import EnTetePage from '@/components/ui/EnTetePage'
 import { getServerT, getServerLocale } from '@/lib/i18n'
 import { getAnalyseScope, getEffectiveRoleForOrg } from '@/lib/org-context.server'
 import { peutGererConformite, type UserRole } from '@/lib/permissions'
-import { sanitizeConformite, conformiteStats } from '@/lib/conformite'
+import { sanitizeConformite, conformiteStats, type ConformiteEntry } from '@/lib/conformite'
+import type { Exigence } from '@/lib/referentiel'
 import { getExigencesFor, listReferentiels } from '@/lib/referentiel.server'
+import { avecAnciennesExigences } from '@/lib/anciennes-exigences'
 import { rollupConformiteTree, type RollupConfInput } from '@/lib/conformite-rollup'
 import ConformiteHeatmap, { type HeatmapRow, type HeatmapRef } from '@/components/ConformiteHeatmap'
 import ConformiteGauges from '@/components/ConformiteGauges'
@@ -81,15 +83,16 @@ export default async function ConformiteGlobalPage() {
   // par le résolveur unifié (livré cyber + GRC + custom), comme l'éditeur de socle.
   // Custom = dépend de l'org → cache par (orgId, référentiel). Plusieurs suivis
   // (org-wide + entités) d'un même org×référentiel sont mis en commun par le roll-up.
-  const totalByOrgRef = new Map<string, number>()
-  const totalFor = async (orgId: string, ref: string) => {
+  const exigencesByOrgRef = new Map<string, Exigence[]>()
+  const totalFor = async (orgId: string, ref: string, entries: ConformiteEntry[]) => {
     const key = `${orgId}|${ref}`
-    if (!totalByOrgRef.has(key)) totalByOrgRef.set(key, (await getExigencesFor(ref, orgId, locale)).length)
-    return totalByOrgRef.get(key)!
+    if (!exigencesByOrgRef.has(key)) exigencesByOrgRef.set(key, await getExigencesFor(ref, orgId, locale))
+    return avecAnciennesExigences(ref, exigencesByOrgRef.get(key)!, entries.map(e => e.ref), locale).length
   }
   type Cell = RollupConfInput & { deroge: number; couvDerog: number; couvAccept: number; couvPlan: number; partielNet: number }
   const cells: Cell[] = await Promise.all(confs.map(async c => {
-    const s = conformiteStats(sanitizeConformite(c.entries), await totalFor(c.organizationId, c.referentiel))
+    const entries = sanitizeConformite(c.entries)
+    const s = conformiteStats(entries, await totalFor(c.organizationId, c.referentiel, entries))
     return {
       organizationId: c.organizationId, referentiel: c.referentiel,
       conforme: s.conforme, partiel: s.partiel, nonConforme: s.nonConforme, na: s.na, deroge: s.deroge,

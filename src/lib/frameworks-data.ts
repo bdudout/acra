@@ -13,7 +13,7 @@
  *  • PCI-DSS v4.0.1                (12 exigences × contrôles clés)
  *  • DORA (règlement (UE) 2022/2554) (5 piliers — banque/assurance/fintech)
  *  • IEC 62443 (+ ANSSI-PA-107)    (7 exigences fond. + zones/conduits — OT/ICS)
- *  • ReCyF (ANSSI 2026)            (20 objectifs — transposition NIS2 art. 21)
+ *  • ReCyF v2.5 du 17/03/2026     (20 objectifs — ANSSI, version de travail, NIS 2 en France)
  *  • TISAX / VDA-ISA v6            (25 objectifs — filière automobile / OEM)
  *  • NCSC CAF v4.0                 (14 principes, objectifs A–D — Royaume-Uni)
  *  • eIDAS (UE 910/2014 mod. 2024/1183) (24 exigences — prestataires de services de confiance)
@@ -93,8 +93,9 @@ export const FRAMEWORK_META: Record<FrameworkId, { nom: string; version: string;
   NIST_SSDF:  { nom: 'NIST SSDF',             version: 'SP 800-218', icon: '🧬', cible: 'Développement logiciel sécurisé / DevSecOps (CI/CD)' },
   RGS:        { nom: 'RGS',                  version: 'v2.0',     icon: '🏛️', cible: 'Téléservices publics / homologation SSI (France)' },
   // Intitulé officiel ANSSI (cyber.gouv.fr, « La directive NIS 2 ») : « Référentiel Cyber France (ReCyF) » — mesures
-  // recommandées pour atteindre les objectifs de sécurité fixés par NIS 2 (n° 53).
-  RECYF:      { nom: 'ReCyF — Référentiel Cyber France (NIS 2)', version: 'ANSSI 2026', icon: '🇫🇷', cible: 'Entités NIS2 (EEI/EE) — transposition opérationnelle française' },
+  // recommandées pour atteindre les objectifs de sécurité fixés par NIS 2 (n° 53). Version de travail : à revoir à la
+  // parution du décret (loi n° 2026-1234 du 23/12/2026, art. 16). Recommandé selon le secteur, jamais imposé.
+  RECYF:      { nom: 'ReCyF — Référentiel Cyber France (NIS 2)', version: 'v2.5 du 17/03/2026 (version de travail)', icon: '🇫🇷', cible: 'Entités importantes et essentielles au sens de NIS 2, en France' },
   TISAX:      { nom: 'TISAX / VDA-ISA',      version: 'VDA-ISA v6', icon: '🚗', cible: 'Filière automobile — fournisseurs/équipementiers (exigence OEM)' },
   NCSC_CAF:   { nom: 'NCSC Cyber Assessment Framework', version: 'v4.0', icon: '🇬🇧', cible: 'Services essentiels et opérateurs critiques (Royaume-Uni)' },
   EIDAS:      { nom: 'eIDAS — prestataires de services de confiance', version: 'UE 910/2014 + 2022/2555, 2024/1183 (CELEX 02014R0910, 18.10.2024)', icon: '🔏', cible: 'Prestataires de services de confiance (signature, cachet, horodatage, envoi recommandé électronique), qualifiés ou non' },
@@ -452,9 +453,9 @@ export function recommendedFrameworksForSector(secteur?: string | null, taille?:
 
 /**
  * Entités NIS2 (essentielles importantes EEI ou opérateurs de services essentiels
- * OSE) — France : promeut ReCyF en tête (issue #90). ReCyF est la transposition
- * opérationnelle française des exigences de l'art. 21 NIS2, elle guide donc en
- * priorité les entités sous statut réglementaire NIS2, sans exclure les autres.
+ * OSE) — France : promeut ReCyF en tête (issue #90). ReCyF est le référentiel de
+ * l'ANSSI pour atteindre les objectifs de NIS 2 : proposé en premier aux entités
+ * sous ce statut, sans être imposé ni exclure les autres.
  */
 export function refineFrameworksForNis2(fw: FrameworkId[], statut?: StatutReglementaire | null): FrameworkId[] {
   if (statut !== 'EEI' && statut !== 'OSE') return fw

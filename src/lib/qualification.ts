@@ -100,7 +100,7 @@ const CRITICITE_OPTIONS: QualificationOption[] = [
 // simple question « réglementation » : oriente l'emphase conformité (NIS2 Art.21).
 const STATUT_REGLEMENTAIRE_OPTIONS: QualificationOption[] = [
   { value: 'aucun' },
-  { value: 'OSE' },   // Opérateur de services essentiels (NIS1, hérité)
+  { value: 'OSE' },   // Ancien statut : en France, entité essentielle NIS 2 (loi n° 2026-1234, art. 10, 9°) — valeur stockée conservée
   { value: 'EEI' },   // Entité essentielle ou importante (NIS2)
   { value: 'OIV' },   // Opérateur d'importance vitale (LPM)
 ]

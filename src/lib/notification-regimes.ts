@@ -11,7 +11,9 @@
  * Sources des délais livrés (à citer avec leur version) :
  *  - NIS2 — Directive (UE) 2022/2555, art. 23 § 4 : alerte précoce ≤ 24 h, notification
  *    d'incident ≤ 72 h après avoir eu connaissance de l'incident important, rapport final
- *    au plus tard un mois après la notification d'incident (EUR-Lex, vérifié FR/EN/DE/ES).
+ *    au plus tard un mois après la notification d'incident (EUR-Lex, vérifié FR/EN/DE/ES). En France : loi n° 2026-1234
+ *    du 23/12/2026, art. 19 (mêmes délais, ANSSI). Cas particuliers (services de confiance : 72 h → 24 h ; incident non
+ *    traité à un mois) : signalés dans la fiche du régime, délais ajustables par organisation.
  *  - RGPD — Règlement (UE) 2016/679, art. 33 § 1 : notification à l'autorité de contrôle
  *    dans les meilleurs délais et, si possible, 72 h après en avoir pris connaissance.
  *  - « Interne » : valeurs d'exemple, modifiables — aucune source réglementaire.

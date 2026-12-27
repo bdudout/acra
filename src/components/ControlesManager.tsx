@@ -11,6 +11,7 @@ import { FlaskConical, Paperclip, X } from 'lucide-react'
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from '@/lib/i18n/context'
 import { apiErrorMessage } from '@/lib/api-error'
+import { avecAnciennesExigences } from '@/lib/anciennes-exigences'
 import { useListePaginee } from '@/lib/use-liste-paginee'
 import Pagination from '@/components/Pagination'
 import type { MetaPagination } from '@/lib/pagination'
@@ -356,7 +357,7 @@ export default function ControlesManager({ canDefine, canExecute, currentUserNam
                 <div className="max-h-32 overflow-y-auto border border-gray-200 dark:border-gray-700 rounded-lg divide-y divide-gray-100 dark:divide-gray-800">
                   {exigencesRef.length === 0
                     ? <div className="px-3 py-2 text-xs text-gray-400">{c.exigencesVides}</div>
-                    : exigencesRef.map(ex => (
+                    : avecAnciennesExigences(form.referentielCode, exigencesRef, form.exigenceRefs, locale).map(ex => (
                       <label key={ex.ref} className="flex items-center gap-2 px-3 py-1.5 text-xs cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800">
                         <input type="checkbox" checked={form.exigenceRefs.includes(ex.ref)}
                           onChange={() => setForm(f => ({ ...f, exigenceRefs: f.exigenceRefs.includes(ex.ref) ? f.exigenceRefs.filter(r => r !== ex.ref) : [...f.exigenceRefs, ex.ref] }))} />

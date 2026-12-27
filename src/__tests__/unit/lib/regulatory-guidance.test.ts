@@ -16,28 +16,21 @@ describe('regulatoryObligations', () => {
     expect(o.length).toBeGreaterThan(0)
     expect(o).toContain('eeiIncident')
   })
-  it('EEI + secteur santé → autorité sectorielle ANS, pas ANSSI (issue #81)', () => {
-    const o = regulatoryObligations('EEI', 'Santé / Médico-social')
-    expect(o).toContain('eeiIncidentSante')
-    expect(o).not.toContain('eeiIncident')
+  it('EEI santé, télécoms, énergie, eau : ANSSI comme les autres secteurs (loi n° 2026-1234, art. 14 et 19 ; remplace #81 et #93)', () => {
+    for (const secteur of ['Santé / Médico-social', 'Télécommunications', 'Énergie', 'Eau / Assainissement']) {
+      expect(regulatoryObligations('EEI', secteur), secteur).toEqual(expect.arrayContaining(['eeiRegister', 'eeiIncident']))
+    }
   })
   it('EEI + finance → autorité ACPR/AMF (issue #93)', () => {
     const o = regulatoryObligations('EEI', 'Banque / Finance')
     expect(o).toContain('eeiRegisterFinance')
     expect(o).toContain('eeiIncidentFinance')
-    expect(o).not.toContain('eeiIncidentSante')
-  })
-  it('EEI + télécoms → ARCEP, énergie → CRE, eau → environnement (issue #93)', () => {
-    expect(regulatoryObligations('EEI', 'Télécommunications')).toContain('eeiIncidentTelecom')
-    expect(regulatoryObligations('EEI', 'Énergie')).toContain('eeiIncidentEnergie')
-    expect(regulatoryObligations('EEI', 'Eau / Assainissement')).toContain('eeiIncidentEau')
   })
   it('EEI secteur non régulé spécifiquement → texte générique (ANSSI)', () => {
     const o = regulatoryObligations('EEI', 'Industrie / Manufacturing')
     expect(o).toContain('eeiIncident')
-    expect(o).not.toContain('eeiIncidentSante')
   })
-  it('OSE (NIS1) → au moins une obligation', () => {
+  it('OSE (ancien statut) → au moins une obligation', () => {
     expect(regulatoryObligations('OSE').length).toBeGreaterThan(0)
   })
   it('aucun / null / inconnu → []', () => {

@@ -3,8 +3,8 @@
  * référentiel de mesures.
  *
  * NIS2 (directive (UE) 2022/2555) impose 10 mesures minimales de
- * gestion des risques. ACRA aligne les contrôles d'un référentiel sur ces mesures
- * par recouvrement de mots-clés (heuristique, pas de tag manuel sur les catalogues)
+ * gestion des risques. Pour ReCyF, la correspondance est celle publiée par l'ANSSI (`RECYF_NIS2`). Pour les autres
+ * référentiels, ACRA rapproche les contrôles de ces mesures par mots-clés : résultat INDICATIF.
  * → affiche aux EEI/OSE quelles mesures Art. 21 sont couvertes. 100 % local.
  *
  * Module pur → testé unitairement (nis2-mapping.test.ts).
@@ -46,6 +46,19 @@ export const NIS2_ART21_MEASURES: Nis2Measure[] = [
   { id: 'j', ...officiel({ fr: "l’utilisation de solutions d’authentification à plusieurs facteurs ou d’authentification continue, de communications vocales, vidéo et textuelles sécurisées et de systèmes sécurisés de communication d’urgence au sein de l’entité, selon les besoins", en: "the use of multi-factor authentication or continuous authentication solutions, secured voice, video and text communications and secured emergency communication systems within the entity, where appropriate", de: "Verwendung von Lösungen zur Multi-Faktor-Authentifizierung oder kontinuierlichen Authentifizierung, gesicherte Sprach-, Video- und Textkommunikation sowie gegebenenfalls gesicherte Notfallkommunikationssysteme innerhalb der Einrichtung", es: "el uso de soluciones de autenticación multifactorial o de autenticación continua, comunicaciones de voz, vídeo y texto seguras y sistemas seguros de comunicaciones de emergencia en la entidad, cuando proceda", it: "uso di soluzioni di autenticazione a più fattori o di autenticazione continua, di comunicazioni vocali, video e testuali protette e di sistemi di comunicazione di emergenza protetti da parte del soggetto al proprio interno, se del caso" }), keywords: ['multifacteur', 'mfa', 'authentification forte', 'communication securisee', 'authentification a deux'] },
 ]
 
+/**
+ * Correspondance OFFICIELLE objectif ReCyF → mesures NIS 2 : ANSSI, ReCyF v2.5 du 17/03/2026 (version de travail),
+ * « Correspondances mesures nationales – mesures NIS 2 ». Lettre = art. 21, § 2, point ; « 20 » = art. 20 ;
+ * « 21.2 » = art. 21, § 2, phrase introductive. Ne pas compléter par interprétation.
+ */
+export const RECYF_NIS2: Record<string, readonly string[]> = {
+  'RECYF-OS1': ['i'], 'RECYF-OS2': ['20', 'a', 'f', 'h', 'i'], 'RECYF-OS3': ['d', 'i'], 'RECYF-OS4': ['g'],
+  'RECYF-OS5': ['e', 'i'], 'RECYF-OS6': ['21.2'], 'RECYF-OS7': ['e', 'h'], 'RECYF-OS8': ['e', 'h', 'j'],
+  'RECYF-OS9': ['e'], 'RECYF-OS10': ['e', 'i', 'j'], 'RECYF-OS11': ['e', 'i'], 'RECYF-OS12': ['b'],
+  'RECYF-OS13': ['c'], 'RECYF-OS14': ['c', 'j'], 'RECYF-OS15': ['b', 'c', 'g'], 'RECYF-OS16': ['a'],
+  'RECYF-OS17': ['f'], 'RECYF-OS18': ['e'], 'RECYF-OS19': ['e'], 'RECYF-OS20': ['b'],
+}
+
 function normalize(s: string): string {
   return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 }
@@ -70,6 +83,7 @@ export function nis2CoverageForFramework(frameworkId: string): Nis2Coverage[] {
   const controles = getFrameworkControles(frameworkId)
   return NIS2_ART21_MEASURES.map(m => {
     const matched = controles.filter(c => {
+      if (frameworkId === 'RECYF') return !!RECYF_NIS2[c.ref]?.includes(m.id)
       const hay = normalize(`${c.nom ?? ''} ${c.description ?? ''}`)
       return m.keywords.some(k => hay.includes(k))
     })

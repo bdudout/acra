@@ -13,6 +13,7 @@ import { useTranslation } from '@/lib/i18n/context'
 import EnTetePage from '@/components/ui/EnTetePage'
 import MenuActions from '@/components/ui/MenuActions'
 import ConformiteGrid from '@/components/ConformiteGrid'
+import { avecAnciennesExigences } from '@/lib/anciennes-exigences'
 import ConformiteHistory from '@/components/ConformiteHistory'
 import TraitementsRegistre from '@/components/TraitementsRegistre'
 import type { FrameworkControl } from '@/lib/frameworks-data'
@@ -61,7 +62,9 @@ export default function OrgConformiteEditor({ orgId, orgNom, referentiels, initi
   const [importing, setImporting] = useState(false)
 
   // Contrôles du référentiel sélectionné — résolus côté serveur (builtin OU custom).
-  const [controles, setControles] = useState<FrameworkControl[]>([])
+  const [exigences, setExigences] = useState<FrameworkControl[]>([])
+  // Anciennes exigences (référentiel mis à jour) : affichées seulement si ce suivi les a évaluées.
+  const controles = useMemo(() => avecAnciennesExigences(ref, exigences, entries.map(e => e.ref), locale), [ref, exigences, entries, locale])
   const stats = useMemo(() => conformiteStats(entries, controles.length), [entries, controles.length])
   // Ce que constatent le contrôle permanent et l'audit sur chaque exigence (lecture seule).
   const [couverture, setCouverture] = useState<CouvertureExigenceLite[]>([])
@@ -87,7 +90,7 @@ export default function OrgConformiteEditor({ orgId, orgNom, referentiels, initi
         if (annule) return
         setCouverture(Array.isArray(cov?.parExigence) ? cov.parExigence : [])
         setEntries(Array.isArray(conf?.entries) ? conf.entries : [])
-        setControles(Array.isArray(exi?.exigences) ? exi.exigences.map((e: { ref: string; nom: string; categorie?: string }) => ({ ref: e.ref, nom: e.nom, categorie: e.categorie })) : [])
+        setExigences(Array.isArray(exi?.exigences) ? exi.exigences.map((e: { ref: string; nom: string; categorie?: string }) => ({ ref: e.ref, nom: e.nom, categorie: e.categorie })) : [])
         setAnalysesDispo(Array.isArray(imp?.analyses) ? imp.analyses : [])
         setSuivis(Array.isArray(sv?.suivis) ? sv.suivis : [])
         setImportFrom('')

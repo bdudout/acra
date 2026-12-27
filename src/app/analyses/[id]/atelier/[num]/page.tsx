@@ -38,6 +38,7 @@ import { getOrgConfig } from '@/lib/org-config.server'
 import { ownerSuggestions } from '@/lib/risque-proprietaire'
 import { analyseGelee } from '@/lib/gel-analyse'
 import { getFrameworkControles } from '@/lib/frameworks-data'
+import { avecAnciennesExigences } from '@/lib/anciennes-exigences'
 import { sanitizeConformite, deriveNonConformites, marquerDerogations, type ConformiteStatut } from '@/lib/conformite'
 import { getConformiteContext } from '@/lib/conformite.server'
 import { effectiveConformiteNiveau, usesConformiteEntity } from '@/lib/conformite-config'
@@ -340,7 +341,7 @@ export default async function AtelierPage({
     const custom = confCtx.level === 'ANALYSE'
       ? (analyse.cadrage as any)?.customControles
       : confCtx.level === 'SOCLE' ? socleAnalyse?.cadrage?.customControles : undefined
-    const controles = getFrameworkControles(confCtx.referentiel as any, custom as any[], locale)
+    const controles = avecAnciennesExigences(confCtx.referentiel, getFrameworkControles(confCtx.referentiel as any, custom as any[], locale), confCtx.entries.map(e => e.ref), locale)
     const ctlByRef = new Map(controles.map(c => [c.ref, c]))
     // Si la config le demande, un contrôle dérogé sort du catalogue de vulnérabilités.
     let confEntries = confCtx.entries

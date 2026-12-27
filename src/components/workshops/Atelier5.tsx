@@ -991,7 +991,7 @@ export default function Atelier5({ analyseId, initialData, analyse, initialTab, 
                 </BoutonConsultation>
                 {showNis2 && (
                   <div className="mt-2">
-                    <p className="text-sm text-gray-700 mb-2">{t.workshop.a5.nis2Intro}</p>
+                    <p className="text-sm text-gray-700 mb-2">{activeFramework === 'RECYF' ? t.workshop.a5.nis2IntroRecyf : t.workshop.a5.nis2Intro}</p>
                     <ul className="space-y-1">
                       {nis2Coverage.map(m => (
                         <li key={m.id} className="flex items-start gap-2 text-sm">

@@ -13,6 +13,7 @@ import {
 import { getOrgConfig } from '@/lib/org-config.server'
 import { shouldSnapshotOnChange, usesConformiteEntity } from '@/lib/conformite-config'
 import { getExigencesFor } from '@/lib/referentiel.server'
+import { avecAnciennesExigences } from '@/lib/anciennes-exigences'
 import { getServerLocale } from '@/lib/i18n'
 import { auditLog, getClientIp } from '@/lib/logger'
 
@@ -68,11 +69,12 @@ export const PATCH = withAccess(GESTION, async (req, { user: { id: userId }, org
     : body?.traitement === null ? null : undefined
   const locale = await getServerLocale()
   const controles = await getExigencesFor(referentiel, orgId, locale)
-  if (!new Set(controles.map(c => c.ref)).has(ref)) {
+  const conf = await getOrCreate(orgId, referentiel, entite)
+  // Une ancienne référence (référentiel mis à jour) reste modifiable si ce suivi l'a déjà évaluée.
+  const exigencesAvec = (entries: unknown) => avecAnciennesExigences(referentiel, controles, sanitizeConformite(entries).map(e => e.ref), locale)
+  if (!exigencesAvec(conf.entries).some(c => c.ref === ref)) {
     return NextResponse.json({ error: 'Contrôle inconnu du référentiel' }, { status: 400 })
   }
-
-  const conf = await getOrCreate(orgId, referentiel, entite)
   // Fusion sous verrou de ligne (audit 2026-09-30, D2) : relecture de la valeur à jour,
   // sinon deux éditions concurrentes de deux points différents s'écrasent.
   const result = await prisma.$transaction(async tx => {
@@ -87,7 +89,7 @@ export const PATCH = withAccess(GESTION, async (req, { user: { id: userId }, org
     return updated
   })
   if (!result) return NextResponse.json({ error: 'NA_JUSTIFICATION_REQUIRED' }, { status: 400 })
-  return NextResponse.json({ ok: true, stats: conformiteStats(result, controles.length) })
+  return NextResponse.json({ ok: true, stats: conformiteStats(result, exigencesAvec(result).length) })
 })
 
 /**
@@ -150,7 +152,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ orgI
     return NextResponse.json({ error: 'Référentiel invalide' }, { status: 400 })
   }
   const locale = await getServerLocale()
-  const total = (await getExigencesFor(referentiel, orgId, locale)).length
+  const exigences = await getExigencesFor(referentiel, orgId, locale)
 
   const conf = await prisma.conformite.findUnique({
     where: { organizationId_referentiel_entite: { organizationId: orgId, referentiel, entite } },
@@ -162,7 +164,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ orgI
   if (!conf) return NextResponse.json({ current: null, snapshots: [], entries: [] })
 
   const pointOf = (entries: unknown, at: Date, id: string, label: string | null) => {
-    const s = conformiteStats(sanitizeConformite(entries), total)
+    const evaluees = sanitizeConformite(entries)
+    const s = conformiteStats(evaluees, avecAnciennesExigences(referentiel, exigences, evaluees.map(e => e.ref), locale).length)
     return { id, label, createdAt: at, taux: s.tauxConformite, evalues: s.evalues, total: s.total }
   }
   return NextResponse.json({

@@ -68,8 +68,9 @@ export function reportUsageNotes(frameworks?: string[] | null, secteur?: string 
 const NIS2_ESSENTIELLE_KW = [
   'administration', 'public', 'collectivit', 'état', 'etat', 'government',
   'banque', 'bancaire', 'finance', 'financ', 'fintech',
-  'énergie', 'energie', 'utilities', 'energy', 'eau', 'assainissement', 'water',
+  'énergie', 'energie', 'utilities', 'energy', 'assainissement', 'water', // « eau » : mot entier, cf. EAU_RE
   'santé', 'sante', 'médico', 'medico', 'hospital', 'health',
+  'spatial', 'raumfahrt', 'espacial', 'spaziale', // annexe I, 11. Espace
   'télécom', 'telecom', 'communication',
   'transport',
   'informatique', 'numérique', 'numerique', 'digital', 'cloud', 'saas',
@@ -82,13 +83,20 @@ const NIS2_IMPORTANTE_KW = [
   // Annexe II, 1. Services postaux et d'expédition — intitulés officiels fr/en/de/es/it (« postaux », « Kurier »…).
   'poste', 'postal', 'postaux', 'postales', 'postali', 'kurier', 'courier', 'mensajer', 'corriere', 'déchet', 'dechet', 'waste', 'chimie', 'chemical',
 ]
+// Types d'entités classés « importante » alors qu'un mot du libellé évoque l'annexe I (« communes », « électronique »…) :
+// communautés de communes (loi n° 2026-1234, art. 11, 4°), facturation électronique (art. 9, II, 7°), services numériques
+// de l'annexe II, 6 (places de marché, moteurs de recherche, réseaux sociaux).
+const NIS2_IMPORTANTE_PRIORITAIRE_RE = /communaut[ée]s? de communes|facturation [ée]lectronique|places? de march[ée]|moteurs? de recherche|r[ée]seaux? socia/
+/** « eau » en mot entier : « bureau » ou « réseau » ne sont pas des secteurs de l'eau. */
+const EAU_RE = /(^|[^a-zà-ÿ])eaux?(?![a-zà-ÿ])/
 // Secteurs explicitement HORS NIS2 (priment sur le matching par mots-clés).
-const NIS2_EXCLUS_KW = ['défense', 'defense', 'militaire', 'defence', 'sécurité nationale', 'securite nationale']
+const NIS2_EXCLUS_KW = ['défense', 'defense', 'militaire', 'defence', 'sécurité nationale', 'securite nationale', 'publicité', 'publicite']
 
 /**
  * Statut NIS2 probable de l'entité selon son secteur (issues #85/#92) :
  * 'essentielle' (Annexe I), 'importante' (Annexe II) ou null (hors NIS2).
- * Pur, testé. Indicatif : le statut dépend aussi de la taille de l'entité (art. 2 et 3), à confirmer par l'utilisateur.
+ * Pur, testé. Indicatif : le statut dépend aussi de la taille (en France : loi n° 2026-1234, art. 10 à 12 ; seuils affichés
+ * à côté de la suggestion, `workshop.a1.nis2Seuils`), à confirmer par l'utilisateur.
  */
 export function nis2Classification(secteur?: string | null, sousSecteurs?: readonly string[] | null): 'essentielle' | 'importante' | null {
   const s = (secteur ?? '').toLowerCase()
@@ -102,7 +110,8 @@ export function nis2Classification(secteur?: string | null, sousSecteurs?: reado
   if (ids.includes('transport-logistique')) return null // fret : à confirmer par l'utilisateur (route : autorités et STI seulement)
   if (!s) return null
   if (NIS2_EXCLUS_KW.some(k => s.includes(k))) return null
-  if (NIS2_ESSENTIELLE_KW.some(k => s.includes(k))) return 'essentielle'
+  if (NIS2_IMPORTANTE_PRIORITAIRE_RE.test(s)) return 'importante'
+  if (EAU_RE.test(s) || NIS2_ESSENTIELLE_KW.some(k => s.includes(k))) return 'essentielle'
   if (NIS2_IMPORTANTE_KW.some(k => s.includes(k))) return 'importante'
   return null
 }
@@ -114,22 +123,25 @@ export function doraPrevailsOverNis2(secteur?: string | null): boolean {
 }
 
 /**
- * Autorité sectorielle NIS2 (registre + notification) selon le secteur (issue #93).
- * La transposition française rattache chaque secteur régulé à une autorité de
- * référence (ANS santé, ACPR/AMF finance-DORA, ARCEP télécoms, CRE énergie,
- * ministère de l'Environnement pour l'eau) ; à défaut, texte générique ANSSI.
- * Renvoie le couple de clés [enregistrement, notification d'incident].
+ * Couple de clés [enregistrement, notification d'incident] pour une entité NIS 2.
+ * En France, l'ANSSI est destinataire pour TOUS les secteurs, services postaux compris (loi n° 2026-1234 du 23/12/2026,
+ * art. 14 et 19). Seule exception : la finance, où DORA s'applique d'abord (art. 15 ; ACPR ou AMF).
  */
-// Services postaux et d'expédition : aucune clé dédiée — TODO(source) : l'autorité désignée pour ce secteur dans le texte
-// français de transposition de NIS2 n'a pas été vérifiée ; le texte générique (ANSSI) s'applique en attendant.
 export function eeiAuthorityKeys(secteur?: string | null): [string, string] {
-  const s = secteur ?? ''
-  if (/sant|médico|medico|hospital|health/i.test(s)) return ['eeiRegisterSante', 'eeiIncidentSante']
-  if (/banqu|financ|bancaire|assur|fintech|mutuelle|bourse|marché|marche/i.test(s)) return ['eeiRegisterFinance', 'eeiIncidentFinance']
-  if (/télécom|telecom|télécommunication|telecommunication|opérateur|operateur|\bfai\b|telco/i.test(s)) return ['eeiRegisterTelecom', 'eeiIncidentTelecom']
-  if (/énergie|energie|energy|électric|electric|gaz|nucléaire|nucleaire|pétrol|petrol/i.test(s)) return ['eeiRegisterEnergie', 'eeiIncidentEnergie']
-  if (/\beau\b|assainissement|water|environnement/i.test(s)) return ['eeiRegisterEau', 'eeiIncidentEau']
+  if (/banqu|financ|bancaire|assurance(?! maladie)|assureur|fintech|mutuelle|bourse/i.test(secteur ?? '')) return ['eeiRegisterFinance', 'eeiIncidentFinance']
   return ['eeiRegister', 'eeiIncident']
+}
+
+/**
+ * Obligations NIS 2 (entité essentielle ou importante). Une entité financière suit DORA à la place des articles 16
+ * (direction), 17 (référentiel) et 19 (incidents) de la loi : ces rappels ne lui sont donc pas affichés.
+ */
+function obligationsNis2(secteur?: string | null): string[] {
+  const cles = eeiAuthorityKeys(secteur)
+  if (cles[0] === 'eeiRegisterFinance') return cles
+  // Santé : déclaration au CERT Santé (décret n° 2022-715 du 27/04/2022), distincte de la notification à l'ANSSI.
+  const sante = /sant[ée]|m[ée]dico|hospital|health|gesundheit|sanidad|salud|sanit/i.test(secteur ?? '') ? ['santeCertSante'] : []
+  return [...cles, ...sante, 'nis2Direction', 'nis2Referentiel', 'nis2Sanctions']
 }
 
 /** Liste les obligations réglementaires applicables selon le statut (OIV/OSE…) et le secteur de l'organisation. */
@@ -137,16 +149,13 @@ export function regulatoryObligations(statut?: string | null, secteur?: string |
   switch (statut) {
     case 'OIV':
       // LPM / arrêtés SIIV : homologation soumise à l'ANSSI, guide PA sectoriel,
-      // exercice de crise annuel. Double régime : un OIV est généralement AUSSI
-      // entité essentielle au sens de NIS2 (issue #98).
+      // exercice de crise annuel. Un OIV est aussi entité essentielle (art. 10, 8° ; issue #98).
       return ['oivAnssiSubmit', 'oivSectorGuide', 'oivCrisisExercise', 'oivNis2Cumul']
     case 'EEI':
-      // NIS2 : enregistrement + notification d'incident, routés vers l'autorité
-      // sectorielle réelle selon le secteur (issue #93 ; santé = #81).
-      return eeiAuthorityKeys(secteur)
+      return obligationsNis2(secteur)
     case 'OSE':
-      // NIS1 (hérité) : mesures de sécurité + notification d'incident significatif.
-      return ['oseSecurity', 'oseIncident']
+      // Statut abrogé (art. 43, IV) : les OSE déjà désignés sont entités essentielles (art. 10, 9°).
+      return ['oseEntiteEssentielle', ...obligationsNis2(secteur)]
     default:
       return []
   }

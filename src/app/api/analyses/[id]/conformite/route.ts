@@ -11,6 +11,7 @@ import {
   type ConformiteStatut,
 } from '@/lib/conformite'
 import { getFrameworkControles } from '@/lib/frameworks-data'
+import { avecAnciennesExigences } from '@/lib/anciennes-exigences'
 import { getServerLocale } from '@/lib/i18n'
 import { getOrgConfig } from '@/lib/org-config.server'
 
@@ -56,7 +57,9 @@ export const PATCH = withAccess(
     const locale = await getServerLocale()
     const ref_ = analyse.referentielMesures ?? 'ISO27001'
     const controles = getFrameworkControles(ref_, (analyse.cadrage as any).customControles as any[], locale)
-    const validRefs = new Set(controles.map(c => c.ref))
+    // Références admises : le référentiel actuel et les anciennes déjà évaluées (sinon la fusion ci-dessous les effacerait).
+    const exigencesAvec = (entries: unknown) => avecAnciennesExigences(ref_, controles, sanitizeConformite(entries).map(e => e.ref), locale)
+    const validRefs = new Set(exigencesAvec(analyse.cadrage.socleSecurite).map(c => c.ref))
     // Refuser un contrôle inexistant dans le référentiel (defense-in-depth).
     if (!validRefs.has(ref)) return NextResponse.json({ error: 'Contrôle inconnu du référentiel' }, { status: 400 })
 
@@ -64,7 +67,7 @@ export const PATCH = withAccess(
     const updated = await prisma.$transaction(async tx => {
       await lockCadrageOfAnalyse(tx, analyseId)
       const fresh = await tx.cadrage.findUnique({ where: { analyseId }, select: { socleSecurite: true } })
-      const current = sanitizeConformite(fresh?.socleSecurite, validRefs)
+      const current = sanitizeConformite(fresh?.socleSecurite, new Set(exigencesAvec(fresh?.socleSecurite).map(c => c.ref)))
       const next = applyConformiteEntry(current, ref, { statut, commentaire: typeof body.commentaire === 'string' ? body.commentaire : undefined })
       if (missingExclusionJustifications(next.filter(e => e.ref === ref)).length) return null
       await tx.cadrage.update({ where: { analyseId }, data: { socleSecurite: next as unknown as object } })
@@ -73,6 +76,6 @@ export const PATCH = withAccess(
     if (!updated) return NextResponse.json({ error: 'NA_JUSTIFICATION_REQUIRED' }, { status: 400 })
     await prisma.analyse.update({ where: { id: analyseId }, data: { updatedAt: new Date() } })
 
-    return NextResponse.json({ ok: true, stats: conformiteStats(updated, controles.length) })
+    return NextResponse.json({ ok: true, stats: conformiteStats(updated, exigencesAvec(updated).length) })
   },
 )
