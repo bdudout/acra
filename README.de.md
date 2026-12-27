@@ -912,6 +912,7 @@ ACRA passt das Vorgehen an den **regulatorischen und branchenspezifischen Kontex
 
 - **Qualifizierung** der Analyse (Kritikalität, personenbezogene Daten, Exposition, interner CISO…), die Orientierungen erzeugt;
 - **Regulatorischer Status**: proaktive Erkennung des **NIS2**-Regimes (*wesentliche* / *wichtige* Einrichtung je Branche), Marker **OSE / EEI / OIV** mit Auswahl der **OIV-Branche** (12 SAIV-Branchen), Hinweis auf das **Doppelregime OIV (LPM) + EEI (NIS2)** und darauf, dass **DORA vor NIS2 Vorrang hat** für die Finanzbranche;
+- **NIS-2-Vorbereitung** (Frankreich, Option je Organisation): Status mit höchstens vier Fragen vorgeschlagen und dann bestätigt, sechs Schritte, Bewertung nach ReCyF v2.5 der ANSSI (Arbeitsfassung) oder nach einem bereits genutzten Rahmenwerk, Lücken mit dem Maßnahmenplan verknüpft. Unverbindliche Hilfe: Durchführungsdekrete stehen aus;
 - **kontextbezogene Pflichten** (Registrierung, Vorfallmeldung an das CSIRT/ANSSI — oder an **CERT Santé/ANS** im Gesundheitswesen, SIIV-Krisenübung…);
 - **Informationsklassifizierung** (**IGI-1300**-Marker: NP / DR / Geheim / Streng geheim);
 - **DSGVO-Art.-9-Warnung** bei sensiblen Daten;
