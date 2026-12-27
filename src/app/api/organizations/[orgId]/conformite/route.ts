@@ -69,12 +69,14 @@ export const PATCH = withAccess(GESTION, async (req, { user: { id: userId }, org
     : body?.traitement === null ? null : undefined
   const locale = await getServerLocale()
   const controles = await getExigencesFor(referentiel, orgId, locale)
-  const conf = await getOrCreate(orgId, referentiel, entite)
-  // Une ancienne référence (référentiel mis à jour) reste modifiable si ce suivi l'a déjà évaluée.
+  // Une ancienne référence (référentiel mis à jour) reste modifiable si ce suivi l'a déjà évaluée. Contrôle AVANT toute
+  // création : une référence inconnue ne laisse pas de suivi vide.
   const exigencesAvec = (entries: unknown) => avecAnciennesExigences(referentiel, controles, sanitizeConformite(entries).map(e => e.ref), locale)
-  if (!exigencesAvec(conf.entries).some(c => c.ref === ref)) {
-    return NextResponse.json({ error: 'Contrôle inconnu du référentiel' }, { status: 400 })
+  if (!controles.some(c => c.ref === ref)) {
+    const existant = await prisma.conformite.findUnique({ where: { organizationId_referentiel_entite: { organizationId: orgId, referentiel, entite } }, select: { entries: true } })
+    if (!exigencesAvec(existant?.entries).some(c => c.ref === ref)) return NextResponse.json({ error: 'Contrôle inconnu du référentiel' }, { status: 400 })
   }
+  const conf = await getOrCreate(orgId, referentiel, entite)
   // Fusion sous verrou de ligne (audit 2026-09-30, D2) : relecture de la valeur à jour,
   // sinon deux éditions concurrentes de deux points différents s'écrasent.
   const result = await prisma.$transaction(async tx => {

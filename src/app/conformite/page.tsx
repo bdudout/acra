@@ -18,6 +18,7 @@ import ConformiteTrendTabs from '@/components/ConformiteTrendTabs'
 import { globalConformiteTrend } from '@/lib/conformite-trend'
 import { getOrgConfig } from '@/lib/org-config.server'
 import { motifRefusSoa, accesEcranSoa } from '@/lib/soa-acces'
+import { lienNis2 } from '@/lib/nis2-preparation.server'
 import ConformiteSoaSeule from '@/components/ConformiteSoaSeule'
 
 export const dynamic = 'force-dynamic'
@@ -39,7 +40,8 @@ export default async function ConformiteGlobalPage() {
   const role = scope.role
   // Règle unique (lib/soa-acces) : écran complet, écran restreint à la SoA (Lecteur, Métier, si l'organisation active
   // le permet), sinon redirection (comportement historique).
-  const acces = accesEcranSoa(role, await getOrgConfig(scope.activeOrgId))
+  const cfgActive = await getOrgConfig(scope.activeOrgId)
+  const acces = accesEcranSoa(role, cfgActive)
   if (!acces) redirect('/dashboard')
   if (acces === 'soa') {
     // Organisations du périmètre (jamais « toutes » : périmètre vide → l'organisation active) où la SoA est ouverte au
@@ -55,6 +57,8 @@ export default async function ConformiteGlobalPage() {
   }
   // L'analyste consulte : pas de lien vers l'éditeur du socle (réservé à la gestion).
   const peutGerer = peutGererConformite(role)
+  // Préparation NIS 2 : lien si l'organisation active peut être concernée (R7) ; « Non concernée » : lien discret pour revoir le statut.
+  const nis2 = await lienNis2(scope.activeOrgId, role, cfgActive)
 
   const t = await getServerT()
   const locale = await getServerLocale()
@@ -172,7 +176,10 @@ export default async function ConformiteGlobalPage() {
       <Navbar />
       <main id="main-content" className="cadre py-8">
         <EnTetePage titre={t.conformiteGlobal.title} sousTitre={<p className="max-w-3xl">{t.conformiteGlobal.subtitle}</p>}
-          actions={peutGerer && <a href="/conformite/socle" className="btn-primary text-sm">{t.conformiteGlobal.editSocle}</a>} />
+          actions={(peutGerer || nis2) && <>
+            {nis2 && <a href="/conformite/nis2" className={nis2 === 'preparer' ? 'btn-secondary text-sm' : 'inline-flex min-h-11 items-center text-sm text-gray-600 hover:underline dark:text-gray-300'}>{nis2 === 'preparer' ? t.nis2Prep.ui.lien : t.nis2Prep.ui.revoirStatut}</a>}
+            {peutGerer && <a href="/conformite/socle" className="btn-primary text-sm">{t.conformiteGlobal.editSocle}</a>}
+          </>} />
 
         {rows.length > 0 && (
           <div className="card mb-6 p-4 sm:p-6">

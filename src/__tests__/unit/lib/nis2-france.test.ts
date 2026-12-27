@@ -132,6 +132,9 @@ describe('obligations : la notification va à l’ANSSI pour tous les secteurs',
     expect(reg.nis2Sanctions).toMatch(/10.*2\s?%.*7.*1[.,]4\s?%/)
     for (const k of ['eeiRegister', 'eeiIncident', 'nis2Direction', 'nis2Referentiel', 'nis2Sanctions', 'oseEntiteEssentielle', 'oivNis2Cumul']) expect(reg[k], k).toMatch(/^(En France|In France|In Frankreich|En Francia|In Francia)/)
     expect(T[l].workshop.a1.nis2Seuils).toMatch(/250.*50.*30/)
+    expect(T[l].workshop.a1.nis2Seuils).toMatch(/métropoles/i)
+    expect(reg.nis2Sanctions).toMatch(/groupements|groupings|Zusammenschlüsse|agrupaciones|raggruppamenti/)
+    expect(reg.eeiIncident).toMatch(/rapport d’avancement|progress report|Fortschrittsbericht|informe de situación|relazione sui progressi/)
   })
   it.each(LOCALES)('%s : fiche du régime NIS 2 (ANSSI, services de confiance 24 h, incident qui dure)', l => {
     const i = regimeInfo('NIS2', l)!

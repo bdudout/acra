@@ -103,7 +103,7 @@ export function nis2Classification(secteur?: string | null, sousSecteurs?: reado
   // Sous-secteurs (pack postal, lot L1) : plus précis que le secteur.
   const ids = (sousSecteurs ?? []).map(x => x.toLowerCase())
   if (ids.some(x => x.startsWith('postal-'))) return 'importante' // annexe II, 1. Services postaux et d'expédition
-  if (ids.includes('numerique-confiance')) return 'essentielle' // annexe I, 8. Infrastructure numérique ; qualifiés : art. 3, § 1, b
+  if (ids.includes('numerique-confiance')) return 'importante' // loi, art. 11, 3° ; essentielle seulement si qualifié (art. 10, 4°) : à confirmer par l'utilisateur
   if (ids.some(x => ['transport-ferroviaire', 'transport-aerien', 'transport-maritime'].includes(x))) return 'essentielle' // annexe I, 2. Transports
   const finance = ids.filter(x => x.startsWith('banque-'))
   if (finance.length > 0 && finance.every(x => x === 'banque-assurance')) return null // assurance seule : hors annexes, DORA
@@ -149,8 +149,9 @@ export function regulatoryObligations(statut?: string | null, secteur?: string |
   switch (statut) {
     case 'OIV':
       // LPM / arrêtés SIIV : homologation soumise à l'ANSSI, guide PA sectoriel,
-      // exercice de crise annuel. Un OIV est aussi entité essentielle (art. 10, 8° ; issue #98).
-      return ['oivAnssiSubmit', 'oivSectorGuide', 'oivCrisisExercise', 'oivNis2Cumul']
+      // exercice de crise annuel. Un OIV est aussi entité essentielle, pour ses services essentiels (art. 10, 8° ; issue #98) :
+      // enregistrement et notification d'incident s'ajoutent (art. 14 et 19 ; DORA d'abord pour la finance).
+      return ['oivAnssiSubmit', 'oivSectorGuide', 'oivCrisisExercise', 'oivNis2Cumul', ...eeiAuthorityKeys(secteur)]
     case 'EEI':
       return obligationsNis2(secteur)
     case 'OSE':

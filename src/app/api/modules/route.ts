@@ -4,6 +4,7 @@ import { authOptions } from '@/lib/auth'
 import { getAnalyseScope } from '@/lib/org-context.server'
 import { getOrgConfig } from '@/lib/org-config.server'
 import { accesModuleRapports } from '@/lib/rapport-model'
+import { lienNis2Visible } from '@/lib/nis2-preparation.server'
 import { type UserRole } from '@/lib/permissions'
 
 // GET /api/modules — état EFFECTIF des modules GRC pour l'organisation active
@@ -38,5 +39,7 @@ export async function GET() {
     strategieActive: cfg.strategieActive,
     // SoA ouverte aux rôles en lecture seule : la navigation en déduit l'entrée Conformité (lib/soa-acces.accesEcranSoa).
     soaLectureSeuleActive: cfg.soaLectureSeuleActive,
+    // Préparation NIS 2 : lien affiché seulement si l'organisation peut être concernée.
+    nis2Visible: await lienNis2Visible(scope.activeOrgId, scope.role, cfg),
   })
 }

@@ -149,6 +149,7 @@ export default function AdminInstancePage() {
     { key: 'quatreYeux', label: t.features.quatreYeuxTitle },
     { key: 'adminValideurRisques', label: t.features.adminValideurRisquesTitle },
     { key: 'soaLectureSeule', label: t.features.soaLectureSeuleTitle },
+    { key: 'nis2', label: t.features.nis2Title },
     { key: 'plansPrivesSecondeLigne', label: t.features.plansPrivesSecondeLigneTitle },
     { key: 'ajustementsAccordPorteur', label: t.plansActions.accord.titre },
     { key: 'memeValideurDeuxNiveaux', label: t.features.memeValideurDeuxNiveauxTitle },

@@ -27,6 +27,16 @@ s'appuie sur l'existant. Rien d'obligatoire : une organisation non concernée ne
 - **R8 Groupe.** Un gestionnaire voit la liste des organisations de son périmètre : statut, avancement, prochaine étape.
 - **R9 Données minimales.** Pas d'adresses IP ni de secrets : seulement dates, nom et adresse e-mail professionnelle du contact.
 
+## Précisions après audit (2026-12-27)
+- **Sans statut, mais avec des obligations** : bureau d'enregistrement ou agent (art. 14, 20 à 24 → statut et enregistrement) ;
+  défense, sécurité, répression pénale, diplomatie, juridictions (art. 16, 18, 19 → pas d'enregistrement).
+- **ReCyF obligatoire** (art. 18, al. 3) : administration essentielle ou importante. Un autre référentiel laisse l'étape 4 « en cours ».
+- **Règlement d'exécution (UE) 2024/2690** : remplace, pour les services qu'il cite, les objectifs du décret et le ReCyF
+  (art. 15, al. 2 : dérogation aux al. 6 et 7 de l'art. 16), pas tout l'art. 16.
+- **Écart couvert** : action ouverte, dérogation active ou risque accepté. En suivi par entité, dans la même entité seulement.
+- **« Non concernée »** : rien dans le menu ; lien « Revoir le statut NIS 2 » sur Conformité pour les gestionnaires.
+- **Groupe** : 50 organisations par page ; seuls nom, statut, avancement et prochaine étape sont transmis.
+
 ## Hors périmètre
 Télédéclaration, enregistrement en ligne, détail des 152 moyens de conformité (accord de l'ANSSI requis), autres pays.
 

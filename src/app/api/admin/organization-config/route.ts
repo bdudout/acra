@@ -113,6 +113,7 @@ export const GET = withAccess({ org: 'none', rateLimit: { bucket: 'org-config', 
     soaLectureSeuleActive: cfg.soaLectureSeuleActive,
     plansPrivesSecondeLigneActive: cfg.plansPrivesSecondeLigneActive,
     ajustementsAccordPorteurActive: cfg.ajustementsAccordPorteurActive,
+    nis2Active: cfg.nis2Active,
     memeValideurDeuxNiveauxActive: cfg.memeValideurDeuxNiveauxActive,
     planificationConfig: sanitizePlanificationConfig(cfg.planificationConfig),
     mcpActive: cfg.mcpActive,
@@ -308,6 +309,7 @@ export const PUT = withAccess({ org: 'none', rateLimit: { bucket: 'org-config-wr
   if (typeof body.soaLectureSeuleActive === 'boolean') data.soaLectureSeuleActive = body.soaLectureSeuleActive
   if (typeof body.plansPrivesSecondeLigneActive === 'boolean') data.plansPrivesSecondeLigneActive = body.plansPrivesSecondeLigneActive
   if (typeof body.ajustementsAccordPorteurActive === 'boolean') data.ajustementsAccordPorteurActive = body.ajustementsAccordPorteurActive
+  if (typeof body.nis2Active === 'boolean') data.nis2Active = body.nis2Active
   if (typeof body.memeValideurDeuxNiveauxActive === 'boolean') data.memeValideurDeuxNiveauxActive = body.memeValideurDeuxNiveauxActive
   if (typeof body.mcpActive === 'boolean') data.mcpActive = body.mcpActive
   // Taxonomie de risques : nettoyée avant stockage ([] ⇒ retour au défaut Bâle).

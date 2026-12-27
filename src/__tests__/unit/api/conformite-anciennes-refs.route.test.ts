@@ -23,7 +23,7 @@ vi.mock('@/lib/prisma', () => {
     },
     conformite: {
       findUniqueOrThrow: vi.fn(async () => ({ id: 'c1', entries: m.entries })),
-      findUnique: vi.fn(async () => ({ id: 'c1', entries: [], maturites: { 'RECYF-7': { actuel: 2, cible: 3 } }, maturiteCible: null, updatedAt: new Date() })),
+      findUnique: vi.fn(async () => ({ id: 'c1', entries: m.entries, maturites: { 'RECYF-7': { actuel: 2, cible: 3 } }, maturiteCible: null, updatedAt: new Date() })),
     },
     planAction: { findMany: vi.fn(async () => []) },
     $transaction: vi.fn(async (f: (t: unknown) => unknown) => f(tx)),
@@ -40,6 +40,7 @@ vi.mock('@/lib/i18n', () => ({ getServerLocale: vi.fn(async () => 'fr') }))
 
 import { PATCH as patchAnalyse } from '@/app/api/analyses/[id]/conformite/route'
 import { PATCH as patchOrg } from '@/app/api/organizations/[orgId]/conformite/route'
+import { ensureConformiteRow } from '@/lib/row-lock.server'
 import { loadMaturityProfile } from '@/lib/maturity.server'
 
 const req = (body: unknown) => new NextRequest('http://x', { method: 'PATCH', body: JSON.stringify(body) })
@@ -64,6 +65,12 @@ describe.each(Object.entries(routes))('PATCH conformité (%s) — anciennes réf
     expect((await r.appel('RECYF-8')).status).toBe(400)
     expect(r.ecrit()).toBeUndefined()
   })
+})
+
+it('référence inconnue : refusée AVANT de créer un suivi vide', async () => {
+  vi.clearAllMocks(); m.role = 'RSSI'; m.entries = []
+  expect((await routes.organisation.appel('PIRATE-1')).status).toBe(400)
+  expect(ensureConformiteRow).not.toHaveBeenCalled()
 })
 
 describe('profil de maturité — anciennes références ReCyF', () => {

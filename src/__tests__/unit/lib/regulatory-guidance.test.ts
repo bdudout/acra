@@ -9,6 +9,8 @@ describe('regulatoryObligations', () => {
     expect(o).toContain('oivAnssiSubmit')
     expect(o).toContain('oivSectorGuide')
     expect(o).toContain('oivCrisisExercise')
+    expect(o).toEqual(expect.arrayContaining(['eeiRegister', 'eeiIncident']))
+    expect(regulatoryObligations('OIV', 'Banque / Finance')).toEqual(expect.arrayContaining(['eeiRegisterFinance', 'eeiIncidentFinance']))
     expect(o).toContain('oivNis2Cumul') // double obligation OIV (LPM) + EEI (NIS2)
   })
   it('EEI (NIS2) → obligations NIS2 (notification d\'incident)', () => {
@@ -155,10 +157,10 @@ describe('nis2Classification — secteur postal (annexe II), 5 langues', () => {
 })
 
 // Pack postal, lot L8 : prestataires de services de confiance — directive (UE) 2022/2555, annexe I (8. Infrastructure
-// numérique) ; entités essentielles quelle que soit leur taille s'ils sont qualifiés (art. 3, § 1, b).
+// numérique) ; entités essentielles quelle que soit leur taille s'ils sont qualifiés (art. 3, § 1, b), sinon importantes.
 describe('nis2Classification — services de confiance', () => {
-  it('numerique-confiance → essentielle', () => {
-    expect(nis2Classification('Informatique / Numérique', ['numerique-confiance'])).toBe('essentielle')
+  it('numerique-confiance → importante (loi, art. 11, 3°) ; essentielle seulement si qualifié (art. 10, 4°), à confirmer', () => {
+    expect(nis2Classification('Informatique / Numérique', ['numerique-confiance'])).toBe('importante')
   })
 })
 

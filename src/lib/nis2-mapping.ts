@@ -50,6 +50,9 @@ export const NIS2_ART21_MEASURES: Nis2Measure[] = [
  * Correspondance OFFICIELLE objectif ReCyF → mesures NIS 2 : ANSSI, ReCyF v2.5 du 17/03/2026 (version de travail),
  * « Correspondances mesures nationales – mesures NIS 2 ». Lettre = art. 21, § 2, point ; « 20 » = art. 20 ;
  * « 21.2 » = art. 21, § 2, phrase introductive. Ne pas compléter par interprétation.
+ * Divergence dans le même document : le tableau inverse « Correspondance mesures NIS 2 – mesures nationales » rattache le
+ * point e à l'objectif 17 et omet l'objectif 18, alors que le tableau repris ici donne 17 → f et 18 → e. À revoir à la
+ * version définitive.
  */
 export const RECYF_NIS2: Record<string, readonly string[]> = {
   'RECYF-OS1': ['i'], 'RECYF-OS2': ['20', 'a', 'f', 'h', 'i'], 'RECYF-OS3': ['d', 'i'], 'RECYF-OS4': ['g'],

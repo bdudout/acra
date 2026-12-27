@@ -21,7 +21,7 @@ const MENU_DU_CHAMP: Record<string, MenuFonctionnalite> = {
   controlePermanentActive: 'controleAudit', auditInterneActive: 'controleAudit',
   // Conformité : référentiels, dérogations, maturité, homologations, revues d'habilitations.
   conformiteActive: 'conformite', derogationsActive: 'conformite', profilsOperationnelsActive: 'conformite',
-  homologationsActive: 'conformite', recertificationActive: 'conformite', soaLectureSeuleActive: 'conformite',
+  homologationsActive: 'conformite', recertificationActive: 'conformite', soaLectureSeuleActive: 'conformite', nis2Active: 'conformite',
   // Réglementaire : DORA et rapports.
   reglementaireActive: 'reglementaire', rapportsGrcActive: 'reglementaire',
   // Général : organisation des rôles et accès des assistants.

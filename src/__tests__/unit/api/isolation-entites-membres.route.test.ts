@@ -10,7 +10,7 @@ const h = vi.hoisted(() => ({
   orgs: vi.fn(), upsert: vi.fn(), creer: vi.fn(), retrait: vi.fn(), conformite: vi.fn(async (_a: unknown) => []),
 }))
 const PATHS: Record<string, string> = { G: '/G/', F: '/G/F/', X: '/X/', n1: '/G/n1/' }
-const org = (id: string) => ({ id, nom: id, path: PATHS[id], parentId: null, actif: true, _count: { membres: 0, analyses: 0 } })
+const org = (id: string) => ({ id, nom: id, path: PATHS[id], parentId: null, actif: true, _count: { membres: 0, analyses: 0 }, secteursActivite: [], preparationNis2: null, conformites: [] })
 vi.mock('@/lib/prisma', () => {
   type W = { where?: Record<string, any> }
   const ok = (x: Record<string, any>, w: Record<string, any> = {}): boolean => Object.entries(w).every(([k, c]) =>
