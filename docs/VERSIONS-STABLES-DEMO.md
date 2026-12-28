@@ -64,9 +64,9 @@ workflow `deploy-release.yml` pour la dernière release stable ; les secrets SSH
 et le déploiement restent dans GitHub Actions. Sans ce secret, le tableau de bord
 affiche toujours la note dépliable et la procédure manuelle.
 
-Cible confirmée : `debian@vps-8eb84369.vps.ovh.net`, SSH port 22. Le répertoire
-`DEPLOY_PATH=/home/debian/acra` est confirmé par inspection du VPS. Installer le dépôt et les
-scripts de cette livraison à cet emplacement, Docker Compose >= 2.24.4, `.env`
+Cible : le serveur de démonstration, dont l'adresse et l'utilisateur SSH ne figurent pas
+dans ce guide. Installer le dépôt et les
+scripts de cette livraison dans le dossier `DEPLOY_PATH`, Docker Compose >= 2.24.4, `.env`
 protégé (mode 600), DNS/Caddy et accès en lecture à GHCR si l'image est privée.
 
 Dans GitHub, créer les environnements `release` et `demo`. Restreindre leur usage
@@ -83,10 +83,8 @@ L'utilisateur SSH doit pouvoir utiliser Docker. Une seule planification doit êt
 active (sidecars ou tâches GitHub). Ne pas publier 3000/5432. Configurer dans `.env`
 `DEMO_DOMAIN=acra-cyber.com`, `NEXTAUTH_URL=https://acra-cyber.com`,
 `NEXT_PUBLIC_BASE_URL=https://acra-cyber.com`, `ACRA_DEMO_MODE=true`, les secrets DB,
-NextAuth, chiffrement et cron. SMTP : `smtp.mail.ovh.net` et `ssl0.ovh.net` sont valables (confirmation utilisateur).
-Le VPS conserve `ssl0.ovh.net:587` ; authentification TLS également testée avec
-succès sur `smtp.mail.ovh.net:587` le 19 septembre 2026. Saisir les
-paramètres du compte OVH dans Admin/SMTP et tester l'envoi réel. Aucun secret SMTP
+NextAuth, chiffrement et cron. Saisir les
+paramètres du compte SMTP dans Admin/SMTP et tester l'envoi réel. Aucun secret SMTP
 ne doit être collé dans un commit ou une conversation.
 
 ## Première installation et premier administrateur

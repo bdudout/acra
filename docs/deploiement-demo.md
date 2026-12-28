@@ -108,11 +108,8 @@ Le mot de passe est demandé de façon masquée ; ne pas le mettre en argument.
 Se connecter, configurer SMTP dans Admin et envoyer un message de test. Les
 inscrits suivants reçoivent une organisation isolée et doivent vérifier leur e-mail.
 
-Configuration de cette démo : domaine `acra-cyber.com`, VPS
-`vps-8eb84369.vps.ovh.net`, utilisateur SSH `debian`, port `22`, SMTP
-`smtp.mail.ovh.net` (valeurs communiquées par l'exploitant). Les identifiants SMTP
-et les secrets d'application restent dans l'instance ; aucun secret dans GitHub
-hors secrets dédiés au déploiement et à la recette.
+Serveur, utilisateur SSH et SMTP sont propres à chaque instance : les renseigner dans
+les secrets et variables GitHub ou dans l'administration, jamais dans ce guide.
 
 ---
 
