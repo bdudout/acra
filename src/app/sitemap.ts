@@ -1,6 +1,8 @@
 import type { MetadataRoute } from 'next'
+import { urlPublique } from '@/lib/url-publique'
 
-const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL ?? 'https://acra-ebios.app'
+/** Adresse de l'instance lue à l'exécution, pas à la construction de l'image. */
+export const dynamic = 'force-dynamic'
 
 /**
  * sitemap.xml dynamique — Next.js App Router
@@ -8,6 +10,7 @@ const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL ?? 'https://acra-ebios.app'
  * Les pages authentifiées (dashboard, analyses…) sont exclues.
  */
 export default function sitemap(): MetadataRoute.Sitemap {
+  const BASE_URL = urlPublique()
   return [
     {
       url: BASE_URL,
@@ -34,7 +37,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.2,
     },
     {
-      url: `${BASE_URL}/legal/terms`,
+      url: `${BASE_URL}/legal/mentions`,
       lastModified: new Date(),
       changeFrequency: 'yearly',
       priority: 0.2,
