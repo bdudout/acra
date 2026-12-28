@@ -32,7 +32,7 @@ vi.mock('@/lib/i18n/context', async () => {
   return {
   useTranslation: () => ({
     locale: 'fr',
-    t: {
+    t: { a11y: { clearSearch: 'Effacer la recherche' },
       filtres: { title: 'Filtres' },
       entites: { filtre: { label: 'Entité', toutes: 'Toutes les entités', sousEntites: 'avec les sous-entités' } },
       pagination: { navigation: 'Pagination', resultats: '{debut} à {fin} sur {total}', parPage: 'Par page', precedente: 'Précédente', suivante: 'Suivante', page: 'Page {page} sur {pages}' },

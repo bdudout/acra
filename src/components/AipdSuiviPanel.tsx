@@ -48,7 +48,7 @@ export default function AipdSuiviPanel({ traitement, peutCreerAnalyse, onEnregis
     setErreur((a.erreurs as Record<string, string>)[j.error ?? ''] ?? a.erreurs.defaut)
   }
 
-  const champ = 'mt-1 block w-full rounded-sm border border-gray-300 bg-white px-2 py-1.5 text-base dark:bg-gray-900 dark:border-gray-600'
+  const champ = 'mt-1 block w-full rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-base dark:bg-gray-900 dark:border-gray-600'
   const label = 'text-sm text-gray-700 dark:text-gray-200'
   return (
     <div className="rounded-sm border border-ebios-200 dark:border-ebios-700 bg-ebios-50/40 dark:bg-ebios-500/5 p-3 space-y-3" role="region" aria-label={a.titre.replace('{nom}', traitement.nom)}>

@@ -96,7 +96,7 @@ export default function RiskActionsPanel({ riskId, orgId, canEdit, onChange }: {
     setDetachee(d?.effet === 'detachee'); reload(); onChange()
   }
 
-  const inp = 'px-2 py-1.5 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
+  const inp = 'px-2 py-1.5 rounded-lg border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
   // Autocomplétion du responsable à partir des actions déjà saisies sur ce risque.
   const responsableSug = suggestionsFromValues(actions.map(x => x.responsable))
 

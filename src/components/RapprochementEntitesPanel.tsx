@@ -43,7 +43,7 @@ export default function RapprochementEntitesPanel({ entites, onTermine, onFermer
     charger()
   }
 
-  const champ = 'block w-full rounded-sm border border-gray-300 bg-white px-2 py-1 text-sm dark:bg-gray-800 dark:border-gray-600'
+  const champ = 'block w-full rounded-lg border border-gray-300 bg-white px-2 py-1 text-sm dark:bg-gray-800 dark:border-gray-600'
   const badge = { EXACTE: 'text-green-700 dark:text-green-300', PROCHE: 'text-amber-700 dark:text-amber-300', AUCUNE: 'text-gray-400' } as const
 
   return (

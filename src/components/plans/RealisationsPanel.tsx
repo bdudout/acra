@@ -55,7 +55,7 @@ export default function RealisationsPanel({ planId, ligneId, onClose }: { planId
       </div>
       <div>
         <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{p.rattachement.autres}</p>
-        <input aria-label={`${p.rattachement.autres} : ${p.rechercher}`} value={q} onChange={e => setQ(e.target.value)} placeholder={p.rechercher} className="mt-1 w-full rounded-sm border border-gray-300 px-2 py-1 text-xs dark:bg-gray-800 dark:border-gray-600" />
+        <input aria-label={`${p.rattachement.autres} : ${p.rechercher}`} value={q} onChange={e => setQ(e.target.value)} placeholder={p.rechercher} className="mt-1 w-full rounded-lg border border-gray-300 px-2 py-1 text-xs dark:bg-gray-800 dark:border-gray-600" />
         <div className="max-h-40 overflow-y-auto mt-1 space-y-1">{autres.map(ligne)}</div>
       </div>
       {erreur && <p role="alert" className="text-xs text-red-600">{erreur}</p>}

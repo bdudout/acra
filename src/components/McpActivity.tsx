@@ -84,7 +84,7 @@ export default function McpActivity() {
     { label: a.erreurs, v: data.totaux.erreurs },
     { label: a.enAttente, v: data.totaux.enAttente },
   ]
-  const inp = 'px-2 py-1.5 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
+  const inp = 'px-2 py-1.5 rounded-lg border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
 
   return (
     <div className="space-y-6">

@@ -95,7 +95,7 @@ export default function ControleCataloguePanel({ onImported }: { onImported: () 
         ))}
       </div>
       {angle === 'REFERENTIEL' && <label className="block text-sm text-gray-700 dark:text-gray-200">{c.referentiel}
-        <select className="mt-1 w-full rounded-sm border border-gray-300 bg-white px-2 py-1.5 text-gray-900 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100" value={referentiel} onChange={e => setReferentiel(e.target.value)}>
+        <select className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-gray-900 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100" value={referentiel} onChange={e => setReferentiel(e.target.value)}>
           {(data?.referentiels ?? []).map(r => <option key={r.id} value={r.id}>{r.nom} ({r.count})</option>)}
         </select>
         {locale !== 'fr' && <span className="mt-1 block text-xs text-amber-800 dark:text-amber-300">{c.frenchOnly}</span>}

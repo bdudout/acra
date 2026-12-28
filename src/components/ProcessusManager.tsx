@@ -57,7 +57,7 @@ const DORA_STYLE: Record<CriticiteDora, string> = {
   IMPORTANTE: 'bg-ebios-50 text-ebios-800',
   NON_CRITIQUE: 'bg-gray-100 text-gray-700',
 }
-const CHAMP = 'px-2 py-1.5 min-h-10 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
+const CHAMP = 'px-2 py-1.5 min-h-10 rounded-lg border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
 const LIBELLE = 'flex flex-col gap-1 min-w-0 text-sm font-medium text-gray-700'
 
 export default function ProcessusManager({ canEdit, peutDemanderQualite = false }: { canEdit: boolean; peutDemanderQualite?: boolean }) {

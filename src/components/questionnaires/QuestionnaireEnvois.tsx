@@ -81,7 +81,7 @@ export default function QuestionnaireEnvois() {
     } finally { setBusy(false) }
   }
 
-  const inp = 'mt-1 w-full rounded-sm border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100'
+  const inp = 'mt-1 w-full rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100'
   const lbl = 'block text-xs text-gray-600 dark:text-gray-300'
   const jour = (d: string | null) => (d ? new Date(d).toLocaleDateString(locale) : q.none)
   const valeur = (v: unknown) => (v === true ? q.oui : v === false ? q.non : v === null || v === undefined || v === '' ? q.none : String(v))

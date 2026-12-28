@@ -77,7 +77,7 @@ export default function EvaluationUsagePanel({ usageId, usageNom, onChange }: { 
       {CRITERES_ECOSYSTEME.map(c => (
         <label key={c} className="block text-sm text-gray-600 dark:text-gray-300">{critLabel[c]}
           <select aria-label={`${critLabel[c]} — ${titre.toLowerCase()}`} disabled={lecture} value={valeur[c] ?? ''} onChange={e => set({ ...valeur, [c]: e.target.value ? Number(e.target.value) : null })}
-            className="mt-0.5 block w-full rounded-sm border border-gray-300 bg-white px-2 py-1 text-sm dark:bg-gray-900 dark:border-gray-600">
+            className="mt-0.5 block w-full rounded-lg border border-gray-300 bg-white px-2 py-1 text-sm dark:bg-gray-900 dark:border-gray-600">
             <option value="">—</option>
             {data.echelles[c].niveaux.map(n => <option key={n.valeur} value={n.valeur}>{n.valeur} — {n.nom}</option>)}
           </select>
@@ -150,7 +150,7 @@ export default function EvaluationUsagePanel({ usageId, usageNom, onChange }: { 
         </fieldset>
       </div>
       <label className="block text-sm text-gray-600 dark:text-gray-300">{l.justification}
-        <textarea aria-label={l.justification} disabled={lecture} rows={2} maxLength={4000} value={justification} onChange={e => setJustification(e.target.value)} className="mt-1 block w-full rounded-sm border border-gray-300 bg-white px-2 py-1 text-sm dark:bg-gray-900 dark:border-gray-600" />
+        <textarea aria-label={l.justification} disabled={lecture} rows={2} maxLength={4000} value={justification} onChange={e => setJustification(e.target.value)} className="mt-1 block w-full rounded-lg border border-gray-300 bg-white px-2 py-1 text-sm dark:bg-gray-900 dark:border-gray-600" />
       </label>
       {msg && <p role={msg.ok ? 'status' : 'alert'} className={`text-sm ${msg.ok ? 'text-green-700 dark:text-green-300' : 'text-red-600'}`}>{msg.texte}</p>}
       <div className="flex flex-wrap gap-2">

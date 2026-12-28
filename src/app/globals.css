@@ -105,9 +105,12 @@
 
 @utility btn-primary {
   /* ── Boutons ──────────────────────────────────────────────────────────────── */
-  @apply bg-ebios-700 hover:bg-ebios-800 text-white font-medium px-4 py-2 rounded-lg
+  @apply bg-ebios-700 hover:bg-ebios-800 text-white text-sm font-medium px-4 py-2 rounded-lg
            transition-colors disabled:opacity-50 disabled:cursor-not-allowed
            focus-visible:ring-2 focus-visible:ring-ebios-600 focus-visible:ring-offset-2;
+  /* Même hauteur partout ; les petits boutons des tableaux gardent la leur. */
+  &:not([class*='py-1'], [class*='text-xs'], [class*='size-']) { @apply min-h-10; }
+  &:is(a, label):not([class*='flex'], [class*='block'], [class*='hidden']) { @apply inline-flex items-center gap-1.5; }
   .dark & {
     /* ebios-600 (et non 500) : blanc sur ebios-500 ≈ 4.47:1 (sous le seuil AA 4.5).
      * ebios-600 monte à ≈ 6.3:1 tout en restant un indigo vif sur fond sombre. */
@@ -157,9 +160,12 @@
 }
 
 @utility btn-secondary {
-  @apply bg-white hover:bg-gray-50 text-gray-700 font-medium px-4 py-2 rounded-lg
+  @apply bg-white hover:bg-gray-50 text-gray-700 text-sm font-medium px-4 py-2 rounded-lg
            border border-gray-300 transition-colors
            focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:ring-offset-2;
+  /* Même hauteur partout ; les petits boutons des tableaux gardent la leur. */
+  &:not([class*='py-1'], [class*='text-xs'], [class*='size-']) { @apply min-h-10; }
+  &:is(a, label):not([class*='flex'], [class*='block'], [class*='hidden']) { @apply inline-flex items-center gap-1.5; }
   .dark & {
     @apply bg-gray-800 hover:bg-gray-700 text-gray-200 border-gray-600
            focus-visible:ring-offset-gray-900;
@@ -167,9 +173,12 @@
 }
 
 @utility btn-danger {
-  @apply bg-red-600 hover:bg-red-700 text-white font-medium px-4 py-2 rounded-lg
+  @apply bg-red-600 hover:bg-red-700 text-white text-sm font-medium px-4 py-2 rounded-lg
            transition-colors
            focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2;
+  /* Même hauteur partout ; les petits boutons des tableaux gardent la leur. */
+  &:not([class*='py-1'], [class*='text-xs'], [class*='size-']) { @apply min-h-10; }
+  &:is(a, label):not([class*='flex'], [class*='block'], [class*='hidden']) { @apply inline-flex items-center gap-1.5; }
   .dark & {
     @apply bg-red-700 hover:bg-red-600 focus-visible:ring-offset-gray-900;
   }
@@ -181,6 +190,13 @@
   .dark & {
     @apply bg-gray-800 border-gray-700 shadow-gray-900/40;
   }
+}
+
+@utility champ-filtre {
+  /* ── Recherche et filtres des listes : même hauteur que les boutons ────────── */
+  @apply min-h-10 max-w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-normal text-gray-900
+           focus:outline-hidden focus:ring-2 focus:ring-ebios-500 pointer-coarse:min-h-11 pointer-coarse:text-base;
+  .dark & { @apply border-gray-600 bg-gray-800 text-gray-100 placeholder-gray-400; }
 }
 
 @utility input {

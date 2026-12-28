@@ -10,7 +10,7 @@ import { FICHIER_PROJET_TYPES } from '@/lib/fichiers-projet'
 import { MAX_DOCUMENT_SIZE } from '@/lib/document'
 
 interface Fichier { id: string; titre: string; type: string; fichierNom: string; mime: string; taille: number; createdAt: string }
-const field = 'rounded-sm border border-gray-300 bg-white px-2 py-1.5 text-sm dark:bg-gray-800 dark:border-gray-600'
+const field = 'rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm dark:bg-gray-800 dark:border-gray-600'
 
 export default function FichiersProjet({ analyseId, editable }: { analyseId: string; editable: boolean }) {
   const { t } = useTranslation()

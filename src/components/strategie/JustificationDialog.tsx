@@ -32,7 +32,7 @@ export default function JustificationDialog({ onConfirm, onCancel }: { onConfirm
           <label htmlFor={champId} className="block text-sm text-gray-700 dark:text-gray-200 mb-1">{j.champ}</label>
           <textarea id={champId} ref={champRef} required rows={3} maxLength={JUSTIFICATION_MAX} value={texte}
             onChange={e => setTexte(e.target.value)}
-            className="w-full rounded-sm border border-gray-300 bg-white px-2 py-1.5 text-sm dark:bg-gray-900 dark:border-gray-600" />
+            className="w-full rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm dark:bg-gray-900 dark:border-gray-600" />
         </div>
         <div className="flex justify-end gap-3">
           <button type="button" onClick={onCancel} className="btn-secondary text-sm py-1.5 px-4">{t.strategie.ui.annuler}</button>

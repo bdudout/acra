@@ -7,6 +7,7 @@
 // criticité). Transitions de statut gardées par lib/audit. Synthèse (taux de
 // résolution, retards, critiques) calculée côté API.
 
+import Recherche from '@/components/ui/Recherche'
 import { etatListe, fusionnerEnregistrement } from '@/lib/etat-liste'
 import { AlertTriangle, Search } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -286,7 +287,7 @@ export default function AuditManager({ canWrite, canFollow = false }: { canWrite
     await fetch(`/api/audit/constats/${id}`, { method: 'DELETE' }); reload()
   }
 
-  const inp = 'px-2 py-1.5 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
+  const inp = 'px-2 py-1.5 rounded-lg border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
   // Filtres, archives et compteurs : appliqués par le serveur (missions = page courante déjà filtrée).
   const missionsAff = missions
   const totalMissions = synthese?.total ?? 0
@@ -395,12 +396,12 @@ export default function AuditManager({ canWrite, canFollow = false }: { canWrite
       {/* Barre de filtres des missions */}
       {!loading && totalMissions > 0 && (
         <div className="mb-4 flex flex-wrap gap-2 items-center">
-          <input value={liste.recherche} onChange={e => liste.setRecherche(e.target.value)} placeholder={a.filtreRecherche} className={`${inp} min-w-[200px]`} />
-          <select value={mFiltre.statut} onChange={e => liste.definir({ statut: e.target.value })} className={inp} aria-label={a.filtreStatut}>
+          <Recherche valeur={liste.recherche} onChange={liste.setRecherche} label={a.filtreRecherche} />
+          <select value={mFiltre.statut} onChange={e => liste.definir({ statut: e.target.value })} className="champ-filtre" aria-label={a.filtreStatut}>
             <option value="">{a.filtreStatutTous}</option>
             {MISSION_STATUTS.map(s => <option key={s} value={s}>{lbl(a.missionStatuts, s)}</option>)}
           </select>
-          <select value={mFiltre.type} onChange={e => liste.definir({ type: e.target.value })} className={inp} aria-label={a.typeMission}>
+          <select value={mFiltre.type} onChange={e => liste.definir({ type: e.target.value })} className="champ-filtre" aria-label={a.typeMission}>
             <option value="">{a.filtreTypeTous}</option>
             {MISSION_TYPES.map(tt => <option key={tt} value={tt}>{lbl(a.typeOpt, tt)}</option>)}
           </select>

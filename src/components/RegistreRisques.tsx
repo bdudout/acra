@@ -10,6 +10,7 @@
 // exécutés par GET /api/risk-items?page= (lib/risk-items-liste).
 // Le registre précède les risques proposés, repliés dès qu'il n'est pas vide ; sous 1024 px, une carte par risque (tableau-cartes).
 
+import Recherche from '@/components/ui/Recherche'
 import QualiteDonnee from '@/components/QualiteDonnee'
 import type { BlocageDemandeValidation } from '@/lib/qualite-demande'
 import RisquesViewTabs from '@/components/RisquesViewTabs'
@@ -183,7 +184,7 @@ export default function RegistreRisques({ canEdit, canCreateProcesses = false, s
     await fetch(`/api/risk-items/${id}`, { method: 'DELETE' }); reload()
   }
 
-  const sel = 'px-2 py-1.5 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
+  const sel = 'px-2 py-1.5 rounded-lg border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
   const lbl = 'flex flex-col gap-1 text-sm font-medium text-gray-700 dark:text-gray-200'
   // Sélecteur de cotation : niveaux et libellés de l'ÉCHELLE CONFIGURÉE (pas 1-5 codé en dur).
   // Libellé visible associé (« Gravité (inhérent) »…) : plus de « G »/« V » seuls (audit UX C2).
@@ -303,7 +304,7 @@ export default function RegistreRisques({ canEdit, canCreateProcesses = false, s
       )}
 
       <div className="mb-3 flex flex-wrap items-center gap-3">
-        <input type="search" value={liste.recherche} onChange={e => liste.setRecherche(e.target.value)} placeholder={t.risques.searchPh} aria-label={t.risques.searchPh} className="input w-full sm:w-72" />
+        <Recherche valeur={liste.recherche} onChange={liste.setRecherche} label={t.risques.searchPh} />
         <BoutonTris ouvert={trisOuverts} onBascule={() => setTrisOuverts(o => !o)} controle={enTeteId} />
         {nbPropositions > 0 && <a href="#propositions-tic" className="inline-flex min-h-6 items-center text-sm text-ebios-700 underline pointer-coarse:min-h-11 sm:ml-auto">{t.propositionsTic.compteur.replace('{n}', String(nbPropositions))}</a>}
         {/* Le panneau de suggestions s'ouvre sous la barre, sur toute la largeur. */}

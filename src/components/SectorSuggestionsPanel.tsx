@@ -112,14 +112,14 @@ export default function SectorSuggestionsPanel({ canCreateProcesses, onImported,
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="text-sm text-gray-700 dark:text-gray-200">{s.sector}
-          <select className="mt-1 w-full rounded-sm border border-gray-300 bg-white px-2 py-1.5 text-gray-900 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100" value={sector ?? ''} onChange={event => { const next = event.target.value as SectorCode | 'ALL' | ''; void load(next || null) }}>
+          <select className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-gray-900 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100" value={sector ?? ''} onChange={event => { const next = event.target.value as SectorCode | 'ALL' | ''; void load(next || null) }}>
             <option value="">{s.transversal}</option>
             {(preview?.effectiveSectors?.length ?? 0) > 1 && <option value="ALL">{s.allSectors.replace('{list}', preview!.effectiveSectors!.map(code => s.sectors[code]).join(', '))}</option>}
             {(preview?.sectors ?? []).map(code => <option key={code} value={code}>{s.sectors[code]}</option>)}
           </select>
         </label>
         <label className="text-sm text-gray-700 dark:text-gray-200">{s.search}
-          <input className="mt-1 w-full rounded-sm border border-gray-300 bg-white px-2 py-1.5 text-gray-900 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100" value={query} onChange={event => setQuery(event.target.value)} />
+          <input className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-gray-900 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100" value={query} onChange={event => setQuery(event.target.value)} />
         </label>
       </div>
       {preview?.inheritedSectors && <p className="text-sm text-gray-600 dark:text-gray-300">{s.inheritedSectors}</p>}

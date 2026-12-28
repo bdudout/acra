@@ -30,7 +30,7 @@
 - **Multi-method risk analysis**: **EBIOS Risk Manager** (ANSSI, default), **ISO/IEC 27005:2022**, **ISO 31000:2018** and **NIST SP 800-30 Rev. 1**;
 - **Full GRC, organised along the three lines of defense**: risk register, multi-framework compliance, **maturity** (CMMI target profiles), waivers, permanent control, internal audit, incidents (DORA), KRIs, GDPR register, unified action plan, steering and committee packs.
 
-Each module can be enabled per organisation: a consultancy can stick to risk analysis, a bank can switch on the whole governance chain.
+Each module can be enabled per organisation: a consultancy can stick to risk analysis, a large group can switch on the whole governance chain.
 
 ### The goal: one single action plan
 

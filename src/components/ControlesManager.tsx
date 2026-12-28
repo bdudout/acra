@@ -7,6 +7,7 @@
 // (deduireResultatChecklist) ; l'efficacité agrégée alimente une vraisemblance
 // résiduelle suggérée. Catalogues prêts à l'emploi dans lib/controles-catalogue.
 
+import Recherche from '@/components/ui/Recherche'
 import { FlaskConical, Paperclip, X } from 'lucide-react'
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from '@/lib/i18n/context'
@@ -255,7 +256,7 @@ export default function ControlesManager({ canDefine, canExecute, currentUserNam
     await fetch(`/api/controles/${id}`, { method: 'DELETE' }); reload()
   }
 
-  const inp = 'px-2 py-1.5 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
+  const inp = 'px-2 py-1.5 rounded-lg border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
   // Suggestions d'autocomplétion à partir des contrôles déjà saisis (org courante).
   const intituleSug = suggestionsFromValues(options.map(x => x.intitule))
   const responsableSug = suggestionsFromValues(options.map(x => x.responsable))
@@ -416,22 +417,22 @@ export default function ControlesManager({ canDefine, canExecute, currentUserNam
       {/* Barre de filtres : recherche + facettes (niveau, échéance, référentiel, actif) */}
       {!loading && totalBibliotheque > 0 && (
         <div className="mb-4 flex flex-wrap gap-2 items-center">
-          <input value={liste.recherche} onChange={e => liste.setRecherche(e.target.value)} placeholder={c.filtreRecherche} className={`${inp} min-w-[200px]`} />
-          <select value={filtre.niveau} onChange={e => liste.definir({ niveau: e.target.value })} className={inp} aria-label={c.niveau}>
+          <Recherche valeur={liste.recherche} onChange={liste.setRecherche} label={c.filtreRecherche} />
+          <select value={filtre.niveau} onChange={e => liste.definir({ niveau: e.target.value })} className="champ-filtre" aria-label={c.niveau}>
             <option value="">{c.filtreNiveauTous}</option>
             {CONTROLE_NIVEAUX.map(n => <option key={n} value={n}>{lbl(c.niveaux, n)}</option>)}
           </select>
-          <select value={filtre.etat} onChange={e => liste.definir({ etat: e.target.value })} className={inp} aria-label={c.colEcheance}>
+          <select value={filtre.etat} onChange={e => liste.definir({ etat: e.target.value })} className="champ-filtre" aria-label={c.colEcheance}>
             <option value="">{c.filtreEtatTous}</option>
             {['A_VENIR', 'DU', 'EN_RETARD'].map(s => <option key={s} value={s}>{lbl(c.etats, s)}</option>)}
           </select>
           {refs.length > 0 && (
-            <select value={filtre.referentielCode} onChange={e => liste.definir({ referentielCode: e.target.value })} className={inp} aria-label={c.refNone}>
+            <select value={filtre.referentielCode} onChange={e => liste.definir({ referentielCode: e.target.value })} className="champ-filtre" aria-label={c.refNone}>
               <option value="">{c.filtreRefTous}</option>
               {refs.map(r => <option key={r.code} value={r.code}>{r.nom}</option>)}
             </select>
           )}
-          <select value={filtre.actif} onChange={e => liste.definir({ actif: e.target.value })} className={inp} aria-label={c.filtreActifTous}>
+          <select value={filtre.actif} onChange={e => liste.definir({ actif: e.target.value })} className="champ-filtre" aria-label={c.filtreActifTous}>
             <option value="">{c.filtreActifTous}</option>
             <option value="true">{c.filtreActifsSeuls}</option>
             <option value="false">{c.filtreInactifsSeuls}</option>

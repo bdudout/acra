@@ -8,7 +8,7 @@ import { useTranslation } from '@/lib/i18n/context'
 import { apiErrorMessage } from '@/lib/api-error'
 import { TYPES_PAPIER, type Papier } from '@/lib/papiers-travail'
 
-const inp = 'px-2 py-1 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-xs w-full'
+const inp = 'px-2 py-1 rounded-lg border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-xs w-full'
 const VIDE = { type: 'TEST', titre: '', objectif: '', travaux: '', conclusion: '', reference: '', constatId: '', documentIds: [] as string[] }
 const BADGE: Record<string, string> = {
   BROUILLON: 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200',

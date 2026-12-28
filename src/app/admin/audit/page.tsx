@@ -124,7 +124,7 @@ export default function AuditLogPage() {
             id="audit-filtre-action"
             value={filterAction}
             onChange={e => { setFilterAction(e.target.value); setPage(1) }}
-            className="input"
+            className="champ-filtre"
           >
             <option value="">{t.audit.filterAll}</option>
             {availableActions.map(a => (
@@ -140,7 +140,7 @@ export default function AuditLogPage() {
             type="datetime-local"
             value={filterFrom}
             onChange={e => { setFilterFrom(e.target.value); setPage(1) }}
-            className="input"
+            className="champ-filtre"
           />
         </div>
 
@@ -151,7 +151,7 @@ export default function AuditLogPage() {
             type="datetime-local"
             value={filterTo}
             onChange={e => { setFilterTo(e.target.value); setPage(1) }}
-            className="input"
+            className="champ-filtre"
           />
         </div>
 

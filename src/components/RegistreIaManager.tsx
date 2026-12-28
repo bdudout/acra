@@ -31,7 +31,7 @@ const CLASSE_STYLE: Record<Classe, string> = {
   RISQUE_LIMITE: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
   A_QUALIFIER: 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200',
 }
-const field = 'mt-1 block w-full rounded-sm border border-gray-300 bg-white px-2 py-1.5 text-base dark:border-gray-600 dark:bg-gray-800'
+const field = 'mt-1 block w-full rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-base dark:border-gray-600 dark:bg-gray-800'
 
 export default function RegistreIaManager() {
   const { t, locale } = useTranslation()

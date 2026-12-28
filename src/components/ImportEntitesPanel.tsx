@@ -58,7 +58,7 @@ export default function ImportEntitesPanel({ connecteur, existantes, onTermine, 
     return null
   }
   const aAppliquer = apercu ? apercu.compte.NOUVELLE + quandMeme.length + renommer.length + clore.length : 0
-  const champ = 'mt-1 block w-full rounded-sm border border-gray-300 bg-white px-2 py-1.5 text-sm dark:bg-gray-800 dark:border-gray-600'
+  const champ = 'mt-1 block w-full rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm dark:bg-gray-800 dark:border-gray-600'
 
   return (
     <div className="rounded-sm border border-gray-200 dark:border-gray-700 p-3 space-y-3" aria-label={r.titre} role="region">

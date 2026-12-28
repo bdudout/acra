@@ -80,7 +80,7 @@ export default function RopaManager() {
   }
   useEffect(() => { reload() }, [])
 
-  const inp = 'px-2 py-1.5 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-base w-full'
+  const inp = 'px-2 py-1.5 rounded-lg border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-base w-full'
   // Sous 1024 px, chaque traitement devient une carte : les rôles ARIA gardent la structure de tableau.
   const cellule = 'block py-1 lg:table-cell lg:px-3 lg:py-3'
   const intitule = (texte: string) => <span className="mr-1 text-gray-600 lg:hidden dark:text-gray-300">{texte} :</span>

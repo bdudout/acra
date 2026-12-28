@@ -83,10 +83,10 @@ export default function McpProposalsQueue() {
   const jour = (d: string) => new Date(d).toLocaleString(locale)
   const kindOf = (type: string) => type === 'analysis_create' ? m.typeAnalysisCreate : type === 'pssi' ? m.typePssi : type === 'projet360' ? m.typeProjet360 : type === 'analysis_import' ? m.typeAnalysisImport : type === 'measure' ? m.typeMesure : type === 'plan_action' ? m.typePlanAction : type === 'conformite' ? m.typeConformite : m.typeRisk
   const maj = (k: keyof Filtres, v: string) => { setLoading(true); setFiltres(f => ({ ...f, [k]: v })) }
-  const selectCls = 'text-xs border border-gray-300 dark:border-gray-600 rounded px-2 py-1 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200'
+  const selectCls = 'champ-filtre'
   // `vide` : libellé de l'option sans filtre (pour le statut, le serveur renvoie alors les propositions EN ATTENTE).
   const champ = (k: keyof Filtres, label: string, options: [string, string][], vide: string = m.tous) => (
-    <label className="text-xs text-gray-500 dark:text-gray-400 inline-flex flex-col gap-0.5">
+    <label className="text-sm text-gray-700 dark:text-gray-300 inline-flex flex-col gap-1">
       {label}
       <select aria-label={label} className={selectCls} value={filtres[k]} onChange={e => maj(k, e.target.value)}>
         <option value="">{vide}</option>

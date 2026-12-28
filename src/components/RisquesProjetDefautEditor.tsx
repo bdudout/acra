@@ -11,7 +11,7 @@ import { RISQUES_PROJET_SOCLE, sanitizeSocleConfig, type SocleConfig } from '@/l
 import { DOMAINES_360 } from '@/lib/projet360'
 
 const IDX = { fr: 0, en: 1, de: 2, es: 3, it: 4 } as const
-const field = 'rounded-sm border border-gray-300 bg-white px-2 py-1.5 text-sm dark:bg-gray-800 dark:border-gray-600'
+const field = 'rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm dark:bg-gray-800 dark:border-gray-600'
 
 export default function RisquesProjetDefautEditor({ isAdmin }: { isAdmin: boolean }) {
   const { t, locale } = useTranslation()

@@ -70,7 +70,7 @@ export default function TaxonomieEditor({ initial, disabled = false }: { initial
               disabled={disabled}
               placeholder={t.taxonomie.categoryPlaceholder}
               aria-label={`${t.taxonomie.categoryPlaceholder} ${i + 1}`}
-              className="flex-1 px-2 py-1.5 rounded-sm border border-gray-300 text-sm"
+              className="flex-1 px-2 py-1.5 rounded-lg border border-gray-300 text-sm"
             />
             {(() => {
               // Catégories de Bâle : « Bâle n » + libellé de référence (t.taxonomie.bale.n),

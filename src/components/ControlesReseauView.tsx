@@ -90,7 +90,7 @@ export default function ControlesReseauView() {
           {data.peutDecliner && data.candidats.length > 0 && (
             <div className="flex flex-wrap items-end gap-2">
               <label className="text-sm">{l.candidats}
-                <select aria-label={l.candidats} className="mt-1 block w-full min-w-72 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm" value={choix} onChange={e => setChoix(e.target.value)}>
+                <select aria-label={l.candidats} className="mt-1 block w-full min-w-72 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm" value={choix} onChange={e => setChoix(e.target.value)}>
                   <option value="">{l.choisir}</option>
                   {data.candidats.map(c => <option key={c.id} value={c.id}>{c.intitule}</option>)}
                 </select>

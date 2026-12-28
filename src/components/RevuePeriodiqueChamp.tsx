@@ -18,7 +18,7 @@ export default function RevuePeriodiqueChamp({ valeur, creeLe, onChange, now = n
     <div className={className}>
       <label className="text-xs text-gray-500">{r.derniereRevue}
         <input type="date" aria-label={r.derniereRevue} value={valeur} max={now.toISOString().slice(0, 10)} onChange={e => onChange(e.target.value)}
-          className="mt-1 block w-full rounded-sm border border-gray-300 bg-white px-2 py-1.5 text-sm dark:bg-gray-900 dark:border-gray-600" />
+          className="mt-1 block w-full rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm dark:bg-gray-900 dark:border-gray-600" />
       </label>
       {prochaine && (
         <p className="mt-1 text-[11px] text-gray-500 dark:text-gray-400">

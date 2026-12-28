@@ -32,7 +32,7 @@ function Multi({ label, items, valeur, onChange, prisme = false }: { label: stri
   return (
     <details open={prisme || valeur.length > 0} className="rounded border border-gray-200 dark:border-gray-700 p-2">
       <summary className="cursor-pointer text-xs text-gray-700 dark:text-gray-200">{label} — {t.plans.selectionnes.replace('{n}', String(valeur.length))}</summary>
-      <input aria-label={`${label} : ${t.plans.rechercher}`} value={q} onChange={e => setQ(e.target.value)} placeholder={t.plans.rechercher} className="mt-2 w-full rounded-sm border border-gray-300 px-2 py-1 text-xs dark:bg-gray-800 dark:border-gray-600" />
+      <input aria-label={`${label} : ${t.plans.rechercher}`} value={q} onChange={e => setQ(e.target.value)} placeholder={t.plans.rechercher} className="mt-2 w-full rounded-lg border border-gray-300 px-2 py-1 text-xs dark:bg-gray-800 dark:border-gray-600" />
       <div className="max-h-40 overflow-y-auto mt-1 space-y-0.5">
         {vus.map(i => (
           <label key={i.id} className="flex items-center gap-1.5 text-xs text-gray-700 dark:text-gray-200">
@@ -60,7 +60,7 @@ export default function LigneForm({ initial, options, annee, onSave, onCancel }:
   }, [code])
 
   const cible = (k: 'organisations' | 'entites' | 'tiers' | 'risques' | 'processus') => (v: string[]) => setL(x => ({ ...x, cibles: { ...x.cibles, [k]: v } }))
-  const champ = 'mt-1 block w-full rounded-sm border border-gray-300 bg-white px-2 py-1.5 text-sm dark:bg-gray-800 dark:border-gray-600'
+  const champ = 'mt-1 block w-full rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm dark:bg-gray-800 dark:border-gray-600'
   const borne = { min: `${annee}-01-01`, max: `${annee}-12-31` }
 
   return (

@@ -6,6 +6,7 @@
 // workflow inline (avis RSSI, double regard, validation, clôture, révocation),
 // mêmes gardes RBAC que DerogationsPanel (lib/derogation). Cf. page /derogations.
 
+import Recherche from '@/components/ui/Recherche'
 import { X, ChevronDown, Check, Ban, Pencil, Undo2 } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import Link from 'next/link'
@@ -235,12 +236,12 @@ export default function DerogationsRegistre({ locale, canCreate = false, dureeDe
               <label className="block min-w-0 text-sm text-gray-600">
                 <span className="block mb-1 font-medium">{d.referentiel}</span>
                 {refs.length > 0 ? (
-                  <select value={form.referentiel} onChange={e => setForm(f => ({ ...f, referentiel: e.target.value, ref: '' }))} className="w-full min-w-0 px-2 py-1 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm">
+                  <select value={form.referentiel} onChange={e => setForm(f => ({ ...f, referentiel: e.target.value, ref: '' }))} className="w-full min-w-0 px-2 py-1 rounded-lg border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm">
                     <option value="">{d.referentiel}…</option>
                     {refs.map(r => <option key={r.code} value={r.code}>{r.nom}</option>)}
                   </select>
                 ) : (
-                  <input value={form.referentiel} onChange={e => setForm(f => ({ ...f, referentiel: e.target.value }))} placeholder={d.referentiel} className="w-full min-w-0 px-2 py-1 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm" />
+                  <input value={form.referentiel} onChange={e => setForm(f => ({ ...f, referentiel: e.target.value }))} placeholder={d.referentiel} className="w-full min-w-0 px-2 py-1 rounded-lg border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm" />
                 )}
               </label>
               <label className="block min-w-0 text-sm text-gray-600">
@@ -248,35 +249,35 @@ export default function DerogationsRegistre({ locale, canCreate = false, dureeDe
                 {exigences.length > 0 ? (
                   <select value={form.ref}
                     onChange={e => { const ex = exigences.find(x => x.ref === e.target.value); setForm(f => ({ ...f, ref: e.target.value, intitule: f.intitule || (ex ? `[${ex.ref}] ${ex.nom}` : f.intitule) })) }}
-                    className="w-full min-w-0 px-2 py-1 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm">
+                    className="w-full min-w-0 px-2 py-1 rounded-lg border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm">
                     <option value="">{d.controle}…</option>
                     {exigences.map(ex => <option key={ex.ref} value={ex.ref}>[{ex.ref}] {ex.nom}</option>)}
                   </select>
                 ) : (
-                  <input value={form.ref} onChange={e => setForm(f => ({ ...f, ref: e.target.value }))} placeholder={d.controle} className="w-full min-w-0 px-2 py-1 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm" />
+                  <input value={form.ref} onChange={e => setForm(f => ({ ...f, ref: e.target.value }))} placeholder={d.controle} className="w-full min-w-0 px-2 py-1 rounded-lg border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm" />
                 )}
               </label>
             </div>
             <label className="block text-sm text-gray-600">
               <span className="block mb-1 font-medium">{d.intitule}</span>
               <AutocompleteInput field="mesure" lang={locale} value={form.intitule} onChange={v => setForm(f => ({ ...f, intitule: v }))}
-                placeholder={d.intitulePlaceholder} className="w-full px-2 py-1 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm" />
+                placeholder={d.intitulePlaceholder} className="w-full px-2 py-1 rounded-lg border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm" />
             </label>
             <ExampleChips items={d.examples.map((e, i) => ({ id: String(i), label: e.label }))}
               onPick={id => { const e = d.examples[Number(id)]; if (e) setForm(f => ({ ...f, motif: e.motif, mesures: e.mesures })) }} />
             <label className="block text-sm text-gray-600">
               <span className="block mb-1 font-medium">{d.motif}</span>
-              <textarea value={form.motif} onChange={e => setForm(f => ({ ...f, motif: e.target.value }))} placeholder={d.motifPlaceholder} rows={2} className="w-full px-2 py-1 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm" />
+              <textarea value={form.motif} onChange={e => setForm(f => ({ ...f, motif: e.target.value }))} placeholder={d.motifPlaceholder} rows={2} className="w-full px-2 py-1 rounded-lg border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm" />
             </label>
             <label className="block text-sm text-gray-600">
               <span className="block mb-1 font-medium">{d.mesuresCompensatoires}</span>
-              <textarea value={form.mesures} onChange={e => setForm(f => ({ ...f, mesures: e.target.value }))} placeholder={d.mesuresPlaceholder} rows={2} className="w-full px-2 py-1 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm" />
+              <textarea value={form.mesures} onChange={e => setForm(f => ({ ...f, mesures: e.target.value }))} placeholder={d.mesuresPlaceholder} rows={2} className="w-full px-2 py-1 rounded-lg border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm" />
             </label>
             <div className="flex items-center gap-2 flex-wrap text-sm text-gray-600">
               <span className="font-medium">{d.dureeLabel}</span>
               <input type="number" min={1} max={dureeMax} value={form.dureeJours}
                 onChange={e => setForm(f => ({ ...f, dureeJours: e.target.value }))}
-                placeholder={String(dureeDefaut)} className="w-24 px-2 py-1 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm" />
+                placeholder={String(dureeDefaut)} className="w-24 px-2 py-1 rounded-lg border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm" />
               <span className="text-gray-600">{d.dureeMaxHint?.replace('{max}', String(dureeMax))}</span>
               {dateFinCalc && <span className="ml-1">→ {d.dateFinLabel} : <strong className="text-gray-800 dark:text-gray-100">{dateFinCalc}</strong></span>}
             </div>
@@ -295,8 +296,7 @@ export default function DerogationsRegistre({ locale, canCreate = false, dureeDe
             {f.label}
           </button>
         ))}
-        <input value={liste.recherche} onChange={e => liste.setRecherche(e.target.value)} placeholder={t.search} aria-label={t.search}
-          className="min-h-9 w-full px-3 py-1 rounded-lg sm:ml-auto sm:w-64 pointer-coarse:min-h-11 border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm" />
+        <Recherche valeur={liste.recherche} onChange={liste.setRecherche} label={t.search} />
       </div>
 
       <div className="card md:overflow-x-auto">

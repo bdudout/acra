@@ -65,7 +65,7 @@ export default function QuestionnaireRepondre() {
   }
 
   const jour = (d: string | null) => (d ? new Date(d).toLocaleDateString(locale) : q.none)
-  const inp = 'mt-1 w-full rounded-sm border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100'
+  const inp = 'mt-1 w-full rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100'
 
   if (detail) return <section className="card p-4 space-y-4">
     <div className="flex items-start justify-between gap-3">

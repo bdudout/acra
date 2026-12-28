@@ -11,7 +11,7 @@ export default function Pagination({ pagination, onPage, onTaille }: { paginatio
   const { page, pages, total, taille } = pagination
   const debut = total === 0 ? 0 : (page - 1) * taille + 1
   const fin = Math.min(total, page * taille)
-  const btn = 'inline-flex items-center gap-1 px-2 py-1 rounded-sm border border-gray-300 dark:border-gray-600 text-sm disabled:opacity-40'
+  const btn = 'inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-gray-300 dark:border-gray-600 text-sm disabled:opacity-40'
   return (
     <nav aria-label={p.navigation} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm text-gray-600 dark:text-gray-300">
       <span aria-live="polite">{p.resultats.replace('{debut}', String(debut)).replace('{fin}', String(fin)).replace('{total}', String(total))}</span>

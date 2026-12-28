@@ -49,7 +49,7 @@ export default function ReorganisationEntitePanel({ entite, entites, onTermine, 
     onTermine()
   }
 
-  const champ = 'mt-1 block w-full rounded-sm border border-gray-300 bg-white px-2 py-1.5 text-sm dark:bg-gray-800 dark:border-gray-600'
+  const champ = 'mt-1 block w-full rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm dark:bg-gray-800 dark:border-gray-600'
   const label = 'text-xs text-gray-600 dark:text-gray-300'
   const typeSelect = (valeur: TypeEntite, onChange: (v: TypeEntite) => void, aria: string) => (
     <select aria-label={aria} value={valeur} onChange={ev => onChange(ev.target.value as TypeEntite)} className={champ}>

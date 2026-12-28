@@ -363,14 +363,14 @@ export default function RegistreTicManager({ canManage, peutDemanderQualite = fa
                             <div className="flex flex-wrap items-center gap-2">
                               <select aria-label={q.question} value={qDraft[q.id]?.reponse ?? ''} disabled={!canManage}
                                 onChange={e => setQDraft(d => ({ ...d, [q.id]: { reponse: e.target.value, commentaire: d[q.id]?.commentaire ?? '' } }))}
-                                className="min-h-9 text-sm px-2 py-1 rounded-sm border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100">
+                                className="min-h-9 text-sm px-2 py-1 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100">
                                 <option value="">{r.qualif.reponses.VIDE}</option>
                                 {REPONSES_TIC.map(rep => <option key={rep} value={rep}>{(r.qualif.reponses as Record<string, string>)[rep]}</option>)}
                               </select>
                               <input type="text" aria-label={`${r.qualif.commentaire} — ${q.question}`} value={qDraft[q.id]?.commentaire ?? ''} disabled={!canManage}
                                 onChange={e => setQDraft(d => ({ ...d, [q.id]: { reponse: d[q.id]?.reponse ?? '', commentaire: e.target.value } }))}
                                 placeholder={r.qualif.commentaire}
-                                className="min-h-9 text-sm px-2 py-1 rounded-sm border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100 min-w-0 flex-1 sm:w-52 sm:flex-none" />
+                                className="min-h-9 text-sm px-2 py-1 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100 min-w-0 flex-1 sm:w-52 sm:flex-none" />
                             </div>
                           </div>
                         ))}

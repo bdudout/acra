@@ -9,6 +9,7 @@
 // Liste paginée côté serveur (lot V1) : filtres, tri, recherche et page dans l'URL (lib/use-liste-paginee),
 // exécutés par GET /api/incidents?page= (lib/incidents-liste) ; tuiles calculées sur tous les incidents.
 
+import Recherche from '@/components/ui/Recherche'
 import QualiteDonnee from '@/components/QualiteDonnee'
 import type { BlocageDemandeValidation } from '@/lib/qualite-demande'
 import { AlertTriangle, ClipboardCheck, Copy, Download, FileSpreadsheet, FileText, Info, Landmark, Link2, Plus, Scale, Settings, Trash2, Upload, X, type LucideIcon } from 'lucide-react'
@@ -476,7 +477,7 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
   const onColToggle = (key: string, value: string) => setColFilters((f) => toggleColumnValue(f, key, value, distinctInc(key)))
   const onColOnly = (key: string, value: string) => setColFilters((f) => onlyColumnValue(f, key, value))
   const onColClear = (key: string) => setColFilters((f) => clearColumnFilter(f, key))
-  const inp = 'px-2 py-1.5 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
+  const inp = 'px-2 py-1.5 rounded-lg border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
   // Suggestions d'entités à partir des incidents déjà saisis (org courante).
   const defaultEntite = synthese?.entiteFrequente ?? ''
   const totalPertes = synthese?.perteNetteTotale ?? 0
@@ -600,7 +601,7 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
       )}
 
       <div className="mb-3 flex flex-wrap items-end gap-3">
-        <input type="search" value={liste.recherche} onChange={e => liste.setRecherche(e.target.value)} placeholder={t.search} aria-label={t.search} className={`${inp} w-full sm:w-72`} />
+        <Recherche valeur={liste.recherche} onChange={liste.setRecherche} label={t.search} />
         <FiltreEntite entites={entitesRef} valeur={filtreEntite.id} sousEntites={filtreEntite.sous} onChange={(id, sous) => setFiltreEntite({ id, sous })} />
       </div>
       {filtreStatut && (

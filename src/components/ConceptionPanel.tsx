@@ -9,7 +9,7 @@ import { useTranslation } from '@/lib/i18n/context'
 import { CONCEPTIONS } from '@/lib/controle-l3'
 
 export interface ConceptionValue { statut: string; commentaire?: string; evalueLe?: string }
-const inp = 'px-2 py-1.5 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
+const inp = 'px-2 py-1.5 rounded-lg border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
 
 export default function ConceptionPanel({ conception, canEdit, busy, onSave }: {
   conception: ConceptionValue | null; canEdit: boolean; busy: boolean; onSave: (v: { statut: string; commentaire?: string } | null) => void

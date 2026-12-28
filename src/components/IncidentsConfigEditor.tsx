@@ -11,7 +11,7 @@ import { configToRaw, type IncidentsConfig, type IncidentsConfigRaw, type Catalo
 import type { Regime } from '@/lib/notification-regimes'
 import RegimeInfoBlock from '@/components/RegimeInfoBlock'
 
-const inp = 'px-2 py-1 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
+const inp = 'px-2 py-1 rounded-lg border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
 const slug = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40)
 
 export default function IncidentsConfigEditor({ config, onSave, busy }: { config: IncidentsConfig; onSave: (raw: IncidentsConfigRaw) => void; busy: boolean }) {

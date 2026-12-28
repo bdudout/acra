@@ -50,7 +50,7 @@ export default function RopaSousTraitanceManager() {
   }
 
   if (!lignes) return <p className="text-sm text-gray-400">…</p>
-  const champ = 'mt-1 block w-full rounded-sm border border-gray-300 bg-white px-2 py-1.5 text-sm dark:bg-gray-900 dark:border-gray-600'
+  const champ = 'mt-1 block w-full rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm dark:bg-gray-900 dark:border-gray-600'
   const label = 'text-xs text-gray-500 dark:text-gray-400'
   const saisir = (k: Exclude<keyof Form, 'transfertHorsUE'>, lib: string) => (
     <label className={label}>{lib}<input aria-label={lib} value={form![k]} onChange={e => setForm({ ...form!, [k]: e.target.value })} className={champ} /></label>

@@ -48,7 +48,7 @@ export default function PlansManager() {
   }
 
   if (!data) return <p className="text-sm text-gray-400">…</p>
-  const champ = 'mt-1 block w-full rounded-sm border border-gray-300 bg-white px-2 py-1.5 text-sm dark:bg-gray-800 dark:border-gray-600'
+  const champ = 'mt-1 block w-full rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm dark:bg-gray-800 dark:border-gray-600'
   const types = (['AUDIT', 'CONTROLE'] as const).filter(ty => data.modules[ty])
 
   return (

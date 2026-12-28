@@ -9,7 +9,7 @@ import { Plus, Trash2 } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n/context'
 import { ACTIF_TYPES, CRITICITE_MAX, type ActifProjet } from '@/lib/actifs-projet'
 
-const field = 'rounded-sm border border-gray-300 bg-white px-2 py-1 text-sm dark:bg-gray-800 dark:border-gray-600'
+const field = 'rounded-lg border border-gray-300 bg-white px-2 py-1 text-sm dark:bg-gray-800 dark:border-gray-600'
 let n = 0
 const idLigne = () => `ap${Date.now().toString(36)}${(n++).toString(36)}`
 

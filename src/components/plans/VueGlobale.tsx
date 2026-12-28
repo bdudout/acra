@@ -68,7 +68,7 @@ export default function VueGlobale() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-3 print:hidden">
         <label className="text-sm text-gray-700 dark:text-gray-200">{p.annee}
-          <select aria-label={p.annee} value={annee} onChange={e => setAnnee(Number(e.target.value))} className="ml-2 rounded-sm border border-gray-300 bg-white px-2 py-1 text-sm dark:bg-gray-800 dark:border-gray-600">
+          <select aria-label={p.annee} value={annee} onChange={e => setAnnee(Number(e.target.value))} className="ml-2 rounded-lg border border-gray-300 bg-white px-2 py-1 text-sm dark:bg-gray-800 dark:border-gray-600">
             {Array.from({ length: 7 }, (_, i) => new Date().getFullYear() - 2 + i).map(a => <option key={a} value={a}>{a}</option>)}
           </select>
         </label>
