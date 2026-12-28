@@ -1062,6 +1062,7 @@ ACRA adapte la démarche au **contexte réglementaire et sectoriel** de l'organi
 
 - **Qualification** activée par défaut pour toute méthode d’analyse : criticité, données personnelles, exposition, RSSI interne… produisent des orientations et une sélection explicite de risques pré-cotés à importer ; le catalogue de règles cyber est administrable par organisation et extensible aux risques projet, opérationnels et fraude ;
 - **Statut réglementaire** : détection proactive du régime **NIS2** (entité *essentielle* / *importante* selon le secteur), marqueurs **OSE / EEI / OIV** avec sélection de la **filière OIV** (12 filières SAIV), signalement du **cumul OIV (LPM) + EEI (NIS2)** et du fait que **DORA prime sur NIS2** pour la finance ;
+- **Préparation NIS 2** (France, option par organisation) : statut suggéré en quatre questions au plus puis confirmé, six étapes, évaluation ReCyF v2.5 de l'ANSSI (version de travail) ou référentiel déjà suivi, écarts reliés au plan d'action. Aide indicative : les décrets d'application sont attendus ;
 - **obligations contextualisées** (enregistrement, notification d'incident au CSIRT/ANSSI — ou au **CERT Santé/ANS** pour la santé, exercice de crise SIIV…) ;
 - **classification de l'information** (marqueur **IGI-1300** : NP / DR / Secret / Très Secret) ;
 - **alerte RGPD art. 9** en présence de données sensibles ;

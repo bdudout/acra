@@ -904,6 +904,7 @@ ACRA adapts the approach to the organization's **regulatory and sector context**
 
 - **Qualification** of the analysis (criticality, personal data, exposure, in-house CISO…) producing orientations;
 - **Regulatory status**: proactive detection of the **NIS2** regime (*essential* / *important* entity by sector), **OSE / EEI / OIV** markers with **OIV sector** selection (12 SAIV sectors), flagging of the **OIV (LPM) + EEI (NIS2) dual regime** and that **DORA prevails over NIS2** for finance;
+- **NIS 2 readiness** (France, optional per organisation): status suggested in four questions at most, then confirmed; six steps; assessment against ANSSI's ReCyF v2.5 (working version) or a framework you already follow; gaps linked to the action plan. Indicative help: implementing decrees are pending;
 - **contextual obligations** (registration, incident notification to the CSIRT/ANSSI — or to **CERT Santé/ANS** for healthcare, SIIV crisis exercise…);
 - **information classification** (**IGI-1300** marker: NP / DR / Secret / Top Secret);
 - **GDPR Art. 9 alert** when sensitive data is present;

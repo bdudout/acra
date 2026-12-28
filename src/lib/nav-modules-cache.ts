@@ -23,7 +23,7 @@ export const NAV_MODULES_STORAGE_KEY = 'acra:navModules'
 
 const MODULE_KEYS = ['registre', 'incidents', 'controles', 'audit', 'kri', 'reglementaire', 'profilsOperationnels', 'projets'] as const
 /** Modules facultatifs de NavModules : conservés s'ils sont présents (sinon ils disparaissaient au rechargement). */
-const MODULE_KEYS_FACULTATIFS = ['homologations', 'recertification', 'registreIa', 'campagnesRcsa', 'appetence', 'rapportsGrc', 'rapportsAccessibles', 'strategie', 'soaLectureSeule'] as const
+const MODULE_KEYS_FACULTATIFS = ['homologations', 'recertification', 'registreIa', 'campagnesRcsa', 'appetence', 'rapportsGrc', 'rapportsAccessibles', 'strategie', 'soaLectureSeule', 'nis2'] as const
 
 /** Valide/normalise un objet en NavModules (ou null si non reconnaissable). */
 export function parseNavModules(raw: unknown): NavModules | null {
@@ -92,6 +92,9 @@ export function clearNavModulesCache(): void {
     /* stockage indisponible */
   }
 }
+
+/** Émis par un écran qui change ce que le menu doit montrer (statut NIS 2) : la barre relit /api/modules et remplace le cache. */
+export const NAV_MODULES_CHANGES = 'acra:nav-modules-changes'
 
 /** Test-only : réinitialise le cache mémoire. */
 export function __resetNavModulesCacheForTest(): void {

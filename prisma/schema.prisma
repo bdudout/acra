@@ -211,6 +211,7 @@ model Organization {
   entitesLiees           Entite[]                  @relation("EntiteOrganisationLiee")
   entiteEvenements       EntiteEvenement[]
   ropaIdentite           RopaIdentite?
+  preparationNis2        PreparationNis2?
   sousTraitances         TraitementSousTraitance[]
   rapportEditions        RapportEdition[]
   auditUnivers           AuditUnivers[]
@@ -2448,6 +2449,8 @@ model OrganizationConfig {
   plansPrivesSecondeLigneActive Boolean @default(false)
   // Le responsable d'une action doit accepter les ajustements demandés par d'autres (PlanActionAjustement) : option à 3 niveaux, désactivée par défaut.
   ajustementsAccordPorteurActive Boolean @default(false)
+  // Écran « Préparation NIS 2 » (/conformite/nis2) : option à 3 niveaux, activée par défaut.
+  nis2Active Boolean @default(true)
   // Double validation : la même personne peut valider les deux niveaux (organisations d'une seule personne) : option à 3 niveaux, désactivée par défaut.
   memeValideurDeuxNiveauxActive Boolean @default(false)
   // Serveur MCP (agents/LLM) pour cette organisation : désactivé par défaut ; exige aussi l'interrupteur d'instance `mcpEnabled`.
@@ -3121,6 +3124,30 @@ model EntiteEvenement {
   createdAt      DateTime     @default(now())
 
   @@index([organizationId, dateEffet])
+}
+
+// Préparation NIS 2 (docs/specs/preparation-nis2.md) : une ligne par entité juridique, jamais héritée. Seulement ce qui ne se
+// déduit pas des autres écrans : statut confirmé, dates et contact professionnel. Ni adresse IP ni secret (R9).
+model PreparationNis2 {
+  id                   String       @id @default(cuid())
+  organizationId       String       @unique
+  organization         Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  // A_DETERMINER | NON_CONCERNEE | IMPORTANTE | ESSENTIELLE
+  statut               String       @default("A_DETERMINER")
+  statutConfirmeLe     DateTime?
+  // Réponses à l'aide au statut : { type?, secteur?, effectif?, finances? } (lib/nis2-preparation).
+  reponses             Json?
+  preEnregistreLe      DateTime?    @db.Date
+  contactNom           String?
+  contactEmail         String?
+  mesuresApprouveesLe  DateTime?    @db.Date
+  directionFormeeLe    DateTime?    @db.Date
+  contactAnssiVerifieLe DateTime?  @db.Date
+  exerciceLe           DateTime?    @db.Date
+  // Référentiel suivi à l'étape « mesures » ; null : ReCyF (DORA pour une entité financière).
+  referentiel          String?
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
 }
 
 /// Registre des traitements (RGPD art. 30 §1 a) : identité et coordonnées du responsable du traitement, de son

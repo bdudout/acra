@@ -7,6 +7,7 @@ import { getOrgConfig } from '@/lib/org-config.server'
 import { getServerLocale } from '@/lib/i18n'
 import { type UserRole } from '@/lib/permissions'
 import { getExigencesFor } from '@/lib/referentiel.server'
+import { avecAnciennesExigences } from '@/lib/anciennes-exigences'
 import { evaluerEfficacite } from '@/lib/controle'
 import { nonConformitesExigences } from '@/lib/questionnaire'
 import { synthetiserCouverture, croiserApplicationsAnalyses, type ControleCouvrant, type ConstatExigence } from '@/lib/couverture-referentiel'
@@ -30,7 +31,7 @@ export async function GET(req: NextRequest) {
   if (!code) return NextResponse.json({ error: 'code_requis' }, { status: 400 })
   const locale = await getServerLocale()
 
-  const [exigences, controleRows, constatRows, precoRows, envoiRows, analyseRows] = await Promise.all([
+  const [actuelles, controleRows, constatRows, precoRows, envoiRows, analyseRows] = await Promise.all([
     getExigencesFor(code, orgId, locale),
     prisma.controle.findMany({
       where: { organizationId: orgId, referentielCode: code },
@@ -64,6 +65,7 @@ export async function GET(req: NextRequest) {
     ...ncQuestionnaires.filter(n => n.referentielCode === code).map(n => ({ exigenceRef: n.ref, statut: 'OUVERT', origine: 'CONTROLE' as const })),
   ]
 
+  const exigences = avecAnciennesExigences(code, actuelles, [...controles.flatMap(c => c.exigenceRefs ?? []), ...constats.flatMap(c => c.exigenceRef ?? [])], locale)
   const cov = synthetiserCouverture(exigences.map(e => ({ ref: e.ref })), controles, constats)
   const nomByRef = new Map(exigences.map(e => [e.ref, e.nom]))
   const parExigence = cov.parExigence.map(e => ({ ...e, nom: nomByRef.get(e.ref) ?? e.ref }))

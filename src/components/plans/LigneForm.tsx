@@ -5,6 +5,7 @@
 // exigences chargées à la demande). Validation finale côté serveur (lib/planification.cleanLigneInput).
 import { useEffect, useState } from 'react'
 import { useTranslation } from '@/lib/i18n/context'
+import { avecAnciennesExigences } from '@/lib/anciennes-exigences'
 import { METHODES_ECHANTILLON, PRISMES, STATUTS_MANUELS, type Prisme } from '@/lib/planification'
 
 export interface Options {
@@ -46,7 +47,7 @@ function Multi({ label, items, valeur, onChange, prisme = false }: { label: stri
 export default function LigneForm({ initial, options, annee, onSave, onCancel }: {
   initial: LigneSaisie; options: Options; annee: number; onSave: (l: LigneSaisie) => Promise<string | null>; onCancel: () => void
 }) {
-  const { t } = useTranslation()
+  const { t, locale } = useTranslation()
   const p = t.plans
   const [l, setL] = useState<LigneSaisie>(initial)
   const [exigences, setExigences] = useState<{ ref: string; nom: string }[]>([])
@@ -91,7 +92,7 @@ export default function LigneForm({ initial, options, annee, onSave, onCancel }:
               {options.referentiels.map(r => <option key={r.code} value={r.code}>{r.nom}</option>)}
             </select>
           </label>
-          {code && <Multi label={p.exigences} items={exigences.map(e => ({ id: e.ref, nom: `${e.ref} — ${e.nom}` }))} valeur={l.cibles.referentiel?.exigences ?? []} prisme={l.prisme === 'REFERENTIEL'}
+          {code && <Multi label={p.exigences} items={avecAnciennesExigences(code, exigences, l.cibles.referentiel?.exigences ?? [], locale).map(e => ({ id: e.ref, nom: `${e.ref} — ${e.nom}` }))} valeur={l.cibles.referentiel?.exigences ?? []} prisme={l.prisme === 'REFERENTIEL'}
             onChange={v => setL(x => ({ ...x, cibles: { ...x.cibles, referentiel: { code, exigences: v } } }))} />}
         </div>
       </fieldset>

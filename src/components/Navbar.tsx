@@ -14,7 +14,7 @@ import { usePathname } from 'next/navigation'
 import { useRef, useState, useEffect, type ReactNode } from 'react'
 import { isAdminRole, type UserRole } from '@/lib/permissions'
 import { buildNav, activeNavHref, navPathFor, type NavKey, type NavGroupId, type NavModules } from '@/lib/navigation'
-import { peekNavModules, loadNavModules, setCachedNavModules, clearNavModulesCache } from '@/lib/nav-modules-cache'
+import { peekNavModules, loadNavModules, setCachedNavModules, clearNavModulesCache, NAV_MODULES_CHANGES } from '@/lib/nav-modules-cache'
 import { useTranslation } from '@/lib/i18n/context'
 import { useBranding } from '@/components/BrandingProvider'
 import { useDropdownMenu } from '@/components/useDropdownMenu'
@@ -131,7 +131,7 @@ export default function Navbar() {
   }, [navUserId])
   useEffect(() => {
     if (!session?.user) return
-    fetch('/api/modules').then(r => r.ok ? r.json() : null)
+    const lire = () => fetch('/api/modules').then(r => r.ok ? r.json() : null)
       .then(d => { if (d) {
         const next: NavModules = {
           registre:      Boolean(d.registreRisquesActive),
@@ -151,12 +151,16 @@ export default function Navbar() {
           rapportsAccessibles: Boolean(d.rapportsAccessibles),
           strategie: Boolean(d.strategieActive),
           soaLectureSeule: Boolean(d.soaLectureSeuleActive),
+          nis2: Boolean(d.nis2Visible),
           role: d.role,
         }
         setModules(next)
         setCachedNavModules(next, navUserId)
       } })
       .catch(() => {})
+    void lire()
+    window.addEventListener(NAV_MODULES_CHANGES, lire)
+    return () => window.removeEventListener(NAV_MODULES_CHANGES, lire)
   }, [session?.user]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Modèle de navigation (logique pure) : mode cyber (EBIOS inline + menu GRC) ou
@@ -190,6 +194,7 @@ export default function Navbar() {
     actions:       { href: '/actions',       Icon: Shield,          label: t.nav.actions },
     plansActions:  { href: '/plans-actions', Icon: ListChecks,      label: t.nav.plansActions },
     conformite:    { href: '/conformite',    Icon: ShieldCheck,     label: t.nav.conformite },
+    nis2:          { href: '/conformite/nis2', Icon: ListChecks,   label: t.nav.nis2 },
     referentiels:  { href: '/referentiels',  Icon: BookMarked,      label: t.nav.referentiels },
     documents:     { href: '/documents',     Icon: FileText,        label: t.nav.documents },
     derogations:   { href: '/derogations',   Icon: FileWarning,     label: t.nav.derogations },

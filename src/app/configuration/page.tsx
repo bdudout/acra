@@ -89,7 +89,7 @@ function Verrou({ id, className = '', children }: { id?: string; className?: str
 
 // ─── Composant principal ──────────────────────────────────────────────────────
 
-type ChampFonctionnalite = 'mcpActive' | 'qualificationActive' | 'qualificationObligatoire' | 'conformiteActive' | 'conseilsAteliersActive' | 'acceptationRisquesActive' | 'gelApresAcceptationActive' | 'interdireAutoApprobation' | 'validationAnalyseSystematique' | 'petiteStructure' | 'derogationsActive' | 'derogationDoubleRegard' | 'derogationSortCatalogue' | 'registreRisquesActive' | 'incidentsActive' | 'controlePermanentActive' | 'auditInterneActive' | 'kriActive' | 'reglementaireActive' | 'secondeLigneActive' | 'auditeurHorsDefinition' | 'profilsOperationnelsActive' | 'projets360Active' | 'homologationsActive' | 'recertificationActive' | 'registreIaActive' | 'campagnesRcsaActive' | 'appetenceActive' | 'rapportsGrcActive' | 'ropaSousTraitantActive' | 'strategieActive' | 'strategieCadreFige' | 'adminValideurRisquesActive' | 'soaLectureSeuleActive' | 'plansPrivesSecondeLigneActive' | 'memeValideurDeuxNiveauxActive' | 'ajustementsAccordPorteurActive'
+type ChampFonctionnalite = 'mcpActive' | 'qualificationActive' | 'qualificationObligatoire' | 'conformiteActive' | 'conseilsAteliersActive' | 'acceptationRisquesActive' | 'gelApresAcceptationActive' | 'interdireAutoApprobation' | 'validationAnalyseSystematique' | 'petiteStructure' | 'derogationsActive' | 'derogationDoubleRegard' | 'derogationSortCatalogue' | 'registreRisquesActive' | 'incidentsActive' | 'controlePermanentActive' | 'auditInterneActive' | 'kriActive' | 'reglementaireActive' | 'secondeLigneActive' | 'auditeurHorsDefinition' | 'profilsOperationnelsActive' | 'projets360Active' | 'homologationsActive' | 'recertificationActive' | 'registreIaActive' | 'campagnesRcsaActive' | 'appetenceActive' | 'rapportsGrcActive' | 'ropaSousTraitantActive' | 'strategieActive' | 'strategieCadreFige' | 'adminValideurRisquesActive' | 'soaLectureSeuleActive' | 'nis2Active' | 'plansPrivesSecondeLigneActive' | 'memeValideurDeuxNiveauxActive' | 'ajustementsAccordPorteurActive'
 
 /** Option de la rubrique « Fonctionnalités optionnelles ». */
 interface OptionFonctionnalite {
@@ -223,6 +223,7 @@ export default function ConfigurationPage() {
   const [soaLectureSeuleActive, setSoaLectureSeuleActive] = useState(false)
   const [plansPrivesSecondeLigneActive, setPlansPrivesSecondeLigneActive] = useState(false)
   const [ajustementsAccordPorteurActive, setAjustementsAccordPorteurActive] = useState(false)
+  const [nis2Active, setNis2Active] = useState(true)
   const [memeValideurDeuxNiveauxActive, setMemeValideurDeuxNiveauxActive] = useState(false)
   // Écriture refusée (toggle imposé ou interdit par la politique d'instance, 409 module_impose_instance).
   const [featureErreur, setFeatureErreur] = useState<string | null>(null)
@@ -314,6 +315,7 @@ export default function ConfigurationPage() {
         setSoaLectureSeuleActive(data.soaLectureSeuleActive === true)
         setPlansPrivesSecondeLigneActive(data.plansPrivesSecondeLigneActive === true)
         setAjustementsAccordPorteurActive(data.ajustementsAccordPorteurActive === true)
+        setNis2Active(data.nis2Active !== false)
         setMemeValideurDeuxNiveauxActive(data.memeValideurDeuxNiveauxActive === true)
         setMcpActive(data.mcpActive === true)
         if (data.modulesPolicy && typeof data.modulesPolicy === 'object') setModulesPolicy(data.modulesPolicy)
@@ -383,6 +385,7 @@ export default function ConfigurationPage() {
     soaLectureSeuleActive: setSoaLectureSeuleActive,
     plansPrivesSecondeLigneActive: setPlansPrivesSecondeLigneActive,
     ajustementsAccordPorteurActive: setAjustementsAccordPorteurActive,
+    nis2Active: setNis2Active,
     memeValideurDeuxNiveauxActive: setMemeValideurDeuxNiveauxActive,
     mcpActive: setMcpActive,
   }
@@ -898,6 +901,7 @@ export default function ConfigurationPage() {
     { field: 'homologationsActive', value: homologationsActive, title: t.features.homologationsTitle, desc: t.features.homologationsDesc, href: '/homologations', disabled: modulesPolicy.homologations === 'FORCE_ON' || modulesPolicy.homologations === 'FORCE_OFF', forced: modulesPolicy.homologations },
     { field: 'registreIaActive', value: registreIaActive, title: t.features.registreIaTitle, desc: t.features.registreIaDesc, href: '/registre-ia', disabled: modulesPolicy.registreIa === 'FORCE_ON' || modulesPolicy.registreIa === 'FORCE_OFF', forced: modulesPolicy.registreIa },
     { field: 'soaLectureSeuleActive', value: soaLectureSeuleActive, title: t.features.soaLectureSeuleTitle, desc: t.features.soaLectureSeuleDesc, href: '/conformite', disabled: modulesPolicy.soaLectureSeule === 'FORCE_ON' || modulesPolicy.soaLectureSeule === 'FORCE_OFF', forced: modulesPolicy.soaLectureSeule },
+    { field: 'nis2Active', value: nis2Active, title: t.features.nis2Title, desc: t.features.nis2Desc, href: '/conformite/nis2', disabled: modulesPolicy.nis2 === 'FORCE_ON' || modulesPolicy.nis2 === 'FORCE_OFF', forced: modulesPolicy.nis2 },
     { field: 'plansPrivesSecondeLigneActive', value: plansPrivesSecondeLigneActive, title: t.features.plansPrivesSecondeLigneTitle, desc: t.features.plansPrivesSecondeLigneDesc, href: '/actions', disabled: modulesPolicy.plansPrivesSecondeLigne === 'FORCE_ON' || modulesPolicy.plansPrivesSecondeLigne === 'FORCE_OFF', forced: modulesPolicy.plansPrivesSecondeLigne, choix: { non: t.features.plansPrivesSecondeLigneNon, oui: t.features.plansPrivesSecondeLigneOui } },
     { field: 'ajustementsAccordPorteurActive', value: ajustementsAccordPorteurActive, title: t.plansActions.accord.titre, desc: t.plansActions.accord.desc, href: '/actions', disabled: modulesPolicy.ajustementsAccordPorteur === 'FORCE_ON' || modulesPolicy.ajustementsAccordPorteur === 'FORCE_OFF', forced: modulesPolicy.ajustementsAccordPorteur, choix: { non: t.plansActions.accord.non, oui: t.plansActions.accord.oui } },
     { field: 'memeValideurDeuxNiveauxActive', value: memeValideurDeuxNiveauxActive, title: t.features.memeValideurDeuxNiveauxTitle, desc: t.features.memeValideurDeuxNiveauxDesc, href: '/validations', disabled: modulesPolicy.memeValideurDeuxNiveaux === 'FORCE_ON' || modulesPolicy.memeValideurDeuxNiveaux === 'FORCE_OFF', forced: modulesPolicy.memeValideurDeuxNiveaux },

@@ -49,6 +49,7 @@ import { CLASSIFICATIONS, isClassified } from '@/lib/classification'
 import { bienValeurMetierIds, normalizeBienVmLinks } from '@/lib/biens-supports'
 import { FRAMEWORK_IDS, FRAMEWORK_META, getFrameworkControles, recommendedFrameworksForSector, TAILLES_ANALYSE, type TailleAnalyse, type FrameworkId, type FrameworkControl } from '@/lib/frameworks-data'
 import ConformiteGrid from '@/components/ConformiteGrid'
+import { avecAnciennesExigences } from '@/lib/anciennes-exigences'
 import type { ConformiteEntry } from '@/lib/conformite'
 import Link from 'next/link'
 import { suggestsComplianceModule, nis2Classification, doraPrevailsOverNis2 } from '@/lib/regulatory-guidance'
@@ -1030,6 +1031,7 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
                 <p className="mt-1">
                   {t.workshop.a1.nis2SuggestText.replace('{statut}', nis2Probable === 'essentielle' ? t.workshop.a1.nis2Essentielle : t.workshop.a1.nis2Importante)}
                 </p>
+                <p className="mt-1">{t.workshop.a1.nis2Seuils}</p>
                 {nis2DoraNote && <p className="mt-1">{t.workshop.a1.nis2DoraNote}</p>}
               </div>
             )}
@@ -1214,7 +1216,7 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
           {conformiteActive && !conformiteInherited && (
             <div id="socle-conformite" className="card p-5 scroll-mt-24">
               <ConformiteGrid
-                controles={getFrameworkControles(referentielMesures, customControles, locale)}
+                controles={avecAnciennesExigences(referentielMesures, getFrameworkControles(referentielMesures, customControles, locale), socleSecurite.map(e => e.ref), locale)}
                 entries={socleSecurite}
                 onChange={setSocleSecurite}
                 derogationCtx={{ analyseId, referentiel: referentielMesures }}

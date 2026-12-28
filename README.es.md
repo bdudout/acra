@@ -910,6 +910,7 @@ ACRA adapta el enfoque al **contexto regulatorio y sectorial** de la organizaci�
 
 - **Cualificación** del análisis (criticidad, datos personales, exposición, RSSI interno…) que produce orientaciones;
 - **Estatus regulatorio**: detección proactiva del régimen **NIS2** (entidad *esencial* / *importante* según el sector), marcadores **OSE / EEI / OIV** con selección de la **filial OIV** (12 sectores SAIV), señalización del **doble régimen OIV (LPM) + EEI (NIS2)** y de que **DORA prevalece sobre NIS2** para las finanzas;
+- **Preparación NIS 2** (Francia, opción por organización): estatus sugerido con cuatro preguntas como máximo y luego confirmado, seis etapas, evaluación ReCyF v2.5 de la ANSSI (versión de trabajo) o de un marco ya utilizado, brechas vinculadas al plan de acción. Ayuda indicativa: los decretos de aplicación están pendientes;
 - **obligaciones contextualizadas** (registro, notificación de incidentes al CSIRT/ANSSI — o al **CERT Santé/ANS** en salud, ejercicio de crisis SIIV…);
 - **clasificación de la información** (marcador **IGI-1300**: NP / DR / Secreto / Alto Secreto);
 - **alerta RGPD art. 9** ante datos sensibles;

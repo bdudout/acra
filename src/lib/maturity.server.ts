@@ -13,6 +13,7 @@ import { getAnalyseScope } from './org-context.server'
 import { getOrgConfig } from './org-config.server'
 import { peutEvaluerMaturite, type UserRole } from './permissions'
 import { listReferentiels, getExigencesFor } from './referentiel.server'
+import { avecAnciennesExigences } from '@/lib/anciennes-exigences'
 import { getFrameworkCategories } from './frameworks-data'
 import { sanitizeConformite, type ConformiteStatut } from './conformite'
 import type { Locale, Translations } from './i18n'
@@ -74,17 +75,18 @@ export interface LoadedMaturityProfile {
 
 /** Profil de maturité d'un référentiel pour l'organisation (vierge si jamais évalué). */
 export async function loadMaturityProfile(orgId: string, referentiel: string, locale: Locale, now = new Date()): Promise<LoadedMaturityProfile> {
-  const exigences = await getExigencesFor(referentiel, orgId, locale)
+  const row = await prisma.conformite.findUnique({
+    where: { organizationId_referentiel_entite: { organizationId: orgId, referentiel, entite: '' } },
+    select: { id: true, entries: true, maturites: true, maturiteCible: true, updatedAt: true },
+  })
+  // Anciennes exigences (référentiel mis à jour) : gardées si une maturité ou une évaluation les concerne.
+  const utilisees = [...Object.keys(sanitizeMaturites(row?.maturites)), ...sanitizeConformite(row?.entries).map(e => e.ref)]
+  const exigences = avecAnciennesExigences(referentiel, await getExigencesFor(referentiel, orgId, locale), utilisees, locale)
   const items: MaturityItem[] = exigences.map(e => ({ ref: e.ref, nom: e.nom, description: e.description ?? '', categorie: e.categorie || '—' }))
   const refs = new Set(items.map(i => i.ref))
   const cats = getFrameworkCategories(referentiel, locale)
   const categories: Record<string, string> = {}
   for (const i of items) categories[i.categorie] ??= cats[i.categorie]?.label ?? i.categorie
-
-  const row = await prisma.conformite.findUnique({
-    where: { organizationId_referentiel_entite: { organizationId: orgId, referentiel, entite: '' } },
-    select: { id: true, entries: true, maturites: true, maturiteCible: true, updatedAt: true },
-  })
   const maturites = sanitizeMaturites(row?.maturites, refs)
   const maturiteCible = isMaturityLevel(row?.maturiteCible) ? row!.maturiteCible : null
   const conformite: Record<string, ConformiteStatut> = {}

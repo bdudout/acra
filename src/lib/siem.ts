@@ -60,6 +60,7 @@ const CATEGORY: Record<AuditAction, SiemCategory> = {
   RECAP_MES_ACTIONS_ENVOYE: 'DONNEES', // passage du récapitulatif « Mes actions » par e-mail (compteurs seulement, G5b)
   PLAN_ACTION_UPDATED: 'GOUVERNANCE', // plan d'action unifié : création, modification, suppression (details.action)
   STRATEGIE_UPDATED: 'GOUVERNANCE', STRATEGIE_VALIDATED: 'GOUVERNANCE', STRATEGIE_ARCHIVED: 'GOUVERNANCE', // stratégie : création, cadre, rattachements, versions (details.action) / validation / archivage
+  NIS2_PREPARATION_UPDATED: 'GOUVERNANCE', // préparation NIS 2 : statut, dates, contact, référentiel suivi (noms des champs seulement)
   CONFORMITE_UPDATED: 'GOUVERNANCE', // suivi de conformité d'organisation : arrêt, reprise d'analyse, traitements d'écart
   ENTITE_REFERENTIEL_UPDATED: 'CONFIGURATION', // référentiel des entités : création, modification, clôture, suppression
   DEROGATION_REQUESTED: 'GOUVERNANCE', DEROGATION_RSSI_OPINION: 'GOUVERNANCE', DEROGATION_DOUBLE_REVIEW: 'GOUVERNANCE',

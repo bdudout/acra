@@ -1142,48 +1142,42 @@ export const RGS_CONTROLES: FrameworkControl[] = [
   { ref:'RGS-TRACE-2', type:'ORGANISATIONNELLE', categorie:'TRACE', nom:'Archivage électronique à valeur probante', description:'Archiver les documents et preuves dans un système d\'archivage électronique (SAE) conforme (NF Z42-013 / ISO 14641).' },
 ]
 
-// ─── ReCyF — Référentiel Cyber France (ANSSI, transposition opérationnelle NIS2) ──
-// Cadre opérationnel français adossé aux 10 mesures de l'art. 21 §2 de NIS2 et à
-// l'hygiène ANSSI. Objectifs 1–16 pour les entités essentielles/importantes (EEI),
-// + objectifs renforcés (17–20) pour les entités essentielles (EE). Référentiel
-// français (FR-natif, comme ANSSI Hygiène / HDS).
+// ─── ReCyF — Référentiel Cyber France (ANSSI) ────────────────────────────────────
+// Source : ANSSI, « ReCyF : Référentiel Cyber France », version 2.5 du 17/03/2026, VERSION DE TRAVAIL (loi
+// n° 2026-1234 du 23/12/2026, art. 16 et 17 ; décret attendu). Les 20 intitulés et les 4 piliers sont ceux du document,
+// disponibles en français seulement : ils restent en français dans toutes les langues. Objectifs 1 à 15 : entités
+// importantes et essentielles ; 16 à 20 : entités essentielles seulement. Les descriptions sont des résumés rédigés
+// pour ACRA ; les « moyens acceptables de conformité » ne sont pas repris (réutilisation soumise à autorisation).
+// Références RECYF-OS1 à OS20 : les codes RECYF-1 à RECYF-20 d'une liste antérieure, au sens différent, ne doivent JAMAIS
+// être réutilisés (cf. lib/anciennes-exigences.ts).
 export const RECYF_CATEGORIES: Record<string, FrameworkCategory> = {
-  GOUV:   { label: 'Gouvernance & pilotage',       icon: '🏛️', color: 'text-indigo-700', bg: 'bg-indigo-50' },
-  RISQ:   { label: 'Maîtrise des risques',         icon: '🎯', color: 'text-amber-700',  bg: 'bg-amber-50'  },
-  PROT:   { label: 'Protection',                   icon: '🛡️', color: 'text-teal-700',   bg: 'bg-teal-50'   },
-  DETECT: { label: 'Détection',                    icon: '🔎', color: 'text-blue-700',   bg: 'bg-blue-50'   },
-  REAC:   { label: 'Réaction & continuité',        icon: '🚨', color: 'text-red-700',    bg: 'bg-red-50'    },
-  TIERS:  { label: 'Chaîne d\'approvisionnement',  icon: '🔗', color: 'text-purple-700', bg: 'bg-purple-50' },
+  GOUV: { label: 'Gouvernance', icon: '🏛️', color: 'text-indigo-700', bg: 'bg-indigo-50' },
+  PROT: { label: 'Protection',  icon: '🛡️', color: 'text-teal-700',   bg: 'bg-teal-50'   },
+  DEF:  { label: 'Défense',     icon: '🔎', color: 'text-blue-700',   bg: 'bg-blue-50'   },
+  RES:  { label: 'Résilience',  icon: '🚨', color: 'text-red-700',    bg: 'bg-red-50'    },
 }
 
 export const RECYF_CONTROLES: FrameworkControl[] = [
-  // Gouvernance & pilotage
-  { ref:'RECYF-1',  type:'ORGANISATIONNELLE', categorie:'GOUV', nom:'Gouvernance de la cybersécurité', description:'Définir une gouvernance cyber : responsabilités de la direction, désignation d\'un responsable sécurité (RSSI) et pilotage documenté (NIS2 art. 20-21).' },
-  { ref:'RECYF-2',  type:'ORGANISATIONNELLE', categorie:'GOUV', nom:'Enregistrement et obligations NIS2', description:'S\'enregistrer auprès de l\'ANSSI/l\'autorité sectorielle et tenir à jour les informations de l\'entité (MonEspaceNIS2).' },
-  { ref:'RECYF-3',  type:'ORGANISATIONNELLE', categorie:'GOUV', nom:'Politique de sécurité des systèmes d\'information', description:'Formaliser, approuver et diffuser une politique de sécurité des SI couvrant le périmètre régulé (art. 21 §2-a).' },
-  // Maîtrise des risques
-  { ref:'RECYF-4',  type:'ORGANISATIONNELLE', categorie:'RISQ', nom:'Analyse de risques', description:'Conduire et maintenir à jour une analyse de risques (EBIOS RM) sur les systèmes essentiels (art. 21 §2-a).' },
-  { ref:'RECYF-5',  type:'ORGANISATIONNELLE', categorie:'RISQ', nom:'Cartographie des actifs et des systèmes', description:'Établir et maintenir la cartographie des actifs, systèmes et dépendances essentielles au service.' },
-  { ref:'RECYF-6',  type:'ORGANISATIONNELLE', categorie:'RISQ', nom:'Évaluation de l\'efficacité des mesures', description:'Définir des politiques et procédures pour évaluer l\'efficacité des mesures de gestion des risques (art. 21 §2-f).' },
-  // Protection
-  { ref:'RECYF-7',  type:'TECHNOLOGIQUE', categorie:'PROT', nom:'Gestion des identités et des accès', description:'Mettre en œuvre le moindre privilège, la gestion du cycle de vie des comptes et le contrôle des accès (art. 21 §2-i).' },
-  { ref:'RECYF-8',  type:'TECHNOLOGIQUE', categorie:'PROT', nom:'Authentification multifacteur (MFA)', description:'Imposer l\'authentification multifacteur pour les accès distants, à privilèges et aux ressources sensibles (art. 21 §2-j).' },
-  { ref:'RECYF-9',  type:'TECHNOLOGIQUE', categorie:'PROT', nom:'Sécurisation de l\'administration', description:'Cloisonner et durcir les moyens d\'administration (postes dédiés, réseau d\'administration, bastion).' },
-  { ref:'RECYF-10', type:'TECHNOLOGIQUE', categorie:'PROT', nom:'Chiffrement des données et des flux', description:'Définir et appliquer une politique de chiffrement des données sensibles et des communications (art. 21 §2-h/j).' },
-  { ref:'RECYF-11', type:'TECHNOLOGIQUE', categorie:'PROT', nom:'Sécurité du développement et gestion des vulnérabilités', description:'Sécuriser l\'acquisition, le développement et la maintenance ; identifier, corriger et divulguer les vulnérabilités (art. 21 §2-e).' },
-  { ref:'RECYF-12', type:'TECHNOLOGIQUE', categorie:'PROT', nom:'Sauvegardes protégées et testées', description:'Réaliser des sauvegardes régulières, isolées (hors-ligne/immuables) et en tester la restauration (art. 21 §2-c).' },
-  { ref:'RECYF-13', type:'HUMAINE', categorie:'PROT', nom:'Hygiène cyber et sensibilisation', description:'Assurer la sensibilisation et la formation à la cybersécurité de l\'ensemble du personnel (art. 21 §2-g).' },
-  // Détection
-  { ref:'RECYF-14', type:'TECHNOLOGIQUE', categorie:'DETECT', nom:'Journalisation et détection des incidents', description:'Journaliser les événements de sécurité et détecter les incidents (supervision, corrélation, alertes).' },
-  // Réaction & continuité
-  { ref:'RECYF-15', type:'ORGANISATIONNELLE', categorie:'REAC', nom:'Traitement et notification des incidents', description:'Gérer les incidents et notifier l\'autorité compétente dans les délais NIS2 (alerte précoce 24h, notification 72h) (art. 21 §2-b, art. 23).' },
-  { ref:'RECYF-16', type:'ORGANISATIONNELLE', categorie:'REAC', nom:'Continuité d\'activité et gestion de crise', description:'Disposer d\'un plan de continuité/reprise et d\'un dispositif de gestion de crise cyber (art. 21 §2-c).' },
-  // Chaîne d'approvisionnement
-  { ref:'RECYF-17', type:'ORGANISATIONNELLE', categorie:'TIERS', nom:'Sécurité de la chaîne d\'approvisionnement', description:'Prendre en compte la sécurité des fournisseurs et prestataires (exigences contractuelles, évaluation) (art. 21 §2-d).' },
-  // Objectifs renforcés — entités essentielles (EE)
-  { ref:'RECYF-18', type:'PHYSIQUE', categorie:'PROT', nom:'Sécurité physique et environnementale', description:'Protéger physiquement les installations et les composants supportant les services essentiels (EE).' },
-  { ref:'RECYF-19', type:'TECHNOLOGIQUE', categorie:'REAC', nom:'Communications d\'urgence sécurisées', description:'Disposer de moyens de communication d\'urgence sécurisés au sein de l\'entité en cas de crise (EE ; art. 21 §2-j).' },
-  { ref:'RECYF-20', type:'ORGANISATIONNELLE', categorie:'REAC', nom:'Exercices de crise cyber', description:'Réaliser périodiquement des exercices de gestion de crise cyber pour éprouver les dispositifs (EE).' },
+  { ref:'RECYF-OS1', type:'ORGANISATIONNELLE', categorie:'GOUV', nom:'Recensement des systèmes d’information', description:'Entités importantes et essentielles : tenir à jour la liste des activités, des services et des systèmes qui les font fonctionner, en justifiant les exclusions.' },
+  { ref:'RECYF-OS2', type:'ORGANISATIONNELLE', categorie:'GOUV', nom:'Mise en œuvre d’un cadre de gouvernance de la sécurité numérique', description:'Entités importantes et essentielles : fixer, sous la responsabilité du dirigeant, les rôles, les politiques de sécurité et un plan pour corriger les écarts.' },
+  { ref:'RECYF-OS3', type:'ORGANISATIONNELLE', categorie:'GOUV', nom:'Maîtrise de l’écosystème', description:'Entités importantes et essentielles : connaître ses fournisseurs et prestataires informatiques et s’assurer, notamment par contrat, qu’ils respectent les exigences de sécurité.' },
+  { ref:'RECYF-OS4', type:'HUMAINE', categorie:'GOUV', nom:'Intégration de la sécurité numérique dans la gestion des ressources humaines', description:'Entités importantes et essentielles : sensibiliser les utilisateurs et les dirigeants, former les responsables du numérique et gérer la sécurité de l’arrivée au départ de chacun.' },
+  { ref:'RECYF-OS5', type:'TECHNOLOGIQUE', categorie:'PROT', nom:'Maîtrise des systèmes d’information', description:'Entités importantes et essentielles : disposer d’une cartographie des systèmes, les maintenir en état et appliquer les correctifs de sécurité.' },
+  { ref:'RECYF-OS6', type:'PHYSIQUE', categorie:'PROT', nom:'Maîtrise des accès physiques aux locaux', description:'Entités importantes et essentielles : réserver l’accès aux locaux, surtout techniques, aux personnes autorisées et encadrer les visiteurs.' },
+  { ref:'RECYF-OS7', type:'TECHNOLOGIQUE', categorie:'PROT', nom:'Sécurisation de l’architecture des systèmes d’information', description:'Entités importantes et essentielles : limiter ce qui est exposé et filtrer les échanges avec l’extérieur ; les entités essentielles cloisonnent aussi leurs systèmes.' },
+  { ref:'RECYF-OS8', type:'TECHNOLOGIQUE', categorie:'PROT', nom:'Sécurisation des accès distants aux systèmes d’information', description:'Entités importantes et essentielles : authentifier les accès venant de l’extérieur et protéger les connexions utilisées.' },
+  { ref:'RECYF-OS9', type:'TECHNOLOGIQUE', categorie:'PROT', nom:'Protection des systèmes d’information contre les codes malveillants', description:'Entités importantes et essentielles : protéger les équipements contre les logiciels malveillants ; les entités essentielles n’acceptent que des matériels dont la gestion est maîtrisée.' },
+  { ref:'RECYF-OS10', type:'TECHNOLOGIQUE', categorie:'PROT', nom:'Gestion des identités et des accès des utilisateurs aux systèmes d’information', description:'Entités importantes et essentielles : identifier chaque utilisateur, limiter ses droits à son besoin et les retirer lors d’un changement de poste ou d’un départ.' },
+  { ref:'RECYF-OS11', type:'TECHNOLOGIQUE', categorie:'PROT', nom:'Maîtrise de l’administration des systèmes d’information', description:'Entités importantes et essentielles : réserver des comptes dédiés aux administrateurs autorisés ; les entités essentielles sécurisent aussi l’administration de leurs annuaires.' },
+  { ref:'RECYF-OS12', type:'ORGANISATIONNELLE', categorie:'DEF', nom:'Identification et réaction aux incidents de sécurité', description:'Entités importantes et essentielles : se doter d’une organisation et d’outils pour repérer les événements de sécurité et y réagir.' },
+  { ref:'RECYF-OS13', type:'ORGANISATIONNELLE', categorie:'RES', nom:'Continuité et reprise d’activité', description:'Entités importantes et essentielles : sauvegarder et tester la restauration au moins une fois par an ; les entités essentielles tiennent aussi à jour des plans de continuité et de reprise.' },
+  { ref:'RECYF-OS14', type:'ORGANISATIONNELLE', categorie:'RES', nom:'Réaction aux crises d’origine cyber', description:'Entités importantes et essentielles : préparer l’organisation, les contacts et les outils de gestion de crise ; les entités essentielles en tirent aussi un retour d’expérience.' },
+  { ref:'RECYF-OS15', type:'ORGANISATIONNELLE', categorie:'RES', nom:'Exercices, tests et entraînements', description:'Entités importantes et essentielles : s’exercer régulièrement pour vérifier que l’organisation sait faire face à un incident ou à une crise.' },
+  { ref:'RECYF-OS16', type:'ORGANISATIONNELLE', categorie:'GOUV', nom:'Mise en œuvre d’une approche par les risques', description:'Entités essentielles seulement : suivre les risques, décider des mesures et accepter les risques restants sous la responsabilité du dirigeant.' },
+  { ref:'RECYF-OS17', type:'ORGANISATIONNELLE', categorie:'GOUV', nom:'Audit de la sécurité des systèmes d’information', description:'Entités essentielles seulement : planifier des audits réguliers pour vérifier l’atteinte des objectifs et le niveau de sécurité réel.' },
+  { ref:'RECYF-OS18', type:'TECHNOLOGIQUE', categorie:'PROT', nom:'Sécurisation de la configuration des ressources des systèmes d’information', description:'Entités essentielles seulement : n’installer que les logiciels nécessaires et configurer les équipements de façon sûre.' },
+  { ref:'RECYF-OS19', type:'TECHNOLOGIQUE', categorie:'PROT', nom:'Administration des systèmes d’information depuis des ressources dédiées', description:'Entités essentielles seulement : administrer les systèmes depuis des postes maîtrisés et par des flux séparés et protégés.' },
+  { ref:'RECYF-OS20', type:'TECHNOLOGIQUE', categorie:'DEF', nom:'Supervision de la sécurité des systèmes d’information', description:'Entités essentielles seulement : analyser les journaux et événements de sécurité sous 24 heures au plus, les conserver au moins trois mois et améliorer la détection en continu.' },
 ]
 
 // ─────────────────────────────────────────────────────────────────────────────

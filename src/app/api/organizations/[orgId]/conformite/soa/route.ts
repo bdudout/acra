@@ -9,6 +9,7 @@ import { motifRefusSoa } from '@/lib/soa-acces'
 import { type UserRole } from '@/lib/permissions'
 import { sanitizeConformite, conformiteStats } from '@/lib/conformite'
 import { getExigencesFor, listReferentiels } from '@/lib/referentiel.server'
+import { avecAnciennesExigences } from '@/lib/anciennes-exigences'
 import { getServerT, getServerLocale } from '@/lib/i18n'
 import { toCsvCell } from '@/lib/spreadsheet-safe'
 import { buildSoaExport, libellerCategoriesSoa, type SoaControleLite } from '@/lib/soa-export'
@@ -66,7 +67,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ orgI
   const entries = sanitizeConformite(conf?.entries)
   const byRef = new Map(entries.map(e => [e.ref, e]))
   // Contrôles résolus par le résolveur unifié (cyber livré + GRC + custom).
-  const controles = await getExigencesFor(referentiel, orgId, locale)
+  const controles = avecAnciennesExigences(referentiel, await getExigencesFor(referentiel, orgId, locale), byRef.keys(), locale)
   const stats = conformiteStats(entries, controles.length)
   // Catégorie affichée = libellé localisé (ex. DORA : intitulé officiel du chapitre), pas le code (« ICT »).
   const categories = getFrameworkCategories(referentiel, locale)

@@ -28,6 +28,7 @@ import { getServerT, getServerLocale } from '@/lib/i18n'
 import { formatDate } from '@/lib/format'
 import { sanitizeConformite, conformiteStats, deriveNonConformites } from '@/lib/conformite'
 import { getFrameworkControles, FRAMEWORK_META, type FrameworkId } from '@/lib/frameworks-data'
+import { avecAnciennesExigences } from '@/lib/anciennes-exigences'
 import ConformiteTrackingCard, { type ConformiteCardRow } from '@/components/ConformiteTrackingCard'
 import ATraiterClient from '@/components/ATraiterClient'
 import { accueilRole } from '@/lib/accueil-role'
@@ -138,7 +139,7 @@ export default async function DashboardPage() {
       const entries = sanitizeConformite((a as any).cadrage?.socleSecurite)
       if (entries.length === 0) return null
       const ref = ((a as any).referentielMesures ?? 'ISO27001') as FrameworkId
-      const controles = getFrameworkControles(ref, (a as any).cadrage?.customControles as any[], locale)
+      const controles = avecAnciennesExigences(ref, getFrameworkControles(ref, (a as any).cadrage?.customControles as any[], locale), entries.map(e => e.ref), locale)
       const nomByRef = new Map(controles.map(c => [c.ref, c.nom]))
       const canEdit = canEditAnalyse(
         { id: userId, role: resolveAnalyseRole(userRole, a.organizationId, rolesParOrg.get(a.organizationId ?? '') ?? null) },
@@ -176,7 +177,7 @@ export default async function DashboardPage() {
   const orgRows: ConformiteCardRow[] = orgConformites.map(oc => {
     const entries = sanitizeConformite(oc.entries)
     const ref = (oc.referentiel ?? 'ISO27001') as FrameworkId
-    const controles = getFrameworkControles(ref, undefined, locale)
+    const controles = avecAnciennesExigences(ref, getFrameworkControles(ref, undefined, locale), entries.map(e => e.ref), locale)
     const nomByRef = new Map(controles.map(c => [c.ref, c.nom]))
     return {
       key: `org:${oc.organizationId}:${oc.referentiel}`,

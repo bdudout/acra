@@ -14,6 +14,7 @@ import { evaluerKri, synthetiserKri, type KriSens, type KriStatut } from './kri'
 import { sanitizeMaturites, maturityStats, isMaturityLevel } from './maturity'
 import { maturityReferentiels } from './maturity.server'
 import { getExigencesFor } from './referentiel.server'
+import { avecAnciennesExigences } from '@/lib/anciennes-exigences'
 import { voyantAppetit, voyantMaturite, voyantKri, voyantGlobal, type Voyant } from './ras-rad'
 import type { Locale, Translations } from './i18n'
 
@@ -50,7 +51,7 @@ export async function loadRasRad(orgId: string, locale: Locale, t: Translations)
     for (const row of rows) {
       const hasProfile = isMaturityLevel(row.maturiteCible) || Object.keys(sanitizeMaturites(row.maturites)).length > 0
       if (!hasProfile || !noms.has(row.referentiel)) continue
-      const items = (await getExigencesFor(row.referentiel, orgId, locale)).map(e => ({ ref: e.ref, categorie: e.categorie || '—' }))
+      const items = avecAnciennesExigences(row.referentiel, await getExigencesFor(row.referentiel, orgId, locale), Object.keys(sanitizeMaturites(row.maturites)), locale).map(e => ({ ref: e.ref, categorie: e.categorie || '—' }))
       const s = maturityStats(items, sanitizeMaturites(row.maturites, new Set(items.map(i => i.ref))), row.maturiteCible)
       const voyant = voyantMaturite(s)
       maturite.push({ code: row.referentiel, nom: noms.get(row.referentiel)!, cible: row.maturiteCible, averageCurrent: s.averageCurrent, averageTarget: s.averageTarget, belowTarget: s.belowTarget, assessed: s.assessed, total: s.total, voyant })

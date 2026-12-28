@@ -45,6 +45,7 @@ const OPTIONS: Option[] = [
   { champ: 'profilsOperationnelsActive', titre: f.profilsOperationnelsTitle, module: 'profilsOperationnels', menu: fr.nav.grpConformite },
   { champ: 'homologationsActive', titre: f.homologationsTitle, module: 'homologations', menu: fr.nav.grpConformite },
   { champ: 'soaLectureSeuleActive', titre: f.soaLectureSeuleTitle, module: 'soaLectureSeule', menu: fr.nav.grpConformite },
+  { champ: 'nis2Active', titre: f.nis2Title, module: 'nis2', menu: fr.nav.grpConformite },
   { champ: 'reglementaireActive', titre: f.reglementaireTitle, module: 'reglementaire', menu: fr.nav.grpReglementaire },
   { champ: 'rapportsGrcActive', titre: f.rapportsGrcTitle, module: 'rapportsGrc', menu: fr.nav.grpReglementaire },
   { champ: 'petiteStructure', titre: f.petiteStructureTitle, menu: f.groupeGeneral },

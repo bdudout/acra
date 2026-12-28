@@ -23,7 +23,7 @@ vi.mock('@/components/BrandingProvider', () => ({ useBranding: () => ({ nom: 'AC
 vi.mock('@/components/GlobalSearch', () => ({ default: () => <span>Recherche</span> }))
 vi.mock('@/components/OrgSwitcher', () => ({ default: () => <span>Organisation</span> }))
 vi.mock('@/components/ATraiterLien', () => ({ default: () => <span>À traiter</span> }))
-vi.mock('@/lib/nav-modules-cache', () => ({
+vi.mock('@/lib/nav-modules-cache', () => ({ NAV_MODULES_CHANGES: 'acra:nav-modules-changes',
   peekNavModules: () => ({ registre: true, incidents: true, controles: true, audit: true, kri: true, reglementaire: true, profilsOperationnels: true }),
   loadNavModules: vi.fn(), setCachedNavModules: vi.fn(), clearNavModulesCache: vi.fn(),
 }))

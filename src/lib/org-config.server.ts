@@ -72,6 +72,7 @@ export const CONFIG_SELECT = {
   soaLectureSeuleActive: true,
   plansPrivesSecondeLigneActive: true,
   ajustementsAccordPorteurActive: true,
+  nis2Active: true,
   memeValideurDeuxNiveauxActive: true,
   mcpActive: true,
   echelleMaturite: true,
@@ -110,6 +111,24 @@ export async function getOrgConfig(orgId: string | null | undefined): Promise<Or
   const chainSelfFirst = idsRootToSelf.slice().reverse().map(id => byId.get(id) ?? null)
   return applyInstancePolicy(resolveOrgConfig(chainSelfFirst))
 }
+
+/** Configurations effectives de plusieurs organisations en trois lectures (vues de groupe) : même résultat que getOrgConfig pour chacune. */
+export async function getOrgConfigs(orgIds: readonly string[]): Promise<Map<string, OrgConfigResolved>> {
+  const ids = [...new Set(orgIds)]
+  if (ids.length === 0) return new Map()
+  const orgs = await prisma.organization.findMany({ where: { id: { in: ids } }, select: { id: true, path: true } })
+  const chemins = new Map(orgs.map(o => [o.id, o.path?.split('/').filter(Boolean) ?? []]))
+  const chaine = (id: string) => { const c = chemins.get(id); return c?.length ? c : [id] }
+  const [rows, instance] = await Promise.all([
+    prisma.organizationConfig.findMany({ where: { id: { in: [...new Set(ids.flatMap(chaine))] } }, select: { id: true, ...CONFIG_SELECT } }),
+    lirePolitiqueInstance().catch(() => undefined),
+  ])
+  const byId = new Map(rows.map(r => [r.id, r as unknown as RawOrgConfig]))
+  return new Map(await Promise.all(ids.map(async id =>
+    [id, await applyInstancePolicy(resolveOrgConfig(chaine(id).slice().reverse().map(x => byId.get(x) ?? null)), instance)] as const)))
+}
+
+const lirePolitiqueInstance = () => prisma.configuration.findUnique({ where: { id: 'global' }, select: { modulesPolicy: true } })
 
 /** Configuration héritée par l'organisation (arbre), SANS la politique d'instance : les choix réels de l'organisation et de ses ancêtres. */
 async function getOrgConfigSansPolitique(orgId: string): Promise<OrgConfigResolved> {
@@ -171,11 +190,9 @@ export async function upsertOrgConfigSiInchange(orgId: string, data: Record<stri
  * config d'organisation : point UNIQUE où l'activation effective d'un module est
  * résolue (FORCE_ON/FORCE_OFF surplombent le toggle de l'org). Best-effort.
  */
-async function applyInstancePolicy(cfg: OrgConfigResolved): Promise<OrgConfigResolved> {
+async function applyInstancePolicy(cfg: OrgConfigResolved, instance?: { modulesPolicy: unknown } | null): Promise<OrgConfigResolved> {
   try {
-    const inst = await prisma.configuration.findUnique({
-      where: { id: 'global' }, select: { modulesPolicy: true },
-    })
+    const inst = instance !== undefined ? instance : await lirePolitiqueInstance()
     const policy = sanitizeModulesPolicy(inst?.modulesPolicy)
     const quatreYeux = resoudreQuatreYeux(cfg.quatreYeuxNiveau, cfg.quatreYeuxActions, policy.quatreYeux)
     return {
@@ -202,6 +219,7 @@ async function applyInstancePolicy(cfg: OrgConfigResolved): Promise<OrgConfigRes
       soaLectureSeuleActive: resolveModuleActivation(policy.soaLectureSeule, cfg.soaLectureSeuleActive),
       plansPrivesSecondeLigneActive: resolveModuleActivation(policy.plansPrivesSecondeLigne, cfg.plansPrivesSecondeLigneActive),
       ajustementsAccordPorteurActive: resolveModuleActivation(policy.ajustementsAccordPorteur, cfg.ajustementsAccordPorteurActive),
+      nis2Active: resolveModuleActivation(policy.nis2, cfg.nis2Active),
       memeValideurDeuxNiveauxActive: resolveModuleActivation(policy.memeValideurDeuxNiveaux, cfg.memeValideurDeuxNiveauxActive),
       quatreYeuxNiveau: quatreYeux.niveau,
       quatreYeuxActions: quatreYeux.actions,

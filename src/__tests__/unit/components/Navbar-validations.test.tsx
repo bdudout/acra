@@ -18,7 +18,7 @@ vi.mock('@/components/BrandingProvider', () => ({ useBranding: () => ({ nom: 'AC
 vi.mock('@/components/GlobalSearch', () => ({ default: () => <span>Recherche</span> }))
 vi.mock('@/components/OrgSwitcher', () => ({ default: () => <span>Organisation</span> }))
 vi.mock('@/components/ATraiterLien', () => ({ default: () => <span>À traiter</span> }))
-vi.mock('@/lib/nav-modules-cache', () => ({
+vi.mock('@/lib/nav-modules-cache', () => ({ NAV_MODULES_CHANGES: 'acra:nav-modules-changes',
   peekNavModules: () => ({ registre: true, incidents: true, controles: true, audit: true, kri: true, reglementaire: true, profilsOperationnels: true }),
   loadNavModules: vi.fn(), setCachedNavModules: vi.fn(), clearNavModulesCache: vi.fn(),
 }))
@@ -49,6 +49,14 @@ describe('Navbar — compteur de validations', () => {
     const avant = lectures()
     await act(async () => { window.dispatchEvent(new Event('acra:validations-changees')) })
     expect(lectures()).toBe(avant + 1)
+  })
+  it('un changement de statut NIS 2 fait relire les entrées du menu', async () => {
+    render(<Navbar />)
+    await act(async () => {})
+    const modules = () => fetchMock.mock.calls.filter(c => c[0] === '/api/modules').length
+    const avant = modules()
+    await act(async () => { window.dispatchEvent(new Event('acra:nav-modules-changes')) })
+    expect(modules()).toBe(avant + 1)
   })
   it('le libellé « en attente » des pastilles vient de l’i18n', async () => {
     const source = (await import('node:fs')).readFileSync('src/components/Navbar.tsx', 'utf8')

@@ -15,7 +15,7 @@
  * ⚠️ Règle d'or : le GATING (qui voit quoi) reste identique au comportement
  * historique — on ne change que la DISPOSITION selon le mode, jamais les droits.
  */
-import { isAdminRole, hasGlobalReadDispositif, canManageRopa, peutLireRegistreIa, type UserRole } from './permissions'
+import { isAdminRole, peutLireConformite, hasGlobalReadDispositif, canManageRopa, peutLireRegistreIa, type UserRole } from './permissions'
 import { accesEcranSoa } from './soa-acces'
 
 /** État effectif des modules GRC optionnels (renvoyé par /api/modules). */
@@ -47,6 +47,8 @@ export interface NavModules {
   strategie?: boolean
   /** Option d'organisation `soaLectureSeuleActive` : Lecteur et Métier accèdent à la SoA (lib/soa-acces.accesEcranSoa). */
   soaLectureSeule?: boolean
+  /** Préparation NIS 2 : option active ET organisation susceptible d'être concernée (lib/nis2-preparation.lienNis2Pertinent). */
+  nis2?: boolean
   /** Rôle EFFECTIF dans l'organisation active (affichage du menu seulement) ; absent tant que /api/modules n'a pas répondu. */
   role?: UserRole
 }
@@ -58,7 +60,7 @@ export type NavKey =
   | 'registre' | 'campagnes' | 'cartographie' | 'pilotage' | 'processus'
   | 'incidents' | 'controles' | 'campagnesControle' | 'questionnaires' | 'audit' | 'kri'
   | 'reglementaire' | 'registreTic' | 'suiviRegulateur' | 'ropa' | 'profilsOperationnels' | 'appetence' | 'testsResilience' | 'projets' | 'rapports' | 'programme' | 'strategie'
-  | 'homologations' | 'registreIa'
+  | 'homologations' | 'registreIa' | 'nis2'
   // « recertification » (revues d'habilitations) : pas de clé de navigation tant que le module n'a pas d'écran (lot P5 hors périmètre).
 
 /** Identifiant d'un groupe déroulant (→ libellé i18n résolu par le composant). */
@@ -108,6 +110,8 @@ export function buildNav(role: UserRole, modules: NavModules): NavModel {
   // Conformité : gouvernance et analyste (lecture du tableau de bord) ; Lecteur et Métier seulement si l'organisation
   // leur ouvre la SoA (écran restreint aux téléchargements, accesEcranSoa) ; référentiels et documents : gouvernance.
   if (accesEcranSoa(role, { soaLectureSeuleActive: !!modules.soaLectureSeule })) gouvernance.push('conformite')
+  // Préparation NIS 2 : mêmes lecteurs que l'écran Conformité complet.
+  if (modules.nis2 && peutLireConformite(role)) gouvernance.push('nis2')
   if (canGovern) gouvernance.push('referentiels', 'documents')
   if (modules.profilsOperationnels && canGovern) gouvernance.push('profilsOperationnels')
   if (canDerog) gouvernance.push('derogations')

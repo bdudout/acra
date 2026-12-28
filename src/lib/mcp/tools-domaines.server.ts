@@ -21,6 +21,7 @@ import { getEffectiveScaleConfig } from '@/lib/configuration-server'
 import { baseRisques, filtrerRisques, lireNiveau, syntheseRisques } from '@/lib/risk-items-liste'
 import { chargerRisquesLegers } from '@/lib/risk-items-liste.server'
 import { listReferentiels, getExigencesFor } from '@/lib/referentiel.server'
+import { avecAnciennesExigences } from '@/lib/anciennes-exigences'
 import { conformiteStats, sanitizeConformite } from '@/lib/conformite'
 import { accesResultats } from '@/lib/acces-resultats.server'
 import { visibiliteMission } from '@/lib/acces-resultats'
@@ -247,9 +248,9 @@ export const readConformiteTool = outil({
     ])
     // Liste bornée à MAX_SUIVIS : le total réel n'est compté que si la limite est atteinte.
     const suivisTotal = suivis.length < MAX_SUIVIS ? suivis.length : await prisma.conformite.count({ where: whereSuivis })
-    const exigencesPar = new Map<string, Map<string, string>>()
+    const exigencesPar = new Map<string, Awaited<ReturnType<typeof getExigencesFor>>>()
     for (const s of suivis) if (!exigencesPar.has(s.referentiel)) {
-      exigencesPar.set(s.referentiel, new Map((await getExigencesFor(s.referentiel, orgId, 'fr')).map(e => [e.ref, e.nom])))
+      exigencesPar.set(s.referentiel, await getExigencesFor(s.referentiel, orgId, 'fr'))
     }
     return toolText({
       niveau: cfg.conformiteNiveau,
@@ -257,8 +258,8 @@ export const readConformiteTool = outil({
       suivisTronques: suivisTotal > suivis.length,
       referentielsActives: referentiels.filter(r => r.actif && (!code || r.code === code)).map(r => ({ code: r.code, nom: r.nom, version: r.version, nbExigences: r.nbExigences })),
       suivis: suivis.map(s => {
-        const exigences = exigencesPar.get(s.referentiel) ?? new Map<string, string>()
         const entries = sanitizeConformite(s.entries)
+        const exigences = new Map(avecAnciennesExigences(s.referentiel, exigencesPar.get(s.referentiel) ?? [], entries.map(e => e.ref), 'fr').map(e => [e.ref, e.nom]))
         const ecarts = entries.filter(e => e.statut === 'partiel' || e.statut === 'non_conforme')
         return {
           id: s.id, referentiel: s.referentiel, entite: s.entite || null, nom: s.nom ?? null, misAJour: jour(s.updatedAt),
