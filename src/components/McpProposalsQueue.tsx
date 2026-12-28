@@ -94,9 +94,9 @@ export default function McpProposalsQueue() {
     </label>
   )
   const statutLabel: Record<string, string> = { EN_ATTENTE: m.statutEnAttente, ACCEPTEE: m.statutAcceptee, REJETEE: m.statutRejetee, EXPIREE: m.statutExpiree }
-  // Audit UX C6 : sans filtre (hors statut) et file vide, seul le statut reste proposé (accès à l'historique).
+  // Audit UX C6 : sans filtre (hors statut) et file vide ou en premier chargement, seul le statut reste proposé (accès à l'historique).
   const autresFiltres = !!(filtres.nature || filtres.type || filtres.ancre || filtres.emetteur)
-  const barreReduite = !loading && items.length === 0 && !autresFiltres
+  const barreReduite = items.length === 0 && !autresFiltres
   const barre = (
     <div className="flex flex-wrap gap-3 mb-4">
       {!barreReduite && <>

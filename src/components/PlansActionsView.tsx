@@ -187,6 +187,8 @@ export default function PlansActionsView({ orgId, peutGerer = false }: Props) {
   const chargementInitial = liste.loading && !liste.data
   // Audit UX C5 : aucune action du tout (synthèse calculée avant les filtres) → message dédié, sans KPI ni filtres.
   const aucuneAction = !chargementInitial && summary?.total === 0
+  // Compteurs et filtres attendent la première réponse : affichés avant, ils disparaîtraient sous les yeux quand le plan est vide.
+  const avecContenu = !chargementInitial && !aucuneAction
 
   const fmtDate = (d: Date | null) =>
     d ? new Intl.DateTimeFormat(locale, { day: '2-digit', month: '2-digit', year: 'numeric' }).format(d) : t.plansActions.sansEcheance
@@ -226,7 +228,7 @@ export default function PlansActionsView({ orgId, peutGerer = false }: Props) {
     <div>
       {/* En-tête */}
       <EnTetePage titre={t.plansActions.title} sousTitre={<p className="max-w-3xl">{t.plansActions.subtitle}</p>}
-        actions={!aucuneAction && (
+        actions={avecContenu && (
           <a href={`/api/actions/export${filtresUrl ? `?${filtresUrl}` : ''}`} download title={l.exporterAide} className="btn-secondary inline-flex min-h-10 items-center gap-2 text-sm pointer-coarse:min-h-11">
             <Download size={16} aria-hidden="true" />{l.exporter}
           </a>
@@ -240,7 +242,7 @@ export default function PlansActionsView({ orgId, peutGerer = false }: Props) {
         <button type="button" aria-pressed={mine} onClick={() => liste.definir({ mine: '1' })}
           className={bascule(mine, 'rounded-r-lg border-l border-gray-300')}>{m.miennes}</button>
       </div>
-      {!aucuneAction && (
+      {avecContenu && (
         <div role="group" aria-label={vues.vue} className="inline-flex rounded-lg border border-gray-300 bg-white text-sm font-medium">
           <button type="button" aria-pressed={!enFeuille} onClick={() => liste.definir({ vue: null })} className={bascule(!enFeuille, 'rounded-l-lg')}>{vues.liste}</button>
           <button type="button" aria-pressed={enFeuille} onClick={() => liste.definir({ vue: 'feuille' })} className={bascule(enFeuille, 'rounded-r-lg border-l border-gray-300')}>{vues.feuille}</button>
@@ -263,13 +265,15 @@ export default function PlansActionsView({ orgId, peutGerer = false }: Props) {
         </section>
       )}
 
+      {chargementInitial && <p role="status" className="rounded-lg border border-gray-200 bg-white px-3 py-8 text-center text-gray-600">{t.pagination.chargement}</p>}
       {aucuneAction && (
-        <p role="status" className="rounded-lg border border-gray-200 bg-white px-3 py-8 text-center text-gray-600">
-          {mine ? m.aucuneAttribuee : t.plansActions.aucuneAction}
-        </p>
+        <div role="status" className="rounded-lg border border-gray-200 bg-white px-3 py-8 text-center text-gray-600">
+          <Illustration id="V7" />
+          <p>{mine ? m.aucuneAttribuee : t.plansActions.aucuneAction}</p>
+        </div>
       )}
 
-      {!aucuneAction && <>
+      {avecContenu && <>
       {/* Compteurs */}
       <dl className="mb-6 flex flex-wrap gap-x-10 gap-y-3">
         {[
