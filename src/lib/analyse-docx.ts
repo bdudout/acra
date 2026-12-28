@@ -12,6 +12,7 @@ import {
 import { libellePalier } from './niveaux-risque-i18n'
 import { buildMatrixGrid, matrixModelFromConfig, type MatrixGrid } from './risk-matrix-grid'
 import { cleLibelleStatut } from '@/lib/analyse-statut-affichage'
+import { kickerMethode } from '@/lib/kicker-methode'
 
 type Any = Record<string, unknown> // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -25,7 +26,7 @@ const s = (v: unknown): string => (typeof v === 'string' ? v : v == null ? '' : 
 const num = (v: unknown): number => (Number(v) || 0)
 
 interface L {
-  coverKicker: string; org: string; secteur: string; version: string; statut: string; generatedOn: string
+  org: string; secteur: string; version: string; statut: string; generatedOn: string
   statutAnalyse: Record<string, string>; mentionLabels: Record<string, string>
   perimetre: string; valeursMetier: string; biensSupports: string
   srOv: string; thSource: string; thCat: string; thPert: string; thOv: string
@@ -41,7 +42,7 @@ interface L {
 
 const FR: L = {
   matrixTitle: 'Matrice des risques', matrixInitial: 'Risque brut', matrixResidual: 'Après traitement', axisG: 'Gravité →', axisV: 'Vraisemblance ↑', matrixLegend: 'Niveaux',
-  coverKicker: 'Analyse de risques cyber — EBIOS Risk Manager', org: 'Organisation', secteur: 'Secteur', version: 'Version', statut: 'Statut', generatedOn: 'Généré le',
+  org: 'Organisation', secteur: 'Secteur', version: 'Version', statut: 'Statut', generatedOn: 'Généré le',
   statutAnalyse: { EN_COURS: 'En cours', SOUMIS: 'Soumis', APPROUVE: 'Approuvé', REJETE: 'Rejeté', TERMINE: 'Terminé', ARCHIVE: 'Archivé' },
   mentionLabels: { NON_PROTEGEE: 'Non protégée', SENSIBLE: 'Sensible', RESTREINTE: 'Diffusion restreinte', CONFIDENTIELLE: 'Confidentielle' },
   perimetre: 'Périmètre de l’étude', valeursMetier: 'Valeurs métier', biensSupports: 'Biens supports',
@@ -58,7 +59,7 @@ const FR: L = {
 
 const EN: L = {
   matrixTitle: 'Risk matrix', matrixInitial: 'Initial risk', matrixResidual: 'After treatment', axisG: 'Severity →', axisV: 'Likelihood ↑', matrixLegend: 'Levels',
-  coverKicker: 'Cyber risk analysis — EBIOS Risk Manager', org: 'Organisation', secteur: 'Sector', version: 'Version', statut: 'Status', generatedOn: 'Generated on',
+  org: 'Organisation', secteur: 'Sector', version: 'Version', statut: 'Status', generatedOn: 'Generated on',
   statutAnalyse: { EN_COURS: 'In progress', SOUMIS: 'Submitted', APPROUVE: 'Approved', REJETE: 'Rejected', TERMINE: 'Completed', ARCHIVE: 'Archived' },
   mentionLabels: { NON_PROTEGEE: 'Unrestricted', SENSIBLE: 'Sensitive', RESTREINTE: 'Restricted', CONFIDENTIELLE: 'Confidential' },
   perimetre: 'Study scope', valeursMetier: 'Business values', biensSupports: 'Supporting assets',
@@ -75,7 +76,7 @@ const EN: L = {
 
 const DE: L = {
   matrixTitle: 'Risikomatrix', matrixInitial: 'Bruttorisiko', matrixResidual: 'Nach Behandlung', axisG: 'Schwere →', axisV: 'Wahrscheinlichkeit ↑', matrixLegend: 'Stufen',
-  coverKicker: 'Cyber-Risikoanalyse — EBIOS Risk Manager', org: 'Organisation', secteur: 'Branche', version: 'Version', statut: 'Status', generatedOn: 'Erstellt am',
+  org: 'Organisation', secteur: 'Branche', version: 'Version', statut: 'Status', generatedOn: 'Erstellt am',
   statutAnalyse: { EN_COURS: 'In Bearbeitung', SOUMIS: 'Eingereicht', APPROUVE: 'Genehmigt', REJETE: 'Abgelehnt', TERMINE: 'Abgeschlossen', ARCHIVE: 'Archiviert' },
   mentionLabels: { NON_PROTEGEE: 'Nicht eingestuft', SENSIBLE: 'Sensibel', RESTREINTE: 'Eingeschränkt', CONFIDENTIELLE: 'Vertraulich' },
   perimetre: 'Untersuchungsumfang', valeursMetier: 'Geschäftswerte', biensSupports: 'Unterstützende Werte',
@@ -92,7 +93,7 @@ const DE: L = {
 
 const ES: L = {
   matrixTitle: 'Matriz de riesgos', matrixInitial: 'Riesgo bruto', matrixResidual: 'Tras el tratamiento', axisG: 'Gravedad →', axisV: 'Probabilidad ↑', matrixLegend: 'Niveles',
-  coverKicker: 'Análisis de riesgos cibernéticos — EBIOS Risk Manager', org: 'Organización', secteur: 'Sector', version: 'Versión', statut: 'Estado', generatedOn: 'Generado el',
+  org: 'Organización', secteur: 'Sector', version: 'Versión', statut: 'Estado', generatedOn: 'Generado el',
   statutAnalyse: { EN_COURS: 'En curso', SOUMIS: 'Enviado', APPROUVE: 'Aprobado', REJETE: 'Rechazado', TERMINE: 'Finalizado', ARCHIVE: 'Archivado' },
   mentionLabels: { NON_PROTEGEE: 'Sin clasificar', SENSIBLE: 'Sensible', RESTREINTE: 'Restringido', CONFIDENTIELLE: 'Confidencial' },
   perimetre: 'Alcance del estudio', valeursMetier: 'Valores de negocio', biensSupports: 'Activos de soporte',
@@ -109,7 +110,7 @@ const ES: L = {
 
 const IT: L = {
   matrixTitle: 'Matrice dei rischi', matrixInitial: 'Rischio lordo', matrixResidual: 'Dopo il trattamento', axisG: 'Gravità →', axisV: 'Probabilità ↑', matrixLegend: 'Livelli',
-  coverKicker: 'Analisi dei rischi cyber — EBIOS Risk Manager', org: 'Organizzazione', secteur: 'Settore', version: 'Versione', statut: 'Stato', generatedOn: 'Generato il',
+  org: 'Organizzazione', secteur: 'Settore', version: 'Versione', statut: 'Stato', generatedOn: 'Generato il',
   statutAnalyse: { EN_COURS: 'In corso', SOUMIS: 'Inviato', APPROUVE: 'Approvato', REJETE: 'Respinto', TERMINE: 'Completato', ARCHIVE: 'Archiviato' },
   mentionLabels: { NON_PROTEGEE: 'Non classificato', SENSIBLE: 'Sensibile', RESTREINTE: 'Riservato', CONFIDENTIELLE: 'Confidenziale' },
   perimetre: 'Perimetro dello studio', valeursMetier: 'Valori di business', biensSupports: 'Beni di supporto',
@@ -191,7 +192,7 @@ export async function renderAnalyseDocx(analyse: Any, config: Any | null, locale
   const children: (Paragraph | Table)[] = []
 
   // ── Couverture ──
-  children.push(new Paragraph({ spacing: { after: 60 }, children: [new TextRun({ text: L.coverKicker.toUpperCase(), color: PRIMARY, bold: true, size: 18 })] }))
+  children.push(new Paragraph({ spacing: { after: 60 }, children: [new TextRun({ text: kickerMethode(analyse.methode, locale).toUpperCase(), color: PRIMARY, bold: true, size: 18 })] }))
   children.push(new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun({ text: s(analyse.nom) || 'Analyse' })] }))
   const metaLine: string[] = []
   if (analyse.organisation) metaLine.push(`${L.org} : ${s(analyse.organisation)}`)

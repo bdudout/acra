@@ -43,6 +43,14 @@ describe('GET /api/export/[id] — méthodes directes', () => {
     expect(auditLog).toHaveBeenCalledWith('EXPORT', expect.objectContaining({ targetId: 'an1', details: { format: 'xlsx', methode: 'ISO_27005' } }))
   })
 
+  it('json : téléchargé, avec le contenu attendu par l’import', async () => {
+    const res = await GET(req('format=json'), P)
+    expect(res.headers.get('Content-Disposition')).toBe('attachment; filename="acra-SI-Sant-.json"')
+    expect(res.headers.get('Content-Type')).toContain('application/json')
+    const { analyse } = await res.json()
+    expect(analyse.nom).toBe('SI Santé'); expect(analyse).not.toHaveProperty('accesUtilisateurs')
+  })
+
   it('plans d’action cloisonnés : organisation de l’analyse ET liens RISQUE_ANALYSE de cette analyse', async () => {
     await GET(req('format=xlsx'), P)
     expect((planFindMany.mock.calls[0][0] as { where: unknown }).where).toEqual({ organizationId: 'orgA', liens: { some: { type: 'RISQUE_ANALYSE', ref: 'an1' } } })

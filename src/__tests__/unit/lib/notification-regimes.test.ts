@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   CATALOGUE_REGIMES, resolveRegimes, sanitizeRegimesConfig, regimeApplicable, calculerHorloges,
-  sanitizeNotifications, marquerSoumis, retirerSoumission,
+  sanitizeNotifications, marquerSoumis, retirerSoumission, erreurDateDepot, echeanceAffichee,
 } from '@/lib/notification-regimes'
 
 const T0 = new Date('2026-09-29T08:00:00Z')
@@ -166,5 +166,35 @@ describe('régimes bancaires et FTC des États-Unis', () => {
     const t0 = new Date('2026-10-02T12:00:00Z')
     const h = calculerHorloges({ connaissance: t0, attributs: { regimes: ['FTC_SAFEGUARDS'] }, notifications: [] }, regimes, t0)
     expect(h[0].phases[0].echeance!.toISOString()).toBe('2026-11-01T12:00:00.000Z')
+  })
+})
+
+describe('erreurDateDepot', () => {
+  const now = new Date('2026-10-10T12:00:00Z')
+  const d = (s: string) => new Date(s)
+  it('futur, avec cinq minutes de tolérance', () => {
+    expect(erreurDateDepot(d('2026-10-10T12:04:00Z'), null, now)).toBeNull()
+    expect(erreurDateDepot(d('2026-10-10T12:06:00Z'), null, now)).toBe('depot_futur')
+  })
+  it('fuseau inconnu : seul un dépôt antérieur au jour de détection partout dans le monde est refusé', () => {
+    expect(erreurDateDepot(d('2026-10-04T23:00:00Z'), d('2026-10-05T00:00:00Z'), now)).toBeNull()
+    expect(erreurDateDepot(d('2026-10-04T09:00:00Z'), d('2026-10-05T00:00:00Z'), now)).toBe('depot_avant_detection')
+    expect(erreurDateDepot(d('2026-10-04T09:00:00Z'), d('2026-10-05T00:00:00Z'), now, 99999)).toBe('depot_avant_detection')
+  })
+})
+
+describe('echeanceAffichee : détection sans heure', () => {
+  const minuit = (h: number) => (a: number, m: number, j: number) => new Date(Date.UTC(a, m, j, h))
+  const p = (ancre: string | null, echeance: string | null) => ({ ancre, echeance })
+  it('à l’est de UTC : l’échéance part de minuit local, donc plus tôt', () => {
+    expect(echeanceAffichee(p('2026-12-05T00:00:00.000Z', '2026-12-06T00:00:00.000Z'), minuit(-1))!.toISOString()).toBe('2026-12-05T23:00:00.000Z') // 6 décembre 00:00 à Paris
+  })
+  it('jamais plus tard que l’échéance calculée (ouest de UTC)', () => {
+    expect(echeanceAffichee(p('2026-12-05T00:00:00.000Z', '2026-12-06T00:00:00.000Z'), minuit(5))!.toISOString()).toBe('2026-12-06T00:00:00.000Z')
+  })
+  it('heure connue, départ inconnu ou absent : échéance inchangée', () => {
+    expect(echeanceAffichee(p('2026-12-05T08:30:00.000Z', '2026-12-06T08:30:00.000Z'), minuit(-1))!.toISOString()).toBe('2026-12-06T08:30:00.000Z')
+    expect(echeanceAffichee(p(null, '2026-12-06T00:00:00.000Z'), minuit(-1))!.toISOString()).toBe('2026-12-06T00:00:00.000Z')
+    expect(echeanceAffichee(p(null, null))).toBeNull()
   })
 })

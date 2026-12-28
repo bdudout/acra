@@ -28,6 +28,7 @@ interface RecentEvent {
   action:    string
   userEmail: string | null
   createdAt: string
+  details?:  string | null
 }
 
 const ACTION_ICONS: Record<string, LucideIcon> = {
@@ -173,7 +174,7 @@ export default function AdminDashboardPage() {
                   {(() => { const AI = ACTION_ICONS[ev.action] ?? Pin; return <span className="shrink-0 text-gray-500"><AI size={16} aria-hidden="true" /></span> })()}
                   <div className="flex-1 min-w-0">
                     {/* Libellé d'abord ; le code exact reste lisible pour la recherche et l'export. */}
-                    {libelleActionAudit(t, ev.action) && <div className="text-sm font-medium text-gray-800">{libelleActionAudit(t, ev.action)}</div>}
+                    {libelleActionAudit(t, ev.action, ev.details) && <div className="text-sm font-medium text-gray-800">{libelleActionAudit(t, ev.action, ev.details)}</div>}
                     <code className="block font-mono text-xs text-gray-600 break-all">{ev.action}</code>
                     <div className="text-sm text-gray-600 wrap-anywhere">
                       {ev.userEmail ?? '—'} · {formatDateTime(ev.createdAt, locale)}

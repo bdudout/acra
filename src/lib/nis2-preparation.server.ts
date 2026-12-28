@@ -5,6 +5,7 @@ import { prisma } from './prisma'
 import { avancement, calculerEtapes, ecartsSansAction, estFinanciere, horsStatut, lienNis2Pertinent, mesuresPour, mesuresRecyf, prochaineEtape, recyfObligatoire, refsApplicables,
   type EtapeId, type EtapeNis2, type HorsStatut, type MesuresNis2, type ReponsesNis2, type StatutNis2 } from './nis2-preparation'
 import { sanitizeConformite } from './conformite'
+import { resolveIncidentsConfig } from './incidents-config'
 import { isEntiteLevelConformite, usesConformiteEntity } from './conformite-config'
 import { sanitizeRefs, statutEffectifTraitement } from './conformite-traitement'
 import { FRAMEWORK_IDS, FRAMEWORK_META, getFrameworkControles, type FrameworkId } from './frameworks-data'
@@ -42,6 +43,7 @@ export interface PreparationVue {
   mesures: MesuresNis2 & { referentiel: string; nom: string; nis2Couvertes: number | null }
   ecarts: { total: number; sansAction: number }
   incidentsActive: boolean
+  delaisNis2Suivis: boolean
   reglementaireActive: boolean
   /** La conformité s'évalue au niveau de l'organisation (sinon l'étape 4 ne peut pas s'y remplir). */
   conformiteOrganisation: boolean
@@ -55,7 +57,7 @@ export interface PreparationVue {
 export type OrganisationGroupe = Pick<PreparationVue, 'orgId' | 'nom' | 'statut' | 'horsStatut' | 'avancement' | 'prochaine'>
 export const resumeGroupe = ({ orgId, nom, statut, horsStatut, avancement, prochaine }: PreparationVue): OrganisationGroupe => ({ orgId, nom, statut, horsStatut, avancement, prochaine })
 
-type ConfigNis2 = Pick<OrgConfigResolved, 'incidentsActive' | 'reglementaireActive' | 'conformiteActive' | 'conformiteNiveau'>
+type ConfigNis2 = Pick<OrgConfigResolved, 'incidentsActive' | 'incidentsConfig' | 'reglementaireActive' | 'conformiteActive' | 'conformiteNiveau'>
 
 const jour = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null)
 const ancetres = (path: string | null, id: string) => (path ?? '').split('/').filter(x => x && x !== id).reverse()
@@ -145,13 +147,14 @@ export async function chargerPreparations(orgIds: readonly string[], configs: Re
     const obligatoire = recyfObligatoire(reponses, statut)
     const hors = horsStatut(reponses, statut)
     const incidentsActive = !!cfg?.incidentsActive
-    const etapes = calculerEtapes({ ...saisie, statut, financiere, horsStatut: hors, recyfImpose: obligatoire && code !== 'RECYF', exerciceLe: exercice?.le ?? null, incidentsActive, mesures, ecarts })
+    const delaisNis2Suivis = incidentsActive && resolveIncidentsConfig(cfg?.incidentsConfig).regimes.some(r => r.code === 'NIS2' && r.actif)
+    const etapes = calculerEtapes({ ...saisie, statut, financiere, horsStatut: hors, recyfImpose: obligatoire && code !== 'RECYF', exerciceLe: exercice?.le ?? null, incidentsActive, delaisNis2Suivis, mesures, ecarts })
     const couverture = code === 'RECYF' || propre ? 0 : nis2CoveredCount(code)
     return {
       orgId: o.id, nom: o.nom, statut, statutConfirmeLe: p?.statutConfirmeLe?.toISOString() ?? null, reponses, saisie, financiere, horsStatut: hors,
       recyfObligatoire: obligatoire, etapes, prochaine: prochaineEtape(etapes), avancement: avancement(etapes),
       mesures: { ...mesures, referentiel: code, nom: refl.nom, nis2Couvertes: couverture || null }, ecarts,
-      incidentsActive, reglementaireActive: !!cfg?.reglementaireActive,
+      incidentsActive, delaisNis2Suivis, reglementaireActive: !!cfg?.reglementaireActive,
       conformiteOrganisation: !!cfg?.conformiteActive && usesConformiteEntity(cfg.conformiteNiveau), suiviEntites, exercice,
     }
   })

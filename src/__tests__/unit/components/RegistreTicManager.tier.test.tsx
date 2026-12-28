@@ -1,5 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { fr } from '@/lib/i18n/fr'
 import RegistreTicManager from '@/components/RegistreTicManager'
 
 vi.mock('@/lib/i18n/context', async () => {
@@ -85,5 +87,26 @@ describe('RegistreTicManager — module désactivé pendant la saisie', () => {
     expect(document.activeElement).toBe(alerte)
     expect((screen.getAllByRole('textbox')[0] as HTMLInputElement).value).toBe('CTR-T98835')
     expect((screen.getAllByRole('textbox')[1] as HTMLInputElement).value).toBe('Prestataire X')
+  })
+})
+
+describe('RegistreTicManager — codes d’erreur de l’API traduits', () => {
+  it.each(Object.entries(fr.registreTic.erreurs))('%s', async (code, message) => {
+    fetchMock.mockImplementation((_u: string, init?: RequestInit) => (init?.method === 'POST' ? ok({ error: code }, 400) : ok(list)))
+    render(<RegistreTicManager canManage />)
+    await screen.findByText('C-1')
+    fireEvent.click(screen.getByRole('button', { name: /Ajouter un accord/ }))
+    const inputs = screen.getAllByRole('textbox')
+    fireEvent.change(inputs[0], { target: { value: 'C-2' } }); fireEvent.change(inputs[1], { target: { value: 'Nom' } })
+    fireEvent.submit(inputs[0].closest('form')!)
+    expect(await screen.findByText(message)).toBeInTheDocument()
+    expect(screen.queryByText(code)).toBeNull()
+  })
+  it('les codes renvoyés par les routes et la validation sont tous couverts', () => {
+    const sources = ['src/app/api/reglementaire/registre-tic/route.ts', 'src/app/api/reglementaire/registre-tic/[id]/route.ts', 'src/lib/registre-tic.ts'].map(f => readFileSync(f, 'utf8')).join('\n')
+    const codes = [...sources.matchAll(/(?:error: |return )'([a-z]+(?:_[a-z]+)*)'/g)].map(x => x[1])
+    expect(codes).toContain('dates_incoherentes')
+    const connus = [...Object.keys(fr.registreTic.erreurs), ...Object.keys(fr.apiErrors), 'reference_requise', 'prestataire_requis']
+    expect(codes.filter(c => !connus.includes(c))).toEqual([])
   })
 })

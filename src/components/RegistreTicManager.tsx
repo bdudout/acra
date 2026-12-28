@@ -98,6 +98,9 @@ export default function RegistreTicManager({ canManage, peutDemanderQualite = fa
     document.getElementById(decodeURIComponent(h.slice(1)))?.scrollIntoView({ block: 'center' })
   }, [data])
 
+  // Codes propres au registre d'abord : « conflit_concurrent » a ailleurs un autre texte.
+  const messageErreur = (code: unknown) => (typeof code === 'string' && Object.hasOwn(r.erreurs, code) ? r.erreurs[code as keyof typeof r.erreurs] : apiErrorMessage(code, t, r.erreurGenerique))
+
   function openCreate() { setEditing(null); setForm({ ...emptyForm }); setErr(null); setFormErr(null); setShowForm(true) }
   function openEdit(a: Arrangement) {
     setEditing(a.id)
@@ -118,7 +121,7 @@ export default function RegistreTicManager({ canManage, peutDemanderQualite = fa
     const res = await fetch(url, { method: editing ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...form, tierId: form.tierId || null }) })
     if (!res.ok) {
       const d = await res.json().catch(() => ({}))
-      setFormErr(d.error === 'reference_requise' || d.error === 'prestataire_requis' ? r.errorRequired : apiErrorMessage(d.error, t, r.erreurGenerique))
+      setFormErr(d.error === 'reference_requise' || d.error === 'prestataire_requis' ? r.errorRequired : messageErreur(d.error))
       return
     }
     // Double validation : abaisser la criticité d'un contrat critique ou important attend une seconde personne habilitée.
@@ -136,7 +139,7 @@ export default function RegistreTicManager({ canManage, peutDemanderQualite = fa
     setConfirmDel(null); reload()
     // Double validation : la suppression d'un contrat critique ou important attend une seconde personne habilitée.
     if (res.status === 202 && d.doubleValidation) setInfo(d.existante ? t.doubleValidation.dejaTransmise : t.doubleValidation.transmise)
-    else if (!res.ok) setErr(apiErrorMessage(d.error, t, r.erreurGenerique))
+    else if (!res.ok) setErr(messageErreur(d.error))
   }
 
   // Questionnaire de qualification (due diligence DORA art. 28) : dépliage + édition inline.
@@ -163,7 +166,7 @@ export default function RegistreTicManager({ canManage, peutDemanderQualite = fa
     }
     const res = await fetch(`/api/reglementaire/registre-tic/${a.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
     setQBusy(false)
-    if (!res.ok) { const d = await res.json().catch(() => ({})); setErr(apiErrorMessage(d.error, t, r.erreurGenerique)); return }
+    if (!res.ok) { const d = await res.json().catch(() => ({})); setErr(messageErreur(d.error)); return }
     setOpenQ(null); reload()
   }
 

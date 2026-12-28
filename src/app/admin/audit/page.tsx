@@ -220,7 +220,7 @@ export default function AuditLogPage() {
                       {formatDate(log.createdAt, locale)}
                     </td>
                     <td className={`${CARTES.td} ${CARTES.large} max-lg:order-first`}>
-                      <ActionJournal action={log.action} libelle={libelleActionAudit(t, log.action)} />
+                      <ActionJournal action={log.action} libelle={libelleActionAudit(t, log.action, log.details)} />
                     </td>
                     <td className={`${CARTES.td} ${CARTES.libelle} text-gray-700 wrap-anywhere lg:max-w-64`} data-libelle={t.audit.colUser}>
                       {log.userEmail ?? log.userId ?? <span className="text-gray-500">—</span>}

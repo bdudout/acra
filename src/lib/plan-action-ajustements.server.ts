@@ -6,7 +6,7 @@ import { prisma } from './prisma'
 import { auditLog } from './logger'
 import { lockPlanAction } from './row-lock.server'
 import type { PlanActionLien } from './plan-action'
-import { decisionAjustement, lienApportePar, liensNatifs, statutInitialAjustement } from './plan-action-ajustement'
+import { decisionAjustement, lienApportePar, liensNatifs, propreAObjet, statutInitialAjustement } from './plan-action-ajustement'
 import { chargerPlan, verifierLien, vueAjustement, type Acteur, type PlanCharge } from './plan-action-fiche.server'
 
 type Tx = Prisma.TransactionClient
@@ -210,7 +210,7 @@ export async function detacherOuSupprimer(planActionId: string, lien: { type: st
     const [liens, ajustements] = await Promise.all([
       tx.planActionLien.findMany({ where: { planActionId } }), tx.planActionAjustement.findMany({ where: { planActionId } }),
     ])
-    if (liens.length && liens.every(surObjet) && !ajustements.length) {
+    if (propreAObjet(liens, ajustements, surObjet)) {
       await tx.planAction.deleteMany({ where: { id: planActionId } })
       return 'supprimee' as const
     }

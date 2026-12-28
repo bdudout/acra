@@ -27,6 +27,8 @@ import { analyseGelee } from '@/lib/gel-analyse'
 import { verrouStatut, peutOuvrirNouvelleVersion } from '@/lib/analyse-statut-transition'
 import { avancementAnalyse, cleLibelleStatut, clotureeApresApprobation, estCloturee, etatAtelier } from '@/lib/analyse-statut-affichage'
 import AccessPanel from '@/components/AccessPanel'
+import PhasesMethode from '@/components/PhasesMethode'
+import { phasesMethode } from '@/lib/phases-methode'
 import ExportAnalyseMenu from '@/components/ExportAnalyseMenu'
 import SectionRepliable from '@/components/ui/SectionRepliable'
 import { sousSecteursOf } from '@/lib/sous-secteurs'
@@ -58,7 +60,7 @@ import ResidualRisksPanel from '@/components/ResidualRisksPanel'
 import PastilleNiveau from '@/components/PastilleNiveau'
 import { classerRisque } from '@/lib/risk-scale'
 import { resumeRisquesResiduels } from '@/lib/acceptation-residuels'
-import { riskTreatmentHref } from '@/lib/methodes'
+import { riskTreatmentHref, usesDirectRiskEntry } from '@/lib/methodes'
 import DerogationsPanel from '@/components/DerogationsPanel'
 
 export default async function AnalyseDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -209,6 +211,9 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
   const pct = avancementAnalyse(analyse.statut, analyse.atelierCourant)
   // Ateliers localisés : structure (num, icône, couleur) de ATELIERS_META + texte traduit (t.ateliersMeta)
   const ateliersL = ATELIERS_META.map((a, i) => ({ ...a, ...(t.ateliersMeta[i] ?? {}) }))
+  // Méthodes à saisie directe : pas d'ateliers, ni d'avancement suivi.
+  const direct = usesDirectRiskEntry(analyse.methode)
+  const lienTraitement = riskTreatmentHref(analyse.id, analyse.methode)
   const currentAtelier = ateliersL[analyse.atelierCourant - 1]
   const statutVu = cleLibelleStatut(analyse.statut, !!analyse.approuveLe)
   const statutInfo = STATUT_APPROBATION_LABELS[statutVu] ?? STATUT_APPROBATION_LABELS.EN_COURS
@@ -322,7 +327,7 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
                 href={`/analyses/${analyse.id}/atelier/${analyse.atelierCourant}`}
                 className="btn-primary"
               >
-                {estCloturee(analyse.statut) ? t.analysis.editBtn : `${t.analysis.resumePrefix} ${analyse.atelierCourant})`}
+                {estCloturee(analyse.statut) ? t.analysis.editBtn : direct ? t.analysis.resumeShort : `${t.analysis.resumePrefix} ${analyse.atelierCourant})`}
               </Link>
             )}
             {/* Lecture seule (droit absent, ou analyse soumise / approuvée / gelée) : consultation des ateliers. */}
@@ -355,7 +360,10 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
           </div>
         )}
 
-        {/* Progress */}
+        {/* Saisie directe (ISO, NIST, projet 360) : les phases de la méthode ; l'avancement par atelier n'existe que pour EBIOS RM. */}
+        {direct ? (
+          <PhasesMethode titre={analyse.methode === 'PROJET_360' ? t.projet360.phasesLabel : t.iso27005.phasesLabel} phases={phasesMethode(t, analyse.id, analyse.methode)} />
+        ) : (
         <div className="card p-5 mb-6">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
             <h2 className="text-xl font-semibold text-gray-900">{t.analysis.progressTitle}</h2>
@@ -387,24 +395,28 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
             })}
           </div>
         </div>
+        )}
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 min-w-0">
           {/* Colonne principale */}
           <div className="lg:col-span-2 space-y-6 min-w-0">
             {/* Résumé en chiffres */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <div className={`grid grid-cols-2 gap-4 ${direct ? '' : 'sm:grid-cols-4'}`}>
               {[
+                ...(direct ? [] : [
                 { label: analyse.sourcesRisque.filter((s: { retenu: boolean }) => s.retenu).length === 1 ? t.analysis.statSourcesSg    : t.analysis.statSources,    value: analyse.sourcesRisque.filter((s: { retenu: boolean }) => s.retenu).length, total: analyse.sourcesRisque.length, Icon: VenetianMask },
                 { label: analyse.scenariosStrategiques.filter((s: { retenu: boolean }) => s.retenu).length === 1 ? t.analysis.statStrategicSg : t.analysis.statStrategic, value: analyse.scenariosStrategiques.filter((s: { retenu: boolean }) => s.retenu).length, total: analyse.scenariosStrategiques.length, Icon: MapIcon },
                 { label: analyse.scenariosOperationnels.length === 1 ? t.analysis.statOpSg         : t.analysis.statOp,         value: analyse.scenariosOperationnels.length, total: null, Icon: Settings },
+                ]),
                 { label: analyse.risques.length === 1                ? t.analysis.statRisksSg      : t.analysis.statRisks,      value: analyse.risques.length, total: null, Icon: AlertTriangle },
+                ...(direct ? [{ label: t.analysis.measuresLabel, value: analyse.mesures.length, total: null, Icon: ShieldCheck }] : []),
               ].map((s, i) => (
                 <div key={i} className="card p-4 text-center">
                   <div className="mb-1 flex justify-center"><s.Icon size={22} className="text-gray-500" aria-hidden="true" /></div>
                   <div className="text-2xl font-bold text-gray-800">
                     {s.value}{s.total !== null && s.total > 0 ? <span className="text-sm text-gray-500">/{s.total}</span> : ''}
                   </div>
-                  <div className="text-sm text-gray-600">{s.label}</div>
+                  <div className="text-sm text-gray-600 first-letter:uppercase">{s.label}</div>
                 </div>
               ))}
             </div>
@@ -443,7 +455,7 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
                       return (
                         <Link
                           key={r.id}
-                          href={`/analyses/${analyse.id}/atelier/5`}
+                          href={lienTraitement}
                           className="flex flex-wrap items-center gap-x-3 gap-y-1 p-3 rounded-lg bg-gray-50 hover:bg-gray-100 transition-colors cursor-pointer"
                           title={t.analysis.editRiskTreatment}
                         >
@@ -520,7 +532,7 @@ export default async function AnalyseDetailPage({ params }: { params: Promise<{ 
                     .map(m => (
                       <Link
                         key={m.id}
-                        href={`/analyses/${analyse.id}/atelier/5?tab=mesures`}
+                        href={direct ? lienTraitement : `${lienTraitement}?tab=mesures`}
                         className="flex flex-wrap items-center gap-x-3 gap-y-1 p-3 rounded-lg bg-gray-50 hover:bg-gray-100 transition-colors cursor-pointer"
                         title={t.analysis.editMeasure}
                       >

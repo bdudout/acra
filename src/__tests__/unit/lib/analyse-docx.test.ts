@@ -72,3 +72,21 @@ describe('renderAnalyseDocx — matrice des risques', () => {
     expect(await documentXml(loc)).toContain(title)
   })
 })
+
+describe('renderAnalyseDocx — méthode de l’analyse', () => {
+  const direct = { nom: 'Projet X', risques: [{ nom: 'Retard de livraison', gravite: 3, vraisemblance: 3, niveauRisque: 9, strategie: 'REDUIRE' }] }
+  async function xml(methode: string | undefined, loc = 'fr') {
+    const JSZip = (await import('jszip')).default
+    return (await JSZip.loadAsync(await renderAnalyseDocx({ ...direct, methode }, null, loc))).file('word/document.xml')!.async('string')
+  }
+  it.each([['ISO_27005', 'ISO/IEC 27005:2022'], ['ISO_31000', 'ISO 31000:2018'], ['NIST_800_30', 'NIST SP 800-30'], ['PROJET_360', 'ANALYSE PROJET 360']])('%s : sa méthode en couverture, jamais EBIOS ; les risques y figurent', async (m, libelle) => {
+    const x = await xml(m)
+    expect(x).toContain(libelle); expect(x).not.toMatch(/ebios/i); expect(x).toContain('Retard de livraison')
+    expect(x).not.toContain('Sources de risque')
+  })
+  it('méthodes générales : pas de « cyber » en couverture', async () => {
+    expect(await xml('ISO_31000')).not.toContain('RISQUES CYBER')
+    expect(await xml('PROJET_360', 'en')).toContain('ISO 31000:2018')
+  })
+  it('EBIOS RM reste le défaut', async () => { expect(await xml(undefined)).toContain('EBIOS RISK MANAGER') })
+})

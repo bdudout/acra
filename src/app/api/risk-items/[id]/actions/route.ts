@@ -8,6 +8,7 @@ import { validateRiskActionInput, cleanRiskActionInput, effectiveStatut, summari
 import { toRiskActionShape } from '@/lib/plan-action'
 import { createRiskLinkedPlanAction, findRiskLinkedPlanActions } from '@/lib/plan-action.server'
 import { completer } from '@/lib/plan-action-ajustements.server'
+import { propreAObjet } from '@/lib/plan-action-ajustement'
 import { plansLisiblesSurObjet } from '@/lib/plan-action-fiche.server'
 import { champsPorteur } from '@/lib/plan-action-porteur.server'
 import { auditLog, getClientIp } from '@/lib/logger'
@@ -39,7 +40,10 @@ export const GET = withAccess({ org: 'none' }, async (_req, { user, params: { id
   if (ctx.error) return ctx.error
 
   const plans = await findRiskLinkedPlanActions(prisma, ctx.orgId, id)
-  const rows = (await plansLisiblesSurObjet(ctx.orgId, plans, l => l.type === 'RISQUE' && l.targetId === id, { id: ctx.userId, role: ctx.userRole })).map(toRiskActionShape)
+  const surRisque = (l: { type: string; targetId: string }) => l.type === 'RISQUE' && l.targetId === id
+  const lisibles = await plansLisiblesSurObjet(ctx.orgId, plans, surRisque, { id: ctx.userId, role: ctx.userRole })
+  // `partagee` : l'action sert aussi ailleurs (la retirer d'ici ne la supprime pas). L'origine elle-même n'est pas donnée.
+  const rows = lisibles.map(p => ({ ...toRiskActionShape(p), partagee: !propreAObjet(p.liens, p.ajustements, surRisque) }))
   const now = new Date()
   const actions = rows.map(a => ({ ...a, statutEffectif: effectiveStatut(a, now) }))
   return NextResponse.json({ actions, summary: summarizeActions(rows, now) })

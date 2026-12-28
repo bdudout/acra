@@ -27,7 +27,7 @@ export async function loadIncidentInScope(session: { user: { id: string; role?: 
     where: { id, ...(orgIds ? { organizationId: { in: orgIds } } : {}) },
     select: {
       id: true, organizationId: true, statut: true, declarantId: true, taxonomieCode: true, intitule: true,
-      quasiIncident: true, pertes: true, recuperationsLignes: true, notifications: true, champs: true,
+      quasiIncident: true, pertes: true, recuperationsLignes: true, notifications: true, champs: true, dateDetection: true,
     },
   })
   if (!incident) return { error: NextResponse.json({ error: 'Introuvable' }, { status: 404 }) }

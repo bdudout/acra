@@ -47,6 +47,30 @@ describe('IncidentsManager — lot L1', () => {
     expect(await screen.findByText('NIS2 — Directive (UE) 2022/2555, art. 23')).toBeTruthy()
     expect(screen.getByText('Alerte précoce')).toBeTruthy()
   })
+  it('toutes les phases déposées : état terminé, sans alerte ; une seule restante : à suivre', async () => {
+    const h = incident.l1.horloges[0]; const depose = { ...h.phases[0], statut: 'SOUMIS', soumisLe: '2026-09-29T20:00:00.000Z' }
+    const servir = (phases: object[]) => fetchMock.mockImplementation((url: string) => ok(url.startsWith('/api/incidents?') && !url.includes('vue=')
+      ? { incidents: [{ ...incident, l1: { ...incident.l1, nbEnRetard: 0, horloges: [{ ...h, phases }] } }], active: true, config: cfg } : { taxonomie: [], processus: [], risks: [] }))
+    servir([depose])
+    const { unmount } = render(<IncidentsManager canQualify />)
+    expect(await screen.findByRole('button', { name: 'Notifications déposées' })).toBeTruthy()
+    expect(screen.queryByText(/Notifications à suivre/)).toBeNull()
+    unmount()
+    servir([depose, { ...h.phases[0], code: 'NOTIFICATION', statut: 'A_FAIRE' }])
+    render(<IncidentsManager canQualify />)
+    expect(await screen.findByText(/Notifications à suivre/)).toBeTruthy()
+  })
+  it('lien direct vers la configuration : ouverte pour l’administrateur seulement', async () => {
+    window.location.hash = '#configuration-incidents'
+    try {
+      const { container, unmount } = render(<IncidentsManager canQualify canConfigure />)
+      await waitFor(() => expect(container.querySelector('#configuration-incidents')).toBeTruthy())
+      unmount()
+      const autre = render(<IncidentsManager canQualify />)
+      await screen.findByText('Rançongiciel sur le SI de paie')
+      expect(autre.container.querySelector('#configuration-incidents')).toBeNull()
+    } finally { window.location.hash = '' }
+  })
   it('marquer une phase soumise appelle l’API de notifications avec la référence', async () => {
     render(<IncidentsManager canQualify />)
     fireEvent.click(await screen.findByRole('button', { name: /1 en retard/ }))

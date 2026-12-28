@@ -14,6 +14,8 @@ export interface ActionsSummary {
 interface Action {
   id: string; intitule: string; description: string | null; responsable: string | null
   echeance: string | null; statut: string; statutEffectif: string; priorite?: string
+  /** L'action sert aussi ailleurs : ici, on ne fait que la retirer du risque. */
+  partagee?: boolean
 }
 type Form = { intitule: string; responsable: string; echeance: string; statut: string; priorite: string }
 const EMPTY: Form = { intitule: '', responsable: '', echeance: '', statut: 'A_FAIRE', priorite: 'MAJEUR' }
@@ -85,8 +87,8 @@ export default function RiskActionsPanel({ riskId, orgId, canEdit, onChange }: {
     setACompleter(null); setEditId(x.id); setShowForm(true); setError(null); setEcheanceAuto(false)
     setForm({ intitule: x.intitule, responsable: x.responsable ?? '', echeance: x.echeance ? x.echeance.slice(0, 10) : '', statut: x.statut, priorite: x.priorite ?? 'MAJEUR' })
   }
-  async function remove(id: string) {
-    if (!confirm(a.confirmDelete)) return
+  async function remove({ id, partagee }: Action) {
+    if (!confirm(partagee ? a.confirmDetach : a.confirmDelete)) return
     setRefus(null); setDetachee(false)
     const res = await fetch(`/api/risk-items/${riskId}/actions/${id}`, { method: 'DELETE' }).catch(() => null)
     const d = await res?.json().catch(() => null) as { effet?: string; error?: string } | null
@@ -144,7 +146,7 @@ export default function RiskActionsPanel({ riskId, orgId, canEdit, onChange }: {
                 {x.echeance && <span className="text-sm text-gray-600">{new Date(x.echeance).toLocaleDateString(locale, { timeZone: 'UTC' })}</span>}
                 {canEdit && <>
                   <button onClick={() => startEdit(x)} className="min-h-6 text-sm text-ebios-700 hover:underline pointer-coarse:min-h-11">{a.edit}</button>
-                  <button onClick={() => remove(x.id)} className="min-h-6 text-sm text-red-700 hover:underline pointer-coarse:min-h-11">{a.delete}</button>
+                  <button onClick={() => remove(x)} className="min-h-6 text-sm text-red-700 hover:underline pointer-coarse:min-h-11">{a.delete}</button>
                 </>}
               </li>
             ))}

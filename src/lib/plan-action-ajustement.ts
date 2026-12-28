@@ -86,6 +86,11 @@ export function liensNatifs<L extends LienDate>(liens: readonly L[] | null | und
   return (liens ?? []).filter(l => !(ajustements ?? []).some(a => lienApportePar(l, a)))
 }
 
+/** Action née sur ce seul objet et jamais complétée : « supprimer » depuis l'objet la supprime vraiment ; sinon elle sert ailleurs. */
+export function propreAObjet<L>(liens: readonly L[], ajustements: readonly unknown[], surObjet: (l: L) => boolean): boolean {
+  return liens.length > 0 && liens.every(surObjet) && !ajustements.length
+}
+
 /** Action lisible en entier : née sans origine, ou dont une origine native est lisible. */
 export function planLisible<L extends LienDate>(p: { liens?: readonly L[] | null; ajustements?: readonly AjustementLie[] | null }, lisible: (l: L) => boolean): boolean {
   const natifs = liensNatifs(p.liens, p.ajustements)

@@ -23,6 +23,8 @@ import { synthetiserAppetit, seuilApplicable, evaluerAppetit, APPETIT_DEFAULT, t
 import { SOUS_SECTEURS } from './ebios-data'
 import { patternLabel, patternsOf } from './patterns-archi'
 import { cleLibelleStatut } from '@/lib/analyse-statut-affichage'
+import { kickerMethode } from '@/lib/kicker-methode'
+import { usesDirectRiskEntry } from '@/lib/methodes'
 
 type Any = Record<string, unknown> // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -40,7 +42,7 @@ const C = {
 const SOUS_SECTEUR_LABEL = new Map<string, string>((SOUS_SECTEURS as { id: string; label: string }[]).map(s => [s.id, s.label]))
 
 interface L {
-  coverKicker: string; org: string; secteur: string; versionLabel: string; generatedOn: string; approvedBy: string
+  org: string; secteur: string; versionLabel: string; generatedOn: string; approvedBy: string
   statutAnalyse: Record<string, string>
   mentionLabels: Record<string, string>
   synthTitle: string; nonEvalue: string; globalLevelLead: string
@@ -62,7 +64,7 @@ interface L {
 }
 
 const FR: L = {
-  coverKicker: 'Analyse de risques cyber — EBIOS Risk Manager', org: 'Organisation', secteur: 'Secteur', versionLabel: 'Version', generatedOn: 'Généré le', approvedBy: 'Approuvé par',
+  org: 'Organisation', secteur: 'Secteur', versionLabel: 'Version', generatedOn: 'Généré le', approvedBy: 'Approuvé par',
   statutAnalyse: { EN_COURS: 'En cours', SOUMIS: 'Soumis pour approbation', APPROUVE: 'Approuvé', REJETE: 'Rejeté', TERMINE: 'Terminé', ARCHIVE: 'Archivé' },
   mentionLabels: { NON_PROTEGEE: 'Non protégée', SENSIBLE: 'Sensible', RESTREINTE: 'Diffusion restreinte', CONFIDENTIELLE: 'Confidentielle' },
   synthTitle: 'Synthèse pour la direction', nonEvalue: 'Non évalué', globalLevelLead: 'Niveau de risque global',
@@ -86,7 +88,7 @@ const FR: L = {
 }
 
 const EN: L = {
-  coverKicker: 'Cyber risk analysis — EBIOS Risk Manager', org: 'Organisation', secteur: 'Sector', versionLabel: 'Version', generatedOn: 'Generated on', approvedBy: 'Approved by',
+  org: 'Organisation', secteur: 'Sector', versionLabel: 'Version', generatedOn: 'Generated on', approvedBy: 'Approved by',
   statutAnalyse: { EN_COURS: 'In progress', SOUMIS: 'Submitted for approval', APPROUVE: 'Approved', REJETE: 'Rejected', TERMINE: 'Completed', ARCHIVE: 'Archived' },
   mentionLabels: { NON_PROTEGEE: 'Unrestricted', SENSIBLE: 'Sensitive', RESTREINTE: 'Restricted', CONFIDENTIELLE: 'Confidential' },
   synthTitle: 'Executive summary', nonEvalue: 'Not assessed', globalLevelLead: 'Overall risk level',
@@ -110,7 +112,7 @@ const EN: L = {
 }
 
 const DE: L = {
-  coverKicker: 'Cyber-Risikoanalyse — EBIOS Risk Manager', org: 'Organisation', secteur: 'Branche', versionLabel: 'Version', generatedOn: 'Erstellt am', approvedBy: 'Genehmigt von',
+  org: 'Organisation', secteur: 'Branche', versionLabel: 'Version', generatedOn: 'Erstellt am', approvedBy: 'Genehmigt von',
   statutAnalyse: { EN_COURS: 'In Bearbeitung', SOUMIS: 'Zur Genehmigung eingereicht', APPROUVE: 'Genehmigt', REJETE: 'Abgelehnt', TERMINE: 'Abgeschlossen', ARCHIVE: 'Archiviert' },
   mentionLabels: { NON_PROTEGEE: 'Nicht eingestuft', SENSIBLE: 'Sensibel', RESTREINTE: 'Eingeschränkt', CONFIDENTIELLE: 'Vertraulich' },
   synthTitle: 'Zusammenfassung für die Leitung', nonEvalue: 'Nicht bewertet', globalLevelLead: 'Gesamtrisikoniveau',
@@ -134,7 +136,7 @@ const DE: L = {
 }
 
 const ES: L = {
-  coverKicker: 'Análisis de riesgos cibernéticos — EBIOS Risk Manager', org: 'Organización', secteur: 'Sector', versionLabel: 'Versión', generatedOn: 'Generado el', approvedBy: 'Aprobado por',
+  org: 'Organización', secteur: 'Sector', versionLabel: 'Versión', generatedOn: 'Generado el', approvedBy: 'Aprobado por',
   statutAnalyse: { EN_COURS: 'En curso', SOUMIS: 'Enviado para aprobación', APPROUVE: 'Aprobado', REJETE: 'Rechazado', TERMINE: 'Finalizado', ARCHIVE: 'Archivado' },
   mentionLabels: { NON_PROTEGEE: 'Sin clasificar', SENSIBLE: 'Sensible', RESTREINTE: 'Restringido', CONFIDENTIELLE: 'Confidencial' },
   synthTitle: 'Resumen para la dirección', nonEvalue: 'No evaluado', globalLevelLead: 'Nivel de riesgo global',
@@ -158,7 +160,7 @@ const ES: L = {
 }
 
 const IT: L = {
-  coverKicker: 'Analisi dei rischi cyber — EBIOS Risk Manager', org: 'Organizzazione', secteur: 'Settore', versionLabel: 'Versione', generatedOn: 'Generato il', approvedBy: 'Approvato da',
+  org: 'Organizzazione', secteur: 'Settore', versionLabel: 'Versione', generatedOn: 'Generato il', approvedBy: 'Approvato da',
   statutAnalyse: { EN_COURS: 'In corso', SOUMIS: 'Inviato per approvazione', APPROUVE: 'Approvato', REJETE: 'Respinto', TERMINE: 'Completato', ARCHIVE: 'Archiviato' },
   mentionLabels: { NON_PROTEGEE: 'Non classificato', SENSIBLE: 'Sensibile', RESTREINTE: 'Riservato', CONFIDENTIELLE: 'Confidenziale' },
   synthTitle: 'Sintesi per la direzione', nonEvalue: 'Non valutato', globalLevelLead: 'Livello di rischio globale',
@@ -300,6 +302,8 @@ export async function renderAnalysePptx(analyse: Any, config: Any | null, locale
   const mesures = asArr(analyse.mesures)
   const revisions = asArr(analyse.revisions)
   const now = new Date()
+  // Saisie directe (ISO, NIST, projet 360) : pas de diapositive d'atelier EBIOS RM quand elle serait vide.
+  const direct = usesDirectRiskEntry(s(analyse.methode))
 
   // Échelles / matrice configurées (repli sur les défauts) — pour la cartographie fidèle
   const model = matrixModelFromConfig(config)
@@ -325,7 +329,7 @@ export async function renderAnalysePptx(analyse: Any, config: Any | null, locale
   // ── 1. Couverture ──────────────────────────────────────────────────────────
   const cover = pptx.addSlide()
   cover.background = { color: C.primary }
-  cover.addText(L.coverKicker.toUpperCase(), { x: 0.7, y: 1.5, w: 12, h: 0.4, fontSize: 12, color: 'C7D2FE', bold: true, charSpacing: 1 })
+  cover.addText(kickerMethode(analyse.methode, locale).toUpperCase(), { x: 0.7, y: 1.5, w: 12, h: 0.4, fontSize: 12, color: 'C7D2FE', bold: true, charSpacing: 1 })
   cover.addText(s(analyse.nom) || 'Analyse', { x: 0.7, y: 2.0, w: 12, h: 1.3, fontSize: 40, bold: true, color: C.white })
   const meta: string[] = []
   if (analyse.organisation) meta.push(`${L.org} : ${s(analyse.organisation)}`)
@@ -383,7 +387,7 @@ export async function renderAnalysePptx(analyse: Any, config: Any | null, locale
     kpiTile(slide, pptx, x0 + 2 * (w + gap), y, w, L.kpiOutAppetit, appetitDefined ? appetitSynth.horsAppetit : '—', appetitDefined && appetitSynth.horsAppetit > 0 ? C.high : C.muted)
     kpiTile(slide, pptx, x0 + 3 * (w + gap), y, w, L.kpiMeasures, mesures.length, C.ink)
     kpiTile(slide, pptx, x0 + 4 * (w + gap), y, w, L.kpiProgress, `${progress}%`, C.primary)
-    kpiTile(slide, pptx, x0 + 5 * (w + gap), y, w, L.kpiCompliance, confPct != null ? `${confPct}%` : '—', confPct != null ? (confPct >= 80 ? C.low : confPct >= 50 ? C.medium : C.high) : C.muted)
+    if (!direct || confPct != null) kpiTile(slide, pptx, x0 + 5 * (w + gap), y, w, L.kpiCompliance, confPct != null ? `${confPct}%` : '—', confPct != null ? (confPct >= 80 ? C.low : confPct >= 50 ? C.medium : C.high) : C.muted)
     // Ligne de révision
     const rev = revisions[0]
     const revLine = rev
@@ -407,9 +411,9 @@ export async function renderAnalysePptx(analyse: Any, config: Any | null, locale
   }
 
   // ── 3. Pourquoi ces risques (scénarios narrés) ───────────────────────────
-  {
+  const nar = topScenarioNarratives(analyse, 3)
+  if (!direct || nar.length) {
     const slide = slideHeader(pptx, L.whyTitle, '')
-    const nar = topScenarioNarratives(analyse, 3)
     if (nar.length === 0) {
       slide.addText(L.whyNone, { x: 0.5, y: 1.4, w: 12, h: 0.5, fontSize: 12, italic: true, color: C.muted })
     } else {
@@ -534,7 +538,7 @@ export async function renderAnalysePptx(analyse: Any, config: Any | null, locale
 
   // ── ANNEXES ───────────────────────────────────────────────────────────────
   // A. Périmètre & valeurs métier
-  {
+  if (!direct || s(cadrage.perimetre) || asArr(cadrage.valeursMetier).length || asArr(cadrage.biensSupports).length) {
     const slide = slideHeader(pptx, L.axPerimetre, L.annexKicker)
     let y = 1.2
     const perimetre = s(cadrage.perimetre)
@@ -552,9 +556,9 @@ export async function renderAnalysePptx(analyse: Any, config: Any | null, locale
   }
 
   // B. Sources de risque & objectifs visés
-  {
+  const srs = asArr(analyse.sourcesRisque).filter(sr => sr.retenu !== false)
+  if (!direct || srs.length) {
     const slide = slideHeader(pptx, L.axSrOv, L.annexKicker)
-    const srs = asArr(analyse.sourcesRisque).filter(sr => sr.retenu !== false)
     const head = [L.axSource, L.axCat, L.axPert, L.axOv].map(t => ({ text: t, options: { bold: true, color: 'FFFFFF', fill: { color: C.primary }, fontSize: 11 } }))
     const rows = srs.slice(0, 12).map(sr => [
       { text: trunc(s(sr.nom), 40), options: { fontSize: 10 } },
