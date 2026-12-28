@@ -39,6 +39,22 @@ describe('Mes actions vide (C5)', () => {
   })
 })
 
+describe('Plan d’action : premier affichage stable', () => {
+  it('n’affiche ni compteurs ni filtres avant la réponse, puis l’illustration si le plan est vide', async () => {
+    params.q = ''
+    let repondre: (r: Response) => void = () => {}
+    vi.stubGlobal('fetch', vi.fn((url: string) => url.startsWith('/api/actions') ? new Promise<Response>(r => { repondre = r }) : json({})))
+    const { container } = render(<PlansActionsView />)
+    expect(screen.getByText(fr.pagination.chargement)).toBeTruthy()
+    expect(screen.queryByText(fr.plansActions.kpiTotal)).toBeNull()
+    expect(screen.queryByText(fr.plansActions.filterOrigine)).toBeNull()
+    repondre(await json(vide))
+    expect(await screen.findByText(fr.plansActions.aucuneAction)).toBeTruthy()
+    expect(screen.queryByText(fr.pagination.chargement)).toBeNull()
+    expect(container.querySelector('[data-illustration="V7"]')).not.toBeNull()
+  })
+})
+
 describe('File MCP vide (C6)', () => {
   let reponse: unknown[] = []
   beforeEach(() => { reponse = []; vi.stubGlobal('fetch', vi.fn(() => json({ proposals: reponse }))) })
@@ -51,6 +67,12 @@ describe('File MCP vide (C6)', () => {
     expect([...statut.options].map(o => o.textContent)).not.toContain(fr.mcpProposals.tous)
     expect(screen.queryByLabelText(fr.mcpProposals.filtreNature)).toBeNull()
     expect(screen.queryByLabelText(fr.mcpProposals.filtreType)).toBeNull()
+  })
+  it('premier chargement : seul le statut s’affiche, les autres filtres n’apparaissent qu’avec des propositions', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})))
+    render(<McpProposalsQueue />)
+    expect(screen.getByLabelText(fr.mcpProposals.filtreStatut)).toBeTruthy()
+    expect(screen.queryByLabelText(fr.mcpProposals.filtreNature)).toBeNull()
   })
   it('statut « Acceptée » sans résultat : le message nomme ce statut, pas « en attente »', async () => {
     render(<McpProposalsQueue />)
