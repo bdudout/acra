@@ -77,7 +77,7 @@ export default function Navbar() {
 
   // Modules GRC actifs (état effectif) → alimentent le modèle de navigation.
   // Initialisé depuis le cache MÉMOIRE (peek) : null au 1er rendu (SSR + 1re
-  // hydratation → mode cyber par défaut, cohérent avec le HTML SSR), mais déjà
+  // hydratation → menus de base, cohérents avec le HTML SSR), mais déjà
   // renseigné lors des RE-montages (navigation SPA) → plus de « réorganisation »
   // des entrées à chaque clic. Cf. lib/nav-modules-cache.
   const [modules, setModules] = useState<NavModules>(
@@ -163,8 +163,7 @@ export default function Navbar() {
     return () => window.removeEventListener(NAV_MODULES_CHANGES, lire)
   }, [session?.user]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Modèle de navigation (logique pure) : mode cyber (EBIOS inline + menu GRC) ou
-  // mode GRC (cyber replié en sous-menu, domaines GRC groupés en tête).
+  // Modèle de navigation (logique pure) : mêmes menus thématiques quels que soient les modules actifs.
   const { entries } = buildNav(userRole, modules)
 
   // Échap ferme la navigation mobile et rend le focus à son bouton (sauf si un menu ou la recherche l'a déjà traité).
@@ -229,15 +228,10 @@ export default function Navbar() {
   // Métadonnées des groupes déroulants (icône + libellé de domaine).
   const NAV_GROUP_META: Record<NavGroupId, { Icon: LucideIcon; label: string }> = {
     pilotage:    { Icon: BarChart3,      label: t.nav.grpPilotage },
-    grc:         { Icon: LayoutGrid,     label: t.nav.grc },
-    cyber:       { Icon: Radar,          label: t.nav.grpCyber },
-    controle:    { Icon: ClipboardCheck, label: t.nav.grpControle },
     registre:    { Icon: BookMarked,     label: t.nav.grpRegistre },
     reglementaire: { Icon: Landmark,     label: t.nav.grpReglementaire },
-    gouvernance: { Icon: ShieldCheck,    label: t.nav.grpGouvernance },
     analyses:    { Icon: Radar,          label: t.nav.grpAnalyses },
     controleAudit: { Icon: ClipboardCheck, label: t.nav.grpControleAudit },
-    conformiteReglementaire: { Icon: ShieldCheck, label: t.nav.grpConformiteReglementaire },
     conformite:  { Icon: ShieldCheck,    label: t.nav.grpConformite },
   }
 
@@ -392,7 +386,7 @@ export default function Navbar() {
       </div>
 
       {/* Rangée du bas : entrées de navigation (liens directs + groupes déroulants).
-          La disposition (cyber inline vs domaines GRC groupés) vient de buildNav. */}
+          La disposition vient de buildNav. */}
       <div id="mobile-main-navigation" className={`${mobileNavOpen ? 'block' : 'hidden'} max-h-[calc(100dvh-3.5rem)] overflow-y-auto border-t border-gray-200 bg-white md:hidden`}>
         <div className="cadre flex flex-col gap-2 py-3">
           {/* Montée à l'ouverture seulement : une seule recherche à la fois dans la page. */}

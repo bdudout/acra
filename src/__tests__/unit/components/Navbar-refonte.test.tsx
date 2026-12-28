@@ -45,7 +45,7 @@ describe('71 — domaines', () => {
     const b = domaine(fr.nav.grpAnalyses)
     b.focus(); fireEvent.keyDown(b, { key: 'ArrowDown' })
     const menu = screen.getByRole('menu', { name: new RegExp(fr.nav.grpAnalyses) })
-    expect(within(menu).getAllByRole('menuitem').map(i => i.textContent)).toEqual([fr.nav.analyses, fr.nav.projets, fr.nav.risks, fr.nav.tiers, fr.nav.actions])
+    expect(within(menu).getAllByRole('menuitem').map(i => i.textContent)).toEqual([fr.nav.analyses, fr.nav.projets, fr.nav.risks, fr.nav.tiers])
     expect(menu.className).toMatch(/\bw-max\b/); expect(menu.className).not.toMatch(/\bw-56\b/)
     expect(within(menu).getByRole('menuitem', { name: fr.nav.tiers })).toHaveAttribute('aria-current', 'page')
     expect(within(menu).getAllByRole('menuitem')[0]).toHaveFocus()
