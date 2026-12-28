@@ -271,7 +271,7 @@ export default function ConformiteGrid({ controles, entries, onChange, readOnly 
   // Pastilles de traitement : taille historique dans l'atelier, texte de 14 px et cible tactile sur la page dédiée.
   const pastille = plein ? 'inline-flex min-h-8 items-center px-3 py-1 text-sm pointer-coarse:min-h-11' : 'px-2 py-0.5 text-[11px]'
   const compteur = `rounded-lg border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-gray-800 ${plein ? '' : 'text-center'}`
-  const legende = plein ? 'text-sm text-gray-600' : 'text-xs text-gray-500 dark:text-gray-400'
+  const legende = plein ? 'text-sm text-gray-600 hyphens-auto wrap-break-word' : 'text-xs text-gray-500 dark:text-gray-400'
 
   return (
     <div>
