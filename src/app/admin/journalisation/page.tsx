@@ -84,7 +84,7 @@ export default function JournalisationPage() {
       <Navbar />
       <main id="main-content" tabIndex={-1} className="cadre py-8">
         <EspaceParametres actif="journalisation">
-        <EnTetePage titre={t.parametres.entrees.journalisation.nom} sousTitre={s.subtitle} />
+        <EnTetePage illustration="G8" titre={t.parametres.entrees.journalisation.nom} sousTitre={s.subtitle} />
 
         {error && <div className="mb-4 rounded-lg border border-red-200 bg-red-50 text-red-700 px-3 py-2 text-sm"><AlertTriangle size={14} className="inline align-[-0.15em] mr-1" /> {error}</div>}
         {saved && <div className="mb-4 rounded-lg border border-green-200 bg-green-50 text-green-700 px-3 py-2 text-sm"><CheckCircle2 size={14} className="inline align-[-0.15em] mr-1" /> {s.saved}</div>}

@@ -17,7 +17,7 @@ export default function McpActivitePage() {
       <Navbar />
       <main id="main-content" tabIndex={-1} className="cadre min-w-0 py-8">
         <EspaceParametres actif="assistants">
-          <EnTetePage titre={t.parametres.entrees.assistants.nom} sousTitre={a.sousTitre} />
+          <EnTetePage illustration="B8" titre={t.parametres.entrees.assistants.nom} sousTitre={a.sousTitre} />
           <McpActivity />
         </EspaceParametres>
       </main>

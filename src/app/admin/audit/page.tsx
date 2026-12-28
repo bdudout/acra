@@ -112,7 +112,7 @@ export default function AuditLogPage() {
 
       <EspaceParametres actif="audit">
 
-      <EnTetePage titre={t.parametres.entrees.audit.nom} sousTitre={t.audit.eventsCount.replace('{n}', total.toLocaleString((LOCALE_BCP47[locale]) || 'fr-FR'))} />
+      <EnTetePage illustration="G9" titre={t.parametres.entrees.audit.nom} sousTitre={t.audit.eventsCount.replace('{n}', total.toLocaleString((LOCALE_BCP47[locale]) || 'fr-FR'))} />
       {/* Intégrité du journal (chaîne d'empreintes) : vérification réservée au super-administrateur. */}
       {(session?.user as { role?: string } | undefined)?.role === 'SUPER_ADMIN' && <div className="grid gap-x-6 lg:grid-cols-2"><IntegriteJournal /><RetentionJournal /></div>}
 

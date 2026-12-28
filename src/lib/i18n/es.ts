@@ -2246,7 +2246,7 @@ export const es: Translations = {
     miseEnService: 'Puesta en servicio',
     domaine: 'Ámbito',
     enfants: '{m} medida(s) · {p} plan(es) de acción',
-    pageTitle: 'Bandeja de entrada',
+    pageTitle: 'Propuestas del asistente de IA',
     filtreNature: 'Naturaleza',
     filtreType: 'Tipo',
     filtreAncre: 'Ancla',

@@ -32,7 +32,7 @@ export default function AdminStoragePage() {
       <Navbar />
       <main id="main-content" className="cadre py-8">
         <EspaceParametres actif="stockage" className="space-y-6">
-        <EnTetePage titre={t.parametres.entrees.stockage.nom} sousTitre={t.admin.storage.intro} />
+        <EnTetePage illustration="G5" titre={t.parametres.entrees.stockage.nom} sousTitre={t.admin.storage.intro} />
         <section className="card p-4 sm:p-6">
           <StorageUsagePanel />
         </section>

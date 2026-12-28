@@ -1145,7 +1145,8 @@ export default function ConfigurationPage() {
       <main id="main-content" className="cadre py-8">
         <EspaceParametres actif={section} onSection={setSectionDemandee} roleOrg={isAdmin ? 'ADMIN' : (activeRole as UserRole | null | undefined)}>
         <EnTetePage
-          titre={t.parametres.titre}
+          illustration={({ echelles: 'K1', modeles: 'K2', modules: 'K6', secteurs: 'B4', listes: undefined } as const)[section]}
+          titre={t.parametres.entrees[section].nom}
           sousTitre={t.parametres.sousTitre}
           actions={peutEditerEchelles && section === 'echelles' && (
             <>

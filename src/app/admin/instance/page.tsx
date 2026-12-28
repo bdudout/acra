@@ -158,7 +158,7 @@ export default function AdminInstancePage() {
       <Navbar />
       <main id="main-content" tabIndex={-1} className="cadre py-8">
         <EspaceParametres actif="instance" className="space-y-6">
-        <EnTetePage titre={t.parametres.entrees.instance.nom} sousTitre={t.instanceAdmin.subtitle} />
+        <EnTetePage illustration="G4" titre={t.parametres.entrees.instance.nom} sousTitre={t.instanceAdmin.subtitle} />
 
         {isSuperAdmin && (
           <section className="card p-4 sm:p-6">

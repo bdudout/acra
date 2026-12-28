@@ -12,6 +12,7 @@ export type IllustrationId =
   | 'V1' | 'V2' | 'V3' | 'V4' | 'V5' | 'V6' | 'V7' | 'V8' | 'V9' | 'V10' | 'V11' | 'V12'
   | 'V13' | 'V14' | 'V15' | 'V16' | 'V17' | 'V18' | 'V19' | 'V20' | 'V21' | 'V22'
   | 'V23' | 'V24' | 'V25' | 'V26' | 'V27' | 'V28' | 'V29' | 'V30' | 'V31' | 'V32'
+  | 'G1' | 'G2' | 'G3' | 'G4' | 'G5' | 'G6' | 'G7' | 'G8' | 'G9' | 'G10' | 'K1' | 'K2' | 'K6'
   | 'B1' | 'B2' | 'B3' | 'B4' | 'B5' | 'B6' | 'B7' | 'B8' | 'X1' | 'X2'
 
 export const TAILLE_ECRAN_VIDE = 'mx-auto mb-3 h-[120px] w-40 sm:h-[150px] sm:w-[200px]'

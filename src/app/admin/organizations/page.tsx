@@ -216,7 +216,7 @@ export default function OrganizationsAdminPage() {
       <Navbar />
       <main id="main-content" tabIndex={-1} className="cadre py-8">
         <EspaceParametres actif="organisations">
-        <EnTetePage titre={t.parametres.entrees.organisations.nom} sousTitre={o.subtitle} />
+        <EnTetePage illustration="G3" titre={t.parametres.entrees.organisations.nom} sousTitre={o.subtitle} />
 
         {error && <div role="alert" className="mb-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
 

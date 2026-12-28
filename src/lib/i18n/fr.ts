@@ -2270,7 +2270,7 @@ export const fr = {
     miseEnService: 'Mise en service',
     domaine: 'Domaine',
     enfants: '{m} mesure(s) · {p} plan(s) d’action',
-    pageTitle: 'File d’entrée',
+    pageTitle: 'Propositions de l’assistant IA',
     filtreNature: 'Nature',
     filtreType: 'Type',
     filtreAncre: 'Ancre',

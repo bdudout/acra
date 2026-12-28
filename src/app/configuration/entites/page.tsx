@@ -42,7 +42,7 @@ export default async function ConfigurationEntitesPage() {
       <Navbar />
       <main id="main-content" className="cadre py-8">
         <EspaceParametres actif="entites">
-        <EnTetePage
+        <EnTetePage illustration="B6"
           titre={t.parametres.entrees.entites.nom}
           sousTitre={t.entites.subtitle}
         />

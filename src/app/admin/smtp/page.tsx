@@ -95,7 +95,7 @@ export default function SmtpConfigPage() {
         <EspaceParametres actif="emails">
 
         <div className="max-w-3xl">
-        <EnTetePage titre={t.parametres.entrees.emails.nom} sousTitre={t.smtp.subtitle} />
+        <EnTetePage illustration="G7" titre={t.parametres.entrees.emails.nom} sousTitre={t.smtp.subtitle} />
         <p className="text-xs text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg px-3 py-2 mb-6 inline-block">
           {t.smtp.adminOnlyNotice}
         </p>

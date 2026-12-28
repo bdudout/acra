@@ -2246,7 +2246,7 @@ export const en: Translations = {
     miseEnService: 'Go-live',
     domaine: 'Domain',
     enfants: '{m} safeguard(s) · {p} action plan(s)',
-    pageTitle: 'Inbox',
+    pageTitle: 'AI assistant proposals',
     filtreNature: 'Nature',
     filtreType: 'Type',
     filtreAncre: 'Anchor',

@@ -2245,7 +2245,7 @@ export const de: Translations = {
     miseEnService: 'Inbetriebnahme',
     domaine: 'Bereich',
     enfants: '{m} Maßnahme(n) · {p} Aktionsplan/-pläne',
-    pageTitle: 'Eingangswarteschlange',
+    pageTitle: 'Vorschläge des KI-Assistenten',
     filtreNature: 'Art',
     filtreType: 'Typ',
     filtreAncre: 'Anker',

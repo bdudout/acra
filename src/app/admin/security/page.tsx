@@ -295,7 +295,7 @@ export default function AdminSecurityPage() {
 
         <EspaceParametres actif="securite">
 
-        <EnTetePage titre={t.parametres.entrees.securite.nom} sousTitre={t.passwordPolicy.subtitle} />
+        <EnTetePage illustration="G6" titre={t.parametres.entrees.securite.nom} sousTitre={t.passwordPolicy.subtitle} />
 
         {/* ── Bandeau confirmation MFA — visible admins uniquement ─────────── */}
         {MFA_UI_VISIBLE && policy.mfaPendingConfirmation && countdown !== null && countdown > 0 && (

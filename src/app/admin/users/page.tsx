@@ -334,7 +334,7 @@ export default function AdminUsersPage() {
 
         <EspaceParametres actif="utilisateurs">
 
-        <EnTetePage titre={t.parametres.entrees.utilisateurs.nom} sousTitre={t.admin.pageSubtitle} actions={<>
+        <EnTetePage illustration="G2" titre={t.parametres.entrees.utilisateurs.nom} sousTitre={t.admin.pageSubtitle} actions={<>
           <button
             type="button"
             onClick={() => { setShowCreate(v => !v); setCreateError(null) }}

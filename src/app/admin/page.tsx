@@ -105,7 +105,7 @@ export default function AdminDashboardPage() {
 
         <EspaceParametres actif="plateforme">
 
-        <EnTetePage titre={t.parametres.entrees.plateforme.nom} sousTitre={t.adminDashboard.subtitle} />
+        <EnTetePage illustration="G1" titre={t.parametres.entrees.plateforme.nom} sousTitre={t.adminDashboard.subtitle} />
 
         {/* Version & mises à jour (super-admin) */}
         {currentRole === 'SUPER_ADMIN' && <VersionCard />}
