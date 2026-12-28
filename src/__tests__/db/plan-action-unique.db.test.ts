@@ -21,6 +21,7 @@ import { GET as fiche, PATCH as modifier, DELETE as supprimerPlan } from '@/app/
 import { POST as ajuster } from '@/app/api/organizations/[orgId]/plans-actions/[id]/ajustements/route'
 import { PATCH as repondre } from '@/app/api/organizations/[orgId]/plans-actions/[id]/ajustements/[ajId]/route'
 import { POST as vu } from '@/app/api/organizations/[orgId]/plans-actions/[id]/vu/route'
+import { PATCH as avancer } from '@/app/api/organizations/[orgId]/plans-actions/[id]/avancement/route'
 import { GET as actionsDuRisque, POST as actionRisque } from '@/app/api/risk-items/[id]/actions/route'
 import { DELETE as supprimerAction, PATCH as modifierActionRisque } from '@/app/api/risk-items/[id]/actions/[actionId]/route'
 import { PATCH as deciderMcp } from '@/app/api/mcp-proposals/[id]/route'
@@ -221,7 +222,7 @@ describe('droits', () => {
     const p = await plan('Lecture seule')
     en(rm); const a = (await (await ajout(p.id, { intitule: 'x' })).json()).ajustement
     en(lecteur)
-    expect((await (await lireFiche(p.id)).json()).droits).toEqual({ modifier: false, repondre: false })
+    expect((await (await lireFiche(p.id)).json()).droits).toEqual({ modifier: false, repondre: false, avancer: false })
     expect((await ajout(p.id, { intitule: 'y' })).status).toBe(403)
     expect((await reponse(p.id, a.id, { statut: 'FAIT' })).status).toBe(403)
     expect((await modifier(req('PATCH', { titre: 'x' }), ctx({ orgId: org.id, id: p.id }))).status).toBe(403)
@@ -234,7 +235,7 @@ describe('droits', () => {
     expect((await (await proches(req('GET', undefined, 'http://test.local/api?titre=Cloisonner%20la%20fusion%20secr%C3%A8te'), ctx({ orgId: org.id }))).json()).actions).toEqual([])
     en(porteur)
     const f = await (await lireFiche(p.id)).json()
-    expect(f).toMatchObject({ plan: { description: null, liens: [], reduit: true }, droits: { modifier: false, repondre: true } })
+    expect(f).toMatchObject({ plan: { description: null, liens: [], reduit: true }, droits: { modifier: false, repondre: true, avancer: true } })
     expect(JSON.stringify(f)).not.toMatch(/Mesure secrète|Détail secret/)
     // La mesure couverte n'a plus de ligne pour l'auteur de l'analyse.
     expect((await items(auteur)).filter(i => i.sourceId === mesure.id || i.planActionId === p.id)).toHaveLength(1)
@@ -261,6 +262,61 @@ describe('droits', () => {
     const cles = async (u: U) => { en(u); return ((await (await promotable(req('GET'), ctx({ orgId: org.id }))).json()).actions as { key: string }[]).map(a => a.key) }
     expect(await cles(rm)).not.toContain(`MESURE:${mesure.id}`)
     expect(await cles(auteur)).toContain(`MESURE:${mesure.id}`)
+  })
+})
+
+describe('avancement indiqué par le responsable', () => {
+  const avance = (id: string, body: unknown, o = org.id) => avancer(req('PATCH', body), ctx({ orgId: o, id }))
+  const statut = async (id: string) => (await prisma.planAction.findUniqueOrThrow({ where: { id } })).statut
+
+  it('le compte désigné change l’avancement, et rien d’autre ; journal écrit', async () => {
+    const p = await plan('Action de l’analyste', { porteur: auteur.name, porteurId: auteur.id })
+    en(auteur)
+    expect((await (await lireFiche(p.id)).json()).droits).toEqual({ modifier: false, repondre: true, avancer: true })
+    const r = await avance(p.id, { statut: 'EN_COURS', titre: 'Détourné', echeance: '2030-01-01', porteur: 'X', priorite: 'CRITIQUE' })
+    expect(r.status).toBe(200)
+    expect(await r.json()).toEqual({ statut: 'EN_COURS' })
+    expect(await prisma.planAction.findUniqueOrThrow({ where: { id: p.id } })).toMatchObject({ statut: 'EN_COURS', titre: p.titre, echeance: null, porteur: auteur.name, porteurId: auteur.id, priorite: p.priorite })
+    const j = await prisma.auditLog.findFirst({ where: { action: 'PLAN_ACTION_UPDATED', targetId: p.id }, orderBy: { createdAt: 'desc' } })
+    expect(j).toMatchObject({ userId: auteur.id })
+    expect(JSON.stringify(j!.details)).toContain('avancement')
+    for (const s of ['FAIT', 'A_FAIRE']) { expect((await avance(p.id, { statut: s })).status).toBe(200); expect(await statut(p.id)).toBe(s) }
+    // La modification complète et la suppression restent à la gouvernance.
+    expect((await modifier(req('PATCH', { titre: 'Autre' }), ctx({ orgId: org.id, id: p.id }))).status).toBe(403)
+    expect((await supprimerPlan(req('DELETE'), ctx({ orgId: org.id, id: p.id }))).status).toBe(403)
+  })
+  it('refusé sur l’action d’un autre, même en prenant son nom ; la gouvernance peut', async () => {
+    const p = await plan('Action de Paul')
+    await prisma.user.update({ where: { id: auteur.id }, data: { name: porteur.name } })
+    try {
+      for (const u of [auteur, lecteur]) {
+        en(u)
+        expect((await avance(p.id, { statut: 'FAIT' })).status).toBe(403)
+        expect((await (await lireFiche(p.id)).json()).droits.avancer).toBe(false)
+      }
+    } finally { await prisma.user.update({ where: { id: auteur.id }, data: { name: auteur.name } }) }
+    expect(await statut(p.id)).toBe('A_FAIRE')
+    en(rm)
+    expect((await avance(p.id, { statut: 'EN_COURS' })).status).toBe(200)
+  })
+  it('autre organisation, action fermée ou responsable retiré : refusé', async () => {
+    const p = await plan('Action cloisonnée')
+    en(etranger, autre.id)
+    expect((await avance(p.id, { statut: 'FAIT' }, autre.id)).status).toBe(404)
+    expect((await avance(p.id, { statut: 'FAIT' })).status).toBe(403)
+    const secrete = await plan('Action secrète', {}, [{ type: 'RISQUE_ANALYSE', targetId: 'r', ref: privee.id }])
+    en(lecteur)
+    expect((await avance(secrete.id, { statut: 'FAIT' })).status).toBe(404)
+    en(porteur) // responsable d'une action dont la source lui est fermée : il indique quand même son avancement
+    expect((await avance(secrete.id, { statut: 'EN_COURS' })).status).toBe(200)
+    await prisma.planAction.update({ where: { id: p.id }, data: { porteur: 'DSI', porteurId: null } })
+    expect((await avance(p.id, { statut: 'FAIT' })).status).toBe(403)
+    expect(await statut(p.id)).toBe('A_FAIRE')
+  })
+  it('statut inconnu ou absent : 400, rien n’est écrit', async () => {
+    const p = await plan('Action valide'); en(porteur)
+    for (const c of [{ statut: 'EN_RETARD' }, {}, { statut: ['FAIT'] }, null]) expect((await avance(p.id, c)).status).toBe(400)
+    expect(await statut(p.id)).toBe('A_FAIRE')
   })
 })
 

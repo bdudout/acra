@@ -1076,6 +1076,7 @@ export const fr = {
       raison: 'Pourquoi ?',
       dateSouhaitee: 'Date souhaitée',
       ajouterBouton: 'Ajouter',
+      indiquerAvancement: 'Indiquer l’avancement',
       marquerFait: 'Marquer fait',
       accepter: 'Accepter',
       refuser: 'Refuser',

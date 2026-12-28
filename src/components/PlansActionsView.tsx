@@ -426,7 +426,7 @@ export default function PlansActionsView({ orgId, peutGerer = false }: Props) {
               <ColumnMenu label={t.plansActions.colStatut} sortKey="statut" sort={sort} onSortCycle={onSort} onSortDir={onSortDir} onSortClear={() => definirTri(null)}
                 values={distinctFor('statut')} allowed={allowedFor('statut')} onToggle={onColToggle} onOnly={onColOnly} onClearFilter={onColClear} />
               <ColumnMenu label={t.plansActions.colEcheance} sortKey="echeance" sort={sort} onSortCycle={onSort} onSortDir={onSortDir} onSortClear={() => definirTri(null)} />
-              <th className="px-3 py-3 font-medium"></th>
+              <th className="px-3 py-3 font-medium"><span className="sr-only">{f.ouvrir}</span></th>
             </tr>
           </thead>
           <tbody>

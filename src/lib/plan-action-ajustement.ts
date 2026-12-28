@@ -31,13 +31,17 @@ export function statutInitialAjustement(o: { accord: boolean; porteur: string | 
   return o.accord && !!o.porteur?.trim() && !o.demandeurEstResponsable ? 'PROPOSE' : 'RETENU'
 }
 
-export interface DroitsPlan { modifier: boolean; repondre: boolean }
+export interface DroitsPlan {
+  modifier: boolean; repondre: boolean
+  /** Indiquer l'avancement de l'action, sans rien changer d'autre : le responsable désigné, ou qui peut la modifier. */
+  avancer: boolean
+}
 export type DecisionAjustement =
   | { ok: true; statut: AjustementStatut; motifRefus: string | null }
   | { ok: false; status: number; error: string }
 
 /** Changement de statut demandé : transition permise, droit, motif de refus. */
-export function decisionAjustement(actuel: string, brut: unknown, droits: DroitsPlan): DecisionAjustement {
+export function decisionAjustement(actuel: string, brut: unknown, droits: Pick<DroitsPlan, 'modifier' | 'repondre'>): DecisionAjustement {
   const o = (brut && typeof brut === 'object' ? brut : {}) as Record<string, unknown>
   const vers = o.statut as AjustementStatut
   if (!AJUSTEMENT_STATUTS.includes(vers)) return { ok: false, status: 400, error: 'statut_invalide' }

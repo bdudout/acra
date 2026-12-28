@@ -1064,6 +1064,7 @@ export const es: Translations = {
       raison: '¿Por qué?',
       dateSouhaitee: 'Fecha deseada',
       ajouterBouton: 'Añadir',
+      indiquerAvancement: 'Indicar el avance',
       marquerFait: 'Marcar como hecho',
       accepter: 'Aceptar',
       refuser: 'Rechazar',

@@ -1064,6 +1064,7 @@ export const en: Translations = {
       raison: 'Why?',
       dateSouhaitee: 'Preferred date',
       ajouterBouton: 'Add',
+      indiquerAvancement: 'Update progress',
       marquerFait: 'Mark as done',
       accepter: 'Accept',
       refuser: 'Decline',

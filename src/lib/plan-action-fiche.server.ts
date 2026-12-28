@@ -54,7 +54,7 @@ export async function chargerPlan(orgId: string, id: string, acteur: Acteur, ecr
   // rester bloquée : la gouvernance tranche.
   const repondre = responsable
     || (modifier && plan.ajustements.some(a => a.statut === 'PROPOSE') && !(await porteurActif(orgId, plan.porteurId)))
-  return { plan, cfg, lecture, moi, origines, complet, responsable, droits: { modifier, repondre } satisfies DroitsPlan }
+  return { plan, cfg, lecture, moi, origines, complet, responsable, droits: { modifier, repondre, avancer: modifier || responsable } satisfies DroitsPlan }
 }
 export type PlanCharge = NonNullable<Awaited<ReturnType<typeof chargerPlan>>>
 
