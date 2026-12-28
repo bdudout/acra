@@ -18,6 +18,7 @@ import EnTetePage from '@/components/ui/EnTetePage'
 import { useFocusFormulaire } from '@/lib/use-focus-formulaire'
 import TicContractImportPanel from '@/components/TicContractImportPanel'
 import { QUESTIONNAIRE_TIC, REPONSES_TIC, type ReponseQuestion, type ReponseTic } from '@/lib/tic-questionnaire'
+import Illustration from '@/components/ui/Illustration'
 
 const TYPES = ['HEBERGEMENT', 'CLOUD', 'LOGICIEL', 'RESEAU', 'SECURITE', 'DONNEES', 'SUPPORT', 'AUTRE'] as const
 const CRITICITES = ['CRITIQUE', 'IMPORTANTE', 'NON_CRITIQUE'] as const
@@ -290,7 +291,7 @@ export default function RegistreTicManager({ canManage, peutDemanderQualite = fa
 
       {/* Tableau */}
       {arrangements.length === 0 ? (
-        <div className="card p-10 text-center text-base text-gray-600 dark:text-gray-300">{r.empty}</div>
+        <div className="card p-10 text-center text-base text-gray-600 dark:text-gray-300"><Illustration id="V17" />{r.empty}</div>
       ) : (
         <div className="card">
           <table role="table" aria-label={r.title} className="block w-full text-sm lg:table">

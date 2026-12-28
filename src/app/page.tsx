@@ -1,7 +1,7 @@
 'use client'
 
 // ─── Page d'accueil publique ──────────────────────────────────────────────────
-// Vitrine : hero + démonstration des 18 modules, avertissements de démonstration, plan d'action unique, catalogue des modules réels, méthodes,
+// Vitrine : hero + démonstration des 18 modules, avertissements de démonstration, plan d'action unique, catalogue des modules réels, méthodes, référentiels,
 // usages, installation, FAQ. Toujours claire (tokens --color-acra-* et règles .landing de globals.css).
 // Un utilisateur connecté est renvoyé vers son tableau de bord.
 
@@ -13,11 +13,12 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useTranslation } from '@/lib/i18n/context'
 import { METHOD_META } from '@/lib/methodes'
-import { LANDING_METHODES, type LandingModuleId } from '@/lib/landing-modules'
+import { LANDING_METHODES, LANDING_METHODES_ILLUSTRATIONS, type LandingModuleId } from '@/lib/landing-modules'
 import LanguageSwitcher from '@/components/LanguageSwitcher'
 import CatalogueModules from '@/components/landing/CatalogueModules'
 import DemoModules, { RaccourcisDemo } from '@/components/landing/DemoModules'
 import PlanUnique from '@/components/landing/PlanUnique'
+import Referentiels from '@/components/landing/Referentiels'
 import IllustrationAuDefilement from '@/components/landing/IllustrationAuDefilement'
 import { useDemoModules } from '@/components/landing/useDemoModules'
 
@@ -189,16 +190,21 @@ export default function HomePage() {
             </div>
           </div>
           <div className={`${LARGEUR} py-14`}>
-            <h3 className="text-xl font-bold">{l.methodes.autresTitle}</h3>
-            <p className="mt-2 max-w-3xl text-acra-secondaire">{l.methodes.autresIntro}</p>
-            <ul className="mt-5 grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
+            <p className="mb-2 text-sm font-semibold text-acra-primaire">{l.methodes.autresSurtitre}</p>
+            <h2 className={TITRE}>{l.methodes.autresTitle}</h2>
+            <p className="mt-3 max-w-3xl text-lg text-acra-secondaire">{l.methodes.autresIntro}</p>
+            <ul className="mt-6 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
               {LANDING_METHODES.map(m => (
-                <li key={m}>
-                  <span className="font-semibold">{m === 'PROJET_360' ? l.modules.items.projets.nom : METHOD_META[m].standard}</span>
-                  <p className="mt-1 text-sm leading-relaxed text-acra-secondaire">{l.methodes.autres[m]}</p>
+                <li key={m} className="rounded-2xl border border-acra-bordure bg-acra-surface p-4 max-sm:flex max-sm:items-center max-sm:gap-3 sm:p-5">
+                  <IllustrationAuDefilement nom={LANDING_METHODES_ILLUSTRATIONS[m]} className="aspect-4/3 w-24 shrink-0 sm:mx-auto sm:mb-4 sm:w-[120px]" />
+                  <div className="min-w-0">
+                    <h3 className="font-semibold">{m === 'PROJET_360' ? l.modules.items.projets.nom : METHOD_META[m].standard}</h3>
+                    <p className="mt-1.5 text-[15px] leading-normal text-acra-secondaire">{l.methodes.autres[m]}</p>
+                  </div>
                 </li>
               ))}
             </ul>
+            <Referentiels classeTitre={TITRE} />
           </div>
         </section>
 

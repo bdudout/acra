@@ -12,6 +12,7 @@ import { useTranslation } from '@/lib/i18n/context'
 import { CARTES } from '@/components/tableau-cartes'
 import { WEBHOOK_EVENTS } from '@/lib/webhook'
 import { isApiErrorCode } from '@/lib/api-error'
+import Illustration from '@/components/ui/Illustration'
 
 interface Webhook {
   id: string; name: string; url: string; events: string[]; actif: boolean; createdAt: string
@@ -116,7 +117,7 @@ export default function WebhooksManager({ demo = false }: { demo?: boolean }) {
 
       {/* Liste */}
       {loading ? <p className="text-sm text-gray-600 dark:text-gray-300">…</p>
-        : hooks.length === 0 ? <p className="text-sm text-gray-600 dark:text-gray-300 italic">{w.empty}</p>
+        : hooks.length === 0 ? <div className="py-4 text-center text-base text-gray-600 dark:text-gray-300"><Illustration id="V32" />{w.empty}</div>
         : (
           <div className="lg:overflow-x-auto">
             <table className={CARTES.table}>

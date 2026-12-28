@@ -18,6 +18,7 @@ import EntiteLiens from '@/components/tiers/EntiteLiens'
 import VoletDetail from '@/components/ui/VoletDetail'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import type { ServiceTiers } from '@/lib/services-tiers'
+import Illustration from '@/components/ui/Illustration'
 
 type Candidate = { tierId: string; nom: string; reason: 'LEI' | 'NAME' | 'ALIAS'; strength: 'STRONG' | 'WEAK' }
 type Niveau = { menace: number; zone: string; evalues: number } | null
@@ -252,7 +253,7 @@ export default function TierIdentityPanel({ sansTitre = false, ouvrir }: { sansT
       )}
 
       {data.tiers.length === 0
-        ? <p className="text-sm text-gray-600 dark:text-gray-300">{c.empty}</p>
+        ? <div className="py-6 text-center text-base text-gray-600 dark:text-gray-300"><Illustration id="V19" />{c.empty}</div>
         : (
           <div>
             {/* Lot T2 : export Excel des évaluations d'usages (organisation, ou groupe pour une tête de groupe). */}

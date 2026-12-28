@@ -12,6 +12,7 @@ import RapprochementEntitesPanel from './RapprochementEntitesPanel'
 import ReorganisationEntitePanel from './ReorganisationEntitePanel'
 import HistoriqueEntites from './HistoriqueEntites'
 import { TYPES_ENTITE, champsVerrouilles, construireArbre, estActive, type EntiteRef, type NoeudEntite, type SourceVerite, type TypeEntite } from '@/lib/entites'
+import Illustration from '@/components/ui/Illustration'
 
 type Compte = Record<'risques' | 'incidents' | 'conformites' | 'plansAction' | 'traitementsConformite' | 'mesures' | 'enfants', number>
 interface EntiteApi extends Omit<EntiteRef, 'valideAu'> { organisationLieeId: string | null; valideDu: string | null; valideAu: string | null; _count: Compte }
@@ -204,7 +205,7 @@ export default function ReferentielEntites() {
       <label className="flex items-center gap-2 text-sm text-gray-700 pointer-coarse:min-h-11">
         <input type="checkbox" checked={closes} onChange={ev => setCloses(ev.target.checked)} aria-label={r.afficherCloses} />{r.afficherCloses}
       </label>
-      {arbre.length === 0 ? <p className="text-sm text-gray-600">{r.vide}</p> : <ul>{arbre.map(n => rendreNoeud(n, 0))}</ul>}
+      {arbre.length === 0 ? <div className="py-4 text-center text-base text-gray-600"><Illustration id="V30" />{r.vide}</div> : <ul>{arbre.map(n => rendreNoeud(n, 0))}</ul>}
       <HistoriqueEntites key={version} />
     </section>
   )

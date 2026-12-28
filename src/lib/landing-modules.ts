@@ -65,3 +65,41 @@ export const LANDING_SCENES: Record<LandingModuleId, 0 | 1 | 2 | 3 | 4> = {
 
 /** Méthodes livrées en plus d'EBIOS RM, dans l'ordre d'affichage. */
 export const LANDING_METHODES = ['ISO_27005', 'NIST_800_30', 'ISO_31000', 'PROJET_360'] as const satisfies readonly RiskMethod[]
+
+/** Dessin de chaque méthode. */
+export const LANDING_METHODES_ILLUSTRATIONS = { ISO_27005: 'R1', NIST_800_30: 'R2', ISO_31000: 'R3', PROJET_360: 'R4' } as const satisfies Record<(typeof LANDING_METHODES)[number], string>
+
+/**
+ * Référentiels livrés, avec leur version. Recopiés ici car `frameworks-data` pèse plus de 250 Ko ; le test
+ * `landing-modules.test.ts` vérifie qu'ils correspondent au catalogue. Les textes de l'UE et le ReCyF, dont
+ * l'intitulé change selon la langue, sont dans l'i18n (`landing.referentiels.officiels`).
+ */
+export const LANDING_REFERENTIELS = {
+  ISO27001: 'ISO/IEC 27001:2022',
+  NIST_CSF: 'NIST CSF 2.0',
+  NIST_800_53: 'NIST SP 800-53 Rev. 5',
+  CIS_V8: 'CIS Controls v8',
+  ANSSI_HYG: 'ANSSI Guide d’hygiène v2',
+  HDS: 'HDS 2024',
+  PCI_DSS: 'PCI-DSS v4.0.1',
+  IEC_62443: 'IEC 62443 + ANSSI-PA-107',
+  SOC2: 'SOC 2 Type II, TSC 2017 (rev. 2022)',
+  NIST_SSDF: 'NIST SSDF, SP 800-218',
+  RGS: 'RGS v2.0',
+  TISAX: 'TISAX / VDA-ISA v6',
+  NCSC_CAF: 'NCSC Cyber Assessment Framework v4.0',
+} as const
+
+export type LandingReferentiel = keyof typeof LANDING_REFERENTIELS | 'RECYF' | 'DORA' | 'EIDAS' | 'RGPD'
+
+/** Familles de référentiels, NIS 2 en premier. */
+export const LANDING_FAMILLES = [
+  { id: 'nis2',      illustration: 'N2', referentiels: ['RECYF', 'NCSC_CAF'] },
+  { id: 'securite',  illustration: 'N1', referentiels: ['ISO27001', 'NIST_CSF', 'NIST_800_53', 'CIS_V8', 'ANSSI_HYG'] },
+  { id: 'finance',   illustration: 'N3', referentiels: ['DORA', 'PCI_DSS'] },
+  { id: 'sante',     illustration: 'N4', referentiels: ['HDS'] },
+  { id: 'public',    illustration: 'N5', referentiels: ['RGS', 'EIDAS'] },
+  { id: 'industrie', illustration: 'N6', referentiels: ['IEC_62443', 'TISAX'] },
+  { id: 'logiciel',  illustration: 'N7', referentiels: ['SOC2', 'NIST_SSDF'] },
+  { id: 'donnees',   illustration: 'N8', referentiels: ['RGPD'] },
+] as const satisfies readonly { id: string; illustration: string; referentiels: readonly LandingReferentiel[] }[]

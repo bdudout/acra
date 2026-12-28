@@ -11,6 +11,7 @@ import { useTranslation } from '@/lib/i18n/context'
 import { formatDateTime } from '@/lib/format'
 import { RotateCcw, Trash2 } from 'lucide-react'
 import CorbeilleElements, { type ElementCorbeille } from '@/components/CorbeilleElements'
+import Illustration from '@/components/ui/Illustration'
 
 interface DeletedAnalyse {
   id: string
@@ -89,7 +90,7 @@ export default function RecoveryPage() {
 
         {analyses.length === 0 ? (
           <div className="card p-10 text-center">
-            <div className="mb-3 text-4xl"><Trash2 size={32} aria-hidden="true" /></div>
+            <Illustration id="V29" />
             <p className="text-gray-500">{r.empty}</p>
           </div>
         ) : (

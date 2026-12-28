@@ -13,6 +13,7 @@ import { apiErrorMessage } from '@/lib/api-error'
 import { METHOD_META, type RiskMethod } from '@/lib/methodes'
 import ActionsProches, { type ActionProche } from '@/components/ActionsProches'
 import { lignesDuLot, estExpiree, NATURES_PROPOSITION, STATUTS_PROPOSITION, TYPES_UNITAIRE, TYPES_LOT } from '@/lib/mcp/tampon'
+import Illustration from '@/components/ui/Illustration'
 
 interface Payload {
   nom?: string
@@ -112,9 +113,10 @@ export default function McpProposalsQueue() {
   const messageVide = autresFiltres ? m.emptyFiltres
     : filtres.statut && filtres.statut !== 'EN_ATTENTE' ? m.emptyStatut.replace('{statut}', statutLabel[filtres.statut] ?? filtres.statut)
     : m.empty
+  const filtree = autresFiltres || (!!filtres.statut && filtres.statut !== 'EN_ATTENTE')
 
   if (loading) return <div>{barre}<p className="text-sm text-gray-600 dark:text-gray-300">…</p></div>
-  if (items.length === 0) return <div>{barre}<p role="status" className="text-sm text-gray-600 dark:text-gray-300 italic">{messageVide}</p></div>
+  if (items.length === 0) return <div>{barre}<div className="py-6 text-center text-base text-gray-600 dark:text-gray-300"><Illustration id={filtree ? 'V12' : 'V24'} /><p role="status">{messageVide}</p></div></div>
 
   return (
     <div>{barre}

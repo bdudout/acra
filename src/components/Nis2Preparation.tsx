@@ -16,6 +16,7 @@ import { clearNavModulesCache, NAV_MODULES_CHANGES } from '@/lib/nav-modules-cac
 import { ACTIVITES_HORS_LOI, ACTIVITES_PROPRES, EFFECTIFS, FINANCES, SECTEURS_CRITIQUES, SECTEURS_HAUTEMENT_CRITIQUES, STATUTS_NIS2, TYPES_ENTITE, questionsUtiles, reglementExecutionVise, suggererStatut,
   type EtapeId, type EtatEtape, type QuestionNis2, type ReponsesNis2, type StatutNis2 } from '@/lib/nis2-preparation'
 import type { OrganisationGroupe, PreparationVue } from '@/lib/nis2-preparation.server'
+import Illustration from '@/components/ui/Illustration'
 
 const SITE_ANSSI = 'https://messervices.cyber.gouv.fr/nis2'
 const REGLEMENT_EXECUTION = 'https://eur-lex.europa.eu/eli/reg_impl/2024/2690/oj'
@@ -111,7 +112,7 @@ export default function Nis2Preparation({ vue, active, peutGerer, estAdmin, refe
   return (
     <>
       <EnTetePage avant={<Link href="/conformite" className="text-ebios-700 hover:underline dark:text-ebios-300">← {u.retour}</Link>}
-        titre={u.titre} sousTitre={u.sousTitre.replace('{org}', vue.nom)} />
+        titre={u.titre} sousTitre={u.sousTitre.replace('{org}', vue.nom)} actions={<Illustration id="B2" className="h-[84px] w-28 max-sm:hidden!" />} />
 
       <section aria-label={n.etapes.statut.nom} className="card mb-4 flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div className="min-w-0 space-y-1">

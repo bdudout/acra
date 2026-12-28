@@ -1,14 +1,18 @@
 'use client'
 
-// ─── Illustration de l'accueil, chargée à son entrée à l'écran ────────────────
+// ─── Illustration du site public, chargée à son entrée à l'écran ────────────────
 // L'animation du SVG démarre à l'affichage : l'image n'est donc montée que lorsqu'elle devient visible.
 // Sans JavaScript, l'image s'affiche directement.
 /* eslint-disable @next/next/no-img-element -- SVG statiques : next/image n'apporte rien */
 
 import { useEffect, useRef, useState } from 'react'
 
-export default function IllustrationAuDefilement({ nom, largeur, hauteur, delai = 0, className = '' }: {
-  nom: string; largeur: number; hauteur: number
+export default function IllustrationAuDefilement({ nom, largeur, hauteur, delai = 0, deuxThemes = false, className = '' }: {
+  nom: string
+  /** Taille fixe en pixels ; sans elle, `className` donne la largeur et les proportions. */
+  largeur?: number; hauteur?: number
+  /** Suit le thème : `{nom}.svg` en clair, `{nom}-sombre.svg` en sombre. */
+  deuxThemes?: boolean
   /** Millisecondes : les dessins d'une même rangée se suivent. */
   delai?: number
   className?: string
@@ -26,9 +30,11 @@ export default function IllustrationAuDefilement({ nom, largeur, hauteur, delai 
     o.observe(ref.current)
     return () => { o.disconnect(); clearTimeout(minuterie) }
   }, [delai])
-  const image = <img src={`/illustrations/${nom}.svg`} alt="" width={largeur} height={hauteur} className="block size-full" />
+  // Une version masquée n'est pas téléchargée (lazy).
+  const img = (fichier: string, affichage: string) => <img src={`/illustrations/${fichier}.svg`} alt="" loading={deuxThemes ? 'lazy' : undefined} width={largeur} height={hauteur} className={`size-full ${affichage}`} />
+  const image = deuxThemes ? <>{img(nom, 'block dark:hidden')}{img(`${nom}-sombre`, 'hidden dark:block')}</> : img(nom, 'block')
   return (
-    <span ref={ref} aria-hidden="true" data-illustration={nom} className={`block shrink-0 ${className}`} style={{ width: largeur, aspectRatio: `${largeur} / ${hauteur}` }}>
+    <span ref={ref} aria-hidden="true" data-illustration={nom} className={`block shrink-0 ${className}`} style={largeur && hauteur ? { width: largeur, aspectRatio: `${largeur} / ${hauteur}` } : undefined}>
       {visible ? image : <noscript>{image}</noscript>}
     </span>
   )

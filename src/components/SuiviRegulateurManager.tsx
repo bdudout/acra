@@ -11,6 +11,7 @@ import { Download, CalendarClock } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from '@/lib/i18n/context'
 import { filtrerConstatsSuivi, type FiltresSuiviRegulateur } from '@/lib/suivi-regulateur'
+import Illustration from '@/components/ui/Illustration'
 
 interface Constat {
   id: string; intitule: string; description: string | null; recommandation: string | null
@@ -131,9 +132,9 @@ export default function SuiviRegulateurManager() {
       )}
 
       {constats.length === 0 ? (
-        <div className="card p-10 text-center text-sm text-gray-600">{s.empty}</div>
+        <div className="card p-10 text-center text-sm text-gray-600"><Illustration id="V21" />{s.empty}</div>
       ) : visibles.length === 0 ? (
-        <div className="card p-10 text-center text-sm text-gray-600">{s.filtres.noMatch}</div>
+        <div className="card p-10 text-center text-sm text-gray-600"><Illustration id="V12" />{s.filtres.noMatch}</div>
       ) : (
         <div className="card overflow-x-auto">
           <table className="w-full text-sm">
