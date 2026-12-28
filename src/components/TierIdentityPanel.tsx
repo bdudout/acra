@@ -8,6 +8,7 @@
 
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { AlertTriangle } from 'lucide-react'
+import TierImportPanel from '@/components/TierImportPanel'
 import TierUsageImportPanel from '@/components/TierUsageImportPanel'
 import { useTranslation } from '@/lib/i18n/context'
 import { certainMatches, findTierCandidates } from '@/lib/tier-identity'
@@ -219,6 +220,13 @@ export default function TierIdentityPanel({ sansTitre = false, ouvrir }: { sansT
             ))}
           </ul>
         </div>
+      )}
+
+      {canManage && (
+        <details className="mb-2" open={data.tiers.length === 0 || undefined}>
+          <summary className="cursor-pointer text-sm font-medium text-ebios-700 dark:text-ebios-300">{t.tierImport.ouvrir}</summary>
+          <div className="mt-2"><TierImportPanel onImported={() => void load()} /></div>
+        </details>
       )}
 
       {canManage && (
