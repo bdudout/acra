@@ -4,6 +4,7 @@ import { maturityContext, maturityReferentiels, loadMaturityProfile, orgMaturity
 import Navbar from '@/components/Navbar'
 import EnTetePage from '@/components/ui/EnTetePage'
 import MaturityDashboard from '@/components/MaturityDashboard'
+import Illustration from '@/components/ui/Illustration'
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
@@ -33,7 +34,7 @@ export default async function MaturitePage({ searchParams }: { searchParams: Pro
         <EnTetePage titre={m.title} sousTitre={<><p>{m.subtitle}</p><p className="mt-1 text-sm">{m.manageHint}</p></>} />
         {profile
           ? <MaturityDashboard key={profile.referentiel} canManage={ctx.canManage} scale={scale} referentiels={referentiels} profile={profile} />
-          : <div className="card p-6 text-base text-gray-600">{t.conformiteSocle.aucunReferentiel}</div>}
+          : <div className="card p-6 text-center text-base text-gray-600"><Illustration id="V28" />{t.conformiteSocle.aucunReferentiel}</div>}
       </main>
     </div>
   )

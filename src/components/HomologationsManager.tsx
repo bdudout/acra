@@ -15,6 +15,7 @@ import VoletSaisie from '@/components/VoletSaisie'
 import { apiErrorMessage } from '@/lib/api-error'
 import { formatDate } from '@/lib/format'
 import type { UserRole } from '@/lib/permissions'
+import Illustration from '@/components/ui/Illustration'
 import {
   canDeciderHomologation, canPreparerHomologation, dossierComplet, DUREE_DEFAUT_MOIS,
   type EtatValidite, type HomologationStatut, type PieceEtat, type Reserve,
@@ -115,7 +116,7 @@ export default function HomologationsManager({ initial, analyses, membres, userI
       )}
 
       {items.length === 0 ? (
-        <p className="text-sm text-gray-600">{th.empty}</p>
+        <div className="py-6 text-center text-base text-gray-600"><Illustration id="V16" />{th.empty}</div>
       ) : (
         <div className="card md:overflow-x-auto">
           {/* Sous 768 px, chaque ligne devient une carte. */}

@@ -13,6 +13,7 @@ import { CARTES } from '@/components/tableau-cartes'
 import { isAdminRole } from '@/lib/permissions'
 import { libelleActionAudit, libelleCibleAudit, libelleRoleAudit } from '@/lib/audit-libelles'
 import { useTranslation } from '@/lib/i18n/context'
+import Illustration from '@/components/ui/Illustration'
 
 interface AuditLog {
   id: string
@@ -203,7 +204,7 @@ export default function AuditLogPage() {
               {logs.length === 0 ? (
                 <tr className="max-lg:block">
                   <td colSpan={7} className="text-center py-12 text-gray-600 max-lg:block">
-                    {loading ? t.audit.loading : t.audit.empty}
+                    {loading ? t.audit.loading : <><Illustration id={filterAction || filterFrom || filterTo ? 'V12' : 'V31'} />{t.audit.empty}</>}
                   </td>
                 </tr>
               ) : logs.map(log => {

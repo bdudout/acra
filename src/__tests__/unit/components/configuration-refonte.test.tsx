@@ -182,7 +182,7 @@ describe('45 — blocs de réglages', () => {
     }
     const { container } = await rendre()
     for (const titre of [...TOUJOURS, ...SELON_MODULE.map(x => x[0])].filter(x => !listes.includes(x) && x !== fr.sectorSettings.title)) expect(entete(titre), titre).toHaveAttribute('aria-expanded', 'false')
-    for (const titre of listes) expect(screen.queryAllByRole('button', { name: titre, hidden: true }), titre).toHaveLength(0)
+    for (const titre of listes) expect(entete(titre).closest('div.hidden'), titre).toBeTruthy()
     for (const h of ['/configuration/entites', '/configuration/personnalisation']) expect(container.querySelector(`nav a[href="${h}"]`), h).toBeTruthy()
     // Quatre yeux : 3 niveaux, actions couvertes (mode limité), validation systématique.
     expect(container.querySelectorAll('input[name="quatreYeuxNiveau"]')).toHaveLength(3)

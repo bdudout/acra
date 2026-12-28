@@ -15,6 +15,7 @@ import OrgConformiteEditor from '@/components/OrgConformiteEditor'
 import { orgSectors } from '@/lib/sector-context.server'
 import { secteurDepuisCodes } from '@/lib/secteur-catalogue'
 import { recommendedFrameworksForSector } from '@/lib/frameworks-data'
+import Illustration from '@/components/ui/Illustration'
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
@@ -74,7 +75,7 @@ export default async function ConformiteSoclePage({ searchParams }: {
             </div></>
           ) : referentiels.length === 0 ? (
             <><EnTetePage avant={retour} titre={t.conformiteSocle.title} />
-            <div className="card p-6"><p className="text-gray-600 text-base">{t.conformiteSocle.aucunReferentiel}</p></div></>
+            <div className="card p-6 text-center"><Illustration id="V20" /><p className="text-gray-600 text-base">{t.conformiteSocle.aucunReferentiel}</p></div></>
           ) : (
             <>
               {/* Aide « ajouter un référentiel » : pertinente seulement quand on

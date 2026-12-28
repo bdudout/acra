@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { Bot, Copy, Check, KeyRound, Trash2, AlertTriangle } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n/context'
+import Illustration from '@/components/ui/Illustration'
 
 interface Cle {
   id: string; nom: string; masque: string; etat: 'ACTIVE' | 'REVOQUEE' | 'EXPIREE'
@@ -139,7 +140,7 @@ export default function McpActivity() {
       </section>
 
       <section className="card p-4">
-        {data.cles.length === 0 ? <p className="text-sm text-gray-400 italic">{a.aucune}</p> : (
+        {data.cles.length === 0 ? <div className="py-4 text-center text-base text-gray-600 dark:text-gray-300"><Illustration id="V25" />{a.aucune}</div> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead><tr className="text-left text-xs uppercase text-gray-500 dark:text-gray-400 border-b border-gray-200 dark:border-gray-700">

@@ -23,12 +23,13 @@ import {
 import { niveauxDeRisque, traduirePalier, type NiveauDeRisque, buildRiskMatrixModel, type ScaleConfig } from '@/lib/risk-scale'
 import PastilleNiveau, { PointNiveau } from '@/components/PastilleNiveau'
 import { readableTextColor } from '@/lib/contrast-color'
-import { applyFilters, distinctEntites, filtersToQuery } from '@/lib/risk-filters'
+import { activeFilterCount, applyFilters, distinctEntites, filtersToQuery } from '@/lib/risk-filters'
 import { useReferentielEntites } from '@/lib/use-referentiel-entites'
 import { synthetiserAppetit, celluleHorsAppetit, type AppetitConfig } from '@/lib/appetit'
 import { publicationFailureMessage } from '@/lib/risk-publication'
 import { useFiltresUrl } from '@/lib/use-filtres-url'
 import RiskFiltersBar from '@/components/RiskFiltersBar'
+import Illustration from '@/components/ui/Illustration'
 
 type PublishAnalyse = { id: string; nom: string; organisation: string | null; risquesCount: number; dejaPublies: number }
 
@@ -259,7 +260,7 @@ export default function Cartographie({ canPublish, scaleConfig }: { canPublish: 
                   ))}
                 </div>
               </div>
-              {buckets.length === 0 ? <p className="py-4 text-gray-600">{c.empty}</p> : (
+              {buckets.length === 0 ? <div className="py-4 text-center text-base text-gray-600"><Illustration id={activeFilterCount(filters) > 0 ? 'V12' : 'V26'} />{c.empty}</div> : (
                 <div className="overflow-x-auto" tabIndex={0} role="group" aria-label={c.ventilationTitle}><table className="w-full text-sm">
                   <thead><tr className="border-b border-gray-200 text-gray-600">
                     <th scope="col" className="py-1.5 text-left font-semibold">{c.dim[dimension]}</th>

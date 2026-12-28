@@ -12,6 +12,7 @@ import ExampleChips from '@/components/ExampleChips'
 import ModuleGuide from '@/components/ModuleGuide'
 import { useTranslation } from '@/lib/i18n/context'
 import { TEST_RESILIENCE_TYPES, TEST_RESILIENCE_STATUTS, TESTEURS, type Constat } from '@/lib/tests-resilience'
+import Illustration from '@/components/ui/Illustration'
 
 interface TestRow {
   id: string; annee: number; intitule: string; type: string; statut: string; fonctionCritique: boolean; independant: boolean
@@ -235,7 +236,7 @@ export default function TestsResilienceManager() {
       )}
 
       <div className="card md:overflow-x-auto">
-        {data.tests.length === 0 ? <p className="p-5 text-sm italic text-gray-600">{r.empty}</p> : (
+        {data.tests.length === 0 ? <div className="p-6 text-center text-base text-gray-600"><Illustration id="V22" />{r.empty}</div> : (
           // Sous 768 px, chaque ligne devient une carte.
           <table role="table" className="block w-full text-sm md:table">
             <thead role="rowgroup" className="hidden md:table-header-group"><tr role="row" className="border-b border-gray-200 text-left text-gray-600">

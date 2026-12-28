@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Download } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n/context'
 import type { Tendance } from '@/lib/appetit-historique'
+import Illustration from '@/components/ui/Illustration'
 
 export default function AppetenceHistorique() {
   const { t, locale } = useTranslation()
@@ -39,7 +40,7 @@ export default function AppetenceHistorique() {
         {data.canWrite && <button type="button" disabled={busy} onClick={figer} className="btn-secondary text-sm">{h.capture}</button>}
         {msg && <p role="status" className="w-full text-sm text-gray-700">{msg}</p>}
       </div>
-      {lignes.length === 0 ? <p className="mt-4 text-base text-gray-600">{h.empty}</p> : (
+      {lignes.length === 0 ? <div className="mt-4 text-center text-base text-gray-600"><Illustration id="V27" />{h.empty}</div> : (
         <div role="region" aria-label={h.title} tabIndex={0} className="mt-2 overflow-x-auto">
           <table className="w-full text-base" aria-label={h.title}>
             <thead><tr className="border-b border-gray-200 text-left text-sm text-gray-600">

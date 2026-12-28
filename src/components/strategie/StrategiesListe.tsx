@@ -16,6 +16,7 @@ import type { UserRole } from '@/lib/permissions'
 import { strategieTypes, type CleModele } from '@/lib/strategie-modeles'
 import StrategieDepart, { type Depart } from './StrategieDepart'
 import IdentifiantsEditor, { identifiantsPourApi, type IdentifiantsSaisie } from './IdentifiantsEditor'
+import Illustration from '@/components/ui/Illustration'
 
 interface StrategieResume {
   id: string; titre: string; type: string; statut: string; version: number
@@ -126,7 +127,7 @@ export default function StrategiesListe({ role }: { role: UserRole }) {
       )}
 
       {liste === null ? <p className="text-sm text-gray-600 dark:text-gray-400">{u.chargement}</p> : liste.length === 0 ? (
-        <p className="card p-6 text-base text-gray-600">{u.vide}</p>
+        <div className="card p-6 text-center text-base text-gray-600"><Illustration id="V13" />{u.vide}</div>
       ) : (
         <div className="card">
           <table className={CARTES.table}>

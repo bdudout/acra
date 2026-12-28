@@ -31,7 +31,7 @@
 - **Risikoanalyse mit mehreren Methoden**: **EBIOS Risk Manager** (ANSSI, Standard), **ISO/IEC 27005:2022**, **ISO 31000:2018** und **NIST SP 800-30 Rev. 1**;
 - **Vollständiges GRC entlang der drei Verteidigungslinien**: Risikoregister, Compliance über mehrere Rahmenwerke, **Reifegrad** (CMMI-Zielprofile), Ausnahmegenehmigungen, permanente Kontrolle, interne Revision, Vorfälle (DORA), KRI, DSGVO-Verzeichnis, einheitlicher Maßnahmenplan, Steuerung und Gremienunterlagen.
 
-Jedes Modul ist je Organisation aktivierbar: Eine Beratung bleibt bei der Risikoanalyse, eine Bank aktiviert die gesamte Governance-Kette.
+Jedes Modul ist je Organisation aktivierbar: Eine Beratung bleibt bei der Risikoanalyse, ein Konzern aktiviert die gesamte Governance-Kette.
 
 ### Das Ziel: ein einziger Maßnahmenplan
 

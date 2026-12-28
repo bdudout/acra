@@ -23,6 +23,7 @@ import SectorSuggestionsPanel from '@/components/SectorSuggestionsPanel'
 import ProcessusImportPanel from '@/components/ProcessusImportPanel'
 import RevuePeriodiqueChamp from '@/components/RevuePeriodiqueChamp'
 import { champsManquantsProcessus } from '@/lib/processus-completude'
+import Illustration from '@/components/ui/Illustration'
 
 interface Processus {
   id: string; parentId: string | null; nom: string; description: string | null
@@ -262,7 +263,7 @@ export default function ProcessusManager({ canEdit, peutDemanderQualite = false 
 
       <div className="card">
         {loading ? <p className="p-4 text-gray-600">…</p>
-          : tree.length === 0 ? <p className="p-4 text-gray-600">{p.empty}</p>
+          : tree.length === 0 ? <div className="p-6 text-center text-base text-gray-600"><Illustration id="V18" />{p.empty}</div>
           : <table className={CARTES.table}>
               <thead className={CARTES.thead(false)}>
                 <tr>

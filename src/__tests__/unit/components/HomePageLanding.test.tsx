@@ -9,7 +9,7 @@ import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import HomePage from '@/app/page'
 import { fr, getT, LOCALES, type Locale } from '@/lib/i18n'
-import { LANDING_BOUCLE, LANDING_GROUPES, LANDING_MODULES, LANDING_ORDRE_DEMO } from '@/lib/landing-modules'
+import { LANDING_BOUCLE, LANDING_FAMILLES, LANDING_GROUPES, LANDING_MODULES, LANDING_ORDRE_DEMO } from '@/lib/landing-modules'
 
 const session = vi.hoisted(() => ({ status: 'unauthenticated' }))
 const push = vi.hoisted(() => vi.fn())
@@ -247,6 +247,32 @@ describe('Landing — méthodes, usages, installation, FAQ', () => {
     for (const x of fr.landing.methodes.exemples) expect(ateliers.getByText(x)).toBeInTheDocument()
     const methodes = screen.getByTestId('landing-methodes')
     for (const v of ['ISO/IEC 27005:2022', 'NIST SP 800-30 Rev. 1', 'ISO 31000:2018']) expect(methodes).toHaveTextContent(v)
+  })
+
+  it('illustre chaque module et chaque méthode en version claire, à l’entrée du dessin à l’écran', () => {
+    vi.useFakeTimers()
+    const observes: { voir: (e: { isIntersecting: boolean }[]) => void; cible: Element }[] = []
+    vi.stubGlobal('IntersectionObserver', class { constructor(private voir: (e: { isIntersecting: boolean }[]) => void) {} observe(cible: Element) { observes.push({ voir: this.voir, cible }) } disconnect() {} })
+    const { container } = render(<HomePage />)
+    const dessins = [...container.querySelectorAll('[data-illustration]')].filter(x => /^[MRN]\d/.test(x.getAttribute('data-illustration')!))
+    const ids = dessins.map(x => x.getAttribute('data-illustration')!)
+    expect(ids.filter(x => x.startsWith('M'))).toHaveLength(18)
+    expect(ids.filter(x => x.startsWith('R'))).toEqual(['R1', 'R2', 'R3', 'R4'])
+    expect(ids.filter(x => x.startsWith('N'))).toHaveLength(8)
+    for (const x of dessins) expect(x.querySelector(':scope > img')).toBeNull()
+    act(() => { observes.filter(o => dessins.includes(o.cible)).forEach(o => o.voir([{ isIntersecting: true }])) })
+    avancer(1)
+    expect(dessins.map(x => x.querySelector(':scope > img')?.getAttribute('src'))).toEqual(ids.map(id => `/illustrations/${id}.svg`))
+    vi.useRealTimers()
+  })
+
+  it.each(LOCALES)('présente les référentiels livrés, NIS 2 en premier (%s)', l => {
+    locale = l
+    render(<HomePage />)
+    const r = getT(l).landing.referentiels
+    const bloc = within(screen.getByRole('region', { name: r.title }))
+    expect(bloc.getAllByRole('heading', { level: 3 }).map(h => h.textContent)).toEqual(LANDING_FAMILLES.map(f => r.familles[f.id]))
+    for (const nom of ['ISO/IEC 27001:2022', 'PCI-DSS v4.0.1', r.officiels.DORA, r.officiels.RECYF]) expect(bloc.getByText(nom)).toBeInTheDocument()
   })
 
   it('réserve le drapeau français à la version française', () => {

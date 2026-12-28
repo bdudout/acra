@@ -20,6 +20,7 @@ import RopaIdentiteCard, { type DonneesIdentite } from '@/components/RopaIdentit
 import EnTetePage from '@/components/ui/EnTetePage'
 import MenuActions from '@/components/ui/MenuActions'
 import { useFocusFormulaire } from '@/lib/use-focus-formulaire'
+import Illustration from '@/components/ui/Illustration'
 
 interface Evaluation { complet: boolean; champsManquants: string[]; pia: { requis: boolean; niveau?: 'REQUISE' | 'A_EXAMINER' | 'NON'; motifs: string[] }; alerteAipd?: 'A_LANCER' | 'JUSTIFICATION_REQUISE' | null }
 interface Traitement {
@@ -218,7 +219,7 @@ export default function RopaManager() {
 
       {/* Liste */}
       {loading ? <p className="text-sm text-gray-600 dark:text-gray-300">…</p>
-        : items.length === 0 ? <p className="text-base text-gray-600 dark:text-gray-300">{r.empty}</p>
+        : items.length === 0 ? <div className="py-6 text-center text-base text-gray-600 dark:text-gray-300"><Illustration id="V14" />{r.empty}</div>
         : (
           <div className="card">
             <table role="table" aria-label={r.title} className="block w-full text-sm lg:table">
