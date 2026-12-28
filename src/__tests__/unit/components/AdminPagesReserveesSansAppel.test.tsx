@@ -13,7 +13,7 @@ vi.mock('@/lib/i18n/context', async () => {
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), push: h.push, replace: h.replace }), usePathname: () => '/admin' }))
 vi.mock('next-auth/react', () => ({ useSession: () => ({ data: { user: { id: 'u1', role: h.role } }, status: 'authenticated' }) }))
 vi.mock('@/components/Navbar', () => ({ default: () => null }))
-vi.mock('@/components/AdminNav', () => ({ default: () => null }))
+vi.mock('@/components/EspaceParametres', () => ({ default: ({ children }: { children: React.ReactNode }) => children }))
 
 import AdminSecurityPage from '@/app/admin/security/page'
 import AdminOrganizationsPage from '@/app/admin/organizations/page'

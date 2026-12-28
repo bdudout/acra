@@ -14,6 +14,7 @@ import { usePathname } from 'next/navigation'
 import { useRef, useState, useEffect, type ReactNode } from 'react'
 import { isAdminRole, type UserRole } from '@/lib/permissions'
 import { buildNav, activeNavHref, navPathFor, type NavKey, type NavGroupId, type NavModules } from '@/lib/navigation'
+import { menuParametres } from '@/lib/parametres-nav'
 import { peekNavModules, loadNavModules, setCachedNavModules, clearNavModulesCache, NAV_MODULES_CHANGES } from '@/lib/nav-modules-cache'
 import { useTranslation } from '@/lib/i18n/context'
 import { useBranding } from '@/components/BrandingProvider'
@@ -66,6 +67,8 @@ function DomaineNav({ Icone, libelle, actif, pastille, entrees }: {
   )
 }
 
+const PARAMETRES = /^\/(configuration|admin|mcp-activite)(\/|$)/
+
 export default function Navbar() {
   const { data: session } = useSession()
   const pathname = usePathname()
@@ -89,7 +92,6 @@ export default function Navbar() {
   const roleCompte: UserRole = (session?.user as { role?: UserRole } | undefined)?.role ?? 'ANALYSTE'
   const userRole: UserRole = modules.role ?? roleCompte
   const isAdmin        = isAdminRole(userRole)
-  const isSuperAdmin   = roleCompte === 'SUPER_ADMIN'
   const isLecteur      = userRole === 'LECTEUR'
 
   // File d'attente du valideur : dérogations en attente de l'action de l'utilisateur
@@ -256,23 +258,19 @@ export default function Navbar() {
 
   const pastilleDerog = derogPending > 0 ? badge(derogPending, t.nav.enAttenteN.replace('{n}', String(derogPending))) : null
 
-  // Menu du compte : préférences, tâches, administration. Chaque entrée garde sa condition de droit ; un groupe vide disparaît.
+  const voitParametres = menuParametres({ roleOrg: userRole, roleCompte }).length > 0
+  // Menu du compte : préférences et tâches. Chaque entrée garde sa condition de droit ; un groupe vide disparaît.
   const groupesCompte = (): { titre: string; entrees: { href: string; Icon: LucideIcon; label: string; active: boolean }[] }[] => [
     { titre: t.nav.menuPreferences, entrees: [
       { href: '/profile', Icon: User, label: t.nav.profile, active: pathname === '/profile' },
-      ...(!isLecteur ? [{ href: '/configuration', Icon: Settings, label: t.nav.configuration, active: pathname === '/configuration' }] : []),
+      // Un seul espace de réglage (lib/parametres-nav) : configuration, administration, connexions, plateforme.
+      ...(voitParametres ? [{ href: '/configuration', Icon: Settings, label: t.parametres.titre, active: PARAMETRES.test(pathname) }] : []),
     ] },
     { titre: t.nav.menuTaches, entrees: !isLecteur ? [
       { href: '/validations', Icon: ShieldCheck, label: `${t.doubleValidation.menu}${validationsPending > 0 ? ` (${validationsPending})` : ''}`, active: pathname === '/validations' },
       // File de validation des propositions MCP (écritures assistées par un agent) : rôles éditeurs ; autorisation fine côté serveur.
       { href: '/mcp-propositions', Icon: ListChecks, label: t.nav.mcpProposals, active: pathname === '/mcp-propositions' },
     ] : [] },
-    { titre: t.nav.menuAdministration, entrees: [
-      // Activité MCP : assistants connectés, clés MCP (création, révocation). Administrateur de l'organisation.
-      ...(isAdmin ? [{ href: '/mcp-activite', Icon: Bot, label: t.nav.mcpActivite, active: pathname === '/mcp-activite' }] : []),
-      // L'espace /admin (instance) est réservé au super-admin ; un ADMIN ne gère que /configuration (méthodologie).
-      ...(isSuperAdmin ? [{ href: '/admin', Icon: KeyRound, label: t.nav.admin, active: pathname.startsWith('/admin') }] : []),
-    ] },
   ].filter(g => g.entrees.length > 0)
 
   return (

@@ -13,6 +13,8 @@ import { useTranslation } from '@/lib/i18n/context'
 import { STRATEGIE_TYPES, type StrategieType } from '@/lib/strategie'
 import { droitsStrategie, messageErreurStrategie } from '@/lib/strategie-ui'
 import type { UserRole } from '@/lib/permissions'
+import { strategieTypes, type CleModele } from '@/lib/strategie-modeles'
+import StrategieDepart, { type Depart } from './StrategieDepart'
 import IdentifiantsEditor, { identifiantsPourApi, type IdentifiantsSaisie } from './IdentifiantsEditor'
 
 interface StrategieResume {
@@ -33,6 +35,8 @@ export function periodeLisible(debut: string | null, fin: string | null, locale:
 }
 
 const VIDE = { titre: '', type: 'CYBER' as StrategieType, periodeDebut: '', periodeFin: '', description: '' }
+/** Type et durée proposés avec chaque stratégie type (modifiables). */
+const REGLAGES: Record<CleModele, { type: StrategieType; mois: number }> = { ESSENTIEL: { type: 'CYBER', mois: 12 }, CYBER: { type: 'CYBER', mois: 36 }, RESILIENCE: { type: 'RESILIENCE', mois: 24 } }
 
 export default function StrategiesListe({ role }: { role: UserRole }) {
   const { t, locale } = useTranslation()
@@ -43,12 +47,24 @@ export default function StrategiesListe({ role }: { role: UserRole }) {
   const [liste, setListe] = useState<StrategieResume[] | null>(null)
   const [form, setForm] = useState<typeof VIDE | null>(null)
   const [ids, setIds] = useState<IdentifiantsSaisie>({ referenceInterne: '', identifiantsExternes: [] })
+  const [depart, setDepart] = useState<Depart>({ source: 'VIDE' })
   const [erreur, setErreur] = useState<string | null>(null)
   const [envoi, setEnvoi] = useState(false)
 
   useEffect(() => {
     fetch('/api/strategies').then(r => (r.ok ? r.json() : null)).then(d => setListe(d?.strategies ?? [])).catch(() => setListe([]))
   }, [])
+
+  /** Choisir un modèle remplit titre, type et période, sans écraser un titre déjà écrit à la main. */
+  function choisirDepart(d: Depart) {
+    setDepart(d)
+    if (d.source !== 'TYPE') return
+    const noms: string[] = Object.values(strategieTypes(locale)).map(m => m.nom)
+    const { type, mois } = REGLAGES[d.cle]
+    const an = new Date().getFullYear() + 1
+    setForm(f => f && { ...f, type, titre: !f.titre || noms.includes(f.titre) ? strategieTypes(locale)[d.cle].nom : f.titre,
+      periodeDebut: `${an}-01-01`, periodeFin: `${an + mois / 12 - 1}-12-31` })
+  }
 
   async function creer(e: React.FormEvent) {
     e.preventDefault()
@@ -57,6 +73,7 @@ export default function StrategiesListe({ role }: { role: UserRole }) {
     const body = {
       titre: form.titre, type: form.type, description: form.description || null,
       periodeDebut: form.periodeDebut || null, periodeFin: form.periodeFin || null, ...identifiantsPourApi(ids),
+      ...(depart.source === 'VIDE' ? {} : { modele: depart }),
     }
     const r = await fetch('/api/strategies', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null)
     const d = r ? await r.json().catch(() => ({})) : {}
@@ -71,7 +88,7 @@ export default function StrategiesListe({ role }: { role: UserRole }) {
   return (
     <div>
       <EnTetePage titre={u.titre} sousTitre={u.sousTitre} actions={droits.rediger && !form && (
-        <button type="button" onClick={() => { setErreur(null); setForm(VIDE) }} className="btn-primary text-sm inline-flex min-h-10 items-center gap-1.5">
+        <button type="button" onClick={() => { setErreur(null); setDepart({ source: 'VIDE' }); setForm(VIDE) }} className="btn-primary text-sm inline-flex min-h-10 items-center gap-1.5">
           <Plus size={16} aria-hidden="true" />{u.nouvelle}
         </button>
       )} />
@@ -79,6 +96,7 @@ export default function StrategiesListe({ role }: { role: UserRole }) {
       {form && (
         <form onSubmit={creer} className="card mb-6 space-y-4 p-4 sm:p-6" aria-label={u.nouvelle}>
           <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100">{u.nouvelle}</h2>
+          <StrategieDepart value={depart} onChange={choisirDepart} />
           <div className="grid sm:grid-cols-2 gap-3">
             <label className={lbl}>{u.champTitre}
               <input className={champ} required maxLength={200} value={form.titre} onChange={e => setForm({ ...form, titre: e.target.value })} />
@@ -101,7 +119,7 @@ export default function StrategiesListe({ role }: { role: UserRole }) {
           <IdentifiantsEditor value={ids} onChange={setIds} />
           {erreur && <p role="alert" className="text-sm text-red-600 dark:text-red-300">{erreur}</p>}
           <div className="flex gap-2">
-            <button type="submit" disabled={envoi} className="btn-primary text-sm">{u.creer}</button>
+            <button type="submit" disabled={envoi || (depart.source === 'REFERENTIEL' && !depart.code)} className="btn-primary text-sm">{u.creer}</button>
             <button type="button" onClick={() => setForm(null)} className="btn-secondary text-sm">{u.annuler}</button>
           </div>
         </form>

@@ -5,7 +5,7 @@ import { Download } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import Navbar from '@/components/Navbar'
-import AdminNav from '@/components/AdminNav'
+import EspaceParametres from '@/components/EspaceParametres'
 import IntegriteJournal from '@/components/IntegriteJournal'
 import RetentionJournal from '@/components/RetentionJournal'
 import EnTetePage from '@/components/ui/EnTetePage'
@@ -109,9 +109,9 @@ export default function AuditLogPage() {
       <Navbar />
       <main id="main-content" tabIndex={-1} className="cadre py-8">
 
-      <AdminNav active="audit" />
+      <EspaceParametres actif="audit">
 
-      <EnTetePage titre={t.audit.title} sousTitre={t.audit.eventsCount.replace('{n}', total.toLocaleString((LOCALE_BCP47[locale]) || 'fr-FR'))} />
+      <EnTetePage titre={t.parametres.entrees.audit.nom} sousTitre={t.audit.eventsCount.replace('{n}', total.toLocaleString((LOCALE_BCP47[locale]) || 'fr-FR'))} />
       {/* Intégrité du journal (chaîne d'empreintes) : vérification réservée au super-administrateur. */}
       {(session?.user as { role?: string } | undefined)?.role === 'SUPER_ADMIN' && <div className="grid gap-x-6 lg:grid-cols-2"><IntegriteJournal /><RetentionJournal /></div>}
 
@@ -292,6 +292,7 @@ export default function AuditLogPage() {
           </div>
         )}
       </div>
+      </EspaceParametres>
       </main>
     </div>
   )

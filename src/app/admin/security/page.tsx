@@ -5,7 +5,7 @@ import { useState, useEffect, useCallback, useId } from 'react'
 import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import Navbar from '@/components/Navbar'
-import AdminNav from '@/components/AdminNav'
+import EspaceParametres from '@/components/EspaceParametres'
 import EnTetePage from '@/components/ui/EnTetePage'
 import Switch from '@/components/Switch'
 import { useTranslation } from '@/lib/i18n/context'
@@ -293,9 +293,9 @@ export default function AdminSecurityPage() {
       <Navbar />
       <main id="main-content" className="cadre py-8">
 
-        <AdminNav active="security" />
+        <EspaceParametres actif="securite">
 
-        <EnTetePage titre={t.passwordPolicy.title} sousTitre={t.passwordPolicy.subtitle} />
+        <EnTetePage titre={t.parametres.entrees.securite.nom} sousTitre={t.passwordPolicy.subtitle} />
 
         {/* ── Bandeau confirmation MFA — visible admins uniquement ─────────── */}
         {MFA_UI_VISIBLE && policy.mfaPendingConfirmation && countdown !== null && countdown > 0 && (
@@ -993,6 +993,7 @@ export default function AdminSecurityPage() {
             </form>
           )}
         </div>
+      </EspaceParametres>
       </main>
     </div>
   )

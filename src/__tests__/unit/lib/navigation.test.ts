@@ -32,7 +32,7 @@ describe('buildNav — une seule disposition, quels que soient les modules', () 
     for (const role of ROLES) for (const mods of VARIANTES) {
       const m = buildNav(role, mods)
       expect(m.entries.slice(0, 2).map(e => e.kind === 'group' && e.id), role).toEqual(['pilotage', 'analyses'])
-      expect(groupe(m, 'pilotage').slice(0, 2)).toEqual(['dashboard', 'actions'])
+      expect(groupe(m, 'pilotage').filter(k => k !== 'strategie').slice(0, 2)).toEqual(['dashboard', 'actions'])
       expect(groupe(m, 'analyses')).toEqual(expect.arrayContaining(['analyses', 'risques', 'tiers']))
     }
   })
@@ -307,7 +307,8 @@ describe('buildNav — stratégie cyber / IT / résilience (lot S1b)', () => {
   const keys = (role: Parameters<typeof buildNav>[0], mods: NavModules) => allKeys(buildNav(role, mods))
   it('module actif : dans « Pilotage », rôles à lecture globale', () => {
     const g = buildNav('RSSI', { ...ALL_ON, strategie: true }).entries[0]
-    expect(g.kind === 'group' && g.items).toContain('strategie')
+    // 2026-12-28 : la stratégie fixe le cap auquel se rattache le plan d'action → juste après le tableau de bord.
+    expect(g.kind === 'group' && g.items.slice(0, 3)).toEqual(['dashboard', 'strategie', 'actions'])
     expect(keys('AUDITEUR', { ...ALL_ON, strategie: true })).toContain('strategie')
     expect(keys('RSSI', { ...ALL_OFF, strategie: true })).toContain('strategie')
   })

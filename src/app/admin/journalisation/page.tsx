@@ -5,7 +5,8 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import Navbar from '@/components/Navbar'
-import AdminNav from '@/components/AdminNav'
+import EspaceParametres from '@/components/EspaceParametres'
+import EnTetePage from '@/components/ui/EnTetePage'
 import { useTranslation } from '@/lib/i18n/context'
 import { SIEM_CATEGORIES } from '@/lib/siem'
 
@@ -76,15 +77,14 @@ export default function JournalisationPage() {
     setTestMsg(res.ok ? { ok: true, text: s.testOk } : { ok: false, text: `${s.testFail}${d.error ? ' — ' + d.error : ''}` })
   }
 
-  if (loading) return <div className="min-h-screen bg-gray-50"><Navbar /><main id="main-content" tabIndex={-1} className="cadre py-8"><AdminNav active="journalisation" /><p className="text-gray-400">{t.loading}</p></main></div>
+  if (loading) return <div className="min-h-screen bg-gray-50"><Navbar /><main id="main-content" tabIndex={-1} className="cadre py-8"><EspaceParametres actif="journalisation"><p className="text-gray-400">{t.loading}</p></EspaceParametres></main></div>
 
   return (
     <div className="min-h-screen bg-gray-50">
       <Navbar />
       <main id="main-content" tabIndex={-1} className="cadre py-8">
-        <AdminNav active="journalisation" />
-        <h1 className="text-2xl font-bold text-gray-900 mb-1 flex items-center gap-2"><Share2 size={22} aria-hidden="true" /> {s.title}</h1>
-        <p className="text-gray-500 text-sm mb-6 max-w-2xl">{s.subtitle}</p>
+        <EspaceParametres actif="journalisation">
+        <EnTetePage titre={t.parametres.entrees.journalisation.nom} sousTitre={s.subtitle} />
 
         {error && <div className="mb-4 rounded-lg border border-red-200 bg-red-50 text-red-700 px-3 py-2 text-sm"><AlertTriangle size={14} className="inline align-[-0.15em] mr-1" /> {error}</div>}
         {saved && <div className="mb-4 rounded-lg border border-green-200 bg-green-50 text-green-700 px-3 py-2 text-sm"><CheckCircle2 size={14} className="inline align-[-0.15em] mr-1" /> {s.saved}</div>}
@@ -142,6 +142,7 @@ export default function JournalisationPage() {
             <button onClick={test} disabled={testing || !cfg.endpoint} className="btn-secondary text-sm py-2 px-4 disabled:opacity-50" title={s.testHint}>{testing ? s.testing : s.test}</button>
           </div>
         </div>
+      </EspaceParametres>
       </main>
     </div>
   )

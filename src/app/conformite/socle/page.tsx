@@ -68,7 +68,7 @@ export default async function ConformiteSoclePage({ searchParams }: {
             <><EnTetePage avant={retour} titre={t.conformiteSocle.title} />
             <div className="card p-6">
               <p className="text-gray-700 text-base">{t.conformiteSocle.nonApplicable}</p>
-              <Link href="/configuration?section=options#conformite-config" className="inline-block mt-3 text-sm font-medium text-ebios-600 hover:underline">
+              <Link href="/configuration?section=modules#conformite-config" className="inline-block mt-3 text-sm font-medium text-ebios-600 hover:underline">
                 {t.conformiteGlobal.emptyCta} →
               </Link>
             </div></>

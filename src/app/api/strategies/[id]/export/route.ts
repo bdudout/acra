@@ -14,6 +14,7 @@ import { renderStrategiePptx } from '@/lib/strategie-pptx'
 import { getT, LOCALES, type Locale } from '@/lib/i18n'
 import { LIMIT_EXPORT } from '@/lib/rate-limit'
 import { loadPdfRuntime } from '@/lib/pdf-runtime'
+import { applyVocabulaire, sanitizeVocabulaire } from '@/lib/vocabulaire'
 import { auditLog, getClientIp } from '@/lib/logger'
 // Import side-effect uniquement : force Next à TRACER @react-pdf/renderer dans le build standalone.
 import '@react-pdf/renderer'
@@ -51,7 +52,7 @@ export const GET = withAccess(
       nomsUtilisateurs([s.valideePar]),
     ])
 
-    const t = getT(locale)
+    const t = applyVocabulaire(getT(locale), sanitizeVocabulaire(c.cfg.vocabulaire), locale)
     const data = donneesStrategieExport({
       strategie: s, valideeParNom: s.valideePar ? noms[s.valideePar] ?? null : null,
       axes, actions, evolutions, t, locale, now: new Date(),

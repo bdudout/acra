@@ -107,11 +107,10 @@ export function buildNav(role: UserRole, modules: NavModules): NavModel {
   // Cockpit GRC : seulement avec un module à consolider (les incidents seuls n'en font pas partie). Rapports : idem, ou incidents.
   const dispositif = modules.registre || modules.controles || modules.audit || modules.kri || modules.reglementaire || modules.profilsOperationnels
 
-  // 1. Pilotage : tableau de bord, plan d'action unique (là où aboutissent risques, conformité et incidents) et cockpit GRC.
-  const pilotage: NavKey[] = ['dashboard', 'actions']
+  // 1. Pilotage : tableau de bord ; stratégie (le cap auquel se rattache le plan d'action ; même lecture que le cockpit,
+  // peutVoirStrategie) ; plan d'action unique (là où aboutissent risques, conformité et incidents) ; cockpit GRC.
+  const pilotage: NavKey[] = ['dashboard', ...(canPilotage && modules.strategie ? ['strategie' as const] : []), 'actions']
   if (canPilotage && dispositif) pilotage.push('pilotage')
-  // Stratégie cyber / IT / résilience : même lecture que le cockpit (peutVoirStrategie = lecture globale du dispositif).
-  if (canPilotage && modules.strategie) pilotage.push('strategie')
   // Appétence (RAS / RAD) : dès qu'une de ses sources existe (registre, KRI, maturité).
   if (canPilotage && modules.appetence && (modules.registre || modules.kri || modules.profilsOperationnels)) pilotage.push('appetence')
   // Même parcours métier : les KRI alimentent le RAD. Le droit reste identique

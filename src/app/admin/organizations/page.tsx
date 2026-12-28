@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, useCallback } from 'react'
 import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import Navbar from '@/components/Navbar'
-import AdminNav from '@/components/AdminNav'
+import EspaceParametres from '@/components/EspaceParametres'
 import { useTranslation } from '@/lib/i18n/context'
 import { ROLES_ATTRIBUABLES } from '@/lib/permissions'
 import OrgLogo from '@/components/OrgLogo'
@@ -215,8 +215,8 @@ export default function OrganizationsAdminPage() {
     <div className="min-h-screen bg-gray-50">
       <Navbar />
       <main id="main-content" tabIndex={-1} className="cadre py-8">
-        <AdminNav active="organizations" />
-        <EnTetePage titre={o.title} sousTitre={o.subtitle} />
+        <EspaceParametres actif="organisations">
+        <EnTetePage titre={t.parametres.entrees.organisations.nom} sousTitre={o.subtitle} />
 
         {error && <div role="alert" className="mb-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
 
@@ -374,6 +374,7 @@ export default function OrganizationsAdminPage() {
             ))}
           </div>
         </section>
+      </EspaceParametres>
       </main>
     </div>
   )

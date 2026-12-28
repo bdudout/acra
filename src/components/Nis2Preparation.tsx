@@ -171,7 +171,7 @@ export default function Nis2Preparation({ vue, active, peutGerer, estAdmin, refe
             {vue.incidentsActive && !vue.delaisNis2Suivis && <p>{u.delaisInactifs} {estAdmin ? lien('/incidents#configuration-incidents', u.lienDelais) : u.demanderAdmin}</p>}
             {vue.exercice?.test && <p>{u.exerciceRepris.replace('{date}', formatDate(vue.exercice.le, locale, 'UTC'))}</p>}
             {saisie(vue.exercice?.test ? ['contactAnssiVerifieLe'] : ['contactAnssiVerifieLe', 'exerciceLe'])}
-            {vue.incidentsActive ? lien('/incidents', u.lienIncidents) : estAdmin && lien('/configuration?section=options', u.lienActiver)}
+            {vue.incidentsActive ? lien('/incidents', u.lienIncidents) : estAdmin && lien('/configuration?section=modules', u.lienActiver)}
           </>)}
           {etat('plan') && section('plan', <>
             <p>{mesures.evalues === 0 ? u.evaluerDabord : ecarts.total === 0 ? u.aucunEcart : u.ecarts.replace('{n}', String(ecarts.total)).replace('{m}', String(ecarts.sansAction))}</p>

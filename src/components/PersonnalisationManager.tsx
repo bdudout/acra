@@ -10,12 +10,15 @@ import EnTetePage from '@/components/ui/EnTetePage'
 import SectionRepliable from '@/components/ui/SectionRepliable'
 import { useTranslation } from '@/lib/i18n/context'
 import { apiErrorMessage } from '@/lib/api-error'
+import { getT } from '@/lib/i18n'
 import { VOCAB_TERMS, VOCAB_LOCALES, type Vocabulaire, type VocabTerm } from '@/lib/vocabulaire'
 import { CHAMPS_MODULES, CHAMP_TYPES, ROLES_CHAMP, MAX_CHAMPS_PAR_MODULE, type ChampDef, type ChampsConfig, type ChampsModule } from '@/lib/champs-perso'
 import { GABARITS } from '@/lib/gabarits'
 
 interface Changement { type: string; cle: string; avant: boolean | string | null; apres: boolean | string | null }
 const slug = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 30) || 'champ'
+
+const NIVEAUX = ['strategieAxe', 'strategieAxes', 'strategieObjectif', 'strategieObjectifs'] as const satisfies readonly VocabTerm[]
 
 export default function PersonnalisationManager() {
   const { t, reloadVocabulaire } = useTranslation()
@@ -43,6 +46,15 @@ export default function PersonnalisationManager() {
     if (v) labels[lang] = v; else delete labels[lang]
     const next = { ...cur }
     if (Object.keys(labels).length) next[term] = labels; else delete next[term]
+    return next
+  })
+  /** Niveaux de la stratégie en un clic, dans les cinq langues ; le premier choix (mots livrés) efface les libellés. */
+  const choisirNiveaux = (i: number) => setVocab(cur => {
+    const next = { ...cur }
+    NIVEAUX.forEach((terme, n) => {
+      if (i === 0) delete next[terme]
+      else next[terme] = Object.fromEntries(VOCAB_LOCALES.map(l => [l, getT(l).strategie.depart.niveaux[i][n]]))
+    })
     return next
   })
   const setChamp = (mod: ChampsModule, i: number, patch: Partial<ChampDef>) => setChamps(cur => ({ ...cur, [mod]: (cur[mod] ?? []).map((d, k) => (k === i ? { ...d, ...patch } : d)) }))
@@ -114,6 +126,15 @@ export default function PersonnalisationManager() {
       <section aria-label={p.vocabulaire.title}>
         <h2 className="text-xl font-semibold text-gray-900">{p.vocabulaire.title}</h2>
         <p className="mb-4 mt-1 max-w-prose text-sm text-gray-600">{p.vocabulaire.hint}</p>
+        <div className="card mb-3 p-4" role="group" aria-label={t.strategie.depart.niveauxTitre}>
+          <h3 className="text-base font-semibold text-gray-900">{t.strategie.depart.niveauxTitre}</h3>
+          <p className="mt-1 text-sm text-gray-600">{t.strategie.depart.niveauxAide}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {t.strategie.depart.niveaux.map((mots, i) => (
+              <button key={mots[0]} type="button" className="btn-secondary text-sm" onClick={() => choisirNiveaux(i)}>{mots[1]} › {mots[3]}</button>
+            ))}
+          </div>
+        </div>
         <div className="space-y-2">
           {(Object.keys(VOCAB_TERMS) as VocabTerm[]).map(term => (
             <SectionRepliable key={term} niveau={3} titre={termLabels[term]} resume={[...new Set(Object.values(vocab[term] ?? {}))].filter(Boolean).join(' · ')}>

@@ -62,7 +62,7 @@ describe('71 — domaines', () => {
 describe('72 — compte', () => {
   const ouvrir = () => { fireEvent.click(screen.getByRole('button', { name: /Menu utilisateur/ })); return screen.getByRole('menu', { name: fr.a11y.userMenu }) }
   const entrees = (m: HTMLElement) => within(m).getAllByRole('menuitem').map(i => i.getAttribute('href') ?? i.textContent)
-  it('identité, rôle neutre, préférences / tâches / administration, déconnexion', async () => {
+  it('identité, rôle neutre, préférences / tâches, déconnexion', async () => {
     await monter('ADMIN')
     const m = ouvrir()
     expect(within(m).getByText('Camille Martin')).toBeInTheDocument()
@@ -71,7 +71,9 @@ describe('72 — compte', () => {
     const groupe = (n: string) => entrees(within(m).getByRole('group', { name: n }))
     expect(groupe(fr.nav.menuPreferences)).toEqual(['/profile', '/configuration'])
     expect(groupe(fr.nav.menuTaches)).toEqual(['/validations', '/mcp-propositions'])
-    expect(groupe(fr.nav.menuAdministration)).toEqual(['/mcp-activite'])
+    // Un seul espace de réglage : activité des assistants et administration sont dans « Paramètres » (lib/parametres-nav).
+    expect(within(m).getByRole('menuitem', { name: fr.parametres.titre })).toHaveAttribute('href', '/configuration')
+    expect(entrees(m)).toHaveLength(5)
     expect(entrees(m).at(-1)).toBe(fr.nav.logout)
     expect(within(m).getByRole('menuitem', { name: `${fr.doubleValidation.menu} (3)` })).toBeInTheDocument()
   })
@@ -80,15 +82,14 @@ describe('72 — compte', () => {
     const m = ouvrir()
     expect(entrees(m)).toEqual(['/profile', fr.nav.logout])
     expect(within(m).queryByRole('group', { name: fr.nav.menuTaches })).toBeNull()
-    expect(within(m).queryByRole('group', { name: fr.nav.menuAdministration })).toBeNull()
   })
   it('Analyste : ni activité MCP ni espace d’instance', async () => {
     await monter('ANALYSTE')
     expect(entrees(ouvrir())).toEqual(['/profile', '/configuration', '/validations', '/mcp-propositions', fr.nav.logout])
   })
-  it('super-administrateur : espace d’instance présent', async () => {
-    await monter('ADMIN', 'SUPER_ADMIN')
-    expect(entrees(ouvrir())).toContain('/admin')
+  it('super-administrateur : une seule entrée « Paramètres », même sans rôle d’administrateur dans l’organisation', async () => {
+    await monter('LECTEUR', 'SUPER_ADMIN')
+    expect(entrees(ouvrir())).toContain('/configuration')
   })
 })
 
