@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" stroke="#17243A" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none" class="ill-M11"><style>@media (prefers-reduced-motion:no-preference){@keyframes acra-draw{from{stroke-dasharray:400;stroke-dashoffset:400}to{stroke-dasharray:400;stroke-dashoffset:0}}.ill-M11 #courbe>path{transform-box:fill-box;transform-origin:center;animation:acra-draw 690ms ease-in-out 0ms both}}</style>
+<g id="axes"><path d="M28 23V151H211" fill="none" stroke="#17243A" stroke-width="4.5" /></g>
+<g id="courbe"><path d="M41 39L72 67 102 48 152 114 195 130" fill="none" stroke="#4338CA" stroke-width="7" /></g>
+<g id="seuil"><path d="M26 82H216" fill="none" stroke="#0891B2" stroke-width="4.5" stroke-dasharray="6 8"/></g>
+<g id="loupe"><path d="M181 117l35 34" fill="none" stroke="#17243A" stroke-width="12" /><ellipse cx="155" cy="91" rx="36" ry="36" fill="none" stroke="#17243A"/><ellipse cx="155" cy="91" rx="31" ry="31" fill="none" stroke="#0891B2"/></g></svg>
