@@ -5,6 +5,7 @@ import { AlertTriangle, Check, CheckCircle2, Globe, Lock, Monitor, Moon, Palette
 import Navbar from '@/components/Navbar'
 import { useTranslation } from '@/lib/i18n/context'
 import { apiErrorMessage } from '@/lib/api-error'
+import { rouvrirSession } from '@/lib/rouvrir-session'
 import { LOCALES, LOCALE_LABELS } from '@/lib/i18n'
 import { useTheme, type ThemeMode } from '@/lib/theme'
 import SelfServiceDeletionPanel from '@/components/SelfServiceDeletionPanel'
@@ -135,9 +136,11 @@ export default function ProfilePage() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ currentPassword, newPassword }),
     })
+    const session = res.ok && await rouvrirSession(email, newPassword)
     setSavingPwd(false)
 
     if (res.ok) {
+      if (!session) return
       setPwdSuccess(true)
       setCurrentPassword('')
       setNewPassword('')
