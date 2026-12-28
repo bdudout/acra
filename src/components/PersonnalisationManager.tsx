@@ -102,7 +102,7 @@ export default function PersonnalisationManager() {
 
   return (
     <div className="space-y-8">
-      <EnTetePage illustration="B5" titre={p.title} sousTitre={p.subtitle} className="mb-0" />
+      <EnTetePage illustration="B5" titre={t.parametres.entrees.vocabulaire.nom} sousTitre={p.subtitle} className="mb-0" />
 
       <section className="card space-y-4 p-4 sm:p-5" aria-label={p.gabarits.title}>
         <div><h2 className="text-xl font-semibold text-gray-900">{p.gabarits.title}</h2><p className="mt-1 max-w-prose text-sm text-gray-600">{p.gabarits.hint}</p></div>
