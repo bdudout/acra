@@ -128,6 +128,7 @@ garde l'accès complet (liste, fiche, modification, suppression) ; personne d'au
   s'il manque. L'objet doit exister et être lisible (404 `origine_introuvable`), l'analyse ne pas être gelée (403
   `ANALYSE_GELEE`) ; mêmes contrôles pour `POST /` (`liens`) et `addLien`.
 - `PATCH /[id]/ajustements/[ajId]` `{ statut, motifRefus? }` → `{ ajustement }`.
+- `PATCH /[id]/avancement` `{ statut }` → `{ statut }` : le responsable désigné, quel que soit son rôle, ou la gouvernance ; aucun autre champ (décision du 2026-12-28).
 - `POST /[id]/vu` → `{ ok: true }`, sans effet si la personne n'est pas le responsable.
 - `PATCH /[id]` accepte en plus `referenceInterne`, `identifiantsExternes`, `lienExterne` (https).
   `addLien` crée un ajustement : la réponse gagne `ajustement: { id, statut }`. `removeLienId` vers une origine fermée :

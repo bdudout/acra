@@ -53,7 +53,7 @@ describe('liste des analyses — actions conservées', () => {
     const formats = screen.getAllByRole('menuitem').map(e => [e.textContent, e.getAttribute('href'), e.hasAttribute('download')])
     expect(formats).toEqual([
       ['PDF', '/api/export/a1?format=pdf&lang=fr', true], ['Word', '/api/export/a1?format=docx&lang=fr', true], ['PowerPoint', '/api/export/a1?format=pptx&lang=fr', true],
-      ['Excel', '/api/export/a1?format=xlsx', false], ['CSV', '/api/export/a1?format=csv', false], ['JSON', '/api/export/a1?format=json', false],
+      ['Excel', '/api/export/a1?format=xlsx', true], ['CSV', '/api/export/a1?format=csv', true], ['JSON', '/api/export/a1?format=json', true],
     ])
     expect(routeur.push).not.toHaveBeenCalled()
   })

@@ -112,3 +112,19 @@ describe('renderAnalysePptx', () => {
     expect(buf.length).toBeGreaterThan(2000)
   })
 })
+
+describe('renderAnalysePptx — méthode de l’analyse', () => {
+  const direct = { nom: 'Projet X', risques: [{ nom: 'Retard de livraison', gravite: 3, vraisemblance: 3, niveauRisque: 9, strategie: 'REDUIRE' }] }
+  const nbSlides = (x: string) => (x.match(/<p:sld /g) ?? []).length
+  it.each([['ISO_27005', 'ISO/IEC 27005:2022'], ['ISO_31000', 'ISO 31000:2018'], ['NIST_800_30', 'NIST SP 800-30'], ['PROJET_360', 'ANALYSE PROJET 360']])('%s : sa méthode en couverture, pas de diapositive d’atelier vide, risques présents', async (m, libelle) => {
+    const x = await slidesText(await renderAnalysePptx({ ...direct, methode: m }, null, 'fr'))
+    expect(x).toContain(libelle); expect(x).not.toMatch(/ebios/i); expect(x).toContain('Retard de livraison')
+    const ebios = await slidesText(await renderAnalysePptx({ ...direct, methode: 'EBIOS_RM' }, null, 'fr'))
+    expect(ebios).toContain('EBIOS RISK MANAGER')
+    expect(nbSlides(ebios) - nbSlides(x)).toBe(3) // « Pourquoi », périmètre, sources de risque
+  })
+  it('saisie directe : un périmètre renseigné garde sa diapositive', async () => {
+    const x = await slidesText(await renderAnalysePptx({ ...direct, methode: 'ISO_27005', cadrage: { perimetre: 'Usine de Lyon' } }, null, 'fr'))
+    expect(x).toContain('Usine de Lyon')
+  })
+})

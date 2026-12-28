@@ -168,6 +168,7 @@ export default function Nis2Preparation({ vue, active, peutGerer, estAdmin, refe
           </>)}
           {etat('incidents') && section('incidents', <>
             <p>{u.moduleIncidents.replace('{etat}', vue.incidentsActive ? u.actif : u.inactif)} {!vue.incidentsActive && !estAdmin && u.demanderAdmin}</p>
+            {vue.incidentsActive && !vue.delaisNis2Suivis && <p>{u.delaisInactifs} {estAdmin ? lien('/incidents#configuration-incidents', u.lienDelais) : u.demanderAdmin}</p>}
             {vue.exercice?.test && <p>{u.exerciceRepris.replace('{date}', formatDate(vue.exercice.le, locale, 'UTC'))}</p>}
             {saisie(vue.exercice?.test ? ['contactAnssiVerifieLe'] : ['contactAnssiVerifieLe', 'exerciceLe'])}
             {vue.incidentsActive ? lien('/incidents', u.lienIncidents) : estAdmin && lien('/configuration?section=options', u.lienActiver)}

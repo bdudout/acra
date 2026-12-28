@@ -17,7 +17,7 @@ const vue = (o: Partial<PreparationVue> = {}): PreparationVue => ({
   saisie: { preEnregistreLe: null, contactNom: null, contactEmail: null, mesuresApprouveesLe: null, directionFormeeLe: null, contactAnssiVerifieLe: null, exerciceLe: null },
   financiere: false, horsStatut: null, suiviEntites: false, recyfObligatoire: false, etapes: etapes({ statut: 'fait' }), prochaine: 'enregistrement', avancement: { faites: 1, total: 6 },
   mesures: { evalues: 0, total: 15, taux: 0, facultatifs: { evalues: 0, total: 5 }, referentiel: 'RECYF', nom: 'ReCyF', nis2Couvertes: null },
-  ecarts: { total: 0, sansAction: 0 }, incidentsActive: false, reglementaireActive: false, conformiteOrganisation: true, exercice: null, ...o,
+  ecarts: { total: 0, sansAction: 0 }, incidentsActive: false, delaisNis2Suivis: false, reglementaireActive: false, conformiteOrganisation: true, exercice: null, ...o,
 })
 const INDETERMINEE = { statut: 'A_DETERMINER' as const, statutConfirmeLe: null, etapes: etapes(), prochaine: 'statut' as const, avancement: { faites: 0, total: 6 } }
 const props = { active: true, peutGerer: true, estAdmin: true, referentiels: [{ code: 'RECYF', nom: 'ReCyF' }, { code: 'ISO27001', nom: 'ISO/IEC 27001' }], groupe: null }
@@ -133,6 +133,26 @@ it('ReCyF désactivé dans l’organisation : l’action principale mène à l�
   render(<Nis2Preparation vue={vue({ prochaine: 'mesures' })} {...props} referentiels={[{ code: 'ISO27001', nom: 'ISO/IEC 27001' }]} />)
   expect(screen.getByRole('link', { name: n.ui.prochaine.replace('{etape}', n.etapes.mesures.nom) })).toHaveAttribute('href', '#nis2-mesures')
   expect(screen.getByText(n.ui.referentielInactif.replace('{ref}', 'ReCyF'))).toBeInTheDocument()
+})
+
+describe('délais NIS 2 non suivis', () => {
+  it('administrateur : message et lien vers la configuration des incidents', () => {
+    render(<Nis2Preparation vue={vue({ incidentsActive: true })} {...props} />)
+    expect(ligne('incidents')).toHaveTextContent(n.ui.delaisInactifs)
+    expect(screen.getByRole('link', { name: n.ui.lienDelais, hidden: true })).toHaveAttribute('href', '/incidents#configuration-incidents')
+    expect(ligne('incidents')).not.toHaveTextContent(n.ui.demanderAdmin)
+  })
+  it('autres rôles : demander à l’administrateur, sans lien', () => {
+    render(<Nis2Preparation vue={vue({ incidentsActive: true })} {...props} estAdmin={false} />)
+    expect(ligne('incidents')).toHaveTextContent(`${n.ui.delaisInactifs} ${n.ui.demanderAdmin}`)
+    expect(screen.queryByRole('link', { name: n.ui.lienDelais, hidden: true })).toBeNull()
+  })
+  it('délais suivis, ou module désactivé : pas de message', () => {
+    const { rerender } = render(<Nis2Preparation vue={vue({ incidentsActive: true, delaisNis2Suivis: true })} {...props} />)
+    expect(ligne('incidents')).not.toHaveTextContent(n.ui.delaisInactifs)
+    rerender(<Nis2Preparation vue={vue()} {...props} />)
+    expect(ligne('incidents')).not.toHaveTextContent(n.ui.delaisInactifs)
+  })
 })
 
 describe('lecture seule, DORA, groupe', () => {

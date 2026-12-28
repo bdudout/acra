@@ -10,13 +10,14 @@ import { isDemoInstance } from '@/lib/demo-server'
 import { THEME_SCRIPT } from '@/lib/theme-script'
 import { headers } from 'next/headers'
 import { getServerT } from '@/lib/i18n'
+import { urlPublique } from '@/lib/url-publique'
 import { getBranding } from '@/lib/branding.server'
 import { BrandingProvider } from '@/components/BrandingProvider'
 import SignalementErreursApi from '@/components/SignalementErreursApi'
 
 const inter = Inter({ subsets: ['latin'] })
 
-const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL ?? 'https://acra-ebios.app'
+const BASE_URL = urlPublique()
 
 // Couleur de la barre du navigateur (mobile) + color-scheme natif, assortis au thème
 export const viewport: Viewport = {

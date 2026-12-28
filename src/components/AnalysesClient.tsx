@@ -501,9 +501,9 @@ export default function AnalysesClient({ demo = false, projets360 = false, canCr
                         { libelle: 'PDF', Icone: FileText, href: `/api/export/${a.id}?format=pdf&lang=${locale}`, download: true },
                         { libelle: 'Word', Icone: FileText, href: `/api/export/${a.id}?format=docx&lang=${locale}`, download: true },
                         { libelle: 'PowerPoint', Icone: Presentation, href: `/api/export/${a.id}?format=pptx&lang=${locale}`, download: true },
-                        { libelle: 'Excel', Icone: FileSpreadsheet, href: `/api/export/${a.id}?format=xlsx` },
-                        { libelle: 'CSV', Icone: FileSpreadsheet, href: `/api/export/${a.id}?format=csv` },
-                        { libelle: 'JSON', Icone: FileJson, href: `/api/export/${a.id}?format=json` },
+                        { libelle: 'Excel', Icone: FileSpreadsheet, href: `/api/export/${a.id}?format=xlsx`, download: true },
+                        { libelle: 'CSV', Icone: FileSpreadsheet, href: `/api/export/${a.id}?format=csv`, download: true },
+                        { libelle: 'JSON', Icone: FileJson, href: `/api/export/${a.id}?format=json`, download: true },
                       ]} />
                       <button
                         onClick={() => setPendingDelete(a.id)}

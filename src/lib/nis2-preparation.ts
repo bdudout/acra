@@ -244,6 +244,8 @@ export interface EntreeEtapes {
   /** Dernier exercice : test de résilience réalisé, sinon date saisie. */
   exerciceLe: string | null
   incidentsActive: boolean
+  /** Régime de notification NIS 2 actif dans le module Incidents : sans lui, les délais (24 h, 72 h) ne sont pas suivis. */
+  delaisNis2Suivis: boolean
   mesures: Pick<MesuresNis2, 'evalues' | 'total'>
   ecarts: { total: number; sansAction: number }
 }
@@ -262,7 +264,7 @@ export function calculerEtapes(e: EntreeEtapes): EtapeNis2[] {
     enregistrement: selon([e.preEnregistreLe, e.contactNom && e.contactEmail]),
     direction: e.financiere ? 'dora' : selon([e.mesuresApprouveesLe, e.directionFormeeLe]),
     mesures: e.financiere ? 'dora' : mesures === 'fait' && e.recyfImpose ? 'en_cours' : mesures,
-    incidents: e.financiere ? 'dora' : selon([e.incidentsActive, e.contactAnssiVerifieLe, e.exerciceLe]),
+    incidents: e.financiere ? 'dora' : selon([e.incidentsActive, e.delaisNis2Suivis, e.contactAnssiVerifieLe, e.exerciceLe]),
     plan: mesures === 'a_faire' ? 'a_faire' : mesures === 'fait' && e.ecarts.sansAction === 0 ? 'fait' : 'en_cours',
   }
   // Bureau d'enregistrement : art. 14 seulement ; défense, sécurité, juridictions : pas d'enregistrement (art. 14).

@@ -27,6 +27,7 @@ describe('ExportAnalyseMenu', () => {
       ['CSV', '/api/export/a1?format=csv'],
       ['JSON', '/api/export/a1?format=json'],
     ])
+    expect(within(screen.getByRole('menu')).getAllByRole('menuitem').every(l => l.hasAttribute('download'))).toBe(true)
   })
 })
 
@@ -56,6 +57,14 @@ describe('/analyses/[id] : ordre et actions conservées', () => {
       '{orgConfig.acceptationRisquesActive && (', '<ResidualRisksPanel', '{orgConfig.derogationsActive && (', '<DerogationsPanel', '<RevisionPanel', '<VueAnalyseProjet', '<AssocierProjet',
     ]) rang(s)
     expect(page).toMatch(/\{isOwner && \(\s*<SocleToggle/)
+  })
+  it('saisie directe : phases de la méthode, sans pourcentage, compteurs ni atelier EBIOS', () => {
+    expect(page).toMatch(/const direct = usesDirectRiskEntry\(analyse\.methode\)/)
+    expect(rang('{direct ? (')).toBeLessThan(rang('<PhasesMethode'))
+    expect(rang('<PhasesMethode')).toBeLessThan(rang('{pct}%'))
+    expect(page).toMatch(/direct \? t\.analysis\.resumeShort/)
+    expect(page).toMatch(/\.\.\.\(direct \? \[\] : \[/)
+    expect(page).not.toMatch(/atelier\/5/) // riskTreatmentHref choisit l’écran de traitement selon la méthode
   })
   it('statut des mesures traduit, étape en cours annoncée', () => {
     expect(page).not.toMatch(/m\.statut\.replace\(/)

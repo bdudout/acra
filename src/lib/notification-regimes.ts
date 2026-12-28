@@ -317,3 +317,42 @@ export function calculerHorloges(
     return { regime: r.code, labelKey: r.labelKey, label: r.label, autorite: r.autorite, phases }
   })
 }
+
+// ─── Date de dépôt et échéance quand l'heure de détection n'est pas connue ───
+
+const JOUR_MS = 86_400_000
+/** Saisie sans heure : le champ « date » est enregistré à minuit UTC. */
+const sansHeure = (d: Date) => d.getTime() % JOUR_MS === 0
+
+/** Écart d'horloge toléré entre le poste et le serveur. */
+const TOLERANCE_HORLOGE_MS = 5 * 60_000
+const FUSEAU_MAX_MIN = 14 * 60
+
+/**
+ * Date de dépôt incohérente : dans le futur, ou avant la détection. Détection sans heure : comparaison au JOUR de
+ * l'utilisateur (`decalageMin` = Date.getTimezoneOffset() du poste) ; fuseau inconnu : le plus favorable, pour ne
+ * jamais refuser un dépôt du jour même.
+ */
+export function erreurDateDepot(soumisLe: Date, detection: Date | null | undefined, now: Date, decalageMin?: unknown): 'depot_futur' | 'depot_avant_detection' | null {
+  if (soumisLe.getTime() > now.getTime() + TOLERANCE_HORLOGE_MS) return 'depot_futur'
+  if (!detection) return null
+  const decalage = typeof decalageMin === 'number' && Math.abs(decalageMin) <= FUSEAU_MAX_MIN ? decalageMin : -FUSEAU_MAX_MIN
+  const debut = detection.getTime() + (sansHeure(detection) ? decalage * 60_000 : 0)
+  return soumisLe.getTime() < debut ? 'depot_avant_detection' : null
+}
+
+/**
+ * Échéance À AFFICHER. Départ sans heure : le jour commence à minuit LOCAL, pas à minuit UTC (01:00 ou 02:00 en France).
+ * Le décalage n'est appliqué que s'il avance l'échéance : l'écran n'accorde jamais plus de temps que le calcul du serveur.
+ */
+export function echeanceAffichee(
+  p: { ancre?: string | null; echeance: string | null },
+  minuitLocal: (annee: number, mois: number, jour: number) => Date = (a, m, j) => new Date(a, m, j),
+): Date | null {
+  if (!p.echeance) return null
+  const echeance = new Date(p.echeance)
+  const ancre = p.ancre ? new Date(p.ancre) : null
+  if (!ancre || !sansHeure(ancre)) return echeance
+  const ecart = minuitLocal(ancre.getUTCFullYear(), ancre.getUTCMonth(), ancre.getUTCDate()).getTime() - ancre.getTime()
+  return new Date(echeance.getTime() + Math.min(0, ecart))
+}

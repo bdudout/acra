@@ -31,13 +31,17 @@ export function statutInitialAjustement(o: { accord: boolean; porteur: string | 
   return o.accord && !!o.porteur?.trim() && !o.demandeurEstResponsable ? 'PROPOSE' : 'RETENU'
 }
 
-export interface DroitsPlan { modifier: boolean; repondre: boolean }
+export interface DroitsPlan {
+  modifier: boolean; repondre: boolean
+  /** Indiquer l'avancement de l'action, sans rien changer d'autre : le responsable désigné, ou qui peut la modifier. */
+  avancer: boolean
+}
 export type DecisionAjustement =
   | { ok: true; statut: AjustementStatut; motifRefus: string | null }
   | { ok: false; status: number; error: string }
 
 /** Changement de statut demandé : transition permise, droit, motif de refus. */
-export function decisionAjustement(actuel: string, brut: unknown, droits: DroitsPlan): DecisionAjustement {
+export function decisionAjustement(actuel: string, brut: unknown, droits: Pick<DroitsPlan, 'modifier' | 'repondre'>): DecisionAjustement {
   const o = (brut && typeof brut === 'object' ? brut : {}) as Record<string, unknown>
   const vers = o.statut as AjustementStatut
   if (!AJUSTEMENT_STATUTS.includes(vers)) return { ok: false, status: 400, error: 'statut_invalide' }
@@ -84,6 +88,11 @@ export function lienEnAttente(l: LienDate, ajustements: readonly AjustementLie[]
  */
 export function liensNatifs<L extends LienDate>(liens: readonly L[] | null | undefined, ajustements: readonly AjustementLie[] | null | undefined): L[] {
   return (liens ?? []).filter(l => !(ajustements ?? []).some(a => lienApportePar(l, a)))
+}
+
+/** Action née sur ce seul objet et jamais complétée : « supprimer » depuis l'objet la supprime vraiment ; sinon elle sert ailleurs. */
+export function propreAObjet<L>(liens: readonly L[], ajustements: readonly unknown[], surObjet: (l: L) => boolean): boolean {
+  return liens.length > 0 && liens.every(surObjet) && !ajustements.length
 }
 
 /** Action lisible en entier : née sans origine, ou dont une origine native est lisible. */

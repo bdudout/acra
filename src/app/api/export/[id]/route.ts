@@ -1,3 +1,4 @@
+import { kickerMethode } from '@/lib/kicker-methode'
 import { getEffectiveScaleConfig } from '@/lib/configuration-server'
 import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
@@ -105,7 +106,8 @@ export async function GET(
   if (format === 'json') {
     // Exclure les champs d'accès granulaires de l'export
     const { accesUtilisateurs: _, ...exportData } = analyse
-    return NextResponse.json({ analyse: exportData })
+    const fichier = String(analyse.nom).replace(/[^a-zA-Z0-9\-_]/g, '-').slice(0, 64)
+    return NextResponse.json({ analyse: exportData }, { headers: { 'Content-Disposition': `attachment; filename="acra-${fichier}.json"`, 'Cache-Control': 'no-store' } })
   }
 
   if (format === 'pdf') {
@@ -198,7 +200,7 @@ export async function GET(
     // Neutralise l'injection de formules (=,+,-,@) AVANT l'échappement CSV des guillemets
     const esc = (s: any) => `"${sanitizeForSpreadsheet(s).replace(/"/g, '""')}"`
 
-    lines.push('=== ANALYSE ACRA — EBIOS RM ===')
+    lines.push(`=== ANALYSE ACRA — ${kickerMethode(analyse.methode, 'fr')} ===`)
     lines.push(`Nom,${esc(analyse.nom)}`)
     lines.push(`Organisation,${esc(analyse.organisation)}`)
     lines.push(`Secteur,${esc(analyse.secteur)}`)

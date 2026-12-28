@@ -11,6 +11,7 @@ import { AlertTriangle, Download, X } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n/context'
 import { fieldsOfStage, isMandatoryAt, NIS2_REPONSES, nis2Rubriques, RGPD_FIELDS, type DeclarationValue, type DoraItsField, type DoraStage } from '@/lib/incident-declaration'
 import type { HorlogeRegimeJson } from '@/components/NotificationsPanel'
+import { echeanceAffichee } from '@/lib/notification-regimes'
 import { incidentTypeByKey } from '@/lib/incident-types-catalogue'
 import RegimeInfoBlock from '@/components/RegimeInfoBlock'
 import SectionRepliable from '@/components/ui/SectionRepliable'
@@ -95,7 +96,7 @@ export default function DeclarationModal({ incident, available, canQualify, onCl
   }
   const setDora = (phase: string, soumise: boolean) => call(`/api/incidents/${incident.id}`, 'PATCH', { [DORA_FIELD[phase]]: soumise ? toIso(when[`DORA/${phase}`] ?? toLocal(null)) : null })
   const setNotif = (regime: string, phase: string, soumise: boolean) => soumise
-    ? call(`/api/incidents/${incident.id}/notifications`, 'POST', { regime, phase, soumisLe: toIso(when[`${regime}/${phase}`] ?? toLocal(null)), ...((refs[`${regime}/${phase}`] ?? '').trim() ? { reference: refs[`${regime}/${phase}`].trim() } : {}) })
+    ? call(`/api/incidents/${incident.id}/notifications`, 'POST', { regime, phase, soumisLe: toIso(when[`${regime}/${phase}`] ?? toLocal(null)), decalageMin: new Date().getTimezoneOffset(), ...((refs[`${regime}/${phase}`] ?? '').trim() ? { reference: refs[`${regime}/${phase}`].trim() } : {}) })
     : call(`/api/incidents/${incident.id}/notifications`, 'DELETE', { regime, phase })
   async function saveCompl() {
     // Les dates saisies en heure locale sont envoyées en UTC.
@@ -186,7 +187,7 @@ export default function DeclarationModal({ incident, available, canQualify, onCl
                 const key = `${h.regime}/${p.code}`; const done = p.statut === 'SOUMIS'
                 return (
                   <li key={p.code} className="border-t border-gray-200 pt-3 first:border-t-0 first:pt-0">
-                    <TetePhase titre={p.label ?? tr(p.labelKey, p.code)} statut={p.statut} libelle={statuts[p.statut] ?? p.statut} echeance={`${d.deadline} : ${p.echeance ? fmt(p.echeance) : '—'}`}
+                    <TetePhase titre={p.label ?? tr(p.labelKey, p.code)} statut={p.statut} libelle={statuts[p.statut] ?? p.statut} echeance={`${d.deadline} : ${echeanceAffichee(p)?.toLocaleString(locale) ?? '—'}`}
                       suite={<>{p.soumisLe && ` · ${n.notifSoumisLe} ${fmt(p.soumisLe)}`}{p.reference && ` · ${p.reference}`}{p.tardive && ` · ${n.notifTardive}`}</>} />
                     <div className="mt-1 flex flex-wrap items-center gap-3 text-sm">
                       {canQualify && (

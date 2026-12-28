@@ -1,6 +1,8 @@
 import type { MetadataRoute } from 'next'
+import { urlPublique } from '@/lib/url-publique'
 
-const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL ?? 'https://acra-ebios.app'
+/** Adresse de l'instance lue à l'exécution, pas à la construction de l'image. */
+export const dynamic = 'force-dynamic'
 
 /**
  * robots.txt dynamique — Next.js App Router
@@ -15,6 +17,6 @@ export default function robots(): MetadataRoute.Robots {
         disallow: ['/api/', '/admin/', '/dashboard', '/analyses', '/configuration'],
       },
     ],
-    sitemap: `${BASE_URL}/sitemap.xml`,
+    sitemap: `${urlPublique()}/sitemap.xml`,
   }
 }

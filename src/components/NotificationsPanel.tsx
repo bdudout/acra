@@ -7,11 +7,14 @@
 
 import { useState } from 'react'
 import { useTranslation } from '@/lib/i18n/context'
+import { echeanceAffichee } from '@/lib/notification-regimes'
 
 export interface HorlogePhaseJson {
   code: string; labelKey?: string; label?: string
   echeance: string | null; statut: 'A_FAIRE' | 'SOUMIS' | 'EN_RETARD' | 'EN_ATTENTE'
   soumisLe: string | null; reference?: string; tardive: boolean
+  /** Point de départ du délai ; à minuit UTC pile, son heure n'est pas connue. */
+  ancre?: string | null
 }
 export interface HorlogeRegimeJson { regime: string; labelKey?: string; label?: string; autorite?: string; phases: HorlogePhaseJson[] }
 
@@ -48,7 +51,7 @@ export default function NotificationsPanel({ horloges, canQualify, busy, onMark,
                   <div>
                     <p className="text-sm text-gray-700 dark:text-gray-200">{p.label ?? (p.labelKey ? tr(p.labelKey) : p.code)}</p>
                     <p className="text-sm text-gray-600">
-                      {n.notifEcheance} : {p.echeance ? fmt(p.echeance) : '—'}
+                      {n.notifEcheance} : {echeanceAffichee(p)?.toLocaleString(locale) ?? '—'}
                       {p.soumisLe && ` · ${n.notifSoumisLe} ${fmt(p.soumisLe)}`}
                       {p.reference && ` · ${p.reference}`}
                       {p.tardive && ` · ${n.notifTardive}`}

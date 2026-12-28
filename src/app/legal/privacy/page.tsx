@@ -121,7 +121,7 @@ export default function PrivacyPage() {
             <p className="mt-3">
               Pour exercer ces droits, contactez votre DPO ou l'administrateur de l'instance ACRA.
               En cas de réponse insatisfaisante, vous pouvez introduire une réclamation auprès de la{' '}
-              <a href="https://www.cnil.fr" className="text-ebios-600 hover:underline" target="_blank" rel="noopener noreferrer">CNIL</a>.
+              <a href="https://www.cnil.fr" className="text-ebios-600 underline" target="_blank" rel="noopener noreferrer">CNIL</a>.
             </p>
           </section>
 

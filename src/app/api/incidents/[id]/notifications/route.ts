@@ -4,7 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { type UserRole } from '@/lib/permissions'
 import { peutQualifier, loadIncidentInScope } from '@/lib/incident-access.server'
 import { resolveIncidentsConfig } from '@/lib/incidents-config'
-import { marquerSoumis, retirerSoumission, sanitizeNotifications } from '@/lib/notification-regimes'
+import { erreurDateDepot, marquerSoumis, retirerSoumission, sanitizeNotifications } from '@/lib/notification-regimes'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { type SessionUser } from '@/lib/route-guard.server'
 import { withAccess } from '@/lib/with-access.server'
@@ -49,6 +49,8 @@ export const POST = withAccess(ACCES, async (req, { user, params }) => {
     soumisLe = new Date(body.soumisLe)
     if (Number.isNaN(soumisLe.getTime())) return NextResponse.json({ error: 'date_invalide' }, { status: 400 })
   }
+  const erreur = erreurDateDepot(soumisLe, c.incident.dateDetection, new Date(), body.decalageMin)
+  if (erreur) return NextResponse.json({ error: erreur }, { status: 400 })
   const reference = typeof body.reference === 'string' ? body.reference : undefined
   const liste = marquerSoumis(sanitizeNotifications(c.incident.notifications), { regime, phase, soumisLe, reference })
   return enregistrer(req, id, c, liste, 'soumis', regime, phase)

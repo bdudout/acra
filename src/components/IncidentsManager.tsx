@@ -12,7 +12,7 @@
 import QualiteDonnee from '@/components/QualiteDonnee'
 import type { BlocageDemandeValidation } from '@/lib/qualite-demande'
 import { AlertTriangle, ClipboardCheck, Copy, Download, FileSpreadsheet, FileText, Info, Landmark, Link2, Plus, Scale, Settings, Trash2, Upload, X, type LucideIcon } from 'lucide-react'
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from '@/lib/i18n/context'
 import { useModalA11y } from '@/lib/use-modal-a11y'
@@ -170,6 +170,9 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
   const [qualPertes, setQualPertes] = useState<{ pertes: LignePerte[]; recups: LigneRecuperation[] }>({ pertes: [], recups: [] })
   const cfg: IncidentsConfig | null = liste.data?.config ?? null
   const [showConfig, setShowConfig] = useState(false)
+  // Lien direct (préparation NIS 2) : la configuration s'ouvre et vient sous les yeux.
+  useEffect(() => { if (canConfigure && window.location.hash === '#configuration-incidents') setShowConfig(true) }, [canConfigure])
+  const ancreConfig = useCallback((el: HTMLDivElement | null) => { if (el && window.location.hash === '#configuration-incidents') el.scrollIntoView?.({ block: 'start' }) }, [])
   const [configMsg, setConfigMsg] = useState<string | null>(null)
   const [notifId, setNotifId] = useState<string | null>(null)
   const [declId, setDeclId] = useState<string | null>(null)
@@ -519,7 +522,7 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
       {error && !showDecl && !qualId && !assocId && !notifId && !doraDetailId && <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       {importMsg && <p role="status" className="mb-3 text-sm text-gray-600">{importMsg}</p>}
       {canConfigure && showConfig && cfg && (
-        <div className="mb-5">
+        <div id="configuration-incidents" ref={ancreConfig} className="mb-5 scroll-mt-20">
           <IncidentsConfigEditor key={JSON.stringify(cfg)} config={cfg} onSave={enregistrerConfig} busy={busy} />
           {configMsg && <p role="status" className="mt-2 text-sm text-gray-600">{configMsg}</p>}
         </div>
@@ -676,7 +679,9 @@ export default function IncidentsManager({ canQualify, canConfigure = false, reg
                       <><button onClick={() => { setError(null); setNotifId(i.id) }} className="min-h-6 text-left hover:underline focus:underline pointer-coarse:min-h-11" title={n.notifTitle}>
                         {i.l1.nbEnRetard > 0
                           ? <span className="text-sm px-2 py-0.5 rounded-full font-medium bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300 whitespace-nowrap"><AlertTriangle size={14} className="mr-1 inline align-[-0.15em]" aria-hidden="true" />{n.notifEnRetard.replace('{n}', String(i.l1.nbEnRetard))}</span>
-                          : <span className="text-sm text-gray-600 whitespace-nowrap">{i.l1.horloges.length} · {n.notifTitle}</span>}
+                          : i.l1.horloges.every(h => h.phases.every(p => p.statut === 'SOUMIS'))
+                            ? <span className="text-sm px-2 py-0.5 rounded-full font-medium bg-green-100 text-green-800 dark:bg-green-500/15 dark:text-green-300 whitespace-nowrap">{n.notifDeposees}</span>
+                            : <span className="text-sm text-gray-600 whitespace-nowrap">{i.l1.horloges.length} · {n.notifTitle}</span>}
                       </button>
                       {/* Obligations applicables, nommées en clair (nom court du régime). */}
                       <span className="block text-sm text-gray-600">{i.l1.horloges.map(h => (h.label ?? (h.labelKey ? tr(h.labelKey) : h.regime)).split(' — ')[0]).join(', ')}</span></>

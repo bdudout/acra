@@ -260,7 +260,7 @@ export default function Cartographie({ canPublish, scaleConfig }: { canPublish: 
                 </div>
               </div>
               {buckets.length === 0 ? <p className="py-4 text-gray-600">{c.empty}</p> : (
-                <table className="w-full text-sm">
+                <div className="overflow-x-auto" tabIndex={0} role="group" aria-label={c.ventilationTitle}><table className="w-full text-sm">
                   <thead><tr className="border-b border-gray-200 text-gray-600">
                     <th scope="col" className="py-1.5 text-left font-semibold">{c.dim[dimension]}</th>
                     <th scope="col" className="px-2 py-1.5 text-right font-semibold">{c.total}</th>
@@ -275,7 +275,7 @@ export default function Cartographie({ canPublish, scaleConfig }: { canPublish: 
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </table></div>
               )}
             </section>
           </div>

@@ -10,6 +10,9 @@ export function isPublicPath(pathname: string): boolean {
   return (
     pathname.startsWith('/auth') ||
     pathname === '/' ||
+    // Lus par les moteurs de recherche, sans compte (chemins exacts).
+    pathname === '/robots.txt' ||
+    pathname === '/sitemap.xml' ||
     pathname.startsWith('/api/auth') ||
     // Endpoint de santé — exact (avec slash final optionnel) pour ne pas exposer
     // par erreur une route du type /api/health-internal.

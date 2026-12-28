@@ -22,14 +22,14 @@ const PLAN = {
     aj({ id: 'j3', intitule: 'Former les équipes', statut: 'FAIT', lienType: 'RISQUE', lienTargetId: 'r9', lienLabel: 'Fuite de données', lienHref: '/registre?item=r9' }),
   ],
 }
-let droits = { modifier: true, repondre: true }
+let droits = { modifier: true, repondre: true, avancer: true }
 let echecEcriture = false
 let estResponsable = true
 const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
   if (init?.method && init.method !== 'GET' && !url.endsWith('/vu') && echecEcriture) return { ok: false, status: 403, json: async () => ({ error: 'forbidden' }) }
   return { ok: true, status: 200, json: async () => (init?.method ? {} : { plan: PLAN, droits, estResponsable }) }
 })
-beforeEach(() => { droits = { modifier: true, repondre: true }; echecEcriture = false; estResponsable = true; fetchMock.mockClear(); vi.stubGlobal('fetch', fetchMock) })
+beforeEach(() => { droits = { modifier: true, repondre: true, avancer: true }; echecEcriture = false; estResponsable = true; fetchMock.mockClear(); vi.stubGlobal('fetch', fetchMock) })
 const base = '/api/organizations/o1/plans-actions/p1'
 const ecritures = () => fetchMock.mock.calls.filter(c => c[1]?.method && !c[0].endsWith('/vu')).map(c => ({ url: c[0], method: c[1]!.method, corps: JSON.parse(String(c[1]!.body)) }))
 const ouvrir = async () => {
@@ -41,6 +41,24 @@ const ouvrir = async () => {
 const ligne = (texte: string) => screen.getByText(texte).closest('li')!
 
 describe('FicheAction', () => {
+  it('le responsable sans droit de gestion indique son avancement en un clic', async () => {
+    droits = { modifier: false, repondre: true, avancer: true }
+    const { onChange } = await ouvrir()
+    const g = screen.getByRole('group', { name: f.indiquerAvancement })
+    expect(within(g).getAllByRole('button').map(b => [b.textContent, b.getAttribute('aria-pressed')])).toEqual([['À faire', 'false'], ['En cours', 'true'], ['Fait', 'false']])
+    fireEvent.click(within(g).getByRole('button', { name: 'En cours' }))
+    expect(ecritures()).toEqual([])
+    fireEvent.click(within(g).getByRole('button', { name: 'Fait' }))
+    await waitFor(() => expect(ecritures()).toEqual([{ url: `${base}/avancement`, method: 'PATCH', corps: { statut: 'FAIT' } }]))
+    await waitFor(() => expect(fetchMock.mock.calls.filter(c => c[0] === base).length).toBe(2))
+    fireEvent.click(screen.getByRole('button', { name: fr.close }))
+    expect(onChange).toHaveBeenCalled()
+  })
+  it('avancement : absent sans droit, et pour la gouvernance qui a « Modifier »', async () => {
+    droits = { modifier: false, repondre: false, avancer: false }
+    await ouvrir()
+    expect(screen.queryByRole('group', { name: f.indiquerAvancement })).toBeNull()
+  })
   it('chaque ajustement dit d’où il vient, avec un lien vers l’objet', async () => {
     await ouvrir()
     const li = ligne('Former les équipes')
@@ -123,7 +141,7 @@ describe('FicheAction', () => {
   })
 
   it('sans droit : lecture seule', async () => {
-    droits = { modifier: false, repondre: false }
+    droits = { modifier: false, repondre: false, avancer: false }
     await ouvrir()
     for (const nom of [f.accepter, f.refuser, f.marquerFait, f.ajouter, f.modifier]) expect(screen.queryByRole('button', { name: new RegExp(`^${nom}`) })).toBeNull()
   })

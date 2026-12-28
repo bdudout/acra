@@ -72,7 +72,7 @@ export default function MentionsLegalesPage() {
             <h2 className="text-base font-semibold text-gray-900 mb-4">{m.gdpr}</h2>
             <p>
               Le traitement des données personnelles est décrit dans notre{' '}
-              <Link href="/legal/privacy" className="text-ebios-600 hover:underline">
+              <Link href="/legal/privacy" className="text-ebios-600 underline">
                 {t.legal.privacy.title}
               </Link>.
               Conformément au RGPD, vous disposez d'un droit d'accès, de rectification et de suppression de vos données.

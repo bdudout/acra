@@ -6,7 +6,8 @@ import { prisma } from './prisma'
 import { auditLog } from './logger'
 import { lockPlanAction } from './row-lock.server'
 import type { PlanActionLien } from './plan-action'
-import { decisionAjustement, lienApportePar, liensNatifs, statutInitialAjustement } from './plan-action-ajustement'
+import { decisionAjustement, lienApportePar, liensNatifs, propreAObjet, statutInitialAjustement } from './plan-action-ajustement'
+import { RISK_ACTION_STATUTS } from './risk-action'
 import { chargerPlan, verifierLien, vueAjustement, type Acteur, type PlanCharge } from './plan-action-fiche.server'
 
 type Tx = Prisma.TransactionClient
@@ -153,6 +154,30 @@ async function retirerLienRefuse(tx: Tx, planActionId: string, a: { id: string; 
   else await tx.planActionLien.deleteMany({ where: { id: { in: ids } } })
 }
 
+/** Avancement de l'action (statut seul) : le compte désigné comme responsable, ou la gouvernance qui la lit en entier. */
+export async function changerAvancement(orgId: string, planId: string, corps: unknown, acteur: Acteur, trace: Trace) {
+  const charge = await chargerPlan(orgId, planId, acteur, true)
+  if (!charge) return introuvable
+  if (!charge.droits.avancer) return { ok: false as const, status: 403, error: 'forbidden' }
+  const demande = (corps as { statut?: unknown } | null)?.statut
+  const statut = RISK_ACTION_STATUTS.find(s => s === demande)
+  if (!statut) return { ok: false as const, status: 400, error: 'statut_invalide' }
+  const avant = await prisma.$transaction(async tx => {
+    await lockPlanAction(tx, planId)
+    // Le droit dépend du responsable : relu sous verrou.
+    const plan = await tx.planAction.findUnique({ where: { id: planId }, select: { porteurId: true, statut: true } })
+    if (!plan || plan.porteurId !== charge.plan.porteurId) return null
+    if (plan.statut !== statut) await tx.planAction.update({ where: { id: planId }, data: { statut } })
+    return plan.statut
+  })
+  if (avant === null) return { ok: false as const, status: 409, error: 'conflit_concurrent' }
+  if (avant !== statut) await auditLog('PLAN_ACTION_UPDATED', {
+    userId: acteur.id, userRole: acteur.role, organizationId: orgId, ip: trace.ip, targetType: 'plan_action', targetId: planId,
+    details: { action: 'avancement', avant, apres: statut },
+  })
+  return { ok: true as const, statut }
+}
+
 /** Le responsable a ouvert la fiche : ses ajustements ne sont plus nouveaux. Sans effet pour les autres. */
 export async function marquerVus(orgId: string, planId: string, acteur: Acteur, trace: Trace): Promise<boolean> {
   const charge = await chargerPlan(orgId, planId, acteur)
@@ -210,7 +235,7 @@ export async function detacherOuSupprimer(planActionId: string, lien: { type: st
     const [liens, ajustements] = await Promise.all([
       tx.planActionLien.findMany({ where: { planActionId } }), tx.planActionAjustement.findMany({ where: { planActionId } }),
     ])
-    if (liens.length && liens.every(surObjet) && !ajustements.length) {
+    if (propreAObjet(liens, ajustements, surObjet)) {
       await tx.planAction.deleteMany({ where: { id: planActionId } })
       return 'supprimee' as const
     }

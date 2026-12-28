@@ -14,7 +14,7 @@ import { useTranslation } from '@/lib/i18n/context'
 import { isApiErrorCode } from '@/lib/api-error'
 import { isLienType } from '@/lib/plan-action'
 import type { AjustementStatut } from '@/lib/plan-action-ajustement'
-import { effectiveStatut } from '@/lib/risk-action'
+import { effectiveStatut, RISK_ACTION_STATUTS } from '@/lib/risk-action'
 import { ORIGINE_DU_LIEN, type AjustementVue, type FicheReponse, type PlanVue } from './plan-unique'
 
 const LIEN = 'inline-flex min-h-6 items-center gap-1 text-sm font-medium text-ebios-700 hover:underline disabled:opacity-50 pointer-coarse:min-h-11'
@@ -64,14 +64,14 @@ export default function FicheAction({ orgId, planId, onClose, onChange }: {
   const fermer = () => { if (aRelire.current) onChange(); onClose() }
   const editer = (e: Edition) => { setEdition(e); setSaisie(false); setErreur(null) }
 
-  async function ecrire(url: string, method: 'POST' | 'PATCH', corps: unknown): Promise<void> {
+  async function ecrire(url: string, method: 'POST' | 'PATCH', corps: unknown, garderFocus = false): Promise<void> {
     setEnvoi(true); setErreur(null)
     const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) }).catch(() => null)
     if (res?.ok) {
       aRelire.current = true
       await charger()
       editer(null)
-      titreAjustements.current?.focus()
+      if (!garderFocus) titreAjustements.current?.focus()
     } else {
       const d = (await res?.json().catch(() => null)) as { error?: string } | null
       setErreur(isApiErrorCode(d?.error) ? t.apiErrors[d.error] : d?.error === 'identifiants_invalides' ? t.strategie.erreurs.identifiants_invalides : f.erreur)
@@ -108,6 +108,18 @@ export default function FicheAction({ orgId, planId, onClose, onChange }: {
               {suivis.length > 0 && <span className="block text-sm font-normal text-gray-600">{f.faits.replace('{faits}', String(faits)).replace('{total}', String(suivis.length))}</span>}
             </Info>
           </dl>
+          {droits.avancer && !droits.modifier && (
+            <div role="group" aria-labelledby={`${uid}-av`} className="mt-4">
+              <p id={`${uid}-av`} className="mb-1.5 text-sm font-medium text-gray-700">{f.indiquerAvancement}</p>
+              <div className="flex flex-wrap gap-2">
+                {RISK_ACTION_STATUTS.map(s => (
+                  <button key={s} type="button" aria-pressed={plan.statut === s}
+                    onClick={() => { if (!envoi && plan.statut !== s) void ecrire(`${base}/avancement`, 'PATCH', { statut: s }, true) }}
+                    className={`${plan.statut === s ? 'btn-primary' : 'btn-secondary'} min-h-11 text-sm`}>{pa.statuts[s]}</button>
+                ))}
+              </div>
+            </div>
+          )}
           {droits.modifier && (edition?.type === 'action'
             ? <PlanActionEditor orgId={orgId} action={plan} onCancel={() => editer(null)} onSaved={() => { aRelire.current = true; editer(null); void charger() }} />
             : <button type="button" onClick={() => editer({ type: 'action' })} className={`${LIEN} mt-2`}>{f.modifier}</button>)}

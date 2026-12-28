@@ -57,6 +57,28 @@ describe('POST notifications', () => {
   })
 })
 
+describe('POST notifications : date de dépôt cohérente', () => {
+  const depot = (soumisLe: string, dateDetection: string | null, extra = {}) => {
+    const c = ctx(); m.load.mockResolvedValue({ ...c, incident: { ...c.incident, dateDetection: dateDetection ? new Date(dateDetection) : null } })
+    return POST(req({ regime: 'NIS2', phase: 'ALERTE_PRECOCE', soumisLe, ...extra }), params)
+  }
+  it('dans le futur : refusée, rien n’est écrit ; quelques minutes d’écart d’horloge acceptées', async () => {
+    const r = await depot(new Date(Date.now() + 3600_000).toISOString(), null)
+    expect(r.status).toBe(400); expect((await r.json()).error).toBe('depot_futur'); expect(m.update).not.toHaveBeenCalled()
+    expect((await depot(new Date(Date.now() + 60_000).toISOString(), null)).status).toBe(200)
+  })
+  it('avant la détection : refusée', async () => {
+    const r = await depot('2026-10-05T07:59:00Z', '2026-10-05T08:00:00Z')
+    expect(r.status).toBe(400); expect((await r.json()).error).toBe('depot_avant_detection')
+    expect((await depot('2026-10-05T08:00:00Z', '2026-10-05T08:00:00Z')).status).toBe(200)
+  })
+  it('détection sans heure : comparée au jour de l’utilisateur', async () => {
+    // 5 octobre 00:30 à Paris (UTC+2) : même jour que la détection.
+    expect((await depot('2026-10-04T22:30:00Z', '2026-10-05T00:00:00Z', { decalageMin: -120 })).status).toBe(200)
+    expect((await depot('2026-10-04T21:30:00Z', '2026-10-05T00:00:00Z', { decalageMin: -120 })).status).toBe(400)
+  })
+})
+
 describe('DELETE notifications', () => {
   it('retire la soumission d’une phase', async () => {
     m.load.mockResolvedValue(ctx('RSSI', [{ regime: 'NIS2', phase: 'ALERTE_PRECOCE', soumisLe: '2026-09-29T10:00:00.000Z' }]))

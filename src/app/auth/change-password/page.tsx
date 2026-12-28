@@ -4,13 +4,14 @@ import { AlertTriangle, Lock } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useSession, signOut } from 'next-auth/react'
+import { rouvrirSession } from '@/lib/rouvrir-session'
 import { useTranslation } from '@/lib/i18n/context'
 import { apiErrorMessage } from '@/lib/api-error'
 import { validatePassword, DEFAULT_POLICY, type PasswordPolicyShape, type PasswordRuleCode } from '@/lib/password-policy'
 
 export default function ChangePasswordPage() {
   const router = useRouter()
-  const { data: session, status, update } = useSession()
+  const { data: session, status } = useSession()
   const { t } = useTranslation()
 
   const [currentPassword, setCurrentPassword] = useState('')
@@ -55,12 +56,10 @@ export default function ChangePasswordPage() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ currentPassword, newPassword }),
     })
-    setSaving(false)
     if (res.ok) {
-      // Rafraîchit la session (mustChangePassword devient false) puis redirige
-      await update?.()
-      router.replace('/dashboard')
+      if (await rouvrirSession(session?.user?.email, newPassword)) router.replace('/dashboard')
     } else {
+      setSaving(false)
       const d = await res.json().catch(() => ({}))
       setError(d.error === 'PASSWORD_POLICY' ? t.passwordPolicy.policyError : apiErrorMessage(d.error, t, t.changePassword.genericError))
     }

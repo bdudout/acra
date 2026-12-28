@@ -167,11 +167,11 @@ describe('ReCyF obligatoire (art. 18), règlement d’exécution (UE) 2024/2690 
 
 const base: EntreeEtapes = {
   statut: 'A_DETERMINER', horsStatut: null, recyfImpose: false, financiere: false, preEnregistreLe: null, contactNom: null, contactEmail: null, mesuresApprouveesLe: null, directionFormeeLe: null,
-  contactAnssiVerifieLe: null, exerciceLe: null, incidentsActive: false, mesures: { evalues: 0, total: 20 }, ecarts: { total: 0, sansAction: 0 },
+  contactAnssiVerifieLe: null, exerciceLe: null, incidentsActive: false, delaisNis2Suivis: false, mesures: { evalues: 0, total: 20 }, ecarts: { total: 0, sansAction: 0 },
 }
 const complet: EntreeEtapes = {
   ...base, statut: 'IMPORTANTE', preEnregistreLe: '2026-12-01', contactNom: 'A', contactEmail: 'a@b.fr', mesuresApprouveesLe: '2026-12-01', directionFormeeLe: '2026-12-01',
-  contactAnssiVerifieLe: '2026-12-01', exerciceLe: '2026-12-01', incidentsActive: true, mesures: { evalues: 15, total: 15 }, ecarts: { total: 2, sansAction: 0 },
+  contactAnssiVerifieLe: '2026-12-01', exerciceLe: '2026-12-01', incidentsActive: true, delaisNis2Suivis: true, mesures: { evalues: 15, total: 15 }, ecarts: { total: 2, sansAction: 0 },
 }
 const etats = (e: EntreeEtapes) => calculerEtapes(e).map(x => x.etat)
 
@@ -187,6 +187,10 @@ describe('étapes (R2, R5)', () => {
   })
   it('saisie partielle : en cours', () => {
     expect(etats({ ...complet, contactEmail: null, directionFormeeLe: null, exerciceLe: null, mesures: { evalues: 3, total: 15 } })).toEqual(['fait', 'en_cours', 'en_cours', 'en_cours', 'en_cours', 'en_cours'])
+  })
+  it('incidents : jamais « fait » si les délais NIS 2 ne sont pas suivis ; DORA garde la priorité', () => {
+    expect(etats({ ...complet, delaisNis2Suivis: false })[4]).toBe('en_cours')
+    expect(etats({ ...complet, delaisNis2Suivis: false, financiere: true })[4]).toBe('dora')
   })
   it('plan d’action : à faire sans évaluation, en cours tant qu’un écart n’a pas d’action', () => {
     expect(etats({ ...complet, mesures: { evalues: 0, total: 15 }, ecarts: { total: 0, sansAction: 0 } })[5]).toBe('a_faire')

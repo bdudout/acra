@@ -16,9 +16,9 @@ export default function ExportAnalyseMenu({ analyseId }: { analyseId: string }) 
       <PDFExportButton analyseId={analyseId} />
       <DocxExportButton analyseId={analyseId} />
       <PptxExportButton analyseId={analyseId} />
-      <a href={`/api/export/${analyseId}?format=xlsx&lang=${locale}`} className="btn-secondary"><BookOpen size={16} aria-hidden="true" /> Excel</a>
-      <a href={`/api/export/${analyseId}?format=csv`} className="btn-secondary"><BarChart3 size={16} aria-hidden="true" /> CSV</a>
-      <a href={`/api/export/${analyseId}?format=json`} className="btn-secondary"><FileJson size={16} aria-hidden="true" /> JSON</a>
+      <a href={`/api/export/${analyseId}?format=xlsx&lang=${locale}`} download className="btn-secondary"><BookOpen size={16} aria-hidden="true" /> Excel</a>
+      <a href={`/api/export/${analyseId}?format=csv`} download className="btn-secondary"><BarChart3 size={16} aria-hidden="true" /> CSV</a>
+      <a href={`/api/export/${analyseId}?format=json`} download className="btn-secondary"><FileJson size={16} aria-hidden="true" /> JSON</a>
     </MenuActions>
   )
 }
