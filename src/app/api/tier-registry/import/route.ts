@@ -12,7 +12,7 @@ import { importErrorStatus } from '@/lib/import-errors'
 import { loadTabularWorkbook } from '@/lib/tabular-workbook'
 import { detectHistoricHeaderLayout } from '@/lib/historic-import'
 import { readDataRows, readSheetSample } from '@/lib/excel-grid'
-import { rootOrganizationIdOf, normalizeLei } from '@/lib/tier-identity'
+import { rootOrganizationIdOf, normalizeLei, TIER_WRITE_LOCK } from '@/lib/tier-identity'
 import { mapTierColumns, planTierImport, MAX_TIER_IMPORT_ROWS, type TierImportColumns, type TierImportRow } from '@/lib/tier-import'
 
 export const dynamic = 'force-dynamic'
@@ -69,13 +69,16 @@ export const POST = withAccess({ org: 'active', allow: peutGererRegistreTic }, a
   }
   if (body.dryRun) {
     const plan = await planifier(prisma)
+    // Un LEI refusé révèle qu'une autre organisation du groupe le connaît : l'aperçu laisse alors une trace (nombre seulement).
+    const reserves = plan.lines.filter(l => l.reason === 'tiers_du_groupe').length
+    if (reserves) await auditLog('ORGANIZATION_CONFIG_UPDATED', { userId: user.id, userRole: role, organizationId: orgId, ip: getClientIp(req), details: { scope: 'tier-registry', action: 'import_preview', reserved: reserves } })
     return NextResponse.json({ sheet: sheetName, columns, lines: plan.lines, counts: plan.counts })
   }
 
   try {
     // Verrou par groupe : deux imports simultanés ne créent pas deux fois le même tiers ; plan recalculé sur l'état courant.
     const { plan, services } = await prisma.$transaction(async tx => {
-      await tx.$queryRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${rootId}), hashtext('tier-import'))::text`)
+      await tx.$queryRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${rootId}), hashtext(${TIER_WRITE_LOCK}))::text`)
       const plan = await planifier(tx as unknown as typeof prisma)
       const crees = plan.toCreate.map(l => ({ id: randomUUID(), l }))
       const services = crees.flatMap(({ id, l }) => l.services.map(nom => ({ tierId: id, nom, typeService: 'AUTRE' })))

@@ -10,6 +10,8 @@ export interface TierCandidate { tierId: string; reason: CandidateReason; streng
 export type TierCoverage = 'CYBER_ONLY' | 'TIC_ONLY' | 'CYBER_AND_TIC' | 'UNUSED'
 
 export const MAX_TIER_NAME = 200
+/** Second mot du verrou PostgreSQL pris, par groupe, avant toute création de tiers (à l'unité ou par import). */
+export const TIER_WRITE_LOCK = 'tier-import'
 const LEGAL_FORMS = new Set([
   'sa', 'sas', 'sasu', 'sarl', 'eurl', 'snc', 'sca', 'scs', 'inc', 'ltd', 'limited', 'llc', 'gmbh', 'kg', 'corp', 'ag', 'spa', 'srl', 'sl',
   'bv', 'nv', 'plc', 'se',
@@ -56,6 +58,21 @@ export function findTierCandidates(input: { nom: string; lei?: string | null }, 
     else if (tier.aliases.some(alias => comparableTierName(alias) === name)) out.push({ tierId: tier.id, reason: 'ALIAS', strength: 'WEAK' })
   }
   return out.sort((a, b) => (a.strength === b.strength ? 0 : a.strength === 'STRONG' ? -1 : 1))
+}
+
+/** `findTierCandidates` pour de nombreuses recherches sur la même liste : mêmes résultats, noms normalisés une seule fois. */
+export function indexTierCandidates(tiers: TierLite[]): (input: { nom: string; lei?: string | null }) => TierCandidate[] {
+  const parCle = new Map<string, Set<number>>()
+  const ajouter = (cle: string, i: number) => { const s = parCle.get(cle); if (s) s.add(i); else parCle.set(cle, new Set([i])) }
+  tiers.forEach((t, i) => {
+    const lei = normalizeLei(t.lei)
+    if (lei) ajouter(`lei:${lei}`, i)
+    for (const n of [t.nom, ...t.aliases]) { const c = comparableTierName(n); if (c) ajouter(`nom:${c}`, i) }
+  })
+  return input => {
+    const trouves = [...(parCle.get(`lei:${normalizeLei(input.lei)}`) ?? []), ...(parCle.get(`nom:${comparableTierName(input.nom)}`) ?? [])]
+    return trouves.length ? findTierCandidates(input, [...new Set(trouves)].sort((a, b) => a - b).map(i => tiers[i])) : []
+  }
 }
 
 export function classifyTierCoverage(use: { cyber: boolean; tic: boolean }): TierCoverage {

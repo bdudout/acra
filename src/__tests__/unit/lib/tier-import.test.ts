@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { mapTierColumns, planTierImport, codePays, type TierImportRow } from '@/lib/tier-import'
+import { findTierCandidates, indexTierCandidates } from '@/lib/tier-identity'
 
 const LEI_A = 'A'.repeat(20), LEI_B = 'B'.repeat(20)
 const ligne = (line: number, nom: string, v: Partial<TierImportRow> = {}): TierImportRow => ({ line, nom, ...v })
@@ -20,6 +21,20 @@ describe('codePays', () => {
     expect(codePays('Deutschland')).toBe('DE'); expect(codePays('España')).toBe('ES'); expect(codePays('')).toBeNull()
   })
   it('refuse une valeur inconnue', () => { expect(codePays('Atlantide')).toBeUndefined(); expect(codePays('XX')).toBeUndefined() })
+})
+
+describe('volume et équivalence de la recherche', () => {
+  const tiers = Array.from({ length: 2000 }, (_, i) => ({ id: `t${i}`, nom: `Société ${i} SA`, lei: i % 3 ? null : String(i).padStart(20, 'A'), aliases: [`Alias ${i}`, `Commun ${i % 50}`] }))
+  it('l’index rend les mêmes candidats que la recherche simple', () => {
+    const chercher = indexTierCandidates(tiers)
+    for (const e of [{ nom: 'societe 12' }, { nom: 'Commun 7' }, { nom: 'Commun 7', lei: tiers[57].lei }, { nom: 'Autre', lei: tiers[3].lei }, { nom: 'Rien' }, { nom: '—' }]) expect(chercher(e)).toEqual(findTierCandidates(e, tiers))
+  })
+  it('1000 lignes de 20 autres noms face à 2000 tiers : aperçu en moins de 5 s', () => {
+    const lignes = Array.from({ length: 1000 }, (_, i) => ({ line: i + 2, nom: `Nouveau ${i}`, alias: Array.from({ length: 20 }, (_, j) => `Nom ${i} ${j}`).join('|') }))
+    const debut = performance.now()
+    expect(planTierImport(lignes, tiers).counts.ready).toBe(1000)
+    expect(performance.now() - debut).toBeLessThan(5000)
+  })
 })
 
 describe('planTierImport', () => {

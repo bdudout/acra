@@ -44,6 +44,11 @@ describe('applyVocabulaire', () => {
     expect(t.evolutions.AJOUT_AXE).toBe('Pilier : ajout')
     expect(JSON.stringify(t.ui)).not.toMatch(/[Aa]xe /)
   })
+  it('un libellé contenant « $ » est repris tel quel', () => {
+    const t = applyVocabulaire(fr, { strategieAxe: { '*': 'A$&B' } }, 'fr')
+    expect(JSON.stringify(t.strategie)).toContain('A$&B')
+    expect(JSON.stringify(t.strategie)).not.toContain('A{x}B')
+  })
   it('vocabulaire vide : le même objet est renvoyé (aucun coût)', () => {
     expect(applyVocabulaire(fr, {}, 'fr')).toBe(fr)
   })

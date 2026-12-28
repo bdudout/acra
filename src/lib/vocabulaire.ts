@@ -74,7 +74,7 @@ export function applyVocabulaire<T extends object>(t: T, vocab: Vocabulaire, loc
         cur = cur[parts[i]] as Record<string, unknown>
       }
       const last = parts[parts.length - 1]
-      if (typeof cur[last] === 'string') cur[last] = forme ? (FORMES[forme]?.[locale] ?? FORMES[forme]?.fr ?? forme).replace('{x}', label) : label
+      if (typeof cur[last] === 'string') cur[last] = forme ? (FORMES[forme]?.[locale] ?? FORMES[forme]?.fr ?? forme).replace('{x}', () => label) : label
     }
   }
   return root as T

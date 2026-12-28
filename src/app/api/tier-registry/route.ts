@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { Prisma } from '@prisma/client'
 import { partiesRattachables } from '@/lib/tier-registry.server'
 import { prisma } from '@/lib/prisma'
 import { getAnalyseScope } from '@/lib/org-context.server'
@@ -8,7 +9,7 @@ import { withAccess } from '@/lib/with-access.server'
 import { auditLog, getClientIp } from '@/lib/logger'
 import { resolveEchelles, type EchellesEcosysteme } from '@/lib/ecosystem-echelles'
 import { coterEvaluation, sanitizeEvaluationTiers, syntheseTiersGroupe, type UsageGroupe } from '@/lib/tier-evaluation'
-import { classifyTierCoverage, cleanTierInput, findTierCandidates, normalizeLei, rootOrganizationIdOf, type TierLite } from '@/lib/tier-identity'
+import { classifyTierCoverage, cleanTierInput, findTierCandidates, normalizeLei, rootOrganizationIdOf, type TierLite, TIER_WRITE_LOCK } from '@/lib/tier-identity'
 
 export const dynamic = 'force-dynamic'
 
@@ -105,12 +106,16 @@ export const POST = withAccess({ org: 'active', allow: peutGererRegistreTic, rat
 
   const partiesALier = linkPartieIds.length ? await partiesRattachables({ userId: user.id, orgId, role, canManage: true, isAdmin: isAdminRole(role), scope }, linkPartieIds) : []
   const tier = await prisma.$transaction(async tx => {
+    // Même verrou que l'import : le LEI est revérifié une fois seul à écrire dans le groupe.
+    await tx.$queryRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${rootId}), hashtext(${TIER_WRITE_LOCK}))::text`)
+    if (lei && await tx.tier.findFirst({ where: { rootOrganizationId: rootId, lei, id: { notIn: grantedIds } }, select: { id: true } })) return null
     const created = await tx.tier.create({ data: { rootOrganizationId: rootId, nom, lei, pays, aliases } })
     await tx.tierOrganization.create({ data: { tierId: created.id, organizationId: orgId } })
     if (linkArrangementIds.length) await tx.arrangementTic.updateMany({ where: { id: { in: linkArrangementIds }, organizationId: orgId, tierId: null }, data: { tierId: created.id } })
     if (partiesALier.length) await tx.partiePrenante.updateMany({ where: { id: { in: partiesALier }, tierId: null }, data: { tierId: created.id } })
     return created
   })
+  if (!tier) return NextResponse.json({ error: 'tier_exists_in_group' }, { status: 409 })
   await auditLog('ORGANIZATION_CONFIG_UPDATED', { userId: user.id, userRole: role, organizationId: orgId, ip: getClientIp(req), details: { scope: 'tier-registry', action: 'create', tierId: tier.id, nom, linked: linkArrangementIds.length, linkedParties: partiesALier.length } })
   return NextResponse.json({ id: tier.id, nom, lei, pays }, { status: 201 })
 })

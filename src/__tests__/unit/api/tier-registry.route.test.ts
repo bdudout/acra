@@ -40,7 +40,7 @@ beforeEach(() => {
   m.orgFindMany.mockResolvedValue([{ id: 'fil1', nom: 'Filiale 1' }])
   m.usageFindMany.mockResolvedValue([])
   m.tierCreate.mockImplementation(async ({ data }: { data: object }) => ({ id: 'tNew', ...data }))
-  m.tx.mockImplementation(async (fn: (tx: unknown) => unknown) => fn({ tier: { create: m.tierCreate }, tierOrganization: { create: m.tierOrgCreate }, arrangementTic: { updateMany: m.arrUpdateMany } }))
+  m.tx.mockImplementation(async (fn: (tx: unknown) => unknown) => fn({ $queryRaw: vi.fn(async () => []), tier: { findFirst: m.tierFindFirst, create: m.tierCreate }, tierOrganization: { create: m.tierOrgCreate }, arrangementTic: { updateMany: m.arrUpdateMany } }))
   m.arrUpdateMany.mockResolvedValue({ count: 1 })
 })
 

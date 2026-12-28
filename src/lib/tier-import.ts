@@ -2,7 +2,7 @@
 // Crée des entités de tiers (personnes morales) et, si la colonne existe, leurs services. Chaque ligne reçoit un statut
 // expliqué : prête / déjà présente (même LEI) / doublon possible (même nom, à confirmer) / rejetée. Un tiers existant n'est
 // jamais modifié ni fusionné. Règles d'identité : lib/tier-identity.
-import { cleanTierInput, comparableTierName, findTierCandidates, type TierInputError, type TierLite } from './tier-identity'
+import { cleanTierInput, comparableTierName, indexTierCandidates, type TierInputError, type TierLite } from './tier-identity'
 import { MAX_SERVICE_NAME } from './tier-offers'
 
 export const MAX_TIER_IMPORT_ROWS = 1000
@@ -73,6 +73,7 @@ const liste = (v: string | undefined): string[] => {
  */
 export function planTierImport(rows: TierImportRow[], existing: TierLite[], opts: { createAnyway?: number[]; leisDuGroupe?: string[] } = {}): TierImportPlan {
   const confirmees = new Set(opts.createAnyway ?? []), reserves = new Set(opts.leisDuGroupe ?? [])
+  const chercher = indexTierCandidates(existing)
   const nomDe = new Map(existing.map(t => [t.id, t.nom]))
   const leisVus = new Set<string>()
   const vusParNom = new Map<string, { line: number; lei: string | null }[]>()
@@ -92,7 +93,7 @@ export function planTierImport(rows: TierImportRow[], existing: TierLite[], opts
     if (lei) leisVus.add(lei)
 
     const noms = [propre.value.nom, ...propre.value.aliases]
-    const candidats = noms.flatMap(nom => findTierCandidates({ nom, lei }, existing))
+    const candidats = noms.flatMap(nom => chercher({ nom, lei }))
     const certain = candidats.find(c => c.strength === 'STRONG')
     if (certain) return { ...base, status: 'EXISTING', duplicateOf: nomDe.get(certain.tierId) }
     if (lei && reserves.has(lei)) return rejet('tiers_du_groupe')

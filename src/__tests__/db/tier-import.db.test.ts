@@ -37,6 +37,9 @@ describe('import de tiers (base réelle)', () => {
     expect(j.counts).toEqual({ ready: 2, existing: 0, possibleDuplicate: 0, rejected: 2 })
     expect(JSON.stringify(j)).not.toMatch(/Secret Autre Groupe|réservé/)
     expect(await prisma.tierOrganization.count({ where: { organizationId: orgId } })).toBe(0)
+    // Une ligne réservée au groupe : l'aperçu laisse une trace, sans le LEI.
+    const trace = JSON.stringify((await prisma.auditLog.findMany({ where: { organizationId: orgId } })).map(l => l.details))
+    expect(trace).toContain('import_preview'); expect(trace).not.toContain(LEI_AUTRE)
   })
   it('création avec services, dans la bonne organisation, et journal d’audit', async () => {
     const r = await envoi(); const j = await r.json()
