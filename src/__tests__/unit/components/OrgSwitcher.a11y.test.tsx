@@ -17,4 +17,12 @@ describe('OrgSwitcher — nom accessible', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Alpha/ }))
     expect(screen.getByRole('listbox', { name: fr.nav.organization })).toBeTruthy()
   })
+  it('une seule organisation : pas de sélecteur, même pour le super-administrateur', async () => {
+    const lu = vi.fn(async () => ({ options: [{ id: 'a', nom: 'Alpha', path: '/a' }], activeOrgId: 'a', canSelectAll: true }))
+    vi.mocked(fetch).mockResolvedValueOnce({ ok: true, json: lu } as unknown as Response)
+    const { container } = render(<OrgSwitcher />)
+    await vi.waitFor(() => expect(lu).toHaveBeenCalled())
+    await new Promise(r => setTimeout(r, 0))
+    expect(container.innerHTML).toBe('')
+  })
 })

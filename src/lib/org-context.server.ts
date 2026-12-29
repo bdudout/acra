@@ -38,6 +38,8 @@ export interface ResolvedOrgContext {
   visibleOrgIds: string[]
   /** Niveau instance : voit toutes les organisations. */
   isSuperAdmin: boolean
+  /** Vue d'instance NON restreinte (super-administrateur qui n'a pas choisi une organisation parmi plusieurs). */
+  vueInstance: boolean
 }
 
 const ORG_NODE_SELECT = { id: true, path: true, parentId: true } as const
@@ -104,8 +106,11 @@ export async function resolveOrgContext(
 
   // SUPER_ADMIN : « toutes les organisations » par défaut, ou FOCALISE une org (drill-down)
   // si le cookie pointe vers une organisation valide → périmètre = sous-arbre de cette org.
+  // Une SEULE organisation : elle est active d'office (rien à choisir), sans restreindre la vue d'instance —
+  // les comptes et analyses sans organisation restent visibles.
   if (isSuperAdmin) {
-    const active = cookieOrg && orgs.some(o => o.id === cookieOrg) ? cookieOrg : null
+    const unique = orgs.length === 1 ? orgs[0].id : null
+    const active = unique ?? (cookieOrg && orgs.some(o => o.id === cookieOrg) ? cookieOrg : null)
     const node = active ? orgs.find(o => o.id === active) : null
     return {
       memberships,
@@ -113,12 +118,13 @@ export async function resolveOrgContext(
       role: 'SUPER_ADMIN',
       visibleOrgIds: node ? subtreeIds(orgs, node.path) : orgs.map(o => o.id),
       isSuperAdmin: true,
+      vueInstance: !!unique || !active,
     }
   }
 
   if (memberships.length === 0) {
     // Aucune appartenance : ne voit rien (sécurité).
-    return { memberships, activeOrgId: null, role: null, visibleOrgIds: [], isSuperAdmin: false }
+    return { memberships, activeOrgId: null, role: null, visibleOrgIds: [], isSuperAdmin: false, vueInstance: false }
   }
 
   // Ensemble ACCESSIBLE = union des portées des appartenances (NODE ou SUBTREE).
@@ -141,6 +147,7 @@ export async function resolveOrgContext(
     role: covering?.role ?? 'LECTEUR',
     visibleOrgIds: visible,
     isSuperAdmin: false,
+    vueInstance: false,
   }
 }
 
@@ -244,9 +251,9 @@ export async function getAnalyseScope(userId: string, instanceRole: UserRole): P
   memberships: (Membership & { nom: string })[]
 }> {
   const ctx = await resolveOrgContext(userId, instanceRole)
-  // Un SUPER_ADMIN FOCALISÉ sur une organisation (activeOrgId non nul) voit son
-  // périmètre restreint (drill-down) ; sans focalisation, il voit tout (isSuperAdmin).
-  const noOrgRestriction = ctx.isSuperAdmin && ctx.activeOrgId == null
+  // Un SUPER_ADMIN qui a CHOISI une organisation voit son périmètre restreint (drill-down) ;
+  // sinon il voit tout (isSuperAdmin), y compris quand l'instance n'a qu'une organisation.
+  const noOrgRestriction = ctx.isSuperAdmin && ctx.vueInstance
   return {
     // Sans appartenance : moindre privilège, jamais le rôle d'instance (posable par un ADMIN d'organisation).
     role: ctx.role ?? 'LECTEUR',
