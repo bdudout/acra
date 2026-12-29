@@ -47,8 +47,8 @@ export default function OrgSwitcher() {
     ? [{ id: '', nom: t.nav.allOrganizations, path: '/' }, ...options]
     : options
 
-  // Masqué tant qu'il n'y a qu'une seule organisation sélectionnable.
-  if (displayOptions.length < 2) return null
+  // Masqué tant qu'il n'y a qu'une seule organisation : elle est active d'office (cf. resolveOrgContext).
+  if (options.length < 2) return null
 
   const curActive = activeId ?? ''
   const active = displayOptions.find(o => o.id === curActive) ?? displayOptions[0]
