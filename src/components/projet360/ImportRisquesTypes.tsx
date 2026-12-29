@@ -65,14 +65,14 @@ export default function ImportRisquesTypes({ analyseId, contexte, onImported }: 
     <section className="card p-5 mb-5" aria-label={l.bouton}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="text-xs text-gray-500 dark:text-gray-400 space-y-0.5">
-          <p className="font-semibold uppercase tracking-wide text-gray-400">{l.contexte}</p>
+          <p className="font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{l.contexte}</p>
           <p>{l.secteur} : {valeur(contexte.secteur ?? l.nonRenseigne)}</p>
           <p>{l.sousSecteurs} : {valeur(contexte.sousSecteurs.length ? contexte.sousSecteurs.map(id => libSousSecteur.get(id) ?? id).join(', ') : l.nonRenseigne)}</p>
           <p>{l.architecture} : {valeur(contexte.patternsArchi.length ? contexte.patternsArchi.map(c => patternLabel(c, locale)).join(', ') : l.nonRenseigne)}
             <AnalyseMetaEditor analyseId={analyseId} nom={contexte.nom} organisation={contexte.organisation} secteur={contexte.secteur}
               sousSecteur={contexte.sousSecteur} sousSecteurs={contexte.sousSecteurs} patternsArchi={contexte.patternsArchi} canEdit />
           </p>
-          <p className="text-[11px] text-gray-400">{l.modifierHint}</p>
+          <p className="text-[11px] text-gray-500 dark:text-gray-400">{l.modifierHint}</p>
         </div>
         <button type="button" aria-expanded={ouvert} onClick={() => setOuvert(o => !o)} className="btn-primary text-sm">{l.bouton}</button>
       </div>
@@ -80,8 +80,8 @@ export default function ImportRisquesTypes({ analyseId, contexte, onImported }: 
       {ouvert && (
         <div className="mt-4 border-t border-gray-100 pt-4 dark:border-gray-800">
           <p className="mb-3 text-sm text-gray-500 dark:text-gray-400">{l.intro}</p>
-          {risques === null ? <p className="text-sm text-gray-400">{l.chargement}</p>
-            : risques.length === 0 ? <p className="text-sm italic text-gray-400">{l.aucun}</p> : (
+          {risques === null ? <p className="text-sm text-gray-500 dark:text-gray-400">{l.chargement}</p>
+            : risques.length === 0 ? <p className="text-sm italic text-gray-500 dark:text-gray-400">{l.aucun}</p> : (
             <div className="space-y-4">
               {GROUPES_RISQUES_TYPES.map(g => {
                 const items = risques.filter(r => r.groupe === g)
@@ -92,7 +92,7 @@ export default function ImportRisquesTypes({ analyseId, contexte, onImported }: 
                 return (
                   <div key={g} role="group" aria-label={titre}>
                     <div className="mb-1.5 flex items-center gap-3">
-                      <h3 className="text-sm font-semibold text-gray-800 dark:text-gray-100">{titre} <span className="font-normal text-gray-400">({items.length})</span></h3>
+                      <h3 className="text-sm font-semibold text-gray-800 dark:text-gray-100">{titre} <span className="font-normal text-gray-500 dark:text-gray-400">({items.length})</span></h3>
                       {libres.length > 0 && (
                         <button type="button" className="text-xs text-ebios-700 hover:underline"
                           onClick={() => setChoix(c => { const n = new Set(c); for (const r of libres) { if (tous) n.delete(r.intitule); else n.add(r.intitule) } return n })}>
@@ -103,11 +103,11 @@ export default function ImportRisquesTypes({ analyseId, contexte, onImported }: 
                     <ul className="grid gap-1 sm:grid-cols-2">
                       {items.map(r => (
                         <li key={r.intitule}>
-                          <label className={`flex items-start gap-2 text-sm ${r.present ? 'text-gray-400' : 'text-gray-700 dark:text-gray-200'}`} title={r.description}>
+                          <label className={`flex items-start gap-2 text-sm ${r.present ? 'text-gray-500' : 'text-gray-700 dark:text-gray-200'}`} title={r.description}>
                             <input type="checkbox" className="mt-0.5" disabled={r.present || busy} checked={r.present || choix.has(r.intitule)} onChange={() => basculer(r.intitule)} />
                             <span>
                               {r.intitule}
-                              <span className="ml-1.5 text-[11px] tabular-nums text-gray-400">G{r.gravite}·V{r.vraisemblance}</span>
+                              <span className="ml-1.5 text-[11px] tabular-nums text-gray-500 dark:text-gray-400">G{r.gravite}·V{r.vraisemblance}</span>
                               {r.domaine && <span className="ml-1.5 text-[11px] text-ebios-600">{domaines[r.domaine] ?? r.domaine}</span>}
                               {r.present && <span className="ml-1.5 text-[11px] italic">{l.present}</span>}
                             </span>

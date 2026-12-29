@@ -244,7 +244,7 @@ export default function DemoAdminPage() {
 
               <div className="max-h-80 overflow-auto border border-gray-100 rounded-lg">
                 {upcoming.length === 0 ? (
-                  <p className="text-sm text-gray-400 p-4">{d.noOrgs}</p>
+                  <p className="text-sm text-gray-500 dark:text-gray-400 p-4">{d.noOrgs}</p>
                 ) : (
                   <table className="w-full text-sm">
                     <thead className="bg-gray-50 text-gray-500 text-xs sticky top-0">

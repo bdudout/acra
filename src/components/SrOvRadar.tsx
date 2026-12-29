@@ -83,7 +83,7 @@ function SrOvRadar({ sources, labels, pertinenceLabel, categoryLabels }: {
 
   return (
     <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-      <div className="mx-auto w-full max-w-[440px] shrink-0 text-gray-400 dark:text-gray-500 lg:mx-0 lg:w-1/2">
+      <div className="mx-auto w-full max-w-[440px] shrink-0 text-gray-500 dark:text-gray-400 lg:mx-0 lg:w-1/2">
         <svg viewBox={`0 0 ${VB} ${VB}`} className="w-full" role="group" aria-label={`${labels.couplesTitle} — ${pertinenceLabel}`}>
           {/* Zone centrale prioritaire (pertinence forte) */}
           <circle cx={CX} cy={CY} r={rInner} className="fill-ebios-500/10 dark:fill-ebios-400/10" />

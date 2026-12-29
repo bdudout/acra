@@ -51,14 +51,14 @@ export default function RiskVulnerabilites({ analyseId, riskId, editable, initia
         <ShieldAlert size={14} aria-hidden="true" />{m.vulnTitle}
       </p>
       {rows.length === 0
-        ? <p className="text-xs text-gray-400 italic mb-2">{m.vulnEmpty}</p>
+        ? <p className="text-xs text-gray-500 dark:text-gray-400 italic mb-2">{m.vulnEmpty}</p>
         : (
           <ul className="mb-2 space-y-1">
             {rows.map((v, i) => (
               <li key={i} className="flex items-center gap-2 text-xs text-gray-700 dark:text-gray-200">
                 <span className="text-amber-500">›</span>
                 <span className="flex-1">{v.description}</span>
-                {editable && <button onClick={() => supprimer(i)} className="text-gray-400 hover:text-red-600 p-0.5" aria-label={m.delete}><Trash2 size={13} aria-hidden="true" /></button>}
+                {editable && <button onClick={() => supprimer(i)} className="text-gray-500 dark:text-gray-400 hover:text-red-600 p-0.5" aria-label={m.delete}><Trash2 size={13} aria-hidden="true" /></button>}
               </li>
             ))}
           </ul>
@@ -73,7 +73,7 @@ export default function RiskVulnerabilites({ analyseId, riskId, editable, initia
           </button>
         </div>
       )}
-      <p className="mt-1.5 text-[10px] text-gray-400">{m.vulnHint}</p>
+      <p className="mt-1.5 text-[10px] text-gray-500 dark:text-gray-400">{m.vulnHint}</p>
     </div>
   )
 }

@@ -98,7 +98,7 @@ export default function ImportEntitesPanel({ connecteur, existantes, onTermine, 
               <ul className="mt-1 space-y-0.5">
                 {apercu.lignes.filter(l => l.statut === s).map(l => (
                   <li key={l.line} className="text-sm text-gray-700 dark:text-gray-200 flex flex-wrap items-center gap-2">
-                    <span className="text-[11px] text-gray-400">{r.ligne.replace('{n}', String(l.line))}</span>
+                    <span className="text-[11px] text-gray-500 dark:text-gray-400">{r.ligne.replace('{n}', String(l.line))}</span>
                     <span>{l.nom || '—'}</span>
                     {detail(l) && <span className="text-xs text-gray-500">({detail(l)})</span>}
                     {s === 'DOUBLON_PROBABLE' && (
@@ -132,7 +132,7 @@ export default function ImportEntitesPanel({ connecteur, existantes, onTermine, 
             </section>
           )}
           {aAppliquer === 0
-            ? <p className="text-sm italic text-gray-400">{r.aucunChangement}</p>
+            ? <p className="text-sm italic text-gray-500 dark:text-gray-400">{r.aucunChangement}</p>
             : <button type="button" disabled={occupe} onClick={() => appeler(origine, false)} className="btn-primary text-sm">{r.appliquer}</button>}
         </div>
       )}

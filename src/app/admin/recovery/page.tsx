@@ -110,7 +110,7 @@ export default function RecoveryPage() {
                     </td>
                     <td className="hidden px-4 py-3 sm:table-cell">
                       <div className="text-xs text-gray-700">{a.user?.name ?? '—'}</div>
-                      {a.user?.email && <div className="text-xs text-gray-400">{a.user.email}</div>}
+                      {a.user?.email && <div className="text-xs text-gray-500 dark:text-gray-400">{a.user.email}</div>}
                     </td>
                     <td className="hidden px-4 py-3 text-xs text-gray-500 md:table-cell">{formatDateTime(a.deletedAt, locale)}</td>
                     <td className="px-4 py-3 text-center">

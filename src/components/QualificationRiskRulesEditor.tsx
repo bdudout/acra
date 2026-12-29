@@ -71,7 +71,7 @@ export default function QualificationRiskRulesEditor({ rules, questions, onChang
                     title={rule.risk.titleKey ? e.ruleTitleCatalog : undefined}
                     onChange={ev => setRisk(i, { title: ev.target.value })} />
                 </label>
-                <button type="button" onClick={() => onChange(rules.filter((_, j) => j !== i))} className="text-gray-400 hover:text-red-600 p-1.5" aria-label={e.removeRule}>
+                <button type="button" onClick={() => onChange(rules.filter((_, j) => j !== i))} className="text-gray-500 dark:text-gray-400 hover:text-red-600 p-1.5" aria-label={e.removeRule}>
                   <Trash2 size={15} aria-hidden="true" />
                 </button>
               </div>
@@ -123,7 +123,7 @@ export default function QualificationRiskRulesEditor({ rules, questions, onChang
       <button type="button" onClick={addRule} disabled={questions.length === 0} className="mt-2 btn-secondary text-sm inline-flex items-center gap-1 disabled:opacity-50">
         <Plus size={14} aria-hidden="true" /> {e.addRule}
       </button>
-      <p className="mt-1 text-[11px] text-gray-400">{e.riskRulesHint}</p>
+      <p className="mt-1 text-[11px] text-gray-500 dark:text-gray-400">{e.riskRulesHint}</p>
     </div>
   )
 }

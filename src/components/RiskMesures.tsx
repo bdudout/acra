@@ -56,8 +56,8 @@ export default function RiskMesures({ analyseId, riskId, editable, withEfficacit
       <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-gray-600 dark:text-gray-300">
         <ShieldCheck size={14} aria-hidden="true" />{m.mesuresTitrePlan}
       </p>
-      {loading ? <p className="text-xs text-gray-400">…</p>
-        : rows.length === 0 ? <p className="text-xs text-gray-400 italic mb-2">{m.mesuresEmpty}</p>
+      {loading ? <p className="text-xs text-gray-500 dark:text-gray-400">…</p>
+        : rows.length === 0 ? <p className="text-xs text-gray-500 dark:text-gray-400 italic mb-2">{m.mesuresEmpty}</p>
         : (
           <ul className="mb-2 space-y-1">
             {rows.map(r => (
@@ -65,8 +65,8 @@ export default function RiskMesures({ analyseId, riskId, editable, withEfficacit
                 <span className="text-ebios-500">›</span>
                 <span className="flex-1">{r.nom}</span>
                 <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-medium ${r.statut === 'REALISE' ? 'bg-green-100 text-green-800 dark:bg-green-500/15 dark:text-green-200' : 'bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-200'}`}>{statutLabel(r.statut)}</span>
-                {withEfficacite && r.efficacite != null && <span className="text-gray-400 tabular-nums">{m.mesuresEfficacite} {r.efficacite}</span>}
-                {editable && <button onClick={() => supprimer(r.id)} className="text-gray-400 hover:text-red-600 p-0.5" aria-label={m.delete}><Trash2 size={13} aria-hidden="true" /></button>}
+                {withEfficacite && r.efficacite != null && <span className="text-gray-500 dark:text-gray-400 tabular-nums">{m.mesuresEfficacite} {r.efficacite}</span>}
+                {editable && <button onClick={() => supprimer(r.id)} className="text-gray-500 dark:text-gray-400 hover:text-red-600 p-0.5" aria-label={m.delete}><Trash2 size={13} aria-hidden="true" /></button>}
               </li>
             ))}
           </ul>

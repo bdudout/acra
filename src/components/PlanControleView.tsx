@@ -27,7 +27,7 @@ export default function PlanControleView() {
     fetch(`/api/controles/plan${annee ? `?annee=${annee}` : ''}`).then(r => (r.ok ? r.json() : null)).then(setData).catch(() => setData(null))
   }, [annee])
 
-  if (!data || !data.active) return <p className="text-sm text-gray-400">…</p>
+  if (!data || !data.active) return <p className="text-sm text-gray-500 dark:text-gray-400">…</p>
   const s = data.plan.synthese
   const ctl = new Map(data.controles.map(c => [c.id, c]))
   const mois = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(2000, i, 1)).toLocaleDateString(locale, { month: 'short', timeZone: 'UTC' }))
@@ -55,8 +55,8 @@ export default function PlanControleView() {
         {kpis.map(([l, v]) => <div key={l} className="card p-3"><dt className="text-xs text-gray-500">{l}</dt><dd className="text-xl font-bold tabular-nums text-gray-800 dark:text-gray-100">{v}</dd></div>)}
       </dl>
 
-      <div className="card overflow-x-auto">
-        {data.plan.lignes.length === 0 ? <p className="p-5 text-sm italic text-gray-400">{p.vide}</p> : (
+      <div role="region" aria-label={p.title} tabIndex={0} className="card overflow-x-auto">
+        {data.plan.lignes.length === 0 ? <p className="p-5 text-sm italic text-gray-500 dark:text-gray-400">{p.vide}</p> : (
           <table className="w-full text-sm">
             <thead><tr className="text-left text-xs uppercase text-gray-500 border-b border-gray-200 dark:border-gray-700">
               <th className="px-4 py-2">{p.colControle}</th><th className="px-4 py-2">{p.colNiveau}</th><th className="px-4 py-2">{p.colResp}</th><th className="px-4 py-2">{p.synthese}</th>
@@ -81,7 +81,7 @@ export default function PlanControleView() {
       </div>
       <ul className="flex flex-wrap gap-4 text-xs text-gray-500">{Object.entries(st).map(([k, v]) => <li key={k} className="flex items-center gap-1.5"><span className={`inline-block h-3 w-3 rounded-full ${DOT[k]}`} aria-hidden="true" />{v}</li>)}</ul>
 
-      <section className="card overflow-x-auto">
+      <section role="region" aria-label={p.charge} tabIndex={0} className="card overflow-x-auto">
         <h2 className="px-4 pt-3 text-sm font-semibold text-gray-800 dark:text-gray-100">{p.charge}</h2>
         <table aria-label={p.charge} className="w-full text-xs mt-2">
           <thead><tr className="text-left uppercase text-gray-500 border-b border-gray-200 dark:border-gray-700"><th className="px-4 py-2">{p.colResp}</th>{mois.map(m => <th key={m} className="px-2 py-2 text-right">{m}</th>)}</tr></thead>

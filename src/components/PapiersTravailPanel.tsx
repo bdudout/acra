@@ -88,7 +88,7 @@ export default function PapiersTravailPanel({ missionId, readOnly = false }: { m
           </div>
         </div>
       )}
-      {papiers.length === 0 && !form && <p className="text-gray-400">{l.papiersVide}</p>}
+      {papiers.length === 0 && !form && <p className="text-gray-500 dark:text-gray-400">{l.papiersVide}</p>}
       <ul className="space-y-2">
         {papiers.map(p => {
           const mien = p.preparePar === moi
@@ -96,20 +96,20 @@ export default function PapiersTravailPanel({ missionId, readOnly = false }: { m
             <li key={p.id} className="rounded-sm border border-gray-200 p-2 dark:border-gray-700">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-medium text-gray-800 dark:text-gray-100">{p.titre}</span>
-                <span className="text-gray-400">{typeLabel(p.type)}</span>
+                <span className="text-gray-500 dark:text-gray-400">{typeLabel(p.type)}</span>
                 <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${BADGE[p.statut]}`}>{(l.papierStatuts as Record<string, string>)[p.statut]}</span>
-                <span className="text-gray-400">{l.papierPrepare} {noms[p.preparePar] ?? '—'}{p.revuePar ? ` · ${l.papierRevu} ${noms[p.revuePar] ?? '—'}` : ''}</span>
+                <span className="text-gray-500 dark:text-gray-400">{l.papierPrepare} {noms[p.preparePar] ?? '—'}{p.revuePar ? ` · ${l.papierRevu} ${noms[p.revuePar] ?? '—'}` : ''}</span>
               </div>
               {p.objectif && <p className="mt-1 text-gray-500">{p.objectif}</p>}
               {p.travaux && <p className="mt-1 whitespace-pre-line text-gray-700 dark:text-gray-200">{p.travaux}</p>}
               {p.conclusion && <p className="mt-1 font-medium text-gray-700 dark:text-gray-200">{p.conclusion}</p>}
-              {p.reference && <p className="mt-1 text-gray-400">{l.papierReference} : {p.reference}</p>}
+              {p.reference && <p className="mt-1 text-gray-500 dark:text-gray-400">{l.papierReference} : {p.reference}</p>}
               {p.constatId && <p className="mt-1 text-gray-500">{l.papierConstat} : {options.constats.find(c => c.id === p.constatId)?.intitule ?? '—'}</p>}
               {p.documentIds && p.documentIds.length > 0 && (
                 <p className="mt-1 flex flex-wrap gap-x-2 text-gray-500">{l.papierPieces} :
                   {p.documentIds.map(id => { const d = options.documents.find(x => x.id === id); return d
                     ? <a key={id} href={`/api/documents/${id}/download`} className="text-ebios-700 underline dark:text-ebios-300">{d.titre}</a>
-                    : <span key={id} className="text-gray-400">{l.papierPieceIndisponible}</span> })}
+                    : <span key={id} className="text-gray-500 dark:text-gray-400">{l.papierPieceIndisponible}</span> })}
                 </p>
               )}
               {p.revueCommentaire && <p className="mt-1 italic text-amber-700 dark:text-amber-300">{p.revueCommentaire}</p>}

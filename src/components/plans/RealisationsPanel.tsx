@@ -26,7 +26,7 @@ export default function RealisationsPanel({ planId, ligneId, onClose }: { planId
     }).catch(() => {})
   }, [planId, ligneId])
 
-  if (!d) return <p className="text-sm text-gray-400">…</p>
+  if (!d) return <p className="text-sm text-gray-500 dark:text-gray-400">…</p>
   const proposes = new Set(d.propositions.map(cle))
   const autres = d.candidats.filter(c => !proposes.has(cle(c)) && (!q || c.intitule.toLowerCase().includes(q.toLowerCase()))).slice(0, 100)
   const basculer = (k: string) => setChoix(s => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n })
@@ -42,7 +42,7 @@ export default function RealisationsPanel({ planId, ligneId, onClose }: { planId
   const ligne = (c: CandidatRealisation) => (
     <label key={cle(c)} className="flex items-start gap-2 text-xs text-gray-700 dark:text-gray-200">
       <input type="checkbox" disabled={!d.peutModifier} checked={choix.has(cle(c))} onChange={() => basculer(cle(c))} aria-label={`${p.typesRealisation[c.type]} : ${c.intitule}`} />
-      <span>{c.intitule} <span className="text-gray-400">· {p.typesRealisation[c.type]}{c.debut && c.type !== 'CONTROLE' ? ` · ${c.debut}` : ''}</span></span>
+      <span>{c.intitule} <span className="text-gray-500 dark:text-gray-400">· {p.typesRealisation[c.type]}{c.debut && c.type !== 'CONTROLE' ? ` · ${c.debut}` : ''}</span></span>
     </label>
   )
 
@@ -50,7 +50,7 @@ export default function RealisationsPanel({ planId, ligneId, onClose }: { planId
     <div className="rounded-lg border border-ebios-200 dark:border-ebios-500/30 bg-ebios-50/40 dark:bg-ebios-500/5 p-3 space-y-3">
       <div>
         <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{p.rattachement.propositions}</p>
-        {d.propositions.length === 0 ? <p className="text-xs italic text-gray-400">{p.rattachement.aucuneProposition}</p>
+        {d.propositions.length === 0 ? <p className="text-xs italic text-gray-500 dark:text-gray-400">{p.rattachement.aucuneProposition}</p>
           : <div className="space-y-1 mt-1">{d.propositions.map(ligne)}</div>}
       </div>
       <div>

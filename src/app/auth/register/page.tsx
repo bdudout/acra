@@ -171,7 +171,7 @@ export default function RegisterPage() {
                   ...(policy.requireNumbers   ? [{ ok: /[0-9]/.test(form.password), label: ruleLabel('digit') }] : []),
                   ...(policy.requireSpecial   ? [{ ok: /[^A-Za-z0-9]/.test(form.password), label: ruleLabel('special') }] : []),
                 ].map((rule, i) => (
-                  <div key={i} className={`flex items-center gap-1.5 text-xs ${rule.ok ? 'text-green-600' : 'text-red-500'}`}>
+                  <div key={i} className={`flex items-center gap-1.5 text-xs ${rule.ok ? 'text-green-600' : 'text-red-600'}`}>
                     {rule.ok
                       ? <Check size={13} aria-hidden="true" className="shrink-0" />
                       : <X size={13} aria-hidden="true" className="shrink-0" />}

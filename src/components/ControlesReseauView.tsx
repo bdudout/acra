@@ -59,7 +59,7 @@ export default function ControlesReseauView() {
   if (!data.active) return <p className="text-gray-600 dark:text-gray-400">{l.inactive}</p>
 
   const cellule = (c: CelluleVue | undefined) => {
-    if (!c) return <span className="text-xs text-gray-400">{l.absent}</span>
+    if (!c) return <span className="text-xs text-gray-500 dark:text-gray-400">{l.absent}</span>
     const cle = c.etat === 'EN_RETARD' || c.etat === 'JAMAIS' || c.etat === 'INACTIF' ? c.etat : c.dernierResultat ?? ''
     return (
       <div className={`rounded-sm px-2 py-1 text-xs ${COULEUR[cle] ?? ''}`}>
@@ -104,7 +104,7 @@ export default function ControlesReseauView() {
           {data.references.length === 0 ? (
             <p className="text-sm text-gray-500 dark:text-gray-400">{l.aucuneReference}</p>
           ) : (
-            <div className="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800">
+            <div role="region" aria-label={l.references} tabIndex={0} className="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800">
               <table className="min-w-full text-sm">
                 <thead className="bg-gray-50 dark:bg-gray-900/40 text-left text-gray-600 dark:text-gray-400">
                   <tr>

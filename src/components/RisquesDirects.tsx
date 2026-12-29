@@ -249,7 +249,7 @@ export default function RisquesDirects({ analyseId, orgId, editable, suggestions
   const niveauBadge = (label: string, g: number, v: number) => {
     const seuil = scaleSeuil(g, v, scaleCfg)
     return <span role="status" aria-label={`${label} : ${nomPalier(seuil.label)} (${g * v})`} className="mt-1 inline-flex items-center gap-1 rounded-full border border-gray-200 bg-white px-2 py-0.5 text-xs font-medium text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100">
-      {seuilDot(seuil.couleur)}{nomPalier(seuil.label)}<span className="font-normal text-gray-400 tabular-nums">· {g * v}</span>
+      {seuilDot(seuil.couleur)}{nomPalier(seuil.label)}<span className="font-normal text-gray-500 dark:text-gray-400 tabular-nums">· {g * v}</span>
     </span>
   }
   // Étape de cotation (brut / actuel / résiduel) : G et V avec libellé du niveau, bornés par l'étape précédente ;
@@ -406,8 +406,8 @@ export default function RisquesDirects({ analyseId, orgId, editable, suggestions
       )}
       <datalist id={datalistId}>{ownerSuggestions.map(o => <option key={o} value={o} />)}</datalist>
       {mode === 'review' ? (
-        loading ? <p className="text-xs text-gray-400">…</p>
-        : rows.length === 0 ? <p className="text-xs text-gray-400 italic">{m.empty}</p>
+        loading ? <p className="text-xs text-gray-500 dark:text-gray-400">…</p>
+        : rows.length === 0 ? <p className="text-xs text-gray-500 dark:text-gray-400 italic">{m.empty}</p>
         : (
           <div>
             <p className="mb-3 text-sm text-gray-600 dark:text-gray-300">
@@ -433,7 +433,7 @@ export default function RisquesDirects({ analyseId, orgId, editable, suggestions
                       <td className="px-3 py-2">
                         <span className="inline-flex items-center gap-1.5 text-xs text-gray-700 dark:text-gray-200">
                           {seuilDot(e.seuil.couleur)}<span className="font-semibold tabular-nums">{e.niveau}</span> · {nomPalier(e.seuil.label)}
-                          {r.niveauActuel != null && r.niveauActuel < r.niveauRisque && <span className="text-gray-400">({m.niveauBrut} {r.niveauRisque})</span>}
+                          {r.niveauActuel != null && r.niveauActuel < r.niveauRisque && <span className="text-gray-500 dark:text-gray-400">({m.niveauBrut} {r.niveauRisque})</span>}
                         </span>
                       </td>
                       <td className="px-3 py-2">{decisionBadge(e.decision)}</td>
@@ -445,8 +445,8 @@ export default function RisquesDirects({ analyseId, orgId, editable, suggestions
             </div>
           </div>
         )
-      ) : loading ? <p className="text-xs text-gray-400">…</p>
-        : rows.length === 0 ? <p className="text-xs text-gray-400 italic">{m.empty}</p>
+      ) : loading ? <p className="text-xs text-gray-500 dark:text-gray-400">…</p>
+        : rows.length === 0 ? <p className="text-xs text-gray-500 dark:text-gray-400 italic">{m.empty}</p>
         : (
           <div className="md:overflow-x-auto">
             {(col.brut || col.actuel || col.residuel) && <EchelleLegende scale={scaleCfg} />}
@@ -490,7 +490,7 @@ export default function RisquesDirects({ analyseId, orgId, editable, suggestions
                               </select>
                             : <span className="mt-0.5 block text-xs font-normal text-gray-500">{domaineLabel(r.domaine)}</span>)}
                         </span>
-                        {editable && !r.suppressionDemandeeLe && <button onClick={() => supprimer(r.id)} className="text-gray-400 hover:text-red-600 p-1 md:hidden" aria-label={decision(r) === 'DEMANDER' ? m.demanderSuppression : m.delete} title={decision(r) === 'DEMANDER' ? m.demanderSuppression : m.delete}><Trash2 size={15} aria-hidden="true" /></button>}
+                        {editable && !r.suppressionDemandeeLe && <button onClick={() => supprimer(r.id)} className="text-gray-500 dark:text-gray-400 hover:text-red-600 p-1 md:hidden" aria-label={decision(r) === 'DEMANDER' ? m.demanderSuppression : m.delete} title={decision(r) === 'DEMANDER' ? m.demanderSuppression : m.delete}><Trash2 size={15} aria-hidden="true" /></button>}
                       </div>
                       {r.id === justAddedId && (
                         <button onClick={() => undoAdd(r.id)} className="ml-2 text-xs font-normal text-ebios-600 hover:text-ebios-800 underline">{m.undo}</button>
@@ -512,7 +512,7 @@ export default function RisquesDirects({ analyseId, orgId, editable, suggestions
                     {col.residuel && cell(m.colResiduel, etape(r, 'residuel'))}
                     {col.decision && cell(m.colDecision, (() => { const e = evaluateRisk(r, evalCtx); return <span title={basisText(e)}>{decisionBadge(e.decision)}</span> })())}
                     <td className="hidden px-1 py-2 text-right whitespace-nowrap md:table-cell">
-                      {editable && !r.suppressionDemandeeLe && <button onClick={() => supprimer(r.id)} className="text-gray-400 hover:text-red-600 p-1" aria-label={decision(r) === 'DEMANDER' ? m.demanderSuppression : m.delete} title={decision(r) === 'DEMANDER' ? m.demanderSuppression : m.delete}><Trash2 size={15} aria-hidden="true" /></button>}
+                      {editable && !r.suppressionDemandeeLe && <button onClick={() => supprimer(r.id)} className="text-gray-500 dark:text-gray-400 hover:text-red-600 p-1" aria-label={decision(r) === 'DEMANDER' ? m.demanderSuppression : m.delete} title={decision(r) === 'DEMANDER' ? m.demanderSuppression : m.delete}><Trash2 size={15} aria-hidden="true" /></button>}
                     </td>
                   </tr>,
                   hasDetails && detailsOpenId === r.id && (

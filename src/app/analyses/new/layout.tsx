@@ -28,7 +28,7 @@ export default async function NouvelleAnalyseLayout({ children }: { children: Re
       <Navbar />
       <main id="main-content" className="max-w-2xl mx-auto px-4 py-12">
         <div className="card p-6 flex items-start gap-3">
-          <Lock size={20} className="shrink-0 mt-0.5 text-gray-400" aria-hidden="true" />
+          <Lock size={20} className="shrink-0 mt-0.5 text-gray-500 dark:text-gray-400" aria-hidden="true" />
           <div>
             <h1 className="text-lg font-semibold text-gray-900">{t.analysis.creationRefuseeTitre}</h1>
             <p className="text-sm text-gray-600 mt-1">{t.analysis.creationRefuseeTexte}</p>

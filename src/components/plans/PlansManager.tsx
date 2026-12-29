@@ -47,7 +47,7 @@ export default function PlansManager() {
     setErreur((p.erreurs as Record<string, string>)[code ?? ''] ?? p.erreurs.defaut)
   }
 
-  if (!data) return <p className="text-sm text-gray-400">…</p>
+  if (!data) return <p className="text-sm text-gray-500 dark:text-gray-400">…</p>
   const champ = 'mt-1 block w-full rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm dark:bg-gray-800 dark:border-gray-600'
   const types = (['AUDIT', 'CONTROLE'] as const).filter(ty => data.modules[ty])
 
@@ -115,7 +115,7 @@ export default function PlansManager() {
         return (
           <section key={ty}>
             <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-2">{p.types[ty]}</h2>
-            {plans.length === 0 ? <p className="text-sm italic text-gray-400">{p.aucun}</p> : (
+            {plans.length === 0 ? <p className="text-sm italic text-gray-500 dark:text-gray-400">{p.aucun}</p> : (
               <ul className="grid md:grid-cols-2 gap-3">
                 {plans.map(pl => (
                   <li key={pl.id} className="card p-4">

@@ -363,7 +363,7 @@
 .dark .bg-ebios-200              { background-color: #3730a3 !important; } /* ebios-800 */
 .dark .hover\:bg-ebios-50:hover  { background-color: #312e81 !important; } /* ebios-900 */
 .dark .hover\:bg-ebios-100:hover { background-color: #3730a3 !important; } /* ebios-800 */
-.dark .hover\:bg-ebios-200:hover { background-color: #4338ca !important; } /* ebios-700 */
+.dark .hover\:bg-ebios-200:hover { background-color: #3730a3 !important; } /* ebios-800 : #4338ca ne laissait que 4,2:1 au texte */
 
 /* Texte ebios foncé → version claire pour rester lisible sur fond ebios sombre */
 .dark .text-ebios-600  { color: #b9b4ff !important; } /* accent */
@@ -401,7 +401,7 @@
 /* Hovers sémantiques */
 .dark .hover\:bg-blue-50:hover   { background-color: #1e3a8a !important; } /* blue-900   */
 .dark .hover\:bg-red-50:hover    { background-color: #7f1d1d !important; } /* red-900    */
-.dark .hover\:bg-red-100:hover   { background-color: #991b1b !important; } /* red-800    */
+.dark .hover\:bg-red-100:hover   { background-color: #8a1a1a !important; } /* red-800    */
 
 /* Texte sémantique foncé → version claire pour contraste sur fond sombre
  * Couvre les patterns bg-*-50 + text-*-600 (KPI) et bg-*-100 + text-*-700/800 (badges) */

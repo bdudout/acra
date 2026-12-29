@@ -61,7 +61,7 @@ export default function ConformiteHistory({ orgId, referentiel, entite = '', loc
       </button>
       {open && (
         <div className="mt-2">
-          {loading && <p className="text-xs text-gray-400">…</p>}
+          {loading && <p className="text-xs text-gray-500 dark:text-gray-400">…</p>}
           {!loading && series.length > 0 && (
             <>
               <ConformiteTrendChart
@@ -73,13 +73,13 @@ export default function ConformiteHistory({ orgId, referentiel, entite = '', loc
                 {[...series].reverse().map((p, i) => (
                   <li key={p.id + i} className="flex items-center justify-between gap-2 text-[11px] text-gray-600">
                     <span className="truncate">{p.label || formatDate(p.createdAt, locale)}</span>
-                    <span className="text-gray-400 shrink-0">{formatDate(p.createdAt, locale)} · <span className="font-semibold text-gray-700">{p.taux}%</span></span>
+                    <span className="text-gray-500 dark:text-gray-400 shrink-0">{formatDate(p.createdAt, locale)} · <span className="font-semibold text-gray-700">{p.taux}%</span></span>
                   </li>
                 ))}
               </ul>
             </>
           )}
-          {!loading && series.length === 0 && <p className="text-xs text-gray-400">{d.conformiteNoHistory}</p>}
+          {!loading && series.length === 0 && <p className="text-xs text-gray-500 dark:text-gray-400">{d.conformiteNoHistory}</p>}
           {canEdit && (
             <button
               type="button"

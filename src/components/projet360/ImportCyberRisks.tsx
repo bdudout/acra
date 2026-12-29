@@ -76,7 +76,7 @@ export default function ImportCyberRisks({ analyseId, onImported, onVoirRisques 
       <label className="block text-xs text-gray-600 dark:text-gray-300">{p.importSearch}
         <input aria-label={p.importSearch} type="search" value={q} placeholder={p.importSearchPlaceholder} onChange={e => setQ(e.target.value)} className={field} />
       </label>
-      {sources === null ? <p className="mt-2 text-xs text-gray-400">…</p> : sources.length === 0 ? <p className="mt-2 text-sm text-gray-500 italic">{q ? p.importNoMatch : p.importNone}</p> : (
+      {sources === null ? <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">…</p> : sources.length === 0 ? <p className="mt-2 text-sm text-gray-500 italic">{q ? p.importNoMatch : p.importNone}</p> : (
         <label className="mt-3 block text-xs text-gray-600 dark:text-gray-300">{p.importSource}
           <select aria-label={p.importSource} value={sourceId} onChange={e => { setSourceId(e.target.value); setSelected(new Set()); setMsg(null); setDone(false); void loadSource(e.target.value) }} className={field}>
             <option value="">{p.importChoose}</option>
@@ -92,7 +92,7 @@ export default function ImportCyberRisks({ analyseId, onImported, onVoirRisques 
           <ul className="mt-2 max-h-72 overflow-y-auto divide-y divide-gray-100 dark:divide-gray-700 text-sm">
             {source.risques.map(r => (
               <li key={r.id} className="py-1.5">
-                <label className={`flex items-center gap-2 ${r.alreadyImported ? 'text-gray-400' : 'text-gray-700 dark:text-gray-200'}`}>
+                <label className={`flex items-center gap-2 ${r.alreadyImported ? 'text-gray-500' : 'text-gray-700 dark:text-gray-200'}`}>
                   <input type="checkbox" disabled={r.alreadyImported} checked={selected.has(r.id)} onChange={() => toggle(r.id)} />
                   <span className="flex-1">{r.nom}</span>
                   <span className="tabular-nums text-xs">{r.niveauRisque}</span>

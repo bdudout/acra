@@ -53,7 +53,7 @@ export default function MissionSuiviPanel({ mission, canWrite, busy, onSave, onI
       </div>
       <div>
         <p className="font-semibold text-gray-600 dark:text-gray-300">{l.jalons}</p>
-        <p className="text-[11px] text-gray-400">{l.jalonsHint}</p>
+        <p className="text-[11px] text-gray-500 dark:text-gray-400">{l.jalonsHint}</p>
         <div className="mt-1 grid gap-2 sm:grid-cols-3">
           {JALONS.map(j => (
             <label key={j} className="text-gray-500">{labels[j]}

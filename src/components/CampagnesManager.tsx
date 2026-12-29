@@ -200,8 +200,8 @@ export default function CampagnesManager({ canPilot, canCote }: { canPilot: bool
         </div>
       )}
 
-      {loading ? <p className="text-gray-400">…</p>
-        : campagnes.length === 0 ? <p className="text-gray-400 italic">{c.empty}</p>
+      {loading ? <p className="text-gray-500 dark:text-gray-400">…</p>
+        : campagnes.length === 0 ? <p className="text-gray-500 dark:text-gray-400 italic">{c.empty}</p>
         : (
           <div className="space-y-3">
             {campagnes.map(x => (
@@ -210,9 +210,9 @@ export default function CampagnesManager({ canPilot, canCote }: { canPilot: bool
                   <div>
                     <button onClick={() => ouvrirDetail(x)} className="text-left">
                       <span className="font-medium text-gray-800 dark:text-gray-100">{x.intitule}</span>
-                      <span className="ml-2 text-gray-400 text-xs">{ouverte === x.id ? '▾' : '▸'}</span>
+                      <span className="ml-2 text-gray-500 dark:text-gray-400 text-xs">{ouverte === x.id ? '▾' : '▸'}</span>
                     </button>
-                    <span className="block text-xs text-gray-400">
+                    <span className="block text-xs text-gray-500 dark:text-gray-400">
                       {jour(x.dateDebut)} → {jour(x.dateFin)}
                       {x.avancement.total > 0 && ` · ${c.progression.replace('{v}', String(x.avancement.validees)).replace('{t}', String(x.avancement.total))}`}
                     </span>
@@ -231,7 +231,7 @@ export default function CampagnesManager({ canPilot, canCote }: { canPilot: bool
                         className="btn-secondary text-xs disabled:opacity-40">{c.cloturer}</button>
                     )}
                     {canPilot && x.statut !== 'CLOTUREE' && (
-                      <button onClick={() => supprimer(x.id)} className="text-xs text-red-500 hover:underline">{c.delete}</button>
+                      <button onClick={() => supprimer(x.id)} className="text-xs text-red-600 hover:underline">{c.delete}</button>
                     )}
                   </div>
                 </div>
@@ -239,7 +239,7 @@ export default function CampagnesManager({ canPilot, canCote }: { canPilot: bool
                 {/* Évaluations de la campagne */}
                 {ouverte === x.id && (
                   <div className="mt-4 border-t border-gray-100 dark:border-gray-800 pt-3">
-                    {evaluations.length === 0 ? <p className="text-xs text-gray-400 italic">{c.aucuneEvaluation}</p> : (
+                    {evaluations.length === 0 ? <p className="text-xs text-gray-500 dark:text-gray-400 italic">{c.aucuneEvaluation}</p> : (
                       <table className="w-full text-sm">
                         <thead>
                           <tr className="text-left text-xs uppercase text-gray-500 dark:text-gray-400">
@@ -255,15 +255,15 @@ export default function CampagnesManager({ canPilot, canCote }: { canPilot: bool
                             <tr key={e.id} className="border-t border-gray-100 dark:border-gray-800 align-top">
                               <td className="py-2 pr-2">
                                 {e.riskIntitule}
-                                {e.riskProprietaire && <span className="block text-xs text-gray-400">{e.riskProprietaire}</span>}
-                                {e.motifRejet && <span className="block text-xs text-red-500">{e.motifRejet}</span>}
+                                {e.riskProprietaire && <span className="block text-xs text-gray-500 dark:text-gray-400">{e.riskProprietaire}</span>}
+                                {e.motifRejet && <span className="block text-xs text-red-600">{e.motifRejet}</span>}
                               </td>
-                              <td className="py-2 pr-2 text-xs text-gray-400 whitespace-nowrap">
+                              <td className="py-2 pr-2 text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap">
                                 {e.origineGraviteInherente ?? '—'}×{e.origineVraisemblanceInherente ?? '—'} → {e.origineGraviteResiduelle ?? '—'}×{e.origineVraisemblanceResiduelle ?? '—'}
                               </td>
                               <td className="py-2 pr-2 text-xs text-gray-600 dark:text-gray-300 whitespace-nowrap">
                                 {e.graviteInherente ?? '—'}×{e.vraisemblanceInherente ?? '—'} → {e.graviteResiduelle ?? '—'}×{e.vraisemblanceResiduelle ?? '—'}
-                                {e.efficaciteControles && <span className="block text-gray-400">{lbl(c.efficacites, e.efficaciteControles)}</span>}
+                                {e.efficaciteControles && <span className="block text-gray-500 dark:text-gray-400">{lbl(c.efficacites, e.efficaciteControles)}</span>}
                               </td>
                               <td className="py-2 pr-2">
                                 <span className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${EVAL_BADGE[e.statut]}`}>{lbl(c.evalStatuts, e.statut)}</span>
@@ -277,7 +277,7 @@ export default function CampagnesManager({ canPilot, canCote }: { canPilot: bool
                                     {canPilot && e.statut === 'COTEE' && (
                                       <>
                                         <button onClick={() => statuerEvaluation(x.id, e, 'VALIDEE')} disabled={busy} className="text-xs text-green-600 hover:underline mr-2 disabled:opacity-50">{c.valider}</button>
-                                        <button onClick={() => statuerEvaluation(x.id, e, 'REJETEE')} disabled={busy} className="text-xs text-red-500 hover:underline">{c.rejeter}</button>
+                                        <button onClick={() => statuerEvaluation(x.id, e, 'REJETEE')} disabled={busy} className="text-xs text-red-600 hover:underline">{c.rejeter}</button>
                                       </>
                                     )}
                                   </>

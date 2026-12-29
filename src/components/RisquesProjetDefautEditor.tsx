@@ -66,7 +66,7 @@ export default function RisquesProjetDefautEditor({ isAdmin }: { isAdmin: boolea
             <li key={x.code}>
               <label className="flex items-start gap-2 text-sm text-gray-700 dark:text-gray-200">
                 <input type="checkbox" className="mt-0.5" disabled={!isAdmin} checked={!cfg.desactives.includes(x.code)} onChange={() => toggle(x.code)} />
-                <span>{x.intitule[i]} <span className="text-xs text-gray-400">· {domaines[x.domaine]}</span>
+                <span>{x.intitule[i]} <span className="text-xs text-gray-500 dark:text-gray-400">· {domaines[x.domaine]}</span>
                   <span className="block text-xs text-gray-500 dark:text-gray-400">{r.mesureLabel} {x.mesure.nom[i]}</span>
                   <span className="block text-xs text-gray-500 dark:text-gray-400">{r.planLabel} {x.plan.titre[i]}</span></span>
               </label>
@@ -76,13 +76,13 @@ export default function RisquesProjetDefautEditor({ isAdmin }: { isAdmin: boolea
       </fieldset>
       <div>
         <h3 className="mb-2 text-sm font-medium text-gray-800 dark:text-gray-200">{r.ajoutes}</h3>
-        {cfg.ajoutes.length === 0 ? <p className="text-xs italic text-gray-400">{r.aucun}</p> : (
+        {cfg.ajoutes.length === 0 ? <p className="text-xs italic text-gray-500 dark:text-gray-400">{r.aucun}</p> : (
           <ul className="mb-3 space-y-1">
             {cfg.ajoutes.map(a => (
               <li key={a.id} className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
                 <span className="flex-1">{a.intitule}{a.mesure && <span className="block text-xs text-gray-500 dark:text-gray-400">{r.mesureLabel} {a.mesure}</span>}{a.plan && <span className="block text-xs text-gray-500 dark:text-gray-400">{r.planLabel} {a.plan}</span>}</span>
-                <span className="text-xs text-gray-400">{a.domaine ? domaines[a.domaine] : ''} · G{a.gravite} · V{a.vraisemblance}</span>
-                {isAdmin && <button type="button" aria-label={`${r.remove} — ${a.intitule}`} onClick={() => setCfg(c => c && ({ ...c, ajoutes: c.ajoutes.filter(y => y.id !== a.id) }))} className="p-1 text-gray-400 hover:text-red-600"><Trash2 size={14} aria-hidden="true" /></button>}
+                <span className="text-xs text-gray-500 dark:text-gray-400">{a.domaine ? domaines[a.domaine] : ''} · G{a.gravite} · V{a.vraisemblance}</span>
+                {isAdmin && <button type="button" aria-label={`${r.remove} — ${a.intitule}`} onClick={() => setCfg(c => c && ({ ...c, ajoutes: c.ajoutes.filter(y => y.id !== a.id) }))} className="p-1 text-gray-500 dark:text-gray-400 hover:text-red-600"><Trash2 size={14} aria-hidden="true" /></button>}
               </li>
             ))}
           </ul>

@@ -77,7 +77,7 @@ export default function JournalisationPage() {
     setTestMsg(res.ok ? { ok: true, text: s.testOk } : { ok: false, text: `${s.testFail}${d.error ? ' — ' + d.error : ''}` })
   }
 
-  if (loading) return <div className="min-h-screen bg-gray-50"><Navbar /><main id="main-content" tabIndex={-1} className="cadre py-8"><EspaceParametres actif="journalisation"><p className="text-gray-400">{t.loading}</p></EspaceParametres></main></div>
+  if (loading) return <div className="min-h-screen bg-gray-50"><Navbar /><main id="main-content" tabIndex={-1} className="cadre py-8"><EspaceParametres actif="journalisation"><p className="text-gray-500 dark:text-gray-400">{t.loading}</p></EspaceParametres></main></div>
 
   return (
     <div className="min-h-screen bg-gray-50">

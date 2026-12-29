@@ -49,7 +49,7 @@ export default function RopaSousTraitanceManager() {
     recharger()
   }
 
-  if (!lignes) return <p className="text-sm text-gray-400">…</p>
+  if (!lignes) return <p className="text-sm text-gray-500 dark:text-gray-400">…</p>
   const champ = 'mt-1 block w-full rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm dark:bg-gray-900 dark:border-gray-600'
   const label = 'text-xs text-gray-500 dark:text-gray-400'
   const saisir = (k: Exclude<keyof Form, 'transfertHorsUE'>, lib: string) => (
@@ -75,7 +75,7 @@ export default function RopaSousTraitanceManager() {
           </div>
         </div>
       )}
-      {lignes.length === 0 ? <p className="text-sm italic text-gray-400">{r.vide}</p> : (
+      {lignes.length === 0 ? <p className="text-sm italic text-gray-500 dark:text-gray-400">{r.vide}</p> : (
         <div className="overflow-x-auto card">
           <table className="w-full text-sm">
             <thead><tr className="text-left text-xs uppercase text-gray-500 border-b border-gray-200 dark:border-gray-700">
@@ -94,7 +94,7 @@ export default function RopaSousTraitanceManager() {
                   </td>
                   <td className="px-3 py-2 text-right whitespace-nowrap">
                     <button type="button" onClick={() => editer(l)} className="text-xs text-ebios-600 hover:underline mr-2">{r.modifier}</button>
-                    <button type="button" onClick={() => supprimer(l.id)} className="text-gray-400 hover:text-red-600 p-1" aria-label={`${r.supprimer} ${l.clientNom}`}><Trash2 size={15} aria-hidden="true" /></button>
+                    <button type="button" onClick={() => supprimer(l.id)} className="text-gray-500 dark:text-gray-400 hover:text-red-600 p-1" aria-label={`${r.supprimer} ${l.clientNom}`}><Trash2 size={15} aria-hidden="true" /></button>
                   </td>
                 </tr>
               ))}

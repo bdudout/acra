@@ -18,6 +18,8 @@ import EntiteLiens from '@/components/tiers/EntiteLiens'
 import VoletDetail from '@/components/ui/VoletDetail'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import type { ServiceTiers } from '@/lib/services-tiers'
+import Recherche from '@/components/ui/Recherche'
+import { normalizeTierName } from '@/lib/tiers'
 import Illustration from '@/components/ui/Illustration'
 
 type Candidate = { tierId: string; nom: string; reason: 'LEI' | 'NAME' | 'ALIAS'; strength: 'STRONG' | 'WEAK' }
@@ -25,7 +27,7 @@ type Niveau = { menace: number; zone: string; evalues: number } | null
 type Concentration = { usagesCritiques: number; processusCritiques: number; exposesCritiques?: number }
 // Lot T2 : évaluation des usages (pire niveau, concentration) ; détail par organisation pour une tête de groupe.
 type EvaluationTier = { pire: Niveau; concentration: Concentration; groupe?: { pire: Niveau; concentration: Concentration; parOrganisation: { organizationId: string; organisation: string; synthese: Niveau; usages: number }[] } }
-type TierRow = { id: string; nom: string; lei: string | null; pays: string | null; analysesCount: number; arrangements: { id: string; reference: string }[]; coverage: 'CYBER_ONLY' | 'TIC_ONLY' | 'CYBER_AND_TIC' | 'UNUSED'; evaluation?: EvaluationTier; exposeInternet?: boolean; perimetrePci?: boolean }
+type TierRow = { id: string; nom: string; lei: string | null; aliases?: string[]; pays: string | null; analysesCount: number; arrangements: { id: string; reference: string }[]; coverage: 'CYBER_ONLY' | 'TIC_ONLY' | 'CYBER_AND_TIC' | 'UNUSED'; evaluation?: EvaluationTier; exposeInternet?: boolean; perimetrePci?: boolean }
 type Unlinked = { id: string; reference: string; prestataireNom: string; lei: string | null; candidates: Candidate[] }
 type Proposal = { arrangementId: string; reference: string; prestataireNom: string; ownerNom: string }
 type Registry = { active: boolean; canManage?: boolean; isAdmin?: boolean; orgId?: string; tiers: TierRow[]; unlinkedArrangements: Unlinked[]; proposals?: Proposal[] }
@@ -52,6 +54,7 @@ export default function TierIdentityPanel({ sansTitre = false, ouvrir }: { sansT
   // Filtre : tiers dont au moins un usage de l'organisation est exposé à Internet.
   const [seulsExposes, setSeulsExposes] = useState(false)
   const [seulsPci, setSeulsPci] = useState(false)
+  const [recherche, setRecherche] = useState('')
   const [mergeFrom, setMergeFrom] = useState<string | null>(null)
   const [mergeTarget, setMergeTarget] = useState('')
   const [mergePreview, setMergePreview] = useState<MergePreview | null>(null)
@@ -78,6 +81,9 @@ export default function TierIdentityPanel({ sansTitre = false, ouvrir }: { sansT
 
   if (!data?.active) return null
   const canManage = data.canManage === true
+  const q = normalizeTierName(recherche)
+  const visibles = data.tiers.filter(tier => (!seulsExposes || tier.exposeInternet) && (!seulsPci || tier.perimetrePci)
+    && (!q || [tier.nom, tier.lei ?? '', ...(tier.aliases ?? [])].some(x => normalizeTierName(x).includes(q))))
   const reasonLabel = (r: Candidate['reason']) => c.reasons[r]
   const errorText = (code: string) => (c.errors as Record<string, string>)[code] ?? c.errors.failed
 
@@ -258,13 +264,14 @@ export default function TierIdentityPanel({ sansTitre = false, ouvrir }: { sansT
           <div>
             {/* Lot T2 : export Excel des évaluations d'usages (organisation, ou groupe pour une tête de groupe). */}
             <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+              <Recherche valeur={recherche} onChange={setRecherche} label={t.search} />
               <label className="inline-flex min-h-6 items-center gap-1.5 text-sm text-gray-700 pointer-coarse:min-h-11 dark:text-gray-200"><input type="checkbox" checked={seulsExposes} onChange={e => setSeulsExposes(e.target.checked)} />{c.filtreExposes}</label>
               <label className="inline-flex min-h-6 items-center gap-1.5 text-sm text-gray-700 pointer-coarse:min-h-11 dark:text-gray-200"><input type="checkbox" checked={seulsPci} onChange={e => setSeulsPci(e.target.checked)} />{c.filtrePci}</label>
               <a href={`/api/tier-registry/export?lang=${locale}`} download className="btn-secondary text-sm sm:ml-auto">{t.tierEval.exporter}</a>
             </div>
             <table role="table" aria-label={c.title} className="block w-full text-sm xl:table">
               <thead role="rowgroup" className="hidden text-left text-sm text-gray-600 xl:table-header-group dark:text-gray-300"><tr role="row">{[c.colName, c.colCoverage, c.colArrangements, c.colAnalyses, t.tierEval.colNiveau, t.tierEval.colConcentration].map(x => <th key={x} role="columnheader" scope="col" className={enTete}>{x}</th>)}<th role="columnheader" scope="col" className={enTete}><span className="sr-only">{c.offersAndUsages}</span></th></tr></thead>
-              <tbody role="rowgroup" className="block xl:table-row-group">{data.tiers.filter(tier => (!seulsExposes || tier.exposeInternet) && (!seulsPci || tier.perimetrePci)).map(tier => (
+              <tbody role="rowgroup" className="block xl:table-row-group">{visibles.map(tier => (
                 <Fragment key={tier.id}>
                   <tr role="row" className="block border-t border-gray-200 py-3 xl:table-row xl:py-0 dark:border-gray-800">
                     <td role="cell" className={`${cellule} font-medium text-gray-900 dark:text-gray-100`}>
@@ -320,6 +327,7 @@ export default function TierIdentityPanel({ sansTitre = false, ouvrir }: { sansT
                   )}
                 </Fragment>))}</tbody>
             </table>
+            {visibles.length === 0 && <p role="status" className="py-4 text-center text-sm text-gray-600 dark:text-gray-300">{t.auditInterne.filtreAucun}</p>}
           </div>
         )}
 

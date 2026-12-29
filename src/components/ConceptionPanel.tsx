@@ -41,7 +41,7 @@ export default function ConceptionPanel({ conception, canEdit, busy, onSave }: {
         </label>
         <button type="button" disabled={busy} onClick={() => onSave(statut ? { statut, ...(commentaire.trim() ? { commentaire: commentaire.trim() } : {}) } : null)} className="btn-secondary text-xs disabled:opacity-50">{c.save}</button>
       </div>
-      {conception?.evalueLe && <p className="text-[11px] text-gray-400">{new Date(conception.evalueLe).toLocaleDateString(locale)}</p>}
+      {conception?.evalueLe && <p className="text-[11px] text-gray-500 dark:text-gray-400">{new Date(conception.evalueLe).toLocaleDateString(locale)}</p>}
     </div>
   )
 }

@@ -24,4 +24,16 @@ describe('survol en mode sombre', () => {
     const classes = utilisees(/(?<![:\w-])hover:bg-([a-z]+-(?:50|[1-3]00))\b/g, 'dark:hover:bg-')
     expect(classes.filter(c => !css.includes(`.dark .hover\\:bg-${c}:hover`))).toEqual([])
   })
+  // Les cartes d'ateliers ne laissaient que 4,2:1 au texte survolé (contrôle à l'écran du 2026-12-29).
+  it('le texte de la même famille reste lisible (4,5:1) sur le fond survolé', () => {
+    const lum = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0)
+    const contraste = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05) }
+    const fonds = [...css.matchAll(/^\.dark \.hover\\:bg-([a-z]+)-(\d+):hover[^{]*\{[^}]*?(#[0-9a-f]{6})/gm)]
+    expect(fonds.length).toBeGreaterThan(15)
+    const faibles = fonds.flatMap(([, famille, ton, fond]) => ['600', '700', '800'].flatMap(n => {
+      const texte = css.match(new RegExp(`^\\.dark \\.text-${famille}-${n}\\s*\\{[^}]*?(#[0-9a-f]{6})`, 'm'))?.[1]
+      return texte && contraste(fond, texte) < 4.5 ? [`${famille}-${ton} / texte ${n}`] : []
+    }))
+    expect(faibles).toEqual([])
+  })
 })

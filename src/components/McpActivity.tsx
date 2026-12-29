@@ -74,7 +74,7 @@ export default function McpActivity() {
   const date = (d: string | null) => (d ? new Date(d).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' }) : '—')
 
   if (interdit) return <p className="text-sm text-gray-500 dark:text-gray-400">{a.interdit}</p>
-  if (!data) return <p className="text-sm text-gray-400">…</p>
+  if (!data) return <p className="text-sm text-gray-500 dark:text-gray-400">…</p>
 
   const max = Math.max(1, ...data.parJour.map(j => j.n))
   const tuiles = [
@@ -152,7 +152,7 @@ export default function McpActivity() {
                   <tr key={c.id} className="border-b border-gray-100 dark:border-gray-800 align-top">
                     <td className="px-3 py-2">
                       <p className="font-medium text-gray-800 dark:text-gray-100 inline-flex items-center gap-1.5"><Bot size={14} aria-hidden="true" />{c.nom}</p>
-                      <p className="font-mono text-xs text-gray-400">{c.masque}</p>
+                      <p className="font-mono text-xs text-gray-500 dark:text-gray-400">{c.masque}</p>
                     </td>
                     <td className="px-3 py-2"><span className={`text-xs px-2 py-0.5 rounded-full ${ETAT_STYLE[c.etat]}`}>{a.etats[c.etat]}</span></td>
                     <td className="px-3 py-2 text-xs text-gray-500">{date(c.lastUsedAt)}</td>

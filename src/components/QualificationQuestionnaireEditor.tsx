@@ -92,7 +92,7 @@ export default function QualificationQuestionnaireEditor({ initial, builtins }: 
             )
           })}
         </div>
-        <p className="text-[11px] text-gray-400 mt-1">{e.builtinHint}</p>
+        <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1">{e.builtinHint}</p>
       </div>
 
       <QualificationRiskRulesEditor rules={riskRules} questions={ruleQuestions} onChange={next => { setRiskRules(next); dirty() }} />
@@ -100,14 +100,14 @@ export default function QualificationQuestionnaireEditor({ initial, builtins }: 
       {/* Questions personnalisées */}
       <div>
         <p className="text-sm font-medium text-gray-700 mb-2">{e.customTitle}</p>
-        {custom.length === 0 ? <p className="text-xs text-gray-400 mb-2">{e.customEmpty}</p> : (
+        {custom.length === 0 ? <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">{e.customEmpty}</p> : (
           <div className="space-y-1.5 mb-2">
             {custom.map((c, i) => (
               <div key={i} className="flex items-center gap-2">
                 <input className={`${inp} flex-1`} value={c.label} onChange={ev => setCustomLabel(i, ev.target.value)}
                   aria-label={t.a11y.qualifCustomLabel.replace('{n}', String(i + 1))} />
-                <span className="text-[11px] text-gray-400 w-16">{c.type === 'choice' ? e.typeChoice : e.typeBool}</span>
-                <button onClick={() => removeCustom(i)} className="text-gray-400 hover:text-red-600 p-1" aria-label={t.delete}><Trash2 size={14} aria-hidden="true" /></button>
+                <span className="text-[11px] text-gray-500 dark:text-gray-400 w-16">{c.type === 'choice' ? e.typeChoice : e.typeBool}</span>
+                <button onClick={() => removeCustom(i)} className="text-gray-500 dark:text-gray-400 hover:text-red-600 p-1" aria-label={t.delete}><Trash2 size={14} aria-hidden="true" /></button>
               </div>
             ))}
           </div>

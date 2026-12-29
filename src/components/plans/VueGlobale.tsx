@@ -26,7 +26,7 @@ function ListeSollicitations({ titre, items, v, periode }: { titre: string; item
   return (
     <div>
       <h3 className="text-sm font-semibold text-gray-800 dark:text-gray-100 mb-2">{titre}</h3>
-      {items.length === 0 ? <p className="text-sm italic text-gray-400">{v.aucuneSollicitation}</p> : (
+      {items.length === 0 ? <p className="text-sm italic text-gray-500 dark:text-gray-400">{v.aucuneSollicitation}</p> : (
         <ul className="space-y-2">
           {items.map(s => (
             <li key={s.id} className="rounded-lg border border-gray-200 dark:border-gray-700 p-3">
@@ -76,10 +76,10 @@ export default function VueGlobale() {
         <button type="button" onClick={() => window.print()} className="btn-secondary text-sm">{p.export.imprimer}</button>
       </div>
       <p className="hidden print:block text-lg font-semibold">{p.titre} — {annee}</p>
-      {!d ? <p className="text-sm text-gray-400">…</p> : <>
-        <section className="card p-4 overflow-x-auto" aria-label={v.synthese}>
+      {!d ? <p className="text-sm text-gray-500 dark:text-gray-400">…</p> : <>
+        <section className="card p-4 overflow-x-auto" aria-label={v.synthese} tabIndex={0}>
           <h2 className="text-sm font-semibold text-gray-800 dark:text-gray-100 mb-2">{v.synthese}</h2>
-          {d.plans.length === 0 ? <p className="text-sm italic text-gray-400">{p.aucun}</p> : (
+          {d.plans.length === 0 ? <p className="text-sm italic text-gray-500 dark:text-gray-400">{p.aucun}</p> : (
             <table className="w-full text-sm">
               <thead><tr className="text-left text-xs uppercase text-gray-500 dark:text-gray-400 border-b border-gray-200 dark:border-gray-700">
                 <th className="px-3 py-2">{p.nom}</th><th className="px-3 py-2">{v.typeCol}</th><th className="px-3 py-2">{p.statutManuel}</th><th className="px-3 py-2">{v.lignesCol}</th><th className="px-3 py-2">{v.realisationCol}</th><th className="px-3 py-2">{v.ecartsCol}</th>
@@ -87,9 +87,9 @@ export default function VueGlobale() {
               <tbody>
                 {d.plans.map(pl => (
                   <tr key={pl.id} className="border-b border-gray-100 dark:border-gray-800">
-                    <td className="px-3 py-2"><Link href={`/plans/${pl.id}`} className="text-ebios-700 dark:text-ebios-300 hover:underline">{pl.nom}</Link>{pl.equipe && <span className="text-xs text-gray-400"> · {pl.equipe}</span>}</td>
+                    <td className="px-3 py-2"><Link href={`/plans/${pl.id}`} className="text-ebios-700 dark:text-ebios-300 hover:underline">{pl.nom}</Link>{pl.equipe && <span className="text-xs text-gray-500 dark:text-gray-400"> · {pl.equipe}</span>}</td>
                     <td className="px-3 py-2 text-xs">{pl.type === 'AUDIT' ? t.planification.planAudit : t.planification.planControle}</td>
-                    <td className="px-3 py-2">{pl.statut ? <span className={`text-[11px] px-2 py-0.5 rounded-full ${STATUT_STYLE[pl.statut]}`}>{p.statuts[pl.statut]}</span> : <span className="text-xs text-gray-400">{v.horsHorizon}</span>}</td>
+                    <td className="px-3 py-2">{pl.statut ? <span className={`text-[11px] px-2 py-0.5 rounded-full ${STATUT_STYLE[pl.statut]}`}>{p.statuts[pl.statut]}</span> : <span className="text-xs text-gray-500 dark:text-gray-400">{v.horsHorizon}</span>}</td>
                     <td className="px-3 py-2 text-xs">{pl.lignes}</td>
                     <td className="px-3 py-2 text-xs">{pl.realisation?.taux != null ? v.realisation.replace('{taux}', String(pl.realisation.taux)).replace('{r}', String(pl.realisation.enRetard)) : '—'}</td>
                     <td className="px-3 py-2 text-xs">{pl.reportees || pl.annulees ? v.ecarts.replace('{r}', String(pl.reportees)).replace('{a}', String(pl.annulees)) : '—'}</td>
@@ -119,7 +119,7 @@ export default function VueGlobale() {
           <div className="grid md:grid-cols-2 gap-4">
             <div>
               <h3 className="text-sm font-semibold text-gray-800 dark:text-gray-100 mb-2">{v.risquesCritiques}</h3>
-              {d.anglesMorts.risques.length === 0 ? <p className="text-sm italic text-gray-400">{v.aucunAngleMort}</p> : (
+              {d.anglesMorts.risques.length === 0 ? <p className="text-sm italic text-gray-500 dark:text-gray-400">{v.aucunAngleMort}</p> : (
                 <ul className="space-y-1 text-sm">
                   {d.anglesMorts.risques.map(r => (
                     <li key={r.id} className="flex flex-wrap items-center gap-2">
@@ -134,7 +134,7 @@ export default function VueGlobale() {
             </div>
             <div>
               <h3 className="text-sm font-semibold text-gray-800 dark:text-gray-100 mb-2">{v.processusCritiques}</h3>
-              {d.anglesMorts.processus.length === 0 ? <p className="text-sm italic text-gray-400">{v.aucunAngleMort}</p> : (
+              {d.anglesMorts.processus.length === 0 ? <p className="text-sm italic text-gray-500 dark:text-gray-400">{v.aucunAngleMort}</p> : (
                 <ul className="space-y-1 text-sm">
                   {d.anglesMorts.processus.map(pr => (
                     <li key={pr.id} className="flex flex-wrap items-center gap-2">

@@ -46,7 +46,7 @@ export default function EchelleLegende({ scale }: { scale: ScaleConfig }) {
             ))}
           </tbody>
         </table>
-        <p className="text-[11px] text-gray-400">{m.legendIndicatif}</p>
+        <p className="text-[11px] text-gray-500 dark:text-gray-400">{m.legendIndicatif}</p>
       </div>
     </details>
   )

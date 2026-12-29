@@ -181,7 +181,7 @@ export default function CampagnesControleManager({ canDefine }: { canDefine: boo
               <select className={`mt-1 ${inputCls}`} value={form.recurrence} onChange={e => setForm({ ...form, recurrence: e.target.value })}>
                 {RECURRENCES.map(r => <option key={r} value={r}>{c.recurrenceOpt[r]}</option>)}
               </select>
-              <span className="block mt-1 text-xs text-gray-400">{c.recurrenceHint}</span></label>
+              <span className="block mt-1 text-xs text-gray-500 dark:text-gray-400">{c.recurrenceHint}</span></label>
             <label className="block"><span className="text-sm text-gray-700 dark:text-gray-300">{c.champ.dateDebut}</span>
               <input type="date" className={`mt-1 ${inputCls}`} value={form.dateDebut} onChange={e => setForm({ ...form, dateDebut: e.target.value })} /></label>
             <label className="block"><span className="text-sm text-gray-700 dark:text-gray-300">{c.champ.dateFin}</span>
@@ -199,7 +199,7 @@ export default function CampagnesControleManager({ canDefine }: { canDefine: boo
                   <label key={ct.id} className="flex items-center gap-2 px-3 py-1.5 text-sm cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800">
                     <input type="checkbox" checked={form.controleIds.includes(ct.id)} onChange={() => toggleControle(ct.id)} />
                     <span className="text-gray-700 dark:text-gray-200">{ct.intitule}</span>
-                    <span className="ml-auto text-[10px] text-gray-400 tabular-nums">{ct.niveau}</span>
+                    <span className="ml-auto text-[10px] text-gray-500 dark:text-gray-400 tabular-nums">{ct.niveau}</span>
                   </label>
                 ))}
               </div>
@@ -221,9 +221,9 @@ export default function CampagnesControleManager({ canDefine }: { canDefine: boo
         </label>
       )}
       {campagnes.length === 0 ? (
-        <div className="card p-10 text-center text-gray-400 dark:text-gray-500 text-sm">{c.empty}</div>
+        <div className="card p-10 text-center text-gray-500 dark:text-gray-400 text-sm">{c.empty}</div>
       ) : (
-        <div className="card overflow-x-auto">
+        <div role="region" aria-label={c.title} tabIndex={0} className="card overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-gray-50 dark:bg-gray-800 text-gray-500 dark:text-gray-400 text-xs">
               <tr>
@@ -245,7 +245,7 @@ export default function CampagnesControleManager({ canDefine }: { canDefine: boo
                         {a.intitule}
                         {a.archiveLe && <span className="ml-1.5 text-[10px] px-1.5 py-px rounded-full bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-300 align-middle">{c.archivage.archived}</span>}
                       </div>
-                      <div className="text-[11px] text-gray-400">
+                      <div className="text-[11px] text-gray-500 dark:text-gray-400">
                         {a.niveau} · {a.controleIds.length} {c.champ.controles.toLowerCase()}
                         {a.recurrence && a.recurrence !== 'NONE' && (
                           <span className="ml-1.5 text-ebios-600 dark:text-ebios-300" title={c.recurrenceHint}>↻ {c.recurrenceOpt[a.recurrence as keyof typeof c.recurrenceOpt] ?? a.recurrence}</span>
@@ -287,7 +287,7 @@ export default function CampagnesControleManager({ canDefine }: { canDefine: boo
                     <td className="px-3 py-2">
                       {a.avancement.anomalies > 0
                         ? <span className="text-xs text-red-700 dark:text-red-400 font-semibold tabular-nums">{a.avancement.anomalies}</span>
-                        : <span className="text-xs text-gray-400">—</span>}
+                        : <span className="text-xs text-gray-500 dark:text-gray-400">—</span>}
                     </td>
                     {canDefine && (
                       <td className="px-3 py-2 text-right whitespace-nowrap">
@@ -299,7 +299,7 @@ export default function CampagnesControleManager({ canDefine }: { canDefine: boo
                         )}
                         {a.archivable && !a.archiveLe && <button onClick={() => archiver(a, true)} className="text-xs text-gray-500 hover:text-gray-800 dark:hover:text-gray-200 mr-2" title={c.archivage.archiveHint}>{c.archivage.archive}</button>}
                         {a.archiveLe && <button onClick={() => archiver(a, false)} className="text-xs text-ebios-600 hover:underline mr-2">{c.archivage.unarchive}</button>}
-                        {!a.archiveLe && <button onClick={() => setConfirmDel(a.id)} className="text-gray-400 hover:text-red-600 p-1" aria-label={t.delete}><Trash2 size={15} aria-hidden="true" /></button>}
+                        {!a.archiveLe && <button onClick={() => setConfirmDel(a.id)} className="text-gray-500 dark:text-gray-400 hover:text-red-600 p-1" aria-label={t.delete}><Trash2 size={15} aria-hidden="true" /></button>}
                       </td>
                     )}
                   </tr>

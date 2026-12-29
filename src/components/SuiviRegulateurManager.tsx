@@ -152,12 +152,12 @@ export default function SuiviRegulateurManager() {
                 <tr key={c.id} className="border-t border-gray-100 dark:border-gray-700 align-top">
                   <td className="px-3 py-2">
                     <div className="font-medium text-gray-800 dark:text-gray-100">{c.intitule}</div>
-                    {c.recommandation && <div className="text-[11px] text-gray-400 max-w-md truncate" title={c.recommandation}>{c.recommandation}</div>}
+                    {c.recommandation && <div className="text-[11px] text-gray-500 dark:text-gray-400 max-w-md truncate" title={c.recommandation}>{c.recommandation}</div>}
                   </td>
                   <td className="px-3 py-2">
                     {c.criticite
                       ? <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${CRIT_BADGE[c.criticite] ?? CRIT_BADGE[1]}`}>{c.criticite}</span>
-                      : <span className="text-xs text-gray-400">—</span>}
+                      : <span className="text-xs text-gray-500 dark:text-gray-400">—</span>}
                   </td>
                   <td className="px-3 py-2"><span className={`text-xs px-2 py-0.5 rounded-full font-medium ${STATUT_BADGE[c.statut] ?? STATUT_BADGE.OUVERT}`}>{s.statutOpt[c.statut as keyof typeof s.statutOpt] ?? c.statut}</span></td>
                   <td className="px-3 py-2 text-gray-500 dark:text-gray-400 tabular-nums whitespace-nowrap">

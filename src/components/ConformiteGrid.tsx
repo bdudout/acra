@@ -316,7 +316,7 @@ export default function ConformiteGrid({ controles, entries, onChange, readOnly 
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0">
                   <p className={`font-medium text-gray-800 dark:text-gray-100 ${plein ? 'text-base' : 'text-sm'}`}>
-                    <span className={`mr-1.5 ${plein ? 'text-gray-600' : 'text-gray-400 dark:text-gray-500'}`}>{c.ref}</span><span>{c.nom}</span>
+                    <span className={`mr-1.5 ${plein ? 'text-gray-600' : 'text-gray-500 dark:text-gray-400'}`}>{c.ref}</span><span>{c.nom}</span>
                   </p>
                   <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 line-clamp-2">{c.description}</p>
                   {(() => {
@@ -466,7 +466,7 @@ export default function ConformiteGrid({ controles, entries, onChange, readOnly 
                       <input type="number" min={1} max={dureeMax} value={derogDuree}
                         onChange={e => setDerogDuree(e.target.value)}
                         placeholder={String(dureeDefaut)} className="input w-24 text-xs" />
-                      <span className="text-gray-400">{d.dureeMaxHint?.replace('{max}', String(dureeMax))}</span>
+                      <span className="text-gray-500 dark:text-gray-400">{d.dureeMaxHint?.replace('{max}', String(dureeMax))}</span>
                       {(() => { const j = Number(derogDuree || dureeDefaut); return j > 0 ? <span className="ml-1">→ {d.dateFinLabel} : <strong className="text-gray-800 dark:text-gray-100">{formatDate(new Date(Date.now() + j * 86400000).toISOString(), locale)}</strong></span> : null })()}
                     </div>
                     <div className="flex gap-2">
@@ -503,7 +503,7 @@ export default function ConformiteGrid({ controles, entries, onChange, readOnly 
                 <li key={nc.ref} className="text-sm text-gray-700 flex gap-2">
                   <span className={`mt-1.5 h-2 w-2 rounded-full shrink-0 ${STATUT_STYLE[nc.statut].dot}`} />
                   <span>
-                    <span className="text-gray-400 mr-1">{nc.ref}</span>
+                    <span className="text-gray-500 dark:text-gray-400 mr-1">{nc.ref}</span>
                     {ctl?.nom ?? nc.ref}
                     {nc.commentaire && <span className="text-gray-500"> — {nc.commentaire}</span>}
                   </span>

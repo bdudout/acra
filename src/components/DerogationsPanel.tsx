@@ -222,7 +222,7 @@ export default function DerogationsPanel({
             <input type="number" min={1} max={dureeMax} value={form.dureeJours}
               onChange={e => setForm(f => ({ ...f, dureeJours: e.target.value }))}
               placeholder={String(dureeDefaut)} className="w-24 px-2 py-1 rounded-lg border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm" />
-            <span className="text-gray-400">{d.dureeMaxHint?.replace('{max}', String(dureeMax))}</span>
+            <span className="text-gray-500 dark:text-gray-400">{d.dureeMaxHint?.replace('{max}', String(dureeMax))}</span>
             {dateFinCalc && <span className="ml-1">→ {d.dateFinLabel} : <strong className="text-gray-800 dark:text-gray-100">{dateFinCalc}</strong></span>}
           </div>
           <button onClick={submitCreate} disabled={busy} className="btn-primary text-sm disabled:opacity-50">{d.submit}</button>

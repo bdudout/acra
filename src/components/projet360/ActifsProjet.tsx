@@ -57,7 +57,7 @@ export default function ActifsProjet({ analyseId, editable }: { analyseId: strin
     <section className="card mb-5 p-6">
       <h2 className="text-base font-semibold text-gray-800 dark:text-gray-100">{a.title}</h2>
       <p className="mt-1 mb-4 text-sm text-gray-500 dark:text-gray-400">{a.intro}</p>
-      {actifs.length === 0 ? <p className="mb-3 text-sm italic text-gray-400">{a.vide}</p> : (
+      {actifs.length === 0 ? <p className="mb-3 text-sm italic text-gray-500 dark:text-gray-400">{a.vide}</p> : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead><tr className="border-b border-gray-200 text-left text-xs uppercase text-gray-500 dark:border-gray-700">
@@ -78,7 +78,7 @@ export default function ActifsProjet({ analyseId, editable }: { analyseId: strin
                     </select>
                   </td>
                   <td className="py-1.5 pr-2 text-xs text-gray-500">{x.source ?? ''}</td>
-                  {editable && <td className="py-1.5"><button type="button" aria-label={`${a.retirer} — ${x.nom}`} onClick={() => setActifs(l => (l ?? []).filter(y => y.id !== x.id))} className="p-1 text-gray-400 hover:text-red-600"><Trash2 size={14} aria-hidden="true" /></button></td>}
+                  {editable && <td className="py-1.5"><button type="button" aria-label={`${a.retirer} — ${x.nom}`} onClick={() => setActifs(l => (l ?? []).filter(y => y.id !== x.id))} className="p-1 text-gray-500 dark:text-gray-400 hover:text-red-600"><Trash2 size={14} aria-hidden="true" /></button></td>}
                 </tr>
               ))}
             </tbody>
@@ -98,7 +98,7 @@ export default function ActifsProjet({ analyseId, editable }: { analyseId: strin
               <label className="text-xs text-gray-600 dark:text-gray-300">{p.importSearch}
                 <input aria-label={p.importSearch} type="search" value={q} placeholder={p.importSearchPlaceholder} onChange={e => setQ(e.target.value)} className={`${field} mt-1 block w-60`} />
               </label>
-              {sources && (sources.length === 0 ? <p className="text-xs italic text-gray-400">{p.importNoMatch}</p> : (
+              {sources && (sources.length === 0 ? <p className="text-xs italic text-gray-500 dark:text-gray-400">{p.importNoMatch}</p> : (
                 <label className="text-xs text-gray-600 dark:text-gray-300">{a.source2}
                   <select aria-label={a.source2} value={source} onChange={e => setSource(e.target.value)} className={`${field} mt-1 block`}>
                     <option value="">—</option>

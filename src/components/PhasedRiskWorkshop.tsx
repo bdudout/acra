@@ -114,7 +114,7 @@ export default function PhasedRiskWorkshop({
               className={`px-3 py-2 text-sm font-medium rounded-t-lg -mb-px border-b-2 ${
                 i === active ? 'border-ebios-600 text-ebios-700' : 'border-transparent text-gray-500 hover:text-gray-700'
               }`}>
-              <span className="text-xs text-gray-400 mr-1">{i + 1}</span>{ph.label}
+              <span className="text-xs text-gray-500 dark:text-gray-400 mr-1">{i + 1}</span>{ph.label}
             </button>
           ))}
         </nav>
@@ -144,11 +144,11 @@ export default function PhasedRiskWorkshop({
             <dl className="space-y-3">
               <div>
                 <dt className="text-xs font-medium text-gray-500 dark:text-gray-400">{perimetreLabel}</dt>
-                <dd className="text-sm text-gray-800 dark:text-gray-200 mt-0.5 whitespace-pre-wrap">{perimetre?.trim() || <span className="text-gray-400 italic">{noContext}</span>}</dd>
+                <dd className="text-sm text-gray-800 dark:text-gray-200 mt-0.5 whitespace-pre-wrap">{perimetre?.trim() || <span className="text-gray-500 dark:text-gray-400 italic">{noContext}</span>}</dd>
               </div>
               <div>
                 <dt className="text-xs font-medium text-gray-500 dark:text-gray-400">{objectifsLabel}</dt>
-                <dd className="text-sm text-gray-800 dark:text-gray-200 mt-0.5 whitespace-pre-wrap">{objectifs?.trim() || <span className="text-gray-400 italic">{noContext}</span>}</dd>
+                <dd className="text-sm text-gray-800 dark:text-gray-200 mt-0.5 whitespace-pre-wrap">{objectifs?.trim() || <span className="text-gray-500 dark:text-gray-400 italic">{noContext}</span>}</dd>
               </div>
             </dl>
           )}
