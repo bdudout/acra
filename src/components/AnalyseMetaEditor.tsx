@@ -76,7 +76,7 @@ export default function AnalyseMetaEditor({ analyseId, nom, organisation, secteu
   return (
     <>
       <button onClick={() => { setForm({ nom, organisation: organisation ?? '', secteur: secteur ?? '', sousSecteurs: initialSS, patternsArchi: initialPatterns }); setError(''); setOpen(true) }}
-        className="text-gray-400 hover:text-ebios-600 p-1 align-[-0.15em]" aria-label={t.analysis.editMeta} title={t.analysis.editMeta}>
+        className="text-gray-500 dark:text-gray-400 hover:text-ebios-600 p-1 align-[-0.15em]" aria-label={t.analysis.editMeta} title={t.analysis.editMeta}>
         <Pencil size={15} aria-hidden="true" />
       </button>
 
@@ -88,25 +88,25 @@ export default function AnalyseMetaEditor({ analyseId, nom, organisation, secteu
           <form onSubmit={save} className="flex min-h-0 flex-1 flex-col">
             <div className="flex shrink-0 items-center justify-between p-5 pb-3">
               <h2 id={titreId} className="text-sm font-semibold text-gray-800 dark:text-gray-100">{t.analysis.editMeta}</h2>
-              <button type="button" onClick={() => setOpen(false)} className="text-gray-400 hover:text-gray-600" aria-label={t.cancel}><X size={18} aria-hidden="true" /></button>
+              <button type="button" onClick={() => setOpen(false)} className="text-gray-500 dark:text-gray-400 hover:text-gray-600" aria-label={t.cancel}><X size={18} aria-hidden="true" /></button>
             </div>
 
             {error && <div role="alert" className="mx-5 mb-3 shrink-0 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-red-700 dark:text-red-300 rounded-lg px-3 py-2 text-sm">{error}</div>}
 
             <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 pb-4">
             <label className="block">
-              <span className="text-sm text-gray-700 dark:text-gray-300">{t.newAnalysis.name} <span className="text-red-500">*</span></span>
+              <span className="text-sm text-gray-700 dark:text-gray-300">{t.newAnalysis.name} <span className="text-red-600">*</span></span>
               <input ref={nomRef} className={`mt-1 ${inputCls}`} value={form.nom} onChange={e => setForm({ ...form, nom: e.target.value })} required />
             </label>
 
             <label className="block">
-              <span className="text-sm text-gray-700 dark:text-gray-300">{t.newAnalysis.org} <span className="text-red-500">*</span></span>
+              <span className="text-sm text-gray-700 dark:text-gray-300">{t.newAnalysis.org} <span className="text-red-600">*</span></span>
               <AutocompleteInput field="organisation" value={form.organisation}
                 onChange={v => setForm({ ...form, organisation: v })} className={`mt-1 ${inputCls}`} />
             </label>
 
             <label className="block">
-              <span className="text-sm text-gray-700 dark:text-gray-300">{t.newAnalysis.sector} <span className="text-red-500">*</span></span>
+              <span className="text-sm text-gray-700 dark:text-gray-300">{t.newAnalysis.sector} <span className="text-red-600">*</span></span>
               <select className={`mt-1 ${inputCls}`} value={form.secteur} required
                 onChange={e => setForm({ ...form, secteur: e.target.value, sousSecteurs: normalizeSousSecteurs(e.target.value, form.sousSecteurs) })}>
                 <option value="">{t.newAnalysis.sectorPh}</option>

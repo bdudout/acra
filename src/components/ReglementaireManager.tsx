@@ -12,6 +12,7 @@ import { Download } from 'lucide-react'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { useTranslation } from '@/lib/i18n/context'
 import EnTetePage from '@/components/ui/EnTetePage'
+import Illustration from '@/components/ui/Illustration'
 
 type DoraClasse = 'MAJEUR' | 'SIGNIFICATIF' | 'MINEUR'
 // Champs de lib/dora DoraCriteres, ordonnés selon le RTS 2024/1772 : art. 9 § 1 a–f, § 3 a–b, § 6 ; art. 6.
@@ -139,7 +140,7 @@ export default function ReglementaireManager({ canAssess }: { canAssess: boolean
             </tr>
           </thead>
           <tbody role="rowgroup" className="block md:table-row-group">
-            {data.incidents.length === 0 ? <tr><td colSpan={4} className="px-4 py-6 text-center text-gray-600 italic">{r.empty}</td></tr>
+            {data.incidents.length === 0 ? <tr className="max-md:block"><td colSpan={4} className="px-4 py-6 text-center text-base text-gray-600 max-md:block"><Illustration id="V23" />{r.empty}</td></tr>
               : data.incidents.map(row => (
                 <Fragment key={row.id}>
                   <tr id={`dora-${row.id}`} role="row" className="block border-b border-gray-200 py-3 md:table-row md:py-0">

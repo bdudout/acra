@@ -13,6 +13,7 @@ import { apiErrorMessage } from '@/lib/api-error'
 import { METHOD_META, type RiskMethod } from '@/lib/methodes'
 import ActionsProches, { type ActionProche } from '@/components/ActionsProches'
 import { lignesDuLot, estExpiree, NATURES_PROPOSITION, STATUTS_PROPOSITION, TYPES_UNITAIRE, TYPES_LOT } from '@/lib/mcp/tampon'
+import Illustration from '@/components/ui/Illustration'
 
 interface Payload {
   nom?: string
@@ -82,10 +83,10 @@ export default function McpProposalsQueue() {
   const jour = (d: string) => new Date(d).toLocaleString(locale)
   const kindOf = (type: string) => type === 'analysis_create' ? m.typeAnalysisCreate : type === 'pssi' ? m.typePssi : type === 'projet360' ? m.typeProjet360 : type === 'analysis_import' ? m.typeAnalysisImport : type === 'measure' ? m.typeMesure : type === 'plan_action' ? m.typePlanAction : type === 'conformite' ? m.typeConformite : m.typeRisk
   const maj = (k: keyof Filtres, v: string) => { setLoading(true); setFiltres(f => ({ ...f, [k]: v })) }
-  const selectCls = 'text-xs border border-gray-300 dark:border-gray-600 rounded px-2 py-1 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200'
+  const selectCls = 'champ-filtre'
   // `vide` : libellé de l'option sans filtre (pour le statut, le serveur renvoie alors les propositions EN ATTENTE).
   const champ = (k: keyof Filtres, label: string, options: [string, string][], vide: string = m.tous) => (
-    <label className="text-xs text-gray-500 dark:text-gray-400 inline-flex flex-col gap-0.5">
+    <label className="text-sm text-gray-700 dark:text-gray-300 inline-flex flex-col gap-1">
       {label}
       <select aria-label={label} className={selectCls} value={filtres[k]} onChange={e => maj(k, e.target.value)}>
         <option value="">{vide}</option>
@@ -112,9 +113,10 @@ export default function McpProposalsQueue() {
   const messageVide = autresFiltres ? m.emptyFiltres
     : filtres.statut && filtres.statut !== 'EN_ATTENTE' ? m.emptyStatut.replace('{statut}', statutLabel[filtres.statut] ?? filtres.statut)
     : m.empty
+  const filtree = autresFiltres || (!!filtres.statut && filtres.statut !== 'EN_ATTENTE')
 
   if (loading) return <div>{barre}<p className="text-sm text-gray-600 dark:text-gray-300">…</p></div>
-  if (items.length === 0) return <div>{barre}<p role="status" className="text-sm text-gray-600 dark:text-gray-300 italic">{messageVide}</p></div>
+  if (items.length === 0) return <div>{barre}<div className="py-6 text-center text-base text-gray-600 dark:text-gray-300"><Illustration id={filtree ? 'V12' : 'V24'} /><p role="status">{messageVide}</p></div></div>
 
   return (
     <div>{barre}

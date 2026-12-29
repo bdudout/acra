@@ -4,7 +4,7 @@ import { useEffect } from 'react'
 import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import Navbar from '@/components/Navbar'
-import AdminNav from '@/components/AdminNav'
+import EspaceParametres from '@/components/EspaceParametres'
 import EnTetePage from '@/components/ui/EnTetePage'
 import StorageUsagePanel from '@/components/StorageUsagePanel'
 import BackupManagementPanel from '@/components/BackupManagementPanel'
@@ -30,9 +30,9 @@ export default function AdminStoragePage() {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       <Navbar />
-      <main id="main-content" className="cadre py-8 space-y-6">
-        <AdminNav active="storage" />
-        <EnTetePage titre={t.admin.navStorage} sousTitre={t.admin.storage.intro} />
+      <main id="main-content" className="cadre py-8">
+        <EspaceParametres actif="stockage" className="space-y-6">
+        <EnTetePage illustration="G5" titre={t.parametres.entrees.stockage.nom} sousTitre={t.admin.storage.intro} />
         <section className="card p-4 sm:p-6">
           <StorageUsagePanel />
         </section>
@@ -41,6 +41,7 @@ export default function AdminStoragePage() {
             <BackupManagementPanel />
           </section>
         )}
+      </EspaceParametres>
       </main>
     </div>
   )

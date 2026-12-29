@@ -50,6 +50,7 @@ describe('Champs sans nom accessible (FIN-KO-4)', () => {
     const sansNom = new Set<string>()
     let total = 0
     const relever = () => { const l = controlesSansNom(container); total = Math.max(total, container.querySelectorAll('input, select, textarea').length); l.forEach(c => sansNom.add(c)) }
+    const ouvrirSection = (s: string) => { const a = container.querySelector(`a[href="/configuration?section=${s}"]`); if (a) fireEvent.click(a); return !!a }
     const cliquer = (texte: string) => {
       const b = screen.queryAllByRole('button').find(x => (x.textContent ?? '').trim() === texte)
       if (b) fireEvent.click(b)
@@ -61,13 +62,13 @@ describe('Champs sans nom accessible (FIN-KO-4)', () => {
       if (bouton) fireEvent.click(bouton)
       for (const onglet of [fr.config.tabGravityFull, fr.config.tabProbFull, fr.config.tabMatrixFull, fr.config.tabPreview]) { cliquer(onglet); relever() }
     }
-    for (const section of [fr.config.tabExamples, fr.config.tabEcosysteme, fr.config.tabTiers, fr.config.tabProjets, fr.config.tabOptions]) {
-      expect(cliquer(section)).toBe(true)
+    for (const section of ['modeles', 'listes', 'modules', 'secteurs', 'echelles']) {
+      expect(ouvrirSection(section)).toBe(true)
       await act(async () => { await new Promise(r => setTimeout(r, 10)) })
       relever()
-      if (section === fr.config.tabExamples) {
+      if (section === 'modeles') {
         // Ouvre une catégorie d'exemples (éditeur de lignes) puis revient au damier.
-        const carte = container.querySelector('h4')?.closest('button')
+        const carte = container.querySelector('button h4')?.closest('button')
         expect(carte).toBeTruthy()
         fireEvent.click(carte!)
         relever()

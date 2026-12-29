@@ -32,7 +32,7 @@ describe('liste des analyses — actions conservées', () => {
     expect(screen.getByRole('button', { name: fr.analyses.importMenu.trigger })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: fr.analyses.expressBtn })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: new RegExp(fr.dashboard.newAnalysis) })).toBeInTheDocument()
-    expect(screen.getByRole('textbox', { name: fr.analyses.searchPh })).toBeInTheDocument()
+    expect(screen.getByRole('searchbox', { name: fr.analyses.searchPh })).toBeInTheDocument()
     for (const f of [fr.analyses.filterAll, fr.analyses.filterActive, fr.analyses.filterSubmitted, fr.analyses.filterApproved]) expect(screen.getByRole('button', { name: f })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: fr.analyses.filterAll })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('combobox', { name: fr.analyses.tagFilterLabel })).toBeInTheDocument()

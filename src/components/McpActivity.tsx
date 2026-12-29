@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { Bot, Copy, Check, KeyRound, Trash2, AlertTriangle } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n/context'
+import Illustration from '@/components/ui/Illustration'
 
 interface Cle {
   id: string; nom: string; masque: string; etat: 'ACTIVE' | 'REVOQUEE' | 'EXPIREE'
@@ -73,7 +74,7 @@ export default function McpActivity() {
   const date = (d: string | null) => (d ? new Date(d).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' }) : '—')
 
   if (interdit) return <p className="text-sm text-gray-500 dark:text-gray-400">{a.interdit}</p>
-  if (!data) return <p className="text-sm text-gray-400">…</p>
+  if (!data) return <p className="text-sm text-gray-500 dark:text-gray-400">…</p>
 
   const max = Math.max(1, ...data.parJour.map(j => j.n))
   const tuiles = [
@@ -83,7 +84,7 @@ export default function McpActivity() {
     { label: a.erreurs, v: data.totaux.erreurs },
     { label: a.enAttente, v: data.totaux.enAttente },
   ]
-  const inp = 'px-2 py-1.5 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
+  const inp = 'px-2 py-1.5 rounded-lg border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
 
   return (
     <div className="space-y-6">
@@ -139,7 +140,7 @@ export default function McpActivity() {
       </section>
 
       <section className="card p-4">
-        {data.cles.length === 0 ? <p className="text-sm text-gray-400 italic">{a.aucune}</p> : (
+        {data.cles.length === 0 ? <div className="py-4 text-center text-base text-gray-600 dark:text-gray-300"><Illustration id="V25" />{a.aucune}</div> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead><tr className="text-left text-xs uppercase text-gray-500 dark:text-gray-400 border-b border-gray-200 dark:border-gray-700">
@@ -151,7 +152,7 @@ export default function McpActivity() {
                   <tr key={c.id} className="border-b border-gray-100 dark:border-gray-800 align-top">
                     <td className="px-3 py-2">
                       <p className="font-medium text-gray-800 dark:text-gray-100 inline-flex items-center gap-1.5"><Bot size={14} aria-hidden="true" />{c.nom}</p>
-                      <p className="font-mono text-xs text-gray-400">{c.masque}</p>
+                      <p className="font-mono text-xs text-gray-500 dark:text-gray-400">{c.masque}</p>
                     </td>
                     <td className="px-3 py-2"><span className={`text-xs px-2 py-0.5 rounded-full ${ETAT_STYLE[c.etat]}`}>{a.etats[c.etat]}</span></td>
                     <td className="px-3 py-2 text-xs text-gray-500">{date(c.lastUsedAt)}</td>

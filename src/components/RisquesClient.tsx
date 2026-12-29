@@ -1,5 +1,6 @@
 'use client'
 
+import Recherche from '@/components/ui/Recherche'
 import { useId, useState } from 'react'
 import Link from 'next/link'
 import { Building2, CheckCircle2, Search } from 'lucide-react'
@@ -104,27 +105,7 @@ export default function RisquesClient({
     <>
       {/* Barre de recherche */}
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div className="relative w-full sm:w-96">
-          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-600 pointer-events-none"><Search size={18} aria-hidden="true" /></span>
-          <input
-            type="search"
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            placeholder={searchPh}
-            aria-label={searchPh}
-            className="input pl-9 pr-10 py-2 [&::-webkit-search-cancel-button]:hidden"
-          />
-          {search && (
-            <button
-              type="button"
-              onClick={() => setSearch('')}
-              className="absolute right-1 top-1/2 inline-flex size-8 -translate-y-1/2 items-center justify-center text-gray-600 hover:text-gray-900"
-              aria-label={t.a11y.clearSearch}
-            >
-              <span aria-hidden="true">✕</span>
-            </button>
-          )}
-        </div>
+        <Recherche valeur={search} onChange={setSearch} label={searchPh} />
         <BoutonTris ouvert={trisOuverts} onBascule={() => setTrisOuverts(o => !o)} controle={enTeteId} />
       </div>
 

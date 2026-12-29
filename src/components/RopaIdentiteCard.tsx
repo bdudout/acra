@@ -37,7 +37,7 @@ export default function RopaIdentiteCard({ onCharge, initiales }: { onCharge?: (
   }
 
   if (!data || !form) return null
-  const champ = 'mt-1 block w-full rounded-sm border border-gray-300 bg-white px-2 py-1.5 text-base dark:bg-gray-900 dark:border-gray-600'
+  const champ = 'mt-1 block w-full rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-base dark:bg-gray-900 dark:border-gray-600'
   const label = 'text-sm text-gray-700 dark:text-gray-200'
   const saisir = (k: keyof IdentiteSaisie, libelle: string) => (
     <label className={label}>{libelle}<input aria-label={libelle} value={form[k]} onChange={e => setForm({ ...form, [k]: e.target.value })} className={champ} /></label>

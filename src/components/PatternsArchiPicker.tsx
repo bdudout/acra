@@ -26,7 +26,7 @@ export default function PatternsArchiPicker({ value, onChange, max, hiddenCodes 
 
   return (
     <fieldset className="space-y-3" disabled={disabled} aria-describedby={error ? errorId : undefined}>
-      <legend className="text-sm font-medium text-gray-800">{p.title}{required && <span className="ml-1 text-red-500">*</span>}</legend>
+      <legend className="text-sm font-medium text-gray-800">{p.title}{required && <span className="ml-1 text-red-600">*</span>}</legend>
       <p className="text-sm text-gray-600">{p.intro}</p>
       {required && <p className="text-sm font-medium text-indigo-700">{p.requiredHelp}</p>}
       <p className="text-sm font-medium text-gray-700" aria-live="polite">{(compteur ?? p.counter).replace('{n}', String(selected.length)).replace('{max}', String(max))}</p>

@@ -6,6 +6,8 @@ import { withAccess } from '@/lib/with-access.server'
 import { peutRedigerStrategie, peutVoirStrategie } from '@/lib/permissions'
 import { extraireIdentifiants, strategieCreateSchema } from '@/lib/strategie'
 import { configStrategie, donneesIdentifiants, echec } from '@/lib/strategie.server'
+import { getServerLocale } from '@/lib/i18n'
+import { axesDuModele } from '@/lib/strategie-modeles.server'
 import { auditLog, getClientIp } from '@/lib/logger'
 
 export const dynamic = 'force-dynamic'
@@ -25,11 +27,14 @@ export const POST = withAccess(
     if (!(await configStrategie(orgId))) return echec(404, 'module_inactif')
     const ex = extraireIdentifiants(body)
     if (!ex.ok) return echec(400, ex.error)
+    const modele = body.modele ? await axesDuModele(orgId, body.modele, await getServerLocale()) : []
+    if (!modele) return echec(400, 'modele_introuvable')
     const strategie = await prisma.strategie.create({
       data: {
         organizationId: orgId, titre: body.titre, description: body.description, type: body.type,
         periodeDebut: body.periodeDebut ?? null, periodeFin: body.periodeFin ?? null,
         statut: 'BROUILLON', version: 1, createdById: user.id, ...donneesIdentifiants(ex.ids),
+        axes: { create: modele.map(({ objectifs, ...a }) => ({ ...a, objectifs: { create: objectifs } })) },
       },
     })
     await auditLog('STRATEGIE_UPDATED', { userId: user.id, userRole: role, organizationId: orgId, ip: getClientIp(req), targetType: 'strategie', targetId: strategie.id, details: { action: 'create' } })

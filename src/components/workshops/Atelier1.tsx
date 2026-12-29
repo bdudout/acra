@@ -1018,7 +1018,7 @@ export default function Atelier1({ analyseId, initialData, analyse, flashMode, e
               <div>
                 <h2 className="font-semibold text-gray-900">{t.workshop.a1.complianceSuggestTitle}</h2>
                 <p className="mt-1">{t.workshop.a1.complianceSuggestText}</p>
-                <a href="/configuration?section=options" className="mt-1 inline-block py-0.5 font-medium text-ebios-700 underline">
+                <a href="/configuration?section=modules" className="mt-1 inline-block py-0.5 font-medium text-ebios-700 underline">
                   {t.workshop.a1.complianceSuggestLink} →
                 </a>
               </div>

@@ -5,7 +5,8 @@ import { useEffect, useId, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import Navbar from '@/components/Navbar'
-import AdminNav from '@/components/AdminNav'
+import EspaceParametres from '@/components/EspaceParametres'
+import EnTetePage from '@/components/ui/EnTetePage'
 import Switch from '@/components/Switch'
 import { useTranslation } from '@/lib/i18n/context'
 
@@ -91,11 +92,10 @@ export default function SmtpConfigPage() {
     <div className="min-h-screen bg-gray-50">
       <Navbar />
       <main id="main-content" className="cadre py-8">
-        <AdminNav active="smtp" />
+        <EspaceParametres actif="emails">
 
         <div className="max-w-3xl">
-        <h1 className="text-2xl font-bold text-gray-900 mb-1">{t.smtp.title}</h1>
-        <p className="text-gray-500 text-sm mb-2">{t.smtp.subtitle}</p>
+        <EnTetePage illustration="G7" titre={t.parametres.entrees.emails.nom} sousTitre={t.smtp.subtitle} />
         <p className="text-xs text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg px-3 py-2 mb-6 inline-block">
           {t.smtp.adminOnlyNotice}
         </p>
@@ -170,6 +170,7 @@ export default function SmtpConfigPage() {
           </form>
         )}
         </div>
+      </EspaceParametres>
       </main>
     </div>
   )

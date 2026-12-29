@@ -35,8 +35,8 @@ export default function PlanificationSettings() {
     setEtat(r?.ok ? 'ok' : 'erreur')
   }
 
-  if (etat === 'charge') return <p className="text-sm text-gray-400">…</p>
-  const champ = 'mt-1 block rounded-sm border border-gray-300 bg-white px-2 py-1.5 text-sm dark:bg-gray-800 dark:border-gray-600'
+  if (etat === 'charge') return <p className="text-sm text-gray-500 dark:text-gray-400">…</p>
+  const champ = 'mt-1 block rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm dark:bg-gray-800 dark:border-gray-600'
   const typeLabel: Record<TypePlan, string> = { AUDIT: p.planAudit, CONTROLE: p.planControle }
   const listeLabel = { preparateurs: p.preparateurs, validateurs: p.validateurs }
 

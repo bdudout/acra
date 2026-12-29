@@ -7,7 +7,7 @@ import { useTranslation } from '@/lib/i18n/context'
 import { JALONS, NOTATION_MIN, NOTATION_MAX } from '@/lib/audit-l4'
 
 export interface MissionSuiviData { id: string; notation: number | null; jalons: Record<string, string>; independance: Record<string, unknown> }
-const inp = 'px-2 py-1 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-xs'
+const inp = 'px-2 py-1 rounded-lg border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-xs'
 
 export default function MissionSuiviPanel({ mission, canWrite, busy, onSave, onIndependance, libellesNotation }: {
   mission: MissionSuiviData; canWrite: boolean; busy: boolean
@@ -53,7 +53,7 @@ export default function MissionSuiviPanel({ mission, canWrite, busy, onSave, onI
       </div>
       <div>
         <p className="font-semibold text-gray-600 dark:text-gray-300">{l.jalons}</p>
-        <p className="text-[11px] text-gray-400">{l.jalonsHint}</p>
+        <p className="text-[11px] text-gray-500 dark:text-gray-400">{l.jalonsHint}</p>
         <div className="mt-1 grid gap-2 sm:grid-cols-3">
           {JALONS.map(j => (
             <label key={j} className="text-gray-500">{labels[j]}

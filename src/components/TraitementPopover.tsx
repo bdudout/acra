@@ -339,7 +339,7 @@ export default function TraitementPopover({ orgId, referentiel, entite, controlR
     <div className="mt-2 p-3 rounded-lg border border-ebios-200 bg-ebios-50/60 dark:border-ebios-500/30 dark:bg-ebios-500/10 space-y-2">
       <div className="flex items-center justify-between">
         <span className="text-xs font-semibold text-ebios-800 dark:text-ebios-200">{typeLabel} · {controlRef}</span>
-        <button type="button" onClick={onClose} className="text-xs text-gray-400 hover:text-gray-600">✕</button>
+        <button type="button" onClick={onClose} className="text-xs text-gray-500 dark:text-gray-400 hover:text-gray-600">✕</button>
       </div>
 
       {error && <p role="alert" className="text-[11px] text-red-600 dark:text-red-400">{error}</p>}
@@ -379,7 +379,7 @@ export default function TraitementPopover({ orgId, referentiel, entite, controlR
                   <button type="button" onMouseDown={e => { e.preventDefault(); selectExisting(x) }}
                     className="w-full text-left px-2 py-1.5 hover:bg-ebios-50 dark:hover:bg-ebios-500/10 flex items-center justify-between gap-2">
                     <span className="truncate text-gray-800 dark:text-gray-100">{x.intitule}</span>
-                    <span className="shrink-0 text-[10px] text-gray-400">{u.covers.replace('{n}', String(x.refs.length))}</span>
+                    <span className="shrink-0 text-[10px] text-gray-500 dark:text-gray-400">{u.covers.replace('{n}', String(x.refs.length))}</span>
                   </button>
                 </li>
               ))}
@@ -444,7 +444,7 @@ export default function TraitementPopover({ orgId, referentiel, entite, controlR
           <button type="button" onClick={onClose} className="text-xs px-2.5 py-1 rounded-sm text-gray-500 hover:text-gray-700">{u.cancel}</button>
         </div>
       </div>}
-      <p className="text-[10px] text-gray-400 truncate">{controlNom}</p>
+      <p className="text-[10px] text-gray-500 dark:text-gray-400 truncate">{controlNom}</p>
     </div>
   )
 }

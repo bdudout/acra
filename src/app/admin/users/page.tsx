@@ -10,7 +10,7 @@ import { apiErrorMessage } from '@/lib/api-error'
 import { formatDate } from '@/lib/format'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import { AlertTriangle, CheckCircle2, Copy, Download, FileText, Info, KeyRound, PauseCircle, UserPlus, Users, X, XCircle } from 'lucide-react'
-import AdminNav from '@/components/AdminNav'
+import EspaceParametres from '@/components/EspaceParametres'
 import EnTetePage from '@/components/ui/EnTetePage'
 import MenuActions from '@/components/ui/MenuActions'
 import SectionRepliable from '@/components/ui/SectionRepliable'
@@ -332,9 +332,9 @@ export default function AdminUsersPage() {
       <Navbar />
       <main id="main-content" className="cadre py-8">
 
-        <AdminNav active="users" />
+        <EspaceParametres actif="utilisateurs">
 
-        <EnTetePage titre={t.admin.pageTitle} sousTitre={t.admin.pageSubtitle} actions={<>
+        <EnTetePage illustration="G2" titre={t.parametres.entrees.utilisateurs.nom} sousTitre={t.admin.pageSubtitle} actions={<>
           <button
             type="button"
             onClick={() => { setShowCreate(v => !v); setCreateError(null) }}
@@ -698,6 +698,7 @@ export default function AdminUsersPage() {
             ))}
           </div>
         </SectionRepliable>
+      </EspaceParametres>
       </main>
 
       {reassignFor && (

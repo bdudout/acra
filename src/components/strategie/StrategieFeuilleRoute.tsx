@@ -30,7 +30,7 @@ export default function StrategieFeuilleRoute({ id, periodeDebut, periodeFin, ax
     <ul className="space-y-1">
       {liste.map(j => (
         <li key={`${j.kind}-${j.id}`} className={`text-sm ${j.enRetard ? 'text-red-700 dark:text-red-300 font-medium' : 'text-gray-700 dark:text-gray-200'}`}>
-          <span aria-hidden="true" className={j.kind === 'objectif' ? 'text-ebios-600 mr-1' : 'text-gray-400 mr-1'}>{j.kind === 'objectif' ? '◆' : '•'}</span>
+          <span aria-hidden="true" className={j.kind === 'objectif' ? 'text-ebios-600 mr-1' : 'text-gray-500 dark:text-gray-400 mr-1'}>{j.kind === 'objectif' ? '◆' : '•'}</span>
           <span className="sr-only">{j.kind === 'objectif' ? f.objectif : f.action} : </span>
           {j.titre}
           {avecDate && j.echeance && <span className="text-gray-500"> ({date(j.echeance)})</span>}

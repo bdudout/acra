@@ -47,6 +47,16 @@ describe('TierIdentityPanel — identités de tiers', () => {
     expect(within(table).getByText('Cyber seulement')).toBeInTheDocument()
     expect(table).toHaveTextContent('C-1'); expect(table).toHaveTextContent('549300ABCDEFGHIJ1234')
   })
+  it('recherche par nom sans accent, LEI ou autre nom ; aucun résultat : dit clairement', async () => {
+    fetchMock.mockImplementation(() => ok({ ...data, tiers: data.tiers.map(x => (x.id === 't3' ? { ...x, aliases: ['Nuage Express'] } : x)) }))
+    render(<TierIdentityPanel />)
+    const table = await screen.findByRole('table', { name: 'Entités de tiers' })
+    const noms = () => ['Acme', 'Hébergeur TIC', 'Fournisseur cyber'].filter(n => within(table).queryAllByRole('button', { name: new RegExp(n) }).length > 0)
+    const champ = screen.getByRole('searchbox')
+    for (const [q, attendu] of [['hebergeur', 'Hébergeur TIC'], ['549300abc', 'Acme'], ['nuage', 'Fournisseur cyber']]) { fireEvent.change(champ, { target: { value: q } }); expect(noms()).toEqual([attendu]) }
+    fireEvent.change(champ, { target: { value: 'zzz' } })
+    expect(noms()).toEqual([]); expect(screen.getByRole('status')).toHaveTextContent('Aucun résultat.')
+  })
   it('arrangement à rapprocher : le candidat fort est proposé avec sa raison ; le lien n’est posé qu’au clic', async () => {
     render(<TierIdentityPanel />)
     const card = (await screen.findByText(/C-3/)).closest('li')!

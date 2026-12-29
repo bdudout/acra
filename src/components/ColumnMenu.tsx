@@ -72,7 +72,7 @@ export default function ColumnMenu({
           <div className="p-1 border-b border-gray-100 dark:border-gray-700">
             <button type="button" onClick={() => { onSortDir(sortKey, 'asc'); setOpen(false) }} className="block w-full text-left px-2 py-1 rounded-sm hover:bg-gray-50 dark:hover:bg-gray-700">{tt.sortAsc}</button>
             <button type="button" onClick={() => { onSortDir(sortKey, 'desc'); setOpen(false) }} className="block w-full text-left px-2 py-1 rounded-sm hover:bg-gray-50 dark:hover:bg-gray-700">{tt.sortDesc}</button>
-            {active && <button type="button" onClick={() => { onSortClear(); setOpen(false) }} className="block w-full text-left px-2 py-1 rounded-sm text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700">{tt.sortNone}</button>}
+            {active && <button type="button" onClick={() => { onSortClear(); setOpen(false) }} className="block w-full text-left px-2 py-1 rounded-sm text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700">{tt.sortNone}</button>}
           </div>
           {filterable && (
             <div className="p-1">
@@ -83,7 +83,7 @@ export default function ColumnMenu({
               <div className="flex items-center justify-between px-1 pb-1 text-[11px] text-ebios-600 dark:text-ebios-300">
                 <button type="button" onClick={() => onClearFilter?.(sortKey)} className="hover:underline">{tt.selectAll}</button>
                 <button type="button" onClick={() => { for (const v of values!) if (isAllowed(v)) onToggle?.(sortKey, v) }} className="hover:underline">{tt.selectNone}</button>
-                {isFiltered && <button type="button" onClick={() => onClearFilter?.(sortKey)} className="text-gray-400 hover:underline">{tt.clear}</button>}
+                {isFiltered && <button type="button" onClick={() => onClearFilter?.(sortKey)} className="text-gray-500 dark:text-gray-400 hover:underline">{tt.clear}</button>}
               </div>
               <ul className="max-h-44 overflow-auto">
                 {shown.map(v => (

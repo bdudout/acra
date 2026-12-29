@@ -9,7 +9,7 @@ import { useTranslation } from '@/lib/i18n/context'
 import { CONCEPTIONS } from '@/lib/controle-l3'
 
 export interface ConceptionValue { statut: string; commentaire?: string; evalueLe?: string }
-const inp = 'px-2 py-1.5 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
+const inp = 'px-2 py-1.5 rounded-lg border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
 
 export default function ConceptionPanel({ conception, canEdit, busy, onSave }: {
   conception: ConceptionValue | null; canEdit: boolean; busy: boolean; onSave: (v: { statut: string; commentaire?: string } | null) => void
@@ -41,7 +41,7 @@ export default function ConceptionPanel({ conception, canEdit, busy, onSave }: {
         </label>
         <button type="button" disabled={busy} onClick={() => onSave(statut ? { statut, ...(commentaire.trim() ? { commentaire: commentaire.trim() } : {}) } : null)} className="btn-secondary text-xs disabled:opacity-50">{c.save}</button>
       </div>
-      {conception?.evalueLe && <p className="text-[11px] text-gray-400">{new Date(conception.evalueLe).toLocaleDateString(locale)}</p>}
+      {conception?.evalueLe && <p className="text-[11px] text-gray-500 dark:text-gray-400">{new Date(conception.evalueLe).toLocaleDateString(locale)}</p>}
     </div>
   )
 }

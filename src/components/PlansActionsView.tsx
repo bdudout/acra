@@ -27,6 +27,7 @@
 // fiche s'ouvre dans un volet. Un constat ou un incident sans action se rattache à une action existante. Présentation
 // « Feuille de route » (`?vue=feuille`) et export Excel reprennent les filtres de l'URL.
 
+import Recherche from '@/components/ui/Recherche'
 import { Fragment, useId, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
@@ -92,7 +93,7 @@ const STATUT_STYLE: Record<string, string> = {
 }
 const LIEN = 'inline-flex min-h-6 items-center text-sm font-medium text-ebios-700 hover:underline pointer-coarse:min-h-11'
 const etiquette = 'flex min-w-0 flex-col gap-1 text-sm font-medium text-gray-700'
-const champ = 'min-h-10 w-full rounded-lg border border-gray-300 bg-white px-3 py-3 text-base font-normal text-gray-900 pointer-coarse:min-h-11'
+const champ = 'champ-filtre w-full'
 
 export default function PlansActionsView({ orgId, peutGerer = false }: Props) {
   const { t, locale } = useTranslation()
@@ -300,8 +301,7 @@ export default function PlansActionsView({ orgId, peutGerer = false }: Props) {
       {/* Recherche toujours visible ; facettes alignées sur une grille, repliées sur téléphone et dans la feuille de route. */}
       <div className="mb-4 space-y-3">
         <div className="flex flex-wrap items-center gap-3">
-          <input value={liste.recherche} onChange={(e) => liste.setRecherche(e.target.value)} type="search" placeholder={t.plansActions.searchPh} aria-label={t.plansActions.searchPh}
-            className={`${champ} min-w-0 flex-1 sm:max-w-md`} />
+          <Recherche valeur={liste.recherche} onChange={liste.setRecherche} label={t.plansActions.searchPh} />
           <button type="button" aria-expanded={filtresOuverts} aria-controls={filtresId} onClick={() => setFiltresOuverts(o => !o)}
             className={`btn-secondary inline-flex min-h-10 items-center gap-2 text-sm pointer-coarse:min-h-11 ${enFeuille ? '' : 'sm:hidden'}`}>
             <ListFilter size={16} aria-hidden="true" /> {t.filtres.title}
@@ -310,7 +310,7 @@ export default function PlansActionsView({ orgId, peutGerer = false }: Props) {
         </div>
         <div id={filtresId} className={`grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-4 ${filtresOuverts ? '' : enFeuille ? 'hidden' : 'max-sm:hidden'}`}>
         {entitesRef.length > 0 && (
-          <div className={`${etiquette} [&_select]:min-h-10 [&_select]:w-full [&_select]:rounded-lg [&_select]:px-3 [&_select]:text-base [&_select]:font-normal`}>
+          <div className={`${etiquette} [&_select]:w-full`}>
             <span>{t.entites.filtre.label}</span>
             <FiltreEntite entites={entitesRef} valeur={filtreEntite.id} sousEntites={filtreEntite.sous} onChange={(id, sous) => liste.definir({ entite: id || null, sousEntites: sous ? null : '0' })} />
           </div>
@@ -507,7 +507,7 @@ function AxesChips({ axes, libelle }: { axes?: AxeRattache[]; libelle: (a: AxeRa
   if (!axes?.length) return null
   return (
     <div className="mt-1 flex flex-wrap gap-1">
-      {axes.map((a) => <span key={a.axeId} title={libelle(a)} className="inline-block max-w-[16rem] truncate rounded-sm border border-gray-300 px-2 py-0.5 text-sm text-gray-700">{a.axeTitre}</span>)}
+      {axes.map((a) => <span key={a.axeId} title={libelle(a)} className="inline-block max-w-[16rem] truncate rounded-lg border border-gray-300 px-2 py-0.5 text-sm text-gray-700">{a.axeTitre}</span>)}
     </div>
   )
 }

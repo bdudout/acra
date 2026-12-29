@@ -98,7 +98,7 @@ export default function EbiosGuide() {
                     {meta.sousTitre ?? a.sousTitre}
                   </p>
                 </div>
-                <span className={`text-gray-400 text-xs mt-1 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`}>
+                <span className={`text-gray-500 dark:text-gray-400 text-xs mt-1 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`}>
                   ▼
                 </span>
               </button>

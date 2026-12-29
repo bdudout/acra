@@ -7,6 +7,7 @@
 // (lib/document-templates) ou téléversés. Upload/téléchargement, versions,
 // dates de revue. Cf. lib/document et /api/.../documents.
 
+import Recherche from '@/components/ui/Recherche'
 import { Plus, Trash2, Download, AlertTriangle } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from '@/lib/i18n/context'
@@ -211,12 +212,12 @@ export default function DocumentsManager({ canManage }: { canManage: boolean }) 
 
       {(synthese?.total ?? 0) > 0 && (
         <div className="flex flex-wrap gap-2 items-center">
-          <input value={liste.recherche} onChange={e => liste.setRecherche(e.target.value)} placeholder={t.search} aria-label={t.search} className="min-h-10 rounded-lg border border-gray-300 bg-white px-3 py-2 text-base pointer-coarse:min-h-11 dark:bg-gray-800 dark:border-gray-600 min-w-[200px] max-sm:w-full" />
-          <select value={liste.param('type')} onChange={e => liste.definir({ type: e.target.value })} aria-label={d.champ.type} className="min-h-10 rounded-lg border border-gray-300 bg-white px-3 py-2 text-base pointer-coarse:min-h-11 dark:bg-gray-800 dark:border-gray-600">
+          <Recherche valeur={liste.recherche} onChange={liste.setRecherche} label={t.search} />
+          <select value={liste.param('type')} onChange={e => liste.definir({ type: e.target.value })} aria-label={d.champ.type} className="champ-filtre">
             <option value="">{d.champ.type}</option>
             {DOCUMENT_TYPES.map(ty => <option key={ty} value={ty}>{d.typeOpt[ty]}</option>)}
           </select>
-          <select value={liste.param('portee')} onChange={e => liste.definir({ portee: e.target.value })} aria-label={d.champ.portee} className="min-h-10 rounded-lg border border-gray-300 bg-white px-3 py-2 text-base pointer-coarse:min-h-11 dark:bg-gray-800 dark:border-gray-600">
+          <select value={liste.param('portee')} onChange={e => liste.definir({ portee: e.target.value })} aria-label={d.champ.portee} className="champ-filtre">
             <option value="">{d.champ.portee}</option>
             {DOCUMENT_PORTEES.map(p => <option key={p} value={p}>{d.porteeOpt[p]}</option>)}
           </select>

@@ -86,14 +86,14 @@ export default function OrgSwitcher() {
       >
         {active && <OrgLogo id={active.id || 'all'} nom={active.nom} logo={active.logo} size={18} className="shrink-0 rounded-sm" />}
         <span className="max-w-[140px] truncate font-medium">{active?.nom}</span>
-        <svg className="h-3.5 w-3.5 text-gray-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+        <svg className="h-3.5 w-3.5 text-gray-500 dark:text-gray-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
           <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 10.94l3.71-3.71a.75.75 0 111.06 1.06l-4.24 4.25a.75.75 0 01-1.06 0L5.21 8.27a.75.75 0 01.02-1.06z" clipRule="evenodd" />
         </svg>
       </button>
 
       {open && (
         <div role="listbox" aria-label={t.nav.organization} className="absolute right-0 z-50 mt-1 max-h-72 w-64 overflow-auto rounded-md border border-gray-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-800">
-          <div className="px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-gray-400">{t.nav.organization}</div>
+          <div className="px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{t.nav.organization}</div>
           {displayOptions.map(o => (
             <button
               key={o.id || 'all'}

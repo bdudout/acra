@@ -7,6 +7,7 @@
 // (deduireResultatChecklist) ; l'efficacité agrégée alimente une vraisemblance
 // résiduelle suggérée. Catalogues prêts à l'emploi dans lib/controles-catalogue.
 
+import Recherche from '@/components/ui/Recherche'
 import { FlaskConical, Paperclip, X } from 'lucide-react'
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from '@/lib/i18n/context'
@@ -255,7 +256,7 @@ export default function ControlesManager({ canDefine, canExecute, currentUserNam
     await fetch(`/api/controles/${id}`, { method: 'DELETE' }); reload()
   }
 
-  const inp = 'px-2 py-1.5 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
+  const inp = 'px-2 py-1.5 rounded-lg border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
   // Suggestions d'autocomplétion à partir des contrôles déjà saisis (org courante).
   const intituleSug = suggestionsFromValues(options.map(x => x.intitule))
   const responsableSug = suggestionsFromValues(options.map(x => x.responsable))
@@ -273,11 +274,11 @@ export default function ControlesManager({ canDefine, canExecute, currentUserNam
     <div>
       <div className="flex items-center justify-between mb-1 flex-wrap gap-2">
         <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100"><FlaskConical size={22} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {c.title}</h1>
-        {!showForm && <Link href="/controles/plan" className="btn-secondary text-sm">{c.ctl_planBtn}</Link>}
-        {!showForm && <Link href="/controles/reseau" className="btn-secondary text-sm">{c.ctl_reseauBtn}</Link>}
-        {canDefine && !showForm && (
-          <div className="flex items-center gap-1.5">
-            <button onClick={() => { setForm(emptyForm()); setEditId(null); setShowForm(true) }} className="btn-primary text-sm">{c.newBtn}</button>
+        {!showForm && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href="/controles/plan" className="btn-secondary text-sm">{c.ctl_planBtn}</Link>
+            <Link href="/controles/reseau" className="btn-secondary text-sm">{c.ctl_reseauBtn}</Link>
+            {canDefine && <button onClick={() => { setForm(emptyForm()); setEditId(null); setShowForm(true) }} className="btn-primary text-sm">{c.newBtn}</button>}
           </div>
         )}
       </div>
@@ -356,12 +357,12 @@ export default function ControlesManager({ canDefine, canExecute, currentUserNam
                 <div className="text-xs text-gray-500 dark:text-gray-400 mb-1">{c.exigencesCouvertes} ({form.exigenceRefs.length})</div>
                 <div className="max-h-32 overflow-y-auto border border-gray-200 dark:border-gray-700 rounded-lg divide-y divide-gray-100 dark:divide-gray-800">
                   {exigencesRef.length === 0
-                    ? <div className="px-3 py-2 text-xs text-gray-400">{c.exigencesVides}</div>
+                    ? <div className="px-3 py-2 text-xs text-gray-500 dark:text-gray-400">{c.exigencesVides}</div>
                     : avecAnciennesExigences(form.referentielCode, exigencesRef, form.exigenceRefs, locale).map(ex => (
                       <label key={ex.ref} className="flex items-center gap-2 px-3 py-1.5 text-xs cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800">
                         <input type="checkbox" checked={form.exigenceRefs.includes(ex.ref)}
                           onChange={() => setForm(f => ({ ...f, exigenceRefs: f.exigenceRefs.includes(ex.ref) ? f.exigenceRefs.filter(r => r !== ex.ref) : [...f.exigenceRefs, ex.ref] }))} />
-                        <span className="font-mono text-gray-400 w-14 shrink-0">{ex.ref}</span>
+                        <span className="font-mono text-gray-500 dark:text-gray-400 w-14 shrink-0">{ex.ref}</span>
                         <span className="text-gray-700 dark:text-gray-200 truncate" title={ex.nom}>{ex.nom}</span>
                       </label>
                     ))}
@@ -374,9 +375,9 @@ export default function ControlesManager({ canDefine, canExecute, currentUserNam
               Masqué en mode « ligne unique » (2ᵉ ligne désactivée). */}
           {secondeLigneActive && form.niveau === 'N2' && (
             <div>
-              <div className="text-xs text-gray-500 dark:text-gray-400 mb-1">{c.supervise} <span className="text-gray-400">— {c.superviseHint}</span> ({form.superviseIds.length})</div>
+              <div className="text-xs text-gray-500 dark:text-gray-400 mb-1">{c.supervise} <span className="text-gray-500 dark:text-gray-400">— {c.superviseHint}</span> ({form.superviseIds.length})</div>
               {options.filter(x => x.niveau === 'N1' && x.id !== editId).length === 0
-                ? <div className="text-xs text-gray-400">{c.superviseVide}</div>
+                ? <div className="text-xs text-gray-500 dark:text-gray-400">{c.superviseVide}</div>
                 : (
                   <div className="max-h-32 overflow-y-auto border border-gray-200 dark:border-gray-700 rounded-lg divide-y divide-gray-100 dark:divide-gray-800">
                     {options.filter(x => x.niveau === 'N1' && x.id !== editId).map(n1 => (
@@ -394,13 +395,13 @@ export default function ControlesManager({ canDefine, canExecute, currentUserNam
           {/* Checklist : points à vérifier (facultatif). À l'exécution, chacun est coté
               OK/KO/NA et le résultat global se déduit. */}
           <div>
-            <div className="text-xs text-gray-500 dark:text-gray-400 mb-1">{c.checklist} <span className="text-gray-400">— {c.checklistHint}</span></div>
+            <div className="text-xs text-gray-500 dark:text-gray-400 mb-1">{c.checklist} <span className="text-gray-500 dark:text-gray-400">— {c.checklistHint}</span></div>
             <div className="space-y-1.5">
               {form.checklist.map((point, i) => (
                 <div key={i} className="flex items-center gap-2">
-                  <span className="text-xs text-gray-400 w-5 text-right">{i + 1}.</span>
+                  <span className="text-xs text-gray-500 dark:text-gray-400 w-5 text-right">{i + 1}.</span>
                   <input value={point} onChange={e => setForm(f => ({ ...f, checklist: f.checklist.map((p, j) => j === i ? e.target.value : p) }))} placeholder={c.checklistPlaceholder} className={`${inp} flex-1`} />
-                  <button type="button" onClick={() => setForm(f => ({ ...f, checklist: f.checklist.filter((_, j) => j !== i) }))} className="text-xs text-red-500 hover:underline">{c.retirer}</button>
+                  <button type="button" onClick={() => setForm(f => ({ ...f, checklist: f.checklist.filter((_, j) => j !== i) }))} className="text-xs text-red-600 hover:underline">{c.retirer}</button>
                 </div>
               ))}
               <button type="button" onClick={() => setForm(f => ({ ...f, checklist: [...f.checklist, ''] }))} className="text-xs text-ebios-600 hover:underline">+ {c.checklistAdd}</button>
@@ -416,22 +417,22 @@ export default function ControlesManager({ canDefine, canExecute, currentUserNam
       {/* Barre de filtres : recherche + facettes (niveau, échéance, référentiel, actif) */}
       {!loading && totalBibliotheque > 0 && (
         <div className="mb-4 flex flex-wrap gap-2 items-center">
-          <input value={liste.recherche} onChange={e => liste.setRecherche(e.target.value)} placeholder={c.filtreRecherche} className={`${inp} min-w-[200px]`} />
-          <select value={filtre.niveau} onChange={e => liste.definir({ niveau: e.target.value })} className={inp} aria-label={c.niveau}>
+          <Recherche valeur={liste.recherche} onChange={liste.setRecherche} label={c.filtreRecherche} />
+          <select value={filtre.niveau} onChange={e => liste.definir({ niveau: e.target.value })} className="champ-filtre" aria-label={c.niveau}>
             <option value="">{c.filtreNiveauTous}</option>
             {CONTROLE_NIVEAUX.map(n => <option key={n} value={n}>{lbl(c.niveaux, n)}</option>)}
           </select>
-          <select value={filtre.etat} onChange={e => liste.definir({ etat: e.target.value })} className={inp} aria-label={c.colEcheance}>
+          <select value={filtre.etat} onChange={e => liste.definir({ etat: e.target.value })} className="champ-filtre" aria-label={c.colEcheance}>
             <option value="">{c.filtreEtatTous}</option>
             {['A_VENIR', 'DU', 'EN_RETARD'].map(s => <option key={s} value={s}>{lbl(c.etats, s)}</option>)}
           </select>
           {refs.length > 0 && (
-            <select value={filtre.referentielCode} onChange={e => liste.definir({ referentielCode: e.target.value })} className={inp} aria-label={c.refNone}>
+            <select value={filtre.referentielCode} onChange={e => liste.definir({ referentielCode: e.target.value })} className="champ-filtre" aria-label={c.refNone}>
               <option value="">{c.filtreRefTous}</option>
               {refs.map(r => <option key={r.code} value={r.code}>{r.nom}</option>)}
             </select>
           )}
-          <select value={filtre.actif} onChange={e => liste.definir({ actif: e.target.value })} className={inp} aria-label={c.filtreActifTous}>
+          <select value={filtre.actif} onChange={e => liste.definir({ actif: e.target.value })} className="champ-filtre" aria-label={c.filtreActifTous}>
             <option value="">{c.filtreActifTous}</option>
             <option value="true">{c.filtreActifsSeuls}</option>
             <option value="false">{c.filtreInactifsSeuls}</option>
@@ -444,14 +445,14 @@ export default function ControlesManager({ canDefine, canExecute, currentUserNam
                   <button onClick={() => liste.definir({ vue: null })} className="hover:text-amber-950 dark:hover:text-amber-100"><X size={12} /></button>
                 </span>
               )}
-              <span className="text-xs text-gray-400">{c.filtreResultat.replace('{n}', String(liste.pagination?.total ?? controles.length)).replace('{total}', String(totalBibliotheque))}</span>
+              <span className="text-xs text-gray-500 dark:text-gray-400">{c.filtreResultat.replace('{n}', String(liste.pagination?.total ?? controles.length)).replace('{total}', String(totalBibliotheque))}</span>
               <button onClick={() => { liste.setRecherche(''); liste.definir({ q: null, niveau: null, etat: null, referentielCode: null, actif: null, vue: null }) }} className="text-xs text-ebios-600 hover:underline">✕ {c.filtreEffacer}</button>
             </>
           )}
         </div>
       )}
 
-      <div className="card overflow-x-auto">
+      <div role="region" aria-label={c.title} tabIndex={0} className="card overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-xs uppercase text-gray-500 dark:text-gray-400 border-b border-gray-200 dark:border-gray-700">
@@ -464,16 +465,16 @@ export default function ControlesManager({ canDefine, canExecute, currentUserNam
             </tr>
           </thead>
           <tbody>
-            {loading ? <tr><td colSpan={6} className="px-4 py-6 text-gray-400">…</td></tr>
-              : totalBibliotheque === 0 ? <tr><td colSpan={6} className="px-4 py-6 text-center text-gray-400 italic">{c.empty}</td></tr>
-              : controlesFiltres.length === 0 ? <tr><td colSpan={6} className="px-4 py-6 text-center text-gray-400 italic">{c.filtreAucun}</td></tr>
+            {loading ? <tr><td colSpan={6} className="px-4 py-6 text-gray-500 dark:text-gray-400">…</td></tr>
+              : totalBibliotheque === 0 ? <tr><td colSpan={6} className="px-4 py-6 text-center text-gray-500 dark:text-gray-400 italic">{c.empty}</td></tr>
+              : controlesFiltres.length === 0 ? <tr><td colSpan={6} className="px-4 py-6 text-center text-gray-500 dark:text-gray-400 italic">{c.filtreAucun}</td></tr>
               : controlesFiltres.map(x => (
                 <Fragment key={x.id}>
                   <tr className={`border-b border-gray-100 dark:border-gray-800 align-top ${x.actif ? '' : 'opacity-50'}`}>
                     <td className="px-4 py-3 font-medium text-gray-800 dark:text-gray-100">
                       {x.intitule}
                       {x.l3 && <ControleL3Badges cle={!!x.cle} mode={x.modeControle ?? 'MANUEL'} typeControle={x.typeControle ?? null} l3={x.l3} />}
-                      <span className="block text-xs text-gray-400">
+                      <span className="block text-xs text-gray-500 dark:text-gray-400">
                         {lbl(c.niveaux, x.niveau)}{x.responsable && ` · ${x.responsable}`}
                         {x.tailleEchantillon != null && ` · n=${x.tailleEchantillon}`}
                         {!x.actif && ` · ${c.inactif}`}
@@ -492,8 +493,8 @@ export default function ControlesManager({ canDefine, canExecute, currentUserNam
                         <span className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${ECHEANCE_BADGE[x.etatEcheance]}`}>
                           {lbl(c.etats, x.etatEcheance)}
                         </span>
-                      ) : <span className="text-xs text-gray-400">—</span>}
-                      <span className="block text-[10px] text-gray-400 mt-0.5">{jour(x.prochaineEcheance)}</span>
+                      ) : <span className="text-xs text-gray-500 dark:text-gray-400">—</span>}
+                      <span className="block text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">{jour(x.prochaineEcheance)}</span>
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap">
                       {x.efficacite.efficacite && x.efficacite.etablie !== false ? (
@@ -501,16 +502,16 @@ export default function ControlesManager({ canDefine, canExecute, currentUserNam
                           <span className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${EFF_BADGE[x.efficacite.efficacite]}`}>
                             {x.efficacite.tauxConformite}% · {lbl(c.efficacites, x.efficacite.efficacite)}
                           </span>
-                          <span className="text-gray-400 text-xs">{expandedId === x.id ? '▾' : '▸'}</span>
+                          <span className="text-gray-500 dark:text-gray-400 text-xs">{expandedId === x.id ? '▾' : '▸'}</span>
                         </button>
                       ) : x.efficacite.evaluees > 0 ? (
                         // Recette n° 36 : moins de 3 exécutions → pas de taux ni de niveau, un résumé factuel.
                         <button onClick={() => setExpandedId(id => id === x.id ? null : x.id)} className="inline-flex items-center gap-1 text-xs text-gray-600 dark:text-gray-300" title={c.efficaciteProvisoireAide}>
-                          {resumeEfficaciteProvisoire(x.efficacite, { executions: c.efficaciteProvisoire, echantillon: c.efficaciteEchantillon })}<span className="text-xs text-gray-400">{expandedId === x.id ? '▾' : '▸'}</span>
+                          {resumeEfficaciteProvisoire(x.efficacite, { executions: c.efficaciteProvisoire, echantillon: c.efficaciteEchantillon })}<span className="text-xs text-gray-500 dark:text-gray-400">{expandedId === x.id ? '▾' : '▸'}</span>
                         </button>
                       ) : (
                         // Sans exécution, le détail reste ouvrable : la conception s'évalue avant toute exécution.
-                        <button onClick={() => setExpandedId(id => id === x.id ? null : x.id)} className="inline-flex items-center gap-1 text-xs text-gray-400">
+                        <button onClick={() => setExpandedId(id => id === x.id ? null : x.id)} className="inline-flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
                           {c.jamaisExecute}<span className="text-xs">{expandedId === x.id ? '▾' : '▸'}</span>
                         </button>
                       )}
@@ -522,7 +523,7 @@ export default function ControlesManager({ canDefine, canExecute, currentUserNam
                       {canDefine && <>
                         <button onClick={() => startEdit(x)} className="text-xs text-ebios-600 hover:underline mr-2">{c.edit}</button>
                         <button onClick={() => basculerActif(x)} className="text-xs text-gray-500 hover:underline mr-2">{x.actif ? c.desactiver : c.activer}</button>
-                        <button onClick={() => supprimer(x.id)} className="text-xs text-red-500 hover:underline">{c.delete}</button>
+                        <button onClick={() => supprimer(x.id)} className="text-xs text-red-600 hover:underline">{c.delete}</button>
                       </>}
                     </td>
                   </tr>
@@ -568,10 +569,10 @@ export default function ControlesManager({ canDefine, canExecute, currentUserNam
                           {x.executions.map(e => (
                             <li key={e.id} className="flex items-center gap-2 text-xs">
                               <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${RESULTAT_BADGE[e.resultat]}`}>{lbl(c.resultats, e.resultat)}</span>
-                              <span className="text-gray-400">{jour(e.dateRealisation)}</span>
+                              <span className="text-gray-500 dark:text-gray-400">{jour(e.dateRealisation)}</span>
                               {e.independant === true && <span className="text-[10px] px-1.5 py-0.5 rounded-full font-medium bg-ebios-100 text-ebios-700 dark:bg-ebios-500/15 dark:text-ebios-300" title={c.independantHint}>{c.independantBadge}</span>}
                               {e.constat && <span className="text-gray-600 dark:text-gray-300 truncate">{e.constat}</span>}
-                              {e.preuves?.length > 0 && <span className="text-gray-400"><Paperclip size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {e.preuves.length}</span>}
+                              {e.preuves?.length > 0 && <span className="text-gray-500 dark:text-gray-400"><Paperclip size={15} className="inline align-[-0.15em] mr-1.5" aria-hidden="true" /> {e.preuves.length}</span>}
                             </li>
                           ))}
                         </ul>
@@ -606,7 +607,7 @@ export default function ControlesManager({ canDefine, canExecute, currentUserNam
                                     {(['OK', 'KO', 'NA'] as ChecklistStatut[]).map(st => (
                                       <button key={st} type="button"
                                         onClick={() => setExec(f => ({ ...f, checklist: f.checklist.map((p, j) => j === i ? { ...p, statut: st } : p) }))}
-                                        className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${pt.statut === st ? CHECK_BADGE[st] : 'bg-gray-100 text-gray-400 dark:bg-gray-800 dark:text-gray-500'}`}>
+                                        className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${pt.statut === st ? CHECK_BADGE[st] : 'bg-gray-100 text-gray-500 dark:text-gray-400 dark:bg-gray-800'}`}>
                                         {lbl(c.checklistStatuts, st)}
                                       </button>
                                     ))}
@@ -644,7 +645,7 @@ export default function ControlesManager({ canDefine, canExecute, currentUserNam
                               {preuves.map((p, i) => (
                                 <li key={i} className="text-xs text-gray-500 flex items-center gap-2">
                                   <span className="truncate">{p.nom}</span>
-                                  <button onClick={() => setPreuves(list => list.filter((_, j) => j !== i))} className="text-red-500 hover:underline">{c.retirer}</button>
+                                  <button onClick={() => setPreuves(list => list.filter((_, j) => j !== i))} className="text-red-600 hover:underline">{c.retirer}</button>
                                 </li>
                               ))}
                             </ul>

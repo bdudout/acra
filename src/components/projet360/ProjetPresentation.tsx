@@ -117,7 +117,7 @@ export default function ProjetPresentation({ projet: p, canEdit, canCreateCyber,
         <div>
           {canEdit
             ? <label className="text-sm text-gray-600 dark:text-gray-300">{l.miseEnService}
-                <input type="date" aria-label={l.miseEnService} value={mes} onChange={e => enregistrerMiseEnService(e.target.value)} className="mt-0.5 block rounded-sm border border-gray-300 bg-white px-2 py-1.5 text-base dark:border-gray-600 dark:bg-gray-800" />
+                <input type="date" aria-label={l.miseEnService} value={mes} onChange={e => enregistrerMiseEnService(e.target.value)} className="mt-0.5 block rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-base dark:border-gray-600 dark:bg-gray-800" />
               </label>
             : <><p className="text-sm text-gray-600 dark:text-gray-300">{l.miseEnService}</p><p className="text-base text-gray-900 dark:text-gray-100">{mes ? new Date(`${mes}T00:00:00`).toLocaleDateString(locale) : l.nonDefinie}</p></>}
           {mesMsg && <p role="status" className="text-sm text-gray-600">{mesMsg}</p>}

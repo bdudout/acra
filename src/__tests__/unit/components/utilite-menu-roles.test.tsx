@@ -91,13 +91,13 @@ describe('Menu — rôle effectif dans l’organisation active', () => {
     const m = await menu('LECTEUR')
     for (const nom of GOUVERNANCE) expect(m.queryByRole('link', { name: nom, hidden: true })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /Menu utilisateur/ }))
-    expect(screen.queryByRole('menuitem', { name: fr.nav.configuration })).toBeNull()
+    expect(screen.queryByRole('menuitem', { name: fr.parametres.titre })).toBeNull()
   })
   it('l’espace d’instance reste réservé au super-admin de compte', async () => {
     await menu('ADMIN')
     fireEvent.click(screen.getByRole('button', { name: /Menu utilisateur/ }))
     expect(screen.queryByRole('menuitem', { name: fr.nav.admin })).toBeNull()
-    expect(screen.getByRole('menuitem', { name: fr.nav.configuration })).toBeTruthy()
+    expect(screen.getByRole('menuitem', { name: fr.parametres.titre })).toBeTruthy()
   })
   it('le rôle est conservé dans le cache du menu (pas de réorganisation au rechargement)', async () => {
     await menu('RSSI')
@@ -123,6 +123,7 @@ describe('n° 6 — cockpit : destinations cohérentes avec les chiffres', () =>
 })
 
 describe('n° 7 — /configuration?section=', () => {
+  const E = fr.parametres.entrees
   const ouvrir = async (section: string, activeRole: string) => {
     reponses['/api/org/active'] = { activeOrgId: 'o1', activeRole }
     window.history.replaceState(null, '', `/configuration?section=${section}`)
@@ -131,19 +132,20 @@ describe('n° 7 — /configuration?section=', () => {
     await act(async () => { await new Promise(r => setTimeout(r, 50)) })
     window.history.replaceState(null, '', '/')
   }
-  const actif = (nom: string) => screen.getAllByRole('button', { name: nom })[0].className.includes('text-ebios-700')
-  it.each([['options', fr.config.tabOptions], ['exemples', fr.config.tabExamples], ['ecosysteme', fr.config.tabEcosysteme], ['tiers', fr.config.tabTiers], ['projets', fr.config.tabProjets], ['echelles', fr.config.tabScales]])('%s ouvre son onglet (ADMIN)', async (section, nom) => {
+  const actif = (nom: string) => screen.getByRole('link', { name: nom, current: 'page', hidden: true }) !== null
+  // Anciennes adresses comprises : « options », « exemples », « projets » et « ecosysteme » mènent à leur nouvelle section.
+  it.each([['options', E.modules.nom], ['modules', E.modules.nom], ['exemples', E.modeles.nom], ['projets', E.modeles.nom], ['ecosysteme', E.echelles.nom], ['echelles', E.echelles.nom]])('%s ouvre sa section (ADMIN)', async (section, nom) => {
     await ouvrir(section, 'ADMIN')
     expect(actif(nom)).toBe(true)
   })
   it('options demandé sans être administrateur, ou section inconnue : « Échelles »', async () => {
     await ouvrir('options', 'ANALYSTE')
-    expect(actif(fr.config.tabScales)).toBe(true)
+    expect(actif(E.echelles.nom)).toBe(true)
   })
-  it('les textes qui parlent des modules pointent vers l’onglet des options', () => {
+  it('les textes qui parlent des modules pointent vers la section des modules', () => {
     for (const f of ['src/components/RgpdOnglets.tsx', 'src/components/PetiteStructureGuide.tsx', 'src/components/workshops/Atelier1.tsx']) {
       const s = readFileSync(f, 'utf8')
-      expect(s, f).toContain('href="/configuration?section=options"')
+      expect(s, f).toContain('href="/configuration?section=modules"')
       expect(s, f).not.toContain('href="/configuration"')
     }
   })

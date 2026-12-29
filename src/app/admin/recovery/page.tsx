@@ -5,12 +5,14 @@ import { isAdminRole } from '@/lib/permissions'
 import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import Navbar from '@/components/Navbar'
-import AdminNav from '@/components/AdminNav'
+import EspaceParametres from '@/components/EspaceParametres'
+import EnTetePage from '@/components/ui/EnTetePage'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import { useTranslation } from '@/lib/i18n/context'
 import { formatDateTime } from '@/lib/format'
 import { RotateCcw, Trash2 } from 'lucide-react'
 import CorbeilleElements, { type ElementCorbeille } from '@/components/CorbeilleElements'
+import Illustration from '@/components/ui/Illustration'
 
 interface DeletedAnalyse {
   id: string
@@ -78,18 +80,13 @@ export default function RecoveryPage() {
     <div className="min-h-screen bg-gray-50">
       <Navbar />
       <main id="main-content" className="cadre py-8">
-        <AdminNav active="recovery" />
+        <EspaceParametres actif="corbeille">
 
-        <div className="mb-6">
-          <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-900">
-            <Trash2 size={22} aria-hidden="true" /> {r.title}
-          </h1>
-          <p className="mt-1 text-gray-500">{r.subtitle.replace('{days}', String(retentionDays))}</p>
-        </div>
+        <EnTetePage titre={t.parametres.entrees.corbeille.nom} sousTitre={r.subtitle.replace('{days}', String(retentionDays))} />
 
         {analyses.length === 0 ? (
           <div className="card p-10 text-center">
-            <div className="mb-3 text-4xl"><Trash2 size={32} aria-hidden="true" /></div>
+            <Illustration id="V29" />
             <p className="text-gray-500">{r.empty}</p>
           </div>
         ) : (
@@ -113,7 +110,7 @@ export default function RecoveryPage() {
                     </td>
                     <td className="hidden px-4 py-3 sm:table-cell">
                       <div className="text-xs text-gray-700">{a.user?.name ?? '—'}</div>
-                      {a.user?.email && <div className="text-xs text-gray-400">{a.user.email}</div>}
+                      {a.user?.email && <div className="text-xs text-gray-500 dark:text-gray-400">{a.user.email}</div>}
                     </td>
                     <td className="hidden px-4 py-3 text-xs text-gray-500 md:table-cell">{formatDateTime(a.deletedAt, locale)}</td>
                     <td className="px-4 py-3 text-center">
@@ -147,6 +144,7 @@ export default function RecoveryPage() {
         )}
         {/* Incidents supprimés (corbeille commune, même rétention). */}
         <CorbeilleElements initial={elements} />
+      </EspaceParametres>
       </main>
 
       {confirm && (

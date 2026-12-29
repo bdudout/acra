@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import Illustration from '@/components/ui/Illustration'
 
 export interface HeatmapCell { taux: number; orgCount: number; evalues: number; total: number }
 export interface HeatmapRow { orgId: string; nom: string; depth: number; cells: Record<string, HeatmapCell | undefined> }
@@ -52,6 +53,7 @@ export default function ConformiteHeatmap({ rows, refs, orgCol, emptyLabel, empt
   if (rows.length === 0 || refs.length === 0) {
     return (
       <div className="py-6 text-center text-base text-gray-600">
+        <Illustration id="V20" />
         <p>{emptyLabel}</p>
         {emptyHref && emptyCta && (
           <Link href={emptyHref} className="inline-block mt-3 text-ebios-700 font-medium hover:underline">{emptyCta} →</Link>

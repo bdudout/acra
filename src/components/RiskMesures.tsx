@@ -56,8 +56,8 @@ export default function RiskMesures({ analyseId, riskId, editable, withEfficacit
       <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-gray-600 dark:text-gray-300">
         <ShieldCheck size={14} aria-hidden="true" />{m.mesuresTitrePlan}
       </p>
-      {loading ? <p className="text-xs text-gray-400">…</p>
-        : rows.length === 0 ? <p className="text-xs text-gray-400 italic mb-2">{m.mesuresEmpty}</p>
+      {loading ? <p className="text-xs text-gray-500 dark:text-gray-400">…</p>
+        : rows.length === 0 ? <p className="text-xs text-gray-500 dark:text-gray-400 italic mb-2">{m.mesuresEmpty}</p>
         : (
           <ul className="mb-2 space-y-1">
             {rows.map(r => (
@@ -65,8 +65,8 @@ export default function RiskMesures({ analyseId, riskId, editable, withEfficacit
                 <span className="text-ebios-500">›</span>
                 <span className="flex-1">{r.nom}</span>
                 <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-medium ${r.statut === 'REALISE' ? 'bg-green-100 text-green-800 dark:bg-green-500/15 dark:text-green-200' : 'bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-200'}`}>{statutLabel(r.statut)}</span>
-                {withEfficacite && r.efficacite != null && <span className="text-gray-400 tabular-nums">{m.mesuresEfficacite} {r.efficacite}</span>}
-                {editable && <button onClick={() => supprimer(r.id)} className="text-gray-400 hover:text-red-600 p-0.5" aria-label={m.delete}><Trash2 size={13} aria-hidden="true" /></button>}
+                {withEfficacite && r.efficacite != null && <span className="text-gray-500 dark:text-gray-400 tabular-nums">{m.mesuresEfficacite} {r.efficacite}</span>}
+                {editable && <button onClick={() => supprimer(r.id)} className="text-gray-500 dark:text-gray-400 hover:text-red-600 p-0.5" aria-label={m.delete}><Trash2 size={13} aria-hidden="true" /></button>}
               </li>
             ))}
           </ul>
@@ -74,19 +74,19 @@ export default function RiskMesures({ analyseId, riskId, editable, withEfficacit
       {editable && (
         <div className="grid grid-cols-1 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto_auto]">
           <input value={nom} onChange={e => setNom(e.target.value)} placeholder={m.mesuresNomPlaceholder}
-            className="min-w-0 w-full px-2 py-1 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-xs" />
+            className="min-w-0 w-full px-2 py-1 rounded-lg border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-xs" />
           <label className="text-[10px] text-gray-500 dark:text-gray-400">{m.mesuresStatut}
-            <select value={statut} onChange={e => setStatut(e.target.value)} className="block mt-0.5 px-1.5 py-1 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-xs">
+            <select value={statut} onChange={e => setStatut(e.target.value)} className="block mt-0.5 px-1.5 py-1 rounded-lg border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-xs">
               {MESURE_STATUTS.map(s => <option key={s} value={s}>{statutLabel(s)}</option>)}
             </select>
           </label>
           {withEfficacite && <label className="text-[10px] text-gray-500 dark:text-gray-400">{m.mesuresEfficacite}
-            <select value={efficacite} onChange={e => setEfficacite(Number(e.target.value))} className="block mt-0.5 px-1.5 py-1 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-xs">
+            <select value={efficacite} onChange={e => setEfficacite(Number(e.target.value))} className="block mt-0.5 px-1.5 py-1 rounded-lg border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-xs">
               {[1, 2, 3, 4].map(n => <option key={n} value={n}>{n}</option>)}
             </select>
           </label>}
           <label className="text-[10px] text-gray-500 dark:text-gray-400">{m.mesuresEcheance}
-            <input type="date" value={echeance} onChange={e => setEcheance(e.target.value)} className="block mt-0.5 px-1.5 py-1 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-xs" />
+            <input type="date" value={echeance} onChange={e => setEcheance(e.target.value)} className="block mt-0.5 px-1.5 py-1 rounded-lg border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-xs" />
           </label>
           <button onClick={ajouter} disabled={busy || !nom.trim()} className="btn-primary text-xs inline-flex items-center gap-1 disabled:opacity-50">
             <Plus size={13} aria-hidden="true" />{m.add}

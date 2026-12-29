@@ -12,6 +12,7 @@ import MenuActions from '@/components/ui/MenuActions'
 import { useTranslation } from '@/lib/i18n/context'
 import { useFocusFormulaire } from '@/lib/use-focus-formulaire'
 import { DECISIONS_IA, STATUTS_IA, USAGES_IA } from '@/lib/registre-ia'
+import Illustration from '@/components/ui/Illustration'
 
 type Classe = 'HAUT_RISQUE_PROBABLE' | 'RISQUE_LIMITE' | 'A_QUALIFIER'
 interface Systeme {
@@ -30,7 +31,7 @@ const CLASSE_STYLE: Record<Classe, string> = {
   RISQUE_LIMITE: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
   A_QUALIFIER: 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200',
 }
-const field = 'mt-1 block w-full rounded-sm border border-gray-300 bg-white px-2 py-1.5 text-base dark:border-gray-600 dark:bg-gray-800'
+const field = 'mt-1 block w-full rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-base dark:border-gray-600 dark:bg-gray-800'
 
 export default function RegistreIaManager() {
   const { t, locale } = useTranslation()
@@ -182,7 +183,7 @@ export default function RegistreIaManager() {
         </div>
       )}
 
-      {data && (data.systemes.length === 0 ? <p className="text-base text-gray-600 dark:text-gray-300">{r.vide}</p> : (
+      {data && (data.systemes.length === 0 ? <div className="py-6 text-center text-base text-gray-600 dark:text-gray-300"><Illustration id="V15" />{r.vide}</div> : (
         <div className="card">
           <table role="table" aria-label={r.title} className="block w-full text-sm lg:table">
             <thead role="rowgroup" className="hidden border-b border-gray-200 text-left text-gray-600 lg:table-header-group dark:border-gray-700 dark:text-gray-300"><tr role="row">

@@ -11,6 +11,7 @@ import { useTheme, type ThemeMode } from '@/lib/theme'
 import SelfServiceDeletionPanel from '@/components/SelfServiceDeletionPanel'
 import RecapActionsToggle from '@/components/RecapActionsToggle'
 import EnTetePage from '@/components/ui/EnTetePage'
+import Illustration from '@/components/ui/Illustration'
 
 // Validation locale de la politique de mots de passe (miroir de src/lib/password-policy.ts)
 interface PolicyShape {
@@ -155,7 +156,7 @@ export default function ProfilePage() {
     <div className="min-h-screen bg-gray-50">
       <Navbar />
       <main id="main-content" tabIndex={-1} className="cadre py-8">
-        <EnTetePage titre={t.profile.title} />
+        <EnTetePage titre={t.profile.title} actions={<Illustration id="B7" className="h-[84px] w-28 max-sm:hidden!" />} />
 
         <div className="grid items-start gap-6 lg:grid-cols-2">
         <div className="min-w-0 space-y-6">

@@ -185,7 +185,7 @@ describe('51 — organisations', () => {
 })
 
 describe('52 — instance', () => {
-  it('super-administrateur : politique par module, interfaces, méthodes, tâches, rattachement, clés et webhooks', async () => {
+  it('super-administrateur : politique par module, interfaces, méthodes, tâches, rattachement ; clés et webhooks ont leur écran', async () => {
     render(<AdminInstancePage />)
     const kri = await screen.findByRole('combobox', { name: fr.a11y.policyFor.replace('{module}', fr.features.kriTitle) })
     expect([...(kri as HTMLSelectElement).options].map(o => o.value)).toEqual(['PER_ORG', 'FORCE_ON', 'FORCE_OFF'])
@@ -198,15 +198,8 @@ describe('52 — instance', () => {
     expect(screen.getAllByRole('radio')).toHaveLength(3)
     expect(screen.getByText(fr.tachesPlanifiees.sectionTitle)).toBeInTheDocument()
     expect(await screen.findByRole('button', { name: new RegExp(fr.tachesPlanifiees.relancer) })).toBeEnabled()
-    expect(screen.getByRole('button', { name: fr.apiKeys.create })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: fr.webhooks.create })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: fr.apiKeys.create })).toBeNull()
     expect(ecritures()).toEqual([])
-  })
-  it('administrateur d’organisation : clés et webhooks seulement', async () => {
-    h.role = 'ADMIN'
-    render(<AdminInstancePage />)
-    expect(await screen.findByRole('button', { name: fr.apiKeys.create })).toBeInTheDocument()
-    for (const x of [fr.modulesPolicy.sectionTitle, fr.branding.sectionTitle, fr.interfacesConfig.sectionTitle, fr.methodesConfig.sectionTitle, fr.tachesPlanifiees.sectionTitle]) expect(screen.queryByText(x)).toBeNull()
   })
 })
 

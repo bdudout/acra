@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { authOptions } from '@/lib/auth'
 import { getAnalyseScope } from '@/lib/org-context.server'
 import { isAdminRole, type UserRole } from '@/lib/permissions'
+import EspaceParametres from '@/components/EspaceParametres'
 import Navbar from '@/components/Navbar'
 import PersonnalisationManager from '@/components/PersonnalisationManager'
 import { superAdminSansOrganisation } from '@/lib/choisir-organisation'
@@ -23,7 +24,7 @@ export default async function PersonnalisationPage() {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       <Navbar />
-      <main id="main-content" className="cadre py-8"><PersonnalisationManager /></main>
+      <main id="main-content" className="cadre py-8"><EspaceParametres actif="vocabulaire"><PersonnalisationManager /></EspaceParametres></main>
     </div>
   )
 }

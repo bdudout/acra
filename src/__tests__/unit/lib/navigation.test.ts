@@ -1,12 +1,7 @@
 /**
- * navigation.test.ts — modèle de navigation (fonction pure), deux modes.
- *
- * `buildNav` renvoie `{ mode, entries }` :
- *  - mode `cyber` : parcours EBIOS inline + menu « GRC » (gouvernance/incidents) ;
- *  - mode `grc`   : cyber replié en sous-menu, domaines GRC groupés en tête.
- *
- * Règle d'or : le GATING (qui voit quoi) reste identique au comportement
- * historique — seule la DISPOSITION change selon le mode.
+ * navigation.test.ts — modèle de navigation (fonction pure).
+ * Une seule disposition : les mêmes menus thématiques, dans le même ordre, quels que soient les modules actifs.
+ * Règle d'or : qui voit quoi ne dépend que des droits et des modules, jamais de la disposition.
  */
 import { describe, it, expect } from 'vitest'
 import { buildNav, activeNavHref, navPathFor, type NavModel, type NavKey, type NavGroupId, type NavModules } from '@/lib/navigation'
@@ -28,62 +23,57 @@ function groupIds(m: NavModel): NavGroupId[] {
   return m.entries.flatMap(e => (e.kind === 'group' ? [e.id] : []))
 }
 
-describe('buildNav — mode cyber (aucun module 2ᵉ/3ᵉ ligne)', () => {
-  it('expose dashboard + les 4 liens EBIOS en tête, pour tout rôle', () => {
-    for (const role of ['SUPER_ADMIN', 'ADMIN', 'RISK_MANAGER', 'RSSI', 'DIRECTION_METIER', 'AUDITEUR', 'ANALYSTE', 'LECTEUR', 'CONTROLEUR', 'METIER'] as const) {
-      const m = buildNav(role, ALL_OFF)
-      expect(m.mode).toBe('cyber')
-      expect(m.entries.slice(0, 5)).toEqual([
-        { kind: 'link', key: 'dashboard' },
-        { kind: 'link', key: 'analyses' },
-        { kind: 'link', key: 'risques' },
-        { kind: 'link', key: 'tiers' },
-        { kind: 'link', key: 'actions' },
-      ])
+describe('buildNav — une seule disposition, quels que soient les modules', () => {
+  const groupe = (m: NavModel, id: NavGroupId) => { const g = m.entries.find(e => e.kind === 'group' && e.id === id); return g && g.kind === 'group' ? g.items : [] }
+  const ROLES = ['SUPER_ADMIN', 'ADMIN', 'RISK_MANAGER', 'RSSI', 'DIRECTION_METIER', 'AUDITEUR', 'ANALYSTE', 'LECTEUR', 'CONTROLEUR', 'METIER', 'CONFORMITE', 'DPO'] as const
+  const VARIANTES: NavModules[] = [ALL_OFF, { ...ALL_OFF, incidents: true }, { ...ALL_OFF, projets: true, strategie: true, nis2: true }, { ...ALL_OFF, registreIa: true }, { ...ALL_OFF, reglementaire: true }, ALL_ON]
+
+  it('tête de barre identique pour tous : Pilotage (tableau de bord, plans d’action), puis Gestion des risques', () => {
+    for (const role of ROLES) for (const mods of VARIANTES) {
+      const m = buildNav(role, mods)
+      expect(m.entries.slice(0, 2).map(e => e.kind === 'group' && e.id), role).toEqual(['pilotage', 'analyses'])
+      expect(groupe(m, 'pilotage').filter(k => k !== 'strategie').slice(0, 2)).toEqual(['dashboard', 'actions'])
+      expect(groupe(m, 'analyses')).toEqual(expect.arrayContaining(['analyses', 'risques', 'tiers']))
     }
   })
-
-  it('RISK_MANAGER a un menu « GRC » avec conformité + référentiels + documents + dérogations', () => {
+  it('barre équilibrée : six menus au plus, deux à sept entrées par menu, un seul bouton isolé possible (Conformité)', () => {
+    for (const role of ROLES) for (const mods of VARIANTES) {
+      const m = buildNav(role, mods)
+      expect(m.entries.length).toBeLessThanOrEqual(6)
+      for (const e of m.entries) {
+        if (e.kind === 'link') expect(e.key, role).toBe('conformite')
+        else { expect(e.items.length).toBeGreaterThanOrEqual(2); expect(e.items.length, `${role} ${e.id}`).toBeLessThanOrEqual(7) }
+      }
+      const keys = allKeys(m); expect(new Set(keys).size).toBe(keys.length)
+    }
+  })
+  it('sans module GRC, plus de menu fourre-tout « GRC » : la gouvernance est sous Conformité', () => {
     const m = buildNav('RISK_MANAGER', ALL_OFF)
-    expect(groupIds(m)).toEqual(['grc'])
-    const grc = m.entries.find(e => e.kind === 'group')!
-    expect(grc.kind === 'group' && grc.items).toEqual(['conformite', 'referentiels', 'documents', 'derogations'])
+    expect(groupIds(m)).toEqual(['pilotage', 'analyses', 'conformite'])
+    expect(groupe(m, 'conformite')).toEqual(['conformite', 'referentiels', 'documents', 'derogations'])
   })
-
-  it('ANALYSTE / LECTEUR sans module n’ont aucun menu GRC', () => {
-    expect(groupIds(buildNav('ANALYSTE', ALL_OFF))).toEqual([])
-    expect(groupIds(buildNav('LECTEUR', ALL_OFF))).toEqual([])
+  it('sans module à consolider, ni cockpit GRC ni rapports ; les incidents ouvrent les rapports, pas le cockpit', () => {
+    const sans = allKeys(buildNav('RSSI', { ...ALL_OFF, rapportsGrc: true }))
+    expect(sans).not.toContain('pilotage'); expect(sans).not.toContain('rapports')
+    const incidents = allKeys(buildNav('RSSI', { ...ALL_OFF, rapportsGrc: true, incidents: true }))
+    expect(incidents).not.toContain('pilotage'); expect(incidents).toContain('rapports')
   })
-
-  it('incidents SEULS ne basculent pas en mode GRC ; peu d’items → lien direct (pas de menu)', () => {
-    const m = buildNav('ANALYSTE', { ...ALL_OFF, incidents: true })
-    expect(m.mode).toBe('cyber')
-    expect(allKeys(m)).toContain('incidents')
-    // 1 seul item secondaire → étalé en lien direct, aucun menu « GRC ».
-    expect(groupIds(m)).toEqual([])
-    expect(m.entries).toContainEqual({ kind: 'link', key: 'incidents' })
-  })
-
-  it('la barre s’adapte : ≤2 items secondaires étalés, ≥3 regroupés dans « GRC »', () => {
-    // DIRECTION_METIER : gouvernance = [derogations] (1) → étalé, pas de menu.
-    const dm = buildNav('DIRECTION_METIER', ALL_OFF)
-    expect(groupIds(dm)).toEqual([])
-    expect(dm.entries).toContainEqual({ kind: 'link', key: 'derogations' })
-    // RISK_MANAGER : 4 items de gouvernance → regroupés dans un menu « GRC ».
-    expect(groupIds(buildNav('RISK_MANAGER', ALL_OFF))).toEqual(['grc'])
+  it('une entrée seule dans son menu rejoint un menu voisin', () => {
+    expect(groupe(buildNav('LECTEUR', { ...ALL_OFF, incidents: true }), 'analyses')).toContain('incidents')
+    expect(groupe(buildNav('DIRECTION_METIER', ALL_OFF), 'analyses')).toContain('derogations')
+    expect(groupe(buildNav('AUDITEUR', { ...ALL_OFF, incidents: true, rapportsGrc: true }), 'pilotage')).toContain('rapports')
   })
 })
 
-describe('buildNav — mode grc (module 2ᵉ/3ᵉ ligne actif)', () => {
-  it('bascule en mode grc : menu Pilotage en tête (tableau de bord + cockpit), analyse cyber en menu', () => {
+describe('buildNav — tous les modules', () => {
+  it('menu Pilotage en tête (tableau de bord, plans d’action, cockpit), analyses en menu', () => {
     const m = buildNav('RISK_MANAGER', ALL_ON)
-    expect(m.mode).toBe('grc')
     // 1re entrée = menu « Pilotage » (tableau de bord + cockpit GRC + appétence RAS/RAD).
-    // Le plan d'action unifié est le lien cœur « actions » (plus de doublon « plansActions »).
-    expect(m.entries[0]).toEqual({ kind: 'group', id: 'pilotage', items: ['dashboard', 'pilotage', 'appetence', 'kri'] })
+    // Le plan d'action unique suit le tableau de bord : c'est là qu'aboutissent risques, conformité et incidents.
+    expect(m.entries[0]).toEqual({ kind: 'group', id: 'pilotage', items: ['dashboard', 'actions', 'pilotage', 'appetence', 'kri'] })
     // L'analyse cyber (cœur EBIOS) est regroupée dans un menu ; la cartographie des risques vit avec le registre.
     const analyses = m.entries.find(e => e.kind === 'group' && e.id === 'analyses')
-    expect(analyses && analyses.kind === 'group' && analyses.items).toEqual(['analyses', 'risques', 'tiers', 'actions'])
+    expect(analyses && analyses.kind === 'group' && analyses.items).toEqual(['analyses', 'risques', 'tiers'])
   })
 
   it('la cartographie n’a plus d’entrée propre : c’est une vue du registre des risques (onglets Liste / Cartographie)', () => {
@@ -200,7 +190,7 @@ describe('buildNav — regroupement KRI et registres', () => {
     const model = buildNav('RISK_MANAGER', ALL_ON)
     const pilotage = model.entries.find(e => e.kind === 'group' && e.id === 'pilotage')
     const controleAudit = model.entries.find(e => e.kind === 'group' && e.id === 'controleAudit')
-    expect(pilotage).toEqual({ kind: 'group', id: 'pilotage', items: ['dashboard', 'pilotage', 'appetence', 'kri'] })
+    expect(pilotage).toEqual({ kind: 'group', id: 'pilotage', items: ['dashboard', 'actions', 'pilotage', 'appetence', 'kri'] })
     expect(controleAudit && controleAudit.kind === 'group' && controleAudit.items).not.toContain('kri')
     expect(allKeys(model).filter(k => k === 'kri')).toHaveLength(1)
   })
@@ -229,9 +219,9 @@ describe('buildNav — regroupement KRI et registres', () => {
     expect(allKeys(m).filter(k => k === 'incidents' || k === 'registreIa')).toHaveLength(2)
   })
 
-  it('1ʳᵉ ligne : la déclaration d’incident reste atteignable (lien direct), sans les autres registres', () => {
+  it('1ʳᵉ ligne : la déclaration d’incident reste atteignable, sans les autres registres', () => {
     const m = buildNav('METIER', ALL_ON)
-    expect(m.entries).toContainEqual({ kind: 'link', key: 'incidents' })
+    expect(allKeys(m)).toContain('incidents')
     expect(allKeys(m)).not.toContain('registreTic')
   })
 
@@ -247,12 +237,12 @@ describe('buildNav — regroupement KRI et registres', () => {
 describe('buildNav — onglet Projets (module Projets 360)', () => {
   const none = { registre: false, incidents: false, controles: false, audit: false, kri: false, reglementaire: false, profilsOperationnels: false, rapportsGrc: true }
   const keys = (m: ReturnType<typeof buildNav>) => m.entries.flatMap(e => (e.kind === 'group' ? e.items : [e.key]))
-  it('mode cyber : lien Projets juste après Analyses quand le module est actif', () => {
+  it('sans module GRC : lien Projets juste après Analyses quand le module est actif', () => {
     const k = keys(buildNav('ANALYSTE', { ...none, projets: true }))
     expect(k.indexOf('projets')).toBe(k.indexOf('analyses') + 1)
     expect(keys(buildNav('ANALYSTE', none))).not.toContain('projets')
   })
-  it('mode GRC : dans le groupe « Gestion des risques »', () => {
+  it('avec le registre : dans le groupe « Gestion des risques »', () => {
     const m = buildNav('RISK_MANAGER', { ...none, registre: true, projets: true })
     const g = m.entries.find(e => e.kind === 'group' && e.id === 'analyses')
     expect(g && g.kind === 'group' && g.items.slice(0, 2)).toEqual(['analyses', 'projets'])
@@ -315,9 +305,10 @@ describe('buildNav — programme d’audit et de contrôle', () => {
 
 describe('buildNav — stratégie cyber / IT / résilience (lot S1b)', () => {
   const keys = (role: Parameters<typeof buildNav>[0], mods: NavModules) => allKeys(buildNav(role, mods))
-  it('module actif : dans « Pilotage » (mode GRC) ou les entrées secondaires (mode cyber), rôles à lecture globale', () => {
+  it('module actif : dans « Pilotage », rôles à lecture globale', () => {
     const g = buildNav('RSSI', { ...ALL_ON, strategie: true }).entries[0]
-    expect(g.kind === 'group' && g.items).toContain('strategie')
+    // 2026-12-28 : la stratégie fixe le cap auquel se rattache le plan d'action → juste après le tableau de bord.
+    expect(g.kind === 'group' && g.items.slice(0, 3)).toEqual(['dashboard', 'strategie', 'actions'])
     expect(keys('AUDITEUR', { ...ALL_ON, strategie: true })).toContain('strategie')
     expect(keys('RSSI', { ...ALL_OFF, strategie: true })).toContain('strategie')
   })
@@ -347,7 +338,7 @@ describe('buildNav — conformité en lecture seule pour la SoA (option soaLectu
       expect(allKeys(buildNav(role, { ...reg, soaLectureSeule: false }))).not.toContain('conformite')
     }
   })
-  it('option active : entrée Conformité pour Lecteur et Métier, dans les deux modes, sans le reste de la gouvernance', () => {
+  it('option active : entrée Conformité pour Lecteur et Métier, avec ou sans registre, sans le reste de la gouvernance', () => {
     for (const role of ['LECTEUR', 'METIER'] as const) {
       for (const m of [{ ...ALL_OFF, soaLectureSeule: true }, { ...reg, soaLectureSeule: true }]) {
         const keys = allKeys(buildNav(role, m))

@@ -74,7 +74,7 @@ export default function ChangePasswordPage() {
             <h1 className="text-xl font-bold text-gray-900">{t.changePassword.title}</h1>
             <p className="text-sm text-gray-500 mt-1">{t.changePassword.subtitle}</p>
             {session?.user?.email && (
-              <p className="text-xs text-gray-400 mt-1">{session.user.email}</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{session.user.email}</p>
             )}
           </div>
 
@@ -126,7 +126,7 @@ export default function ChangePasswordPage() {
           <button
             type="button"
             onClick={() => signOut({ callbackUrl: '/auth/signin' })}
-            className="mt-4 text-xs text-gray-400 hover:text-gray-600 w-full text-center"
+            className="mt-4 text-xs text-gray-500 dark:text-gray-400 hover:text-gray-600 w-full text-center"
           >
             {t.changePassword.signOut}
           </button>

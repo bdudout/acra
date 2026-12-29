@@ -9,7 +9,7 @@ import { useTranslation } from '@/lib/i18n/context'
 import { TYPES_CONTROLE, MODES_CONTROLE, METHODES_ECHANTILLON, tailleEchantillonSuggeree, type MethodeEchantillon } from '@/lib/controle-l3'
 
 export interface L3FormValue { typeControle: string; modeControle: string; cle: boolean; methodeEchantillon: string }
-const inp = 'px-2 py-1.5 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
+const inp = 'px-2 py-1.5 rounded-lg border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
 
 export default function ControleL3Fields({ value, onChange, onApplySuggestion }: { value: L3FormValue; onChange: (v: L3FormValue) => void; onApplySuggestion?: (n: number) => void }) {
   const { t } = useTranslation()

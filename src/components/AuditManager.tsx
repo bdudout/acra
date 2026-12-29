@@ -7,6 +7,7 @@
 // criticité). Transitions de statut gardées par lib/audit. Synthèse (taux de
 // résolution, retards, critiques) calculée côté API.
 
+import Recherche from '@/components/ui/Recherche'
 import { etatListe, fusionnerEnregistrement } from '@/lib/etat-liste'
 import { AlertTriangle, Search } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -81,7 +82,7 @@ const CONSTAT_BADGE: Record<string, string> = {
   ACCEPTE: 'bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300',
 }
 function critColor(n: number | null): string {
-  if (n == null) return 'text-gray-400'
+  if (n == null) return 'text-gray-500 dark:text-gray-400'
   if (n >= 4) return 'text-red-600 dark:text-red-400 font-semibold'
   if (n === 3) return 'text-amber-600 dark:text-amber-400'
   return 'text-gray-500'
@@ -286,7 +287,7 @@ export default function AuditManager({ canWrite, canFollow = false }: { canWrite
     await fetch(`/api/audit/constats/${id}`, { method: 'DELETE' }); reload()
   }
 
-  const inp = 'px-2 py-1.5 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
+  const inp = 'px-2 py-1.5 rounded-lg border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
   // Filtres, archives et compteurs : appliqués par le serveur (missions = page courante déjà filtrée).
   const missionsAff = missions
   const totalMissions = synthese?.total ?? 0
@@ -300,8 +301,10 @@ export default function AuditManager({ canWrite, canFollow = false }: { canWrite
     <div>
       <div className="flex items-center justify-between mb-1 flex-wrap gap-2">
         <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100"><Search size={22} className="inline align-[-0.15em] mr-2" aria-hidden="true" /> {a.title}</h1>
-        <Link href="/audit/plan" className="btn-secondary text-sm">{a.l4.planBtn}</Link>
-        {canWrite && !showMForm && <button onClick={() => { setMForm(EMPTY_M); setShowMForm(true) }} className="btn-primary text-sm">{a.newMissionBtn}</button>}
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href="/audit/plan" className="btn-secondary text-sm">{a.l4.planBtn}</Link>
+          {canWrite && !showMForm && <button onClick={() => { setMForm(EMPTY_M); setShowMForm(true) }} className="btn-primary text-sm">{a.newMissionBtn}</button>}
+        </div>
       </div>
       <p className="text-sm text-gray-500 dark:text-gray-400 mb-5">{a.subtitle}</p>
       {error && <p className="text-xs text-red-600 mb-3">{error}</p>}
@@ -327,7 +330,7 @@ export default function AuditManager({ canWrite, canFollow = false }: { canWrite
           {/* Programme d'audit : points de revue (coté à la clôture) */}
           <div>
             <div className="flex items-center justify-between mb-1 gap-2 flex-wrap">
-              <div className="text-xs text-gray-500 dark:text-gray-400">{a.programme} <span className="text-gray-400">— {a.programmeHint}</span></div>
+              <div className="text-xs text-gray-500 dark:text-gray-400">{a.programme} <span className="text-gray-500 dark:text-gray-400">— {a.programmeHint}</span></div>
               <AuditModelePicker onApply={choice => setMForm(f => ({
                 ...f,
                 intitule: f.intitule.trim() ? f.intitule : choice.title,
@@ -338,9 +341,9 @@ export default function AuditManager({ canWrite, canFollow = false }: { canWrite
             <div className="space-y-1.5">
               {mForm.programme.map((pt, i) => (
                 <div key={i} className="flex items-center gap-2">
-                  <span className="text-xs text-gray-400 w-5 text-right">{i + 1}.</span>
+                  <span className="text-xs text-gray-500 dark:text-gray-400 w-5 text-right">{i + 1}.</span>
                   <input value={pt} onChange={e => setMForm(f => ({ ...f, programme: f.programme.map((p, j) => j === i ? e.target.value : p) }))} placeholder={a.programmePlaceholder} className={`${inp} flex-1`} />
-                  <button type="button" onClick={() => setMForm(f => ({ ...f, programme: f.programme.filter((_, j) => j !== i) }))} className="text-xs text-red-500 hover:underline">{a.retirer}</button>
+                  <button type="button" onClick={() => setMForm(f => ({ ...f, programme: f.programme.filter((_, j) => j !== i) }))} className="text-xs text-red-600 hover:underline">{a.retirer}</button>
                 </div>
               ))}
               <button type="button" onClick={() => setMForm(f => ({ ...f, programme: [...f.programme, ''] }))} className="text-xs text-ebios-600 hover:underline">+ {a.programmeAdd}</button>
@@ -351,7 +354,7 @@ export default function AuditManager({ canWrite, canFollow = false }: { canWrite
             <div>
               <div className="text-xs text-gray-500 dark:text-gray-400 mb-1">{a.perimetreProcessus} ({mForm.processusIds.length})</div>
               <div className="max-h-28 overflow-y-auto border border-gray-200 dark:border-gray-700 rounded-lg divide-y divide-gray-100 dark:divide-gray-800">
-                {procs.length === 0 ? <div className="px-3 py-2 text-xs text-gray-400">—</div> : procs.map(p => (
+                {procs.length === 0 ? <div className="px-3 py-2 text-xs text-gray-500 dark:text-gray-400">—</div> : procs.map(p => (
                   <label key={p.id} className="flex items-center gap-2 px-3 py-1.5 text-xs cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800">
                     <input type="checkbox" checked={mForm.processusIds.includes(p.id)} onChange={() => setMForm(f => ({ ...f, processusIds: f.processusIds.includes(p.id) ? f.processusIds.filter(x => x !== p.id) : [...f.processusIds, p.id] }))} />
                     <span className="text-gray-700 dark:text-gray-200 truncate" title={p.nom}>{p.nom}</span>
@@ -362,10 +365,10 @@ export default function AuditManager({ canWrite, canFollow = false }: { canWrite
             <div>
               <div className="text-xs text-gray-500 dark:text-gray-400 mb-1">{a.perimetreControles} ({mForm.controleIds.length})</div>
               <div className="max-h-28 overflow-y-auto border border-gray-200 dark:border-gray-700 rounded-lg divide-y divide-gray-100 dark:divide-gray-800">
-                {ctrls.length === 0 ? <div className="px-3 py-2 text-xs text-gray-400">—</div> : ctrls.map(cc => (
+                {ctrls.length === 0 ? <div className="px-3 py-2 text-xs text-gray-500 dark:text-gray-400">—</div> : ctrls.map(cc => (
                   <label key={cc.id} className="flex items-center gap-2 px-3 py-1.5 text-xs cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800">
                     <input type="checkbox" checked={mForm.controleIds.includes(cc.id)} onChange={() => setMForm(f => ({ ...f, controleIds: f.controleIds.includes(cc.id) ? f.controleIds.filter(x => x !== cc.id) : [...f.controleIds, cc.id] }))} />
-                    <span className="font-mono text-gray-400 shrink-0">{cc.niveau}</span>
+                    <span className="font-mono text-gray-500 dark:text-gray-400 shrink-0">{cc.niveau}</span>
                     <span className="text-gray-700 dark:text-gray-200 truncate" title={cc.intitule}>{cc.intitule}</span>
                   </label>
                 ))}
@@ -395,18 +398,18 @@ export default function AuditManager({ canWrite, canFollow = false }: { canWrite
       {/* Barre de filtres des missions */}
       {!loading && totalMissions > 0 && (
         <div className="mb-4 flex flex-wrap gap-2 items-center">
-          <input value={liste.recherche} onChange={e => liste.setRecherche(e.target.value)} placeholder={a.filtreRecherche} className={`${inp} min-w-[200px]`} />
-          <select value={mFiltre.statut} onChange={e => liste.definir({ statut: e.target.value })} className={inp} aria-label={a.filtreStatut}>
+          <Recherche valeur={liste.recherche} onChange={liste.setRecherche} label={a.filtreRecherche} />
+          <select value={mFiltre.statut} onChange={e => liste.definir({ statut: e.target.value })} className="champ-filtre" aria-label={a.filtreStatut}>
             <option value="">{a.filtreStatutTous}</option>
             {MISSION_STATUTS.map(s => <option key={s} value={s}>{lbl(a.missionStatuts, s)}</option>)}
           </select>
-          <select value={mFiltre.type} onChange={e => liste.definir({ type: e.target.value })} className={inp} aria-label={a.typeMission}>
+          <select value={mFiltre.type} onChange={e => liste.definir({ type: e.target.value })} className="champ-filtre" aria-label={a.typeMission}>
             <option value="">{a.filtreTypeTous}</option>
             {MISSION_TYPES.map(tt => <option key={tt} value={tt}>{lbl(a.typeOpt, tt)}</option>)}
           </select>
           {mFiltreActif && (
             <>
-              <span className="text-xs text-gray-400">{a.filtreResultat.replace('{n}', String(liste.pagination?.total ?? missionsAff.length)).replace('{total}', String(totalMissions))}</span>
+              <span className="text-xs text-gray-500 dark:text-gray-400">{a.filtreResultat.replace('{n}', String(liste.pagination?.total ?? missionsAff.length)).replace('{total}', String(totalMissions))}</span>
               <button onClick={() => { liste.setRecherche(''); liste.definir({ q: null, statut: null, type: null }) }} className="text-xs text-ebios-600 hover:underline">✕ {a.filtreEffacer}</button>
             </>
           )}
@@ -419,9 +422,9 @@ export default function AuditManager({ canWrite, canFollow = false }: { canWrite
         </div>
       )}
 
-      {loading ? <p className="text-gray-400">…</p>
-        : totalMissions === 0 ? <p className="text-gray-400 italic">{a.empty}</p>
-        : missionsAff.length === 0 ? <p className="text-gray-400 italic">{a.filtreAucun}</p>
+      {loading ? <p className="text-gray-500 dark:text-gray-400">…</p>
+        : totalMissions === 0 ? <p className="text-gray-500 dark:text-gray-400 italic">{a.empty}</p>
+        : missionsAff.length === 0 ? <p className="text-gray-500 dark:text-gray-400 italic">{a.filtreAucun}</p>
         : (
           <div className="space-y-3">
             {missionsAff.map(m => (
@@ -430,9 +433,9 @@ export default function AuditManager({ canWrite, canFollow = false }: { canWrite
                   <div>
                     <button onClick={() => ouvrir(m)} className="text-left">
                       <span className="font-medium text-gray-800 dark:text-gray-100">{m.intitule}</span>
-                      <span className="ml-2 text-gray-400 text-xs">{openId === m.id ? '▾' : '▸'}</span>
+                      <span className="ml-2 text-gray-500 dark:text-gray-400 text-xs">{openId === m.id ? '▾' : '▸'}</span>
                     </button>
-                    <span className="block text-xs text-gray-400">
+                    <span className="block text-xs text-gray-500 dark:text-gray-400">
                       {jour(m.dateDebut)} → {jour(m.dateFin)}{m.responsable && ` · ${m.responsable}`}
                       {m.type === 'PERIODIQUE' && <span className="ml-1.5 text-ebios-600 dark:text-ebios-300">· {lbl(a.typeOpt, 'PERIODIQUE')}{m.recurrence !== 'NONE' && ` ↻ ${lbl(a.recurrenceOpt, m.recurrence)}`}</span>}
                       {m.synthese.total > 0 && ` · ${a.constatsResume.replace('{r}', String(m.synthese.resolus)).replace('{t}', String(m.synthese.total))}`}
@@ -441,7 +444,7 @@ export default function AuditManager({ canWrite, canFollow = false }: { canWrite
                   </div>
                   <div className="flex items-center gap-2">
                     {m.archiveLe && <span className="text-[11px] px-2 py-0.5 rounded-full font-medium bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-300" title={a.archivage.archivedOn.replace('{d}', jour(m.archiveLe))}>{a.archivage.archived}</span>}
-                    {(m.nbRapports ?? 0) > 0 && <span className="text-[11px] text-gray-400" title={a.archivage.rapportsCount.replace('{n}', String(m.nbRapports))}>📎 {m.nbRapports}</span>}
+                    {(m.nbRapports ?? 0) > 0 && <span className="text-[11px] text-gray-500 dark:text-gray-400" title={a.archivage.rapportsCount.replace('{n}', String(m.nbRapports))}>📎 {m.nbRapports}</span>}
                     <span className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${MISSION_BADGE[m.statut]}`}>{lbl(a.missionStatuts, m.statut)}</span>
                     {canWrite && !m.archiveLe && MISSION_STATUTS.filter(sx => sx !== m.statut && transitionMissionAutorisee(m.statut as never, sx)).map(sx => (
                       <button key={sx} onClick={() => transitionnerMission(m, sx)} disabled={busy} className="btn-secondary text-xs disabled:opacity-50">{lbl(a.missionActions, sx)}</button>
@@ -452,7 +455,7 @@ export default function AuditManager({ canWrite, canFollow = false }: { canWrite
                     {canWrite && m.archiveLe && (
                       <button onClick={() => archiver(m, false)} disabled={busy} className="text-xs text-ebios-600 hover:underline disabled:opacity-50">{a.archivage.unarchive}</button>
                     )}
-                    {canWrite && !m.archiveLe && <button onClick={() => supprimerMission(m.id)} className="text-xs text-red-500 hover:underline">{a.delete}</button>}
+                    {canWrite && !m.archiveLe && <button onClick={() => supprimerMission(m.id)} className="text-xs text-red-600 hover:underline">{a.delete}</button>}
                   </div>
                 </div>
 
@@ -470,13 +473,13 @@ export default function AuditManager({ canWrite, canFollow = false }: { canWrite
                     <div className="mb-3">
                       <div className="text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">{a.archivage.rapportsTitle}</div>
                       {(m.rapports?.length ?? 0) === 0 ? (
-                        <p className="text-xs text-gray-400">{a.archivage.rapportsEmpty}</p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">{a.archivage.rapportsEmpty}</p>
                       ) : (
                         <ul className="space-y-1 mb-1.5">
                           {m.rapports!.map(rp => (
                             <li key={rp.id} className="flex items-center gap-2 text-xs">
                               <a href={`/api/audit/missions/${m.id}/rapports/${rp.id}`} className="text-ebios-600 hover:underline truncate" title={rp.nom}>📎 {rp.nom}</a>
-                              <span className="text-gray-400">({Math.max(1, Math.round(rp.taille / 1024))} Ko)</span>
+                              <span className="text-gray-500 dark:text-gray-400">({Math.max(1, Math.round(rp.taille / 1024))} Ko)</span>
                               {canWrite && !m.archiveLe && <button onClick={() => supprimerRapport(m, rp.id)} className="text-red-400 hover:text-red-600">✕</button>}
                             </li>
                           ))}
@@ -515,7 +518,7 @@ export default function AuditManager({ canWrite, canFollow = false }: { canWrite
                                   <div className="flex gap-1">
                                     {(['OK', 'KO', 'NA'] as ChecklistStatut[]).map(st => (
                                       <button key={st} type="button" onClick={() => setCote(c => c.map((p, j) => j === i ? { ...p, statut: st } : p))}
-                                        className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${pt.statut === st ? CHECK_BADGE[st] : 'bg-gray-100 text-gray-400 dark:bg-gray-800 dark:text-gray-500'}`}>{lbl(a.programmeStatuts, st)}</button>
+                                        className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${pt.statut === st ? CHECK_BADGE[st] : 'bg-gray-100 text-gray-500 dark:text-gray-400 dark:bg-gray-800'}`}>{lbl(a.programmeStatuts, st)}</button>
                                     ))}
                                   </div>
                                   <input value={pt.commentaire ?? ''} onChange={e => setCote(c => c.map((p, j) => j === i ? { ...p, commentaire: e.target.value } : p))} placeholder={a.programmeComment} className={`${inp} text-xs flex-1 min-w-[140px]`} />
@@ -539,7 +542,7 @@ export default function AuditManager({ canWrite, canFollow = false }: { canWrite
                               const r = (m.programmeResultats ?? []).find(x => x.label === label)
                               return (
                                 <li key={i} className="flex items-center gap-2 text-xs">
-                                  {r ? <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${CHECK_BADGE[r.statut]}`}>{lbl(a.programmeStatuts, r.statut)}</span> : <span className="text-[10px] text-gray-400">—</span>}
+                                  {r ? <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${CHECK_BADGE[r.statut]}`}>{lbl(a.programmeStatuts, r.statut)}</span> : <span className="text-[10px] text-gray-500 dark:text-gray-400">—</span>}
                                   <span className="text-gray-700 dark:text-gray-200">{label}</span>
                                   {r?.commentaire && <span className="text-gray-500 dark:text-gray-400 truncate">· {r.commentaire}</span>}
                                 </li>
@@ -551,7 +554,7 @@ export default function AuditManager({ canWrite, canFollow = false }: { canWrite
                     )}
 
                     <div className="flex items-center justify-between mb-2">
-                      <p className="text-sm font-semibold text-gray-700 dark:text-gray-200">{a.constats}{etatListe(constats.length, constatsEnChargement) === 'miseAJour' && <span role="status" className="ml-2 text-xs font-normal text-gray-400">{t.pagination.miseAJour}</span>}</p>
+                      <p className="text-sm font-semibold text-gray-700 dark:text-gray-200">{a.constats}{etatListe(constats.length, constatsEnChargement) === 'miseAJour' && <span role="status" className="ml-2 text-xs font-normal text-gray-500 dark:text-gray-400">{t.pagination.miseAJour}</span>}</p>
                       {canWrite && !showCForm && <button onClick={() => startConstat()} className="btn-secondary text-xs">{a.newConstatBtn}</button>}
                     </div>
 
@@ -559,7 +562,7 @@ export default function AuditManager({ canWrite, canFollow = false }: { canWrite
                       <div className="rounded-lg bg-gray-50 dark:bg-gray-800/40 p-3 mb-3 space-y-2">
                         <input value={cForm.intitule} onChange={e => setCForm(f => ({ ...f, intitule: e.target.value }))} placeholder={a.constatIntitulePlaceholder} className={`${inp} w-full`} />
                         <textarea value={cForm.description} onChange={e => setCForm(f => ({ ...f, description: e.target.value }))} placeholder={a.descriptionPlaceholder} rows={2} className={`${inp} w-full`} />
-                        <p className="text-[11px] text-gray-400">{a.l4.structureHint}</p>
+                        <p className="text-[11px] text-gray-500 dark:text-gray-400">{a.l4.structureHint}</p>
                         <textarea value={cForm.critere} onChange={e => setCForm(f => ({ ...f, critere: e.target.value }))} placeholder={a.l4.critere} rows={2} className={`${inp} w-full`} aria-label={a.l4.critere} />
                         <textarea value={cForm.cause} onChange={e => setCForm(f => ({ ...f, cause: e.target.value }))} placeholder={a.l4.cause} rows={2} className={`${inp} w-full`} aria-label={a.l4.cause} />
                         <textarea value={cForm.consequence} onChange={e => setCForm(f => ({ ...f, consequence: e.target.value }))} placeholder={a.l4.consequence} rows={2} className={`${inp} w-full`} aria-label={a.l4.consequence} />
@@ -612,7 +615,7 @@ export default function AuditManager({ canWrite, canFollow = false }: { canWrite
                         </select>
                       </div>
                     )}
-                    {(() => { const cf = filtrerConstats(constats, cFiltre); const etat = etatListe(constats.length, constatsEnChargement); return etat === 'chargement' ? <p className="text-xs text-gray-400 italic" role="status">{t.pagination.chargement}</p> : etat === 'vide' ? <p className="text-xs text-gray-400 italic">{a.aucunConstat}</p> : cf.length === 0 ? <p className="text-xs text-gray-400 italic">{a.filtreAucun}</p> : (
+                    {(() => { const cf = filtrerConstats(constats, cFiltre); const etat = etatListe(constats.length, constatsEnChargement); return etat === 'chargement' ? <p className="text-xs text-gray-500 dark:text-gray-400 italic" role="status">{t.pagination.chargement}</p> : etat === 'vide' ? <p className="text-xs text-gray-500 dark:text-gray-400 italic">{a.aucunConstat}</p> : cf.length === 0 ? <p className="text-xs text-gray-500 dark:text-gray-400 italic">{a.filtreAucun}</p> : (
                       <ul className="space-y-2">
                         {cf.map(cc => (
                           <li key={cc.id} className="text-sm border-b border-gray-100 dark:border-gray-800 pb-2">
@@ -622,10 +625,10 @@ export default function AuditManager({ canWrite, canFollow = false }: { canWrite
                                 <span className="font-medium text-gray-800 dark:text-gray-100">{cc.intitule}</span>
                                 {cc.source === 'REGULATEUR' && <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded-sm bg-purple-100 text-purple-700">{lbl(a.sources, 'REGULATEUR')}</span>}
                                 {cc.recommandation && <span className="block text-xs text-gray-500 dark:text-gray-400">→ {cc.recommandation}</span>}
-                                <span className="block text-xs text-gray-400">
+                                <span className="block text-xs text-gray-500 dark:text-gray-400">
                                   {cc.responsableAction && `${cc.responsableAction} · `}{cc.echeance && jour(cc.echeance)}
                                   {cc.riskIntitule && ` · ${cc.riskIntitule}`}
-                                  {cc.enRetard && <span className="text-red-500"> · {a.enRetard}</span>}
+                                  {cc.enRetard && <span className="text-red-600"> · {a.enRetard}</span>}
                                 </span>
                               </div>
                               <div className="flex items-center gap-2 whitespace-nowrap">
@@ -633,7 +636,7 @@ export default function AuditManager({ canWrite, canFollow = false }: { canWrite
                                 <button onClick={() => setSuiviId(id => id === cc.id ? null : cc.id)} className="text-xs text-ebios-600 hover:underline">{a.l4.suiviBtn}</button>
                                 {canWrite && <>
                                   <button onClick={() => startConstat(cc)} className="text-xs text-ebios-600 hover:underline">{a.edit}</button>
-                                  <button onClick={() => supprimerConstat(cc.id)} className="text-xs text-red-500 hover:underline">{a.delete}</button>
+                                  <button onClick={() => supprimerConstat(cc.id)} className="text-xs text-red-600 hover:underline">{a.delete}</button>
                                 </>}
                               </div>
                             </div>

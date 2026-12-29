@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useTranslation } from '@/lib/i18n/context'
 
-const field = 'rounded-sm border border-gray-300 bg-white px-2 py-1 text-sm dark:border-gray-600 dark:bg-gray-800'
+const field = 'rounded-lg border border-gray-300 bg-white px-2 py-1 text-sm dark:border-gray-600 dark:bg-gray-800'
 
 export default function AssocierAnalyseCyber({ projetId, canCreate, onLinked, compact = false }: {
   projetId: string; canCreate: boolean; onLinked?: (a: { id: string; nom: string }) => void; compact?: boolean

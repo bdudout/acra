@@ -223,11 +223,11 @@ export default function DeclarationModal({ incident, available, canQualify, onCl
                         return (
                           <label key={f.id} className={`text-sm text-gray-600 ${f.kind === 'text' ? 'sm:col-span-2' : ''}`}>{label} <span className="text-gray-600">({f.art})</span>
                             {f.kind === 'choice'
-                              ? <select aria-label={label} value={String(val)} onChange={e => setField(f.id, e.target.value)} className="mt-1 block w-full px-2 py-1 rounded-sm border border-gray-300 dark:border-gray-600 dark:bg-gray-900 text-sm">
+                              ? <select aria-label={label} value={String(val)} onChange={e => setField(f.id, e.target.value)} className="mt-1 block w-full px-2 py-1 rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-900 text-sm">
                                   <option value="">—</option>
                                   {NIS2_REPONSES.map(r => <option key={r} value={r}>{d.nis2.reponses[r]}</option>)}
                                 </select>
-                              : <textarea aria-label={label} rows={2} maxLength={2000} value={String(val)} placeholder={derived[f.id] ? String(derived[f.id]) : undefined} onChange={e => setField(f.id, e.target.value)} className="mt-1 block w-full px-2 py-1 rounded-sm border border-gray-300 dark:border-gray-600 dark:bg-gray-900 text-sm" />}
+                              : <textarea aria-label={label} rows={2} maxLength={2000} value={String(val)} placeholder={derived[f.id] ? String(derived[f.id]) : undefined} onChange={e => setField(f.id, e.target.value)} className="mt-1 block w-full px-2 py-1 rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-900 text-sm" />}
                           </label>
                         )
                       })}
@@ -247,8 +247,8 @@ export default function DeclarationModal({ incident, available, canQualify, onCl
                     return (
                       <label key={f.id} className={`text-sm text-gray-600 ${f.kind === 'text' && f.key !== 'nature' && f.key !== 'dpo' ? 'sm:col-span-2' : ''}`}>{label} <span className="text-gray-600">({f.art})</span>
                         {f.kind === 'integer'
-                          ? <input type="number" min={0} aria-label={label} value={String(val)} onChange={e => setField(f.id, e.target.value)} className="mt-1 block w-full px-2 py-1 rounded-sm border border-gray-300 dark:border-gray-600 dark:bg-gray-900 text-sm" />
-                          : <textarea aria-label={label} rows={2} maxLength={2000} value={String(val)} onChange={e => setField(f.id, e.target.value)} className="mt-1 block w-full px-2 py-1 rounded-sm border border-gray-300 dark:border-gray-600 dark:bg-gray-900 text-sm" />}
+                          ? <input type="number" min={0} aria-label={label} value={String(val)} onChange={e => setField(f.id, e.target.value)} className="mt-1 block w-full px-2 py-1 rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-900 text-sm" />
+                          : <textarea aria-label={label} rows={2} maxLength={2000} value={String(val)} onChange={e => setField(f.id, e.target.value)} className="mt-1 block w-full px-2 py-1 rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-900 text-sm" />}
                       </label>
                     )
                   })}
@@ -277,7 +277,7 @@ export default function DeclarationModal({ incident, available, canQualify, onCl
         {canQualify && addable.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 border-t border-gray-100 dark:border-gray-700 pt-3">
             <label className="text-sm text-gray-600">{d.addRegulator}
-              <select aria-label={d.addRegulator} value={add} onChange={e => setAdd(e.target.value)} className="ml-2 rounded-sm border border-gray-300 dark:border-gray-600 dark:bg-gray-900 px-2 py-1 text-sm">
+              <select aria-label={d.addRegulator} value={add} onChange={e => setAdd(e.target.value)} className="ml-2 rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-900 px-2 py-1 text-sm">
                 <option value="">{d.addPlaceholder}</option>
                 {addable.map(r => <option key={r.code} value={r.code}>{r.label ?? tr(r.labelKey, r.code)}</option>)}
               </select>
@@ -292,7 +292,7 @@ export default function DeclarationModal({ incident, available, canQualify, onCl
 }
 
 type Labels = { yes: string; no: string; suggestedValue: string; conditionLabel: string }
-const inputCls = 'mt-0.5 block w-full rounded-sm border border-gray-300 dark:border-gray-600 dark:bg-gray-900 px-1.5 py-1 text-sm'
+const inputCls = 'mt-0.5 block w-full rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-900 px-1.5 py-1 text-sm'
 
 /** Champ du glossaire de l'ITS : saisie adaptée au type (liste de valeurs officielles, date-heure, durée JJ:HH:MM…). */
 function FieldInput({ field, stage, value, suggested, onChange, labels }: { field: DoraItsField; stage: DoraStage; value: DeclarationValue | ''; suggested?: DeclarationValue; onChange: (v: DeclarationValue | '') => void; labels: Labels }) {

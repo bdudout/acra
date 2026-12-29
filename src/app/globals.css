@@ -105,9 +105,12 @@
 
 @utility btn-primary {
   /* ── Boutons ──────────────────────────────────────────────────────────────── */
-  @apply bg-ebios-700 hover:bg-ebios-800 text-white font-medium px-4 py-2 rounded-lg
+  @apply bg-ebios-700 hover:bg-ebios-800 text-white text-sm font-medium px-4 py-2 rounded-lg
            transition-colors disabled:opacity-50 disabled:cursor-not-allowed
            focus-visible:ring-2 focus-visible:ring-ebios-600 focus-visible:ring-offset-2;
+  /* Même hauteur partout ; les petits boutons des tableaux gardent la leur. */
+  &:not([class*='py-1'], [class*='text-xs'], [class*='size-']) { @apply min-h-10; }
+  &:is(a, label):not([class*='flex'], [class*='block'], [class*='hidden']) { @apply inline-flex items-center gap-1.5; }
   .dark & {
     /* ebios-600 (et non 500) : blanc sur ebios-500 ≈ 4.47:1 (sous le seuil AA 4.5).
      * ebios-600 monte à ≈ 6.3:1 tout en restant un indigo vif sur fond sombre. */
@@ -157,9 +160,12 @@
 }
 
 @utility btn-secondary {
-  @apply bg-white hover:bg-gray-50 text-gray-700 font-medium px-4 py-2 rounded-lg
+  @apply bg-white hover:bg-gray-50 text-gray-700 text-sm font-medium px-4 py-2 rounded-lg
            border border-gray-300 transition-colors
            focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:ring-offset-2;
+  /* Même hauteur partout ; les petits boutons des tableaux gardent la leur. */
+  &:not([class*='py-1'], [class*='text-xs'], [class*='size-']) { @apply min-h-10; }
+  &:is(a, label):not([class*='flex'], [class*='block'], [class*='hidden']) { @apply inline-flex items-center gap-1.5; }
   .dark & {
     @apply bg-gray-800 hover:bg-gray-700 text-gray-200 border-gray-600
            focus-visible:ring-offset-gray-900;
@@ -167,9 +173,12 @@
 }
 
 @utility btn-danger {
-  @apply bg-red-600 hover:bg-red-700 text-white font-medium px-4 py-2 rounded-lg
+  @apply bg-red-600 hover:bg-red-700 text-white text-sm font-medium px-4 py-2 rounded-lg
            transition-colors
            focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2;
+  /* Même hauteur partout ; les petits boutons des tableaux gardent la leur. */
+  &:not([class*='py-1'], [class*='text-xs'], [class*='size-']) { @apply min-h-10; }
+  &:is(a, label):not([class*='flex'], [class*='block'], [class*='hidden']) { @apply inline-flex items-center gap-1.5; }
   .dark & {
     @apply bg-red-700 hover:bg-red-600 focus-visible:ring-offset-gray-900;
   }
@@ -181,6 +190,13 @@
   .dark & {
     @apply bg-gray-800 border-gray-700 shadow-gray-900/40;
   }
+}
+
+@utility champ-filtre {
+  /* ── Recherche et filtres des listes : même hauteur que les boutons ────────── */
+  @apply min-h-10 max-w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-normal text-gray-900
+           focus:outline-hidden focus:ring-2 focus:ring-ebios-500 pointer-coarse:min-h-11 pointer-coarse:text-base;
+  .dark & { @apply border-gray-600 bg-gray-800 text-gray-100 placeholder-gray-400; }
 }
 
 @utility input {
@@ -347,7 +363,7 @@
 .dark .bg-ebios-200              { background-color: #3730a3 !important; } /* ebios-800 */
 .dark .hover\:bg-ebios-50:hover  { background-color: #312e81 !important; } /* ebios-900 */
 .dark .hover\:bg-ebios-100:hover { background-color: #3730a3 !important; } /* ebios-800 */
-.dark .hover\:bg-ebios-200:hover { background-color: #4338ca !important; } /* ebios-700 */
+.dark .hover\:bg-ebios-200:hover { background-color: #3730a3 !important; } /* ebios-800 : #4338ca ne laissait que 4,2:1 au texte */
 
 /* Texte ebios foncé → version claire pour rester lisible sur fond ebios sombre */
 .dark .text-ebios-600  { color: #b9b4ff !important; } /* accent */
@@ -385,7 +401,7 @@
 /* Hovers sémantiques */
 .dark .hover\:bg-blue-50:hover   { background-color: #1e3a8a !important; } /* blue-900   */
 .dark .hover\:bg-red-50:hover    { background-color: #7f1d1d !important; } /* red-900    */
-.dark .hover\:bg-red-100:hover   { background-color: #991b1b !important; } /* red-800    */
+.dark .hover\:bg-red-100:hover   { background-color: #8a1a1a !important; } /* red-800    */
 
 /* Texte sémantique foncé → version claire pour contraste sur fond sombre
  * Couvre les patterns bg-*-50 + text-*-600 (KPI) et bg-*-100 + text-*-700/800 (badges) */
@@ -423,6 +439,125 @@
 .dark .text-teal-700    { color: #99f6e4 !important; } /* teal-200   */
 .dark .text-teal-800    { color: #ccfbf1 !important; } /* teal-100   */
 .dark .text-amber-900   { color: #fde68a !important; } /* amber-200  */
+
+/* ── Dark mode — survol ─────────────────────────────────────────────────────────
+ * Les règles ci-dessus visent « text-* », pas « hover:text-* » : un lien qui hérite sa couleur devenait noir sur fond
+ * sombre au survol. Une classe « dark:hover:* » explicite garde la main. */
+.dark .hover\:text-gray-900:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-gray-900:not([class*="dark:group-hover:text-"]),
+.dark .hover\:text-slate-900:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-slate-900:not([class*="dark:group-hover:text-"]) { color: #f9fafb !important; }
+.dark .hover\:text-gray-800:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-gray-800:not([class*="dark:group-hover:text-"]),
+.dark .hover\:text-slate-800:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-slate-800:not([class*="dark:group-hover:text-"]) { color: #f3f4f6 !important; }
+.dark .hover\:text-gray-700:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-gray-700:not([class*="dark:group-hover:text-"]),
+.dark .hover\:text-slate-700:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-slate-700:not([class*="dark:group-hover:text-"]) { color: #e5e7eb !important; }
+.dark .hover\:text-gray-600:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-gray-600:not([class*="dark:group-hover:text-"]) { color: #d1d5db !important; }
+.dark .hover\:text-gray-500:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-gray-500:not([class*="dark:group-hover:text-"]) { color: #aab6c8 !important; }
+.dark .hover\:text-ebios-600:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-ebios-600:not([class*="dark:group-hover:text-"]),
+.dark .hover\:text-ebios-700:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-ebios-700:not([class*="dark:group-hover:text-"]),
+.dark .hover\:text-ebios-500:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-ebios-500:not([class*="dark:group-hover:text-"]) { color: #b9b4ff !important; }
+.dark .hover\:text-ebios-800:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-ebios-800:not([class*="dark:group-hover:text-"]),
+.dark .hover\:text-indigo-700:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-indigo-700:not([class*="dark:group-hover:text-"]) { color: #c7d6fe !important; }
+.dark .hover\:text-blue-600:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-blue-600:not([class*="dark:group-hover:text-"]) { color: #93c5fd !important; }
+.dark .hover\:text-blue-700:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-blue-700:not([class*="dark:group-hover:text-"]) { color: #bfdbfe !important; }
+.dark .hover\:text-blue-800:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-blue-800:not([class*="dark:group-hover:text-"]) { color: #dbeafe !important; }
+.dark .hover\:text-orange-600:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-orange-600:not([class*="dark:group-hover:text-"]) { color: #fdba74 !important; }
+.dark .hover\:text-orange-700:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-orange-700:not([class*="dark:group-hover:text-"]) { color: #fed7aa !important; }
+.dark .hover\:text-orange-800:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-orange-800:not([class*="dark:group-hover:text-"]),
+.dark .hover\:text-orange-900:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-orange-900:not([class*="dark:group-hover:text-"]) { color: #ffedd5 !important; }
+.dark .hover\:text-green-600:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-green-600:not([class*="dark:group-hover:text-"]) { color: #86efac !important; }
+.dark .hover\:text-green-700:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-green-700:not([class*="dark:group-hover:text-"]) { color: #bbf7d0 !important; }
+.dark .hover\:text-green-800:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-green-800:not([class*="dark:group-hover:text-"]),
+.dark .hover\:text-green-900:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-green-900:not([class*="dark:group-hover:text-"]) { color: #dcfce7 !important; }
+.dark .hover\:text-red-500:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-red-500:not([class*="dark:group-hover:text-"]),
+.dark .hover\:text-red-600:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-red-600:not([class*="dark:group-hover:text-"]) { color: #fca5a5 !important; }
+.dark .hover\:text-red-700:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-red-700:not([class*="dark:group-hover:text-"]),
+.dark .hover\:text-red-900:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-red-900:not([class*="dark:group-hover:text-"]) { color: #fecaca !important; }
+.dark .hover\:text-red-800:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-red-800:not([class*="dark:group-hover:text-"]) { color: #fee2e2 !important; }
+.dark .hover\:text-amber-600:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-amber-600:not([class*="dark:group-hover:text-"]) { color: #fcd34d !important; }
+.dark .hover\:text-amber-700:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-amber-700:not([class*="dark:group-hover:text-"]),
+.dark .hover\:text-amber-900:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-amber-900:not([class*="dark:group-hover:text-"]) { color: #fde68a !important; }
+.dark .hover\:text-amber-800:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-amber-800:not([class*="dark:group-hover:text-"]),
+.dark .hover\:text-amber-950:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-amber-950:not([class*="dark:group-hover:text-"]) { color: #fef3c7 !important; }
+.dark .hover\:text-yellow-600:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-yellow-600:not([class*="dark:group-hover:text-"]) { color: #fde047 !important; }
+.dark .hover\:text-yellow-700:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-yellow-700:not([class*="dark:group-hover:text-"]) { color: #fef08a !important; }
+.dark .hover\:text-yellow-800:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-yellow-800:not([class*="dark:group-hover:text-"]),
+.dark .hover\:text-yellow-900:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-yellow-900:not([class*="dark:group-hover:text-"]) { color: #fef9c3 !important; }
+.dark .hover\:text-purple-600:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-purple-600:not([class*="dark:group-hover:text-"]) { color: #d8b4fe !important; }
+.dark .hover\:text-purple-700:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-purple-700:not([class*="dark:group-hover:text-"]) { color: #e9d5ff !important; }
+.dark .hover\:text-purple-800:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-purple-800:not([class*="dark:group-hover:text-"]),
+.dark .hover\:text-purple-900:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-purple-900:not([class*="dark:group-hover:text-"]) { color: #f3e8ff !important; }
+.dark .hover\:text-indigo-500:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-indigo-500:not([class*="dark:group-hover:text-"]),
+.dark .hover\:text-indigo-600:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-indigo-600:not([class*="dark:group-hover:text-"]) { color: #a5b4fc !important; }
+.dark .hover\:text-indigo-800:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-indigo-800:not([class*="dark:group-hover:text-"]),
+.dark .hover\:text-indigo-900:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-indigo-900:not([class*="dark:group-hover:text-"]) { color: #e0e9ff !important; }
+.dark .hover\:text-teal-600:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-teal-600:not([class*="dark:group-hover:text-"]) { color: #5eead4 !important; }
+.dark .hover\:text-teal-700:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-teal-700:not([class*="dark:group-hover:text-"]) { color: #99f6e4 !important; }
+.dark .hover\:text-teal-800:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-teal-800:not([class*="dark:group-hover:text-"]) { color: #ccfbf1 !important; }
+.dark .hover\:text-ebios-900:hover:not([class*="dark:hover:text-"]),
+.dark .group:hover .group-hover\:text-ebios-900:not([class*="dark:group-hover:text-"]) { color: #e0e7ff !important; }
+.dark .hover\:bg-gray-200:hover:not([class*="dark:hover:bg-"]) { background-color: #3b4a66 !important; }
+.dark .hover\:bg-slate-50:hover:not([class*="dark:hover:bg-"]) { background-color: #26344e !important; }
+.dark .hover\:bg-slate-100:hover:not([class*="dark:hover:bg-"]) { background-color: #324059 !important; }
+.dark .hover\:bg-amber-50:hover:not([class*="dark:hover:bg-"]) { background-color: #78350f !important; }
+.dark .hover\:bg-amber-100:hover:not([class*="dark:hover:bg-"]) { background-color: #78350f !important; }
+.dark .hover\:bg-amber-200:hover:not([class*="dark:hover:bg-"]) { background-color: #92400e !important; }
+.dark .hover\:bg-green-50:hover:not([class*="dark:hover:bg-"]) { background-color: #14532d !important; }
+.dark .hover\:bg-green-100:hover:not([class*="dark:hover:bg-"]) { background-color: #166534 !important; }
+.dark .hover\:bg-indigo-50:hover:not([class*="dark:hover:bg-"]) { background-color: #312e81 !important; }
+.dark .hover\:bg-indigo-100:hover:not([class*="dark:hover:bg-"]) { background-color: #3730a3 !important; }
+.dark .hover\:bg-blue-100:hover:not([class*="dark:hover:bg-"]) { background-color: #1e40af !important; }
+.dark .hover\:bg-cyan-100:hover:not([class*="dark:hover:bg-"]) { background-color: #155e75 !important; }
+.dark .hover\:bg-purple-300:hover:not([class*="dark:hover:bg-"]) { background-color: #6b21a8 !important; }
+.dark .hover\:bg-purple-50:hover:not([class*="dark:hover:bg-"]) { background-color: #581c87 !important; }
+.dark .hover\:bg-orange-50:hover:not([class*="dark:hover:bg-"]) { background-color: #7c2d12 !important; }
 
 /* ── Dark mode — éléments de formulaire sans classe de texte explicite ────────
  * Les <select> natifs ignorent l'héritage de couleur des parents.

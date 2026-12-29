@@ -20,7 +20,7 @@ const STATUT_BADGE: Record<string, string> = {
   EN_RETARD: 'bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300',
   JAMAIS_AUDITE: 'bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300',
 }
-const inp = 'px-2 py-1.5 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
+const inp = 'px-2 py-1.5 rounded-lg border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
 
 export default function AuditPlanView() {
   const { t } = useTranslation()
@@ -52,7 +52,7 @@ export default function AuditPlanView() {
     await fetch(`/api/audit/univers/${id}`, { method: 'DELETE' }); load()
   }
 
-  if (!data) return <p className="text-sm text-gray-400">…</p>
+  if (!data) return <p className="text-sm text-gray-500 dark:text-gray-400">…</p>
   const s = data.plan.synthese
   const parId = new Map(data.univers.map(u => [u.id, u]))
   const day = (v: string | null) => v ?? '—'
@@ -98,8 +98,8 @@ export default function AuditPlanView() {
         </section>
       )}
 
-      <div className="card overflow-x-auto">
-        {data.plan.entrees.length === 0 ? <p className="p-5 text-sm italic text-gray-400">{l.vide}</p> : (
+      <div role="region" aria-label={l.planTitle} tabIndex={0} className="card overflow-x-auto">
+        {data.plan.entrees.length === 0 ? <p className="p-5 text-sm italic text-gray-500 dark:text-gray-400">{l.vide}</p> : (
           <table className="w-full text-sm">
             <thead><tr className="text-left text-xs uppercase text-gray-500 border-b border-gray-200 dark:border-gray-700">
               <th className="px-4 py-2">{l.colUnivers}</th><th className="px-4 py-2">{l.colRisque}</th><th className="px-4 py-2">{l.colCycle}</th><th className="px-4 py-2">{l.colDerniere}</th><th className="px-4 py-2">{l.colProchaine}</th><th className="px-4 py-2">{l.colStatut}</th><th className="px-4 py-2" />
@@ -109,13 +109,13 @@ export default function AuditPlanView() {
                 const u = parId.get(e.universId)
                 return (
                   <tr key={e.universId} className="border-b border-gray-100 dark:border-gray-800">
-                    <td className="px-4 py-2 font-medium text-gray-800 dark:text-gray-100">{u?.intitule}<span className="block text-xs text-gray-400">{u ? types[u.type] : ''}</span></td>
+                    <td className="px-4 py-2 font-medium text-gray-800 dark:text-gray-100">{u?.intitule}<span className="block text-xs text-gray-500 dark:text-gray-400">{u ? types[u.type] : ''}</span></td>
                     <td className="px-4 py-2 tabular-nums">{u?.risque}</td>
                     <td className="px-4 py-2 tabular-nums">{e.cycleAns}</td>
                     <td className="px-4 py-2 text-xs tabular-nums">{day(e.derniere)}</td>
                     <td className="px-4 py-2 text-xs tabular-nums">{day(e.prochaine)}{e.planifiee && <span className="block text-blue-700 dark:text-blue-300">→ {e.planifiee}</span>}</td>
                     <td className="px-4 py-2"><span className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${STATUT_BADGE[e.statut]}`}>{couv[e.statut]}</span></td>
-                    <td className="px-4 py-2 text-right">{data.canWrite && <button type="button" onClick={() => supprimer(e.universId)} className="text-xs text-red-500 hover:underline">{t.auditInterne.delete}</button>}</td>
+                    <td className="px-4 py-2 text-right">{data.canWrite && <button type="button" onClick={() => supprimer(e.universId)} className="text-xs text-red-600 hover:underline">{t.auditInterne.delete}</button>}</td>
                   </tr>
                 )
               })}

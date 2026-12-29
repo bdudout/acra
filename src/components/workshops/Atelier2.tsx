@@ -341,7 +341,7 @@ export default function Atelier2({ analyseId, initialData, analyse, flashMode, e
                         <span className="min-w-0 flex-1">
                           <span className="block font-medium text-gray-900 wrap-break-word">{s.nom || <em className="font-normal text-gray-600">{t.workshop.a2.srNoName}</em>}</span>
                           <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-600">
-                            {!s.retenu && <span className="rounded border border-gray-300 px-1.5 font-medium text-gray-700">{t.workshop.notRetained}</span>}
+                            {!s.retenu && <span className="rounded-lg border border-gray-300 px-1.5 font-medium text-gray-700">{t.workshop.notRetained}</span>}
                             <Categorie code={s.categorie} label={libelleCategorie(s.categorie)} />
                             <span className="tabular-nums">{t.workshop.a2.srPertLabel} {s.pertinence}/4</span>
                             <span className="tabular-nums">{t.workshop.a2.thOV} : {s.objectifsVises?.length || 0}

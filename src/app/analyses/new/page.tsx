@@ -225,7 +225,7 @@ export default function NewAnalysePage() {
           <h2 id="analyse-section-identite" className="text-xl font-semibold text-gray-900">{t.newAnalysis.sectionIdentite}</h2>
           <ProjetSourcePicker projets={projets} value={projetId} onChange={choisirProjet} />
           <div>
-            <label className="label" htmlFor="analyse-nom">{t.newAnalysis.name} <span className="text-red-500">*</span></label>
+            <label className="label" htmlFor="analyse-nom">{t.newAnalysis.name} <span className="text-red-600">*</span></label>
             <input id="analyse-nom" type="text" required value={form.nom}
               onChange={e => setForm({ ...form, nom: e.target.value })}
               className="input" placeholder={t.newAnalysis.namePh} {...aria('nom')} />
@@ -235,7 +235,7 @@ export default function NewAnalysePage() {
 
           <div className="grid gap-5 sm:grid-cols-2">
           <div>
-            <label className="label" htmlFor="analyse-organisation">{t.newAnalysis.org} <span className="text-red-500">*</span></label>
+            <label className="label" htmlFor="analyse-organisation">{t.newAnalysis.org} <span className="text-red-600">*</span></label>
             <AutocompleteInput id="analyse-organisation" field="organisation" value={form.organisation}
               onChange={v => setForm({ ...form, organisation: v })}
               className="input" placeholder={t.newAnalysis.orgPh} {...aria('organisation')} />
@@ -243,7 +243,7 @@ export default function NewAnalysePage() {
           </div>
 
           <div>
-            <label className="label" htmlFor="analyse-secteur">{t.newAnalysis.sector} <span className="text-red-500">*</span></label>
+            <label className="label" htmlFor="analyse-secteur">{t.newAnalysis.sector} <span className="text-red-600">*</span></label>
             <select id="analyse-secteur" value={form.secteur} required
               onChange={e => setForm({ ...form, secteur: e.target.value, sousSecteurs: normalizeSousSecteurs(e.target.value, form.sousSecteurs) })}
               className="input" {...aria('secteur')}>

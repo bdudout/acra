@@ -216,7 +216,7 @@ function SignInForm() {
         <>
           <div className="flex items-center gap-3 my-4">
             <span className="h-px flex-1 bg-gray-200" />
-            <span className="text-xs uppercase text-gray-400">{t.auth.signIn.ssoOr}</span>
+            <span className="text-xs uppercase text-gray-500 dark:text-gray-400">{t.auth.signIn.ssoOr}</span>
             <span className="h-px flex-1 bg-gray-200" />
           </div>
           <button

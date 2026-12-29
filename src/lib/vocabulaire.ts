@@ -2,7 +2,7 @@
  * vocabulaire.ts — Vocabulaire personnalisable par organisation (lot L5). Module PUR.
  *
  * Renomme des TERMES à l'AFFICHAGE (menu, titres) sans toucher aux clés techniques : chaque terme
- * pointe vers les chemins i18n qu'il remplace. Un libellé peut être général (`*`) ou propre à une
+ * pointe vers les chemins i18n qu'il remplace (`chemin|forme` quand le terme est entouré d'autre texte). Un libellé peut être général (`*`) ou propre à une
  * langue ; à défaut, le libellé livré est conservé. Les 5 langues restent complètes.
  */
 
@@ -14,8 +14,23 @@ export const VOCAB_TERMS = {
   projet: ['nav.projets', 'projets.title'],
   derogation: ['nav.derogations', 'derogations.title'],
   rapports: ['nav.rapports', 'rapports.title'],
+  strategie: ['nav.strategie', 'strategie.ui.titre'],
+  feuilleRoute: ['strategie.feuilleRoute.titre', 'strategie.ui.onglets.feuilleRoute'],
+  strategieAxe: ['strategie.ui.titreAxe', 'strategie.ui.ajouterAxe', 'strategie.ui.aucunAxe|{x} : 0', 'strategie.feuilleRoute.colAxe', 'strategie.ui.champs.axeId',
+    'strategie.evolutions.AJOUT_AXE|+', 'strategie.evolutions.MODIF_AXE|~', 'strategie.evolutions.SUPPR_AXE|-'],
+  strategieAxes: ['strategie.ui.axes', 'strategie.ui.historique.axesAjoutes|+', 'strategie.ui.historique.axesModifies|~', 'strategie.ui.historique.axesSupprimes|-'],
+  strategieObjectif: ['strategie.ui.titreObjectif', 'strategie.ui.ajouterObjectif', 'strategie.ui.aucunObjectif|{x} : 0', 'strategie.feuilleRoute.objectif', 'strategie.feuilleRoute.export.aucunObjectif|{x} : 0',
+    'strategie.evolutions.AJOUT_OBJECTIF|+', 'strategie.evolutions.MODIF_OBJECTIF|~', 'strategie.evolutions.SUPPR_OBJECTIF|-'],
+  strategieObjectifs: ['strategie.ui.objectifs', 'strategie.feuilleRoute.objectifsEchus|{x} (!) : {n}', 'strategie.ui.historique.objectifsAjoutes|+', 'strategie.ui.historique.objectifsModifies|~', 'strategie.ui.historique.objectifsSupprimes|-'],
 } as const satisfies Record<string, readonly string[]>
 export type VocabTerm = keyof typeof VOCAB_TERMS
+
+/** Formes neutres (sans article ni accord) quand le terme n'est pas seul dans le libellé : `chemin|+` ajout, `~` modification, `-` suppression. */
+const FORMES: Record<string, Record<string, string>> = {
+  '+': { fr: '{x} : ajout', en: '{x}: added', de: '{x}: hinzugefügt', es: '{x}: añadido', it: '{x}: aggiunta' },
+  '~': { fr: '{x} : modification', en: '{x}: changed', de: '{x}: geändert', es: '{x}: modificación', it: '{x}: modifica' },
+  '-': { fr: '{x} : suppression', en: '{x}: deleted', de: '{x}: gelöscht', es: '{x}: eliminación', it: '{x}: eliminazione' },
+}
 
 export const VOCAB_LOCALES = ['fr', 'en', 'de', 'es', 'it'] as const
 export type Vocabulaire = Partial<Record<VocabTerm, Record<string, string>>>
@@ -48,7 +63,8 @@ export function applyVocabulaire<T extends object>(t: T, vocab: Vocabulaire, loc
   if (entries.length === 0) return t
   const root = { ...t } as Record<string, unknown>
   for (const [term, label] of entries) {
-    for (const path of VOCAB_TERMS[term]) {
+    for (const cible of VOCAB_TERMS[term]) {
+      const [path, forme] = cible.split('|')
       const parts = path.split('.')
       let cur = root
       for (let i = 0; i < parts.length - 1; i++) {
@@ -58,7 +74,7 @@ export function applyVocabulaire<T extends object>(t: T, vocab: Vocabulaire, loc
         cur = cur[parts[i]] as Record<string, unknown>
       }
       const last = parts[parts.length - 1]
-      if (typeof cur[last] === 'string') cur[last] = label
+      if (typeof cur[last] === 'string') cur[last] = forme ? (FORMES[forme]?.[locale] ?? FORMES[forme]?.fr ?? forme).replace('{x}', () => label) : label
     }
   }
   return root as T

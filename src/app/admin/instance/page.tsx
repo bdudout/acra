@@ -5,13 +5,11 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import Navbar from '@/components/Navbar'
-import AdminNav from '@/components/AdminNav'
+import EspaceParametres from '@/components/EspaceParametres'
 import EnTetePage from '@/components/ui/EnTetePage'
 import SectionRepliable from '@/components/ui/SectionRepliable'
 import { useTranslation } from '@/lib/i18n/context'
 import { isAdminRole } from '@/lib/permissions'
-import ApiKeysManager from '@/components/ApiKeysManager'
-import WebhooksManager from '@/components/WebhooksManager'
 import TachesPlanifiees from '@/components/TachesPlanifiees'
 import { grouperParMenu, menuDuModule, type MenuFonctionnalite } from '@/lib/fonctionnalites-menus'
 import type { GovernableModule } from '@/lib/module-policy'
@@ -47,13 +45,6 @@ export default function AdminInstancePage() {
   useEffect(() => {
     if (status === 'authenticated' && !isAdmin) router.replace('/dashboard')
   }, [status, isAdmin, router])
-
-  // Site de démonstration : clés d'API et webhooks fermés (aucune sortie réelle), cf. lib/demo-garde-fous.
-  const [demo, setDemo] = useState(false)
-  useEffect(() => {
-    if (!isAdmin) return
-    fetch('/api/demo/status').then(r => r.ok ? r.json() : null).then(s => setDemo(s?.demo === true)).catch(() => {})
-  }, [isAdmin])
 
   useEffect(() => {
     if (!isSuperAdmin) return
@@ -165,9 +156,9 @@ export default function AdminInstancePage() {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       <Navbar />
-      <main id="main-content" tabIndex={-1} className="cadre py-8 space-y-6">
-        <AdminNav active="instance" />
-        <EnTetePage titre={t.instanceAdmin.title} sousTitre={t.instanceAdmin.subtitle} />
+      <main id="main-content" tabIndex={-1} className="cadre py-8">
+        <EspaceParametres actif="instance" className="space-y-6">
+        <EnTetePage illustration="G4" titre={t.parametres.entrees.instance.nom} sousTitre={t.instanceAdmin.subtitle} />
 
         {isSuperAdmin && (
           <section className="card p-4 sm:p-6">
@@ -316,8 +307,7 @@ export default function AdminInstancePage() {
           </SectionRepliable>
         )}
 
-        {isAdmin && <ApiKeysManager demo={demo} />}
-        {isAdmin && <WebhooksManager demo={demo} />}
+      </EspaceParametres>
       </main>
     </div>
   )

@@ -39,7 +39,7 @@ export default function SousSecteursPicker({ secteur, value, onChange, disabled 
 
   return (
     <fieldset className="space-y-1.5">
-      <legend className="label">{t.newAnalysis.subSector} <span className="text-gray-400 font-normal">({t.optional})</span></legend>
+      <legend className="label">{t.newAnalysis.subSector} <span className="text-gray-500 dark:text-gray-400 font-normal">({t.optional})</span></legend>
       <p className="text-xs text-gray-500">{t.newAnalysis.subSectorsMulti.replace('{max}', String(MAX_SOUS_SECTEURS))}</p>
       <div className="grid gap-1 sm:grid-cols-2">{own.map(item)}</div>
       <p className="text-xs text-gray-500">{t.newAnalysis.subSectorHint}</p>

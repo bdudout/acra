@@ -63,7 +63,7 @@ export default function PhaseGuidance({ intro, points, title, hideLabel, showLab
         <button
           type="button"
           onClick={() => toggle(true)}
-          className="text-xs text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+          className="text-xs text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-300"
         >
           {hideLabel}
         </button>

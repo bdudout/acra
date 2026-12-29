@@ -5,6 +5,7 @@
 // Spec : docs/specs/strategie-cyber-it-resilience.md.
 import { z } from 'zod'
 import { ACTION_SOURCES } from './action-items'
+import { CLES_MODELES } from './strategie-modeles-cles'
 
 export const STRATEGIE_TYPES = ['CYBER', 'IT', 'RESILIENCE', 'INTEGREE'] as const
 export type StrategieType = (typeof STRATEGIE_TYPES)[number]
@@ -25,7 +26,7 @@ export const JUSTIFICATION_MAX = 2000
 export const STRATEGIE_ERREURS = [
   'cadre_fige', 'strategie_validee', 'strategie_archivee', 'justification_requise', 'transition_invalide',
   'source_introuvable', 'deja_rattache', 'module_inactif', 'not_found', 'forbidden',
-  'identifiants_invalides', 'version_en_cours', 'axe_non_vide', 'kri_introuvable',
+  'identifiants_invalides', 'version_en_cours', 'axe_non_vide', 'kri_introuvable', 'modele_introuvable',
 ] as const
 
 // ─── Saisies ─────────────────────────────────────────────────────────────────
@@ -52,7 +53,12 @@ const strategieChamps = {
   periodeFin: dateOpt,
   ...identifiants,
 }
-export const strategieCreateSchema = z.object(strategieChamps).refine(periodeCoherente, { path: ['periodeFin'], message: 'periode' })
+/** Point de départ facultatif : stratégie type livrée, ou axes repris d'un référentiel (lib/strategie-modeles). */
+const modele = z.discriminatedUnion('source', [
+  z.object({ source: z.literal('TYPE'), cle: z.enum(CLES_MODELES) }),
+  z.object({ source: z.literal('REFERENTIEL'), code: texte(100), exigences: z.boolean().default(false) }),
+]).optional()
+export const strategieCreateSchema = z.object({ ...strategieChamps, modele }).refine(periodeCoherente, { path: ['periodeFin'], message: 'periode' })
 export const strategieUpdateSchema = z.object(strategieChamps).partial().refine(periodeCoherente, { path: ['periodeFin'], message: 'periode' })
 
 export const axeSchema = z.object({

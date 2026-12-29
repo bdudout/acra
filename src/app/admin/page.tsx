@@ -6,7 +6,7 @@ import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Navbar from '@/components/Navbar'
-import AdminNav from '@/components/AdminNav'
+import EspaceParametres from '@/components/EspaceParametres'
 import VersionCard from '@/components/VersionCard'
 import EnTetePage from '@/components/ui/EnTetePage'
 import { type UserRole, isAdminRole, ROLES_ATTRIBUABLES } from '@/lib/permissions'
@@ -53,6 +53,7 @@ export default function AdminDashboardPage() {
   const [loading, setLoading] = useState(true)
 
   const currentRole = (session?.user as any)?.role ?? 'ANALYSTE'
+  const superAdmin = currentRole === 'SUPER_ADMIN'
 
   useEffect(() => {
     if (status === 'loading') return
@@ -102,9 +103,9 @@ export default function AdminDashboardPage() {
       <Navbar />
       <main id="main-content" className="cadre py-8">
 
-        <AdminNav active="dashboard" />
+        <EspaceParametres actif="plateforme">
 
-        <EnTetePage titre={t.adminDashboard.title} sousTitre={t.adminDashboard.subtitle} />
+        <EnTetePage illustration="G1" titre={t.parametres.entrees.plateforme.nom} sousTitre={t.adminDashboard.subtitle} />
 
         {/* Version & mises à jour (super-admin) */}
         {currentRole === 'SUPER_ADMIN' && <VersionCard />}
@@ -196,6 +197,7 @@ export default function AdminDashboardPage() {
               <div className="text-sm text-gray-600">{t.adminDashboard.scUsersDesc}</div>
             </div>
           </Link>
+          {superAdmin && (
           <Link href="/admin/security" className="card p-4 hover:border-ebios-300 flex items-start gap-3">
             <span className="shrink-0 text-ebios-700"><ShieldCheck size={24} aria-hidden="true" /></span>
             <div>
@@ -203,6 +205,7 @@ export default function AdminDashboardPage() {
               <div className="text-sm text-gray-600">{t.adminDashboard.scSecurityDesc}</div>
             </div>
           </Link>
+          )}
           <Link href="/admin/audit" className="card p-4 hover:border-ebios-300 flex items-start gap-3">
             <span className="shrink-0 text-ebios-700"><ClipboardList size={24} aria-hidden="true" /></span>
             <div>
@@ -210,6 +213,7 @@ export default function AdminDashboardPage() {
               <div className="text-sm text-gray-600">{t.adminDashboard.scAuditDesc}</div>
             </div>
           </Link>
+          {superAdmin && (
           <Link href="/admin/instance" className="card p-4 hover:border-ebios-300 flex items-start gap-3">
             <span className="shrink-0 text-ebios-700"><Server size={24} aria-hidden="true" /></span>
             <div>
@@ -217,7 +221,10 @@ export default function AdminDashboardPage() {
               <div className="text-sm text-gray-600">{t.adminDashboard.scInstanceDesc}</div>
             </div>
           </Link>
+          )}
         </div>
+
+      </EspaceParametres>
 
       </main>
     </div>

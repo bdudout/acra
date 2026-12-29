@@ -20,6 +20,7 @@ import RopaIdentiteCard, { type DonneesIdentite } from '@/components/RopaIdentit
 import EnTetePage from '@/components/ui/EnTetePage'
 import MenuActions from '@/components/ui/MenuActions'
 import { useFocusFormulaire } from '@/lib/use-focus-formulaire'
+import Illustration from '@/components/ui/Illustration'
 
 interface Evaluation { complet: boolean; champsManquants: string[]; pia: { requis: boolean; niveau?: 'REQUISE' | 'A_EXAMINER' | 'NON'; motifs: string[] }; alerteAipd?: 'A_LANCER' | 'JUSTIFICATION_REQUISE' | null }
 interface Traitement {
@@ -79,7 +80,7 @@ export default function RopaManager() {
   }
   useEffect(() => { reload() }, [])
 
-  const inp = 'px-2 py-1.5 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-base w-full'
+  const inp = 'px-2 py-1.5 rounded-lg border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-base w-full'
   // Sous 1024 px, chaque traitement devient une carte : les rôles ARIA gardent la structure de tableau.
   const cellule = 'block py-1 lg:table-cell lg:px-3 lg:py-3'
   const intitule = (texte: string) => <span className="mr-1 text-gray-600 lg:hidden dark:text-gray-300">{texte} :</span>
@@ -218,7 +219,7 @@ export default function RopaManager() {
 
       {/* Liste */}
       {loading ? <p className="text-sm text-gray-600 dark:text-gray-300">…</p>
-        : items.length === 0 ? <p className="text-base text-gray-600 dark:text-gray-300">{r.empty}</p>
+        : items.length === 0 ? <div className="py-6 text-center text-base text-gray-600 dark:text-gray-300"><Illustration id="V14" />{r.empty}</div>
         : (
           <div className="card">
             <table role="table" aria-label={r.title} className="block w-full text-sm lg:table">

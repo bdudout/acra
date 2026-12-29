@@ -5,7 +5,8 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import Navbar from '@/components/Navbar'
-import AdminNav from '@/components/AdminNav'
+import EspaceParametres from '@/components/EspaceParametres'
+import EnTetePage from '@/components/ui/EnTetePage'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import Switch from '@/components/Switch'
 import { useTranslation } from '@/lib/i18n/context'
@@ -151,10 +152,9 @@ export default function DemoAdminPage() {
     <div className="min-h-screen bg-gray-50">
       <Navbar />
       <main id="main-content" className="cadre py-8">
-        <AdminNav active="demo" />
+        <EspaceParametres actif="demo">
 
-        <h1 className="text-2xl font-bold text-gray-900 mb-1">{d.title}</h1>
-        <p className="text-gray-500 text-sm mb-6">{d.subtitle}</p>
+        <EnTetePage illustration="G10" titre={t.parametres.entrees.demo.nom} sousTitre={d.subtitle} />
 
         {error && <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-3 text-sm mb-4"><AlertTriangle size={15} className="inline align-[-0.15em] mr-1 text-amber-600" aria-hidden="true" /> {error}</div>}
 
@@ -244,7 +244,7 @@ export default function DemoAdminPage() {
 
               <div className="max-h-80 overflow-auto border border-gray-100 rounded-lg">
                 {upcoming.length === 0 ? (
-                  <p className="text-sm text-gray-400 p-4">{d.noOrgs}</p>
+                  <p className="text-sm text-gray-500 dark:text-gray-400 p-4">{d.noOrgs}</p>
                 ) : (
                   <table className="w-full text-sm">
                     <thead className="bg-gray-50 text-gray-500 text-xs sticky top-0">
@@ -276,6 +276,7 @@ export default function DemoAdminPage() {
             </div>
           </div>
         ) : null}
+      </EspaceParametres>
       </main>
 
       {confirmingPurge && (

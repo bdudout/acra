@@ -43,8 +43,8 @@ export default function RapprochementEntitesPanel({ entites, onTermine, onFermer
     charger()
   }
 
-  const champ = 'block w-full rounded-sm border border-gray-300 bg-white px-2 py-1 text-sm dark:bg-gray-800 dark:border-gray-600'
-  const badge = { EXACTE: 'text-green-700 dark:text-green-300', PROCHE: 'text-amber-700 dark:text-amber-300', AUCUNE: 'text-gray-400' } as const
+  const champ = 'block w-full rounded-lg border border-gray-300 bg-white px-2 py-1 text-sm dark:bg-gray-800 dark:border-gray-600'
+  const badge = { EXACTE: 'text-green-700 dark:text-green-300', PROCHE: 'text-amber-700 dark:text-amber-300', AUCUNE: 'text-gray-500 dark:text-gray-400' } as const
 
   return (
     <div className="rounded-sm border border-gray-200 dark:border-gray-700 p-3 space-y-3" role="region" aria-label={r.titre}>
@@ -57,7 +57,7 @@ export default function RapprochementEntitesPanel({ entites, onTermine, onFermer
       </div>
       {resultat && <p role="status" className="text-sm text-green-700 dark:text-green-300">{resultat}</p>}
       {erreur && <p role="alert" className="text-sm text-red-600">{erreur}</p>}
-      {!propositions ? <p className="text-sm text-gray-400">…</p> : propositions.length === 0 ? <p className="text-sm italic text-gray-400">{r.rien}</p> : (
+      {!propositions ? <p className="text-sm text-gray-500 dark:text-gray-400">…</p> : propositions.length === 0 ? <p className="text-sm italic text-gray-500 dark:text-gray-400">{r.rien}</p> : (
         <>
           <button type="button" onClick={() => setChoix({ ...choix, ...exactes(propositions) })} className="text-xs text-ebios-700 dark:text-ebios-300 underline">{r.toutesExactes}</button>
           <div className="overflow-x-auto">

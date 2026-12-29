@@ -1,7 +1,9 @@
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { redirect } from 'next/navigation'
-import Link from 'next/link'
+import EspaceParametres from '@/components/EspaceParametres'
+import { superAdminSansOrganisation } from '@/lib/choisir-organisation'
+import ChoisirOrganisation from '@/components/ChoisirOrganisation'
 import Navbar from '@/components/Navbar'
 import EnTetePage from '@/components/ui/EnTetePage'
 import { getServerT } from '@/lib/i18n'
@@ -25,6 +27,7 @@ export default async function ConfigurationEntitesPage() {
 
   const scope = await getAnalyseScope(userId, instanceRole)
   const orgId = scope.activeOrgId
+  if (superAdminSansOrganisation(instanceRole, orgId)) return <ChoisirOrganisation />
   if (!orgId) redirect('/dashboard')
   // Rôle EFFECTIF dans l'org active : réservé à l'admin.
   const role = await getEffectiveRoleForOrg(userId, instanceRole, orgId)
@@ -38,9 +41,9 @@ export default async function ConfigurationEntitesPage() {
     <div className="min-h-screen bg-gray-50">
       <Navbar />
       <main id="main-content" className="cadre py-8">
-        <EnTetePage
-          avant={<Link href="/configuration" className="text-ebios-700 hover:underline">← {t.config.retourConfiguration}</Link>}
-          titre={t.entites.title}
+        <EspaceParametres actif="entites">
+        <EnTetePage illustration="B6"
+          titre={t.parametres.entrees.entites.nom}
           sousTitre={t.entites.subtitle}
         />
         {/* Cumul des rôles RSSI / RM / analyste : expliqué là où l'on attribue les rôles. */}
@@ -49,6 +52,7 @@ export default async function ConfigurationEntitesPage() {
         <div className="mt-6"><ReferentielEntites /></div>
         {/* Connecteur d'annuaire : réglage rare, replié. */}
         <div className="mt-6"><EntitySyncManager orgId={orgId} demo={demo} ouvertParDefaut={demo} /></div>
+        </EspaceParametres>
       </main>
     </div>
   )

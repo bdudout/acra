@@ -19,7 +19,7 @@ export default function RiskTiersPanel({ riskId }: { riskId: string }) {
   if (!services.length) return null
   const a3 = t.workshop.a3
   const zone: Record<string, string> = { danger: a3.radar.zoneDanger, controle: a3.radar.zoneControle, veille: a3.radar.zoneVeille }
-  const badge = (n: Niveau) => (n ? <span className={`rounded-full px-2 py-0.5 ${ZONE_BADGE[n.zone]}`}>{`${n.menace.toLocaleString(locale, { maximumFractionDigits: 2 })} — ${zone[n.zone] ?? n.zone}`}</span> : <span className="text-gray-400">{t.tierEval.nonCote}</span>)
+  const badge = (n: Niveau) => (n ? <span className={`rounded-full px-2 py-0.5 ${ZONE_BADGE[n.zone]}`}>{`${n.menace.toLocaleString(locale, { maximumFractionDigits: 2 })} — ${zone[n.zone] ?? n.zone}`}</span> : <span className="text-gray-500 dark:text-gray-400">{t.tierEval.nonCote}</span>)
   return (
     <section className="mt-4" aria-label={t.tierEval.servicesRattaches}>
       <h4 className="text-sm font-semibold text-gray-800 dark:text-gray-100">{t.tierEval.servicesRattaches}</h4>

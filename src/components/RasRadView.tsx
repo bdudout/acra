@@ -15,6 +15,7 @@ import EnTetePage from '@/components/ui/EnTetePage'
 import MenuActions from '@/components/ui/MenuActions'
 import type { Voyant } from '@/lib/ras-rad'
 import type { RasExportData } from '@/lib/ras-export'
+import Illustration from '@/components/ui/Illustration'
 
 export interface RasRadData {
   global: Voyant
@@ -42,11 +43,13 @@ export default function RasRadView({ data }: { data: RasRadData }) {
 
   return (
     <div className="space-y-6">
-      <EnTetePage titre={a.title} sousTitre={<p className="max-w-3xl">{a.subtitle}</p>} actions={
+      <EnTetePage titre={a.title} sousTitre={<p className="max-w-3xl">{a.subtitle}</p>} actions={<>
         <MenuActions libelle={t.nav.exporter} Icone={Download} actions={[
           { libelle: a.exportRasRad, href: '/api/appetence/export' },
           data.modules.registre && { libelle: a.exportRas, href: '/api/appetit/ras' },
-        ]} />} />
+        ]} />
+        <Illustration id="B3" className="h-[84px] w-28 max-sm:hidden! lg:order-first" />
+      </>} />
       <ModuleGuide guide={a.guide} replie />
 
       {/* ── RAD ── */}

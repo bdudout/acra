@@ -198,7 +198,7 @@ export default function ReferentielsManager({ canManage }: { canManage: boolean 
       {domainesPresents.length > 1 && (
         <label className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-medium text-gray-700">
           <span>{r.champ.domaine}</span>
-          <select className="min-h-10 max-w-full px-3 py-2 text-base font-normal pointer-coarse:min-h-11 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+          <select className="champ-filtre"
             value={filterDomaine} onChange={e => setFilterDomaine(e.target.value)}>
             <option value="">{r.tousDomaines}</option>
             {domainesPresents.map(d => <option key={d} value={d}>{dLabel(d)}</option>)}

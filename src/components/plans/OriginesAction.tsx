@@ -19,7 +19,7 @@ export default function OriginesAction({ origine, origines = [] }: { origine: Ac
         <span>{origine === 'orpheline' && <span aria-hidden="true">⚠ </span>}{t.plansActions.origines[origine]}</span>
         {autres > 0 && (
           <button type="button" aria-expanded={ouvert} aria-controls={id} onClick={() => setOuvert(o => !o)}
-            className="inline-flex min-h-6 min-w-6 items-center justify-center rounded-sm border border-gray-300 px-1.5 font-medium text-gray-900 hover:bg-gray-50 pointer-coarse:min-h-11 pointer-coarse:min-w-11">
+            className="inline-flex min-h-6 min-w-6 items-center justify-center rounded-lg border border-gray-300 px-1.5 font-medium text-gray-900 hover:bg-gray-50 pointer-coarse:min-h-11 pointer-coarse:min-w-11">
             {`+${autres} `}<span className="sr-only">{t.plansActions.liste.autresOrigines}</span>
           </button>
         )}

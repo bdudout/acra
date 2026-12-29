@@ -10,7 +10,7 @@ import { FICHIER_PROJET_TYPES } from '@/lib/fichiers-projet'
 import { MAX_DOCUMENT_SIZE } from '@/lib/document'
 
 interface Fichier { id: string; titre: string; type: string; fichierNom: string; mime: string; taille: number; createdAt: string }
-const field = 'rounded-sm border border-gray-300 bg-white px-2 py-1.5 text-sm dark:bg-gray-800 dark:border-gray-600'
+const field = 'rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm dark:bg-gray-800 dark:border-gray-600'
 
 export default function FichiersProjet({ analyseId, editable }: { analyseId: string; editable: boolean }) {
   const { t } = useTranslation()
@@ -53,13 +53,13 @@ export default function FichiersProjet({ analyseId, editable }: { analyseId: str
     <section className="card mt-5 p-6">
       <h2 className="flex items-center gap-1.5 text-base font-semibold text-gray-800 dark:text-gray-100"><Paperclip size={16} aria-hidden="true" />{f.title}</h2>
       <p className="mt-1 mb-4 text-sm text-gray-500 dark:text-gray-400">{f.intro}</p>
-      {fichiers == null ? null : fichiers.length === 0 ? <p className="text-sm italic text-gray-400">{f.vide}</p> : (
+      {fichiers == null ? null : fichiers.length === 0 ? <p className="text-sm italic text-gray-500 dark:text-gray-400">{f.vide}</p> : (
         <ul className="divide-y divide-gray-100 dark:divide-gray-800">
           {fichiers.map(x => (
             <li key={x.id} className="flex items-center gap-3 py-2 text-sm">
               <a href={`${base}/${x.id}`} className="flex flex-1 items-center gap-1.5 text-ebios-700 hover:underline"><Download size={14} aria-hidden="true" />{x.titre}</a>
               <span className="text-xs text-gray-500">{types[x.type] ?? x.type} · {x.fichierNom} · {taille(x.taille)}</span>
-              {editable && <button type="button" aria-label={`${f.supprimer} — ${x.titre}`} onClick={() => supprimer(x.id)} className="p-1 text-gray-400 hover:text-red-600"><Trash2 size={14} aria-hidden="true" /></button>}
+              {editable && <button type="button" aria-label={`${f.supprimer} — ${x.titre}`} onClick={() => supprimer(x.id)} className="p-1 text-gray-500 dark:text-gray-400 hover:text-red-600"><Trash2 size={14} aria-hidden="true" /></button>}
             </li>
           ))}
         </ul>

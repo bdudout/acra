@@ -36,7 +36,7 @@ export default function RiskFiltersBar({
   // Téléphone : les listes se déplient à la demande (toujours visibles à partir de 640 px).
   const [ouvert, setOuvert] = useState(false)
   const id = useId()
-  const sel = 'w-full max-w-full min-w-0 truncate px-2 py-1.5 min-h-10 rounded-lg bg-white border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
+  const sel = 'champ-filtre w-full max-w-full min-w-0 truncate'
 
   return (
     <div className="card p-3 mb-5">
@@ -50,9 +50,9 @@ export default function RiskFiltersBar({
         {onExport && (
           <div className="ml-auto flex flex-wrap items-center gap-1.5">
             <span className="text-sm text-gray-600 dark:text-gray-300">{f.exportLabel}</span>
-            <button type="button" onClick={() => onExport('csv')} className="btn-secondary px-3 py-1 text-sm pointer-coarse:min-h-11">{f.csv}</button>
-            <button type="button" onClick={() => onExport('xlsx')} className="btn-secondary px-3 py-1 text-sm pointer-coarse:min-h-11">{f.xlsx}</button>
-            <button type="button" onClick={() => onExport('pdf')} className="btn-secondary px-3 py-1 text-sm pointer-coarse:min-h-11">{f.pdf}</button>
+            <button type="button" onClick={() => onExport('csv')} className="btn-secondary pointer-coarse:min-h-11">{f.csv}</button>
+            <button type="button" onClick={() => onExport('xlsx')} className="btn-secondary pointer-coarse:min-h-11">{f.xlsx}</button>
+            <button type="button" onClick={() => onExport('pdf')} className="btn-secondary pointer-coarse:min-h-11">{f.pdf}</button>
           </div>
         )}
       </div>
@@ -68,7 +68,7 @@ export default function RiskFiltersBar({
         </select>
 
         {referentiel.length > 0
-          ? <div className="min-w-0 [&>span]:w-full [&_select]:min-h-10 [&_select]:w-full [&_select]:rounded-lg"><FiltreEntite entites={referentiel} valeur={filters.entiteId ?? ''} sousEntites={filters.sousEntites !== false}
+          ? <div className="min-w-0 [&>span]:w-full [&_select]:w-full"><FiltreEntite entites={referentiel} valeur={filters.entiteId ?? ''} sousEntites={filters.sousEntites !== false}
               onChange={(entiteId, sous) => set({ entite: null, entiteId: entiteId || null, sousEntites: sous })} /></div>
           : <select value={filters.entite ?? ''} onChange={e => set({ entite: e.target.value || null })} className={sel} aria-label={f.allEntities}>
               <option value="">{f.allEntities}</option>

@@ -63,14 +63,14 @@ export default function TaxonomieEditor({ initial, disabled = false }: { initial
       <div className="space-y-2">
         {rows.map((r, i) => (
           <div key={r.code} className="flex items-center gap-2">
-            <span className="text-xs text-gray-400 w-6 text-right">{i + 1}</span>
+            <span className="text-xs text-gray-500 dark:text-gray-400 w-6 text-right">{i + 1}</span>
             <input
               value={r.label ?? ''}
               onChange={e => setLabel(r.code, e.target.value)}
               disabled={disabled}
               placeholder={t.taxonomie.categoryPlaceholder}
               aria-label={`${t.taxonomie.categoryPlaceholder} ${i + 1}`}
-              className="flex-1 px-2 py-1.5 rounded-sm border border-gray-300 text-sm"
+              className="flex-1 px-2 py-1.5 rounded-lg border border-gray-300 text-sm"
             />
             {(() => {
               // Catégories de Bâle : « Bâle n » + libellé de référence (t.taxonomie.bale.n),
@@ -78,15 +78,15 @@ export default function TaxonomieEditor({ initial, disabled = false }: { initial
               const n = /^BALE_([1-7])$/.exec(r.code)?.[1]
               const baleLabel = n ? (t.taxonomie.bale as Record<string, string>)[n] : undefined
               return (
-                <span className="text-[10px] font-mono text-gray-400 w-16 truncate" title={baleLabel ?? r.code}>
+                <span className="text-[10px] font-mono text-gray-500 dark:text-gray-400 w-16 truncate" title={baleLabel ?? r.code}>
                   {baleLabel ? `${t.taxonomie.baleShort} ${n}` : r.code}
                 </span>
               )
             })()}
             {!disabled && (
               <>
-                <button type="button" onClick={() => move(r.code, -1)} disabled={i === 0} className="text-gray-400 hover:text-gray-700 disabled:opacity-30 px-1" aria-label={t.a11y.moveUp}>↑</button>
-                <button type="button" onClick={() => move(r.code, 1)} disabled={i === rows.length - 1} className="text-gray-400 hover:text-gray-700 disabled:opacity-30 px-1" aria-label={t.a11y.moveDown}>↓</button>
+                <button type="button" onClick={() => move(r.code, -1)} disabled={i === 0} className="text-gray-500 dark:text-gray-400 hover:text-gray-700 disabled:opacity-30 px-1" aria-label={t.a11y.moveUp}>↑</button>
+                <button type="button" onClick={() => move(r.code, 1)} disabled={i === rows.length - 1} className="text-gray-500 dark:text-gray-400 hover:text-gray-700 disabled:opacity-30 px-1" aria-label={t.a11y.moveDown}>↓</button>
                 <button type="button" onClick={() => remove(r.code)} className="text-red-400 hover:text-red-600 px-1" aria-label={t.delete}>✕</button>
               </>
             )}

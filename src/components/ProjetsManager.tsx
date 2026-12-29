@@ -4,6 +4,7 @@
 // Recherche rapide, filtre par statut et tri par colonne (lib/projets-liste) ; le lancement d'un projet se fait dans
 // sa page dédiée (/projets/nouveau) ; le portefeuille (domaines × projets) reste disponible en export Excel.
 
+import Recherche from '@/components/ui/Recherche'
 import { useId, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { ArrowDown, ArrowUp, Download, Plus } from 'lucide-react'
@@ -66,11 +67,9 @@ export default function ProjetsManager({ projets, canCreate, titre, sousTitre }:
       <ModuleGuide guide={p.guide} replie />
       {projets.length > 0 && (
         <div className="flex flex-wrap items-end gap-3">
-          <label className="w-full text-sm text-gray-700 dark:text-gray-300 sm:w-72">{p.search}
-            <input aria-label={p.search} type="search" value={q} placeholder={p.searchPlaceholder} onChange={e => setQ(e.target.value)} className={`${field} mt-1`} />
-          </label>
+          <Recherche valeur={q} onChange={setQ} label={p.search} exemple={p.searchPlaceholder} />
           <label className="w-full text-sm text-gray-700 dark:text-gray-300 sm:w-56">{p.statutFilter}
-            <select aria-label={p.statutFilter} value={statut} onChange={e => setStatut(e.target.value)} className={`${field} mt-1`}>
+            <select aria-label={p.statutFilter} value={statut} onChange={e => setStatut(e.target.value)} className="champ-filtre mt-1 block w-full">
               <option value="">{p.allStatuts}</option>
               {statuts.map(s => <option key={s} value={s}>{statusLabels[s] ?? s}</option>)}
             </select>

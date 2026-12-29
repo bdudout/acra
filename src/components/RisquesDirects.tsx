@@ -249,7 +249,7 @@ export default function RisquesDirects({ analyseId, orgId, editable, suggestions
   const niveauBadge = (label: string, g: number, v: number) => {
     const seuil = scaleSeuil(g, v, scaleCfg)
     return <span role="status" aria-label={`${label} : ${nomPalier(seuil.label)} (${g * v})`} className="mt-1 inline-flex items-center gap-1 rounded-full border border-gray-200 bg-white px-2 py-0.5 text-xs font-medium text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100">
-      {seuilDot(seuil.couleur)}{nomPalier(seuil.label)}<span className="font-normal text-gray-400 tabular-nums">· {g * v}</span>
+      {seuilDot(seuil.couleur)}{nomPalier(seuil.label)}<span className="font-normal text-gray-500 dark:text-gray-400 tabular-nums">· {g * v}</span>
     </span>
   }
   // Étape de cotation (brut / actuel / résiduel) : G et V avec libellé du niveau, bornés par l'étape précédente ;
@@ -258,7 +258,7 @@ export default function RisquesDirects({ analyseId, orgId, editable, suggestions
     const L = LEVELS[level]
     const c = cotations(r)[level]
     const borne = bornesCotation(r)[level]
-    const sel = 'w-31 px-1 py-1 rounded-sm border border-gray-300 text-xs dark:bg-gray-900 dark:border-gray-600 disabled:opacity-60'
+    const sel = 'w-31 px-1 py-1 rounded-lg border border-gray-300 text-xs dark:bg-gray-900 dark:border-gray-600 disabled:opacity-60'
     // Valeur saisie avant un passage de l'échelle de 5 à 4 niveaux : conservée affichable.
     const opts = (cur: number) => (echelle.includes(cur) ? echelle : [...echelle, cur])
     const option = (n: number, max: number, lib: string | undefined) => (
@@ -340,20 +340,20 @@ export default function RisquesDirects({ analyseId, orgId, editable, suggestions
         <div className="flex flex-wrap items-end gap-3 mb-4">
           <label className="text-xs text-gray-500 dark:text-gray-400 flex-1 min-w-48">{m.colNom}
             <input value={nom} onChange={e => setNom(e.target.value)} placeholder={m.nomPlaceholder}
-              className="block mt-1 w-full px-2 py-1.5 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm" />
+              className="block mt-1 w-full px-2 py-1.5 rounded-lg border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm" />
           </label>
           {showAddScoring && <label className="text-xs text-gray-500 dark:text-gray-400">{m.colGravite}
-            <select value={gravite} onChange={e => setGravite(Number(e.target.value))} className="block mt-1 px-2 py-1.5 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm">
+            <select value={gravite} onChange={e => setGravite(Number(e.target.value))} className="block mt-1 px-2 py-1.5 rounded-lg border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm">
               {echelle.map(n => <option key={n} value={n}>{n}</option>)}
             </select>
           </label>}
           {showAddScoring && <label className="text-xs text-gray-500 dark:text-gray-400">{m.colVraisemblance}
-            <select value={vraisemblance} onChange={e => setVraisemblance(Number(e.target.value))} className="block mt-1 px-2 py-1.5 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm">
+            <select value={vraisemblance} onChange={e => setVraisemblance(Number(e.target.value))} className="block mt-1 px-2 py-1.5 rounded-lg border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm">
               {echelle.map(n => <option key={n} value={n}>{n}</option>)}
             </select>
           </label>}
           {p360 && <label className="text-xs text-gray-500 dark:text-gray-400">{p360.colDomaine}
-            <select aria-label={p360.newRiskDomain} value={newDomaine} onChange={e => setNewDomaine(e.target.value)} className="block mt-1 px-2 py-1.5 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm">
+            <select aria-label={p360.newRiskDomain} value={newDomaine} onChange={e => setNewDomaine(e.target.value)} className="block mt-1 px-2 py-1.5 rounded-lg border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm">
               <option value="">{p360.domaineNone}</option>
               {DOMAINES_360.map(d => <option key={d} value={d}>{domaineLabel(d)}</option>)}
             </select>
@@ -391,13 +391,13 @@ export default function RisquesDirects({ analyseId, orgId, editable, suggestions
         <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
           <label htmlFor={`${datalistId}-filter`}>{m.colProprietaire}</label>
           <select id={`${datalistId}-filter`} value={ownerFilter} onChange={e => setOwnerFilter(e.target.value)}
-            className="rounded-sm border border-gray-300 px-1.5 py-1 text-xs dark:border-gray-600 dark:bg-gray-900">
+            className="champ-filtre">
             <option value="">{m.filterOwnerAll}</option>
             <option value={OWNER_NONE}>{m.filterOwnerNone}</option>
             {ownerOptions.map(o => <option key={o} value={o}>{o}</option>)}
           </select>
           {p360 && <select aria-label={p360.filterDomain} value={domaineFilter} onChange={e => setDomaineFilter(e.target.value)}
-            className="rounded-sm border border-gray-300 px-1.5 py-1 text-xs dark:border-gray-600 dark:bg-gray-900">
+            className="champ-filtre">
             <option value="">{p360.filterDomainAll}</option>
             {DOMAINES_360.map(d => <option key={d} value={d}>{domaineLabel(d)}</option>)}
           </select>}
@@ -406,8 +406,8 @@ export default function RisquesDirects({ analyseId, orgId, editable, suggestions
       )}
       <datalist id={datalistId}>{ownerSuggestions.map(o => <option key={o} value={o} />)}</datalist>
       {mode === 'review' ? (
-        loading ? <p className="text-xs text-gray-400">…</p>
-        : rows.length === 0 ? <p className="text-xs text-gray-400 italic">{m.empty}</p>
+        loading ? <p className="text-xs text-gray-500 dark:text-gray-400">…</p>
+        : rows.length === 0 ? <p className="text-xs text-gray-500 dark:text-gray-400 italic">{m.empty}</p>
         : (
           <div>
             <p className="mb-3 text-sm text-gray-600 dark:text-gray-300">
@@ -433,7 +433,7 @@ export default function RisquesDirects({ analyseId, orgId, editable, suggestions
                       <td className="px-3 py-2">
                         <span className="inline-flex items-center gap-1.5 text-xs text-gray-700 dark:text-gray-200">
                           {seuilDot(e.seuil.couleur)}<span className="font-semibold tabular-nums">{e.niveau}</span> · {nomPalier(e.seuil.label)}
-                          {r.niveauActuel != null && r.niveauActuel < r.niveauRisque && <span className="text-gray-400">({m.niveauBrut} {r.niveauRisque})</span>}
+                          {r.niveauActuel != null && r.niveauActuel < r.niveauRisque && <span className="text-gray-500 dark:text-gray-400">({m.niveauBrut} {r.niveauRisque})</span>}
                         </span>
                       </td>
                       <td className="px-3 py-2">{decisionBadge(e.decision)}</td>
@@ -445,8 +445,8 @@ export default function RisquesDirects({ analyseId, orgId, editable, suggestions
             </div>
           </div>
         )
-      ) : loading ? <p className="text-xs text-gray-400">…</p>
-        : rows.length === 0 ? <p className="text-xs text-gray-400 italic">{m.empty}</p>
+      ) : loading ? <p className="text-xs text-gray-500 dark:text-gray-400">…</p>
+        : rows.length === 0 ? <p className="text-xs text-gray-500 dark:text-gray-400 italic">{m.empty}</p>
         : (
           <div className="md:overflow-x-auto">
             {(col.brut || col.actuel || col.residuel) && <EchelleLegende scale={scaleCfg} />}
@@ -490,7 +490,7 @@ export default function RisquesDirects({ analyseId, orgId, editable, suggestions
                               </select>
                             : <span className="mt-0.5 block text-xs font-normal text-gray-500">{domaineLabel(r.domaine)}</span>)}
                         </span>
-                        {editable && !r.suppressionDemandeeLe && <button onClick={() => supprimer(r.id)} className="text-gray-400 hover:text-red-600 p-1 md:hidden" aria-label={decision(r) === 'DEMANDER' ? m.demanderSuppression : m.delete} title={decision(r) === 'DEMANDER' ? m.demanderSuppression : m.delete}><Trash2 size={15} aria-hidden="true" /></button>}
+                        {editable && !r.suppressionDemandeeLe && <button onClick={() => supprimer(r.id)} className="text-gray-500 dark:text-gray-400 hover:text-red-600 p-1 md:hidden" aria-label={decision(r) === 'DEMANDER' ? m.demanderSuppression : m.delete} title={decision(r) === 'DEMANDER' ? m.demanderSuppression : m.delete}><Trash2 size={15} aria-hidden="true" /></button>}
                       </div>
                       {r.id === justAddedId && (
                         <button onClick={() => undoAdd(r.id)} className="ml-2 text-xs font-normal text-ebios-600 hover:text-ebios-800 underline">{m.undo}</button>
@@ -503,7 +503,7 @@ export default function RisquesDirects({ analyseId, orgId, editable, suggestions
                       {!col.strategie && detailsButton(r)}
                     </div>)}
                     {col.strategie && cell(m.colTraitement, <div className="flex flex-col items-start gap-1">
-                      <select aria-label={`${m.colStrategie} — ${r.nom}`} disabled={!editable} value={r.strategie} onChange={e => maj(r.id, { strategie: e.target.value })} className="px-1.5 py-1 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm disabled:opacity-60">
+                      <select aria-label={`${m.colStrategie} — ${r.nom}`} disabled={!editable} value={r.strategie} onChange={e => maj(r.id, { strategie: e.target.value })} className="px-1.5 py-1 rounded-lg border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm disabled:opacity-60">
                         {STRATEGIES.map(s => <option key={s} value={s}>{(m.strategies as Record<string, string>)[s]}</option>)}
                       </select>
                       {detailsButton(r)}
@@ -512,7 +512,7 @@ export default function RisquesDirects({ analyseId, orgId, editable, suggestions
                     {col.residuel && cell(m.colResiduel, etape(r, 'residuel'))}
                     {col.decision && cell(m.colDecision, (() => { const e = evaluateRisk(r, evalCtx); return <span title={basisText(e)}>{decisionBadge(e.decision)}</span> })())}
                     <td className="hidden px-1 py-2 text-right whitespace-nowrap md:table-cell">
-                      {editable && !r.suppressionDemandeeLe && <button onClick={() => supprimer(r.id)} className="text-gray-400 hover:text-red-600 p-1" aria-label={decision(r) === 'DEMANDER' ? m.demanderSuppression : m.delete} title={decision(r) === 'DEMANDER' ? m.demanderSuppression : m.delete}><Trash2 size={15} aria-hidden="true" /></button>}
+                      {editable && !r.suppressionDemandeeLe && <button onClick={() => supprimer(r.id)} className="text-gray-500 dark:text-gray-400 hover:text-red-600 p-1" aria-label={decision(r) === 'DEMANDER' ? m.demanderSuppression : m.delete} title={decision(r) === 'DEMANDER' ? m.demanderSuppression : m.delete}><Trash2 size={15} aria-hidden="true" /></button>}
                     </td>
                   </tr>,
                   hasDetails && detailsOpenId === r.id && (

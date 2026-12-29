@@ -1,7 +1,6 @@
 'use client'
 
 import SecteursMasquesEditor from '@/components/SecteursMasquesEditor'
-import TierIdentityPanel from '@/components/TierIdentityPanel'
 import RisquesProjetDefautEditor from '@/components/RisquesProjetDefautEditor'
 import SectorSettings from '@/components/SectorSettings'
 import PlanificationSettings from '@/components/PlanificationSettings'
@@ -15,6 +14,9 @@ import { useSession } from 'next-auth/react'
 import Navbar from '@/components/Navbar'
 import EnTetePage from '@/components/ui/EnTetePage'
 import SectionRepliable from '@/components/ui/SectionRepliable'
+import EspaceParametres from '@/components/EspaceParametres'
+import { sectionConfiguration } from '@/lib/parametres-nav'
+import type { UserRole } from '@/lib/permissions'
 import { useTranslation } from '@/lib/i18n/context'
 import { readableTextColor } from '@/lib/contrast-color'
 import { traduirePalier,
@@ -107,9 +109,6 @@ interface OptionFonctionnalite {
   choix?: { non: string; oui: string }
 }
 
-const SECTIONS_CONFIG = ['echelles', 'options', 'exemples', 'ecosysteme', 'tiers', 'projets'] as const
-type SectionConfig = (typeof SECTIONS_CONFIG)[number]
-
 export default function ConfigurationPage() {
   const router = useRouter()
   const { t, locale } = useTranslation()
@@ -136,12 +135,19 @@ export default function ConfigurationPage() {
   const [brandSaved, setBrandSaved] = useState(false)
   const [saved, setSaved] = useState(false)
   const [activeTab, setActiveTab] = useState<'gravite' | 'vraisemblance' | 'matrice' | 'apercu'>('gravite')
-  // Onglet principal de la configuration (4 sections)
-  const [sectionChoisie, setSection] = useState<SectionConfig>('echelles')
-  // Onglet « options » réservé à l'administrateur : pour les autres, un lien direct ouvre « Échelles ».
-  const section: SectionConfig = sectionChoisie === 'options' && !isAdmin ? 'echelles' : sectionChoisie
-  // Lien direct vers un onglet (ex. /configuration?section=tiers depuis la page Tiers), lu après le montage.
-  useEffect(() => { { const sec = new URLSearchParams(window.location.search).get('section'); const cible = SECTIONS_CONFIG.find(s => s === sec); if (cible) setSection(cible) } }, [])
+  // Section demandée dans l'adresse, lue après le montage ; les anciens noms d'onglets restent valables.
+  const [sectionDemandee, setSectionDemandee] = useState<string | null>(null)
+  const section = sectionConfiguration(sectionDemandee, isAdmin)
+  useEffect(() => {
+    const lire = () => {
+      const demandee = new URLSearchParams(window.location.search).get('section')
+      if (demandee === 'tiers') router.replace('/tiers/entites')
+      else setSectionDemandee(demandee)
+    }
+    lire()
+    window.addEventListener('popstate', lire)
+    return () => window.removeEventListener('popstate', lire)
+  }, [router])
 
   const [config, setConfig] = useState<Config>(() => configParDefaut(4))
   // Échelle commune à l'instance : seul le SUPER_ADMIN la modifie dès qu'il y a plusieurs organisations (`modifiable`, renvoyé par l'API).
@@ -918,13 +924,230 @@ export default function ConfigurationPage() {
   const verrouQuatreYeux = savingFeatures || !!raisonQuatreYeux
   const nombre = 'mt-1 block w-28 rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-base text-gray-900 sm:text-sm'
 
+  // Réglages détaillés, affichés dans le groupe du module qu'ils concernent.
+  const reglagesDuMenu: Partial<Record<MenuFonctionnalite, ReactNode>> = {
+    analyses: (
+    <>
+          {/* ── Personnalisation du questionnaire de qualification (si actif) ── */}
+          {qualificationActive && (
+            <SectionRepliable niveau={4} titre={t.qualifEditor.sectionTitle}>
+              <p className="mb-4 max-w-prose text-sm text-gray-600">{t.qualifEditor.sectionDesc}</p>
+              <QualificationQuestionnaireEditor
+                initial={qualifQuestionnaire}
+                builtins={QUALIFICATION_QUESTIONS.map(q => ({ id: q.id, label: (t.qualification.questions as Record<string, string>)[q.id] ?? q.id }))}
+              />
+            </SectionRepliable>
+          )}
+
+          {/* ── Contrôle quatre yeux (D10/D11) ── */}
+          <SectionRepliable niveau={4} titre={t.features.quatreYeuxTitle}
+            resume={raisonQuatreYeux ? <Verrou>{raisonQuatreYeux}</Verrou> : t.features.quatreYeuxNiveaux[niveauQuatreYeux]}>
+            <p className="mb-4 max-w-prose text-sm text-gray-600">{t.features.quatreYeuxDesc}</p>
+            <div className="space-y-4">
+              <div role="radiogroup" aria-label={t.features.quatreYeuxTitle} className="flex flex-col gap-2">
+                {NIVEAUX_QUATRE_YEUX.map(n => (
+                  <label key={n} className="flex items-center gap-2 text-sm text-gray-700">
+                    <input type="radio" name="quatreYeuxNiveau" checked={niveauQuatreYeux === n} disabled={verrouQuatreYeux}
+                      onChange={() => saveQuatreYeux({ quatreYeuxNiveau: n })} />
+                    {t.features.quatreYeuxNiveaux[n]}
+                  </label>
+                ))}
+              </div>
+              {niveauQuatreYeux === 'LIMITE' && (
+                <fieldset className="ml-6 min-w-0">
+                  <legend className="mb-1 block text-sm font-medium text-gray-700">{t.features.quatreYeuxActionsLabel}</legend>
+                  <div className="flex flex-col gap-2">
+                    {ACTIONS_QUATRE_YEUX.map(a => (
+                      <label key={a} className="flex items-center gap-2 text-sm text-gray-700">
+                        <input type="checkbox" checked={quatreYeuxActions.includes(a)} disabled={verrouQuatreYeux}
+                          onChange={e => saveQuatreYeux({ quatreYeuxActions: e.target.checked ? [...quatreYeuxActions, a] : quatreYeuxActions.filter(x => x !== a) })} />
+                        {t.features.quatreYeuxActions[a]}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
+              <label className="flex items-start gap-2 text-sm text-gray-700">
+                <input type="checkbox" className="mt-1" checked={validationAnalyseSystematique} disabled={savingFeatures}
+                  onChange={e => saveFeature('validationAnalyseSystematique', e.target.checked)} />
+                <span className="max-w-prose">
+                  {t.features.validationAnalyseSystematiqueTitle}
+                  <span className="block text-gray-600">{t.features.validationAnalyseSystematiqueDesc}</span>
+                </span>
+              </label>
+            </div>
+          </SectionRepliable>
+    </>
+  ),
+    controleAudit: (auditInterneActive || controlePermanentActive) && (
+    <>
+          {/* ── Planification de l'audit et du contrôle (avec l'un des deux modules) ── */}
+          {(auditInterneActive || controlePermanentActive) && (
+            <SectionRepliable niveau={4} titre={t.planification.titre}>
+              <p className="mb-4 max-w-prose text-sm text-gray-600">{t.planification.description}</p>
+              <PlanificationSettings />
+            </SectionRepliable>
+          )}
+
+          {/* ── Archivage des missions de contrôle/audit ── */}
+          <SectionRepliable niveau={4} titre={t.features.archivageTitle}>
+            <p className="mb-4 max-w-prose text-sm text-gray-600">{t.features.archivageDesc}</p>
+            <label className="text-sm font-medium text-gray-700">
+              {t.features.archivageAnneesLabel}
+              <input type="number" min={1} max={30} value={archivageAnnees}
+                onChange={e => setArchivageAnnees(Number(e.target.value))}
+                onBlur={e => saveArchivageAnnees(Math.max(1, Math.min(30, Number(e.target.value) || 5)))}
+                disabled={savingFeatures}
+                className={nombre} />
+            </label>
+          </SectionRepliable>
+    </>
+  ),
+    conformite: (
+    <>
+          {/* ── Options de conformité (Palier 2 — si conformité active) ── */}
+          {conformiteActive && (
+            <SectionRepliable niveau={4} id="conformite-config" titre={t.confOptions.sectionTitle}
+              resume={conformiteNiveau === 'ORGANISATION' ? t.confOptions.niveauOrganisation : t.confOptions.niveauAnalyse}>
+              <p className="mb-4 max-w-prose text-sm text-gray-600">{t.confOptions.sectionDesc}</p>
+              <div className="space-y-5">
+                {/* Niveau de portage */}
+                <div>
+                  <label htmlFor="cfg-conformite-niveau" className="mb-1 block text-sm font-medium text-gray-900">{t.confOptions.niveauLabel}</label>
+                  <p className="mb-2 max-w-prose text-sm text-gray-600">{t.confOptions.niveauDesc}</p>
+                  <select
+                    id="cfg-conformite-niveau"
+                    value={conformiteNiveau}
+                    disabled={savingConfOpt}
+                    onChange={e => saveConformiteOption('conformiteNiveau', e.target.value)}
+                    className="input max-w-md"
+                  >
+                    <option value="ANALYSE">{t.confOptions.niveauAnalyse}</option>
+                    <option value="ORGANISATION">{t.confOptions.niveauOrganisation}</option>
+                  </select>
+                </div>
+                {/* Mode de snapshot */}
+                <div>
+                  <label htmlFor="cfg-conformite-snapshot" className="mb-1 block text-sm font-medium text-gray-900">{t.confOptions.snapshotLabel}</label>
+                  <p className="mb-2 max-w-prose text-sm text-gray-600">{t.confOptions.snapshotDesc}</p>
+                  <select
+                    id="cfg-conformite-snapshot"
+                    value={conformiteSnapshotMode}
+                    disabled={savingConfOpt}
+                    onChange={e => saveConformiteOption('conformiteSnapshotMode', e.target.value)}
+                    className="input max-w-md"
+                  >
+                    <option value="MANUEL">{t.confOptions.snapshotManuel}</option>
+                    <option value="AUTO">{t.confOptions.snapshotAuto}</option>
+                    <option value="CHANGEMENT">{t.confOptions.snapshotChangement}</option>
+                  </select>
+                </div>
+                {/* Périodicité — seulement en mode AUTO */}
+                {conformiteSnapshotMode === 'AUTO' && (
+                  <div>
+                    <label htmlFor="cfg-conformite-periode" className="mb-1 block text-sm font-medium text-gray-900">{t.confOptions.periodeLabel}</label>
+                    <p className="mb-2 max-w-prose text-sm text-gray-600">{t.confOptions.periodeDesc}</p>
+                    <select id="cfg-conformite-periode" value={conformiteSnapshotPeriode} disabled={savingConfOpt}
+                      onChange={e => saveConformiteOption('conformiteSnapshotPeriode', e.target.value)} className="input max-w-md">
+                      <option value="MENSUEL">{t.confOptions.periodeMensuel}</option>
+                      <option value="TRIMESTRIEL">{t.confOptions.periodeTrimestriel}</option>
+                      <option value="SEMESTRIEL">{t.confOptions.periodeSemestriel}</option>
+                      <option value="ANNUEL">{t.confOptions.periodeAnnuel}</option>
+                    </select>
+                  </div>
+                )}
+              </div>
+            </SectionRepliable>
+          )}
+
+          {/* ── Dérogations : activation (dans l'en-tête) + paramétrage réunis ── */}
+          <SectionRepliable niveau={4} titre={t.features.derogationsTitle} resume={
+            <Interrupteur nom={t.features.derogationsTitle} actif={derogationsActive} disabled={savingFeatures} onChange={() => saveFeature('derogationsActive', !derogationsActive)} />
+          }>
+            <p className="max-w-prose text-sm text-gray-600">{t.features.derogationsDesc}</p>
+            {/* Paramétrage fin — visible seulement quand les dérogations sont activées */}
+            {derogationsActive && (
+              <div className="mt-4 space-y-4">
+                {/* Niveau de workflow */}
+                <div role="radiogroup" aria-labelledby="derogation-circuit">
+                  <span id="derogation-circuit" className="mb-1 block text-sm font-medium text-gray-700">{t.features.derogationWorkflowLabel}</span>
+                  <div className="flex flex-col gap-2">
+                    {([
+                      { v: 'AUTONOME', label: t.features.derogationWfAutonome },
+                      { v: 'RSSI', label: t.features.derogationWfRssi },
+                      { v: 'RSSI_METIER', label: t.features.derogationWfRssiMetier },
+                    ]).map(o => (
+                      <label key={o.v} className="flex items-center gap-2 text-sm text-gray-700">
+                        <input type="radio" name="derogWf" checked={derogationWorkflow === o.v} disabled={savingFeatures}
+                          onChange={() => saveDerogationWorkflow(o.v)} />
+                        {o.label}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+                {/* Double regard (seulement si un RSSI intervient) */}
+                {derogationWorkflow !== 'AUTONOME' && (
+                  <label className="flex items-center gap-2 text-sm text-gray-700">
+                    <input type="checkbox" checked={derogationDoubleRegard} disabled={savingFeatures}
+                      onChange={e => saveFeature('derogationDoubleRegard', e.target.checked)} />
+                    {t.features.derogationDoubleRegardLabel}
+                  </label>
+                )}
+                {/* Un contrôle dérogé sort-il du catalogue de vulnérabilités ? */}
+                <label className="flex items-center gap-2 text-sm text-gray-700">
+                  <input type="checkbox" checked={derogationSortCatalogue} disabled={savingFeatures}
+                    onChange={e => saveFeature('derogationSortCatalogue', e.target.checked)} />
+                  {t.features.derogationSortCatalogueLabel}
+                </label>
+                {/* Durée / alerte */}
+                <div className="flex flex-wrap gap-6">
+                  <label className="text-sm font-medium text-gray-700">
+                    {t.features.derogationDureeLabel}
+                    <input type="number" min={1} max={3650} value={derogationDuree}
+                      onChange={e => setDerogationDuree(Number(e.target.value))}
+                      onBlur={e => saveDerogationInt('derogationDureeDefautJours', Math.max(1, Math.min(3650, Number(e.target.value) || 180)))}
+                      disabled={savingFeatures}
+                      className={nombre} />
+                  </label>
+                  <label className="text-sm font-medium text-gray-700">
+                    {t.features.derogationAlerteLabel}
+                    <input type="number" min={1} max={365} value={derogationAlerte}
+                      onChange={e => setDerogationAlerte(Number(e.target.value))}
+                      onBlur={e => saveDerogationInt('derogationAlerteJours', Math.max(1, Math.min(365, Number(e.target.value) || 30)))}
+                      disabled={savingFeatures}
+                      className={nombre} />
+                  </label>
+                  <label className="text-sm font-medium text-gray-700">
+                    {t.features.derogationDureeMaxLabel}
+                    <input type="number" min={1} max={3650} value={derogationDureeMax}
+                      onChange={e => setDerogationDureeMax(Number(e.target.value))}
+                      onBlur={e => saveDerogationInt('derogationDureeMaxJours', Math.max(1, Math.min(3650, Number(e.target.value) || 365)))}
+                      disabled={savingFeatures}
+                      className={nombre} />
+                  </label>
+                </div>
+              </div>
+            )}
+          </SectionRepliable>
+    </>
+  ),
+    general: (
+    <>
+          {/* ── Options de la donnée golden (D14a–D14f) ── */}
+          {optionsGolden && <OptionsGoldenEditor initial={optionsGolden} ouvertParDefaut={false} />}
+    </>
+  ),
+  }
+
   return (
     <div className="min-h-screen bg-gray-50">
       <Navbar />
       <main id="main-content" className="cadre py-8">
+        <EspaceParametres actif={section} onSection={setSectionDemandee} roleOrg={isAdmin ? 'ADMIN' : (activeRole as UserRole | null | undefined)}>
         <EnTetePage
-          titre={t.config.pageTitle}
-          sousTitre={t.config.pageSubtitle}
+          illustration={({ echelles: 'K1', modeles: 'K2', modules: 'K6', secteurs: 'B4', listes: undefined } as const)[section]}
+          titre={t.parametres.entrees[section].nom}
+          sousTitre={t.parametres.sousTitre}
           actions={peutEditerEchelles && section === 'echelles' && (
             <>
               <button onClick={resetToDefault} className="btn-secondary text-sm">
@@ -937,16 +1160,6 @@ export default function ConfigurationPage() {
           )}
         />
 
-        {/* Identité de l'application, politique de modules, clés d'API et webhooks
-            ont été déplacés dans l'espace Administration (/admin/instance) — la
-            configuration ne concerne plus que le métier (échelles, exemples…). */}
-        {isAdmin && (
-          <p className="mb-6 text-sm text-gray-600">
-            {t.config.instanceMoved}{' '}
-            <Link href="/admin/instance" className="font-medium text-ebios-700 underline underline-offset-2 hover:no-underline">{t.config.instanceMovedLink}</Link>
-          </p>
-        )}
-
         {/* Bannière lecture seule pour non-ADMIN */}
         {!isAdmin && (
           <div className="card mb-6 flex items-start gap-3 p-4">
@@ -958,32 +1171,6 @@ export default function ConfigurationPage() {
             </div>
           </div>
         )}
-
-        {/* Les réglages de référentiels sont réservés aux administrateurs : un
-            utilisateur en lecture ne doit pas arriver sur une section vide. */}
-        <div className="mb-6 grid grid-cols-2 gap-1 rounded-xl border border-gray-200 bg-white p-1 sm:flex sm:flex-wrap sm:rounded-none sm:border-x-0 sm:border-t-0 sm:bg-transparent sm:p-0">
-          {([
-            ['echelles', t.config.tabScales],
-            ['exemples', t.config.tabExamples],
-            ['ecosysteme', t.config.tabEcosysteme],
-            ['tiers', t.config.tabTiers],
-            ['projets', t.config.tabProjets],
-            ...(isAdmin ? [['options', t.config.tabOptions] as const] : []),
-          ] as const).map(([key, label]) => (
-            <button
-              key={key}
-              onClick={() => setSection(key)}
-              aria-current={section === key ? 'true' : undefined}
-              className={`rounded-lg px-3 py-2 text-left text-base font-medium transition-colors pointer-coarse:min-h-11 sm:-mb-px sm:rounded-none sm:border-b-2 sm:px-4 ${
-                section === key
-                  ? 'bg-ebios-50 text-ebios-700 sm:border-ebios-600 sm:bg-transparent'
-                  : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900 sm:border-transparent sm:hover:bg-transparent'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
 
         {/* ═══ Section 1 — Échelles et matrices ═══════════════════════════════ */}
         <div className={section === 'echelles' ? '' : 'hidden'}>
@@ -1379,32 +1566,16 @@ export default function ConfigurationPage() {
 
         </div>{/* ═══ fin Section 1 — Échelles et matrices ═══ */}
 
-        {/* ═══ Section 2 — Référentiels et options ════════════════════════════
-            Sections repliées au contenu monté : le titre et son résumé suffisent à trouver un réglage. */}
-        <div className={section === 'options' ? '' : 'hidden'}>
-
-        {/* ── Entités & rôles (ADMIN uniquement) ───────────────────────────── */}
-        {isAdmin && (
-          <section className="card mb-3 flex flex-wrap items-center justify-between gap-3 p-4">
-            <div className="min-w-0">
-              <h2 className="text-base font-semibold text-gray-900">{t.entites.navTitle}</h2>
-              <p className="text-sm text-gray-600">{t.entites.navDesc}</p>
-            </div>
-            <Link href="/configuration/entites" className="btn-secondary inline-flex items-center gap-1.5 text-sm">{t.entites.title}<ArrowRight size={16} aria-hidden="true" /></Link>
-          </section>
-        )}
-
-        {section === 'options' && <SectorSettings ouvertParDefaut={false} />}
-
+        {/* ═══ Modules et options : chaque module avec ses réglages, au même endroit ═══ */}
+        <div className={section === 'modules' ? '' : 'hidden'}>
         {/* ── Fonctionnalités optionnelles (ADMIN uniquement) ──────────────── */}
         {isAdmin && (
-          <section className="mt-8">
+          <section>
             <div className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
               <div className="min-w-0">
-                <h2 className="text-xl font-semibold text-gray-900">{t.features.sectionTitle}</h2>
-                <p className="mt-1 text-sm text-gray-600">{t.features.sectionDesc}</p>
+                <h2 className="text-xl font-semibold text-gray-900">{t.parametres.entrees.modules.nom}</h2>
+                <p className="mt-1 text-sm text-gray-600">{t.features.sectionDesc} {t.features.reglagesAide}</p>
               </div>
-              <Link href="/configuration/personnalisation" className="inline-flex items-center gap-1.5 text-sm font-medium text-ebios-700 hover:underline pointer-coarse:min-h-11">{t.personnalisation.configLink}<ArrowRight size={16} aria-hidden="true" /></Link>
             </div>
             {featureErreur && <p role="alert" className="mb-4 text-sm text-red-700">{featureErreur}</p>}
             <div className="space-y-3">
@@ -1449,152 +1620,20 @@ export default function ConfigurationPage() {
                       )
                     })}
                   </ul>
+                  {reglagesDuMenu[g.menu] && <div className="mt-8 space-y-3">{reglagesDuMenu[g.menu]}</div>}
                 </SectionRepliable>
                 )
               })}
             </div>
           </section>
         )}
+        </div>
 
-        {/* ── Réglages détaillés (ADMIN uniquement) ────────────────────────── */}
+        {/* ═══ Secteur et architecture ═══ */}
         {isAdmin && (
-        <section className="mt-8">
-          <h2 className="text-xl font-semibold text-gray-900">{t.features.reglagesTitre}</h2>
-          <p className="mb-4 mt-1 text-sm text-gray-600">{t.features.reglagesAide}</p>
-          <div className="space-y-3">
-
-          {/* ── Contrôle quatre yeux (D10/D11) ── */}
-          <SectionRepliable niveau={3} titre={t.features.quatreYeuxTitle}
-            resume={raisonQuatreYeux ? <Verrou>{raisonQuatreYeux}</Verrou> : t.features.quatreYeuxNiveaux[niveauQuatreYeux]}>
-            <p className="mb-4 max-w-prose text-sm text-gray-600">{t.features.quatreYeuxDesc}</p>
-            <div className="space-y-4">
-              <div role="radiogroup" aria-label={t.features.quatreYeuxTitle} className="flex flex-col gap-2">
-                {NIVEAUX_QUATRE_YEUX.map(n => (
-                  <label key={n} className="flex items-center gap-2 text-sm text-gray-700">
-                    <input type="radio" name="quatreYeuxNiveau" checked={niveauQuatreYeux === n} disabled={verrouQuatreYeux}
-                      onChange={() => saveQuatreYeux({ quatreYeuxNiveau: n })} />
-                    {t.features.quatreYeuxNiveaux[n]}
-                  </label>
-                ))}
-              </div>
-              {niveauQuatreYeux === 'LIMITE' && (
-                <fieldset className="ml-6 min-w-0">
-                  <legend className="mb-1 block text-sm font-medium text-gray-700">{t.features.quatreYeuxActionsLabel}</legend>
-                  <div className="flex flex-col gap-2">
-                    {ACTIONS_QUATRE_YEUX.map(a => (
-                      <label key={a} className="flex items-center gap-2 text-sm text-gray-700">
-                        <input type="checkbox" checked={quatreYeuxActions.includes(a)} disabled={verrouQuatreYeux}
-                          onChange={e => saveQuatreYeux({ quatreYeuxActions: e.target.checked ? [...quatreYeuxActions, a] : quatreYeuxActions.filter(x => x !== a) })} />
-                        {t.features.quatreYeuxActions[a]}
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>
-              )}
-              <label className="flex items-start gap-2 text-sm text-gray-700">
-                <input type="checkbox" className="mt-1" checked={validationAnalyseSystematique} disabled={savingFeatures}
-                  onChange={e => saveFeature('validationAnalyseSystematique', e.target.checked)} />
-                <span className="max-w-prose">
-                  {t.features.validationAnalyseSystematiqueTitle}
-                  <span className="block text-gray-600">{t.features.validationAnalyseSystematiqueDesc}</span>
-                </span>
-              </label>
-            </div>
-          </SectionRepliable>
-
-          {/* ── Options de la donnée golden (D14a–D14f) ── */}
-          {optionsGolden && <OptionsGoldenEditor initial={optionsGolden} ouvertParDefaut={false} />}
-
-          {/* ── Planification de l'audit et du contrôle (avec l'un des deux modules) ── */}
-          {(auditInterneActive || controlePermanentActive) && (
-            <SectionRepliable niveau={3} titre={t.planification.titre}>
-              <p className="mb-4 max-w-prose text-sm text-gray-600">{t.planification.description}</p>
-              <PlanificationSettings />
-            </SectionRepliable>
-          )}
-
-          {/* ── Dérogations : activation (dans l'en-tête) + paramétrage réunis ── */}
-          <SectionRepliable niveau={3} titre={t.features.derogationsTitle} resume={
-            <Interrupteur nom={t.features.derogationsTitle} actif={derogationsActive} disabled={savingFeatures} onChange={() => saveFeature('derogationsActive', !derogationsActive)} />
-          }>
-            <p className="max-w-prose text-sm text-gray-600">{t.features.derogationsDesc}</p>
-            {/* Paramétrage fin — visible seulement quand les dérogations sont activées */}
-            {derogationsActive && (
-              <div className="mt-4 space-y-4">
-                {/* Niveau de workflow */}
-                <div role="radiogroup" aria-labelledby="derogation-circuit">
-                  <span id="derogation-circuit" className="mb-1 block text-sm font-medium text-gray-700">{t.features.derogationWorkflowLabel}</span>
-                  <div className="flex flex-col gap-2">
-                    {([
-                      { v: 'AUTONOME', label: t.features.derogationWfAutonome },
-                      { v: 'RSSI', label: t.features.derogationWfRssi },
-                      { v: 'RSSI_METIER', label: t.features.derogationWfRssiMetier },
-                    ]).map(o => (
-                      <label key={o.v} className="flex items-center gap-2 text-sm text-gray-700">
-                        <input type="radio" name="derogWf" checked={derogationWorkflow === o.v} disabled={savingFeatures}
-                          onChange={() => saveDerogationWorkflow(o.v)} />
-                        {o.label}
-                      </label>
-                    ))}
-                  </div>
-                </div>
-                {/* Double regard (seulement si un RSSI intervient) */}
-                {derogationWorkflow !== 'AUTONOME' && (
-                  <label className="flex items-center gap-2 text-sm text-gray-700">
-                    <input type="checkbox" checked={derogationDoubleRegard} disabled={savingFeatures}
-                      onChange={e => saveFeature('derogationDoubleRegard', e.target.checked)} />
-                    {t.features.derogationDoubleRegardLabel}
-                  </label>
-                )}
-                {/* Un contrôle dérogé sort-il du catalogue de vulnérabilités ? */}
-                <label className="flex items-center gap-2 text-sm text-gray-700">
-                  <input type="checkbox" checked={derogationSortCatalogue} disabled={savingFeatures}
-                    onChange={e => saveFeature('derogationSortCatalogue', e.target.checked)} />
-                  {t.features.derogationSortCatalogueLabel}
-                </label>
-                {/* Durée / alerte */}
-                <div className="flex flex-wrap gap-6">
-                  <label className="text-sm font-medium text-gray-700">
-                    {t.features.derogationDureeLabel}
-                    <input type="number" min={1} max={3650} value={derogationDuree}
-                      onChange={e => setDerogationDuree(Number(e.target.value))}
-                      onBlur={e => saveDerogationInt('derogationDureeDefautJours', Math.max(1, Math.min(3650, Number(e.target.value) || 180)))}
-                      disabled={savingFeatures}
-                      className={nombre} />
-                  </label>
-                  <label className="text-sm font-medium text-gray-700">
-                    {t.features.derogationAlerteLabel}
-                    <input type="number" min={1} max={365} value={derogationAlerte}
-                      onChange={e => setDerogationAlerte(Number(e.target.value))}
-                      onBlur={e => saveDerogationInt('derogationAlerteJours', Math.max(1, Math.min(365, Number(e.target.value) || 30)))}
-                      disabled={savingFeatures}
-                      className={nombre} />
-                  </label>
-                  <label className="text-sm font-medium text-gray-700">
-                    {t.features.derogationDureeMaxLabel}
-                    <input type="number" min={1} max={3650} value={derogationDureeMax}
-                      onChange={e => setDerogationDureeMax(Number(e.target.value))}
-                      onBlur={e => saveDerogationInt('derogationDureeMaxJours', Math.max(1, Math.min(3650, Number(e.target.value) || 365)))}
-                      disabled={savingFeatures}
-                      className={nombre} />
-                  </label>
-                </div>
-              </div>
-            )}
-          </SectionRepliable>
-
-          {/* ── Archivage des missions de contrôle/audit ── */}
-          <SectionRepliable niveau={3} titre={t.features.archivageTitle}>
-            <p className="mb-4 max-w-prose text-sm text-gray-600">{t.features.archivageDesc}</p>
-            <label className="text-sm font-medium text-gray-700">
-              {t.features.archivageAnneesLabel}
-              <input type="number" min={1} max={30} value={archivageAnnees}
-                onChange={e => setArchivageAnnees(Number(e.target.value))}
-                onBlur={e => saveArchivageAnnees(Math.max(1, Math.min(30, Number(e.target.value) || 5)))}
-                disabled={savingFeatures}
-                className={nombre} />
-            </label>
-          </SectionRepliable>
+        <div className={section === 'secteurs' ? 'space-y-3' : 'hidden'}>
+          <h2 className="mb-4 text-xl font-semibold text-gray-900">{t.parametres.entrees.secteurs.nom}</h2>
+          {section === 'secteurs' && <SectorSettings ouvertParDefaut />}
 
           {/* ── Secteurs d'activité proposés à la saisie (les autres sont masqués) ── */}
           {secteursMasques !== null && (
@@ -1626,80 +1665,134 @@ export default function ConfigurationPage() {
               </div>
             </fieldset>
           </SectionRepliable>
+        </div>
+        )}
 
-          {/* ── Socle GRC : taxonomie de risques (si le registre est activé) ── */}
-          {registreRisquesActive && taxonomieRisques !== null && (
-            <SectionRepliable niveau={3} titre={t.taxonomie.sectionTitle}>
-              <p className="mb-4 max-w-prose text-sm text-gray-600">{t.taxonomie.sectionDesc}</p>
-              <TaxonomieEditor initial={taxonomieRisques} />
-            </SectionRepliable>
-          )}
+        {/* ═══ Listes de choix ═══ */}
+        {isAdmin && (
+        <div className={section === 'listes' ? 'space-y-3' : 'hidden'}>
+          <h2 className="mb-4 text-xl font-semibold text-gray-900">{t.parametres.entrees.listes.nom}</h2>
 
-          {/* ── Options de conformité (Palier 2 — si conformité active) ── */}
-          {conformiteActive && (
-            <SectionRepliable niveau={3} id="conformite-config" titre={t.confOptions.sectionTitle}
-              resume={conformiteNiveau === 'ORGANISATION' ? t.confOptions.niveauOrganisation : t.confOptions.niveauAnalyse}>
-              <p className="mb-4 max-w-prose text-sm text-gray-600">{t.confOptions.sectionDesc}</p>
-              <div className="space-y-5">
-                {/* Niveau de portage */}
-                <div>
-                  <label htmlFor="cfg-conformite-niveau" className="mb-1 block text-sm font-medium text-gray-900">{t.confOptions.niveauLabel}</label>
-                  <p className="mb-2 max-w-prose text-sm text-gray-600">{t.confOptions.niveauDesc}</p>
-                  <select
-                    id="cfg-conformite-niveau"
-                    value={conformiteNiveau}
-                    disabled={savingConfOpt}
-                    onChange={e => saveConformiteOption('conformiteNiveau', e.target.value)}
-                    className="input max-w-md"
+          {/* ── Référentiels par défaut configurables (#8) ───────────── */}
+          <SectionRepliable niveau={3} titre={t.config.refsTitle}
+            resume={t.features.resumeActives.replace('{n}', String(referentiels.filter(r => r.actif).length)).replace('{total}', String(referentiels.length))}>
+            <p className="mb-4 max-w-prose text-sm text-gray-600">{t.config.refsSubtitle}</p>
+
+            <ul className="mb-4 divide-y divide-gray-200 border-y border-gray-200">
+              {referentiels.map((r, idx) => (
+                <li key={idx} className="flex items-center gap-3 py-2">
+                  <button
+                    type="button"
+                    onClick={() => toggleRef(idx)}
+                    className={`relative h-6 w-10 shrink-0 rounded-full transition-colors pointer-coarse:after:absolute pointer-coarse:after:-inset-2.5 pointer-coarse:after:content-[''] ${r.actif ? 'bg-ebios-600' : 'bg-gray-500 dark:bg-gray-400'}`}
+                    aria-label={`${r.actif ? t.config.refsDisable : t.config.refsEnable} ${r.nom}`}
                   >
-                    <option value="ANALYSE">{t.confOptions.niveauAnalyse}</option>
-                    <option value="ORGANISATION">{t.confOptions.niveauOrganisation}</option>
-                  </select>
-                </div>
-                {/* Mode de snapshot */}
-                <div>
-                  <label htmlFor="cfg-conformite-snapshot" className="mb-1 block text-sm font-medium text-gray-900">{t.confOptions.snapshotLabel}</label>
-                  <p className="mb-2 max-w-prose text-sm text-gray-600">{t.confOptions.snapshotDesc}</p>
-                  <select
-                    id="cfg-conformite-snapshot"
-                    value={conformiteSnapshotMode}
-                    disabled={savingConfOpt}
-                    onChange={e => saveConformiteOption('conformiteSnapshotMode', e.target.value)}
-                    className="input max-w-md"
-                  >
-                    <option value="MANUEL">{t.confOptions.snapshotManuel}</option>
-                    <option value="AUTO">{t.confOptions.snapshotAuto}</option>
-                    <option value="CHANGEMENT">{t.confOptions.snapshotChangement}</option>
-                  </select>
-                </div>
-                {/* Périodicité — seulement en mode AUTO */}
-                {conformiteSnapshotMode === 'AUTO' && (
-                  <div>
-                    <label htmlFor="cfg-conformite-periode" className="mb-1 block text-sm font-medium text-gray-900">{t.confOptions.periodeLabel}</label>
-                    <p className="mb-2 max-w-prose text-sm text-gray-600">{t.confOptions.periodeDesc}</p>
-                    <select id="cfg-conformite-periode" value={conformiteSnapshotPeriode} disabled={savingConfOpt}
-                      onChange={e => saveConformiteOption('conformiteSnapshotPeriode', e.target.value)} className="input max-w-md">
-                      <option value="MENSUEL">{t.confOptions.periodeMensuel}</option>
-                      <option value="TRIMESTRIEL">{t.confOptions.periodeTrimestriel}</option>
-                      <option value="SEMESTRIEL">{t.confOptions.periodeSemestriel}</option>
-                      <option value="ANNUEL">{t.confOptions.periodeAnnuel}</option>
-                    </select>
+                    <span className={`absolute left-1 top-1 h-4 w-4 rounded-full bg-[white] shadow-sm transition-transform motion-reduce:transition-none ${r.actif ? 'translate-x-4' : 'translate-x-0'}`} />
+                  </button>
+                  <div className="min-w-0 flex-1">
+                    <div className={`text-sm font-medium ${r.actif ? 'text-gray-900' : 'text-gray-600'}`}>{r.nom}</div>
+                    {r.description && <div className="text-sm text-gray-600">{r.description}</div>}
                   </div>
-                )}
-              </div>
-            </SectionRepliable>
-          )}
+                  <button type="button" onClick={() => removeRef(idx)} className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-gray-600 hover:bg-red-50 hover:text-red-700 pointer-coarse:size-11" aria-label={`${t.delete} ${r.nom}`}><X size={16} aria-hidden="true" /></button>
+                </li>
+              ))}
+            </ul>
 
-          {/* ── Personnalisation du questionnaire de qualification (si actif) ── */}
-          {qualificationActive && (
-            <SectionRepliable niveau={3} titre={t.qualifEditor.sectionTitle}>
-              <p className="mb-4 max-w-prose text-sm text-gray-600">{t.qualifEditor.sectionDesc}</p>
-              <QualificationQuestionnaireEditor
-                initial={qualifQuestionnaire}
-                builtins={QUALIFICATION_QUESTIONS.map(q => ({ id: q.id, label: (t.qualification.questions as Record<string, string>)[q.id] ?? q.id }))}
+            <div className="flex flex-wrap gap-2">
+              <input
+                value={newRef}
+                onChange={e => setNewRef(e.target.value)}
+                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addRef() } }}
+                placeholder={t.config.refsPh}
+                aria-label={t.config.refsPh}
+                className="input min-w-40 flex-1"
               />
-            </SectionRepliable>
-          )}
+              <button type="button" onClick={addRef} disabled={!newRef.trim()} className="btn-secondary text-sm disabled:opacity-50">{t.config.entitesAdd}</button>
+            </div>
+
+            <div className="mt-4 flex items-center gap-3">
+              <button type="button" onClick={saveReferentiels} disabled={savingRef} className="btn-primary text-sm">
+                {savingRef ? t.config.entitesSaving : t.config.sectionSave}
+              </button>
+              {savedRef && <span role="status" className="text-sm font-medium text-green-700">{t.config.sectionSaved}</span>}
+            </div>
+          </SectionRepliable>
+
+          {/* ── Types d'impacts configurables (#8) ───────────────────── */}
+          <SectionRepliable niveau={3} titre={t.config.impactsTitle} resume={resumeElements(typesImpacts.length)}>
+            <p className="mb-4 max-w-prose text-sm text-gray-600">{t.config.impactsSubtitle}</p>
+
+            <div className="mb-4 space-y-2">
+              {typesImpacts.map((it, idx) => (
+                <div key={it.id} className="flex items-center gap-2">
+                  <input
+                    value={it.icon}
+                    onChange={e => updateImpact(idx, 'icon', e.target.value)}
+                    className="input w-14 shrink-0 text-center text-lg"
+                    maxLength={4}
+                    aria-label={t.a11y.icon}
+                  />
+                  <input
+                    value={it.label}
+                    onChange={e => updateImpact(idx, 'label', e.target.value)}
+                    placeholder={t.config.impactsLabelPh}
+                    aria-label={`${it.icon} ${t.config.impactsLabelPh}`.trim()}
+                    className="input min-w-0 flex-1"
+                  />
+                  <button type="button" onClick={() => removeImpact(idx)} className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-gray-600 hover:bg-red-50 hover:text-red-700 pointer-coarse:size-11" aria-label={`${t.delete} ${it.label}`.trim()}><X size={16} aria-hidden="true" /></button>
+                </div>
+              ))}
+            </div>
+            <button type="button" onClick={addImpact} className="btn-secondary text-sm">{t.config.impactsAdd}</button>
+
+            <div className="mt-4 flex items-center gap-3">
+              <button type="button" onClick={saveImpacts} disabled={savingImpacts} className="btn-primary text-sm">
+                {savingImpacts ? t.config.entitesSaving : t.config.sectionSave}
+              </button>
+              {savedImpacts && <span role="status" className="text-sm font-medium text-green-700">{t.config.sectionSaved}</span>}
+            </div>
+          </SectionRepliable>
+
+          {/* ── Options de traitement du risque configurables ───────── */}
+          <SectionRepliable niveau={3} titre={t.config.strategiesTitle} resume={resumeElements(strategies.length)}>
+            <p className="mb-4 max-w-prose text-sm text-gray-600">{t.config.strategiesSubtitle}</p>
+            <div className="mb-4 divide-y divide-gray-200 border-y border-gray-200">
+              {strategies.map((s, idx) => (
+                <div key={s.value} className="grid gap-2 py-4 md:grid-cols-[9rem_minmax(0,1fr)]">
+                  <div><span className={`inline-block rounded-full px-2 py-0.5 text-sm font-medium ${s.color}`}>{trStrat(s.value)}</span></div>
+                  <div className="space-y-2">
+                    <input
+                      value={s.label}
+                      onChange={e => updateStrat(idx, 'label', e.target.value)}
+                      className="input font-medium"
+                      placeholder={t.config.strategiesLabelPh}
+                      aria-label={`${trStrat(s.value)} — ${t.config.strategiesLabelPh}`}
+                    />
+                    <input
+                      value={s.description}
+                      onChange={e => updateStrat(idx, 'description', e.target.value)}
+                      className="input"
+                      placeholder={t.config.strategiesDescPh}
+                      aria-label={`${trStrat(s.value)} — ${t.config.strategiesDescPh}`}
+                    />
+                    <input
+                      value={s.conseil}
+                      onChange={e => updateStrat(idx, 'conseil', e.target.value)}
+                      className="input"
+                      placeholder={t.config.strategiesAdvicePh}
+                      aria-label={`${trStrat(s.value)} — ${t.config.strategiesAdvicePh}`}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="flex items-center gap-3">
+              <button type="button" onClick={saveStrategies} disabled={savingStrat} className="btn-primary text-sm">
+                {savingStrat ? t.config.strategiesSaving : t.config.strategiesSave}
+              </button>
+              {savedStrat && <span role="status" className="text-sm font-medium text-green-700">{t.config.strategiesSaved}</span>}
+            </div>
+          </SectionRepliable>
 
           {/* ── Services responsables des mesures ─────────────── */}
           <SectionRepliable niveau={3} titre={t.config.entitesTitle} resume={resumeElements(entites.length)}>
@@ -1750,135 +1843,18 @@ export default function ConfigurationPage() {
             </div>
           </SectionRepliable>
 
-          {/* ── Types d'impacts configurables (#8) ───────────────────── */}
-          <SectionRepliable niveau={3} titre={t.config.impactsTitle} resume={resumeElements(typesImpacts.length)}>
-            <p className="mb-4 max-w-prose text-sm text-gray-600">{t.config.impactsSubtitle}</p>
-
-            <div className="mb-4 space-y-2">
-              {typesImpacts.map((it, idx) => (
-                <div key={it.id} className="flex items-center gap-2">
-                  <input
-                    value={it.icon}
-                    onChange={e => updateImpact(idx, 'icon', e.target.value)}
-                    className="input w-14 shrink-0 text-center text-lg"
-                    maxLength={4}
-                    aria-label={t.a11y.icon}
-                  />
-                  <input
-                    value={it.label}
-                    onChange={e => updateImpact(idx, 'label', e.target.value)}
-                    placeholder={t.config.impactsLabelPh}
-                    aria-label={`${it.icon} ${t.config.impactsLabelPh}`.trim()}
-                    className="input min-w-0 flex-1"
-                  />
-                  <button type="button" onClick={() => removeImpact(idx)} className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-gray-600 hover:bg-red-50 hover:text-red-700 pointer-coarse:size-11" aria-label={`${t.delete} ${it.label}`.trim()}><X size={16} aria-hidden="true" /></button>
-                </div>
-              ))}
-            </div>
-            <button type="button" onClick={addImpact} className="btn-secondary text-sm">{t.config.impactsAdd}</button>
-
-            <div className="mt-4 flex items-center gap-3">
-              <button type="button" onClick={saveImpacts} disabled={savingImpacts} className="btn-primary text-sm">
-                {savingImpacts ? t.config.entitesSaving : t.config.sectionSave}
-              </button>
-              {savedImpacts && <span role="status" className="text-sm font-medium text-green-700">{t.config.sectionSaved}</span>}
-            </div>
-          </SectionRepliable>
-
-          {/* ── Référentiels par défaut configurables (#8) ───────────── */}
-          <SectionRepliable niveau={3} titre={t.config.refsTitle}
-            resume={t.features.resumeActives.replace('{n}', String(referentiels.filter(r => r.actif).length)).replace('{total}', String(referentiels.length))}>
-            <p className="mb-4 max-w-prose text-sm text-gray-600">{t.config.refsSubtitle}</p>
-
-            <ul className="mb-4 divide-y divide-gray-200 border-y border-gray-200">
-              {referentiels.map((r, idx) => (
-                <li key={idx} className="flex items-center gap-3 py-2">
-                  <button
-                    type="button"
-                    onClick={() => toggleRef(idx)}
-                    className={`relative h-6 w-10 shrink-0 rounded-full transition-colors pointer-coarse:after:absolute pointer-coarse:after:-inset-2.5 pointer-coarse:after:content-[''] ${r.actif ? 'bg-ebios-600' : 'bg-gray-500 dark:bg-gray-400'}`}
-                    aria-label={`${r.actif ? t.config.refsDisable : t.config.refsEnable} ${r.nom}`}
-                  >
-                    <span className={`absolute left-1 top-1 h-4 w-4 rounded-full bg-[white] shadow-sm transition-transform motion-reduce:transition-none ${r.actif ? 'translate-x-4' : 'translate-x-0'}`} />
-                  </button>
-                  <div className="min-w-0 flex-1">
-                    <div className={`text-sm font-medium ${r.actif ? 'text-gray-900' : 'text-gray-600'}`}>{r.nom}</div>
-                    {r.description && <div className="text-sm text-gray-600">{r.description}</div>}
-                  </div>
-                  <button type="button" onClick={() => removeRef(idx)} className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-gray-600 hover:bg-red-50 hover:text-red-700 pointer-coarse:size-11" aria-label={`${t.delete} ${r.nom}`}><X size={16} aria-hidden="true" /></button>
-                </li>
-              ))}
-            </ul>
-
-            <div className="flex flex-wrap gap-2">
-              <input
-                value={newRef}
-                onChange={e => setNewRef(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addRef() } }}
-                placeholder={t.config.refsPh}
-                aria-label={t.config.refsPh}
-                className="input min-w-40 flex-1"
-              />
-              <button type="button" onClick={addRef} disabled={!newRef.trim()} className="btn-secondary text-sm disabled:opacity-50">{t.config.entitesAdd}</button>
-            </div>
-
-            <div className="mt-4 flex items-center gap-3">
-              <button type="button" onClick={saveReferentiels} disabled={savingRef} className="btn-primary text-sm">
-                {savingRef ? t.config.entitesSaving : t.config.sectionSave}
-              </button>
-              {savedRef && <span role="status" className="text-sm font-medium text-green-700">{t.config.sectionSaved}</span>}
-            </div>
-          </SectionRepliable>
-
-          {/* ── Options de traitement du risque configurables ───────── */}
-          <SectionRepliable niveau={3} titre={t.config.strategiesTitle} resume={resumeElements(strategies.length)}>
-            <p className="mb-4 max-w-prose text-sm text-gray-600">{t.config.strategiesSubtitle}</p>
-            <div className="mb-4 divide-y divide-gray-200 border-y border-gray-200">
-              {strategies.map((s, idx) => (
-                <div key={s.value} className="grid gap-2 py-4 md:grid-cols-[9rem_minmax(0,1fr)]">
-                  <div><span className={`inline-block rounded-full px-2 py-0.5 text-sm font-medium ${s.color}`}>{trStrat(s.value)}</span></div>
-                  <div className="space-y-2">
-                    <input
-                      value={s.label}
-                      onChange={e => updateStrat(idx, 'label', e.target.value)}
-                      className="input font-medium"
-                      placeholder={t.config.strategiesLabelPh}
-                      aria-label={`${trStrat(s.value)} — ${t.config.strategiesLabelPh}`}
-                    />
-                    <input
-                      value={s.description}
-                      onChange={e => updateStrat(idx, 'description', e.target.value)}
-                      className="input"
-                      placeholder={t.config.strategiesDescPh}
-                      aria-label={`${trStrat(s.value)} — ${t.config.strategiesDescPh}`}
-                    />
-                    <input
-                      value={s.conseil}
-                      onChange={e => updateStrat(idx, 'conseil', e.target.value)}
-                      className="input"
-                      placeholder={t.config.strategiesAdvicePh}
-                      aria-label={`${trStrat(s.value)} — ${t.config.strategiesAdvicePh}`}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-            <div className="flex items-center gap-3">
-              <button type="button" onClick={saveStrategies} disabled={savingStrat} className="btn-primary text-sm">
-                {savingStrat ? t.config.strategiesSaving : t.config.strategiesSave}
-              </button>
-              {savedStrat && <span role="status" className="text-sm font-medium text-green-700">{t.config.strategiesSaved}</span>}
-            </div>
-          </SectionRepliable>
-
-          </div>
-        </section>
+          {/* ── Socle GRC : taxonomie de risques (si le registre est activé) ── */}
+          {registreRisquesActive && taxonomieRisques !== null && (
+            <SectionRepliable niveau={3} titre={t.taxonomie.sectionTitle}>
+              <p className="mb-4 max-w-prose text-sm text-gray-600">{t.taxonomie.sectionDesc}</p>
+              <TaxonomieEditor initial={taxonomieRisques} />
+            </SectionRepliable>
+          )}
+        </div>
         )}
 
-        </div>{/* ═══ fin Section 2 — Référentiels et options ═══ */}
-
         {/* ═══ Section 3 — Exemples des ateliers ══════════════════════════════ */}
-        <div className={section === 'exemples' ? '' : 'hidden'}>
+        <div className={section === 'modeles' ? '' : 'hidden'}>
           <div className="mb-2">
             <h2 className="text-xl font-semibold text-gray-900 mb-1">{t.config.examplesTitle}</h2>
             <p className="text-sm text-gray-600">{t.config.examplesIntro}</p>
@@ -2002,16 +1978,14 @@ export default function ConfigurationPage() {
         {/* Échelle de maturité CMMI (module Maturité) — modifiable par l'ADMIN. */}
         {section === 'echelles' && <div className="mt-8"><MaturityScaleEditor isAdmin={isAdmin} ouvertParDefaut={false} /></div>}
 
-        {/* ═══ Section 4 — Écosystème (échelles de dangerosité des PP) ═════════ */}
-        <div className={section === 'ecosysteme' ? '' : 'hidden'}>
+        {/* Écosystème : échelles de dangerosité des parties prenantes. */}
+        <div className={section === 'echelles' ? 'mt-8' : 'hidden'}>
           <EchellesEcosystemeEditor isAdmin={isAdmin} />
         </div>
 
-        {/* ═══ Section 5 — Tiers (identités de tiers : référentiel des personnes morales) ═══ */}
-        {section === 'tiers' && <TierIdentityPanel />}
-
-        {/* ═══ Section 6 — Projets (risques présents par défaut dans chaque projet 360) ═══ */}
-        {section === 'projets' && <RisquesProjetDefautEditor isAdmin={isAdmin} />}
+        {/* Risques présents par défaut dans chaque projet 360. */}
+        {section === 'modeles' && <div className="mt-8"><RisquesProjetDefautEditor isAdmin={isAdmin} /></div>}
+        </EspaceParametres>
       </main>
 
       {pendingConfirm && (

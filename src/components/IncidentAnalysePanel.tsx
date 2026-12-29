@@ -11,7 +11,7 @@ export interface AnalyseValue {
   causeRacine: string; causeDetail: string; leconsApprises: string
   chronologie: EvenementChronologie[]; impactsNonFinanciers: ImpactNonFinancier[]; allocations: Allocation[]
 }
-const inp = 'px-2 py-1 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
+const inp = 'px-2 py-1 rounded-lg border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
 const maintenant = () => new Date().toISOString().slice(0, 16)
 
 export default function IncidentAnalysePanel({ value, onChange, readOnly = false }: { value: AnalyseValue; onChange: (v: AnalyseValue) => void; readOnly?: boolean }) {

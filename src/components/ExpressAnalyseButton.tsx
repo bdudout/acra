@@ -132,7 +132,7 @@ export default function ExpressAnalyseButton({ variant = 'button' }: Props) {
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="label">
-                  {t.newAnalysis.name} <span className="text-red-500">*</span>
+                  {t.newAnalysis.name} <span className="text-red-600">*</span>
                 </label>
                 <input
                   type="text"

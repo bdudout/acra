@@ -37,7 +37,7 @@ const STATUT_LIGNE_STYLE: Record<StatutLigne, string> = {
   EN_RETARD: 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300',
   A_VENIR: 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300',
   REPORTEE: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
-  ANNULEE: 'bg-gray-100 text-gray-400 dark:bg-gray-800 dark:text-gray-500',
+  ANNULEE: 'bg-gray-100 text-gray-500 dark:text-gray-400 dark:bg-gray-800',
 }
 
 export default function PlanView({ id }: { id: string }) {
@@ -66,7 +66,7 @@ export default function PlanView({ id }: { id: string }) {
   const lignes = useMemo(() => (d?.lignes ?? []).filter(l => l.annee === annee).map(l => ({ ...l, debut: jour(l.debut), fin: jour(l.fin) })), [d, annee])
 
   if (introuvable) return <p className="text-sm text-gray-500">{p.introuvable} <Link href="/plans" className="text-ebios-600 hover:underline">{p.retour}</Link></p>
-  if (!d || !courante || annee == null) return <p className="text-sm text-gray-400">…</p>
+  if (!d || !courante || annee == null) return <p className="text-sm text-gray-500 dark:text-gray-400">…</p>
 
   const modifiable = d.droits.preparer && peutModifierLignes(courante.statut, d.plan.mode)
 
@@ -159,9 +159,9 @@ export default function PlanView({ id }: { id: string }) {
           <h2 className="text-sm font-semibold text-gray-800 dark:text-gray-100">{p.lignesTitre.replace('{annee}', String(annee))}</h2>
           {modifiable && !edition && <button type="button" onClick={() => setEdition({ id: null, saisie: ligneVide(d.plan.prismePrincipal) })} className="btn-secondary text-sm inline-flex items-center gap-1 print:hidden"><Plus size={14} aria-hidden="true" />{p.ajouterLigne}</button>}
         </div>
-        {edition && (options ? <LigneForm key={edition.id ?? 'nouvelle'} initial={edition.saisie} options={options} annee={annee} onSave={enregistrer} onCancel={() => setEdition(null)} /> : <p className="text-sm text-gray-400">…</p>)}
-        {lignes.length === 0 ? <p className="text-sm italic text-gray-400">{p.aucuneLigne}</p> : (
-          <div className="card overflow-x-auto">
+        {edition && (options ? <LigneForm key={edition.id ?? 'nouvelle'} initial={edition.saisie} options={options} annee={annee} onSave={enregistrer} onCancel={() => setEdition(null)} /> : <p className="text-sm text-gray-500 dark:text-gray-400">…</p>)}
+        {lignes.length === 0 ? <p className="text-sm italic text-gray-500 dark:text-gray-400">{p.aucuneLigne}</p> : (
+          <div role="region" aria-label={p.lignesTitre.replace('{annee}', String(annee))} tabIndex={0} className="card overflow-x-auto">
             <table className="w-full text-sm">
               <thead><tr className="text-left text-xs uppercase text-gray-500 dark:text-gray-400 border-b border-gray-200 dark:border-gray-700">
                 <th className="px-3 py-2">{p.intitule}</th><th className="px-3 py-2">{p.prisme}</th><th className="px-3 py-2">{p.cibles}</th>
@@ -172,7 +172,7 @@ export default function PlanView({ id }: { id: string }) {
                   <tr key={l.id} className="border-b border-gray-100 dark:border-gray-800 align-top">
                     <td className="px-3 py-2 text-gray-800 dark:text-gray-100">{l.intitule}{l.statutManuel && <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded-full bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300">{(p.statutsManuels as Record<string, string>)[l.statutManuel]}</span>}</td>
                     <td className="px-3 py-2 text-xs">{p.prismes[l.prisme]}</td>
-                    <td className="px-3 py-2 text-xs text-gray-600 dark:text-gray-300">{resumeCibles(l.cibles)}{l.echantillon ? <span className="block text-gray-400">{p.methodes[l.echantillon.methode as 'EXHAUSTIF']}{l.echantillon.taille ? ` · ${l.echantillon.taille}/${l.echantillon.population ?? '?'}` : ''}</span> : null}</td>
+                    <td className="px-3 py-2 text-xs text-gray-600 dark:text-gray-300">{resumeCibles(l.cibles)}{l.echantillon ? <span className="block text-gray-500 dark:text-gray-400">{p.methodes[l.echantillon.methode as 'EXHAUSTIF']}{l.echantillon.taille ? ` · ${l.echantillon.taille}/${l.echantillon.population ?? '?'}` : ''}</span> : null}</td>
                     <td className="px-3 py-2 text-xs whitespace-nowrap">{l.debut ? `${date(l.debut)}${l.fin && l.fin !== l.debut ? ` → ${date(l.fin)}` : ''}` : '—'}</td>
                     <td className="px-3 py-2 text-xs">
                       {l.statutCalcule && <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${STATUT_LIGNE_STYLE[l.statutCalcule]}`}>{p.statutsLigne[l.statutCalcule]}</span>}
@@ -183,8 +183,8 @@ export default function PlanView({ id }: { id: string }) {
                     <td className="px-3 py-2 text-xs">{l.responsable ?? '—'}</td>
                     <td className="px-3 py-2 text-right whitespace-nowrap print:hidden">
                       {modifiable && <>
-                        <button type="button" aria-label={`${p.modifier} ${l.intitule}`} onClick={() => setEdition({ id: l.id, saisie: versSaisie(l) })} className="p-1 text-gray-400 hover:text-ebios-600"><Pencil size={14} aria-hidden="true" /></button>
-                        <button type="button" aria-label={`${p.supprimer} ${l.intitule}`} onClick={() => supprimer(l)} className="p-1 text-gray-400 hover:text-red-600"><Trash2 size={14} aria-hidden="true" /></button>
+                        <button type="button" aria-label={`${p.modifier} ${l.intitule}`} onClick={() => setEdition({ id: l.id, saisie: versSaisie(l) })} className="p-1 text-gray-500 dark:text-gray-400 hover:text-ebios-600"><Pencil size={14} aria-hidden="true" /></button>
+                        <button type="button" aria-label={`${p.supprimer} ${l.intitule}`} onClick={() => supprimer(l)} className="p-1 text-gray-500 dark:text-gray-400 hover:text-red-600"><Trash2 size={14} aria-hidden="true" /></button>
                       </>}
                     </td>
                   </tr>

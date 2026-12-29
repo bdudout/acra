@@ -15,7 +15,7 @@ import EnTetePage from '@/components/ui/EnTetePage'
 import MenuActions from '@/components/ui/MenuActions'
 import { useTranslation } from '@/lib/i18n/context'
 import { type TaxonomieNode } from '@/lib/taxonomie'
-import { distinctEntites, filtersToQuery } from '@/lib/risk-filters'
+import { activeFilterCount, distinctEntites, filtersToQuery } from '@/lib/risk-filters'
 import { verdictDispositif, verdictSignauxActifs, type VerdictSignalKey } from '@/lib/comite-pack'
 import HeatmapGridHtml from '@/components/HeatmapGridHtml'
 import type { HeatGrid } from '@/lib/carto-export'
@@ -28,6 +28,7 @@ import { useReferentielEntites } from '@/lib/use-referentiel-entites'
 import ProjetsSuivi from '@/components/ProjetsSuivi'
 import type { ProjetsSynthese } from '@/lib/projet360'
 import type { SyntheseUsagesTic } from '@/lib/tier-offers'
+import Illustration from '@/components/ui/Illustration'
 
 type RiskTotals = Totaux & { grid?: HeatGrid }
 interface ActionsSummary { total: number; faits: number; enCours: number; aFaire: number; enRetard: number; tauxAvancement: number }
@@ -178,6 +179,8 @@ export default function PilotageGrc({ canCreateAnalyse = false, projets360 = fal
             <NouvelleAnalyseMenu projet360={projets360}
               labels={{ trigger: t.dashboard.newAnalysis, analyse: t.dashboard.newAnalysis, projet360: t.dashboard.newProjet360, importer: t.dashboard.importAnalyse }} />
           )}
+          {/* Dernier dans la page, à gauche des boutons sur grand écran : ils restent alignés au bord. */}
+          <Illustration id="B1" className="h-[84px] w-28 max-sm:hidden! lg:order-first" />
         </>}
       />
 
@@ -345,7 +348,7 @@ export default function PilotageGrc({ canCreateAnalyse = false, projets360 = fal
             </tr>
           </thead>
           <tbody>
-            {data.parOrg.length === 0 ? <tr><td colSpan={nbCols} className="px-4 py-6 text-center text-gray-600 dark:text-gray-300 italic">{p.empty}</td></tr>
+            {data.parOrg.length === 0 ? <tr><td colSpan={nbCols} className="px-4 py-6 text-center text-base text-gray-600 dark:text-gray-300"><Illustration id={activeFilterCount(filters) > 0 ? 'V12' : 'V26'} />{p.empty}</td></tr>
               : data.parOrg.map(o => (
                 <tr key={o.orgId} className="border-b border-gray-100 dark:border-gray-800">
                   <td className="sticky left-0 z-10 bg-white dark:bg-gray-800 px-4 py-3 font-medium text-gray-800 dark:text-gray-100">{o.orgNom}</td>

@@ -5,7 +5,7 @@ import { Download } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import Navbar from '@/components/Navbar'
-import AdminNav from '@/components/AdminNav'
+import EspaceParametres from '@/components/EspaceParametres'
 import IntegriteJournal from '@/components/IntegriteJournal'
 import RetentionJournal from '@/components/RetentionJournal'
 import EnTetePage from '@/components/ui/EnTetePage'
@@ -13,6 +13,7 @@ import { CARTES } from '@/components/tableau-cartes'
 import { isAdminRole } from '@/lib/permissions'
 import { libelleActionAudit, libelleCibleAudit, libelleRoleAudit } from '@/lib/audit-libelles'
 import { useTranslation } from '@/lib/i18n/context'
+import Illustration from '@/components/ui/Illustration'
 
 interface AuditLog {
   id: string
@@ -109,9 +110,9 @@ export default function AuditLogPage() {
       <Navbar />
       <main id="main-content" tabIndex={-1} className="cadre py-8">
 
-      <AdminNav active="audit" />
+      <EspaceParametres actif="audit">
 
-      <EnTetePage titre={t.audit.title} sousTitre={t.audit.eventsCount.replace('{n}', total.toLocaleString((LOCALE_BCP47[locale]) || 'fr-FR'))} />
+      <EnTetePage illustration="G9" titre={t.parametres.entrees.audit.nom} sousTitre={t.audit.eventsCount.replace('{n}', total.toLocaleString((LOCALE_BCP47[locale]) || 'fr-FR'))} />
       {/* Intégrité du journal (chaîne d'empreintes) : vérification réservée au super-administrateur. */}
       {(session?.user as { role?: string } | undefined)?.role === 'SUPER_ADMIN' && <div className="grid gap-x-6 lg:grid-cols-2"><IntegriteJournal /><RetentionJournal /></div>}
 
@@ -123,7 +124,7 @@ export default function AuditLogPage() {
             id="audit-filtre-action"
             value={filterAction}
             onChange={e => { setFilterAction(e.target.value); setPage(1) }}
-            className="input"
+            className="champ-filtre"
           >
             <option value="">{t.audit.filterAll}</option>
             {availableActions.map(a => (
@@ -139,7 +140,7 @@ export default function AuditLogPage() {
             type="datetime-local"
             value={filterFrom}
             onChange={e => { setFilterFrom(e.target.value); setPage(1) }}
-            className="input"
+            className="champ-filtre"
           />
         </div>
 
@@ -150,7 +151,7 @@ export default function AuditLogPage() {
             type="datetime-local"
             value={filterTo}
             onChange={e => { setFilterTo(e.target.value); setPage(1) }}
-            className="input"
+            className="champ-filtre"
           />
         </div>
 
@@ -203,7 +204,7 @@ export default function AuditLogPage() {
               {logs.length === 0 ? (
                 <tr className="max-lg:block">
                   <td colSpan={7} className="text-center py-12 text-gray-600 max-lg:block">
-                    {loading ? t.audit.loading : t.audit.empty}
+                    {loading ? t.audit.loading : <><Illustration id={filterAction || filterFrom || filterTo ? 'V12' : 'V31'} />{t.audit.empty}</>}
                   </td>
                 </tr>
               ) : logs.map(log => {
@@ -292,6 +293,7 @@ export default function AuditLogPage() {
           </div>
         )}
       </div>
+      </EspaceParametres>
       </main>
     </div>
   )

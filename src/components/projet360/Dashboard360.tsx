@@ -30,7 +30,7 @@ export default function Dashboard360({ analyseId, appetitSeuil, answers }: {
     <section className="card p-6 mb-5">
       <h2 className="text-base font-semibold text-gray-800 dark:text-gray-100">{p.dashTitle}</h2>
       <p className="text-sm text-gray-500 dark:text-gray-400 mt-1 mb-4">{p.dashIntro}</p>
-      {risques === null ? <p className="text-xs text-gray-400">…</p> : (
+      {risques === null ? <p className="text-xs text-gray-500 dark:text-gray-400">…</p> : (
         <>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {stats.domains.map(d => (
@@ -39,7 +39,7 @@ export default function Dashboard360({ analyseId, appetitSeuil, answers }: {
                   <h3 className="text-sm font-semibold text-gray-800 dark:text-gray-100">{domaines[d.domaine]}</h3>
                   <span className="text-[11px] text-gray-500">{p.questionnaire} {progression[d.domaine].answered}/{progression[d.domaine].total}</span>
                 </div>
-                {d.count === 0 ? <p className="mt-3 text-xs italic text-gray-400">{p.noRisk}</p> : (
+                {d.count === 0 ? <p className="mt-3 text-xs italic text-gray-500 dark:text-gray-400">{p.noRisk}</p> : (
                   <>
                     <dl className="mt-3 grid grid-cols-2 gap-2 text-xs">
                       <div><dt className="text-gray-500">{p.count}</dt><dd className="text-base font-semibold tabular-nums">{d.count}</dd></div>

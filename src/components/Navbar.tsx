@@ -14,6 +14,7 @@ import { usePathname } from 'next/navigation'
 import { useRef, useState, useEffect, type ReactNode } from 'react'
 import { isAdminRole, type UserRole } from '@/lib/permissions'
 import { buildNav, activeNavHref, navPathFor, type NavKey, type NavGroupId, type NavModules } from '@/lib/navigation'
+import { menuParametres } from '@/lib/parametres-nav'
 import { peekNavModules, loadNavModules, setCachedNavModules, clearNavModulesCache, NAV_MODULES_CHANGES } from '@/lib/nav-modules-cache'
 import { useTranslation } from '@/lib/i18n/context'
 import { useBranding } from '@/components/BrandingProvider'
@@ -66,6 +67,8 @@ function DomaineNav({ Icone, libelle, actif, pastille, entrees }: {
   )
 }
 
+const PARAMETRES = /^\/(configuration|admin|mcp-activite)(\/|$)/
+
 export default function Navbar() {
   const { data: session } = useSession()
   const pathname = usePathname()
@@ -77,7 +80,7 @@ export default function Navbar() {
 
   // Modules GRC actifs (état effectif) → alimentent le modèle de navigation.
   // Initialisé depuis le cache MÉMOIRE (peek) : null au 1er rendu (SSR + 1re
-  // hydratation → mode cyber par défaut, cohérent avec le HTML SSR), mais déjà
+  // hydratation → menus de base, cohérents avec le HTML SSR), mais déjà
   // renseigné lors des RE-montages (navigation SPA) → plus de « réorganisation »
   // des entrées à chaque clic. Cf. lib/nav-modules-cache.
   const [modules, setModules] = useState<NavModules>(
@@ -89,7 +92,6 @@ export default function Navbar() {
   const roleCompte: UserRole = (session?.user as { role?: UserRole } | undefined)?.role ?? 'ANALYSTE'
   const userRole: UserRole = modules.role ?? roleCompte
   const isAdmin        = isAdminRole(userRole)
-  const isSuperAdmin   = roleCompte === 'SUPER_ADMIN'
   const isLecteur      = userRole === 'LECTEUR'
 
   // File d'attente du valideur : dérogations en attente de l'action de l'utilisateur
@@ -163,8 +165,7 @@ export default function Navbar() {
     return () => window.removeEventListener(NAV_MODULES_CHANGES, lire)
   }, [session?.user]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Modèle de navigation (logique pure) : mode cyber (EBIOS inline + menu GRC) ou
-  // mode GRC (cyber replié en sous-menu, domaines GRC groupés en tête).
+  // Modèle de navigation (logique pure) : mêmes menus thématiques quels que soient les modules actifs.
   const { entries } = buildNav(userRole, modules)
 
   // Échap ferme la navigation mobile et rend le focus à son bouton (sauf si un menu ou la recherche l'a déjà traité).
@@ -229,15 +230,10 @@ export default function Navbar() {
   // Métadonnées des groupes déroulants (icône + libellé de domaine).
   const NAV_GROUP_META: Record<NavGroupId, { Icon: LucideIcon; label: string }> = {
     pilotage:    { Icon: BarChart3,      label: t.nav.grpPilotage },
-    grc:         { Icon: LayoutGrid,     label: t.nav.grc },
-    cyber:       { Icon: Radar,          label: t.nav.grpCyber },
-    controle:    { Icon: ClipboardCheck, label: t.nav.grpControle },
     registre:    { Icon: BookMarked,     label: t.nav.grpRegistre },
     reglementaire: { Icon: Landmark,     label: t.nav.grpReglementaire },
-    gouvernance: { Icon: ShieldCheck,    label: t.nav.grpGouvernance },
     analyses:    { Icon: Radar,          label: t.nav.grpAnalyses },
     controleAudit: { Icon: ClipboardCheck, label: t.nav.grpControleAudit },
-    conformiteReglementaire: { Icon: ShieldCheck, label: t.nav.grpConformiteReglementaire },
     conformite:  { Icon: ShieldCheck,    label: t.nav.grpConformite },
   }
 
@@ -262,23 +258,19 @@ export default function Navbar() {
 
   const pastilleDerog = derogPending > 0 ? badge(derogPending, t.nav.enAttenteN.replace('{n}', String(derogPending))) : null
 
-  // Menu du compte : préférences, tâches, administration. Chaque entrée garde sa condition de droit ; un groupe vide disparaît.
+  const voitParametres = menuParametres({ roleOrg: userRole, roleCompte }).length > 0
+  // Menu du compte : préférences et tâches. Chaque entrée garde sa condition de droit ; un groupe vide disparaît.
   const groupesCompte = (): { titre: string; entrees: { href: string; Icon: LucideIcon; label: string; active: boolean }[] }[] => [
     { titre: t.nav.menuPreferences, entrees: [
       { href: '/profile', Icon: User, label: t.nav.profile, active: pathname === '/profile' },
-      ...(!isLecteur ? [{ href: '/configuration', Icon: Settings, label: t.nav.configuration, active: pathname === '/configuration' }] : []),
+      // Un seul espace de réglage (lib/parametres-nav) : configuration, administration, connexions, plateforme.
+      ...(voitParametres ? [{ href: '/configuration', Icon: Settings, label: t.parametres.titre, active: PARAMETRES.test(pathname) }] : []),
     ] },
     { titre: t.nav.menuTaches, entrees: !isLecteur ? [
       { href: '/validations', Icon: ShieldCheck, label: `${t.doubleValidation.menu}${validationsPending > 0 ? ` (${validationsPending})` : ''}`, active: pathname === '/validations' },
       // File de validation des propositions MCP (écritures assistées par un agent) : rôles éditeurs ; autorisation fine côté serveur.
       { href: '/mcp-propositions', Icon: ListChecks, label: t.nav.mcpProposals, active: pathname === '/mcp-propositions' },
     ] : [] },
-    { titre: t.nav.menuAdministration, entrees: [
-      // Activité MCP : assistants connectés, clés MCP (création, révocation). Administrateur de l'organisation.
-      ...(isAdmin ? [{ href: '/mcp-activite', Icon: Bot, label: t.nav.mcpActivite, active: pathname === '/mcp-activite' }] : []),
-      // L'espace /admin (instance) est réservé au super-admin ; un ADMIN ne gère que /configuration (méthodologie).
-      ...(isSuperAdmin ? [{ href: '/admin', Icon: KeyRound, label: t.nav.admin, active: pathname.startsWith('/admin') }] : []),
-    ] },
   ].filter(g => g.entrees.length > 0)
 
   return (
@@ -392,7 +384,7 @@ export default function Navbar() {
       </div>
 
       {/* Rangée du bas : entrées de navigation (liens directs + groupes déroulants).
-          La disposition (cyber inline vs domaines GRC groupés) vient de buildNav. */}
+          La disposition vient de buildNav. */}
       <div id="mobile-main-navigation" className={`${mobileNavOpen ? 'block' : 'hidden'} max-h-[calc(100dvh-3.5rem)] overflow-y-auto border-t border-gray-200 bg-white md:hidden`}>
         <div className="cadre flex flex-col gap-2 py-3">
           {/* Montée à l'ouverture seulement : une seule recherche à la fois dans la page. */}

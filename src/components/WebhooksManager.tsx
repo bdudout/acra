@@ -12,6 +12,7 @@ import { useTranslation } from '@/lib/i18n/context'
 import { CARTES } from '@/components/tableau-cartes'
 import { WEBHOOK_EVENTS } from '@/lib/webhook'
 import { isApiErrorCode } from '@/lib/api-error'
+import Illustration from '@/components/ui/Illustration'
 
 interface Webhook {
   id: string; name: string; url: string; events: string[]; actif: boolean; createdAt: string
@@ -70,7 +71,7 @@ export default function WebhooksManager({ demo = false }: { demo?: boolean }) {
     navigator.clipboard?.writeText(secret).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1800) }).catch(() => {})
   }
 
-  const inp = 'px-2 py-1.5 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
+  const inp = 'px-2 py-1.5 rounded-lg border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
 
   return (
     <section className="mb-6 card p-4 sm:p-6">
@@ -116,7 +117,7 @@ export default function WebhooksManager({ demo = false }: { demo?: boolean }) {
 
       {/* Liste */}
       {loading ? <p className="text-sm text-gray-600 dark:text-gray-300">…</p>
-        : hooks.length === 0 ? <p className="text-sm text-gray-600 dark:text-gray-300 italic">{w.empty}</p>
+        : hooks.length === 0 ? <div className="py-4 text-center text-base text-gray-600 dark:text-gray-300"><Illustration id="V32" />{w.empty}</div>
         : (
           <div className="lg:overflow-x-auto">
             <table className={CARTES.table}>

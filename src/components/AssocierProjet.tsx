@@ -9,7 +9,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useTranslation } from '@/lib/i18n/context'
 
-const field = 'rounded-sm border border-gray-300 bg-white px-2 py-1 text-sm dark:border-gray-600 dark:bg-gray-800'
+const field = 'rounded-lg border border-gray-300 bg-white px-2 py-1 text-sm dark:border-gray-600 dark:bg-gray-800'
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
 export default function AssocierProjet({ analyseId }: { analyseId: string }) {
@@ -45,7 +45,7 @@ export default function AssocierProjet({ analyseId }: { analyseId: string }) {
           {lier && (
             <div className="space-y-2 border-t border-gray-100 px-2 pt-2 dark:border-gray-800">
               <input aria-label={a.recherche} type="search" value={q} onChange={e => setQ(e.target.value)} className={`${field} w-full`} />
-              {projets && (visibles.length === 0 ? <p className="text-xs italic text-gray-400">{a.aucun}</p> : (
+              {projets && (visibles.length === 0 ? <p className="text-xs italic text-gray-500 dark:text-gray-400">{a.aucun}</p> : (
                 <select aria-label={a.projet} value={choix} onChange={e => setChoix(e.target.value)} className={`${field} w-full`}>
                   <option value="">—</option>
                   {visibles.map(p => <option key={p.id} value={p.id}>{p.nom}</option>)}

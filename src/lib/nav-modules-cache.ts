@@ -1,6 +1,6 @@
 // ─── Cache des modules GRC pour la navigation ────────────────────────────────
 // Chaque page inclut son propre <Navbar/> : le composant se re-monte à CHAQUE
-// navigation. Sans cache, l'état `modules` repart à `false` (mode cyber, EBIOS
+// navigation. Sans cache, l'état `modules` repart à `false` (modules, EBIOS
 // inline) puis rebascule en mode GRC (entrées groupées) une fois le fetch
 // /api/modules résolu → les entrées de la barre se « réorganisent » visiblement
 // à chaque clic. On mémorise le dernier état connu pour re-rendre d'emblée la

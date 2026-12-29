@@ -4,6 +4,8 @@
 // l'administrateur de l'organisation (vérifié côté serveur par /api/mcp-activity et /api/config/api-keys).
 
 import Navbar from '@/components/Navbar'
+import EspaceParametres from '@/components/EspaceParametres'
+import EnTetePage from '@/components/ui/EnTetePage'
 import McpActivity from '@/components/McpActivity'
 import { useTranslation } from '@/lib/i18n/context'
 
@@ -14,9 +16,10 @@ export default function McpActivitePage() {
     <>
       <Navbar />
       <main id="main-content" tabIndex={-1} className="cadre min-w-0 py-8">
-        <h1 className="text-xl font-semibold text-gray-800 dark:text-gray-100 mb-1">{a.titre}</h1>
-        <p className="text-sm text-gray-500 dark:text-gray-400 mb-6">{a.sousTitre}</p>
-        <McpActivity />
+        <EspaceParametres actif="assistants">
+          <EnTetePage illustration="B8" titre={t.parametres.entrees.assistants.nom} sousTitre={a.sousTitre} />
+          <McpActivity />
+        </EspaceParametres>
       </main>
     </>
   )

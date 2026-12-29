@@ -23,6 +23,7 @@ import SectorSuggestionsPanel from '@/components/SectorSuggestionsPanel'
 import ProcessusImportPanel from '@/components/ProcessusImportPanel'
 import RevuePeriodiqueChamp from '@/components/RevuePeriodiqueChamp'
 import { champsManquantsProcessus } from '@/lib/processus-completude'
+import Illustration from '@/components/ui/Illustration'
 
 interface Processus {
   id: string; parentId: string | null; nom: string; description: string | null
@@ -56,7 +57,7 @@ const DORA_STYLE: Record<CriticiteDora, string> = {
   IMPORTANTE: 'bg-ebios-50 text-ebios-800',
   NON_CRITIQUE: 'bg-gray-100 text-gray-700',
 }
-const CHAMP = 'px-2 py-1.5 min-h-10 rounded-sm border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
+const CHAMP = 'px-2 py-1.5 min-h-10 rounded-lg border border-gray-300 dark:bg-gray-900 dark:border-gray-600 text-sm'
 const LIBELLE = 'flex flex-col gap-1 min-w-0 text-sm font-medium text-gray-700'
 
 export default function ProcessusManager({ canEdit, peutDemanderQualite = false }: { canEdit: boolean; peutDemanderQualite?: boolean }) {
@@ -262,7 +263,7 @@ export default function ProcessusManager({ canEdit, peutDemanderQualite = false 
 
       <div className="card">
         {loading ? <p className="p-4 text-gray-600">…</p>
-          : tree.length === 0 ? <p className="p-4 text-gray-600">{p.empty}</p>
+          : tree.length === 0 ? <div className="p-6 text-center text-base text-gray-600"><Illustration id="V18" />{p.empty}</div>
           : <table className={CARTES.table}>
               <thead className={CARTES.thead(false)}>
                 <tr>

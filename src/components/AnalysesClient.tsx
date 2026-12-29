@@ -1,5 +1,6 @@
 'use client'
 
+import Recherche from '@/components/ui/Recherche'
 import VueListeToggle, { useModeVue } from '@/components/VueListeToggle'
 import { useId, useState, useRef } from 'react'
 import { ATELIER_ICONS } from '@/lib/atelier-icons'
@@ -282,13 +283,7 @@ export default function AnalysesClient({ demo = false, projets360 = false, canCr
 
         {/* Filters */}
         <div className="mb-4 flex flex-wrap items-center gap-3">
-          <input
-            value={liste.recherche}
-            onChange={e => liste.setRecherche(e.target.value)}
-            placeholder={t.analyses.searchPh}
-            aria-label={t.analyses.searchPh}
-            className="input text-sm max-sm:basis-full sm:w-auto sm:min-w-44 sm:max-w-xs sm:flex-1"
-          />
+          <Recherche valeur={liste.recherche} onChange={liste.setRecherche} label={t.analyses.searchPh} />
           <button type="button" aria-expanded={filtresOuverts} aria-controls={filtresId} onClick={() => setFiltresOuverts(o => !o)}
             className="btn-secondary inline-flex min-h-11 items-center gap-2 text-sm sm:hidden">
             <ListFilter size={16} aria-hidden="true" /> {t.filtres.title}{nbFiltres > 0 && ` (${nbFiltres})`}
@@ -320,7 +315,7 @@ export default function AnalysesClient({ demo = false, projets360 = false, canCr
           </div>
           {allTags.length > 0 && (
             <select value={tagFilter} onChange={e => setTagFilter(e.target.value)}
-              className="input text-sm sm:w-44" aria-label={t.analyses.tagFilterLabel}>
+              className="champ-filtre w-full sm:w-44" aria-label={t.analyses.tagFilterLabel}>
               <option value="">{t.analyses.tagFilterAll}</option>
               {allTags.map(tg => <option key={tg} value={tg}>{tg}</option>)}
             </select>

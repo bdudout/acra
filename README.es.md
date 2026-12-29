@@ -31,7 +31,7 @@
 - **Análisis de riesgos multimétodo**: **EBIOS Risk Manager** (ANSSI, por defecto), **ISO/IEC 27005:2022**, **ISO 31000:2018** y **NIST SP 800-30 Rev. 1**;
 - **GRC completo, organizado en tres líneas de defensa**: registro de riesgos, cumplimiento multimarco, **madurez** (perfiles objetivo CMMI), exenciones, control permanente, auditoría interna, incidentes (DORA), KRI, registro RGPD, plan de acción unificado, pilotaje y dosieres de comité.
 
-Cada módulo se activa por organización: una consultora puede limitarse al análisis de riesgos y un banco activar toda la cadena de gobernanza.
+Cada módulo se activa por organización: una consultora puede limitarse al análisis de riesgos y un gran grupo activar toda la cadena de gobernanza.
 
 ### El objetivo: un solo plan de acción
 

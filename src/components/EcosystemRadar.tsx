@@ -283,12 +283,12 @@ export default function EcosystemRadar({ parties, onSelect, showRefs = true, hid
         {zoomable && (
           <div className="absolute right-2 top-2 z-10 flex flex-col gap-1">
             <button type="button" onClick={() => stepZoom(ZOOM_STEP)} aria-label={r.zoomIn ?? 'Zoom +'} title={r.zoomIn ?? 'Zoom +'}
-              className="rounded-sm border border-gray-300 bg-white/90 p-1 text-gray-700 shadow-xs hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800/90 dark:text-gray-200"><ZoomIn size={16} /></button>
+              className="rounded-lg border border-gray-300 bg-white/90 p-1 text-gray-700 shadow-xs hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800/90 dark:text-gray-200"><ZoomIn size={16} /></button>
             <button type="button" onClick={() => stepZoom(1 / ZOOM_STEP)} aria-label={r.zoomOut ?? 'Zoom −'} title={r.zoomOut ?? 'Zoom −'}
-              className="rounded-sm border border-gray-300 bg-white/90 p-1 text-gray-700 shadow-xs hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800/90 dark:text-gray-200"><ZoomOut size={16} /></button>
+              className="rounded-lg border border-gray-300 bg-white/90 p-1 text-gray-700 shadow-xs hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800/90 dark:text-gray-200"><ZoomOut size={16} /></button>
             <button type="button" onClick={resetView} disabled={zoom === ZOOM_MIN && pan.x === 0 && pan.y === 0}
               aria-label={r.zoomReset ?? 'Réinitialiser'} title={r.zoomReset ?? 'Réinitialiser'}
-              className="rounded-sm border border-gray-300 bg-white/90 p-1 text-gray-700 shadow-xs hover:bg-gray-50 disabled:opacity-40 dark:border-gray-600 dark:bg-gray-800/90 dark:text-gray-200"><Maximize2 size={16} /></button>
+              className="rounded-lg border border-gray-300 bg-white/90 p-1 text-gray-700 shadow-xs hover:bg-gray-50 disabled:opacity-40 dark:border-gray-600 dark:bg-gray-800/90 dark:text-gray-200"><Maximize2 size={16} /></button>
           </div>
         )}
         <svg

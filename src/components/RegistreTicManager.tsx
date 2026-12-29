@@ -18,6 +18,7 @@ import EnTetePage from '@/components/ui/EnTetePage'
 import { useFocusFormulaire } from '@/lib/use-focus-formulaire'
 import TicContractImportPanel from '@/components/TicContractImportPanel'
 import { QUESTIONNAIRE_TIC, REPONSES_TIC, type ReponseQuestion, type ReponseTic } from '@/lib/tic-questionnaire'
+import Illustration from '@/components/ui/Illustration'
 
 const TYPES = ['HEBERGEMENT', 'CLOUD', 'LOGICIEL', 'RESEAU', 'SECURITE', 'DONNEES', 'SUPPORT', 'AUTRE'] as const
 const CRITICITES = ['CRITIQUE', 'IMPORTANTE', 'NON_CRITIQUE'] as const
@@ -290,7 +291,7 @@ export default function RegistreTicManager({ canManage, peutDemanderQualite = fa
 
       {/* Tableau */}
       {arrangements.length === 0 ? (
-        <div className="card p-10 text-center text-base text-gray-600 dark:text-gray-300">{r.empty}</div>
+        <div className="card p-10 text-center text-base text-gray-600 dark:text-gray-300"><Illustration id="V17" />{r.empty}</div>
       ) : (
         <div className="card">
           <table role="table" aria-label={r.title} className="block w-full text-sm lg:table">
@@ -362,14 +363,14 @@ export default function RegistreTicManager({ canManage, peutDemanderQualite = fa
                             <div className="flex flex-wrap items-center gap-2">
                               <select aria-label={q.question} value={qDraft[q.id]?.reponse ?? ''} disabled={!canManage}
                                 onChange={e => setQDraft(d => ({ ...d, [q.id]: { reponse: e.target.value, commentaire: d[q.id]?.commentaire ?? '' } }))}
-                                className="min-h-9 text-sm px-2 py-1 rounded-sm border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100">
+                                className="min-h-9 text-sm px-2 py-1 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100">
                                 <option value="">{r.qualif.reponses.VIDE}</option>
                                 {REPONSES_TIC.map(rep => <option key={rep} value={rep}>{(r.qualif.reponses as Record<string, string>)[rep]}</option>)}
                               </select>
                               <input type="text" aria-label={`${r.qualif.commentaire} — ${q.question}`} value={qDraft[q.id]?.commentaire ?? ''} disabled={!canManage}
                                 onChange={e => setQDraft(d => ({ ...d, [q.id]: { reponse: d[q.id]?.reponse ?? '', commentaire: e.target.value } }))}
                                 placeholder={r.qualif.commentaire}
-                                className="min-h-9 text-sm px-2 py-1 rounded-sm border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100 min-w-0 flex-1 sm:w-52 sm:flex-none" />
+                                className="min-h-9 text-sm px-2 py-1 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100 min-w-0 flex-1 sm:w-52 sm:flex-none" />
                             </div>
                           </div>
                         ))}

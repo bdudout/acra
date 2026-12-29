@@ -67,7 +67,7 @@ export default function ISO27001Panel({ onSelect, actionLabel = 'Ajouter' }: Pro
           aria-label={t.a11y.searchIsoControls}
         />
         {search && (
-          <p className="text-xs text-gray-400 mt-1">
+          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
             {filtered.length} résultat{filtered.length !== 1 ? 's' : ''}
           </p>
         )}
@@ -122,7 +122,7 @@ export default function ISO27001Panel({ onSelect, actionLabel = 'Ajouter' }: Pro
                       <div className="text-xs font-medium text-gray-700 leading-snug group-hover:text-gray-900">
                         {c.nom}
                       </div>
-                      <div className="text-xs text-gray-400 mt-0.5 leading-snug line-clamp-2 hidden sm:block">
+                      <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 leading-snug line-clamp-2 hidden sm:block">
                         {c.description}
                       </div>
                       <div className="mt-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -137,7 +137,7 @@ export default function ISO27001Panel({ onSelect, actionLabel = 'Ajouter' }: Pro
         })}
 
         {filtered.length === 0 && (
-          <div className="px-4 py-6 text-center text-sm text-gray-400">
+          <div className="px-4 py-6 text-center text-sm text-gray-500 dark:text-gray-400">
             Aucun contrôle ne correspond à votre recherche.
           </div>
         )}

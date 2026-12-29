@@ -168,11 +168,22 @@ describe('45 — blocs de réglages', () => {
     [fr.confOptions.sectionTitle, { conformiteActive: false }],
     [fr.qualifEditor.sectionTitle, { qualificationActive: false }],
   ]
-  it('tous présents, repliés, contenu monté', async () => {
+  it('tous présents, chacun dans une seule section, repliés, contenu monté', async () => {
+    const PAR_SECTION: Record<string, string[]> = {
+      secteurs: [fr.secteursMasques.title, fr.patternsArchi.title],
+      listes: [fr.config.refsTitle, fr.config.impactsTitle, fr.config.strategiesTitle, fr.config.entitesTitle, fr.taxonomie.sectionTitle],
+    }
+    const listes = Object.values(PAR_SECTION).flat()
+    for (const [section, titres] of Object.entries(PAR_SECTION)) {
+      await rendre({ section })
+      for (const titre of titres) expect(entete(titre), titre).toHaveAttribute('aria-expanded', 'false')
+      for (const b of section === 'listes' ? [fr.config.entitesSave, fr.config.sectionSave, fr.config.strategiesSave] : [fr.sectorSettings.save]) expect(screen.getAllByRole('button', { name: b, hidden: true }).length, b).toBeGreaterThan(0)
+      cleanup()
+    }
     const { container } = await rendre()
-    for (const titre of [...TOUJOURS, ...SELON_MODULE.map(x => x[0])]) expect(entete(titre), titre).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.getByRole('link', { name: new RegExp(fr.entites.title) })).toHaveAttribute('href', '/configuration/entites')
-    expect(screen.getByRole('link', { name: new RegExp(fr.personnalisation.configLink.replace(/[\\()]/g, '\\$&')) })).toHaveAttribute('href', '/configuration/personnalisation')
+    for (const titre of [...TOUJOURS, ...SELON_MODULE.map(x => x[0])].filter(x => !listes.includes(x) && x !== fr.sectorSettings.title)) expect(entete(titre), titre).toHaveAttribute('aria-expanded', 'false')
+    for (const titre of listes) expect(entete(titre).closest('div.hidden'), titre).toBeTruthy()
+    for (const h of ['/configuration/entites', '/configuration/personnalisation']) expect(container.querySelector(`nav a[href="${h}"]`), h).toBeTruthy()
     // Quatre yeux : 3 niveaux, actions couvertes (mode limité), validation systématique.
     expect(container.querySelectorAll('input[name="quatreYeuxNiveau"]')).toHaveLength(3)
     expect(screen.getByText(f.quatreYeuxActionsLabel)).toBeInTheDocument()
@@ -180,24 +191,22 @@ describe('45 — blocs de réglages', () => {
     // Dérogations : activation, circuit, double regard, tri du catalogue, trois durées.
     expect(inter(f.derogationsTitle)).toHaveAttribute('aria-checked', 'true')
     expect(container.querySelectorAll('input[name="derogWf"]')).toHaveLength(3)
-    for (const l of [f.derogationDoubleRegardLabel, f.derogationSortCatalogueLabel, f.derogationDureeLabel, f.derogationAlerteLabel, f.derogationDureeMaxLabel, f.archivageAnneesLabel, fr.patternsArchi.maxLabel, fr.confOptions.niveauLabel, fr.confOptions.snapshotLabel, fr.confOptions.periodeLabel]) expect(screen.getByLabelText(l), l).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: fr.patternsArchi.hiddenLabel, hidden: true })).toBeInTheDocument()
-    for (const b of [fr.config.entitesSave, fr.config.sectionSave, fr.config.strategiesSave, fr.sectorSettings.save]) expect(screen.getAllByRole('button', { name: b, hidden: true }).length, b).toBeGreaterThan(0)
+    for (const l of [f.derogationDoubleRegardLabel, f.derogationSortCatalogueLabel, f.derogationDureeLabel, f.derogationAlerteLabel, f.derogationDureeMaxLabel, f.archivageAnneesLabel, fr.confOptions.niveauLabel, fr.confOptions.snapshotLabel, fr.confOptions.periodeLabel]) expect(screen.getByLabelText(l), l).toBeInTheDocument()
   })
   it.each(SELON_MODULE)('« %s » disparaît avec son module', async (titre, off) => {
-    await rendre({ org: { ...TOUT, ...off } })
+    await rendre({ section: titre === fr.taxonomie.sectionTitle ? 'listes' : 'options', org: { ...TOUT, ...off } })
     expect(screen.queryAllByRole('button', { name: titre, hidden: true })).toHaveLength(0)
-    expect(entete(f.quatreYeuxTitle)).toBeTruthy()
   })
   it('« Figer le cadre » suit la stratégie ; paramètres de dérogation masqués si désactivées', async () => {
     const { container } = await rendre({ org: { ...TOUT, strategieActive: false, derogationsActive: false } })
     expect(screen.queryByRole('switch', { name: f.strategieCadreFigeTitle, hidden: true })).toBeNull()
     expect(container.querySelectorAll('input[name="derogWf"]')).toHaveLength(0)
-    // L'interrupteur des dérogations reste accessible sans ouvrir la section.
+    // Sous « Conformité » : l'interrupteur des dérogations est accessible sans ouvrir leurs réglages.
+    fireEvent.click(entete(fr.nav.grpConformite))
     expect(screen.getByRole('switch', { name: f.derogationsTitle })).toBeEnabled()
   })
   it('replier ne perd pas une saisie', async () => {
-    await rendre()
+    await rendre({ section: 'listes' })
     const b = entete(fr.config.entitesTitle)
     fireEvent.click(b)
     const champ = screen.getByRole('textbox', { name: fr.config.entitesPh })
@@ -216,7 +225,7 @@ describe('45 — blocs de réglages', () => {
   })
   it('sans le droit d’administrer : ni onglet, ni interrupteur, ni bloc', async () => {
     await rendre({ role: 'ANALYSTE' })
-    expect(screen.queryByRole('button', { name: fr.config.tabOptions })).toBeNull()
+    expect(screen.queryByRole('link', { name: fr.parametres.entrees.modules.nom })).toBeNull()
     expect(screen.queryAllByRole('switch', { hidden: true })).toHaveLength(0)
     for (const titre of TOUJOURS) expect(screen.queryAllByRole('button', { name: titre, hidden: true }), titre).toHaveLength(0)
   })
@@ -270,15 +279,16 @@ describe('44 / 70 — échelles et matrice', () => {
     await waitFor(() => expect(puts()[0]).toMatchObject({ nbNiveaux: 5 }))
   })
 
-  it('hors administrateur : lecture seule, aucun bouton d’enregistrement ; six onglets sinon', async () => {
+  it('hors administrateur : lecture seule, aucun bouton d’enregistrement ; menu des paramètres sinon', async () => {
     await rendre({ section: 'echelles', role: 'ANALYSTE', echelles: DONNEES(4) })
     expect(screen.getByText(fr.config.readOnlyDesc)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: fr.config.saveLong })).toBeNull()
     expect(screen.queryByRole('button', { name: fr.config.saveShort })).toBeNull()
     cleanup()
     await rendre({ section: 'echelles', echelles: DONNEES(4) })
-    for (const o of ['tabScales', 'tabExamples', 'tabEcosysteme', 'tabTiers', 'tabProjets', 'tabOptions'] as const) expect(screen.getByRole('button', { name: fr.config[o] }), o).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: fr.config.tabScales })).toHaveAttribute('aria-current', 'true')
+    const menu = screen.getByRole('navigation', { name: fr.parametres.titre })
+    for (const c of ['echelles', 'listes', 'modeles', 'modules', 'secteurs', 'vocabulaire', 'entites', 'cles'] as const) expect(within(menu).getByRole('link', { name: fr.parametres.entrees[c].nom }), c).toBeInTheDocument()
+    expect(within(menu).getByRole('link', { name: fr.parametres.entrees.echelles.nom })).toHaveAttribute('aria-current', 'page')
     expect(entete(fr.maturite.scale.title)).toHaveAttribute('aria-expanded', 'false')
   })
 

@@ -1,19 +1,14 @@
 /**
  * navigation.ts — modèle de navigation principal (logique pure, testable sans DB).
  *
- * DEUX modes, résolus selon les modules GRC actifs :
- *  - `cyber` : aucun module GRC de 2ᵉ/3ᵉ ligne actif → parcours EBIOS inline
- *    (dashboard + analyses/risques/tiers/actions) + un menu déroulant « GRC »
- *    regroupant gouvernance et incidents éventuels.
- *  - `grc`   : au moins un module GRC actif → la barre ÉVOLUE : le cyber est
- *    replié dans un sous-menu « Cyber », et les domaines GRC (cartographie,
- *    incidents, contrôle, audit, registre, gouvernance) passent en tête, groupés
- *    par domaine (menus déroulants).
+ * UNE seule disposition, quels que soient les modules actifs : Pilotage, Gestion des risques, Registres, Contrôle & audit,
+ * Conformité, Réglementaire. Activer un module ajoute une entrée dans son menu, sans déplacer les autres. Une entrée seule
+ * dans son menu rejoint un menu voisin (pas de bouton isolé), sauf « Conformité ».
  *
  * Le composant `Navbar` se contente de rendre les `entries` (liens ou groupes).
  *
  * ⚠️ Règle d'or : le GATING (qui voit quoi) reste identique au comportement
- * historique — on ne change que la DISPOSITION selon le mode, jamais les droits.
+ * historique — on ne change que la DISPOSITION, jamais les droits.
  */
 import { isAdminRole, peutLireConformite, hasGlobalReadDispositif, canManageRopa, peutLireRegistreIa, type UserRole } from './permissions'
 import { accesEcranSoa } from './soa-acces'
@@ -64,34 +59,20 @@ export type NavKey =
   // « recertification » (revues d'habilitations) : pas de clé de navigation tant que le module n'a pas d'écran (lot P5 hors périmètre).
 
 /** Identifiant d'un groupe déroulant (→ libellé i18n résolu par le composant). */
-export type NavGroupId = 'grc' | 'cyber' | 'controle' | 'registre' | 'reglementaire' | 'gouvernance'
-  | 'analyses' | 'controleAudit' | 'conformiteReglementaire' | 'conformite' | 'pilotage'
+export type NavGroupId = 'pilotage' | 'analyses' | 'registre' | 'controleAudit' | 'conformite' | 'reglementaire'
 
 /** Une entrée de barre : soit un lien direct, soit un groupe déroulant. */
 export type NavEntry =
   | { kind: 'link'; key: NavKey }
   | { kind: 'group'; id: NavGroupId; items: NavKey[] }
 
-/** Modèle de navigation résolu : mode (cyber/grc) + groupes de liens visibles. */
+/** Modèle de navigation résolu : menus et liens visibles, dans l'ordre de la barre. */
 export interface NavModel {
-  mode: 'cyber' | 'grc'
   entries: NavEntry[]
 }
 
-/** Parcours EBIOS de base (cyber). */
-const CORE: NavKey[] = ['analyses', 'risques', 'tiers', 'actions']
-/** Cœur « gestion des risques » : analyses, puis Projets 360 si le module est actif. */
-const core = (modules: NavModules): NavKey[] => (modules.projets ? ['analyses', 'projets', 'risques', 'tiers', 'actions'] : CORE)
-
-/** Nb max d'items secondaires (gouvernance/incidents) étalés inline avant regroupement. */
-export const SECONDARY_INLINE_MAX = 2
-
-const link = (key: NavKey): NavEntry => ({ kind: 'link', key })
-
-/** 1 item → lien direct ; 2+ → groupe déroulant. */
-function groupOrLink(id: NavGroupId, items: NavKey[]): NavEntry {
-  return items.length === 1 ? link(items[0]) : { kind: 'group', id, items }
-}
+/** « Gestion des risques » : analyses, puis Projets 360 si le module est actif, risques des analyses et tiers. */
+const coeur = (modules: NavModules): NavKey[] => ['analyses', ...(modules.projets ? ['projets' as const] : []), 'risques', 'tiers']
 
 /** Construit le modèle de navigation (groupes/liens visibles) selon le rôle et les modules GRC actifs de l'organisation. */
 export function buildNav(role: UserRole, modules: NavModules): NavModel {
@@ -105,7 +86,7 @@ export function buildNav(role: UserRole, modules: NavModules): NavModel {
   // dispositif — dont CONTROLEUR et AUDITEUR, que l'API /grc/rollup sert déjà (#126).
   const canPilotage = hasGlobalReadDispositif(role)
 
-  // Gouvernance (disponible dans les deux modes).
+  // Gouvernance.
   const gouvernance: NavKey[] = []
   // Conformité : gouvernance et analyste (lecture du tableau de bord) ; Lecteur et Métier seulement si l'organisation
   // leur ouvre la SoA (écran restreint aux téléchargements, accesEcranSoa) ; référentiels et documents : gouvernance.
@@ -117,64 +98,31 @@ export function buildNav(role: UserRole, modules: NavModules): NavModel {
   if (canDerog) gouvernance.push('derogations')
   // Homologation : préparée par la gouvernance, décidée par l'autorité (direction métier).
   if (modules.homologations && (canGovern || role === 'DIRECTION_METIER')) gouvernance.push('homologations')
-  // Registre IA : dans « Gouvernance » en mode cyber, dans « Registres » en mode GRC.
-  // Lecture aussi pour le contrôle permanent et l'audit interne (peutLireRegistreIa).
+  // Registre IA : dans « Registres ». Lecture aussi pour le contrôle permanent et l'audit interne (peutLireRegistreIa).
   const registreIa = !!modules.registreIa && peutLireRegistreIa(role)
   // Revues d'habilitations (recertification) : masquées tant que le module n'a pas d'écran (lot P5 non livré).
   // Registre RoPA (RGPD art. 30) — réservé au DPO (+ ADMIN).
   if (canManageRopa(role)) gouvernance.push('ropa')
 
-  // Le mode GRC est déclenché par un module de 2ᵉ/3ᵉ ligne (le registre étant le
-  // pivot GRC). Les incidents SEULS (1ʳᵉ ligne) ne basculent pas en mode GRC.
-  const grcMode = modules.registre || modules.controles || modules.audit || modules.kri || modules.reglementaire || modules.profilsOperationnels
+  // Cockpit GRC : seulement avec un module à consolider (les incidents seuls n'en font pas partie). Rapports : idem, ou incidents.
+  const dispositif = modules.registre || modules.controles || modules.audit || modules.kri || modules.reglementaire || modules.profilsOperationnels
 
-  // ─── MODE CYBER ────────────────────────────────────────────────────────────
-  // La barre s'ADAPTE au nombre d'items : dashboard + le cœur EBIOS restent étalés ;
-  // les items secondaires (gouvernance, incidents) sont ÉTALÉS tant qu'ils sont peu
-  // nombreux (≤ SECONDARY_INLINE_MAX), sinon REGROUPÉS dans le menu « GRC ». Un seul
-  // item ne fait donc jamais un menu déroulant pour rien.
-  if (!grcMode) {
-    const secondary: NavKey[] = [...gouvernance, ...(registreIa ? ['registreIa' as const] : [])]
-    if (modules.incidents) secondary.push('incidents')
-    // Sans mode GRC, les rapports d'incidents/pertes restent accessibles (module incidents actif).
-    if (modules.incidents && canPilotage && (modules.rapportsGrc || modules.rapportsAccessibles)) secondary.push('rapports')
-    // Stratégie : même lecture que le cockpit de pilotage (peutVoirStrategie).
-    if (modules.strategie && canPilotage) secondary.push('strategie')
-    const entries: NavEntry[] = [link('dashboard'), ...core(modules).map(link)]
-    if (secondary.length > 0) {
-      if (secondary.length <= SECONDARY_INLINE_MAX) entries.push(...secondary.map(link))
-      else entries.push({ kind: 'group', id: 'grc', items: secondary })
-    }
-    return { mode: 'cyber', entries }
-  }
-
-  // ─── MODE GRC ──────────────────────────────────────────────────────────────
-  // Découpage « pilotage en tête » : max ~6 entrées de haut niveau, granularité
-  // homogène (que des menus déroulants thématiques + les 2 liens directs clés).
-  const entries: NavEntry[] = []
-
-  // 1. Pilotage : tableau de bord cyber + cockpit GRC consolidé + plans d'action
-  //    unifiés (transverse). Toutes les vues de pilotage/suivi réunies. Si le rôle
-  //    n'a pas la lecture globale, le groupe se réduit au tableau de bord (lien direct).
-  const pilotage: NavKey[] = ['dashboard']
-  // Le plan d'action unifié est un lien cœur (« actions ») → plus de doublon ici.
-  if (canPilotage) pilotage.push('pilotage')
-  // Stratégie cyber / IT / résilience : même lecture que le cockpit (peutVoirStrategie = lecture globale du dispositif).
-  if (canPilotage && modules.strategie) pilotage.push('strategie')
+  // 1. Pilotage : tableau de bord ; stratégie (le cap auquel se rattache le plan d'action ; même lecture que le cockpit,
+  // peutVoirStrategie) ; plan d'action unique (là où aboutissent risques, conformité et incidents) ; cockpit GRC.
+  const pilotage: NavKey[] = ['dashboard', ...(canPilotage && modules.strategie ? ['strategie' as const] : []), 'actions']
+  if (canPilotage && dispositif) pilotage.push('pilotage')
   // Appétence (RAS / RAD) : dès qu'une de ses sources existe (registre, KRI, maturité).
   if (canPilotage && modules.appetence && (modules.registre || modules.kri || modules.profilsOperationnels)) pilotage.push('appetence')
   // Même parcours métier : les KRI alimentent le RAD. Le droit reste identique
   // à celui qu'ils avaient dans Contrôle & audit (module actif, hors 1ʳᵉ ligne).
   if (modules.kri && !firstLineOnly) pilotage.push('kri')
-  entries.push(groupOrLink('pilotage', pilotage))
 
-  // 2. Analyse cyber (cœur EBIOS) : analyses, risques, tiers, actions.
-  const analyses: NavKey[] = [...core(modules)]
-  entries.push(groupOrLink('analyses', analyses))
+  // 2. Gestion des risques : analyses, projets, risques des analyses, tiers.
+  const analyses = coeur(modules)
 
   // 3. Registres : risques, incidents, arrangements TIC et systèmes d'IA restent des objets distincts, rapprochés seulement
   // dans la navigation. Le module réglementaire peut être actif seul : son lien doit rester atteignable sans registre de
-  // risques. Les incidents restent ouverts à tous (déclaration par la 1ʳᵉ ligne : lien direct s'il est seul).
+  // risques. Les incidents restent ouverts à tous (déclaration par la 1ʳᵉ ligne).
   const registres: NavKey[] = []
   if (!firstLineOnly && modules.registre) {
     // La cartographie des risques est une vue du registre (onglets Liste / Cartographie) : pas d'entrée propre.
@@ -186,7 +134,6 @@ export function buildNav(role: UserRole, modules: NavModules): NavModel {
   // Registre des traitements (RGPD art. 30) : DPO et ADMIN.
   if (gouvernance.includes('ropa')) registres.push('ropa')
   if (registreIa) registres.push('registreIa')
-  if (registres.length) entries.push(groupOrLink('registre', registres))
 
   // 4. Contrôle & audit (les 3 lignes de défense) : contrôle permanent + campagnes (2ᵉ ligne), audit interne (3ᵉ ligne).
   const controleAudit: NavKey[] = []
@@ -196,21 +143,26 @@ export function buildNav(role: UserRole, modules: NavModules): NavModel {
   if (modules.audit && !firstLineOnly) controleAudit.push('audit')
   // Programme pluriannuel et plans annuels d'audit et de contrôle : rôles à lecture globale du dispositif.
   if ((modules.audit || modules.controles) && canPilotage) controleAudit.push('programme')
-  if (controleAudit.length) entries.push(groupOrLink('controleAudit', controleAudit))
 
   // 5. Conformité (gouvernance) : conformité, référentiels, documents, profils, dérogations, homologations.
   // 6. Réglementaire : DORA, tests de résilience et reporting (éditions figées, lot L2 ; mêmes rôles que le cockpit).
   //    Les registres TIC et RGPD sont dans Registres.
   const conformite: NavKey[] = gouvernance.filter(k => k !== 'ropa')
-  if (conformite.length) entries.push(groupOrLink('conformite', conformite))
   const reglementaire: NavKey[] = []
   // Tests de résilience (DORA art. 24-26) : rôles à lecture globale du dispositif.
   // Suivi régulateur (constats du superviseur et plans de remédiation) : avec le réglementaire.
   if (modules.reglementaire && !firstLineOnly) reglementaire.push('reglementaire', 'suiviRegulateur', ...(canPilotage ? ['testsResilience' as const] : []))
-  if (canPilotage && (modules.rapportsGrc || modules.rapportsAccessibles)) reglementaire.push('rapports')
-  if (reglementaire.length) entries.push(groupOrLink('reglementaire', reglementaire))
+  if (canPilotage && (dispositif || modules.incidents) && (modules.rapportsGrc || modules.rapportsAccessibles)) reglementaire.push('rapports')
 
-  return { mode: 'grc', entries }
+  // Une entrée seule n'ouvre pas un menu et ne reste pas un bouton isolé : elle rejoint le menu voisin.
+  const rattacher = (seul: NavKey[], accueil: NavKey[]) => { if (seul.length === 1) accueil.push(...seul.splice(0)) }
+  rattacher(registres, analyses)
+  rattacher(controleAudit, pilotage)
+  rattacher(reglementaire, pilotage)
+  if (conformite[0] !== 'conformite') rattacher(conformite, analyses)
+
+  const menus: [NavGroupId, NavKey[]][] = [['pilotage', pilotage], ['analyses', analyses], ['registre', registres], ['controleAudit', controleAudit], ['conformite', conformite], ['reglementaire', reglementaire]]
+  return { entries: menus.filter(([, items]) => items.length > 0).map(([id, items]): NavEntry => (items.length === 1 ? { kind: 'link', key: items[0] } : { kind: 'group', id, items })) }
 }
 
 /**
