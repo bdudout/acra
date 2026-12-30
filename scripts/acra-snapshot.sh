@@ -127,7 +127,7 @@ pg_restore_cmd() { # db
 }
 existing_services() {
   local defined svc; defined="$("${COMPOSE[@]}" config --services 2>/dev/null || true)"
-  for svc in "$@"; do printf '%s\n' "$defined" | grep -qx "$svc" && printf '%s\n' "$svc"; done
+  for svc in "$@"; do grep -qx "$svc" <<< "$defined" && printf '%s\n' "$svc"; done
   return 0
 }
 
@@ -162,7 +162,7 @@ lease_take() { # base
   tok="run-$(hostname 2>/dev/null | tr -cd 'A-Za-z0-9.-' | cut -c1-40)-$$-$(date +%s)"
   out="$(dbq "$1" "INSERT INTO \"CronVerrou\" (\"tache\", \"jusqua\", \"jeton\") VALUES ('script:sauvegarde-base', (now() AT TIME ZONE 'UTC') + make_interval(mins => $mins), '$tok') ON CONFLICT (\"tache\") DO UPDATE SET \"jusqua\" = EXCLUDED.\"jusqua\", \"jeton\" = EXCLUDED.\"jeton\" WHERE \"CronVerrou\".\"jusqua\" < (now() AT TIME ZONE 'UTC') RETURNING \"tache\"" 2>/dev/null)" \
     || die 10 "Bail de sauvegarde impossible (table CronVerrou inaccessible : migrations appliquées ?)."
-  printf '%s\n' "$out" | grep -qx 'script:sauvegarde-base' || die 41 "Une sauvegarde de la base partagée est déjà en cours (autre hôte ou autre processus) : rien n'est fait."
+  grep -qx 'script:sauvegarde-base' <<< "$out" || die 41 "Une sauvegarde de la base partagée est déjà en cours (autre hôte ou autre processus) : rien n'est fait."
   LEASE_TOKEN="$tok"; LEASE_DB="$1"
 }
 lease_release() {
@@ -764,7 +764,7 @@ $id" ;; esac
     is_id "$id" || continue; case "$id" in *-scheduled-*) ;; *) continue ;; esac
     d="$BACKUP_DIR/$id"; [ -f "$d/manifest.json" ] || continue
     [ "$id" != "$protect" ] || continue; [ ! -f "$d/keep" ] || continue
-    printf '%s\n' "$keepset" | grep -qx "$id" || act "$id" "rm -rf '$d'"
+    grep -qx "$id" <<< "$keepset" || act "$id" "rm -rf '$d'"
   done
   # pre-update : garder les KEEP derniers valides + le point protégé ; manual : jamais (sauf --include-manual)
   for id in $(ls -1 "$BACKUP_DIR" 2>/dev/null | sort -r); do

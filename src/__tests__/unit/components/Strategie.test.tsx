@@ -25,6 +25,9 @@ const LISTE = { strategies: [
   { id: 's1', titre: 'Stratégie cyber 2027', type: 'CYBER', statut: 'VALIDEE', version: 2, periodeDebut: '2027-01-01T00:00:00.000Z', periodeFin: '2029-12-31T00:00:00.000Z', referenceInterne: 'CC-4102' },
 ] }
 
+/** Une stratégie validée s’ouvre sur la feuille de route : revenir au cadre. */
+const cadre = async () => fireEvent.click(await screen.findByRole('tab', { name: 'Cadre' }))
+
 describe('StrategiesListe', () => {
   it('colonnes type, période, statut, version, référence ; lien vers le détail', async () => {
     fetchMock.mockResolvedValue(json(LISTE))
@@ -139,6 +142,7 @@ describe('StrategieDetail', () => {
   it('VALIDEE, cadre figé : bandeau de validation, contrôles du cadre désactivés et expliqués ; rattachement justifié', async () => {
     api('VALIDEE', true)
     render(<StrategieDetail id="s1" role="RSSI" />)
+    await cadre()
     expect(await screen.findByText('Version validée le 10/01/2027 par Alice Martin.')).toBeTruthy()
     expect(screen.getByText(/créez une nouvelle version/)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Ajouter un axe' })).toBeDisabled()
@@ -165,6 +169,7 @@ describe('StrategieDetail', () => {
   it('VALIDEE, cadre non figé : modifier un axe ouvre la boîte de justification ; erreur API affichée via i18n', async () => {
     api('VALIDEE', false, () => json({ error: 'axe_non_vide' }, 409))
     render(<StrategieDetail id="s1" role="RISK_MANAGER" />)
+    await cadre()
     fireEvent.click(await screen.findByRole('button', { name: 'Supprimer Protéger' }))
     const dialog = await screen.findByRole('dialog')
     fireEvent.change(within(dialog).getByLabelText('Justification (obligatoire)'), { target: { value: 'Axe fusionné' } })
@@ -176,6 +181,7 @@ describe('StrategieDetail', () => {
   it('nouvelle version déjà en préparation : message i18n et lien vers elle', async () => {
     api('VALIDEE', true, () => json({ error: 'version_en_cours', strategieId: 's2' }, 409))
     render(<StrategieDetail id="s1" role="RSSI" />)
+    await cadre()
     fireEvent.click(await screen.findByRole('button', { name: 'Nouvelle version' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('déjà en préparation')
     expect(screen.getByRole('link', { name: 'Ouvrir la version en préparation' })).toHaveAttribute('href', '/strategie/s2')
@@ -192,6 +198,7 @@ describe('StrategieDetail', () => {
   it.each(['AUDITEUR', 'LECTEUR'] as const)('%s : aucun bouton d’action ni de modification', async role => {
     api('VALIDEE', false)
     render(<StrategieDetail id="s1" role={role} />)
+    await cadre()
     await screen.findByRole('heading', { name: 'Protéger' })
     for (const nom of ['Valider', 'Archiver', 'Nouvelle version', 'Ajouter un axe', 'Ajouter un objectif', 'Rattacher', 'Modifier Protéger', 'Retirer Revue des accès']) {
       expect(screen.queryByRole('button', { name: nom })).toBeNull()
@@ -227,10 +234,12 @@ describe('StrategieDetail — passe de correctifs S1b', () => {
     unmount(); fetchMock.mockReset()
     api('VALIDEE', true, () => json({ ok: true }), deuxAxes())
     const r2 = render(<StrategieDetail id="s1" role="RSSI" />)
+    await cadre()
     expect(await screen.findByRole('button', { name: 'Descendre Protéger' })).toBeDisabled()
     r2.unmount(); fetchMock.mockReset()
     api('VALIDEE', false, () => json({ ok: true }), deuxAxes())
     render(<StrategieDetail id="s1" role="RSSI" />)
+    await cadre()
     fireEvent.click(await screen.findByRole('button', { name: 'Monter Détecter' }))
     const dialog = await screen.findByRole('dialog')
     fireEvent.change(within(dialog).getByLabelText('Justification (obligatoire)'), { target: { value: 'Priorité du comité' } })
@@ -242,6 +251,8 @@ describe('StrategieDetail — passe de correctifs S1b', () => {
   it('identifiants internes d’un axe : modifiables même cadre figé, sans justification', async () => {
     api('VALIDEE', true)
     render(<StrategieDetail id="s1" role="RSSI" />)
+    await cadre()
+    fireEvent.click(await screen.findByRole('button', { name: 'Identifiants internes' }))
     const bouton = (await screen.findAllByRole('button', { name: 'Identifiants internes (0)' }))[0]
     fireEvent.click(bouton)
     expect(bouton).toHaveAttribute('aria-expanded', 'true')
@@ -252,20 +263,21 @@ describe('StrategieDetail — passe de correctifs S1b', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(corps('/api/strategies/s1/axes/a1', 'PATCH')).toEqual({ referenceInterne: 'BUD-7', identifiantsExternes: null })
   })
-  it('onglets ARIA : tabpanel relié, flèche droite vers « Historique »', async () => {
+  it('onglets ARIA : tabpanel relié, flèche droite vers « Feuille de route »', async () => {
     api('BROUILLON')
     render(<StrategieDetail id="s1" role="RSSI" />)
     const cadre = await screen.findByRole('tab', { name: 'Cadre' })
     expect(screen.getByRole('tabpanel')).toHaveAttribute('id', cadre.getAttribute('aria-controls'))
     fireEvent.keyDown(cadre, { key: 'ArrowRight' })
-    const hist = screen.getByRole('tab', { name: 'Historique' })
+    const hist = screen.getByRole('tab', { name: 'Feuille de route' })
     expect(hist).toHaveAttribute('aria-selected', 'true')
     expect(document.activeElement).toBe(hist)
   })
-  it('création : identifiants regroupés sous une légende', async () => {
+  it('création : identifiants repliés, regroupés sous une légende', async () => {
     fetchMock.mockResolvedValue(json({ strategies: [] }))
     render(<StrategiesListe role="RSSI" />)
     fireEvent.click(await screen.findByRole('button', { name: /Nouvelle stratégie/ }))
+    fireEvent.click(screen.getByText('Identifiants internes', { selector: 'summary' }))
     expect(screen.getByRole('group', { name: 'Identifiants internes' })).toBeTruthy()
   })
 })

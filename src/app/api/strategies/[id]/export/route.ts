@@ -1,4 +1,4 @@
-// ─── GET /api/strategies/[id]/export?format=pptx|pdf&lang= — export de la stratégie et de sa feuille de route (lot S4) ──
+// ─── GET /api/strategies/[id]/export?format=pptx|pdf&lang=&tz= — export de la stratégie et de sa feuille de route (lot S4) ──
 // Droits : lecture des stratégies (peutVoirStrategie), module actif, stratégie DE l'organisation active (404 sinon).
 // Actions rattachées chargées avec la visibilité du demandeur (gatherActionItems, mêmes règles que /actions) ; seules
 // celles-ci figurent dans l'export. 15 dernières évolutions. Export journalisé (EXPORT), limité comme les autres
@@ -9,7 +9,7 @@ import { withAccess } from '@/lib/with-access.server'
 import { peutVoirStrategie } from '@/lib/permissions'
 import { gatherActionItems } from '@/lib/action-items.server'
 import { chargerCadre, contexteStrategie, echec, nomsUtilisateurs } from '@/lib/strategie.server'
-import { donneesStrategieExport, HISTORIQUE_EXPORT_MAX, labelsStrategieExport, nomFichierStrategie } from '@/lib/strategie-export'
+import { donneesStrategieExport, fuseauValide, HISTORIQUE_EXPORT_MAX, labelsStrategieExport, nomFichierStrategie } from '@/lib/strategie-export'
 import { renderStrategiePptx } from '@/lib/strategie-pptx'
 import { getT, LOCALES, type Locale } from '@/lib/i18n'
 import { LIMIT_EXPORT } from '@/lib/rate-limit'
@@ -55,7 +55,7 @@ export const GET = withAccess(
     const t = applyVocabulaire(getT(locale), sanitizeVocabulaire(c.cfg.vocabulaire), locale)
     const data = donneesStrategieExport({
       strategie: s, valideeParNom: s.valideePar ? noms[s.valideePar] ?? null : null,
-      axes, actions, evolutions, t, locale, now: new Date(),
+      axes, actions, evolutions, t, locale, now: new Date(), fuseau: fuseauValide(sp.get('tz')),
     })
     const labels = labelsStrategieExport(t)
     let buffer: Buffer

@@ -52,7 +52,7 @@ export function labelsStrategieExport(t: T) {
     genereLe: x.genereLe, identifiants: x.identifiants, aucunObjectif: x.aucunObjectif, periode: x.periode, statut: x.statut, type: x.type,
     feuilleRoute: f.titre, colAxe: f.colAxe, avancement: f.avancement, avancementGlobal: f.avancementGlobal, aucuneAction: f.aucuneAction,
     enRetard: f.enRetard, objectifsEchus: f.objectifsEchus, grilleVide: f.grilleVide, retard: f.retard,
-    colAction: f.colAction, colStatut: f.colStatut, colEcheance: f.colEcheance, colPorteur: f.colPorteur,
+    actions: f.actions, colAction: f.colAction, colStatut: f.colStatut, colEcheance: f.colEcheance, colPorteur: f.colPorteur,
     aucunAxe: u.aucunAxe, objectifs: u.objectifs, colObjectif: u.titreObjectif, indicateur: u.indicateur, cible: u.cible, echeance: u.echeance, referenceInterne: u.referenceInterne,
     colType: h.colType, colDate: h.colDate, colJustification: h.colJustification, aucuneEvolution: h.vide,
   }
@@ -72,9 +72,16 @@ const identifiants = (x: IdsSource): string | null => {
   return parts.length ? parts.join(' · ') : null
 }
 
-export function donneesStrategieExport({ strategie: s, valideeParNom, axes, actions, evolutions, t, locale, now }: StrategieExportSource & { t: T; locale: string; now: Date }): StrategieExportData {
+/** Fuseau IANA transmis par le navigateur ; inconnu ou absent → UTC. */
+export function fuseauValide(tz: string | null | undefined): string {
+  try { return tz ? new Intl.DateTimeFormat('fr', { timeZone: tz }).resolvedOptions().timeZone : 'UTC' } catch { return 'UTC' }
+}
+
+export function donneesStrategieExport({ strategie: s, valideeParNom, axes, actions, evolutions, t, locale, now, fuseau = 'UTC' }: StrategieExportSource & { t: T; locale: string; now: Date; fuseau?: string }): StrategieExportData {
   const f = t.strategie.feuilleRoute, x = f.export
   const date = (d: DateLike) => (d ? new Date(d).toLocaleDateString(locale, { timeZone: 'UTC' }) : '—')
+  // Instants (validation, évolutions, génération) : dans le fuseau du lecteur, comme à l'écran.
+  const instant = (d: DateLike) => (d ? new Date(d).toLocaleDateString(locale, { timeZone: fuseau }) : '—')
   const statutsAction = f.statuts as Record<string, string>
   const feuille = feuilleDeRouteStrategie({ periodeDebut: s.periodeDebut, periodeFin: s.periodeFin, axes }, actions, now)
   const av = (a: Avancement): AvancementTexte => ({
@@ -99,9 +106,9 @@ export function donneesStrategieExport({ strategie: s, valideeParNom, axes, acti
     periode: s.periodeDebut || s.periodeFin ? `${s.periodeDebut ? date(s.periodeDebut) : '…'} – ${s.periodeFin ? date(s.periodeFin) : '…'}` : t.strategie.ui.periodeVide,
     statut: (t.strategie.statuts as Record<string, string>)[s.statut] ?? s.statut,
     version: x.version.replace('{n}', String(s.version)),
-    validation: s.valideeLe ? x.validee.replace('{date}', date(s.valideeLe)).replace('{nom}', valideeParNom ?? '—') : x.nonValidee,
+    validation: s.valideeLe ? x.validee.replace('{date}', instant(s.valideeLe)).replace('{nom}', valideeParNom ?? '—') : x.nonValidee,
     reference: s.referenceInterne?.trim() || null, identifiants: extIds.length ? extIds.join(' · ') : null,
-    dateGeneration: now.toLocaleDateString(locale, { timeZone: 'UTC' }),
+    dateGeneration: instant(now),
     global: av(feuille.global),
     axes: feuille.axes.map((a, i) => ({
       titre: a.titre, identifiants: identifiants(axes[i]), avancement: av(a.avancement),
@@ -127,6 +134,6 @@ export function donneesStrategieExport({ strategie: s, valideeParNom, axes, acti
     historique: [...evolutions]
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
       .slice(0, HISTORIQUE_EXPORT_MAX)
-      .map(e => ({ type: (t.strategie.evolutions as Record<string, string>)[e.type] ?? e.type, date: date(e.createdAt), justification: e.justification?.trim() || '—' })),
+      .map(e => ({ type: (t.strategie.evolutions as Record<string, string>)[e.type] ?? e.type, date: instant(e.createdAt), justification: e.justification?.trim() || '—' })),
   }
 }

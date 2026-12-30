@@ -69,8 +69,10 @@ export function nombreIdentifiants(v: { referenceInterne?: string | null; identi
  * Version compacte et repliable (axes, objectifs) : bouton « Identifiants internes (n) » (aria-expanded). Lecture seule sans `onSave` ;
  * sinon édition et enregistrement (modifiable même cadre figé, sans justification : tracé par l'API).
  */
-export function IdentifiantsCompacts({ referenceInterne, identifiantsExternes, onSave }: {
+export function IdentifiantsCompacts({ referenceInterne, identifiantsExternes, onSave, montrerVide = true }: {
   referenceInterne: string | null; identifiantsExternes: IdentifiantExterne[] | null
+  /** false : rien n'est affiché tant qu'aucun identifiant n'est renseigné. */
+  montrerVide?: boolean
   onSave?: (v: ReturnType<typeof identifiantsPourApi>) => Promise<boolean>
 }) {
   const { t } = useTranslation()
@@ -79,7 +81,7 @@ export function IdentifiantsCompacts({ referenceInterne, identifiantsExternes, o
   const [saisie, setSaisie] = useState<IdentifiantsSaisie>(init)
   const [ouvert, setOuvert] = useState(false)
   const n = nombreIdentifiants({ referenceInterne, identifiantsExternes })
-  if (!onSave && n === 0) return null
+  if ((!onSave || !montrerVide) && n === 0) return null
   return (
     <div className={`text-sm ${ouvert ? 'w-full' : ''}`}>
       <button type="button" aria-expanded={ouvert} className="min-h-6 text-gray-600 underline-offset-2 hover:underline dark:text-gray-300 pointer-coarse:min-h-11"

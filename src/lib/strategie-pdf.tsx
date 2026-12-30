@@ -91,12 +91,12 @@ function StrategiePDF({ d, L }: { d: StrategieExportData; L: StrategieExportLabe
 
         {d.axes.map((a, i) => (
           <View key={`axe-${i}`} break={i === 0}>
-            <Text style={s.h2}>{txt(a.titre)}</Text>
-            <Text style={s.meta}>{`${L.avancement} : ${a.avancement.libellePct} — ${a.avancement.detail}${a.identifiants ? ` · ${L.identifiants} : ${a.identifiants}` : ''}`}</Text>
-            <Text style={s.h3}>{L.objectifs}</Text>
+            <Text style={s.h2} minPresenceAhead={120}>{txt(a.titre)}</Text>
+            <Text style={s.meta} minPresenceAhead={100}>{`${L.avancement} : ${a.avancement.libellePct} — ${a.avancement.detail}${a.identifiants ? ` · ${L.identifiants} : ${a.identifiants}` : ''}`}</Text>
+            <Text style={s.h3} minPresenceAhead={60}>{L.objectifs}</Text>
             {Boolean(a.objectifs.length) && (
               <View>
-                <View style={s.thRow}>
+                <View style={s.thRow} minPresenceAhead={30} wrap={false}>
                   <Text style={[s.th, { width: 150 }]}>{L.colObjectif}</Text>
                   <Text style={[s.th, { width: 140 }]}>{L.indicateur}</Text>
                   <Text style={[s.th, { width: 60 }]}>{L.cible}</Text>
@@ -115,10 +115,10 @@ function StrategiePDF({ d, L }: { d: StrategieExportData; L: StrategieExportLabe
               </View>
             )}
             {Boolean(!a.objectifs.length) && <Text style={s.empty}>{L.aucunObjectif}</Text>}
-            <Text style={s.h3}>{L.colAction}</Text>
+            <Text style={s.h3} minPresenceAhead={60}>{L.actions}</Text>
             {Boolean(a.actions.length) && (
               <View>
-                <View style={s.thRow}>
+                <View style={s.thRow} minPresenceAhead={30} wrap={false}>
                   <Text style={[s.th, { width: 250 }]}>{L.colAction}</Text>
                   <Text style={[s.th, { width: 70 }]}>{L.colStatut}</Text>
                   <Text style={[s.th, { width: 90 }]}>{L.colEcheance}</Text>
@@ -146,7 +146,7 @@ function StrategiePDF({ d, L }: { d: StrategieExportData; L: StrategieExportLabe
           {Boolean(note) && <Text style={s.note}>{txt(note)}</Text>}
           {Boolean(d.grille.lignes.length) && (
             <View>
-              <View style={s.thRow}>
+              <View style={s.thRow} minPresenceAhead={30} wrap={false}>
                 <Text style={[s.th, { width: 110 }]}>{L.colAxe}</Text>
                 {cols.map(i => <Text key={`h-${i}`} style={[s.th, { width: 660 / cols.length }]}>{txt(d.grille.colonnes[i])}</Text>)}
               </View>
@@ -175,7 +175,7 @@ function StrategiePDF({ d, L }: { d: StrategieExportData; L: StrategieExportLabe
         {Boolean(d.historique.length) && <Text style={s.meta}>{L.historiqueSous.replace('{n}', String(d.historique.length))}</Text>}
         {Boolean(d.historique.length) && (
           <View>
-            <View style={s.thRow}>
+            <View style={s.thRow} minPresenceAhead={30} wrap={false}>
               <Text style={[s.th, { width: 130 }]}>{L.colType}</Text>
               <Text style={[s.th, { width: 70 }]}>{L.colDate}</Text>
               <Text style={[s.th, { width: 320 }]}>{L.colJustification}</Text>

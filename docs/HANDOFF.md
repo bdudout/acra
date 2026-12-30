@@ -6,6 +6,20 @@ vérifié l'est avec la commande et son résultat.
 
 ---
 
+## 2026-12-30 (127) — Claude (fil de dev, local) : stratégie vue par les clients
+
+- Stratégies types avec échéances, « Créer une action » depuis un objectif, origine d'action `strategie`, vue « Par trimestre », ouverture sur la feuille de route une fois validée, exports au fuseau du lecteur.
+- Scripts : recherches `grep -q` sur un texte de plusieurs lignes sans tube (faux échec sous `pipefail` : bail et rotation des sauvegardes).
+- Vérifié : 8 991 tests unitaires, 270 sur base réelle, 15 parcours, build, tsc, i18n.
+- Reste proposé : objectif « atteint » et responsable, bloc Stratégie sur le tableau de bord, avancement dans la liste.
+
+## 2026-12-30 (126) — Claude (fil de dev, local) : préparation de la 1.0.9
+
+- Contenu : PR #308 à #312 fusionnées dans `main` (NIS 2, recette, page Déployer, stratégie/menus/paramètres, organisation unique).
+- `package.json` en 1.0.9, notes définitives dans `docs/releases/v1.0.9.md`. Une migration additive ; Docker, Caddy et variables inchangés depuis la 1.0.8.
+- Vérifié : 8 954 tests unitaires, 269 sur base réelle, 15 parcours, build, tsc, ESLint, i18n ; base 1.0.8 avec données mise à jour sans erreur.
+- Reste : publication et déploiement sur ordre de l'utilisateur, puis `main` en préversion et installeur Windows (encore figé en 1.0.5).
+
 ## 2026-12-16 (125) — Claude (tâche planifiée issues, local) : suivi des issues #302, #298, #297
 
 - Issues ouvertes vues : #302 (bug export PDF standalone), #298 (sauvegarde atelier 1 + réimport JSON), #297 (description valeur métier).

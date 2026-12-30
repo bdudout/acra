@@ -48,6 +48,13 @@ describe('point de départ d’une stratégie (base réelle)', () => {
     expect(a.length).toBeGreaterThan(1); expect(a.every(x => x.objectifs.length > 0)).toBe(true)
     expect(await axes((await (await creer()).json()).strategie.id)).toEqual([])
   })
+  it('modèle type avec période : échéances réparties ; sans période : aucune', async () => {
+    const r = await POST(jsonRequest({ titre: 'Cap daté', type: 'CYBER', periodeDebut: '2027-01-01', periodeFin: '2027-12-31', modele: { source: 'TYPE', cle: 'ESSENTIEL' } }) as never, ctx)
+    const dates = (await axes((await r.json()).strategie.id)).flatMap(a => a.objectifs.map(o => o.echeance?.getUTCFullYear()))
+    expect(new Set(dates)).toEqual(new Set([2027]))
+    const sans = await (await creer({ source: 'TYPE', cle: 'ESSENTIEL' })).json()
+    expect((await axes(sans.strategie.id)).flatMap(a => a.objectifs).every(o => o.echeance === null)).toBe(true)
+  })
   it.each(['SECRET-AUTRE', 'ARRETE', 'INCONNU'])('%s : refusé, rien n’est créé', async code => {
     const avant = await prisma.strategie.count()
     const r = await creer({ source: 'REFERENTIEL', code, exigences: false })

@@ -187,7 +187,7 @@ git merge-base --is-ancestor "$FROM_SHA" "$TO_SHA" || fail precheck_not_ff "Hist
 # Migrations « contract » entre la version installée et la cible (règle expand/contract).
 CONTRACTS=""
 for f in $(git diff --name-only "$FROM_SHA" "$TO_SHA" -- prisma/migrations | grep '/migration\.sql$' || true); do
-  if git show "$TO_SHA:$f" 2>/dev/null | grep -Eq '^--[[:space:]]*(contract:|acra:destructive)'; then CONTRACTS="$CONTRACTS $(basename "$(dirname "$f")")"; fi
+  if grep -Eq '^--[[:space:]]*(contract:|acra:destructive)' <<< "$(git show "$TO_SHA:$f" 2>/dev/null)"; then CONTRACTS="$CONTRACTS $(basename "$(dirname "$f")")"; fi
 done
 if [ -n "$CONTRACTS" ]; then
   echo "⚠ Migrations « contract » entre $FROM et $TO :$CONTRACTS" >&2

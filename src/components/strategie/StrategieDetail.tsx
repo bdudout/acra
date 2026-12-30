@@ -13,7 +13,8 @@ import { ArrowDown, ArrowLeft, ArrowUp, Pencil, Plus, Target, Trash2, X } from '
 import { useTranslation } from '@/lib/i18n/context'
 import { STRATEGIE_TYPES, lireIdentifiantsExternes, type IdentifiantExterne, type StrategieType } from '@/lib/strategie'
 import { droitsStrategie, libelleValeur, messageErreurStrategie, modeEditionCadre } from '@/lib/strategie-ui'
-import type { UserRole } from '@/lib/permissions'
+import { peutGererPlansAction, type UserRole } from '@/lib/permissions'
+import ResponsableInput from '@/components/ResponsableInput'
 import EnTetePage from '@/components/ui/EnTetePage'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import JustificationDialog from './JustificationDialog'
@@ -27,7 +28,7 @@ interface Ids { referenceInterne?: string | null; identifiantsExternes?: unknown
 interface Objectif extends Ids { id: string; axeId: string; titre: string; indicateur: string | null; cible: string | null; echeance: string | null; kriId: string | null }
 interface Axe extends Ids { id: string; ordre: number; titre: string; description: string | null; objectifs: Objectif[]; rattachements: Rattachement[] }
 interface Strategie {
-  id: string; titre: string; type: string; statut: string; version: number; description: string | null
+  id: string; organizationId: string; titre: string; type: string; statut: string; version: number; description: string | null
   periodeDebut: string | null; periodeFin: string | null; referenceInterne: string | null; identifiantsExternes: unknown
   valideeLe: string | null; valideeParNom: string | null; axes: Axe[]
 }
@@ -36,9 +37,10 @@ interface Element { source: string; sourceId: string; titre: string; lien: strin
 type Edition =
   | { kind: 'axe'; id?: string; titre: string; description: string }
   | { kind: 'objectif'; axeId: string; id?: string; titre: string; indicateur: string; cible: string; echeance: string; kriId: string }
+  | { kind: 'action'; axeId: string; objectifId?: string; titre: string; echeance: string; porteur: string }
   | { kind: 'strategie'; seulementIds: boolean; titre: string; type: StrategieType; periodeDebut: string; periodeFin: string; description: string; ids: IdentifiantsSaisie }
 
-const ONGLETS = ['cadre', 'historique', 'feuilleRoute'] as const
+const ONGLETS = ['cadre', 'feuilleRoute', 'historique'] as const
 const jour = (d: string | null) => (d ? d.slice(0, 10) : '')
 const cle = (sourceType: string, sourceId: string) => `${sourceType}:${sourceId}`
 /** Toutes les clés d'un élément : la sienne, puis celles des lignes réunies dans la même action. */
@@ -54,23 +56,26 @@ export default function StrategieDetail({ id, role }: { id: string; role: UserRo
   const [introuvable, setIntrouvable] = useState(false)
   const [elements, setElements] = useState<Element[]>([])
   const [kris, setKris] = useState<{ id: string; intitule: string }[]>([])
-  const [onglet, setOnglet] = useState<(typeof ONGLETS)[number]>('cadre')
+  const [ongletChoisi, setOnglet] = useState<(typeof ONGLETS)[number] | null>(null)
   const [erreur, setErreur] = useState<{ msg: string; versionId?: string } | null>(null)
   const [info, setInfo] = useState<string | null>(null)
   const [dialog, setDialog] = useState<null | { run: (j: string) => void }>(null)
   const [confirm, setConfirm] = useState<null | 'valider' | 'archiver'>(null)
   const [suppression, setSuppression] = useState<null | { message: string; run: () => void }>(null)
   const [edition, setEdition] = useState<Edition | null>(null)
+  const [voirIds, setVoirIds] = useState(false)
   const [selection, setSelection] = useState<Record<string, string>>({})
 
   const charger = useCallback(() => {
     fetch(`/api/strategies/${id}`).then(r => (r.ok ? r.json() : null)).then(d => { if (d?.strategie) setData(d); else setIntrouvable(true) }).catch(() => setIntrouvable(true))
   }, [id])
-  useEffect(() => {
-    charger()
+  const chargerActions = useCallback(() => {
     fetch('/api/actions').then(r => (r.ok ? r.json() : null)).then(d => setElements(d?.items ?? [])).catch(() => {})
+  }, [])
+  useEffect(() => {
+    charger(); chargerActions()
     fetch('/api/kri').then(r => (r.ok ? r.json() : null)).then(d => setKris(d?.kris ?? [])).catch(() => {})
-  }, [charger])
+  }, [charger, chargerActions])
 
   const parCle = useMemo(() => new Map(elements.flatMap(e => toutesCles(e).map(c => [c, e] as const))), [elements])
   const titresElements = useMemo(() => new Map(elements.flatMap(e => toutesCles(e).map(c => [c, e.titre] as const))), [elements])
@@ -87,6 +92,9 @@ export default function StrategieDetail({ id, role }: { id: string; role: UserRo
   const besoinRattachement = st.statut === 'VALIDEE'
   // Identifiants internes : modifiables tant que la stratégie n'est pas archivée, même si le cadre est figé.
   const peutIds = droits.rediger && st.statut !== 'ARCHIVEE'
+  const peutCreerAction = peutRattacher && peutGererPlansAction(role)
+  // En préparation, on travaille le cadre ; une fois validée, on suit la feuille de route.
+  const onglet = ongletChoisi ?? (st.statut === 'BROUILLON' ? 'cadre' : 'feuilleRoute')
   const typeLib = (s.types as Record<string, string>)[st.type] ?? st.type
   const nomsAxes = new Map(st.axes.map(a => [a.id, a.titre]))
 
@@ -111,6 +119,21 @@ export default function StrategieDetail({ id, role }: { id: string; role: UserRo
     if (besoin) setDialog({ run: j => { setDialog(null); void lancer(j) } })
     else if (confirmation) setSuppression({ message: confirmation, run: () => { setSuppression(null); void lancer() } })
     else void lancer()
+  }
+
+  /**
+   * Crée une action du plan puis la rattache à l'axe (justification demandée AVANT toute écriture après validation). Si seul le
+   * rattachement échoue, le formulaire se ferme et l'action, déjà créée, se rattache depuis la liste : jamais de doublon.
+   */
+  function creerAction(e: Extract<Edition, { kind: 'action' }>) {
+    executer(besoinRattachement, async j => {
+      const d = await envoyer(`/api/organizations/${st.organizationId}/plans-actions`, 'POST', { titre: e.titre.trim(), echeance: e.echeance, porteur: e.porteur })
+      const plan = d?.plan as { id: string } | undefined
+      if (!plan) return null
+      const lie = await envoyer(`/api/strategies/${id}/rattachements`, 'POST', { axeId: e.axeId, sourceType: 'PLAN_ACTION', sourceId: plan.id, ...j })
+      chargerActions(); setEdition(null)
+      return lie
+    })
   }
 
   /** Déplace un axe (monter / descendre) : renumérote les axes 0..n-1 via le champ `ordre`, une justification pour tous. */
@@ -141,6 +164,7 @@ export default function StrategieDetail({ id, role }: { id: string; role: UserRo
   function enregistrerEdition(e: React.FormEvent) {
     e.preventDefault()
     if (!edition) return
+    if (edition.kind === 'action') { creerAction(edition); return }
     if (edition.kind === 'axe') {
       const desc = edition.description.trim()
       if (edition.id) {
@@ -220,10 +244,10 @@ export default function StrategieDetail({ id, role }: { id: string; role: UserRo
   const ids = lireIdentifiantsExternes(st.identifiantsExternes) ?? []
 
   const formulaireEdition = (cible: { kind: Edition['kind']; id?: string; axeId?: string }) => {
-    const editionId = edition && 'id' in edition ? edition.id : undefined
-    if (!edition || edition.kind !== cible.kind || editionId !== cible.id || (edition.kind === 'objectif' && edition.axeId !== cible.axeId)) return null
+    const editionId = edition?.kind === 'action' ? edition.objectifId : edition && 'id' in edition ? edition.id : undefined
+    if (!edition || edition.kind !== cible.kind || editionId !== cible.id || ((edition.kind === 'objectif' || edition.kind === 'action') && edition.axeId !== cible.axeId)) return null
     return (
-      <form onSubmit={enregistrerEdition} className="mt-2 space-y-3 rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
+      <form onSubmit={enregistrerEdition} aria-label={edition.kind === 'action' ? u.creerAction : undefined} className="mt-2 space-y-3 rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
         {edition.kind === 'axe' && (<>
           <label className={lbl}>{u.titreAxe}<input className={champ} required maxLength={200} value={edition.titre} onChange={e => setEdition({ ...edition, titre: e.target.value })} /></label>
           <label className={lbl}>{u.descriptionAxe}<textarea className={champ} rows={2} maxLength={4000} value={edition.description} onChange={e => setEdition({ ...edition, description: e.target.value })} /></label>
@@ -244,6 +268,13 @@ export default function StrategieDetail({ id, role }: { id: string; role: UserRo
             )}
           </div>
         </>)}
+        {edition.kind === 'action' && (<>
+          <label className={lbl}>{s.feuilleRoute.colAction}<input className={champ} required maxLength={200} value={edition.titre} onChange={e => setEdition({ ...edition, titre: e.target.value })} /></label>
+          <div className="grid sm:grid-cols-2 gap-2">
+            <label className={lbl}>{s.feuilleRoute.colPorteur}<ResponsableInput className={champ} value={edition.porteur} onChange={v => setEdition({ ...edition, porteur: v })} /></label>
+            <label className={lbl}>{s.feuilleRoute.colEcheance}<input type="date" className={champ} value={edition.echeance} onChange={e => setEdition({ ...edition, echeance: e.target.value })} /></label>
+          </div>
+        </>)}
         {edition.kind === 'strategie' && (<>
           {!edition.seulementIds && (<>
             <div className="grid sm:grid-cols-2 gap-2">
@@ -261,7 +292,7 @@ export default function StrategieDetail({ id, role }: { id: string; role: UserRo
           <IdentifiantsEditor value={edition.ids} onChange={v => setEdition({ ...edition, ids: v })} />
         </>)}
         <div className="flex gap-2">
-          <button type="submit" className="btn-primary text-sm">{u.enregistrer}</button>
+          <button type="submit" className="btn-primary text-sm">{edition.kind === 'action' ? u.creerRattacher : u.enregistrer}</button>
           <button type="button" className="btn-secondary text-sm" onClick={() => setEdition(null)}>{u.annuler}</button>
         </div>
       </form>
@@ -338,10 +369,13 @@ export default function StrategieDetail({ id, role }: { id: string; role: UserRo
         <section role="tabpanel" id="panneau-cadre" aria-labelledby="onglet-cadre" className="space-y-4">
           <div className="flex items-center justify-between gap-2">
             <h2 id="axes-titre" className="text-xl font-semibold text-gray-900 dark:text-gray-100">{u.axes}</h2>
+            <div className="flex flex-wrap justify-end gap-2">
+            {peutIds && <button type="button" className="btn-secondary text-sm" aria-pressed={voirIds} onClick={() => setVoirIds(v => !v)}>{u.identifiantsInternes}</button>}
             {cadreVisible && (
               <button type="button" className="btn-secondary text-sm inline-flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed" disabled={!cadreActif} aria-describedby={descFige}
                 onClick={() => setEdition({ kind: 'axe', titre: '', description: '' })}><Plus size={14} aria-hidden="true" />{u.ajouterAxe}</button>
             )}
+            </div>
           </div>
           {formulaireEdition({ kind: 'axe' })}
           {st.axes.length === 0 && <p className="card p-6 text-base text-gray-600">{u.aucunAxe}</p>}
@@ -373,7 +407,7 @@ export default function StrategieDetail({ id, role }: { id: string; role: UserRo
                 {formulaireEdition({ kind: 'axe', id: a.id })}
                 <IdentifiantsCompacts key={`ids-${a.id}-${String(a.referenceInterne)}-${JSON.stringify(a.identifiantsExternes ?? null)}`}
                   referenceInterne={a.referenceInterne ?? null} identifiantsExternes={lireIdentifiantsExternes(a.identifiantsExternes)}
-                  onSave={peutIds ? v => enregistrerIds(`/api/strategies/${id}/axes/${a.id}`, v) : undefined} />
+                  montrerVide={voirIds} onSave={peutIds ? v => enregistrerIds(`/api/strategies/${id}/axes/${a.id}`, v) : undefined} />
 
                 <div>
                   <div className="flex items-center justify-between gap-2">
@@ -403,9 +437,13 @@ export default function StrategieDetail({ id, role }: { id: string; role: UserRo
                                   {details && <p className="text-sm text-gray-600 dark:text-gray-300">{details}</p>}
                                   <IdentifiantsCompacts key={`ids-${o.id}-${String(o.referenceInterne)}-${JSON.stringify(o.identifiantsExternes ?? null)}`}
                                     referenceInterne={o.referenceInterne ?? null} identifiantsExternes={lireIdentifiantsExternes(o.identifiantsExternes)}
-                                    onSave={peutIds ? v => enregistrerIds(`/api/strategies/${id}/objectifs/${o.id}`, v) : undefined} />
+                                    montrerVide={voirIds} onSave={peutIds ? v => enregistrerIds(`/api/strategies/${id}/objectifs/${o.id}`, v) : undefined} />
                                 </div>
                               </div>
+                              {peutCreerAction && (
+                                <button type="button" className="btn-secondary shrink-0 text-sm" aria-label={`${u.creerAction} : ${o.titre}`}
+                                  onClick={() => { setErreur(null); setEdition({ kind: 'action', axeId: a.id, objectifId: o.id, titre: o.titre, echeance: jour(o.echeance), porteur: '' }) }}>{u.creerAction}</button>
+                              )}
                               {cadreVisible && (
                                 <div className="flex gap-1 shrink-0">
                                   <button type="button" className={btnIcone} disabled={!cadreActif} aria-describedby={descFige} aria-label={u.modifierElement.replace('{titre}', o.titre)}
@@ -416,6 +454,7 @@ export default function StrategieDetail({ id, role }: { id: string; role: UserRo
                               )}
                             </div>
                             {formulaireEdition({ kind: 'objectif', axeId: a.id, id: o.id })}
+                            {formulaireEdition({ kind: 'action', axeId: a.id, id: o.id })}
                           </li>
                         )
                       })}
@@ -424,7 +463,12 @@ export default function StrategieDetail({ id, role }: { id: string; role: UserRo
                 </div>
 
                 <div>
-                  <h4 className="text-base font-semibold text-gray-800 dark:text-gray-100">{u.rattachements}</h4>
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="text-base font-semibold text-gray-800 dark:text-gray-100">{u.rattachements}</h4>
+                    {peutCreerAction && <button type="button" className="btn-secondary text-sm inline-flex items-center gap-1" aria-label={`${u.creerAction} : ${a.titre}`}
+                      onClick={() => { setErreur(null); setEdition({ kind: 'action', axeId: a.id, titre: '', echeance: '', porteur: '' }) }}><Plus size={13} aria-hidden="true" />{u.creerAction}</button>}
+                  </div>
+                  {formulaireEdition({ kind: 'action', axeId: a.id })}
                   {a.rattachements.length === 0 ? <p className="text-sm text-gray-600">{u.aucunRattachement}</p> : (
                     <ul className="mt-1 space-y-1">
                       {a.rattachements.map(r => {
@@ -446,7 +490,7 @@ export default function StrategieDetail({ id, role }: { id: string; role: UserRo
                       })}
                     </ul>
                   )}
-                  {peutRattacher && (disponibles.length === 0 ? <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">{u.aucuneAction}</p> : (
+                  {peutRattacher && (disponibles.length === 0 ? a.rattachements.length > 0 && <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">{u.aucuneAction}</p> : (
                     <div className="mt-2 flex flex-wrap items-end gap-2">
                       <div className="flex-1 min-w-[14rem]">
                         <label htmlFor={selId} className={lbl}>{u.choisirAction}</label>

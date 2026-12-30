@@ -117,7 +117,10 @@ export default function StrategiesListe({ role }: { role: UserRole }) {
           <label className={lbl}>{u.champDescription}
             <textarea className={champ} rows={3} maxLength={4000} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
           </label>
-          <IdentifiantsEditor value={ids} onChange={setIds} />
+          <details>
+            <summary className="cursor-pointer text-sm font-medium text-gray-700 dark:text-gray-300">{u.identifiantsInternes}</summary>
+            <div className="mt-2"><IdentifiantsEditor value={ids} onChange={setIds} /></div>
+          </details>
           {erreur && <p role="alert" className="text-sm text-red-600 dark:text-red-300">{erreur}</p>}
           <div className="flex gap-2">
             <button type="submit" disabled={envoi || (depart.source === 'REFERENTIEL' && !depart.code)} className="btn-primary text-sm">{u.creer}</button>
@@ -126,7 +129,7 @@ export default function StrategiesListe({ role }: { role: UserRole }) {
         </form>
       )}
 
-      {liste === null ? <p className="text-sm text-gray-600 dark:text-gray-400">{u.chargement}</p> : liste.length === 0 ? (
+      {liste === null ? <p className="text-sm text-gray-600 dark:text-gray-400">{u.chargement}</p> : liste.length === 0 ? !form && (
         <div className="card p-6 text-center text-base text-gray-600"><Illustration id="V13" />{u.vide}</div>
       ) : (
         <div className="card">

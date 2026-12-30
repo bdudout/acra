@@ -21,14 +21,15 @@ export const VOCAB_TERMS = {
   strategieAxes: ['strategie.ui.axes', 'strategie.ui.historique.axesAjoutes|+', 'strategie.ui.historique.axesModifies|~', 'strategie.ui.historique.axesSupprimes|-'],
   strategieObjectif: ['strategie.ui.titreObjectif', 'strategie.ui.ajouterObjectif', 'strategie.ui.aucunObjectif|{x} : 0', 'strategie.feuilleRoute.objectif', 'strategie.feuilleRoute.export.aucunObjectif|{x} : 0',
     'strategie.evolutions.AJOUT_OBJECTIF|+', 'strategie.evolutions.MODIF_OBJECTIF|~', 'strategie.evolutions.SUPPR_OBJECTIF|-'],
-  strategieObjectifs: ['strategie.ui.objectifs', 'strategie.feuilleRoute.objectifsEchus|{x} (!) : {n}', 'strategie.ui.historique.objectifsAjoutes|+', 'strategie.ui.historique.objectifsModifies|~', 'strategie.ui.historique.objectifsSupprimes|-'],
+  strategieObjectifs: ['strategie.ui.objectifs', 'strategie.feuilleRoute.objectifsEchus|!', 'strategie.ui.historique.objectifsAjoutes|+', 'strategie.ui.historique.objectifsModifies|~', 'strategie.ui.historique.objectifsSupprimes|-'],
 } as const satisfies Record<string, readonly string[]>
 export type VocabTerm = keyof typeof VOCAB_TERMS
 
-/** Formes neutres (sans article ni accord) quand le terme n'est pas seul dans le libellé : `chemin|+` ajout, `~` modification, `-` suppression. */
+/** Formes neutres (sans article ni accord) quand le terme n'est pas seul dans le libellé : `chemin|+` ajout, `~` modification, `-` suppression, `!` retard. */
 const FORMES: Record<string, Record<string, string>> = {
   '+': { fr: '{x} : ajout', en: '{x}: added', de: '{x}: hinzugefügt', es: '{x}: añadido', it: '{x}: aggiunta' },
   '~': { fr: '{x} : modification', en: '{x}: changed', de: '{x}: geändert', es: '{x}: modificación', it: '{x}: modifica' },
+  '!': { fr: '{x} en retard : {n}', en: '{x} overdue: {n}', de: '{x} überfällig: {n}', es: '{x} fuera de plazo: {n}', it: '{x} in ritardo: {n}' },
   '-': { fr: '{x} : suppression', en: '{x}: deleted', de: '{x}: gelöscht', es: '{x}: eliminación', it: '{x}: eliminazione' },
 }
 

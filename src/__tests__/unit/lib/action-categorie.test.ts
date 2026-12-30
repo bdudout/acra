@@ -26,7 +26,7 @@ describe('categorieAction', () => {
   it('sinon, l’origine détermine la catégorie', () => {
     const attendu: Record<ActionOrigine, string> = {
       risque: 'RISQUE', conformite: 'CONFORMITE', audit: 'AUDIT', regulateur: 'AUDIT', controle: 'CONTROLE',
-      preconisation: 'CONTROLE', incident: 'INCIDENT', resilience: 'CONTINUITE_IT', orpheline: 'NON_CATEGORISEE',
+      preconisation: 'CONTROLE', incident: 'INCIDENT', resilience: 'CONTINUITE_IT', strategie: 'NON_CATEGORISEE', orpheline: 'NON_CATEGORISEE',
     }
     for (const [origine, cat] of Object.entries(attendu)) expect(categorieAction({ origine: origine as ActionOrigine })).toBe(cat)
   })

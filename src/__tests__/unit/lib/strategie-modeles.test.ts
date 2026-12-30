@@ -1,6 +1,6 @@
 // Point de départ d'une stratégie (demande du 2026-12-28) : stratégie type livrée, ou axes repris d'un référentiel.
 import { describe, expect, it } from 'vitest'
-import { CLES_MODELES, MAX_AXES_REFERENTIEL, MAX_EXIGENCES_OBJECTIFS, axesDepuisModele, axesDepuisReferentiel, strategieTypes } from '@/lib/strategie-modeles'
+import { echelonnerObjectifs, CLES_MODELES, MAX_AXES_REFERENTIEL, MAX_EXIGENCES_OBJECTIFS, axesDepuisModele, axesDepuisReferentiel, strategieTypes } from '@/lib/strategie-modeles'
 import { LOCALES, getT } from '@/lib/i18n'
 import { axeSchema, objectifSchema, strategieCreateSchema } from '@/lib/strategie'
 import { getFrameworkCategories, getFrameworkControles } from '@/lib/frameworks-data'
@@ -61,5 +61,24 @@ describe('création', () => {
   })
   it('chaque niveau proposé existe dans les cinq langues', () => {
     for (const l of LOCALES) expect(getT(l).strategie.depart.niveaux).toHaveLength(3)
+  })
+})
+
+describe('échéances proposées aux objectifs d’une stratégie type', () => {
+  const jour = (d: Date | null) => d?.toISOString().slice(0, 10)
+  it.each(CLES_MODELES)('%s : chaque objectif a une échéance en fin de trimestre, dans la période, premiers objectifs d’abord', cle => {
+    const debut = new Date('2027-01-01T00:00:00Z'), fin = new Date('2028-12-31T00:00:00Z')
+    const axes = echelonnerObjectifs(axesDepuisModele(cle, 'fr'), debut, fin)
+    for (const a of axes) {
+      const d = a.objectifs.map(o => o.echeance!)
+      expect(d.every(x => x >= debut && x <= fin && /-(03-31|06-30|09-30|12-31)$/.test(jour(x)!))).toBe(true)
+      expect([...d].sort((x, y) => +x - +y)).toEqual(d)
+    }
+    expect(new Set(axes.flatMap(a => a.objectifs.map(o => jour(o.echeance)))).size).toBeGreaterThan(3)
+  })
+  it('période incomplète ou incohérente : aucune échéance inventée ; période courte : bornée à sa fin', () => {
+    const m = axesDepuisModele('ESSENTIEL', 'fr'), d = new Date('2027-01-01T00:00:00Z')
+    for (const [a, b] of [[null, d], [d, null], [d, new Date('2026-01-01T00:00:00Z')]] as const) expect(echelonnerObjectifs(m, a, b).flatMap(x => x.objectifs).every(o => o.echeance === null)).toBe(true)
+    expect(new Set(echelonnerObjectifs(m, d, new Date('2027-02-15T00:00:00Z')).flatMap(x => x.objectifs.map(o => jour(o.echeance))))).toEqual(new Set(['2027-02-15']))
   })
 })

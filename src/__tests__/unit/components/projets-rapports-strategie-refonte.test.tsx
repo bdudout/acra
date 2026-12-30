@@ -147,6 +147,7 @@ describe('33 / 34 — stratégies', () => {
     detail('VALIDEE')
     render(<StrategieDetail id="s1" role="RSSI" />)
     const u = fr.strategie.ui
+    fireEvent.click(await screen.findByRole('tab', { name: u.onglets.cadre }))
     const motif = await screen.findByText(u.cadreFigeInfo)
     expect(motif.parentElement!.textContent).toBe(`Version validée le 10/01/2027 par Alice.${u.cadreFigeInfo}`)
     for (const nom of [u.ajouterAxe, u.ajouterObjectif, 'Modifier Protéger', 'Supprimer Protéger', 'Modifier MFA', 'Supprimer MFA']) {
@@ -154,7 +155,7 @@ describe('33 / 34 — stratégies', () => {
       expect(b).toBeDisabled()
       expect(b).toHaveAttribute('aria-describedby', motif.id)
     }
-    expect(screen.getAllByRole('tab').map(o => o.textContent)).toEqual([u.onglets.cadre, u.onglets.historique, u.onglets.feuilleRoute])
+    expect(screen.getAllByRole('tab').map(o => o.textContent)).toEqual([u.onglets.cadre, u.onglets.feuilleRoute, u.onglets.historique])
     for (const nom of [u.nouvelleVersion, u.archiver, u.modifierIdentifiants]) expect(screen.getByRole('button', { name: nom })).toBeEnabled()
     expect(screen.getByRole('button', { name: /^Retirer/ })).toBeEnabled()
   })

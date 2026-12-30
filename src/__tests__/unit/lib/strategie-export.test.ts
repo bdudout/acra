@@ -7,7 +7,7 @@ import { en } from '@/lib/i18n/en'
 import { de } from '@/lib/i18n/de'
 import { es } from '@/lib/i18n/es'
 import { it as itL } from '@/lib/i18n/it'
-import { donneesStrategieExport, JALONS_PAR_CELLULE, labelsStrategieExport, MARQUEURS, nomFichierStrategie, type StrategieExportSource } from '@/lib/strategie-export'
+import { donneesStrategieExport, fuseauValide, JALONS_PAR_CELLULE, labelsStrategieExport, MARQUEURS, nomFichierStrategie, type StrategieExportSource } from '@/lib/strategie-export'
 import { renderStrategiePptx } from '@/lib/strategie-pptx'
 import { renderStrategiePDF } from '@/lib/strategie-pdf'
 
@@ -33,6 +33,13 @@ const source = (o: Partial<StrategieExportSource> = {}): StrategieExportSource =
 })
 
 describe('donneesStrategieExport (sans rendu)', () => {
+  it('fuseau du lecteur : même jour de validation et de génération qu’à l’écran ; dates calendaires inchangées ; fuseau inconnu → UTC', () => {
+    const src = source(); src.strategie.valideeLe = '2027-01-10T23:30:00.000Z'
+    const rendu = (tz?: string) => { const d = donneesStrategieExport({ ...src, t: fr, locale: 'fr', now: new Date('2027-05-15T22:30:00Z'), fuseau: fuseauValide(tz) }); return [d.validation, d.dateGeneration, d.periode] }
+    expect(rendu('Europe/Paris')).toEqual([expect.stringContaining('11/01/2027'), '16/05/2027', '01/01/2027 – 31/12/2027'])
+    expect(rendu('Pas/Unfuseau')).toEqual(rendu())
+    expect(rendu()[1]).toBe('15/05/2027')
+  })
   it('page de titre : type, période, statut, version, validation, référence et identifiants', () => {
     const d = donneesStrategieExport({ ...source(), t: fr, locale: 'fr', now: NOW })
     expect(d).toMatchObject({ titre: 'Stratégie cyber 2027', type: 'Cyber', periode: '01/01/2027 – 31/12/2027', statut: 'Validée', version: 'Version 2', reference: 'CC-4102', identifiants: 'SAP PRJ-77' })
