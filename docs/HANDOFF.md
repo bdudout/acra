@@ -6,6 +6,13 @@ vérifié l'est avec la commande et son résultat.
 
 ---
 
+## 2026-12-30 (127) — Claude (fil de dev, local) : stratégie vue par les clients
+
+- Stratégies types avec échéances, « Créer une action » depuis un objectif, origine d'action `strategie`, vue « Par trimestre », ouverture sur la feuille de route une fois validée, exports au fuseau du lecteur.
+- Scripts : recherches `grep -q` sur un texte de plusieurs lignes sans tube (faux échec sous `pipefail` : bail et rotation des sauvegardes).
+- Vérifié : 8 991 tests unitaires, 270 sur base réelle, 15 parcours, build, tsc, i18n.
+- Reste proposé : objectif « atteint » et responsable, bloc Stratégie sur le tableau de bord, avancement dans la liste.
+
 ## 2026-12-30 (126) — Claude (fil de dev, local) : préparation de la 1.0.9
 
 - Contenu : PR #308 à #312 fusionnées dans `main` (NIS 2, recette, page Déployer, stratégie/menus/paramètres, organisation unique).
