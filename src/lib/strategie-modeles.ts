@@ -15,12 +15,28 @@ const TITRE_MAX = 200
 /** [titre, description, objectifs] */
 export type AxeType = readonly [string, string, readonly string[]]
 export interface StrategieType { nom: string; desc: string; axes: readonly AxeType[] }
-export interface AxePropose { ordre: number; titre: string; description: string | null; referenceRef: string | null; objectifs: { titre: string }[] }
+export interface AxePropose { ordre: number; titre: string; description: string | null; referenceRef: string | null; objectifs: { titre: string; echeance?: Date | null }[] }
 
 export const strategieTypes = (locale: Locale): Record<CleModele, StrategieType> => STRATEGIES_TYPES[locale] ?? STRATEGIES_TYPES.fr
 
 export function axesDepuisModele(cle: CleModele, locale: Locale): AxePropose[] {
   return strategieTypes(locale)[cle].axes.map(([titre, description, objectifs], ordre) => ({ ordre, titre, description, referenceRef: null, objectifs: objectifs.map(o => ({ titre: o })) }))
+}
+
+/**
+ * Propose une échéance à chaque objectif d'une stratégie type : fin de trimestre, étalée sur la période (les premiers objectifs
+ * de chaque axe d'abord). Période absente ou incohérente : aucune date inventée.
+ */
+export function echelonnerObjectifs(axes: AxePropose[], debut?: Date | null, fin?: Date | null): (Omit<AxePropose, 'objectifs'> & { objectifs: { titre: string; echeance: Date | null }[] })[] {
+  const rang = (d: Date) => d.getUTCFullYear() * 4 + Math.floor(d.getUTCMonth() / 3)
+  const datable = !!debut && !!fin && fin >= debut
+  const premier = datable ? rang(debut) : 0, nb = datable ? rang(fin) - premier + 1 : 0
+  return axes.map((a, i) => ({ ...a, objectifs: a.objectifs.map((o, j) => {
+    if (!datable) return { ...o, echeance: null }
+    const q = premier + Math.min(nb - 1, Math.floor(((j + (i + 1) / (axes.length + 1)) / a.objectifs.length) * nb))
+    const finTrimestre = Date.UTC(Math.floor(q / 4), (q % 4) * 3 + 3, 0)
+    return { ...o, echeance: new Date(Math.min(finTrimestre, Date.UTC(fin.getUTCFullYear(), fin.getUTCMonth(), fin.getUTCDate()))) }
+  }) }))
 }
 
 const borner = (s: string) => (s.length > TITRE_MAX ? `${s.slice(0, TITRE_MAX - 1)}…` : s)

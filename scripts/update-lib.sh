@@ -88,7 +88,7 @@ event() { mkdir -p .acra-update; printf '%s\n' "$*" >> "$EVENTS"; chmod 644 "$EV
 # ── Services ──────────────────────────────────────────────────────────────────────────────────────
 existing_services() {
   local defined svc; defined="$("${COMPOSE[@]}" config --services 2>/dev/null || true)"
-  for svc in "$@"; do printf '%s\n' "$defined" | grep -qx "$svc" && printf '%s\n' "$svc"; done
+  for svc in "$@"; do grep -qx "$svc" <<< "$defined" && printf '%s\n' "$svc"; done
   return 0
 }
 STOPPED=0

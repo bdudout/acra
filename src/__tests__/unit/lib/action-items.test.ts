@@ -242,8 +242,8 @@ describe('ACTION_SOURCES', () => {
 })
 
 describe('typologie d\'origine', () => {
-  it('ACTION_ORIGINES = facettes métier + résilience + préconisation + orpheline', () => {
-    expect(ACTION_ORIGINES).toEqual(['risque', 'conformite', 'controle', 'audit', 'regulateur', 'incident', 'resilience', 'preconisation', 'orpheline'])
+  it('ACTION_ORIGINES = facettes métier + résilience + préconisation + stratégie + orpheline', () => {
+    expect(ACTION_ORIGINES).toEqual(['risque', 'conformite', 'controle', 'audit', 'regulateur', 'incident', 'resilience', 'preconisation', 'strategie', 'orpheline'])
   })
   it('plan d\'action lié à un test de résilience / une préconisation → origine dédiée, lien profond conservé', () => {
     const r = normalizeLinkedPlanAction({ id: 'p9', titre: 'Corriger le constat', statut: 'EN_COURS', priorite: 'CRITIQUE' }, 'resilience', { lien: '/reglementaire/tests-resilience?test=t1' })

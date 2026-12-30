@@ -52,7 +52,7 @@ describe('StrategieDetail — onglet Feuille de route', () => {
     const barre = within(panneau).getByRole('progressbar', { name: /Protéger/ })
     expect(barre).toHaveAttribute('aria-valuenow', '50')
     expect(within(panneau).getAllByText('1 / 2 actions terminées', { exact: false })).toHaveLength(2) // global + axe
-    expect(within(panneau).getByRole('link', { name: 'Exporter PPTX' })).toHaveAttribute('href', '/api/strategies/s1/export?format=pptx&lang=fr')
-    expect(within(panneau).getByRole('link', { name: 'Exporter PDF' })).toHaveAttribute('href', '/api/strategies/s1/export?format=pdf&lang=fr')
+    expect(within(panneau).getByRole('link', { name: 'Exporter PPTX' })).toHaveAttribute('href', expect.stringContaining('/api/strategies/s1/export?format=pptx&lang=fr&tz='))
+    expect(within(panneau).getByRole('link', { name: 'Exporter PDF' })).toHaveAttribute('href', expect.stringContaining('/api/strategies/s1/export?format=pdf&lang=fr&tz='))
   })
 })

@@ -8,6 +8,7 @@ import { extraireIdentifiants, strategieCreateSchema } from '@/lib/strategie'
 import { configStrategie, donneesIdentifiants, echec } from '@/lib/strategie.server'
 import { getServerLocale } from '@/lib/i18n'
 import { axesDuModele } from '@/lib/strategie-modeles.server'
+import { echelonnerObjectifs } from '@/lib/strategie-modeles'
 import { auditLog, getClientIp } from '@/lib/logger'
 
 export const dynamic = 'force-dynamic'
@@ -27,8 +28,10 @@ export const POST = withAccess(
     if (!(await configStrategie(orgId))) return echec(404, 'module_inactif')
     const ex = extraireIdentifiants(body)
     if (!ex.ok) return echec(400, ex.error)
-    const modele = body.modele ? await axesDuModele(orgId, body.modele, await getServerLocale()) : []
-    if (!modele) return echec(400, 'modele_introuvable')
+    const propose = body.modele ? await axesDuModele(orgId, body.modele, await getServerLocale()) : []
+    if (!propose) return echec(400, 'modele_introuvable')
+    // Stratégie type : échéances proposées sur la période, pour que la feuille de route soit lisible dès l'ouverture.
+    const modele = body.modele?.source === 'TYPE' ? echelonnerObjectifs(propose, body.periodeDebut, body.periodeFin) : propose
     const strategie = await prisma.strategie.create({
       data: {
         organizationId: orgId, titre: body.titre, description: body.description, type: body.type,

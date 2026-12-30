@@ -34,7 +34,7 @@ import { useSearchParams } from 'next/navigation'
 import { Clock, Download, ListFilter } from 'lucide-react'
 import EnTetePage from '@/components/ui/EnTetePage'
 import { useTranslation } from '@/lib/i18n/context'
-import { ACTION_ORIGINES, ACTION_CATEGORIES, AXE_NON_RATTACHE, type ActionItem, type ActionOrigine, type ActionCategorie, type AxeRattache } from '@/lib/action-items'
+import { sansFiche, ACTION_ORIGINES, ACTION_CATEGORIES, AXE_NON_RATTACHE, type ActionItem, type ActionOrigine, type ActionCategorie, type AxeRattache } from '@/lib/action-items'
 import { isFamilleRisqueTic } from '@/lib/famille-risque-tic'
 import RattacherAxeMenu, { type AxeDisponibleVue } from '@/components/RattacherAxeMenu'
 import { effectiveStatut, ACTION_PRIORITES, type ActionPriorite } from '@/lib/risk-action'
@@ -219,7 +219,7 @@ export default function PlansActionsView({ orgId, peutGerer = false }: Props) {
     return <>
       {planId ? <button type="button" aria-label={nomAction(f.ouvrir, it.titre)} onClick={() => setFicheId(planId)} className={LIEN}>{f.ouvrir}</button>
         : it.lien ? <Link href={it.lien} className={LIEN}>{it.lecture ? t.plansActions.voir : t.plansActions.open}</Link>
-        : it.origine === 'orpheline' && orgId ? <button type="button" onClick={() => setEditId(editId === it.sourceId ? null : it.sourceId)} className={LIEN}>{t.plansActions.open}</button> : null}
+        : sansFiche(it) && orgId ? <button type="button" onClick={() => setEditId(editId === it.sourceId ? null : it.sourceId)} className={LIEN}>{t.plansActions.open}</button> : null}
       {lien && <button type="button" aria-label={nomAction(l.rattacher, it.titre)} onClick={() => setARattacher({ item: it, lien })} className={LIEN}>{l.rattacher}</button>}
     </>
   }
@@ -390,7 +390,7 @@ export default function PlansActionsView({ orgId, peutGerer = false }: Props) {
         {!chargementInitial && visibles.length === 0 && <div className="rounded-lg border border-gray-200 bg-white px-3 py-8 text-center text-gray-600"><Illustration id={liste.filtree ? 'V12' : 'V7'} />{t.plansActions.empty}</div>}
         {visibles.map(it => {
           const eff = effectiveStatut(it, now)
-          const isOrphan = it.origine === 'orpheline'
+          const isOrphan = sansFiche(it)
           const editing = editId === it.sourceId && isOrphan
           return <div key={it.id} className="card p-4">
             <div className="flex items-start justify-between gap-2">
@@ -439,7 +439,7 @@ export default function PlansActionsView({ orgId, peutGerer = false }: Props) {
             )}
             {visibles.map((it) => {
               const eff = effectiveStatut(it, now)
-              const isOrphan = it.origine === 'orpheline'
+              const isOrphan = sansFiche(it)
               const editing = editId === it.sourceId && isOrphan
               return (
                 <Fragment key={it.id}>

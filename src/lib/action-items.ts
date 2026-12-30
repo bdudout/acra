@@ -31,7 +31,7 @@ export type ActionSource = (typeof ACTION_SOURCES)[number]
 // Les mesures d'analyse EBIOS et les actions du registre partagent l'origine
 // « risque » ; un constat d'audit venu d'une autorité de contrôle bascule en
 // « regulateur » (même objet, source différente — cf. lib/audit.ts).
-export const ACTION_ORIGINES = ['risque', 'conformite', 'controle', 'audit', 'regulateur', 'incident', 'resilience', 'preconisation', 'orpheline'] as const
+export const ACTION_ORIGINES = ['risque', 'conformite', 'controle', 'audit', 'regulateur', 'incident', 'resilience', 'preconisation', 'strategie', 'orpheline'] as const
 /** Typologie métier d'origine d'un plan d'action, exposée comme facette de filtre (vue /actions). */
 export type ActionOrigine = (typeof ACTION_ORIGINES)[number]
 
@@ -79,6 +79,9 @@ export function originesDe(it: Pick<ActionItem, 'origine' | 'origines'>): Action
   return [...new Set([it.origine, ...(it.origines ?? []).map(o => o.origine)])]
 }
 
+/** Aucune fiche source où l'ouvrir : l'action se modifie en place dans la liste. */
+export const sansFiche = (it: Pick<ActionItem, 'origine'>): boolean => it.origine === 'orpheline' || it.origine === 'strategie'
+
 /** La clé (`source`, `sourceId`) désigne-t-elle cette action, directement ou par une autre de ses origines ? */
 export function porteCle(it: { source: string; sourceId: string; cles?: string[] }, source: string, sourceId: string): boolean {
   return (it.source === source && it.sourceId === sourceId) || (it.cles ?? []).includes(`${source}:${sourceId}`)
@@ -90,14 +93,14 @@ export function porteCle(it: { source: string; sourceId: string; cles?: string[]
 //   risque (non qualifié TIC) → RISQUE ; conformité → CONFORMITE ; audit et régulateur → AUDIT ;
 //   contrôle et préconisation (2e ligne, même dispositif que les contrôles) → CONTROLE ; incident → INCIDENT ;
 //   test de résilience (DORA, art. 24 à 26 : tests des outils et systèmes de TIC) → CONTINUITE_IT ;
-//   orpheline → NON_CATEGORISEE.
+//   stratégie (axe rattaché, sans autre source) et orpheline → NON_CATEGORISEE.
 export const ACTION_CATEGORIES = [...FAMILLES_RISQUE_TIC, 'RISQUE', 'CONFORMITE', 'AUDIT', 'CONTROLE', 'INCIDENT', 'NON_CATEGORISEE'] as const
 /** Catégorie d'un plan d'action (famille de risque TIC, sinon catégorie d'origine). */
 export type ActionCategorie = (typeof ACTION_CATEGORIES)[number]
 
 const CATEGORIE_PAR_ORIGINE: Record<ActionOrigine, ActionCategorie> = {
   risque: 'RISQUE', conformite: 'CONFORMITE', audit: 'AUDIT', regulateur: 'AUDIT', controle: 'CONTROLE',
-  preconisation: 'CONTROLE', incident: 'INCIDENT', resilience: 'CONTINUITE_IT', orpheline: 'NON_CATEGORISEE',
+  preconisation: 'CONTROLE', incident: 'INCIDENT', resilience: 'CONTINUITE_IT', strategie: 'NON_CATEGORISEE', orpheline: 'NON_CATEGORISEE',
 }
 
 /** Catégorie automatique : famille TIC du risque lié si connue, sinon catégorie déduite de l'origine. */
@@ -138,7 +141,10 @@ export function enrichirActions(items: ActionItem[], familles: Map<string, strin
     const famille = it.riskItemId && SOURCES_RISQUE_REGISTRE.includes(it.source) ? cleanFamilleRisqueTic(familles.get(it.riskItemId)) : null
     // Axes rattachés sous n'importe laquelle des clés de l'action (rattachement antérieur à la fusion compris).
     const parAxe = new Map([it.id, ...(it.cles ?? [])].flatMap(c => axes.get(c) ?? []).map(a => [a.axeId, a]))
-    return { ...it, familleRisqueTic: famille, categorie: categorieAction({ origine: it.origine, familleRisqueTic: famille }), axes: [...parAxe.values()] }
+    // Sans autre source mais rattachée à un axe : son origine est la stratégie, elle n'est pas orpheline.
+    const s = it.origine === 'orpheline' ? [...parAxe.values()][0] : undefined
+    const depuis = s && { origine: 'strategie' as const, origines: [{ origine: 'strategie' as const, libelle: s.strategieTitre, lien: `/strategie/${s.strategieId}` }] }
+    return { ...it, ...depuis, familleRisqueTic: famille, categorie: categorieAction({ origine: it.origine, familleRisqueTic: famille }), axes: [...parAxe.values()] }
   })
 }
 

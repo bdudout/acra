@@ -59,7 +59,7 @@ export default function StrategieDepart({ value, onChange }: { value: Depart; on
         <div className="mt-3 rounded-lg bg-gray-50 p-3" aria-live="polite">
           <p className="text-sm font-medium text-gray-700">{d.apercu.replace('{n}', String(apercu.length))}</p>
           <ol className="mt-1 list-decimal space-y-0.5 pl-5 text-sm text-gray-700">{apercu.map((a, i) => <li key={i}>{a}</li>)}</ol>
-          <p className="mt-2 text-sm text-gray-600">{d.modifiable}</p>
+          <p className="mt-2 text-sm text-gray-600">{value.source === 'TYPE' && `${d.echeances} `}{d.modifiable}</p>
         </div>
       )}
     </fieldset>

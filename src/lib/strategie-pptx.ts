@@ -102,7 +102,7 @@ export async function renderStrategiePptx(d: StrategieExportData, L: StrategieEx
           { text: o.identifiants, options: { fontSize: 8, color: C.muted, ...fond(k) } },
         ])], { x: 0.5, y: 1.95, w: 5.9, colW: [1.6, 1.5, 0.8, 0.9, 1.1], border: { type: 'solid', color: C.line, pt: 0.5 }, autoPage: false })
       } else vide(s, pg === 0 ? L.aucunObjectif : '—', 0.5, 1.95, 5.9)
-      s.addText(L.colAction, { x: 6.6, y: 1.6, w: 6.2, h: 0.3, fontSize: 12, bold: true, color: C.primaryDark })
+      s.addText(L.actions, { x: 6.6, y: 1.6, w: 6.2, h: 0.3, fontSize: 12, bold: true, color: C.primaryDark })
       if (acts.length) {
         s.addTable([entete([L.colAction, L.colStatut, L.colEcheance, L.colPorteur]), ...acts.map((x, k) => [
           { text: x.titre, options: { fontSize: 9, color: C.ink, ...fond(k) } },
